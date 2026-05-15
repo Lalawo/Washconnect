@@ -3,20 +3,38 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: SmartWash - Smart Car Wash System API
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
+  - name: branches
+    description: Branch management
+  - name: boxes
+    description: Wash boxes
+  - name: sessions
+    description: Wash sessions
+  - name: devices
+    description: Device management
+  - name: wallet
+    description: Wallet & payments
+  - name: membership
+    description: Membership & loyalty
+  - name: dashboard
+    description: Admin dashboard
+  - name: technician
+    description: Technician operations
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,13 +42,961 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # AUTH
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginInput"
+      responses:
+        "200":
+          description: Login success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+
+  /auth/register:
+    post:
+      operationId: register
+      tags: [auth]
+      summary: Register new user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterInput"
+      responses:
+        "201":
+          description: Registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+
+  /auth/me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: Get current user profile
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+
+  # BRANCHES
+  /branches:
+    get:
+      operationId: listBranches
+      tags: [branches]
+      summary: List all branches
+      responses:
+        "200":
+          description: Branches list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Branch"
+
+  /branches/{id}:
+    get:
+      operationId: getBranch
+      tags: [branches]
+      summary: Get branch by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Branch detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Branch"
+
+  # BOXES
+  /branches/{branchId}/boxes:
+    get:
+      operationId: listBoxes
+      tags: [boxes]
+      summary: List boxes for a branch
+      parameters:
+        - name: branchId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Boxes list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WashBox"
+
+  /boxes/{id}:
+    get:
+      operationId: getBox
+      tags: [boxes]
+      summary: Get box by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Box detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashBox"
+
+  # SESSIONS
+  /sessions:
+    get:
+      operationId: listSessions
+      tags: [sessions]
+      summary: List wash sessions (admin/technician)
+      responses:
+        "200":
+          description: Sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WashSession"
+    post:
+      operationId: startSession
+      tags: [sessions]
+      summary: Start a new wash session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SessionInput"
+      responses:
+        "201":
+          description: Session started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashSession"
+
+  /sessions/my:
+    get:
+      operationId: getMySessions
+      tags: [sessions]
+      summary: Get sessions for current user
+      responses:
+        "200":
+          description: My sessions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WashSession"
+
+  /sessions/active:
+    get:
+      operationId: getActiveSession
+      tags: [sessions]
+      summary: Get current active session for user
+      responses:
+        "200":
+          description: Active session or null
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashSession"
+
+  /sessions/{id}:
+    get:
+      operationId: getSession
+      tags: [sessions]
+      summary: Get session by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Session detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashSession"
+
+  /sessions/{id}/mode:
+    patch:
+      operationId: changeSessionMode
+      tags: [sessions]
+      summary: Change wash mode/step in active session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModeInput"
+      responses:
+        "200":
+          description: Mode changed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashSession"
+
+  /sessions/{id}/stop:
+    post:
+      operationId: stopSession
+      tags: [sessions]
+      summary: Stop/finish a wash session
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Session stopped
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashSession"
+
+  /sessions/{id}/extend:
+    post:
+      operationId: extendSession
+      tags: [sessions]
+      summary: Extend session time (top-up)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ExtendInput"
+      responses:
+        "200":
+          description: Session extended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashSession"
+
+  # SERVICE STEPS
+  /service-steps:
+    get:
+      operationId: listServiceSteps
+      tags: [sessions]
+      summary: List available service steps
+      responses:
+        "200":
+          description: Steps
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ServiceStep"
+
+  # DEVICES
+  /devices:
+    get:
+      operationId: listDevices
+      tags: [devices]
+      summary: List all devices
+      parameters:
+        - name: branchId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Devices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Device"
+
+  /devices/{id}:
+    get:
+      operationId: getDevice
+      tags: [devices]
+      summary: Get device by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Device detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+
+  /devices/{id}/restart:
+    post:
+      operationId: restartDevice
+      tags: [devices]
+      summary: Restart a device
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Device restarted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+
+  /devices/{id}/telemetry:
+    get:
+      operationId: getDeviceTelemetry
+      tags: [devices]
+      summary: Get latest telemetry for device
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Telemetry
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Telemetry"
+
+  # WALLET
+  /wallet:
+    get:
+      operationId: getWallet
+      tags: [wallet]
+      summary: Get current user wallet
+      responses:
+        "200":
+          description: Wallet info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wallet"
+
+  /wallet/topup:
+    post:
+      operationId: topupWallet
+      tags: [wallet]
+      summary: Top up wallet balance
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TopupInput"
+      responses:
+        "200":
+          description: Topup success
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wallet"
+
+  /wallet/transactions:
+    get:
+      operationId: listTransactions
+      tags: [wallet]
+      summary: List wallet transactions
+      responses:
+        "200":
+          description: Transactions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Transaction"
+
+  # MEMBERSHIP
+  /membership:
+    get:
+      operationId: getMembership
+      tags: [membership]
+      summary: Get current user membership
+      responses:
+        "200":
+          description: Membership info
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Membership"
+
+  # DASHBOARD
+  /dashboard/stats:
+    get:
+      operationId: getDashboardStats
+      tags: [dashboard]
+      summary: Get admin dashboard stats
+      responses:
+        "200":
+          description: Dashboard stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+
+  /dashboard/alerts:
+    get:
+      operationId: getDashboardAlerts
+      tags: [dashboard]
+      summary: Get system alerts
+      responses:
+        "200":
+          description: Alerts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Alert"
+
+  /dashboard/revenue:
+    get:
+      operationId: getRevenueSummary
+      tags: [dashboard]
+      summary: Get revenue summary by day (last 14 days)
+      responses:
+        "200":
+          description: Revenue data
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RevenueEntry"
+
+  /dashboard/branch-performance:
+    get:
+      operationId: getBranchPerformance
+      tags: [dashboard]
+      summary: Get performance per branch
+      responses:
+        "200":
+          description: Branch performance
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BranchPerformance"
+
+  /dashboard/device-health:
+    get:
+      operationId: getDeviceHealth
+      tags: [dashboard]
+      summary: Get overall device health summary
+      responses:
+        "200":
+          description: Device health
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceHealthSummary"
+
+  # TECHNICIAN
+  /technician/queue:
+    get:
+      operationId: getTechnicianQueue
+      tags: [technician]
+      summary: Get service queue for technician
+      responses:
+        "200":
+          description: Queue
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/QueueEntry"
+
+  /technician/chemical-levels:
+    get:
+      operationId: getChemicalLevels
+      tags: [technician]
+      summary: Get chemical levels for all dispensers
+      responses:
+        "200":
+          description: Chemical levels
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ChemicalLevel"
+
 components:
   schemas:
     HealthStatus:
       type: object
+      required: [status]
       properties:
         status:
           type: string
-      required:
-        - status
 
+    LoginInput:
+      type: object
+      required: [phone, password]
+      properties:
+        phone:
+          type: string
+        password:
+          type: string
+
+    RegisterInput:
+      type: object
+      required: [name, phone, password]
+      properties:
+        name:
+          type: string
+        phone:
+          type: string
+        password:
+          type: string
+
+    AuthResponse:
+      type: object
+      required: [token, user]
+      properties:
+        token:
+          type: string
+        user:
+          $ref: "#/components/schemas/User"
+
+    User:
+      type: object
+      required: [id, name, phone, role]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: ["string", "null"]
+        role:
+          type: string
+          enum: [customer, technician, admin]
+        membershipTier:
+          type: string
+          enum: [bronze, silver, gold, platinum]
+        walletBalance:
+          type: number
+        points:
+          type: integer
+        createdAt:
+          type: string
+
+    Branch:
+      type: object
+      required: [id, name, address, status]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        address:
+          type: string
+        district:
+          type: string
+        status:
+          type: string
+          enum: [open, busy, closed, maintenance]
+        totalBoxes:
+          type: integer
+        availableBoxes:
+          type: integer
+        lat:
+          type: ["number", "null"]
+        lng:
+          type: ["number", "null"]
+
+    WashBox:
+      type: object
+      required: [id, boxCode, branchId, status]
+      properties:
+        id:
+          type: integer
+        boxCode:
+          type: string
+        branchId:
+          type: integer
+        status:
+          type: string
+          enum: [available, occupied, maintenance, offline]
+        currentSessionId:
+          type: ["integer", "null"]
+        currentMode:
+          type: ["string", "null"]
+
+    WashSession:
+      type: object
+      required: [id, boxId, status, startTime, totalAmount]
+      properties:
+        id:
+          type: integer
+        boxId:
+          type: integer
+        boxCode:
+          type: string
+        userId:
+          type: ["integer", "null"]
+        plateNumber:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [active, paused, completed, cancelled]
+        currentMode:
+          type: ["string", "null"]
+        startTime:
+          type: string
+        endTime:
+          type: ["string", "null"]
+        durationSeconds:
+          type: integer
+        totalAmount:
+          type: number
+        remainingBalance:
+          type: number
+        pressure:
+          type: ["number", "null"]
+        waterTemp:
+          type: ["number", "null"]
+        waterFlow:
+          type: ["number", "null"]
+        chemicalLevel:
+          type: ["number", "null"]
+
+    SessionInput:
+      type: object
+      required: [boxId]
+      properties:
+        boxId:
+          type: integer
+        plateNumber:
+          type: string
+        mode:
+          type: string
+
+    ModeInput:
+      type: object
+      required: [mode]
+      properties:
+        mode:
+          type: string
+          enum: [pre_wash, foam, high_pressure, wax, spot_free, air_blow, vacuum, stop]
+
+    ExtendInput:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          type: number
+
+    ServiceStep:
+      type: object
+      required: [id, name, code, deviceCode, pricePerMinute, sequence]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        nameVi:
+          type: string
+        code:
+          type: string
+        deviceCode:
+          type: string
+        pricePerMinute:
+          type: number
+        sequence:
+          type: integer
+        icon:
+          type: string
+        description:
+          type: string
+
+    Device:
+      type: object
+      required: [id, deviceType, iotTopic, status]
+      properties:
+        id:
+          type: integer
+        branchId:
+          type: integer
+        boxId:
+          type: ["integer", "null"]
+        deviceType:
+          type: string
+        iotTopic:
+          type: string
+        status:
+          type: string
+          enum: [online, offline, error, maintenance]
+        lastOnline:
+          type: ["string", "null"]
+        pressure:
+          type: ["number", "null"]
+        temperature:
+          type: ["number", "null"]
+        flowRate:
+          type: ["number", "null"]
+
+    Telemetry:
+      type: object
+      required: [deviceId, timestamp]
+      properties:
+        deviceId:
+          type: integer
+        pressure:
+          type: ["number", "null"]
+        flowRate:
+          type: ["number", "null"]
+        temperature:
+          type: ["number", "null"]
+        chemicalLevel:
+          type: ["number", "null"]
+        timestamp:
+          type: string
+
+    Wallet:
+      type: object
+      required: [userId, balance]
+      properties:
+        userId:
+          type: integer
+        balance:
+          type: number
+        currency:
+          type: string
+
+    TopupInput:
+      type: object
+      required: [amount, method]
+      properties:
+        amount:
+          type: number
+        method:
+          type: string
+          enum: [momo, zalopay, visa, apple_pay, cash]
+
+    Transaction:
+      type: object
+      required: [id, type, amount, createdAt]
+      properties:
+        id:
+          type: integer
+        type:
+          type: string
+          enum: [topup, wash, refund]
+        amount:
+          type: number
+        description:
+          type: string
+        createdAt:
+          type: string
+
+    Membership:
+      type: object
+      required: [userId, tier, points]
+      properties:
+        userId:
+          type: integer
+        tier:
+          type: string
+          enum: [bronze, silver, gold, platinum]
+        points:
+          type: integer
+        totalWashes:
+          type: integer
+        nextTierPoints:
+          type: integer
+        benefits:
+          type: array
+          items:
+            type: string
+        expiryDate:
+          type: ["string", "null"]
+
+    DashboardStats:
+      type: object
+      required: [revenueToday, activeSessions, onlineDevicesPercent, totalCustomers, totalBranches]
+      properties:
+        revenueToday:
+          type: number
+        revenueThisMonth:
+          type: number
+        activeSessions:
+          type: integer
+        onlineDevicesPercent:
+          type: number
+        totalCustomers:
+          type: integer
+        totalBranches:
+          type: integer
+        sessionsToday:
+          type: integer
+        avgSessionDurationMinutes:
+          type: number
+
+    Alert:
+      type: object
+      required: [id, level, message, createdAt]
+      properties:
+        id:
+          type: integer
+        level:
+          type: string
+          enum: [info, warning, error, critical]
+        message:
+          type: string
+        branchName:
+          type: ["string", "null"]
+        deviceType:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+        resolved:
+          type: boolean
+
+    RevenueEntry:
+      type: object
+      required: [date, revenue, sessions]
+      properties:
+        date:
+          type: string
+        revenue:
+          type: number
+        sessions:
+          type: integer
+
+    BranchPerformance:
+      type: object
+      required: [branchId, branchName, revenue, sessions, avgRating]
+      properties:
+        branchId:
+          type: integer
+        branchName:
+          type: string
+        revenue:
+          type: number
+        sessions:
+          type: integer
+        avgRating:
+          type: number
+        deviceUptime:
+          type: number
+
+    DeviceHealthSummary:
+      type: object
+      required: [total, online, offline, error, uptimePercent]
+      properties:
+        total:
+          type: integer
+        online:
+          type: integer
+        offline:
+          type: integer
+        error:
+          type: integer
+        maintenance:
+          type: integer
+        uptimePercent:
+          type: number
+
+    QueueEntry:
+      type: object
+      required: [id, plateNumber, boxCode, service, status]
+      properties:
+        id:
+          type: integer
+        plateNumber:
+          type: string
+        vehicleBrand:
+          type: ["string", "null"]
+        boxCode:
+          type: string
+        service:
+          type: string
+        status:
+          type: string
+          enum: [waiting, in_progress, completed]
+        startedAt:
+          type: ["string", "null"]
+        estimatedMinutes:
+          type: integer
+
+    ChemicalLevel:
+      type: object
+      required: [id, name, levelPercent, status]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        levelPercent:
+          type: number
+        status:
+          type: string
+          enum: [ok, low, critical, empty]
+        lastRefilled:
+          type: ["string", "null"]
+        branchName:
+          type: string
