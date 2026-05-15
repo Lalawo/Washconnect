@@ -1,0 +1,158 @@
+Thiết kế UX thông minh cho kiosk rửa xe:
+Khi khách hàng chọn loại dịch vụ nào thì hệ thống tự động chuyển sang màn hình quy trình tương ứng của dịch vụ đó.
+
+HỆ THỐNG GỒM 2 DỊCH VỤ:
+
+Tự rửa (Self Service)
+Rửa tự động (Automatic Wash)
+
+YÊU CẦU UX:
+
+Sau khi khách bấm chọn dịch vụ:
+Transition animation mượt
+Fade + slide effect
+Chuyển sang workflow riêng
+Chỉ hiển thị quy trình của dịch vụ đã chọn
+Giao diện fullscreen rõ ràng
+Font lớn dễ nhìn từ xa
+Touch-friendly cho kiosk 32 inch
+CASE 1 — KHÁCH CHỌN “TỰ RỬA”
+
+Sau khi khách chọn:
+“CHỌN TỰ RỬA”
+
+Màn hình tự động chuyển sang:
+“QUY TRÌNH TỰ RỬA”
+
+HEADER:
+
+Biển số xe
+Session ID
+Số dư ví
+Timer realtime
+
+MAIN AREA:
+Hiển thị các bước tự rửa dạng horizontal workflow:
+
+FOAM
+Phun bọt tuyết
+RỬA ÁP LỰC
+Nước áp lực cao
+WAX
+Phủ bóng
+XẢ SẠCH
+Nước sạch
+THỔI KHÍ
+Sấy khô
+HÚT BỤI
+Vệ sinh nội thất
+
+UI STEP:
+
+Icon lớn
+Glow neon xanh
+Step hiện tại phát sáng
+Step hoàn thành có check icon
+Step chưa dùng màu tối
+
+PHẦN ĐIỀU KHIỂN:
+
+Nút lớn:
+[ FOAM ]
+[ WATER ]
+[ WAX ]
+[ AIR ]
+[ VACUUM ]
+[ STOP ]
+
+PHẦN REALTIME:
+
+Timer lớn
+Chi phí/phút
+Tổng tiền realtime
+Áp suất nước
+Mức hóa chất
+
+ANIMATION:
+
+Water splash
+Foam particle
+Air flow animation
+
+FOOTER:
+
+Nút:
+“KẾT THÚC & THANH TOÁN”
+CASE 2 — KHÁCH CHỌN “RỬA TỰ ĐỘNG”
+
+Sau khi khách chọn:
+“CHỌN RỬA TỰ ĐỘNG”
+
+Màn hình tự động chuyển sang:
+“QUY TRÌNH RỬA TỰ ĐỘNG”
+
+HEADER:
+
+Biển số xe
+Package đang chọn
+Trạng thái:
+“ĐANG RỬA”
+
+MAIN AREA:
+Hiển thị workflow automatic wash:
+
+TIỀN RỬA
+Foam pre-soak
+RỬA CHỔI
+Brush cleaning
+XẢ SẠCH
+High pressure rinse
+PHỦ WAX
+Wax coating
+SẤY KHÔ
+Air dryer
+HOÀN TẤT
+
+UI:
+
+Conveyor animation
+Xe di chuyển trong tunnel
+Brush animation
+Dryer animation
+
+STEP ACTIVE:
+
+Step hiện tại phát sáng màu xanh lá
+Progress bar realtime
+
+PHẦN HƯỚNG DẪN:
+
+“Vui lòng về số N”
+“Không đạp thắng”
+“Không mở cửa xe”
+
+REALTIME:
+
+Remaining time
+Package name
+Total amount
+
+FOOTER:
+
+Nút:
+“KẾT THÚC”
+hoặc
+“IN HÓA ĐƠN”
+
+STYLE GUIDE:
+
+Dark futuristic UI
+Tesla-inspired
+Neon cyan / electric blue
+Industrial minimal
+Glassmorphism
+Realtime animation
+High contrast
+Designed for outdoor kiosk display
+Resolution 1920x1080
+Landscape orientation

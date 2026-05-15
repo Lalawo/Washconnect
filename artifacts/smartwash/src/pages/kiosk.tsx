@@ -1,566 +1,782 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import {
   Droplets, Clock, CloudSun, CheckCircle2, ScanLine,
   Wifi, ShieldCheck, Leaf, Zap, Phone, ChevronRight,
-  QrCode, CreditCard, Wallet, Smartphone, Star, Car
+  QrCode, CreditCard, Wallet, Star, Car, Wind,
+  Pause, Play, Square, Printer, ArrowRight,
+  AlertTriangle, Gauge, FlaskConical, Timer, RotateCcw
 } from "lucide-react";
 
-const PACKAGES = [
-  {
-    id: 1,
-    name: "CƠ BẢN",
-    nameEn: "BASIC",
-    price: 60000,
-    time: 7,
-    color: "cyan",
-    features: ["Rửa nước áp lực cao", "Bọt tuyết", "Xả sạch", "Sấy khô cơ bản"],
-    glow: "shadow-[0_0_30px_rgba(6,182,212,0.4)]",
-    border: "border-cyan-500/60",
-    accent: "text-cyan-400",
-    bg: "bg-cyan-500/10",
-    selectedBg: "bg-cyan-500/25",
-    badge: "",
-  },
-  {
-    id: 2,
-    name: "TIÊU CHUẨN",
-    nameEn: "STANDARD",
-    price: 90000,
-    time: 10,
-    color: "blue",
-    features: ["Rửa áp lực cao", "Bọt tuyết", "Chà gầm", "Wax bóng", "Sấy khô"],
-    glow: "shadow-[0_0_30px_rgba(59,130,246,0.4)]",
-    border: "border-blue-500/60",
-    accent: "text-blue-400",
-    bg: "bg-blue-500/10",
-    selectedBg: "bg-blue-500/25",
-    badge: "PHỔ BIẾN",
-  },
-  {
-    id: 3,
-    name: "CAO CẤP",
-    nameEn: "PREMIUM",
-    price: 130000,
-    time: 15,
-    color: "yellow",
-    features: ["Rửa áp lực cao", "Bọt tuyết", "Chà gầm", "Wax bóng cao cấp", "Sấy khô", "Khử khuẩn nội thất"],
-    glow: "shadow-[0_0_30px_rgba(234,179,8,0.35)]",
-    border: "border-yellow-500/60",
-    accent: "text-yellow-400",
-    bg: "bg-yellow-500/10",
-    selectedBg: "bg-yellow-500/25",
-    badge: "PREMIUM",
-  },
+/* ─────────────────────────── types ─────────────────────────── */
+type Screen = "select" | "self-service" | "auto-wash";
+
+const SELF_MODES = [
+  { id: "foam",    label: "FOAM",    sub: "Bọt tuyết",       icon: FlaskConical, color: "blue",   cost: 800  },
+  { id: "water",   label: "WATER",   sub: "Nước áp lực",     icon: Droplets,     color: "cyan",   cost: 500  },
+  { id: "wax",     label: "WAX",     sub: "Phủ bóng",        icon: Star,         color: "yellow", cost: 1200 },
+  { id: "air",     label: "AIR",     sub: "Thổi khí",        icon: Wind,         color: "teal",   cost: 400  },
+  { id: "vacuum",  label: "HÚT BỤI","sub": "Nội thất",      icon: Gauge,        color: "purple", cost: 600  },
 ];
 
-const STEPS = [
-  { label: "Nhận diện xe", icon: ScanLine },
-  { label: "Chọn dịch vụ", icon: Car },
-  { label: "Thanh toán", icon: QrCode },
-  { label: "Tiến hành rửa", icon: Droplets },
-  { label: "Hoàn tất", icon: CheckCircle2 },
+const SELF_STEPS = [
+  { id: "foam",   label: "FOAM",      sub: "Phun bọt tuyết" },
+  { id: "water",  label: "RỬA ÁP LỰC",sub: "Nước áp lực cao" },
+  { id: "wax",    label: "WAX",       sub: "Phủ bóng"       },
+  { id: "rinse",  label: "XẢ SẠCH",  sub: "Nước sạch"      },
+  { id: "air",    label: "THỔI KHÍ", sub: "Sấy khô"        },
+  { id: "vacuum", label: "HÚT BỤI",  sub: "Vệ sinh nội thất" },
 ];
 
-const PAYMENT_METHODS = [
-  { id: "wallet", label: "Ví điện tử", icon: Wallet },
-  { id: "card", label: "Thẻ ngân hàng", icon: CreditCard },
-  { id: "qr", label: "QR Code", icon: QrCode },
-  { id: "cash", label: "Tiền mặt", icon: Smartphone },
+const AUTO_STEPS = [
+  { label: "TIỀN RỬA", sub: "Foam pre-soak",    duration: 60  },
+  { label: "RỬA CHỔI", sub: "Brush cleaning",   duration: 90  },
+  { label: "XẢ SẠCH",  sub: "Pressure rinse",   duration: 60  },
+  { label: "PHỦ WAX",  sub: "Wax coating",       duration: 75  },
+  { label: "SẤY KHÔ",  sub: "Air dryer",         duration: 75  },
+  { label: "HOÀN TẤT", sub: "Complete",          duration: 0   },
 ];
 
+/* ─────────────────────────── utils ─────────────────────────── */
 function useRealTimeClock() {
   const [now, setNow] = useState(new Date());
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), 1000);
-    return () => clearInterval(id);
-  }, []);
+  useEffect(() => { const id = setInterval(() => setNow(new Date()), 1000); return () => clearInterval(id); }, []);
   return now;
 }
 
-function ScannerBox() {
-  return (
-    <div className="relative w-full aspect-video rounded-2xl overflow-hidden border border-cyan-500/30 bg-black/60">
-      {/* Camera feed placeholder — dark bg with grid */}
-      <div
-        className="absolute inset-0"
-        style={{
-          background: `
-            radial-gradient(ellipse at 50% 60%, rgba(6,182,212,0.08) 0%, transparent 70%),
-            repeating-linear-gradient(0deg, transparent, transparent 49px, rgba(6,182,212,0.06) 49px, rgba(6,182,212,0.06) 50px),
-            repeating-linear-gradient(90deg, transparent, transparent 49px, rgba(6,182,212,0.06) 49px, rgba(6,182,212,0.06) 50px),
-            #05080f
-          `,
-        }}
-      />
-
-      {/* Animated car silhouette */}
-      <div className="absolute inset-0 flex items-center justify-center">
-        <div className="relative">
-          <svg viewBox="0 0 400 180" className="w-80 opacity-30" fill="none" xmlns="http://www.w3.org/2000/svg">
-            <rect x="60" y="80" width="280" height="70" rx="10" fill="rgba(6,182,212,0.15)" stroke="rgba(6,182,212,0.4)" strokeWidth="1.5" />
-            <rect x="100" y="40" width="200" height="55" rx="10" fill="rgba(6,182,212,0.1)" stroke="rgba(6,182,212,0.3)" strokeWidth="1.5" />
-            <circle cx="120" cy="155" r="22" fill="rgba(6,182,212,0.1)" stroke="rgba(6,182,212,0.5)" strokeWidth="2" />
-            <circle cx="280" cy="155" r="22" fill="rgba(6,182,212,0.1)" stroke="rgba(6,182,212,0.5)" strokeWidth="2" />
-            <rect x="110" y="50" width="80" height="40" rx="5" fill="rgba(6,182,212,0.07)" stroke="rgba(6,182,212,0.25)" strokeWidth="1" />
-            <rect x="210" y="50" width="80" height="40" rx="5" fill="rgba(6,182,212,0.07)" stroke="rgba(6,182,212,0.25)" strokeWidth="1" />
-          </svg>
-
-          {/* License plate on car */}
-          <div
-            className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-2 px-4 py-1 bg-white/90 rounded border-2 border-blue-900 text-blue-900 font-black text-sm tracking-widest"
-            style={{ boxShadow: "0 0 18px rgba(6,182,212,0.9), 0 0 40px rgba(6,182,212,0.5)" }}
-          >
-            51H-123.45
-          </div>
-        </div>
-      </div>
-
-      {/* Scanning line animation */}
-      <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-2xl">
-        <div
-          className="absolute left-0 right-0 h-[2px] bg-gradient-to-r from-transparent via-cyan-400 to-transparent opacity-80"
-          style={{ animation: "scanLine 2.8s ease-in-out infinite" }}
-        />
-      </div>
-
-      {/* Corner brackets */}
-      {[
-        "top-3 left-3 border-t-2 border-l-2 rounded-tl-lg",
-        "top-3 right-3 border-t-2 border-r-2 rounded-tr-lg",
-        "bottom-3 left-3 border-b-2 border-l-2 rounded-bl-lg",
-        "bottom-3 right-3 border-b-2 border-r-2 rounded-br-lg",
-      ].map((cls, i) => (
-        <div key={i} className={`absolute w-8 h-8 border-cyan-400 ${cls}`} />
-      ))}
-
-      {/* AI scanning label */}
-      <div className="absolute top-4 left-1/2 -translate-x-1/2 flex items-center gap-2 bg-black/60 backdrop-blur-sm border border-cyan-500/40 rounded-full px-4 py-1.5">
-        <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse" />
-        <span className="text-cyan-400 text-xs font-mono tracking-widest uppercase">AI đang quét biển số...</span>
-      </div>
-
-      {/* Glow overlay edges */}
-      <div className="absolute inset-0 rounded-2xl pointer-events-none" style={{ boxShadow: "inset 0 0 40px rgba(6,182,212,0.15)" }} />
-    </div>
-  );
+function fmt(s: number) {
+  const m = Math.floor(s / 60), sec = s % 60;
+  return `${String(m).padStart(2, "0")}:${String(sec).padStart(2, "0")}`;
 }
 
-function PlateDisplay() {
-  return (
-    <div className="flex items-center justify-center gap-6 py-3">
-      <div className="flex items-center gap-3">
-        <CheckCircle2 className="w-7 h-7 text-green-400 shrink-0" style={{ filter: "drop-shadow(0 0 8px #4ade80)" }} />
-        <span className="text-green-400 font-bold text-sm tracking-widest uppercase">Nhận diện thành công</span>
-      </div>
-      <div
-        className="px-8 py-3 bg-white rounded-lg border-4 border-blue-800 font-black text-blue-900 text-4xl tracking-[0.15em]"
-        style={{ boxShadow: "0 0 24px rgba(6,182,212,0.8), 0 0 60px rgba(6,182,212,0.4)" }}
-      >
-        51H-123.45
-      </div>
-    </div>
-  );
-}
+/* ─────────────────────────── shared sidebar ─────────────────── */
+const STEPS_SIDEBAR = ["Nhận diện xe","Chọn dịch vụ","Thanh toán","Tiến hành rửa","Hoàn tất"];
 
-export default function KioskPage() {
+function Sidebar({ step, screen }: { step: number; screen: Screen }) {
   const now = useRealTimeClock();
-  const [selected, setSelected] = useState(2);
-  const [payMethod, setPayMethod] = useState("wallet");
-  const [currentStep] = useState(1);
-  const pkg = PACKAGES.find(p => p.id === selected)!;
-
-  const timeStr = now.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
-  const dateStr = now.toLocaleDateString("vi-VN", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
-
+  const icons = [ScanLine, Car, QrCode, Droplets, CheckCircle2];
   return (
-    <div
-      className="w-screen h-screen bg-[#05080f] text-white overflow-hidden select-none"
-      style={{ fontFamily: "'Inter', 'SF Pro Display', system-ui, sans-serif" }}
-    >
-      <style>{`
-        @keyframes scanLine {
-          0% { top: 0%; opacity: 0; }
-          5% { opacity: 1; }
-          95% { opacity: 1; }
-          100% { top: 100%; opacity: 0; }
-        }
-        @keyframes pulseGlow {
-          0%, 100% { opacity: 0.5; }
-          50% { opacity: 1; }
-        }
-        @keyframes borderGlow {
-          0%, 100% { box-shadow: 0 0 15px rgba(6,182,212,0.3), inset 0 0 15px rgba(6,182,212,0.05); }
-          50% { box-shadow: 0 0 35px rgba(6,182,212,0.6), inset 0 0 25px rgba(6,182,212,0.1); }
-        }
-        @keyframes ripple {
-          0% { transform: scale(1); opacity: 0.6; }
-          100% { transform: scale(2.5); opacity: 0; }
-        }
-        @keyframes float {
-          0%, 100% { transform: translateY(0px); }
-          50% { transform: translateY(-6px); }
-        }
-        @keyframes shimmer {
-          0% { background-position: -200% 0; }
-          100% { background-position: 200% 0; }
-        }
-        .card-glow-cyan { animation: borderGlow 3s ease-in-out infinite; }
-        .badge-shimmer {
-          background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,0.2) 50%, transparent 100%);
-          background-size: 200% 100%;
-          animation: shimmer 2s linear infinite;
-        }
-      `}</style>
+    <div className="flex flex-col border-r border-cyan-900/40" style={{ background: "linear-gradient(180deg,#080c18 0%,#05080f 100%)" }}>
+      <div className="px-5 pt-6 pb-4 border-b border-cyan-900/30">
+        <div className="flex items-center gap-3 mb-1">
+          <div className="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/40 flex items-center justify-center" style={{ boxShadow:"0 0 20px rgba(6,182,212,.3)" }}>
+            <Droplets className="w-4 h-4 text-cyan-400" />
+          </div>
+          <div>
+            <div className="font-black text-lg tracking-widest leading-none">SMART<span className="text-cyan-400">WASH</span></div>
+            <div className="text-[9px] text-cyan-700 font-mono tracking-[.2em]">CAR WASH SYSTEM</div>
+          </div>
+        </div>
+      </div>
 
-      <div className="w-full h-full grid" style={{ gridTemplateColumns: "260px 1fr", gridTemplateRows: "1fr auto" }}>
+      <div className="px-5 py-4 border-b border-cyan-900/30">
+        <div className="text-4xl font-black font-mono tracking-wider text-cyan-300" style={{ textShadow:"0 0 18px rgba(6,182,212,.5)" }}>
+          {now.toLocaleTimeString("vi-VN",{ hour:"2-digit", minute:"2-digit", second:"2-digit", hour12:false })}
+        </div>
+        <div className="text-xs text-slate-400 mt-0.5 capitalize">{now.toLocaleDateString("vi-VN",{ weekday:"long", day:"2-digit", month:"2-digit", year:"numeric" })}</div>
+        <div className="flex items-center gap-2 mt-2 text-sm text-slate-300">
+          <CloudSun className="w-4 h-4 text-yellow-400" />
+          <span>28°C — Trời nắng</span>
+        </div>
+      </div>
 
-        {/* ───── LEFT SIDEBAR ───── */}
-        <div
-          className="row-span-2 flex flex-col border-r border-cyan-900/40"
-          style={{ background: "linear-gradient(180deg, #080c18 0%, #05080f 100%)" }}
-        >
-          {/* Logo */}
-          <div className="px-6 pt-7 pb-5 border-b border-cyan-900/30">
-            <div className="flex items-center gap-3 mb-1">
-              <div
-                className="w-10 h-10 rounded-xl bg-cyan-500/15 border border-cyan-500/40 flex items-center justify-center"
-                style={{ boxShadow: "0 0 20px rgba(6,182,212,0.3)" }}
-              >
-                <Droplets className="w-5 h-5 text-cyan-400" />
+      <div className="px-5 py-4 flex-1">
+        <div className="text-[9px] font-bold text-cyan-700 uppercase tracking-[.2em] mb-3">Quy trình</div>
+        <div className="flex flex-col gap-0.5">
+          {STEPS_SIDEBAR.map((s, i) => {
+            const done  = i < step;
+            const active= i === step;
+            const Icon  = icons[i];
+            return (
+              <div key={i} className="flex items-center gap-3 relative">
+                {i < 4 && <div className={`absolute left-[15px] top-[30px] w-0.5 h-5 ${done?"bg-cyan-500":"bg-slate-700"}`} />}
+                <div className={`w-8 h-8 rounded-full border-2 flex items-center justify-center shrink-0 z-10 transition-all ${done?"bg-cyan-500 border-cyan-500":active?"bg-cyan-500/20 border-cyan-400":"bg-slate-800 border-slate-700"}`}
+                  style={active?{boxShadow:"0 0 14px rgba(6,182,212,.5)"}:{}}>
+                  <Icon className={`w-3 h-3 ${done?"text-black":active?"text-cyan-400":"text-slate-600"}`} />
+                </div>
+                <span className={`text-sm py-2.5 font-semibold ${done?"text-cyan-400":active?"text-white":"text-slate-600"}`}>{s}</span>
+                {active && <ChevronRight className="w-3.5 h-3.5 text-cyan-400 ml-auto animate-pulse" />}
               </div>
-              <div>
-                <div className="font-black text-xl tracking-widest leading-none">SMART<span className="text-cyan-400">WASH</span></div>
-                <div className="text-[10px] text-cyan-700 font-mono tracking-[0.2em] mt-0.5">SMART CAR WASH SYSTEM</div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="px-5 py-4 border-t border-cyan-900/30">
+        <div className="flex items-center gap-2 text-slate-400 text-xs">
+          <Phone className="w-4 h-4 text-cyan-600" />
+          <div>
+            <div className="text-[9px] uppercase tracking-widest text-slate-600">Cần hỗ trợ?</div>
+            <div className="text-cyan-400 font-mono font-bold text-sm mt-0.5">1900 1234</div>
+          </div>
+        </div>
+        <div className="flex items-center gap-1 mt-2">
+          <Wifi className="w-3 h-3 text-green-400" />
+          <span className="text-[9px] text-green-400 font-mono">ONLINE</span>
+          <span className="mx-1 text-slate-700">•</span>
+          <span className="text-[9px] text-slate-500 font-mono">v2.4.1</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────── service select screen ─────────────────────────── */
+function ServiceSelectScreen({ onSelect }: { onSelect: (s: "self-service"|"auto-wash") => void }) {
+  return (
+    <div className="flex flex-col h-full">
+      {/* header */}
+      <div className="px-8 pt-7 pb-4 border-b border-slate-800/60">
+        <div className="text-[11px] font-bold text-cyan-600 uppercase tracking-[.25em]">Bước 2 / 5 — Chọn dịch vụ</div>
+        <h1 className="text-3xl font-black uppercase tracking-widest mt-1" style={{ textShadow:"0 0 30px rgba(6,182,212,.3)" }}>
+          CHỌN DỊCH VỤ RỬA XE
+        </h1>
+        <p className="text-slate-400 text-sm mt-1">Vui lòng chọn loại hình dịch vụ phù hợp với bạn</p>
+      </div>
+
+      {/* cards row */}
+      <div className="flex flex-1 gap-0">
+
+        {/* left: 2 service cards */}
+        <div className="flex-1 flex items-center gap-6 px-8 py-6">
+
+          {/* Self-service card */}
+          <button onClick={() => onSelect("self-service")} className="flex-1 flex flex-col rounded-3xl border-2 border-cyan-500/50 bg-gradient-to-br from-[#0a1628] to-[#060d1a] p-8 text-left group hover:border-cyan-400 transition-all duration-300 cursor-pointer"
+            style={{ boxShadow:"0 0 40px rgba(6,182,212,.2)" }}>
+            <div className="text-[10px] font-bold text-cyan-600 uppercase tracking-[.25em] mb-3">Tự phục vụ</div>
+            <div className="text-4xl font-black tracking-widest text-white mb-1">TỰ RỬA</div>
+            <div className="text-cyan-400 text-lg font-semibold tracking-wider mb-6">SELF SERVICE</div>
+
+            {/* car graphic */}
+            <div className="flex justify-center mb-6">
+              <div className="relative">
+                <svg viewBox="0 0 280 120" className="w-56" fill="none">
+                  <rect x="30" y="55" width="220" height="50" rx="8" fill="rgba(6,182,212,0.1)" stroke="rgba(6,182,212,0.4)" strokeWidth="1.5"/>
+                  <rect x="65" y="22" width="155" height="42" rx="8" fill="rgba(6,182,212,0.08)" stroke="rgba(6,182,212,0.3)" strokeWidth="1.5"/>
+                  <circle cx="85" cy="108" r="18" fill="rgba(6,182,212,0.1)" stroke="rgba(6,182,212,0.5)" strokeWidth="2"/>
+                  <circle cx="195" cy="108" r="18" fill="rgba(6,182,212,0.1)" stroke="rgba(6,182,212,0.5)" strokeWidth="2"/>
+                  {/* water gun person */}
+                  <circle cx="15" cy="45" r="8" fill="rgba(6,182,212,0.3)" stroke="rgba(6,182,212,0.6)" strokeWidth="1"/>
+                  <line x1="15" y1="53" x2="15" y2="75" stroke="rgba(6,182,212,0.5)" strokeWidth="2"/>
+                  <line x1="15" y1="60" x2="30" y2="58" stroke="rgba(6,182,212,0.6)" strokeWidth="2"/>
+                  <line x1="30" y1="58" x2="55" y2="65" stroke="rgba(6,182,212,0.8)" strokeWidth="2.5"/>
+                  {[0,1,2,3,4].map(i => (
+                    <circle key={i} cx={58+i*6} cy={62+i*2} r="2" fill="rgba(6,182,212,0.6)" style={{ animation:`pulseGlow ${0.5+i*0.1}s ease-in-out infinite alternate` }}/>
+                  ))}
+                </svg>
               </div>
+            </div>
+
+            <ul className="space-y-1.5 mb-7">
+              {["Tự tay rửa xe theo ý muốn","Nhiều chế độ: Bọt tuyết, nước áp lực, wax, hút bụi, thổi khí…","Tính phí theo thời gian sử dụng"].map(f => (
+                <li key={f} className="flex items-start gap-2 text-sm text-slate-300">
+                  <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 mt-2 shrink-0"/>
+                  {f}
+                </li>
+              ))}
+            </ul>
+
+            <div className="rounded-2xl py-4 px-6 flex items-center justify-between font-black tracking-widest text-black text-lg group-hover:scale-[1.02] transition-transform"
+              style={{ background:"linear-gradient(135deg,#06b6d4,#3b82f6)", boxShadow:"0 0 25px rgba(6,182,212,.5)" }}>
+              <span>CHỌN TỰ RỬA</span>
+              <ArrowRight className="w-5 h-5" />
+            </div>
+          </button>
+
+          {/* Auto-wash card */}
+          <button onClick={() => onSelect("auto-wash")} className="flex-1 flex flex-col rounded-3xl border-2 border-green-500/50 bg-gradient-to-br from-[#061a0c] to-[#05080f] p-8 text-left group hover:border-green-400 transition-all duration-300 cursor-pointer"
+            style={{ boxShadow:"0 0 40px rgba(34,197,94,.15)" }}>
+            <div className="text-[10px] font-bold text-green-600 uppercase tracking-[.25em] mb-3">Tự động hoàn toàn</div>
+            <div className="text-4xl font-black tracking-widest text-white mb-1">RỬA TỰ ĐỘNG</div>
+            <div className="text-green-400 text-lg font-semibold tracking-wider mb-6">AUTOMATIC WASH</div>
+
+            {/* tunnel graphic */}
+            <div className="flex justify-center mb-6">
+              <div className="relative w-56 h-24">
+                {/* tunnel */}
+                <div className="absolute inset-0 rounded-xl border border-green-500/30 bg-green-500/5 overflow-hidden flex items-center">
+                  <div className="absolute left-0 top-0 bottom-0 w-4 bg-gradient-to-r from-green-500/20 to-transparent"/>
+                  <div className="absolute right-0 top-0 bottom-0 w-4 bg-gradient-to-l from-green-500/20 to-transparent"/>
+                  {/* brushes */}
+                  {[40,120,160].map(x => (
+                    <div key={x} className="absolute top-1 bottom-1 w-2 bg-green-500/30 rounded-full" style={{ left:x, animation:"brushSpin 1.5s linear infinite" }}/>
+                  ))}
+                  {/* car */}
+                  <svg viewBox="0 0 120 50" className="w-32 mx-auto" fill="none">
+                    <rect x="10" y="22" width="100" height="22" rx="4" fill="rgba(34,197,94,0.15)" stroke="rgba(34,197,94,0.4)" strokeWidth="1"/>
+                    <rect x="25" y="8" width="68" height="20" rx="4" fill="rgba(34,197,94,0.1)" stroke="rgba(34,197,94,0.3)" strokeWidth="1"/>
+                    <circle cx="30" cy="46" r="7" fill="rgba(34,197,94,0.1)" stroke="rgba(34,197,94,0.5)" strokeWidth="1.5"/>
+                    <circle cx="90" cy="46" r="7" fill="rgba(34,197,94,0.1)" stroke="rgba(34,197,94,0.5)" strokeWidth="1.5"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            <ul className="space-y-1.5 mb-7">
+              {["Hệ thống rửa tự động 100%","Nhanh chóng – Tiện lợi – An toàn","Nhiều gói dịch vụ lựa chọn"].map(f => (
+                <li key={f} className="flex items-start gap-2 text-sm text-slate-300">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-400 mt-2 shrink-0"/>
+                  {f}
+                </li>
+              ))}
+            </ul>
+
+            <div className="rounded-2xl py-4 px-6 flex items-center justify-between font-black tracking-widest text-black text-lg group-hover:scale-[1.02] transition-transform"
+              style={{ background:"linear-gradient(135deg,#22c55e,#16a34a)", boxShadow:"0 0 25px rgba(34,197,94,.4)" }}>
+              <span>CHỌN RỬA TỰ ĐỘNG</span>
+              <ArrowRight className="w-5 h-5" />
+            </div>
+          </button>
+        </div>
+
+        {/* right: vehicle info panel */}
+        <div className="w-64 flex flex-col border-l border-slate-800/60 p-5 gap-4">
+          <div className="rounded-2xl border border-green-500/30 bg-green-500/5 p-4">
+            <div className="text-[9px] text-slate-500 uppercase tracking-widest mb-2">Biển số xe</div>
+            <div className="flex items-center justify-between mb-2">
+              <div className="text-2xl font-black text-white tracking-wider">51H-123.45</div>
+              <CheckCircle2 className="w-5 h-5 text-green-400" style={{ filter:"drop-shadow(0 0 6px #4ade80)" }} />
+            </div>
+            <div className="text-[9px] text-slate-500">Sedan • Trắng bạc</div>
+          </div>
+
+          <div className="rounded-2xl border border-cyan-500/30 bg-cyan-500/5 p-4">
+            <div className="text-[9px] text-slate-500 uppercase tracking-widest mb-1">Số dư ví</div>
+            <div className="text-3xl font-black text-cyan-400 font-mono" style={{ textShadow:"0 0 20px rgba(6,182,212,.5)" }}>120,000đ</div>
+          </div>
+
+          <div>
+            <div className="text-[9px] text-slate-500 uppercase tracking-widest mb-2">Thanh toán nhanh</div>
+            <div className="grid grid-cols-3 gap-2">
+              {[{ icon: Wallet, label: "Ví điện tử" }, { icon: CreditCard, label: "Thẻ" }, { icon: QrCode, label: "Tiền mặt" }].map(({ icon: Icon, label }) => (
+                <div key={label} className="flex flex-col items-center gap-1 py-2.5 rounded-xl border border-slate-700 bg-slate-800/50 text-slate-400">
+                  <Icon className="w-4 h-4" />
+                  <span className="text-[9px]">{label}</span>
+                </div>
+              ))}
             </div>
           </div>
 
-          {/* Clock & Weather */}
-          <div className="px-6 py-5 border-b border-cyan-900/30">
-            <div
-              className="text-5xl font-black font-mono tracking-wider text-cyan-300 mb-1"
-              style={{ textShadow: "0 0 20px rgba(6,182,212,0.5)" }}
-            >
-              {timeStr}
-            </div>
-            <div className="text-xs text-slate-400 capitalize">{dateStr}</div>
-            <div className="flex items-center gap-2 mt-3 text-sm text-slate-300">
-              <CloudSun className="w-4 h-4 text-yellow-400" />
-              <span>28°C — Nắng nhẹ</span>
-            </div>
-          </div>
-
-          {/* Process Steps */}
-          <div className="px-6 py-5 flex-1">
-            <div className="text-[10px] font-bold text-cyan-700 uppercase tracking-[0.2em] mb-4">Quy trình rửa xe</div>
-            <div className="flex flex-col gap-1">
-              {STEPS.map((step, i) => {
-                const done = i < currentStep;
-                const active = i === currentStep;
-                const Icon = step.icon;
-                return (
-                  <div key={i} className="flex items-center gap-3 relative">
-                    {/* connector */}
-                    {i < STEPS.length - 1 && (
-                      <div className={`absolute left-[15px] top-8 w-[2px] h-6 ${done ? "bg-cyan-500" : "bg-slate-700"}`} />
-                    )}
-                    <div className={`w-8 h-8 rounded-full border-2 flex items-center justify-center shrink-0 z-10 transition-all duration-300 ${
-                      done ? "bg-cyan-500 border-cyan-500" :
-                      active ? "bg-cyan-500/20 border-cyan-400" :
-                      "bg-slate-800 border-slate-700"
-                    }`}
-                      style={active ? { boxShadow: "0 0 15px rgba(6,182,212,0.5)" } : {}}
-                    >
-                      <Icon className={`w-3.5 h-3.5 ${done ? "text-black" : active ? "text-cyan-400" : "text-slate-600"}`} />
-                    </div>
-                    <div className="py-2.5">
-                      <div className={`text-sm font-semibold ${done ? "text-cyan-400" : active ? "text-white" : "text-slate-600"}`}>
-                        {step.label}
-                      </div>
-                    </div>
-                    {active && (
-                      <ChevronRight className="w-4 h-4 text-cyan-400 ml-auto animate-pulse" />
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-
-          {/* Hotline */}
-          <div className="px-6 py-5 border-t border-cyan-900/30">
-            <div className="flex items-center gap-2 text-slate-400 text-xs">
-              <Phone className="w-4 h-4 text-cyan-600" />
-              <div>
-                <div className="text-[10px] uppercase tracking-widest text-slate-600">Hỗ trợ khách hàng</div>
-                <div className="text-cyan-400 font-mono font-bold text-sm mt-0.5">1900 1234</div>
-              </div>
-            </div>
-            <div className="flex items-center gap-1 mt-3">
-              <Wifi className="w-3 h-3 text-green-400" />
-              <span className="text-[10px] text-green-400 font-mono">ONLINE</span>
-              <span className="mx-1 text-slate-700">•</span>
-              <span className="text-[10px] text-slate-500 font-mono">v2.4.1</span>
+          <div className="flex-1 flex flex-col justify-end">
+            <div className="rounded-xl border border-slate-700/50 bg-slate-800/30 p-3">
+              <div className="text-[9px] text-slate-600 uppercase tracking-widest mb-1">Mã session</div>
+              <div className="font-mono text-xs text-slate-400">SW-20260515-0042</div>
             </div>
           </div>
         </div>
+      </div>
 
-        {/* ───── MAIN AREA ───── */}
-        <div className="flex flex-col overflow-hidden">
+      {/* footer */}
+      <div className="border-t border-slate-800/60 flex items-center justify-center gap-10 py-2" style={{ background:"#040610" }}>
+        {[{icon:ShieldCheck,label:"An toàn",color:"text-green-400"},{icon:Droplets,label:"Tiết kiệm nước",color:"text-blue-400"},{icon:Zap,label:"Công nghệ AI",color:"text-yellow-400"},{icon:Leaf,label:"Thân thiện môi trường",color:"text-emerald-400"}].map(({icon:Icon,label,color})=>(
+          <div key={label} className="flex items-center gap-2">
+            <Icon className={`w-3.5 h-3.5 ${color}`}/>
+            <span className="text-slate-500 text-xs">{label}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
-          {/* Top: Camera + Services (split) */}
-          <div className="flex flex-1 min-h-0 gap-0">
+/* ─────────────────────────── self-service screen ─────────────────────────── */
+function SelfServiceScreen({ onBack }: { onBack: () => void }) {
+  const [activeMode, setActiveMode] = useState<string>("foam");
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [running, setRunning] = useState(true);
+  const [completedSteps, setCompletedSteps] = useState<string[]>([]);
+  const timerRef = useRef<ReturnType<typeof setInterval>|null>(null);
 
-            {/* Camera Section */}
-            <div
-              className="flex flex-col p-6 gap-4 border-r border-cyan-900/30"
-              style={{ flex: "0 0 50%", background: "linear-gradient(135deg, #060a16 0%, #05080f 100%)" }}
-            >
-              <div>
-                <div className="text-[11px] font-bold text-cyan-600 uppercase tracking-[0.25em] mb-1">Hệ thống AI</div>
-                <h2
-                  className="text-2xl font-black uppercase tracking-widest"
-                  style={{ textShadow: "0 0 30px rgba(6,182,212,0.4)" }}
-                >
-                  Nhận diện biển số
-                </h2>
-                <p className="text-slate-400 text-sm mt-1">Camera AI đang nhận diện biển số xe của bạn</p>
+  const activeModeData = SELF_MODES.find(m => m.id === activeMode)!;
+  const totalCost = Math.floor(elapsedSec / 60 * activeModeData.cost);
+
+  useEffect(() => {
+    if (running) {
+      timerRef.current = setInterval(() => setElapsedSec(s => s + 1), 1000);
+    } else {
+      if (timerRef.current) clearInterval(timerRef.current);
+    }
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+  }, [running]);
+
+  const handleModeSelect = (id: string) => {
+    if (activeMode && !completedSteps.includes(activeMode)) {
+      setCompletedSteps(p => [...p, activeMode]);
+    }
+    setActiveMode(id);
+    setElapsedSec(0);
+  };
+
+  const modeColors: Record<string, { glow: string; border: string; bg: string; text: string; btn: string }> = {
+    foam:   { glow:"rgba(59,130,246,.5)",  border:"border-blue-500",   bg:"bg-blue-500/15",   text:"text-blue-400",   btn:"from-blue-600 to-blue-400" },
+    water:  { glow:"rgba(6,182,212,.5)",   border:"border-cyan-500",   bg:"bg-cyan-500/15",   text:"text-cyan-400",   btn:"from-cyan-600 to-cyan-400"  },
+    wax:    { glow:"rgba(234,179,8,.5)",   border:"border-yellow-500", bg:"bg-yellow-500/15", text:"text-yellow-400", btn:"from-yellow-600 to-yellow-400"},
+    air:    { glow:"rgba(20,184,166,.5)",  border:"border-teal-500",   bg:"bg-teal-500/15",   text:"text-teal-400",   btn:"from-teal-600 to-teal-400"  },
+    vacuum: { glow:"rgba(168,85,247,.5)",  border:"border-purple-500", bg:"bg-purple-500/15", text:"text-purple-400", btn:"from-purple-600 to-purple-400"},
+  };
+  const mc = modeColors[activeMode] || modeColors.foam;
+
+  return (
+    <div className="flex flex-col h-full">
+      {/* header */}
+      <div className="flex items-center gap-4 px-6 py-3 border-b border-slate-800/60 bg-[#060c1a]">
+        <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800/60 border border-slate-700">
+          <span className="text-[10px] text-slate-500 uppercase tracking-widest">Biển số</span>
+          <span className="font-black text-white font-mono tracking-wider">51H-123.45</span>
+        </div>
+        <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800/60 border border-slate-700">
+          <span className="text-[10px] text-slate-500 uppercase tracking-widest">Session</span>
+          <span className="font-mono text-slate-300 text-sm">SW-0042</span>
+        </div>
+        <div className="flex items-center gap-2 px-4 py-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10">
+          <Wallet className="w-4 h-4 text-cyan-400" />
+          <span className="font-black text-cyan-400 font-mono">120,000đ</span>
+        </div>
+        <div className="ml-auto flex items-center gap-3">
+          <div className="text-xs text-slate-400 uppercase tracking-widest">Chế độ hiện tại</div>
+          <div className={`px-4 py-1.5 rounded-xl border ${mc.border} ${mc.bg} ${mc.text} font-black text-sm tracking-widest`}
+            style={{ boxShadow:`0 0 16px ${mc.glow}` }}>
+            {activeModeData.label} — {activeModeData.sub}
+          </div>
+        </div>
+        <button onClick={onBack} className="ml-2 px-4 py-2 rounded-xl border border-slate-700 text-slate-400 text-xs hover:border-slate-500 transition-all">
+          THOÁT
+        </button>
+      </div>
+
+      <div className="flex flex-1 min-h-0">
+        {/* left: steps + controls */}
+        <div className="flex-1 flex flex-col px-6 py-4 gap-4">
+
+          {/* horizontal workflow */}
+          <div className="flex items-center gap-0">
+            {SELF_STEPS.map((step, i) => {
+              const done   = completedSteps.includes(step.id);
+              const active = activeMode === step.id;
+              return (
+                <div key={step.id} className="flex items-center flex-1">
+                  <div className={`flex-1 flex flex-col items-center gap-1 py-3 px-2 rounded-xl border transition-all duration-300 ${
+                    active ? `border-cyan-500/70 bg-cyan-500/10` :
+                    done   ? "border-green-500/40 bg-green-500/5" :
+                    "border-slate-800 bg-slate-900/30"
+                  }`} style={active ? { boxShadow:"0 0 20px rgba(6,182,212,.3)" } : {}}>
+                    <div className={`w-9 h-9 rounded-full border-2 flex items-center justify-center ${
+                      active ? "border-cyan-400 bg-cyan-500/20" :
+                      done   ? "border-green-400 bg-green-500/15" :
+                      "border-slate-700 bg-slate-800"
+                    }`}>
+                      {done
+                        ? <CheckCircle2 className="w-4 h-4 text-green-400"/>
+                        : <span className={`text-xs font-black ${active?"text-cyan-400":"text-slate-600"}`}>{i+1}</span>
+                      }
+                    </div>
+                    <div className={`text-xs font-black tracking-wide ${active?"text-cyan-400":done?"text-green-400":"text-slate-600"}`}>{step.label}</div>
+                    <div className={`text-[9px] ${active?"text-cyan-600":done?"text-green-700":"text-slate-700"}`}>{step.sub}</div>
+                  </div>
+                  {i < SELF_STEPS.length - 1 && <div className={`w-4 h-0.5 shrink-0 ${completedSteps.includes(SELF_STEPS[i+1].id)||activeMode===SELF_STEPS[i+1].id?"bg-cyan-700":"bg-slate-800"}`}/>}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* realtime + controls row */}
+          <div className="flex gap-4 flex-1 min-h-0">
+
+            {/* realtime metrics */}
+            <div className="w-56 flex flex-col gap-3">
+              <div className={`rounded-2xl border p-5 text-center ${mc.border} ${mc.bg}`} style={{ boxShadow:`0 0 25px ${mc.glow}` }}>
+                <div className="text-xs text-slate-400 uppercase tracking-widest mb-1">ĐANG HOẠT ĐỘNG</div>
+                <div className={`text-xl font-black ${mc.text} mb-1`}>{activeModeData.label}</div>
+                <div className="text-slate-400 text-xs">{activeModeData.sub}</div>
+                <div className="mt-3 text-5xl font-black font-mono text-white" style={{ textShadow:`0 0 20px ${mc.glow}` }}>{fmt(elapsedSec)}</div>
+                <div className="text-xs text-slate-500 mt-1">THỜI GIAN ĐÃ DÙNG</div>
               </div>
 
-              {/* Scanner */}
-              <ScannerBox />
+              {/* metrics */}
+              {[
+                { label:"Chi phí/phút", value:`${activeModeData.cost.toLocaleString()}đ`, color:mc.text },
+                { label:"Tổng tiền",    value:`${totalCost.toLocaleString()}đ`,            color:"text-white" },
+                { label:"Áp suất nước", value:"8.5 bar",                                   color:"text-cyan-400" },
+                { label:"Mức hóa chất", value:"72%",                                       color:"text-yellow-400" },
+              ].map(({ label, value, color }) => (
+                <div key={label} className="rounded-xl border border-slate-700/50 bg-slate-800/30 px-4 py-2.5 flex justify-between items-center">
+                  <span className="text-xs text-slate-500">{label}</span>
+                  <span className={`font-mono font-bold text-sm ${color}`}>{value}</span>
+                </div>
+              ))}
 
-              {/* Plate result */}
-              <div
-                className="rounded-xl border border-green-500/30 bg-green-500/5 px-4 py-2"
-                style={{ boxShadow: "0 0 20px rgba(74,222,128,0.1)" }}
-              >
-                <PlateDisplay />
+              {/* pause/resume */}
+              <button onClick={() => setRunning(r => !r)}
+                className="flex items-center justify-center gap-2 py-3 rounded-xl border border-slate-600 bg-slate-800/50 text-slate-300 hover:border-slate-500 transition-all text-sm font-bold">
+                {running ? <><Pause className="w-4 h-4"/>TẠM DỪNG</> : <><Play className="w-4 h-4"/>TIẾP TỤC</>}
+              </button>
+            </div>
+
+            {/* mode buttons grid */}
+            <div className="flex-1 flex flex-col gap-3">
+              <div className="text-xs text-slate-500 uppercase tracking-widest font-bold">Chọn chế độ rửa</div>
+              <div className="grid grid-cols-3 gap-3 flex-1">
+                {SELF_MODES.map(m => {
+                  const Icon = m.icon;
+                  const c = modeColors[m.id];
+                  const isActive = activeMode === m.id;
+                  return (
+                    <button key={m.id} onClick={() => handleModeSelect(m.id)}
+                      className={`rounded-2xl border-2 flex flex-col items-center justify-center gap-2 transition-all duration-200 font-black tracking-widest text-lg ${
+                        isActive ? `${c.border} ${c.bg} ${c.text}` : "border-slate-700 bg-slate-900/50 text-slate-500 hover:border-slate-600"
+                      }`}
+                      style={isActive ? { boxShadow:`0 0 30px ${c.glow}` } : {}}>
+                      <Icon className={`w-8 h-8 ${isActive ? c.text : "text-slate-600"}`}/>
+                      <span>{m.label}</span>
+                      <span className={`text-xs font-normal ${isActive ? "opacity-80" : "text-slate-700"}`}>{m.sub}</span>
+                    </button>
+                  );
+                })}
+                {/* STOP button */}
+                <button className="rounded-2xl border-2 border-red-500/40 bg-red-500/10 flex flex-col items-center justify-center gap-2 text-red-400 hover:border-red-400 transition-all font-black tracking-widest text-lg"
+                  onClick={onBack}>
+                  <Square className="w-8 h-8"/>
+                  <span>STOP</span>
+                  <span className="text-xs font-normal opacity-70">Dừng hoàn toàn</span>
+                </button>
               </div>
 
-              {/* Vehicle info row */}
-              <div className="grid grid-cols-3 gap-3">
-                {[
-                  { label: "Loại xe", value: "Sedan" },
-                  { label: "Màu sắc", value: "Trắng bạc" },
-                  { label: "Vào lúc", value: new Date().toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) },
-                ].map(({ label, value }) => (
-                  <div key={label} className="bg-slate-800/50 border border-slate-700/50 rounded-lg p-3">
-                    <div className="text-[10px] text-slate-500 uppercase tracking-wider">{label}</div>
-                    <div className="text-white font-bold text-sm mt-1">{value}</div>
+              {/* usage stats row */}
+              <div className="flex gap-3">
+                {[{ l:"Thời gian đã dùng", v:`00:${String(Math.floor(elapsedSec/60)).padStart(2,"0")}:${String(elapsedSec%60).padStart(2,"0")}` },
+                  { l:"Chi phí/phút", v:`${activeModeData.cost.toLocaleString()}đ/phút` },
+                  { l:"Tổng tiền hiện tại", v:`${totalCost.toLocaleString()}đ` }
+                ].map(({ l, v }) => (
+                  <div key={l} className="flex-1 rounded-xl border border-slate-700/50 bg-slate-800/30 px-4 py-2.5">
+                    <div className="text-[9px] text-slate-500 uppercase tracking-widest">{l}</div>
+                    <div className="font-mono font-bold text-white mt-0.5 text-sm">{v}</div>
                   </div>
                 ))}
               </div>
             </div>
 
-            {/* Service Selection */}
-            <div
-              className="flex flex-col p-6 gap-4"
-              style={{ flex: "0 0 50%", background: "#05080f" }}
-            >
-              <div>
-                <div className="text-[11px] font-bold text-cyan-600 uppercase tracking-[0.25em] mb-1">Bước 2 / 3</div>
-                <h2 className="text-2xl font-black uppercase tracking-widest">Chọn dịch vụ</h2>
-              </div>
-
-              <div className="flex flex-col gap-3 flex-1">
-                {PACKAGES.map((pkg) => {
-                  const isSelected = selected === pkg.id;
-                  return (
-                    <button
-                      key={pkg.id}
-                      onClick={() => setSelected(pkg.id)}
-                      className={`relative rounded-2xl border-2 p-4 text-left transition-all duration-300 group ${
-                        isSelected
-                          ? `${pkg.border} ${pkg.selectedBg} ${pkg.glow}`
-                          : "border-slate-700/50 bg-slate-900/40 hover:border-slate-600"
-                      }`}
-                      style={isSelected && pkg.color === "cyan" ? { boxShadow: "0 0 30px rgba(6,182,212,0.4)" } :
-                             isSelected && pkg.color === "blue" ? { boxShadow: "0 0 30px rgba(59,130,246,0.4)" } :
-                             isSelected && pkg.color === "yellow" ? { boxShadow: "0 0 30px rgba(234,179,8,0.3)" } : {}}
-                    >
-                      {/* Badge */}
-                      {pkg.badge && (
-                        <div className={`absolute top-3 right-3 px-2 py-0.5 rounded-full text-[10px] font-black tracking-wider overflow-hidden ${
-                          pkg.color === "yellow" ? "bg-yellow-500/20 text-yellow-400 border border-yellow-500/40" : "bg-blue-500/20 text-blue-400 border border-blue-500/40"
-                        }`}>
-                          <span className="relative z-10">{pkg.badge}</span>
-                          {isSelected && <span className="absolute inset-0 badge-shimmer" />}
-                        </div>
-                      )}
-
-                      <div className="flex items-start gap-4">
-                        {/* Icon */}
-                        <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${isSelected ? pkg.bg : "bg-slate-800"}`}>
-                          <Car className={`w-5 h-5 ${isSelected ? pkg.accent : "text-slate-500"}`} />
-                        </div>
-
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-baseline gap-3 mb-2">
-                            <span className={`font-black text-lg tracking-wider ${isSelected ? pkg.accent : "text-slate-300"}`}>{pkg.name}</span>
-                            <span className="text-slate-500 text-xs font-mono">{pkg.nameEn}</span>
-                          </div>
-
-                          <div className="flex flex-wrap gap-x-3 gap-y-1">
-                            {pkg.features.map((f) => (
-                              <span key={f} className="flex items-center gap-1 text-xs text-slate-400">
-                                <span className={`w-1 h-1 rounded-full ${isSelected ? pkg.accent : "bg-slate-600"}`} style={{ background: isSelected ? "currentColor" : undefined }} />
-                                {f}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="text-right shrink-0">
-                          <div className={`font-black text-xl tabular-nums ${isSelected ? pkg.accent : "text-slate-400"}`}>
-                            {pkg.price.toLocaleString("vi-VN")}đ
-                          </div>
-                          <div className="text-slate-500 text-xs mt-0.5">~{pkg.time} phút</div>
-                        </div>
-                      </div>
-
-                      {/* Selected indicator bar */}
-                      {isSelected && (
-                        <div className={`absolute bottom-0 left-6 right-6 h-[2px] rounded-full ${
-                          pkg.color === "cyan" ? "bg-cyan-400" : pkg.color === "blue" ? "bg-blue-400" : "bg-yellow-400"
-                        }`} />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* ───── PAYMENT SECTION ───── */}
-          <div
-            className="border-t border-cyan-900/30 px-6 py-4"
-            style={{ background: "linear-gradient(90deg, #060a16 0%, #08101f 50%, #060a16 100%)" }}
-          >
-            <div className="flex items-center gap-6">
-
-              {/* Payment methods */}
-              <div className="flex flex-col gap-2 shrink-0">
-                <div className="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Thanh toán</div>
-                <div className="flex gap-2">
-                  {PAYMENT_METHODS.map((m) => {
-                    const Icon = m.icon;
-                    const isActive = payMethod === m.id;
-                    return (
-                      <button
-                        key={m.id}
-                        onClick={() => setPayMethod(m.id)}
-                        className={`flex flex-col items-center gap-1 px-3 py-2 rounded-xl border transition-all duration-200 ${
-                          isActive
-                            ? "border-cyan-500/70 bg-cyan-500/15 text-cyan-300"
-                            : "border-slate-700 bg-slate-800/50 text-slate-500 hover:border-slate-600"
-                        }`}
-                      >
-                        <Icon className="w-4 h-4" />
-                        <span className="text-[9px] whitespace-nowrap font-medium">{m.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Divider */}
-              <div className="w-px h-16 bg-slate-700/50 shrink-0" />
-
-              {/* QR Code */}
-              <div className="flex items-center gap-4 shrink-0">
-                <div
-                  className="w-20 h-20 bg-white rounded-xl flex items-center justify-center"
-                  style={{ boxShadow: "0 0 20px rgba(6,182,212,0.3)" }}
-                >
-                  {/* QR pattern placeholder */}
-                  <div className="grid grid-cols-5 gap-[2px] p-1">
-                    {Array.from({ length: 25 }).map((_, i) => (
-                      <div
-                        key={i}
-                        className={`w-2.5 h-2.5 rounded-[1px] ${[0,1,2,5,7,10,12,14,17,19,20,21,22,6,13,18,24,3,23,8].includes(i) ? "bg-black" : "bg-white"}`}
-                      />
-                    ))}
+            {/* usage instructions */}
+            <div className="w-48 flex flex-col gap-3">
+              <div className="text-xs text-slate-500 uppercase tracking-widest font-bold">Hướng dẫn sử dụng</div>
+              <div className="flex-1 rounded-2xl border border-slate-700/50 bg-slate-800/20 p-4 space-y-4 text-sm text-slate-300">
+                {["Giữ súng cách xe 20–30cm", "Phun đều từ trên xuống dưới", "Tránh phun trực tiếp vào kính", "Đổi chế độ bằng nút bên trái"].map((tip, i) => (
+                  <div key={i} className="flex gap-3">
+                    <span className="text-cyan-500 font-bold shrink-0">{i+1}</span>
+                    <span className="text-slate-400 text-xs leading-relaxed">{tip}</span>
                   </div>
-                </div>
-                <div>
-                  <div className="text-[10px] text-slate-500 uppercase tracking-widest">Quét để thanh toán</div>
-                  <div className="text-xs text-cyan-400 font-mono mt-1">SMARTWASH-51H12345</div>
-                  <div className="text-[10px] text-slate-600 mt-1">Hết hạn sau: 04:58</div>
-                </div>
-              </div>
-
-              {/* Divider */}
-              <div className="w-px h-16 bg-slate-700/50 shrink-0" />
-
-              {/* Bill summary */}
-              <div className="flex-1">
-                <div className="flex justify-between items-center mb-2">
-                  <span className="text-slate-400 text-sm">{pkg.name} — {pkg.nameEn}</span>
-                  <span className="text-white font-bold font-mono">{pkg.price.toLocaleString("vi-VN")}đ</span>
-                </div>
-                <div className="flex justify-between items-center mb-2">
-                  <span className="text-slate-500 text-xs">Số dư ví khách hàng</span>
-                  <span className="text-cyan-400 font-mono text-sm font-bold">500,000đ</span>
-                </div>
-                <div className="h-px bg-slate-700/50 my-2" />
-                <div className="flex justify-between items-center">
-                  <span className="text-slate-300 font-semibold text-sm uppercase tracking-wider">Tổng thanh toán</span>
-                  <span
-                    className="text-2xl font-black font-mono text-white"
-                    style={{ textShadow: "0 0 20px rgba(6,182,212,0.5)" }}
-                  >
-                    {pkg.price.toLocaleString("vi-VN")}đ
-                  </span>
-                </div>
-              </div>
-
-              {/* Divider */}
-              <div className="w-px h-16 bg-slate-700/50 shrink-0" />
-
-              {/* CTA Buttons */}
-              <div className="flex flex-col gap-2 shrink-0 w-48">
-                <button className="w-full py-2.5 px-4 rounded-xl border border-cyan-500/40 bg-cyan-500/10 text-cyan-300 text-sm font-bold tracking-wide hover:bg-cyan-500/20 transition-all">
-                  SỬ DỤNG SỐ DƯ
-                </button>
-                <button
-                  className="w-full py-3 px-4 rounded-xl font-black text-black text-sm tracking-widest relative overflow-hidden group"
-                  style={{
-                    background: "linear-gradient(135deg, #06b6d4, #3b82f6)",
-                    boxShadow: "0 0 30px rgba(6,182,212,0.5), 0 4px 20px rgba(6,182,212,0.3)",
-                  }}
-                >
-                  <span className="relative z-10 flex items-center justify-center gap-2">
-                    <Droplets className="w-4 h-4" />
-                    BẮT ĐẦU RỬA XE
-                  </span>
-                  <span
-                    className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                    style={{ background: "linear-gradient(135deg, #22d3ee, #60a5fa)" }}
-                  />
-                </button>
+                ))}
               </div>
             </div>
           </div>
         </div>
+      </div>
 
-        {/* ───── FOOTER ───── */}
-        <div
-          className="col-start-2 border-t border-slate-800/60 flex items-center justify-center gap-10 py-2.5"
-          style={{ background: "#040610" }}
-        >
-          {[
-            { icon: ShieldCheck, label: "An toàn tuyệt đối", color: "text-green-400" },
-            { icon: Droplets, label: "Tiết kiệm nước", color: "text-blue-400" },
-            { icon: Zap, label: "Công nghệ AI", color: "text-yellow-400" },
-            { icon: Leaf, label: "Thân thiện môi trường", color: "text-emerald-400" },
-            { icon: Star, label: "Chất lượng 5 sao", color: "text-orange-400" },
-          ].map(({ icon: Icon, label, color }) => (
-            <div key={label} className="flex items-center gap-2">
-              <Icon className={`w-4 h-4 ${color}`} />
-              <span className="text-slate-500 text-xs tracking-wide">{label}</span>
+      {/* footer CTA */}
+      <div className="flex items-center justify-between px-6 py-3 border-t border-slate-800/60 bg-[#040610]">
+        <div className="text-sm text-slate-400">
+          Tổng thời gian: <span className="font-mono font-bold text-white">{fmt(elapsedSec)}</span>
+          <span className="mx-3 text-slate-700">•</span>
+          Tổng tiền: <span className="font-mono font-bold text-cyan-400">{totalCost.toLocaleString()}đ</span>
+        </div>
+        <button className="px-10 py-3.5 rounded-2xl font-black text-black text-base tracking-widest flex items-center gap-3 hover:scale-[1.02] transition-transform"
+          style={{ background:"linear-gradient(135deg,#06b6d4,#3b82f6)", boxShadow:"0 0 30px rgba(6,182,212,.5)" }}>
+          <Droplets className="w-5 h-5"/>
+          KẾT THÚC & THANH TOÁN
+          <ArrowRight className="w-5 h-5"/>
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────── auto-wash screen ─────────────────────────── */
+function AutoWashScreen({ onBack }: { onBack: () => void }) {
+  const totalSec = AUTO_STEPS.reduce((a, s) => a + s.duration, 0);
+  const [elapsed, setElapsed] = useState(0);
+  const [done, setDone] = useState(false);
+
+  useEffect(() => {
+    if (done) return;
+    const id = setInterval(() => setElapsed(s => {
+      if (s >= totalSec - 1) { setDone(true); return totalSec; }
+      return s + 1;
+    }), 1000);
+    return () => clearInterval(id);
+  }, [done, totalSec]);
+
+  let acc = 0;
+  const activeStepIdx = AUTO_STEPS.findIndex(s => {
+    if (elapsed < acc + s.duration) return true;
+    acc += s.duration;
+    return false;
+  });
+  const currentIdx = done ? AUTO_STEPS.length - 1 : (activeStepIdx >= 0 ? activeStepIdx : AUTO_STEPS.length - 1);
+
+  let stepElapsed = elapsed;
+  for (let i = 0; i < currentIdx && i < AUTO_STEPS.length - 1; i++) stepElapsed -= AUTO_STEPS[i].duration;
+  const stepDur = AUTO_STEPS[currentIdx]?.duration || 1;
+  const stepPct = done ? 100 : Math.min(100, (stepElapsed / stepDur) * 100);
+  const remaining = Math.max(0, totalSec - elapsed);
+
+  const carPos = Math.min(85, (elapsed / totalSec) * 85);
+
+  return (
+    <div className="flex flex-col h-full">
+      {/* header */}
+      <div className="flex items-center gap-4 px-6 py-3 border-b border-slate-800/60 bg-[#061a0c]">
+        <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-800/60 border border-slate-700">
+          <span className="text-[10px] text-slate-500 uppercase tracking-widest">Biển số</span>
+          <span className="font-black text-white font-mono tracking-wider">51H-123.45</span>
+        </div>
+        <div className="flex items-center gap-2 px-4 py-2 rounded-xl border border-green-500/30 bg-green-500/10">
+          <span className="text-[10px] text-slate-500 uppercase tracking-widest">Gói dịch vụ</span>
+          <span className="text-green-400 font-bold">TIÊU CHUẨN</span>
+        </div>
+        <div className="ml-auto flex items-center gap-3">
+          {!done ? (
+            <div className="flex items-center gap-2 px-4 py-2 rounded-xl border border-green-500/50 bg-green-500/10">
+              <span className="w-2 h-2 rounded-full bg-green-400 animate-pulse"/>
+              <span className="text-green-400 font-black tracking-widest text-sm">ĐANG RỬA</span>
             </div>
-          ))}
+          ) : (
+            <div className="flex items-center gap-2 px-4 py-2 rounded-xl border border-cyan-500/50 bg-cyan-500/10">
+              <CheckCircle2 className="w-4 h-4 text-cyan-400"/>
+              <span className="text-cyan-400 font-black tracking-widest text-sm">HOÀN TẤT</span>
+            </div>
+          )}
+        </div>
+        <button onClick={onBack} className="ml-2 px-4 py-2 rounded-xl border border-slate-700 text-slate-400 text-xs hover:border-slate-500 transition-all">
+          THOÁT
+        </button>
+      </div>
+
+      <div className="flex flex-1 min-h-0">
+        {/* main */}
+        <div className="flex-1 flex flex-col px-6 py-4 gap-4">
+
+          {/* step workflow */}
+          <div className="flex items-center gap-0">
+            {AUTO_STEPS.map((step, i) => {
+              const isDone   = i < currentIdx || done;
+              const isActive = i === currentIdx && !done;
+              return (
+                <div key={step.label} className="flex items-center flex-1">
+                  <div className={`flex-1 flex flex-col items-center gap-1 py-3 px-1 rounded-xl border transition-all duration-500 ${
+                    isActive ? "border-green-500/70 bg-green-500/10" :
+                    isDone   ? "border-green-600/30 bg-green-900/10" :
+                    "border-slate-800 bg-slate-900/30"
+                  }`} style={isActive ? { boxShadow:"0 0 22px rgba(34,197,94,.35)" } : {}}>
+                    <div className={`w-9 h-9 rounded-full border-2 flex items-center justify-center transition-all ${
+                      isActive ? "border-green-400 bg-green-500/20" :
+                      isDone   ? "border-green-600 bg-green-900/20" :
+                      "border-slate-700 bg-slate-800"
+                    }`}>
+                      {isDone
+                        ? <CheckCircle2 className="w-4 h-4 text-green-500"/>
+                        : <span className={`text-xs font-black ${isActive?"text-green-400":"text-slate-600"}`}>{i+1}</span>
+                      }
+                    </div>
+                    <div className={`text-xs font-black tracking-wide text-center ${isActive?"text-green-400":isDone?"text-green-600":"text-slate-600"}`}>{step.label}</div>
+                    <div className={`text-[9px] text-center ${isActive?"text-green-700":isDone?"text-green-900":"text-slate-700"}`}>{step.sub}</div>
+                  </div>
+                  {i < AUTO_STEPS.length - 1 && (
+                    <div className="w-3 h-0.5 shrink-0 relative overflow-hidden">
+                      <div className={`absolute inset-0 ${isDone?"bg-green-600":"bg-slate-800"}`}/>
+                      {isActive && <div className="absolute inset-0 bg-green-400 animate-pulse"/>}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {/* tunnel animation + active step info */}
+          <div className="flex gap-4 flex-1 min-h-0">
+
+            {/* tunnel */}
+            <div className="flex-1 flex flex-col gap-3">
+              <div className="text-xs text-slate-500 uppercase tracking-widest font-bold">
+                BƯỚC HIỆN TẠI: <span className="text-green-400">{AUTO_STEPS[currentIdx]?.label}</span>
+              </div>
+
+              {/* tunnel visual */}
+              <div className="flex-1 rounded-2xl border border-green-500/20 bg-black/50 relative overflow-hidden"
+                style={{ boxShadow:"inset 0 0 40px rgba(34,197,94,.05)" }}>
+                {/* grid bg */}
+                <div className="absolute inset-0 opacity-10" style={{ backgroundImage:"repeating-linear-gradient(90deg,rgba(34,197,94,0.3) 0,rgba(34,197,94,0.3) 1px,transparent 1px,transparent 60px),repeating-linear-gradient(0deg,rgba(34,197,94,0.3) 0,rgba(34,197,94,0.3) 1px,transparent 1px,transparent 60px)" }}/>
+
+                {/* tunnel walls */}
+                <div className="absolute top-0 left-0 right-0 h-8 bg-gradient-to-b from-green-900/30 to-transparent"/>
+                <div className="absolute bottom-0 left-0 right-0 h-8 bg-gradient-to-t from-green-900/30 to-transparent"/>
+
+                {/* conveyor belt lines */}
+                <div className="absolute bottom-6 left-0 right-0 h-2 opacity-30" style={{ backgroundImage:"repeating-linear-gradient(90deg,rgba(34,197,94,0.8) 0,rgba(34,197,94,0.8) 20px,transparent 20px,transparent 40px)", animation:"conveyorMove 1s linear infinite" }}/>
+
+                {/* brushes (shown during step 1) */}
+                {currentIdx === 1 && !done && [25,50,75].map(pct => (
+                  <div key={pct} className="absolute top-4 bottom-4 w-3 bg-gradient-to-b from-green-400/40 via-green-400/20 to-green-400/40 rounded-full"
+                    style={{ left:`${pct}%`, animation:"brushSpin 0.8s ease-in-out infinite alternate" }}/>
+                ))}
+
+                {/* water spray (step 2 / rinse) */}
+                {(currentIdx === 2) && !done && (
+                  <div className="absolute inset-0 pointer-events-none">
+                    {[20,40,60,80].map(x => (
+                      <div key={x} className="absolute top-0 w-0.5 bg-gradient-to-b from-cyan-400/60 to-transparent" style={{ left:`${x}%`, height:`${40+Math.random()*30}%`, animation:"waterDrop 0.6s ease-in-out infinite alternate" }}/>
+                    ))}
+                  </div>
+                )}
+
+                {/* car SVG moving */}
+                <div className="absolute" style={{ left:`${carPos}%`, top:"50%", transform:"translateY(-50%)", transition:"left 1s linear" }}>
+                  <svg viewBox="0 0 160 70" className="w-40" fill="none">
+                    <rect x="15" y="30" width="130" height="30" rx="6" fill="rgba(34,197,94,0.15)" stroke="rgba(34,197,94,0.5)" strokeWidth="1.5"/>
+                    <rect x="35" y="10" width="90" height="28" rx="6" fill="rgba(34,197,94,0.1)" stroke="rgba(34,197,94,0.3)" strokeWidth="1.5"/>
+                    <circle cx="40" cy="62" r="11" fill="rgba(34,197,94,0.1)" stroke="rgba(34,197,94,0.5)" strokeWidth="2"/>
+                    <circle cx="120" cy="62" r="11" fill="rgba(34,197,94,0.1)" stroke="rgba(34,197,94,0.5)" strokeWidth="2"/>
+                    <rect x="40" y="14" width="35" height="18" rx="3" fill="rgba(34,197,94,0.07)" stroke="rgba(34,197,94,0.2)" strokeWidth="1"/>
+                    <rect x="85" y="14" width="35" height="18" rx="3" fill="rgba(34,197,94,0.07)" stroke="rgba(34,197,94,0.2)" strokeWidth="1"/>
+                  </svg>
+                </div>
+
+                {/* progress bar inside tunnel */}
+                <div className="absolute bottom-2 left-4 right-4">
+                  <div className="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                    <div className="h-full rounded-full bg-green-400 transition-all duration-1000" style={{ width:`${(elapsed/totalSec)*100}%`, boxShadow:"0 0 10px rgba(34,197,94,.6)" }}/>
+                  </div>
+                </div>
+
+                {/* active step label */}
+                <div className="absolute top-4 left-4 flex items-center gap-2 bg-black/60 backdrop-blur-sm border border-green-500/30 rounded-full px-3 py-1.5">
+                  <span className="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse"/>
+                  <span className="text-green-400 font-mono text-xs font-bold tracking-widest">
+                    {done ? "HOÀN TẤT" : `ĐANG ${AUTO_STEPS[currentIdx]?.label}`}
+                  </span>
+                </div>
+
+                {/* step progress bar */}
+                {!done && currentIdx < AUTO_STEPS.length - 1 && (
+                  <div className="absolute top-4 right-4 flex items-center gap-2 bg-black/60 backdrop-blur-sm border border-slate-700 rounded-full px-3 py-1.5">
+                    <span className="text-slate-400 text-xs font-mono">{Math.round(stepPct)}%</span>
+                  </div>
+                )}
+              </div>
+
+              {/* step progress bar full width */}
+              {!done && (
+                <div>
+                  <div className="flex justify-between text-[10px] text-slate-500 mb-1">
+                    <span className="uppercase tracking-widest">{AUTO_STEPS[currentIdx]?.label} — {AUTO_STEPS[currentIdx]?.sub}</span>
+                    <span className="font-mono">{Math.round(stepPct)}%</span>
+                  </div>
+                  <div className="h-2 rounded-full bg-slate-800 overflow-hidden">
+                    <div className="h-full rounded-full transition-all duration-1000" style={{ width:`${stepPct}%`, background:"linear-gradient(90deg,#16a34a,#22c55e)", boxShadow:"0 0 12px rgba(34,197,94,.5)" }}/>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* right column: timer + instructions */}
+            <div className="w-56 flex flex-col gap-3">
+              {/* timer */}
+              <div className="rounded-2xl border border-green-500/40 bg-green-500/8 p-5 text-center" style={{ boxShadow:"0 0 25px rgba(34,197,94,.2)" }}>
+                <div className="text-xs text-slate-500 uppercase tracking-widest mb-1">{done ? "Đã hoàn thành" : "Thời gian còn lại"}</div>
+                <div className="text-5xl font-black font-mono text-white mt-1" style={{ textShadow:"0 0 20px rgba(34,197,94,.5)" }}>
+                  {fmt(remaining)}
+                </div>
+                <div className="mt-3 h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                  <div className="h-full rounded-full transition-all duration-1000" style={{ width:`${(elapsed/totalSec)*100}%`, background:"linear-gradient(90deg,#16a34a,#22c55e)" }}/>
+                </div>
+              </div>
+
+              {/* info */}
+              {[{ l:"Gói dịch vụ", v:"Tiêu Chuẩn" }, { l:"Thời gian dự kiến", v:"~10 phút" }, { l:"Chi phí", v:"90,000đ" }].map(({ l, v }) => (
+                <div key={l} className="rounded-xl border border-slate-700/50 bg-slate-800/30 px-4 py-2.5 flex justify-between items-center">
+                  <span className="text-xs text-slate-500">{l}</span>
+                  <span className="font-bold text-white text-sm">{v}</span>
+                </div>
+              ))}
+
+              {/* safety instructions */}
+              <div className="rounded-2xl border border-orange-500/30 bg-orange-500/5 p-4">
+                <div className="flex items-center gap-2 mb-3">
+                  <AlertTriangle className="w-4 h-4 text-orange-400"/>
+                  <span className="text-orange-400 font-bold text-xs uppercase tracking-widest">Hướng dẫn an toàn</span>
+                </div>
+                <ul className="space-y-2">
+                  {["Vui lòng về số N", "Không đạp thắng", "Không mở cửa xe", "Không ra khỏi xe"].map(tip => (
+                    <li key={tip} className="flex items-center gap-2 text-xs text-slate-300">
+                      <span className="w-1 h-1 rounded-full bg-orange-400 shrink-0"/>
+                      {tip}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* footer */}
+      <div className="flex items-center justify-between px-6 py-3 border-t border-slate-800/60 bg-[#040610]">
+        <div className="text-sm text-slate-400">
+          {done ? "✓ Xe đã được rửa sạch. Cảm ơn quý khách!" : <>Đang xử lý bước <span className="text-green-400 font-bold">{AUTO_STEPS[currentIdx]?.label}</span> — vui lòng chờ trong xe</>}
+        </div>
+        <div className="flex gap-3">
+          <button className="px-8 py-3 rounded-2xl border border-slate-600 bg-slate-800/50 text-slate-300 font-bold tracking-wider flex items-center gap-2 hover:border-slate-500 transition-all">
+            <Printer className="w-4 h-4"/> IN HÓA ĐƠN
+          </button>
+          <button className="px-10 py-3 rounded-2xl font-black text-black text-sm tracking-widest flex items-center gap-2 hover:scale-[1.02] transition-transform"
+            style={{ background:"linear-gradient(135deg,#22c55e,#16a34a)", boxShadow:"0 0 25px rgba(34,197,94,.45)" }}>
+            <CheckCircle2 className="w-5 h-5"/>
+            KẾT THÚC
+            <ArrowRight className="w-4 h-4"/>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ─────────────────────────── root kiosk ─────────────────────────── */
+const SIDEBAR_STEP: Record<Screen, number> = { select: 1, "self-service": 3, "auto-wash": 3 };
+
+export default function KioskPage() {
+  const [screen, setScreen] = useState<Screen>("select");
+  const [transitioning, setTransitioning] = useState(false);
+
+  const navigate = useCallback((to: Screen) => {
+    setTransitioning(true);
+    setTimeout(() => {
+      setScreen(to);
+      setTransitioning(false);
+    }, 300);
+  }, []);
+
+  return (
+    <div className="w-screen h-screen bg-[#05080f] text-white overflow-hidden select-none" style={{ fontFamily:"'Inter','SF Pro Display',system-ui,sans-serif" }}>
+      <style>{`
+        @keyframes brushSpin { 0%{transform:scaleX(1) skewY(-5deg)} 100%{transform:scaleX(1.3) skewY(5deg)} }
+        @keyframes conveyorMove { 0%{background-position:0 0} 100%{background-position:40px 0} }
+        @keyframes waterDrop { 0%{opacity:.3;height:30%} 100%{opacity:.8;height:60%} }
+        @keyframes pulseGlow { 0%,100%{opacity:.4} 50%{opacity:1} }
+        @keyframes slideIn { from{opacity:0;transform:translateX(32px)} to{opacity:1;transform:translateX(0)} }
+        .screen-enter { animation: slideIn .3s ease-out forwards; }
+      `}</style>
+
+      <div className="w-full h-full grid" style={{ gridTemplateColumns:"220px 1fr" }}>
+        <Sidebar step={SIDEBAR_STEP[screen]} screen={screen} />
+
+        <div key={screen} className={`screen-enter overflow-hidden flex flex-col ${transitioning ? "opacity-0" : ""}`}
+          style={{ transition:"opacity .15s ease" }}>
+          {screen === "select" && (
+            <ServiceSelectScreen onSelect={s => navigate(s)} />
+          )}
+          {screen === "self-service" && (
+            <SelfServiceScreen onBack={() => navigate("select")} />
+          )}
+          {screen === "auto-wash" && (
+            <AutoWashScreen onBack={() => navigate("select")} />
+          )}
         </div>
       </div>
     </div>
