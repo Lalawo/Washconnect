@@ -16,6 +16,7 @@ import AdminDevices from "@/pages/admin-devices";
 import TechnicianPanel from "@/pages/technician";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
+import Kiosk from "@/pages/kiosk";
 import AppLayout from "@/components/layout/AppLayout";
 
 const queryClient = new QueryClient();
@@ -33,6 +34,7 @@ function Router() {
     <Switch>
       <Route path="/login" component={Login} />
       <Route path="/register" component={Register} />
+      <Route path="/kiosk" component={Kiosk} />
       <Route path="/wash" component={WashControl} />
       <Route path="/scan" component={Scan} />
       <Route path="/wallet">
