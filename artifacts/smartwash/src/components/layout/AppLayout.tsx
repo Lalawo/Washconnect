@@ -31,6 +31,10 @@ export default function AppLayout({ children }: AppLayoutProps) {
     if (!isLoading && !user && !['/login', '/register'].includes(location)) {
       setLocation("/login");
     }
+    // Customers always land on the kiosk screen
+    if (!isLoading && user && user.role === 'customer' && location === '/') {
+      setLocation("/kiosk");
+    }
   }, [isLoading, user, location, setLocation]);
 
   const handleLogout = () => {
