@@ -13,6 +13,9 @@ import Membership from "@/pages/membership";
 import Sessions from "@/pages/sessions";
 import AdminDashboard from "@/pages/admin";
 import AdminDevices from "@/pages/admin-devices";
+import AdminCustomers from "@/pages/admin-customers";
+import AdminCustomerDetail from "@/pages/admin-customer-detail";
+import AdminVehicles from "@/pages/admin-vehicles";
 import TechnicianPanel from "@/pages/technician";
 import Login from "@/pages/login";
 import Register from "@/pages/register";
@@ -48,6 +51,15 @@ function Router() {
       </Route>
       <Route path="/admin/devices">
         <LayoutRoute component={AdminDevices} />
+      </Route>
+      <Route path="/admin/customers/:id">
+        <LayoutRoute component={AdminCustomerDetail} />
+      </Route>
+      <Route path="/admin/customers">
+        <LayoutRoute component={AdminCustomers} />
+      </Route>
+      <Route path="/admin/vehicles">
+        <LayoutRoute component={AdminVehicles} />
       </Route>
       <Route path="/admin">
         <LayoutRoute component={AdminDashboard} />

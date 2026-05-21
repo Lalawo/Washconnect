@@ -1,17 +1,10 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
-import { 
-  Home, 
-  Droplets, 
-  QrCode, 
-  Wallet, 
-  Award, 
-  Clock, 
-  LayoutDashboard, 
-  Server, 
-  Wrench, 
-  LogOut,
-  User
+import {
+  Home, Droplets, QrCode, Wallet, Award, Clock,
+  LayoutDashboard, Server, Wrench, LogOut, User,
+  Users, Bike, ChevronDown, ChevronRight,
+  Building2, BarChart2, ShieldCheck
 } from "lucide-react";
 import { useGetMe } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -20,19 +13,45 @@ interface AppLayoutProps {
   children: React.ReactNode;
 }
 
+const ADMIN_SECTIONS = [
+  {
+    label: "Customer Management",
+    items: [
+      { href: "/admin/customers", icon: Users,    label: "Khách hàng" },
+      { href: "/admin/vehicles",  icon: Bike,     label: "Phương tiện" },
+    ],
+  },
+  {
+    label: "Workshop",
+    items: [
+      { href: "/admin",         icon: LayoutDashboard, label: "Dashboard"    },
+      { href: "/admin/devices", icon: Server,          label: "Thiết bị IoT" },
+      { href: "/technician",    icon: Wrench,          label: "Kỹ thuật viên"},
+    ],
+  },
+  {
+    label: "Reports",
+    items: [
+      { href: "/admin/reports", icon: BarChart2, label: "Doanh thu & KPI" },
+    ],
+  },
+];
+
 export default function AppLayout({ children }: AppLayoutProps) {
   const [location, setLocation] = useLocation();
-  const { data: user, isLoading } = useGetMe({
-    query: { retry: false }
+  const { data: user, isLoading } = useGetMe({ query: { retry: false } });
+
+  const [openSections, setOpenSections] = useState<Record<string, boolean>>({
+    "Customer Management": true,
+    "Workshop": true,
+    "Reports": false,
   });
 
-  // All hooks must run before any early returns
   useEffect(() => {
-    if (!isLoading && !user && !['/login', '/register'].includes(location)) {
+    if (!isLoading && !user && !["/login", "/register"].includes(location)) {
       setLocation("/login");
     }
-    // Customers always land on the kiosk screen
-    if (!isLoading && user && user.role === 'customer' && location === '/') {
+    if (!isLoading && user && user.role === "customer" && location === "/") {
       setLocation("/kiosk");
     }
   }, [isLoading, user, location, setLocation]);
@@ -42,12 +61,19 @@ export default function AppLayout({ children }: AppLayoutProps) {
     setLocation("/login");
   };
 
-  const NavItem = ({ href, icon: Icon, label }: { href: string, icon: any, label: string }) => {
-    const isActive = location === href;
+  const NavItem = ({ href, icon: Icon, label }: { href: string; icon: any; label: string }) => {
+    const isActive = location === href || (href !== "/" && location.startsWith(href));
     return (
-      <Link href={href} className={`flex items-center gap-3 px-4 py-3 rounded-md transition-colors ${isActive ? 'bg-primary/20 text-primary border border-primary/50' : 'text-muted-foreground hover:bg-muted hover:text-foreground'}`}>
-        <Icon className="w-5 h-5" />
-        <span className="font-medium tracking-wide">{label}</span>
+      <Link
+        href={href}
+        className={`flex items-center gap-3 px-3 py-2 rounded-lg transition-colors text-sm ${
+          isActive
+            ? "bg-primary/15 text-primary border border-primary/40"
+            : "text-muted-foreground hover:bg-muted hover:text-foreground"
+        }`}
+      >
+        <Icon className="w-4 h-4 shrink-0" />
+        <span className="font-medium">{label}</span>
       </Link>
     );
   };
@@ -55,83 +81,119 @@ export default function AppLayout({ children }: AppLayoutProps) {
   if (isLoading) {
     return (
       <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin"></div>
+        <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin" />
       </div>
     );
   }
 
-  if (!user && !['/login', '/register'].includes(location)) {
-    return null;
-  }
+  if (!user && !["/login", "/register"].includes(location)) return null;
 
-  const role = user?.role || 'customer';
+  const role = user?.role || "customer";
 
   return (
     <div className="min-h-screen bg-background text-foreground flex">
       {/* Sidebar */}
       <aside className="w-64 border-r border-border bg-card flex flex-col hidden md:flex shrink-0">
-        <div className="h-16 flex items-center px-6 border-b border-border">
-          <Droplets className="w-6 h-6 text-primary mr-2" />
-          <span className="font-black text-lg tracking-wider">SMART<span className="text-primary">WASH</span></span>
+        {/* Logo */}
+        <div className="h-14 flex items-center gap-2 px-5 border-b border-border shrink-0">
+          <Droplets className="w-5 h-5 text-primary" />
+          <span className="font-black text-base tracking-wider">
+            SMART<span className="text-primary">WASH</span>
+          </span>
         </div>
-        
-        <div className="flex-1 overflow-y-auto py-6 px-4 flex flex-col gap-2">
-          {/* Common / Customer */}
-          <div className="mb-4">
-            <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2 px-2">Customer</div>
-            <NavItem href="/" icon={Home} label="Overview" />
-            <NavItem href="/scan" icon={QrCode} label="Scan & Wash" />
-            <NavItem href="/wash" icon={Droplets} label="Active Wash" />
-            <NavItem href="/wallet" icon={Wallet} label="Wallet" />
-            <NavItem href="/membership" icon={Award} label="Membership" />
-            <NavItem href="/sessions" icon={Clock} label="History" />
-          </div>
 
-          {/* Admin */}
-          {(role === 'admin' || role === 'technician') && (
-            <div className="mb-4">
-              <div className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-2 px-2">Management</div>
-              {role === 'admin' && (
-                <>
-                  <NavItem href="/admin" icon={LayoutDashboard} label="Dashboard" />
-                  <NavItem href="/admin/devices" icon={Server} label="Devices" />
-                </>
-              )}
-              <NavItem href="/technician" icon={Wrench} label="Technician Panel" />
+        <div className="flex-1 overflow-y-auto py-4 px-3 flex flex-col gap-1">
+          {/* Customer section */}
+          {role === "customer" && (
+            <div className="space-y-0.5">
+              <div className="text-[9px] font-black text-muted-foreground/60 uppercase tracking-[.2em] px-3 py-1.5">
+                Khách hàng
+              </div>
+              <NavItem href="/"           icon={Home}    label="Tổng quan"    />
+              <NavItem href="/scan"        icon={QrCode}  label="Quét & Rửa"  />
+              <NavItem href="/wash"        icon={Droplets}label="Đang rửa"    />
+              <NavItem href="/wallet"      icon={Wallet}  label="Ví điện tử"  />
+              <NavItem href="/membership"  icon={Award}   label="Thành viên"  />
+              <NavItem href="/sessions"    icon={Clock}   label="Lịch sử"     />
+            </div>
+          )}
+
+          {/* Technician section */}
+          {role === "technician" && (
+            <div className="space-y-0.5">
+              <div className="text-[9px] font-black text-muted-foreground/60 uppercase tracking-[.2em] px-3 py-1.5">
+                Kỹ thuật viên
+              </div>
+              <NavItem href="/technician" icon={Wrench} label="Bảng kỹ thuật" />
+            </div>
+          )}
+
+          {/* Admin sections */}
+          {role === "admin" && (
+            <div className="space-y-3">
+              {ADMIN_SECTIONS.map(section => {
+                const isOpen = openSections[section.label] ?? true;
+                return (
+                  <div key={section.label}>
+                    <button
+                      onClick={() => setOpenSections(s => ({ ...s, [section.label]: !isOpen }))}
+                      className="w-full flex items-center justify-between px-3 py-1.5 text-[9px] font-black uppercase tracking-[.2em] text-muted-foreground/60 hover:text-muted-foreground transition-colors"
+                    >
+                      <span>{section.label}</span>
+                      {isOpen
+                        ? <ChevronDown className="w-2.5 h-2.5" />
+                        : <ChevronRight className="w-2.5 h-2.5" />
+                      }
+                    </button>
+                    {isOpen && (
+                      <div className="space-y-0.5">
+                        {section.items.map(item => (
+                          <NavItem key={item.href} {...item} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
 
-        <div className="p-4 border-t border-border">
-          <div className="flex items-center gap-3 mb-4 px-2">
-            <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center border border-border">
-              <User className="w-5 h-5 text-muted-foreground" />
+        {/* User footer */}
+        <div className="p-3 border-t border-border shrink-0">
+          <div className="flex items-center gap-3 mb-3 px-2">
+            <div className="w-8 h-8 rounded-full bg-muted flex items-center justify-center border border-border shrink-0">
+              {role === "admin"
+                ? <ShieldCheck className="w-4 h-4 text-primary" />
+                : role === "technician"
+                ? <Wrench className="w-4 h-4 text-yellow-400" />
+                : <User className="w-4 h-4 text-muted-foreground" />
+              }
             </div>
-            <div>
-              <div className="font-bold text-sm truncate">{user?.name || 'Guest User'}</div>
-              <div className="text-xs text-primary uppercase tracking-wider">{user?.role || 'CUSTOMER'}</div>
+            <div className="min-w-0">
+              <div className="font-bold text-sm truncate">{user?.name || "Guest"}</div>
+              <div className="text-[9px] text-primary uppercase tracking-widest">{user?.role || "customer"}</div>
             </div>
           </div>
-          <Button variant="outline" className="w-full justify-start text-muted-foreground" onClick={handleLogout}>
-            <LogOut className="w-4 h-4 mr-2" />
-            Log Out
+          <Button variant="outline" size="sm" className="w-full justify-start text-muted-foreground text-xs" onClick={handleLogout}>
+            <LogOut className="w-3.5 h-3.5 mr-2" />
+            Đăng xuất
           </Button>
         </div>
       </aside>
 
-      {/* Main Content */}
+      {/* Main content */}
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
-        {/* Mobile Header */}
-        <header className="h-16 border-b border-border bg-card flex items-center justify-between px-4 md:hidden shrink-0 z-10 relative">
-          <div className="flex items-center">
-            <Droplets className="w-6 h-6 text-primary mr-2" />
-            <span className="font-black tracking-wider text-lg">SMART<span className="text-primary">WASH</span></span>
+        {/* Mobile header */}
+        <header className="h-14 border-b border-border bg-card flex items-center justify-between px-4 md:hidden shrink-0 z-10 relative">
+          <div className="flex items-center gap-2">
+            <Droplets className="w-5 h-5 text-primary" />
+            <span className="font-black tracking-wider">SMART<span className="text-primary">WASH</span></span>
           </div>
-          {/* Simplistic mobile menu toggle could go here */}
         </header>
 
         <div className="flex-1 overflow-auto bg-background/50">
-          <div className="p-4 md:p-8 max-w-7xl mx-auto">
+          <div className="p-6 md:p-8 max-w-7xl mx-auto">
             {children}
           </div>
         </div>

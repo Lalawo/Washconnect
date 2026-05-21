@@ -10,6 +10,8 @@ import walletRouter from "./wallet";
 import membershipRouter from "./membership";
 import dashboardRouter from "./dashboard";
 import technicianRouter from "./technician";
+import customersRouter from "./customers";
+import vehiclesRouter from "./vehicles";
 
 const router: IRouter = Router();
 
@@ -24,5 +26,7 @@ router.use(walletRouter);
 router.use(membershipRouter);
 router.use(dashboardRouter);
 router.use(technicianRouter);
+router.use(customersRouter);
+router.use(vehiclesRouter);
 
 export default router;

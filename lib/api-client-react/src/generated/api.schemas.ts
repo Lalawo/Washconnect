@@ -379,7 +379,118 @@ export interface ChemicalLevel {
   branchName?: string;
 }
 
+export type CustomerListItemMembershipTier = typeof CustomerListItemMembershipTier[keyof typeof CustomerListItemMembershipTier];
+
+
+export const CustomerListItemMembershipTier = {
+  bronze: 'bronze',
+  silver: 'silver',
+  gold: 'gold',
+  platinum: 'platinum',
+} as const;
+
+export interface CustomerListItem {
+  id: number;
+  name: string;
+  phone: string;
+  /** @nullable */
+  email?: string | null;
+  membershipTier: CustomerListItemMembershipTier;
+  walletBalance: number;
+  points: number;
+  vehicleCount: number;
+  totalVisits: number;
+  createdAt: string;
+}
+
+export type CustomerDetailMembershipTier = typeof CustomerDetailMembershipTier[keyof typeof CustomerDetailMembershipTier];
+
+
+export const CustomerDetailMembershipTier = {
+  bronze: 'bronze',
+  silver: 'silver',
+  gold: 'gold',
+  platinum: 'platinum',
+} as const;
+
+/**
+ * @nullable
+ */
+export type CustomerDetailMembership = {
+  tier?: string;
+  points?: number;
+  totalWashes?: number;
+  /** @nullable */
+  expiryDate?: string | null;
+} | null;
+
+export interface VehicleListItem {
+  id: number;
+  plateNumber: string;
+  vehicleType: string;
+  /** @nullable */
+  brand?: string | null;
+  /** @nullable */
+  model?: string | null;
+  /** @nullable */
+  color?: string | null;
+  customerId: number;
+  ownerName: string;
+  ownerPhone: string;
+  totalVisits: number;
+  /** @nullable */
+  lastWash?: string | null;
+  createdAt: string;
+}
+
+export interface CustomerDetail {
+  id: number;
+  name: string;
+  phone: string;
+  /** @nullable */
+  email?: string | null;
+  membershipTier: CustomerDetailMembershipTier;
+  walletBalance: number;
+  points: number;
+  totalSpend: number;
+  createdAt: string;
+  /** @nullable */
+  membership?: CustomerDetailMembership;
+  vehicles: VehicleListItem[];
+  recentSessions: WashSession[];
+}
+
+export interface VehicleDetail {
+  id: number;
+  plateNumber: string;
+  vehicleType: string;
+  /** @nullable */
+  brand?: string | null;
+  /** @nullable */
+  model?: string | null;
+  /** @nullable */
+  color?: string | null;
+  /** @nullable */
+  notes?: string | null;
+  customerId: number;
+  ownerName: string;
+  ownerPhone: string;
+  ownerTier: string;
+  createdAt: string;
+  recentSessions: WashSession[];
+}
+
 export type ListDevicesParams = {
 branchId?: number;
+};
+
+export type ListCustomersParams = {
+q?: string;
+tier?: string;
+};
+
+export type ListVehiclesParams = {
+q?: string;
+type?: string;
 };
 

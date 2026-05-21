@@ -28,6 +28,10 @@ tags:
     description: Admin dashboard
   - name: technician
     description: Technician operations
+  - name: customers
+    description: Customer management (admin)
+  - name: vehicles
+    description: Vehicle management (admin)
 
 paths:
   /healthz:
@@ -550,6 +554,98 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeviceHealthSummary"
 
+  # CUSTOMERS (admin)
+  /customers:
+    get:
+      operationId: listCustomers
+      tags: [customers]
+      summary: List customers (admin)
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: tier
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Customer list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CustomerListItem"
+
+  /customers/{id}:
+    get:
+      operationId: getCustomer
+      tags: [customers]
+      summary: Get customer detail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Customer detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerDetail"
+        "404":
+          description: Not found
+
+  # VEHICLES (admin)
+  /vehicles:
+    get:
+      operationId: listVehicles
+      tags: [vehicles]
+      summary: List vehicles (admin)
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: type
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Vehicle list
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/VehicleListItem"
+
+  /vehicles/{id}:
+    get:
+      operationId: getVehicle
+      tags: [vehicles]
+      summary: Get vehicle detail
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Vehicle detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VehicleDetail"
+        "404":
+          description: Not found
+
   # TECHNICIAN
   /technician/queue:
     get:
@@ -1000,3 +1096,134 @@ components:
           type: ["string", "null"]
         branchName:
           type: string
+
+    CustomerListItem:
+      type: object
+      required: [id, name, phone, membershipTier, walletBalance, points, vehicleCount, totalVisits, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: ["string", "null"]
+        membershipTier:
+          type: string
+          enum: [bronze, silver, gold, platinum]
+        walletBalance:
+          type: number
+        points:
+          type: integer
+        vehicleCount:
+          type: integer
+        totalVisits:
+          type: integer
+        createdAt:
+          type: string
+
+    CustomerDetail:
+      type: object
+      required: [id, name, phone, membershipTier, walletBalance, points, createdAt, totalSpend, vehicles, recentSessions]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: ["string", "null"]
+        membershipTier:
+          type: string
+          enum: [bronze, silver, gold, platinum]
+        walletBalance:
+          type: number
+        points:
+          type: integer
+        totalSpend:
+          type: number
+        createdAt:
+          type: string
+        membership:
+          type: ["object", "null"]
+          properties:
+            tier:
+              type: string
+            points:
+              type: integer
+            totalWashes:
+              type: integer
+            expiryDate:
+              type: ["string", "null"]
+        vehicles:
+          type: array
+          items:
+            $ref: "#/components/schemas/VehicleListItem"
+        recentSessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/WashSession"
+
+    VehicleListItem:
+      type: object
+      required: [id, plateNumber, vehicleType, customerId, ownerName, ownerPhone, totalVisits, createdAt]
+      properties:
+        id:
+          type: integer
+        plateNumber:
+          type: string
+        vehicleType:
+          type: string
+        brand:
+          type: ["string", "null"]
+        model:
+          type: ["string", "null"]
+        color:
+          type: ["string", "null"]
+        customerId:
+          type: integer
+        ownerName:
+          type: string
+        ownerPhone:
+          type: string
+        totalVisits:
+          type: integer
+        lastWash:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+
+    VehicleDetail:
+      type: object
+      required: [id, plateNumber, vehicleType, customerId, ownerName, ownerPhone, ownerTier, createdAt, recentSessions]
+      properties:
+        id:
+          type: integer
+        plateNumber:
+          type: string
+        vehicleType:
+          type: string
+        brand:
+          type: ["string", "null"]
+        model:
+          type: ["string", "null"]
+        color:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        customerId:
+          type: integer
+        ownerName:
+          type: string
+        ownerPhone:
+          type: string
+        ownerTier:
+          type: string
+        createdAt:
+          type: string
+        recentSessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/WashSession"

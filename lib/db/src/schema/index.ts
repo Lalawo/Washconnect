@@ -7,3 +7,4 @@ export * from "./devices";
 export * from "./transactions";
 export * from "./memberships";
 export * from "./alerts";
+export * from "./vehicles";

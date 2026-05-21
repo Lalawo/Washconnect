@@ -554,6 +554,153 @@ export const GetDeviceHealthResponse = zod.object({
 
 
 /**
+ * @summary List customers (admin)
+ */
+export const ListCustomersQueryParams = zod.object({
+  "q": zod.coerce.string().optional(),
+  "tier": zod.coerce.string().optional()
+})
+
+export const ListCustomersResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string().nullish(),
+  "membershipTier": zod.enum(['bronze', 'silver', 'gold', 'platinum']),
+  "walletBalance": zod.number(),
+  "points": zod.number(),
+  "vehicleCount": zod.number(),
+  "totalVisits": zod.number(),
+  "createdAt": zod.string()
+})
+export const ListCustomersResponse = zod.array(ListCustomersResponseItem)
+
+
+/**
+ * @summary Get customer detail
+ */
+export const GetCustomerParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetCustomerResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string().nullish(),
+  "membershipTier": zod.enum(['bronze', 'silver', 'gold', 'platinum']),
+  "walletBalance": zod.number(),
+  "points": zod.number(),
+  "totalSpend": zod.number(),
+  "createdAt": zod.string(),
+  "membership": zod.object({
+  "tier": zod.string().optional(),
+  "points": zod.number().optional(),
+  "totalWashes": zod.number().optional(),
+  "expiryDate": zod.string().nullish()
+}).nullish(),
+  "vehicles": zod.array(zod.object({
+  "id": zod.number(),
+  "plateNumber": zod.string(),
+  "vehicleType": zod.string(),
+  "brand": zod.string().nullish(),
+  "model": zod.string().nullish(),
+  "color": zod.string().nullish(),
+  "customerId": zod.number(),
+  "ownerName": zod.string(),
+  "ownerPhone": zod.string(),
+  "totalVisits": zod.number(),
+  "lastWash": zod.string().nullish(),
+  "createdAt": zod.string()
+})),
+  "recentSessions": zod.array(zod.object({
+  "id": zod.number(),
+  "boxId": zod.number(),
+  "boxCode": zod.string().optional(),
+  "userId": zod.number().nullish(),
+  "plateNumber": zod.string().nullish(),
+  "status": zod.enum(['active', 'paused', 'completed', 'cancelled']),
+  "currentMode": zod.string().nullish(),
+  "startTime": zod.string(),
+  "endTime": zod.string().nullish(),
+  "durationSeconds": zod.number().optional(),
+  "totalAmount": zod.number(),
+  "remainingBalance": zod.number().optional(),
+  "pressure": zod.number().nullish(),
+  "waterTemp": zod.number().nullish(),
+  "waterFlow": zod.number().nullish(),
+  "chemicalLevel": zod.number().nullish()
+}))
+})
+
+
+/**
+ * @summary List vehicles (admin)
+ */
+export const ListVehiclesQueryParams = zod.object({
+  "q": zod.coerce.string().optional(),
+  "type": zod.coerce.string().optional()
+})
+
+export const ListVehiclesResponseItem = zod.object({
+  "id": zod.number(),
+  "plateNumber": zod.string(),
+  "vehicleType": zod.string(),
+  "brand": zod.string().nullish(),
+  "model": zod.string().nullish(),
+  "color": zod.string().nullish(),
+  "customerId": zod.number(),
+  "ownerName": zod.string(),
+  "ownerPhone": zod.string(),
+  "totalVisits": zod.number(),
+  "lastWash": zod.string().nullish(),
+  "createdAt": zod.string()
+})
+export const ListVehiclesResponse = zod.array(ListVehiclesResponseItem)
+
+
+/**
+ * @summary Get vehicle detail
+ */
+export const GetVehicleParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const GetVehicleResponse = zod.object({
+  "id": zod.number(),
+  "plateNumber": zod.string(),
+  "vehicleType": zod.string(),
+  "brand": zod.string().nullish(),
+  "model": zod.string().nullish(),
+  "color": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "customerId": zod.number(),
+  "ownerName": zod.string(),
+  "ownerPhone": zod.string(),
+  "ownerTier": zod.string(),
+  "createdAt": zod.string(),
+  "recentSessions": zod.array(zod.object({
+  "id": zod.number(),
+  "boxId": zod.number(),
+  "boxCode": zod.string().optional(),
+  "userId": zod.number().nullish(),
+  "plateNumber": zod.string().nullish(),
+  "status": zod.enum(['active', 'paused', 'completed', 'cancelled']),
+  "currentMode": zod.string().nullish(),
+  "startTime": zod.string(),
+  "endTime": zod.string().nullish(),
+  "durationSeconds": zod.number().optional(),
+  "totalAmount": zod.number(),
+  "remainingBalance": zod.number().optional(),
+  "pressure": zod.number().nullish(),
+  "waterTemp": zod.number().nullish(),
+  "waterFlow": zod.number().nullish(),
+  "chemicalLevel": zod.number().nullish()
+}))
+})
+
+
+/**
  * @summary Get service queue for technician
  */
 export const GetTechnicianQueueResponseItem = zod.object({
