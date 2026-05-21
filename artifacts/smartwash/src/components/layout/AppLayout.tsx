@@ -4,7 +4,8 @@ import {
   Home, Droplets, QrCode, Wallet, Award, Clock,
   LayoutDashboard, Server, Wrench, LogOut, User,
   Users, Bike, ChevronDown, ChevronRight,
-  Building2, BarChart2, ShieldCheck
+  Building2, BarChart2, ShieldCheck, Boxes,
+  Package, DollarSign, Tag, ClipboardList
 } from "lucide-react";
 import { useGetMe } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
@@ -17,22 +18,33 @@ const ADMIN_SECTIONS = [
   {
     label: "Customer Management",
     items: [
-      { href: "/admin/customers", icon: Users,    label: "Khách hàng" },
-      { href: "/admin/vehicles",  icon: Bike,     label: "Phương tiện" },
+      { href: "/admin/customers", icon: Users,    label: "Khách hàng"   },
+      { href: "/admin/vehicles",  icon: Bike,     label: "Phương tiện"  },
     ],
   },
   {
-    label: "Workshop",
+    label: "Workshop Management",
     items: [
-      { href: "/admin",         icon: LayoutDashboard, label: "Dashboard"    },
-      { href: "/admin/devices", icon: Server,          label: "Thiết bị IoT" },
-      { href: "/technician",    icon: Wrench,          label: "Kỹ thuật viên"},
+      { href: "/admin/branches",     icon: Building2,   label: "Chi nhánh"        },
+      { href: "/admin/boxes",        icon: Boxes,       label: "Box rửa xe"       },
+      { href: "/admin/technicians",  icon: Wrench,      label: "Kỹ thuật viên"    },
+      { href: "/admin/devices",      icon: Server,      label: "Thiết bị IoT"     },
+      { href: "/admin/inventory",    icon: ClipboardList, label: "Kho vật tư"     },
+    ],
+  },
+  {
+    label: "Service Management",
+    items: [
+      { href: "/admin/packages",    icon: Package,    label: "Gói dịch vụ"  },
+      { href: "/admin/pricing",     icon: DollarSign, label: "Bảng giá"     },
+      { href: "/admin/promotions",  icon: Tag,        label: "Khuyến mãi"   },
     ],
   },
   {
     label: "Reports",
     items: [
-      { href: "/admin/reports", icon: BarChart2, label: "Doanh thu & KPI" },
+      { href: "/admin",         icon: LayoutDashboard, label: "Dashboard"    },
+      { href: "/admin/reports", icon: BarChart2,       label: "Doanh thu & KPI" },
     ],
   },
 ];
@@ -43,7 +55,8 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     "Customer Management": true,
-    "Workshop": true,
+    "Workshop Management": true,
+    "Service Management": true,
     "Reports": false,
   });
 
@@ -62,7 +75,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
   };
 
   const NavItem = ({ href, icon: Icon, label }: { href: string; icon: any; label: string }) => {
-    const isActive = location === href || (href !== "/" && location.startsWith(href));
+    const isActive = location === href || (href.length > 1 && location.startsWith(href) && (location.length === href.length || location[href.length] === "/"));
     return (
       <Link
         href={href}
@@ -93,7 +106,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
   return (
     <div className="min-h-screen bg-background text-foreground flex">
       {/* Sidebar */}
-      <aside className="w-64 border-r border-border bg-card flex flex-col hidden md:flex shrink-0">
+      <aside className="w-60 border-r border-border bg-card flex flex-col hidden md:flex shrink-0">
         {/* Logo */}
         <div className="h-14 flex items-center gap-2 px-5 border-b border-border shrink-0">
           <Droplets className="w-5 h-5 text-primary" />
@@ -102,35 +115,31 @@ export default function AppLayout({ children }: AppLayoutProps) {
           </span>
         </div>
 
-        <div className="flex-1 overflow-y-auto py-4 px-3 flex flex-col gap-1">
-          {/* Customer section */}
+        <div className="flex-1 overflow-y-auto py-3 px-2 flex flex-col gap-0.5">
+          {/* Customer nav */}
           {role === "customer" && (
             <div className="space-y-0.5">
-              <div className="text-[9px] font-black text-muted-foreground/60 uppercase tracking-[.2em] px-3 py-1.5">
-                Khách hàng
-              </div>
-              <NavItem href="/"           icon={Home}    label="Tổng quan"    />
-              <NavItem href="/scan"        icon={QrCode}  label="Quét & Rửa"  />
-              <NavItem href="/wash"        icon={Droplets}label="Đang rửa"    />
-              <NavItem href="/wallet"      icon={Wallet}  label="Ví điện tử"  />
-              <NavItem href="/membership"  icon={Award}   label="Thành viên"  />
-              <NavItem href="/sessions"    icon={Clock}   label="Lịch sử"     />
+              <div className="text-[9px] font-black text-muted-foreground/60 uppercase tracking-[.2em] px-3 py-1.5">Khách hàng</div>
+              <NavItem href="/"          icon={Home}    label="Tổng quan"   />
+              <NavItem href="/scan"       icon={QrCode}  label="Quét & Rửa" />
+              <NavItem href="/wash"       icon={Droplets}label="Đang rửa"   />
+              <NavItem href="/wallet"     icon={Wallet}  label="Ví điện tử" />
+              <NavItem href="/membership" icon={Award}   label="Thành viên" />
+              <NavItem href="/sessions"   icon={Clock}   label="Lịch sử"    />
             </div>
           )}
 
-          {/* Technician section */}
+          {/* Technician nav */}
           {role === "technician" && (
             <div className="space-y-0.5">
-              <div className="text-[9px] font-black text-muted-foreground/60 uppercase tracking-[.2em] px-3 py-1.5">
-                Kỹ thuật viên
-              </div>
+              <div className="text-[9px] font-black text-muted-foreground/60 uppercase tracking-[.2em] px-3 py-1.5">Kỹ thuật viên</div>
               <NavItem href="/technician" icon={Wrench} label="Bảng kỹ thuật" />
             </div>
           )}
 
-          {/* Admin sections */}
+          {/* Admin nav — collapsible sections */}
           {role === "admin" && (
-            <div className="space-y-3">
+            <div className="space-y-2">
               {ADMIN_SECTIONS.map(section => {
                 const isOpen = openSections[section.label] ?? true;
                 return (
@@ -184,14 +193,12 @@ export default function AppLayout({ children }: AppLayoutProps) {
 
       {/* Main content */}
       <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
-        {/* Mobile header */}
         <header className="h-14 border-b border-border bg-card flex items-center justify-between px-4 md:hidden shrink-0 z-10 relative">
           <div className="flex items-center gap-2">
             <Droplets className="w-5 h-5 text-primary" />
             <span className="font-black tracking-wider">SMART<span className="text-primary">WASH</span></span>
           </div>
         </header>
-
         <div className="flex-1 overflow-auto bg-background/50">
           <div className="p-6 md:p-8 max-w-7xl mx-auto">
             {children}

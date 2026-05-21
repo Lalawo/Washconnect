@@ -10,6 +10,7 @@ import walletRouter from "./wallet";
 import membershipRouter from "./membership";
 import dashboardRouter from "./dashboard";
 import technicianRouter from "./technician";
+import techniciansRouter from "./technicians";
 import customersRouter from "./customers";
 import vehiclesRouter from "./vehicles";
 
@@ -26,6 +27,7 @@ router.use(walletRouter);
 router.use(membershipRouter);
 router.use(dashboardRouter);
 router.use(technicianRouter);
+router.use(techniciansRouter);
 router.use(customersRouter);
 router.use(vehiclesRouter);
 
