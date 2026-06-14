@@ -1,0 +1,31 @@
+kind = "web"
+previewPath = "/washconnect/"
+title = "WashConnect — Nền tảng quản lý rửa xe toàn quốc"
+version = "1.0.0"
+id = "artifacts/washconnect"
+router = "path"
+
+[[integratedSkills]]
+name = "react-vite"
+version = "1.0.0"
+
+[[services]]
+name = "web"
+paths = [ "/washconnect/" ]
+localPort = 18831
+
+[services.development]
+run = "pnpm --filter @workspace/washconnect run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/washconnect", "run", "build" ]
+publicDir = "artifacts/washconnect/dist/public"
+serve = "static"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18831"
+BASE_PATH = "/washconnect/"

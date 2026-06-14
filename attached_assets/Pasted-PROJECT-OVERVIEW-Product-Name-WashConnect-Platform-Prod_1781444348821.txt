@@ -1,0 +1,737 @@
+PROJECT OVERVIEW
+Product Name
+WashConnect Platform
+Product Type
+Multi-Tenant SaaS Platform
+Car Wash Management System
+Self-Service Wash
+Automatic Wash
+Franchise Management
+CRM
+IoT Platform
+ANPR Platform
+DESIGN SYSTEM
+UI Style
+Modern SaaS Dashboard
+
+Clean
+
+Minimal
+
+Enterprise
+
+Responsive
+
+Dark Sidebar
+
+White Content Area
+
+Soft Shadow
+
+Rounded Corner 12px
+
+Card Layout
+
+Grid System
+Color Palette
+Primary: #2563EB
+
+Success: #22C55E
+
+Warning: #F59E0B
+
+Danger: #EF4444
+
+Purple: #9333EA
+
+Info: #06B6D4
+
+Background: #F8FAFC
+
+Card: #FFFFFF
+
+Sidebar: #0F172A
+Typography
+Font Family:
+Inter
+
+Fallback:
+Roboto
+
+Font Weight:
+400
+500
+600
+700
+MAIN LAYOUT
+┌──────────────────────────────┐
+│ Top Navigation               │
+├───────┬──────────────────────┤
+│       │                      │
+│Side   │ Main Content         │
+│Bar    │                      │
+│       │                      │
+├───────┴──────────────────────┤
+│ Footer                       │
+└──────────────────────────────┘
+SIDEBAR MENU
+Dashboard
+Dashboard
+
+Overview
+
+Realtime Monitoring
+
+System Map
+
+Notifications
+Business Management
+Regions
+
+Branches
+
+Stations
+
+Self Service Bays
+
+Auto Wash Tunnels
+
+Franchise
+Customer Management
+Customers
+
+Vehicles
+
+Membership
+
+Reward Points
+
+Vouchers
+
+Loyalty Program
+Revenue Management
+Revenue Overview
+
+Revenue By Station
+
+Revenue By Region
+
+Revenue By Service
+
+Revenue By Payment
+
+Revenue Timeline
+
+Profit Analysis
+
+Debt Management
+
+Settlement
+
+Invoices
+Transaction Records
+Transaction History
+
+ANPR Records
+
+Service Records
+
+Payment Records
+
+Customer Activity
+
+Audit Logs
+Device Management
+Camera ANPR
+
+PLC Controller
+
+Barrier
+
+Kiosk
+
+Pump
+
+Vacuum
+
+Sensor
+
+LED Display
+
+QR Scanner
+
+RFID Reader
+Website Management
+Website Configuration
+
+Theme
+
+SEO
+
+Banner
+
+Landing Page
+
+News
+
+FAQ
+
+Footer
+
+Social Media
+
+Contact
+CRM
+Customer CRM
+
+Campaign
+
+Email Marketing
+
+SMS Marketing
+
+Push Notification
+
+Customer Segmentation
+Human Resource
+Employees
+
+Attendance
+
+Shift
+
+Salary
+
+Commission
+
+KPI
+Reports
+Business Reports
+
+Customer Reports
+
+Revenue Reports
+
+Device Reports
+
+ANPR Reports
+
+Maintenance Reports
+System Configuration
+Roles
+
+Permissions
+
+Settings
+
+API
+
+Integrations
+
+Logs
+
+Backup
+DASHBOARD PAGE
+KPI CARDS
+Total Revenue
+
+Total Transactions
+
+Total Customers
+
+Total Stations
+
+Online Devices
+
+Offline Devices
+
+Profit
+
+Growth Rate
+Revenue Chart
+Revenue Daily
+
+Revenue Weekly
+
+Revenue Monthly
+
+Revenue Yearly
+Live Monitoring
+Station Status
+
+Bay Status
+
+Auto Wash Status
+
+Queue Status
+
+Device Status
+Map Monitoring
+Google Maps
+
+OpenStreetMap
+
+Station Locations
+
+Device Locations
+
+Live Status
+TRANSACTION RECORD MANAGEMENT
+Transaction Table
+Transaction ID
+
+Transaction Time
+
+License Plate
+
+Customer Name
+
+Phone
+
+Station
+
+Address
+
+Service
+
+Payment Method
+
+Amount
+
+Status
+
+Operator
+Transaction Detail
+Transaction ID
+
+Customer
+
+Vehicle
+
+License Plate
+
+ANPR Images
+
+Entry Time
+
+Exit Time
+
+Duration
+
+Services Used
+
+Payment
+
+Revenue
+
+Discount
+
+Voucher
+
+Final Amount
+
+GPS Location
+ANPR Section
+Full Vehicle Image
+
+License Plate Image
+
+OCR Result
+
+Confidence Score
+
+Camera Name
+
+Station
+
+Capture Time
+CUSTOMER DATABASE
+Customer Profile
+Customer ID
+
+Name
+
+Phone
+
+Email
+
+Birthday
+
+Gender
+
+Address
+
+Membership Level
+Vehicle Profile
+Vehicle ID
+
+License Plate
+
+Vehicle Type
+
+Brand
+
+Model
+
+Color
+
+Owner
+Customer Timeline
+Visit History
+
+Services Used
+
+Revenue Generated
+
+Rewards Earned
+
+Campaign Response
+STATION MANAGEMENT
+Station Information
+Station Name
+
+Station Code
+
+Region
+
+Address
+
+Latitude
+
+Longitude
+
+Manager
+
+Operating Hours
+
+Status
+Station Layout Builder
+
+Drag & Drop Layout
+
+Entrance
+
+Exit
+
+Camera
+
+Barrier
+
+Bay
+
+Auto Wash
+
+Vacuum
+
+Kiosk
+
+Pump Room
+DEVICE MANAGEMENT
+Device Registry
+Device ID
+
+Device Name
+
+Device Type
+
+Model
+
+Manufacturer
+
+IP Address
+
+Firmware
+
+Status
+Device Monitoring
+Online
+
+Offline
+
+Maintenance
+
+Alarm
+
+Runtime
+
+Error Code
+CAMERA ANPR CONFIGURATION
+Camera Settings
+Camera Name
+
+IP Address
+
+Port
+
+RTSP URL
+
+Username
+
+Password
+AI Recognition Settings
+License Plate Country
+
+Vietnam
+
+Motorbike
+
+Car
+
+Recognition Threshold
+
+ROI Area
+
+Detection Distance
+Camera Mapping
+Camera
+
+↓
+
+Barrier
+
+↓
+
+Bay
+
+↓
+
+Kiosk
+
+↓
+
+Transaction
+WEBSITE CONFIGURATION
+General
+Website Name
+
+Domain
+
+Logo
+
+Favicon
+
+Company Information
+
+Contact Information
+Theme
+Primary Color
+
+Secondary Color
+
+Font
+
+Dark Mode
+
+Light Mode
+SEO
+Meta Title
+
+Meta Description
+
+Keywords
+
+Schema Markup
+
+Open Graph
+REVENUE MANAGEMENT
+Revenue By Station
+Station
+
+Revenue
+
+Transactions
+
+Customers
+
+Average Ticket
+
+Profit
+
+Growth
+Revenue Drill Down
+Region
+
+Branch
+
+Station
+
+Bay
+
+Service
+
+Customer
+Profit Calculation
+Revenue
+
+Operating Cost
+
+Utility Cost
+
+Maintenance Cost
+
+Marketing Cost
+
+Net Profit
+DATABASE MODULES
+Core Tables
+users
+
+roles
+
+permissions
+
+companies
+
+regions
+
+branches
+
+stations
+
+station_areas
+
+bays
+
+auto_washes
+
+devices
+
+cameras
+
+anpr_logs
+
+customers
+
+vehicles
+
+memberships
+
+services
+
+transactions
+
+transaction_details
+
+payments
+
+promotions
+
+employees
+
+attendance
+
+maintenance
+
+iot_logs
+
+audit_logs
+SUPER ADMIN FEATURES
+Manage Entire Platform
+
+Manage Franchise
+
+Manage Revenue
+
+Manage Devices
+
+Manage Customers
+
+Manage Roles
+
+System Monitoring
+
+Backup
+
+Audit
+TECHNOLOGY STACK
+Frontend
+NextJS 15
+
+React 19
+
+TypeScript
+
+TailwindCSS
+
+ShadCN UI
+
+TanStack Table
+
+Recharts
+
+Leaflet Map
+Backend
+NestJS
+
+NodeJS
+
+PostgreSQL
+
+Redis
+
+Socket.IO
+
+Prisma ORM
+IoT
+MQTT
+
+EMQX
+
+Modbus TCP
+
+PLC Gateway
+Cloud
+Docker
+
+Nginx
+
+Cloudflare
+
+AWS
+
+Digital Ocean
+
+VPS
+AI PROMPT CHO REPLIT / LOVABLE
+Build a modern enterprise SaaS web application called WashConnect Platform.
+
+The system manages a nationwide chain of self-service motorcycle wash stations and automatic wash tunnels.
+
+Requirements:
+
+- Multi tenant architecture
+- Role based permissions
+- CRM
+- Customer management
+- Vehicle management
+- ANPR camera management
+- Device monitoring
+- IoT integration
+- Revenue analytics
+- Transaction history
+- Website CMS
+- Franchise management
+- Real time dashboard
+- Google Maps monitoring
+- Responsive design
+
+Use:
+
+NextJS 15
+TypeScript
+TailwindCSS
+ShadCN UI
+PostgreSQL
+Prisma
+NestJS
+
+Design style:
+
+Modern SaaS
+Enterprise Dashboard
+Dark Sidebar
+White Content Area
+Rounded Cards
+Professional UI
+
+Đây là bộ mô tả đủ chi tiết để AI có thể sinh ra khoảng 80-120 màn hình, 60-80 bảng dữ liệu và toàn bộ kiến trúc WebApp vận hành chuỗi rửa xe trên toàn quốc.
