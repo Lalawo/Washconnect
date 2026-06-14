@@ -1,20 +1,22 @@
-import { useMemo } from "react";
+import { useEffect } from "react";
 import { 
-  BarChart3, 
   Car, 
   MapPin, 
   Activity, 
   CircleDollarSign,
-  MonitorPlay,
-  TrendingUp,
+  Users,
+  AlertTriangle,
   AlertCircle,
-  Clock,
+  Info,
+  CheckCircle,
+  Layers,
+  Box,
+  Cpu,
   Wifi,
-  WifiOff,
-  Wrench
+  UserCheck
 } from "lucide-react";
 import { 
-  LineChart, 
+  ComposedChart, 
   Line, 
   XAxis, 
   YAxis, 
@@ -23,39 +25,49 @@ import {
   ResponsiveContainer,
   PieChart,
   Pie,
-  Cell,
-  Legend
+  Cell
 } from "recharts";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { mockDashboard } from "@/lib/mockData";
-import { format } from "date-fns";
-import { vi } from "date-fns/locale";
+import { useHeader } from "@/contexts/HeaderContext";
 
 export default function Dashboard() {
+  const { setTitle } = useHeader();
+
+  useEffect(() => {
+    setTitle("Tổng quan hệ thống");
+  }, [setTitle]);
+
   const { 
-    totalStations, 
-    totalSessionsToday, 
-    totalRevenueToday, 
-    activeDevicesPercentage,
-    revenueChart,
+    totalRevenue,
+    totalSessions,
+    activeStations,
+    totalStations,
+    activeBays,
+    totalBays,
+    totalCustomers,
+    revenueChart31Days,
     deviceStatus,
+    notifications,
+    recentActivity,
+    topStations,
     paymentMethods,
-    recentActivity
+    bottomStats
   } = mockDashboard;
 
   const formatCurrency = (val: number) => {
-    return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(val);
+    return new Intl.NumberFormat('vi-VN').format(val) + ' đ';
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-500">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight text-foreground">Tổng quan hệ thống</h1>
-          <p className="text-muted-foreground mt-1">Theo dõi hoạt động toàn quốc trong thời gian thực</p>
-        </div>
+    <div className="space-y-4 animate-in fade-in duration-500 pb-8">
+      {/* Header handled by context, but we keep the direct label logic or rely on layout.
+          The requirement said:
+          Remove the inline h1 title (the header now shows it)
+          Keep "● Cập nhật trực tiếp" badge in the page header row
+          We'll add a small top bar just for the badge since title is in layout header. */}
+      <div className="flex justify-end mb-2">
         <div className="flex items-center gap-2 text-sm bg-muted/50 px-3 py-1.5 rounded-full border">
           <span className="relative flex h-2 w-2">
             <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -64,251 +76,212 @@ export default function Dashboard() {
           <span className="font-medium text-muted-foreground">Cập nhật trực tiếp</span>
         </div>
       </div>
-      
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-        <Card className="hover-elevate">
-          <CardContent className="p-6">
-            <div className="flex justify-between items-start">
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                  <MapPin className="h-4 w-4 text-primary" />
-                  Tổng số trạm
-                </p>
-                <div className="text-3xl font-bold text-foreground">{totalStations}</div>
-              </div>
-              <div className="p-3 bg-primary/10 rounded-xl text-primary">
-                <Activity className="h-5 w-5" />
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground mt-4 flex items-center gap-1">
-              <TrendingUp className="h-3 w-3 text-emerald-500" />
-              <span className="text-emerald-500 font-medium">+2 trạm</span> trong tháng này
-            </p>
-          </CardContent>
-        </Card>
 
-        <Card className="hover-elevate">
-          <CardContent className="p-6">
-            <div className="flex justify-between items-start">
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                  <Car className="h-4 w-4 text-primary" />
-                  Phiên rửa xe (Hôm nay)
-                </p>
-                <div className="text-3xl font-bold text-foreground">{totalSessionsToday.toLocaleString()}</div>
-              </div>
-              <div className="p-3 bg-blue-500/10 rounded-xl text-blue-500">
-                <Car className="h-5 w-5" />
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground mt-4 flex items-center gap-1">
-              <TrendingUp className="h-3 w-3 text-emerald-500" />
-              <span className="text-emerald-500 font-medium">+15%</span> so với hôm qua
-            </p>
-          </CardContent>
-        </Card>
+      {/* KPI Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+        {/* Card 1 */}
+        <div className="bg-white rounded-xl p-5 border shadow-sm flex items-center gap-4">
+          <div className="h-12 w-12 rounded-xl bg-[#2563EB] flex items-center justify-center shrink-0">
+            <CircleDollarSign className="h-6 w-6 text-white" />
+          </div>
+          <div>
+            <p className="text-sm text-gray-500">Tổng doanh thu</p>
+            <p className="text-xl font-bold text-slate-900">{formatCurrency(totalRevenue)}</p>
+            <p className="text-xs text-emerald-500 font-medium">+12,5% so với kỳ trước</p>
+          </div>
+        </div>
 
-        <Card className="hover-elevate">
-          <CardContent className="p-6">
-            <div className="flex justify-between items-start">
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                  <CircleDollarSign className="h-4 w-4 text-primary" />
-                  Doanh thu (Hôm nay)
-                </p>
-                <div className="text-3xl font-bold text-foreground">
-                  {(totalRevenueToday / 1000000).toFixed(1)}<span className="text-xl ml-1 text-muted-foreground">Tr</span>
-                </div>
-              </div>
-              <div className="p-3 bg-emerald-500/10 rounded-xl text-emerald-600">
-                <CircleDollarSign className="h-5 w-5" />
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground mt-4 flex items-center gap-1">
-              <TrendingUp className="h-3 w-3 text-emerald-500" />
-              <span className="text-emerald-500 font-medium">+8.2%</span> so với cùng kỳ
-            </p>
-          </CardContent>
-        </Card>
+        {/* Card 2 */}
+        <div className="bg-white rounded-xl p-5 border shadow-sm flex items-center gap-4">
+          <div className="h-12 w-12 rounded-xl bg-[#10B981] flex items-center justify-center shrink-0">
+            <Car className="h-6 w-6 text-white" />
+          </div>
+          <div>
+            <p className="text-sm text-gray-500">Lượt rửa xe</p>
+            <p className="text-xl font-bold text-slate-900">{totalSessions.toLocaleString('vi-VN')} lượt</p>
+            <p className="text-xs text-emerald-500 font-medium">+8,33%</p>
+          </div>
+        </div>
 
-        <Card className="hover-elevate">
-          <CardContent className="p-6">
-            <div className="flex justify-between items-start">
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                  <MonitorPlay className="h-4 w-4 text-primary" />
-                  Thiết bị trực tuyến
-                </p>
-                <div className="text-3xl font-bold text-foreground">{activeDevicesPercentage}%</div>
-              </div>
-              <div className="p-3 bg-indigo-500/10 rounded-xl text-indigo-500">
-                <Wifi className="h-5 w-5" />
-              </div>
-            </div>
-            <p className="text-xs text-muted-foreground mt-4 flex items-center gap-1">
-              <AlertCircle className="h-3 w-3 text-amber-500" />
-              <span className="text-amber-500 font-medium">12</span> cảnh báo cần chú ý
-            </p>
-          </CardContent>
-        </Card>
+        {/* Card 3 */}
+        <div className="bg-white rounded-xl p-5 border shadow-sm flex items-center gap-4">
+          <div className="h-12 w-12 rounded-xl bg-[#6366F1] flex items-center justify-center shrink-0">
+            <MapPin className="h-6 w-6 text-white" />
+          </div>
+          <div>
+            <p className="text-sm text-gray-500">Số trạm hoạt động</p>
+            <p className="text-xl font-bold text-slate-900">{activeStations} / {totalStations}</p>
+            <p className="text-xs text-blue-500 font-medium">87,5% trạm</p>
+          </div>
+        </div>
+
+        {/* Card 4 */}
+        <div className="bg-white rounded-xl p-5 border shadow-sm flex items-center gap-4">
+          <div className="h-12 w-12 rounded-xl bg-[#8B5CF6] flex items-center justify-center shrink-0">
+            <Layers className="h-6 w-6 text-white" />
+          </div>
+          <div>
+            <p className="text-sm text-gray-500">Số buồng rửa</p>
+            <p className="text-xl font-bold text-slate-900">{activeBays} / {totalBays}</p>
+            <p className="text-xs text-blue-500 font-medium">80% hoạt động</p>
+          </div>
+        </div>
+
+        {/* Card 5 */}
+        <div className="bg-white rounded-xl p-5 border shadow-sm flex items-center gap-4">
+          <div className="h-12 w-12 rounded-xl bg-[#14B8A6] flex items-center justify-center shrink-0">
+            <Users className="h-6 w-6 text-white" />
+          </div>
+          <div>
+            <p className="text-sm text-gray-500">Khách hàng</p>
+            <p className="text-xl font-bold text-slate-900">{totalCustomers.toLocaleString('vi-VN')}</p>
+            <p className="text-xs text-emerald-500 font-medium">+15,4%</p>
+          </div>
+        </div>
       </div>
 
-      <div className="grid gap-6 md:grid-cols-7">
-        <Card className="md:col-span-4 lg:col-span-5 flex flex-col">
-          <CardHeader>
-            <CardTitle>Doanh thu 14 ngày qua</CardTitle>
-            <CardDescription>Biểu đồ hiển thị doanh thu gộp từ tất cả các trạm</CardDescription>
+      {/* Main Grid Row 1 */}
+      <div className="grid grid-cols-12 gap-4">
+        {/* Revenue Chart */}
+        <Card className="col-span-12 lg:col-span-6 shadow-sm flex flex-col">
+          <CardHeader className="pb-2 flex flex-row items-center justify-between">
+            <CardTitle className="text-base font-bold">Doanh thu</CardTitle>
+            <div className="flex items-center gap-2 bg-slate-100 p-1 rounded-lg">
+              <button className="px-3 py-1 text-xs font-medium text-slate-500 rounded-md">Ngày</button>
+              <button className="px-3 py-1 text-xs font-medium text-slate-500 rounded-md">Tuần</button>
+              <button className="px-3 py-1 text-xs font-medium bg-white text-slate-900 shadow-sm rounded-md">Tháng</button>
+            </div>
           </CardHeader>
-          <CardContent className="flex-1 min-h-[300px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={revenueChart} margin={{ top: 10, right: 10, left: 10, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                <XAxis 
-                  dataKey="date" 
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
-                  dy={10}
-                />
-                <YAxis 
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{ fontSize: 12, fill: 'hsl(var(--muted-foreground))' }}
-                  tickFormatter={(val) => `${val / 1000000}M`}
-                  width={40}
-                />
-                <Tooltip 
-                  contentStyle={{ backgroundColor: 'hsl(var(--card))', borderRadius: '8px', border: '1px solid hsl(var(--border))' }}
-                  formatter={(val: number) => [formatCurrency(val), "Doanh thu"]}
-                  labelStyle={{ color: 'hsl(var(--muted-foreground))', marginBottom: '8px' }}
-                />
-                <Line 
-                  type="monotone" 
-                  dataKey="revenue" 
-                  stroke="hsl(var(--primary))" 
-                  strokeWidth={3}
-                  dot={{ r: 4, fill: 'hsl(var(--primary))', strokeWidth: 2, stroke: 'hsl(var(--background))' }}
-                  activeDot={{ r: 6, strokeWidth: 0 }}
-                  animationDuration={1500}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+          <CardContent className="flex-1 pb-4">
+            <div className="flex items-center gap-4 text-xs font-medium text-slate-500 mb-4">
+              <span className="flex items-center gap-1"><div className="w-3 h-0.5 bg-[#2563EB]"></div> Tổng doanh thu</span>
+              <span className="flex items-center gap-1"><div className="w-3 h-0.5 bg-[#10B981]"></div> Lượt rửa</span>
+            </div>
+            <div className="h-[240px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={revenueChart31Days} margin={{ top: 5, right: 0, left: -20, bottom: 0 }}>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E2E8F0" />
+                  <XAxis 
+                    dataKey="date" 
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 11, fill: '#64748B' }}
+                    dy={10}
+                    interval={4}
+                  />
+                  <YAxis 
+                    yAxisId="revenue"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 11, fill: '#64748B' }}
+                    tickFormatter={(val) => `${val / 1000000}tr`}
+                    width={50}
+                  />
+                  <YAxis 
+                    yAxisId="sessions"
+                    orientation="right"
+                    axisLine={false}
+                    tickLine={false}
+                    tick={{ fontSize: 11, fill: '#64748B' }}
+                    width={40}
+                  />
+                  <Tooltip 
+                    contentStyle={{ backgroundColor: '#fff', borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '12px' }}
+                    labelStyle={{ color: '#64748B', marginBottom: '4px' }}
+                  />
+                  <Line 
+                    yAxisId="revenue"
+                    type="monotone" 
+                    dataKey="revenue" 
+                    stroke="#2563EB" 
+                    strokeWidth={2}
+                    dot={false}
+                  />
+                  <Line 
+                    yAxisId="sessions"
+                    type="monotone" 
+                    dataKey="sessions" 
+                    stroke="#10B981" 
+                    strokeWidth={2}
+                    dot={false}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            </div>
           </CardContent>
         </Card>
 
-        <Card className="md:col-span-3 lg:col-span-2 flex flex-col">
-          <CardHeader>
-            <CardTitle>Phương thức thanh toán</CardTitle>
-            <CardDescription>Phân bổ tỷ lệ thanh toán hôm nay</CardDescription>
+        {/* Device Donut */}
+        <Card className="col-span-12 lg:col-span-3 shadow-sm flex flex-col">
+          <CardHeader className="pb-0">
+            <CardTitle className="text-base font-bold">Tình trạng thiết bị</CardTitle>
           </CardHeader>
-          <CardContent className="flex-1 flex flex-col items-center justify-center min-h-[300px]">
-            <ResponsiveContainer width="100%" height={240}>
-              <PieChart>
+          <CardContent className="flex-1 flex flex-col items-center pt-4">
+            <div className="relative flex items-center justify-center" style={{ height: 190, width: 190 }}>
+              <PieChart width={190} height={190}>
                 <Pie
-                  data={paymentMethods}
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={60}
-                  outerRadius={80}
+                  data={deviceStatus}
+                  cx={90}
+                  cy={90}
+                  innerRadius={58}
+                  outerRadius={88}
                   paddingAngle={2}
                   dataKey="value"
-                  animationDuration={1000}
+                  stroke="none"
                 >
-                  {paymentMethods.map((entry, index) => (
+                  {deviceStatus.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={entry.color} />
                   ))}
                 </Pie>
-                <Tooltip 
-                  formatter={(value: number) => [`${value}%`, 'Tỷ lệ']}
-                  contentStyle={{ borderRadius: '8px', border: 'none', boxShadow: 'var(--shadow-md)' }}
-                />
-                <Legend 
-                  layout="horizontal" 
-                  verticalAlign="bottom" 
-                  align="center"
-                  iconType="circle"
-                  wrapperStyle={{ paddingTop: '20px', fontSize: '12px' }}
-                />
+                <Tooltip contentStyle={{ borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '12px' }} />
               </PieChart>
-            </ResponsiveContainer>
-          </CardContent>
-        </Card>
-      </div>
-
-      <div className="grid gap-6 md:grid-cols-3">
-        <Card className="md:col-span-2 flex flex-col">
-          <CardHeader className="flex flex-row items-center justify-between pb-2">
-            <div className="space-y-1">
-              <CardTitle>Trạng thái thiết bị</CardTitle>
-              <CardDescription>Trạng thái các buồng rửa & máy bán hàng tự động</CardDescription>
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span className="text-[11px] text-gray-500 font-medium">Tổng số</span>
+                <span className="text-[28px] font-bold text-slate-900 leading-none">86</span>
+              </div>
             </div>
-            <Badge variant="outline" className="font-normal text-xs bg-card">
-              Cập nhật 2 phút trước
-            </Badge>
-          </CardHeader>
-          <CardContent className="pt-4 pb-6">
-            <div className="flex h-4 w-full rounded-full overflow-hidden mb-6 bg-muted">
-              {deviceStatus.map((item, i) => (
-                <div 
-                  key={i} 
-                  style={{ width: `${item.value}%`, backgroundColor: item.color }} 
-                  className="h-full transition-all duration-500"
-                  title={`${item.name}: ${item.value}%`}
-                />
+            <div className="w-full mt-4 space-y-2">
+              {deviceStatus.map((item, idx) => (
+                <div key={idx} className="flex items-center justify-between text-sm">
+                  <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }}></div>
+                    <span className="text-slate-600">{item.name}</span>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <span className="font-semibold text-slate-900">{item.value}</span>
+                    <span className="text-gray-500 text-xs w-10 text-right">{item.pct.toFixed(1)}%</span>
+                  </div>
+                </div>
               ))}
             </div>
-            <div className="grid grid-cols-3 gap-4">
-              {deviceStatus.map((item, i) => {
-                const isOnline = item.name === "Online";
-                const isOffline = item.name === "Offline";
-                const Icon = isOnline ? Wifi : isOffline ? WifiOff : Wrench;
-                
-                return (
-                  <div key={i} className="flex flex-col gap-2 p-3 rounded-lg border bg-card/50">
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Icon className="h-4 w-4" style={{ color: item.color }} />
-                      <span>{item.name}</span>
-                    </div>
-                    <div className="text-2xl font-semibold" style={{ color: item.color }}>
-                      {item.value}%
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
           </CardContent>
         </Card>
 
-        <Card className="flex flex-col">
-          <CardHeader>
-            <CardTitle>Hoạt động gần đây</CardTitle>
-            <CardDescription>Sự kiện từ các trạm trên toàn quốc</CardDescription>
+        {/* Notifications List */}
+        <Card className="col-span-12 lg:col-span-3 shadow-sm flex flex-col">
+          <CardHeader className="pb-3 flex flex-row items-center justify-between">
+            <CardTitle className="text-base font-bold">Thông báo</CardTitle>
+            <a href="#" className="text-sm text-blue-600 hover:underline">Xem tất cả →</a>
           </CardHeader>
           <CardContent className="flex-1 p-0">
-            <ScrollArea className="h-[300px]">
-              <div className="px-6 space-y-4 pb-6">
-                {recentActivity.map((log) => {
-                  const isError = log.severity === 'error';
-                  const isWarning = log.severity === 'warning';
+            <ScrollArea className="h-[280px]">
+              <div className="px-6 pb-4 space-y-0">
+                {notifications.map((notif, idx) => {
+                  let Icon = Info;
+                  let colorClass = "text-blue-500";
+                  if (notif.type === "error") { Icon = AlertTriangle; colorClass = "text-red-500"; }
+                  if (notif.type === "warning") { Icon = AlertCircle; colorClass = "text-amber-500"; }
+                  if (notif.type === "success") { Icon = CheckCircle; colorClass = "text-emerald-500"; }
                   
                   return (
-                    <div key={log.id} className="flex gap-3 relative">
-                      <div className="flex flex-col items-center">
-                        <div className={`h-2 w-2 mt-1.5 rounded-full ${
-                          isError ? 'bg-destructive' : isWarning ? 'bg-amber-500' : 'bg-primary'
-                        }`} />
-                        <div className="w-px h-full bg-border mt-2" />
-                      </div>
-                      <div className="flex-1 pb-4">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm font-medium leading-none">{log.stationName}</p>
-                          <span className="text-[10px] text-muted-foreground whitespace-nowrap">
-                            {format(new Date(log.timestamp), 'HH:mm', { locale: vi })}
-                          </span>
+                    <div key={notif.id} className={`py-3 flex gap-3 ${idx !== notifications.length - 1 ? 'border-b border-gray-100' : ''}`}>
+                      <Icon className={`h-5 w-5 mt-0.5 shrink-0 ${colorClass}`} />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex justify-between items-start mb-0.5">
+                          <p className="text-sm font-medium text-slate-900 truncate">{notif.title}</p>
+                          <span className="text-xs text-gray-400 shrink-0 ml-2">{notif.time}</span>
                         </div>
-                        <p className={`text-xs mt-1 ${isError ? 'text-destructive/90' : isWarning ? 'text-amber-600/90' : 'text-muted-foreground'}`}>
-                          {log.description}
-                        </p>
+                        <p className="text-xs text-gray-500 truncate">{notif.desc}</p>
                       </div>
                     </div>
                   );
@@ -317,6 +290,152 @@ export default function Dashboard() {
             </ScrollArea>
           </CardContent>
         </Card>
+      </div>
+
+      {/* Main Grid Row 2 */}
+      <div className="grid grid-cols-12 gap-4">
+        {/* Activity Table */}
+        <Card className="col-span-12 lg:col-span-6 shadow-sm">
+          <CardHeader className="pb-3 flex flex-row items-center justify-between">
+            <CardTitle className="text-base font-bold">Hoạt động gần đây</CardTitle>
+            <a href="#" className="text-sm text-blue-600 hover:underline">Xem tất cả →</a>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm text-left">
+                <thead className="bg-slate-50 text-slate-500 text-xs">
+                  <tr>
+                    <th className="px-4 py-3 font-medium">Thời gian</th>
+                    <th className="px-4 py-3 font-medium">Loại</th>
+                    <th className="px-4 py-3 font-medium">Nội dung</th>
+                    <th className="px-4 py-3 font-medium">Trạm/Thiết bị</th>
+                    <th className="px-4 py-3 font-medium">Người dùng</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {recentActivity.map((act) => (
+                    <tr key={act.id} className="hover:bg-slate-50/50">
+                      <td className="px-4 py-2.5 text-slate-600 whitespace-nowrap">{act.time}</td>
+                      <td className="px-4 py-2.5">
+                        <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium
+                          ${act.type === 'Giao dịch' ? 'bg-blue-50 text-blue-700' : 
+                            act.type === 'Sự cố' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-700'}
+                        `}>
+                          {act.type}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-slate-900">{act.content}</td>
+                      <td className="px-4 py-2.5 text-slate-600">{act.station}</td>
+                      <td className="px-4 py-2.5 text-slate-600 whitespace-nowrap">{act.user}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Top Stations */}
+        <Card className="col-span-12 lg:col-span-3 shadow-sm">
+          <CardHeader className="pb-3 flex flex-row items-center justify-between">
+            <CardTitle className="text-base font-bold">Top trạm doanh thu cao</CardTitle>
+            <a href="#" className="text-sm text-blue-600 hover:underline">Xem tất cả →</a>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              {topStations.map((station) => (
+                <div key={station.rank}>
+                  <div className="flex justify-between items-center mb-1.5 text-sm">
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-blue-600">{station.rank}</span>
+                      <span className="text-slate-700 font-medium">{station.name}</span>
+                    </div>
+                    <span className="text-slate-900 font-semibold">{(station.revenue / 1000000).toFixed(0)} tr</span>
+                  </div>
+                  <div className="w-full h-1.5 bg-slate-100 rounded-full overflow-hidden">
+                    <div 
+                      className="h-full bg-[#2563EB] rounded-full" 
+                      style={{ width: `${(station.revenue / station.maxRevenue) * 100}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Payment Methods */}
+        <Card className="col-span-12 lg:col-span-3 shadow-sm flex flex-col">
+          <CardHeader className="pb-0">
+            <CardTitle className="text-base font-bold">Phương thức thanh toán</CardTitle>
+          </CardHeader>
+          <CardContent className="flex-1 flex flex-col items-center pt-4">
+            <div className="relative flex items-center justify-center" style={{ height: 170, width: 170 }}>
+              <PieChart width={170} height={170}>
+                <Pie
+                  data={paymentMethods}
+                  cx={80}
+                  cy={80}
+                  innerRadius={50}
+                  outerRadius={78}
+                  paddingAngle={2}
+                  dataKey="value"
+                  stroke="none"
+                >
+                  {paymentMethods.map((entry, index) => (
+                    <Cell key={`cell-${index}`} fill={entry.color} />
+                  ))}
+                </Pie>
+                <Tooltip contentStyle={{ borderRadius: '8px', border: '1px solid #E2E8F0', fontSize: '12px' }} />
+              </PieChart>
+              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                <span className="text-[18px] font-bold text-slate-900 leading-none">1.25 tỷ</span>
+              </div>
+            </div>
+            <div className="w-full mt-4 space-y-2">
+              {paymentMethods.map((item, idx) => (
+                <div key={idx} className="flex items-center justify-between text-sm">
+                  <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 rounded-full" style={{ backgroundColor: item.color }}></div>
+                    <span className="text-slate-600">{item.name}</span>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <span className="font-semibold text-slate-900">{(item.amount / 1000000).toFixed(0)} tr</span>
+                    <span className="text-gray-500 text-xs w-10 text-right">{item.value}%</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Bottom Mini Stats */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-8 gap-3">
+        {bottomStats.map((stat, idx) => {
+          let Icon = MapPin;
+          if (stat.icon === "CheckCircle") Icon = CheckCircle;
+          if (stat.icon === "Box") Icon = Box;
+          if (stat.icon === "Activity") Icon = Activity;
+          if (stat.icon === "Cpu") Icon = Cpu;
+          if (stat.icon === "Wifi") Icon = Wifi;
+          if (stat.icon === "Users") Icon = Users;
+          if (stat.icon === "UserCheck") Icon = UserCheck;
+
+          const isGreenBadge = stat.change.includes("+") || stat.change.includes("%");
+
+          return (
+            <div key={idx} className="bg-white rounded-xl p-3 border shadow-sm">
+              <Icon className="h-5 w-5 mb-2" style={{ color: stat.color }} />
+              <div className="text-lg font-bold text-slate-900 leading-none">{stat.value}</div>
+              <div className="text-[11px] text-slate-500 mt-1 mb-2 leading-tight h-6">{stat.label}</div>
+              <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-medium
+                ${isGreenBadge ? 'bg-emerald-50 text-emerald-600' : 'bg-blue-50 text-blue-600'}`}>
+                {stat.change}
+              </span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );

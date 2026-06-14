@@ -127,26 +127,88 @@ export const mockTickets = Array.from({ length: 20 }).map((_, i) => {
   };
 });
 
+// Helper for generating realistic daily data
+const generateMayData = () => {
+  const days = [];
+  let currentRevenue = 25000000;
+  for (let i = 1; i <= 31; i++) {
+    const isWeekend = (i % 7 === 4 || i % 7 === 5); // Rough weekend bump
+    const bump = isWeekend ? 1.5 : 1;
+    const baseRevenue = randomInt(25000000, 60000000);
+    const revenue = Math.floor(baseRevenue * bump);
+    const sessions = Math.floor((revenue / 100000) + randomInt(-20, 20)); // Approx 100k per session
+    days.push({
+      date: `${String(i).padStart(2, '0')}/05`,
+      revenue,
+      sessions
+    });
+  }
+  return days;
+};
+
 // Dashboard Data
 export const mockDashboard = {
-  totalStations: mockStations.length,
-  totalSessionsToday: mockStations.reduce((acc, st) => acc + st.sessionsToday, 0),
-  totalRevenueToday: mockStations.reduce((acc, st) => acc + st.revenueToday, 0),
-  activeDevicesPercentage: 92,
-  revenueChart: Array.from({ length: 14 }).map((_, i) => ({
-    date: subDays(now, 13 - i).toLocaleDateString('vi-VN', { month: '2-digit', day: '2-digit' }),
-    revenue: randomInt(20000000, 80000000)
-  })),
+  totalStations: 32,
+  activeStations: 28,
+  totalSessions: 12580,
+  totalRevenue: 1250000000,
+  totalBays: 10,
+  activeBays: 8,
+  totalCustomers: 8680,
+  activeDevicesPercentage: 86,
+  totalSessionsToday: 12580,
+  totalRevenueToday: 125000000,
+
+  revenueChart31Days: generateMayData(),
+  revenueChart: generateMayData(),
+
   deviceStatus: [
-    { name: "Online", value: 85, color: "hsl(var(--chart-2))" },
-    { name: "Offline", value: 5, color: "hsl(var(--chart-4))" },
-    { name: "Bảo trì", value: 10, color: "hsl(var(--chart-3))" },
+    { name: "Hoạt động", value: 62, pct: 72.1, color: "#10B981" },
+    { name: "Bảo trì", value: 12, pct: 14.0, color: "#F59E0B" },
+    { name: "Sự cố", value: 6, pct: 7.0, color: "#EF4444" },
+    { name: "Ngừng hoạt động", value: 6, pct: 7.0, color: "#94A3B8" },
   ],
+
+  notifications: [
+    { id: 1, type: "error", title: "Áp lực nước thấp", desc: "Trạm 12 - Súng rửa cao áp 2", time: "5 phút trước" },
+    { id: 2, type: "warning", title: "Cảm biến cửa lỗi", desc: "Buồng rửa số 02", time: "15 phút trước" },
+    { id: 3, type: "warning", title: "Mất kết nối thiết bị", desc: "Trạm 07 - Thiết bị thanh toán", time: "32 phút trước" },
+    { id: 4, type: "info", title: "Bảo trì định kỳ", desc: "Buồng rửa số 03 đến hạn bảo trì", time: "1 giờ trước" },
+    { id: 5, type: "success", title: "Trạm mới kết nối", desc: "Trạm 32 - Bình Dương đã online", time: "2 giờ trước" },
+  ],
+
+  recentActivity: [
+    { id: 1, time: "31/05 10:15", type: "Giao dịch", content: "Thanh toán thành công 85.000đ", station: "Trạm 01 - Cổng vào", user: "KH09123" },
+    { id: 2, time: "31/05 10:08", type: "Sự cố", content: "Áp lực nước giảm dưới ngưỡng", station: "Trạm 12 - Bơm 02", user: "Hệ thống" },
+    { id: 3, time: "31/05 09:52", type: "Bảo trì", content: "Kiểm tra định kỳ hoàn thành", station: "Trạm 05 - Buồng A", user: "NV Tuấn" },
+    { id: 4, time: "31/05 09:41", type: "Giao dịch", content: "Nạp thẻ thành viên 500.000đ", station: "Trạm 03 - Kiosk", user: "KH07891" },
+    { id: 5, time: "31/05 09:30", type: "Giao dịch", content: "Rửa xe tự phục vụ 45.000đ", station: "Trạm 07 - Bay 3", user: "KH05634" },
+    { id: 6, time: "31/05 09:18", type: "Sự cố", content: "Mất kết nối cảm biến cửa", station: "Trạm 09 - Buồng B", user: "Hệ thống" },
+  ],
+
+  topStations: [
+    { rank: 1, name: "Trạm 05 - Nguyễn Văn Linh", revenue: 125000000, maxRevenue: 125000000 },
+    { rank: 2, name: "Trạm 01 - Cầu Giấy HN", revenue: 98000000, maxRevenue: 125000000 },
+    { rank: 3, name: "Trạm 08 - Thủ Đức", revenue: 87000000, maxRevenue: 125000000 },
+    { rank: 4, name: "Trạm 03 - Đà Nẵng", revenue: 72000000, maxRevenue: 125000000 },
+    { rank: 5, name: "Trạm 11 - Bình Dương", revenue: 65000000, maxRevenue: 125000000 },
+  ],
+
   paymentMethods: [
-    { name: "QR Code", value: 45, color: "hsl(var(--chart-1))" },
-    { name: "Ví thành viên", value: 30, color: "hsl(var(--chart-2))" },
-    { name: "Tiền mặt", value: 15, color: "hsl(var(--chart-3))" },
-    { name: "Thẻ ngân hàng", value: 10, color: "hsl(var(--chart-5))" },
+    { name: "Tiền mặt", value: 45, amount: 562500000, color: "#2563EB" },
+    { name: "Thẻ thành viên", value: 30, amount: 375000000, color: "#10B981" },
+    { name: "Ví điện tử", value: 15, amount: 187500000, color: "#F59E0B" },
+    { name: "Thẻ ngân hàng", value: 10, amount: 125000000, color: "#8B5CF6" },
   ],
-  recentActivity: mockLogs.slice(0, 10)
+
+  bottomStats: [
+    { label: "Tổng số trạm", value: "32", change: "+2 mới", icon: "MapPin", color: "#2563EB" },
+    { label: "Trạm hoạt động", value: "28", change: "87.5%", icon: "CheckCircle", color: "#10B981" },
+    { label: "Tổng số buồng rửa", value: "10", change: "buồng", icon: "Box", color: "#6366F1" },
+    { label: "Buồng hoạt động", value: "8", change: "80%", icon: "Activity", color: "#8B5CF6" },
+    { label: "Tổng số thiết bị", value: "86", change: "+5 mới", icon: "Cpu", color: "#14B8A6" },
+    { label: "Thiết bị hoạt động", value: "62", change: "72.1%", icon: "Wifi", color: "#10B981" },
+    { label: "Nhân viên", value: "24", change: "+2 mới", icon: "Users", color: "#F59E0B" },
+    { label: "Khách thành viên", value: "8.680", change: "+15.4%", icon: "UserCheck", color: "#2563EB" },
+  ],
 };
