@@ -962,7 +962,7 @@ components:
 
     OperationService:
       type: object
-      required: [id, branchId, code, name, description, price, vehicleTypes, modes, isActive, sortOrder]
+      required: [id, branchId, code, name, description, price, vehicleTypes, modes, pricingRules, isActive, sortOrder]
       properties:
         id:
           type: integer
@@ -986,6 +986,10 @@ components:
           items:
             type: string
             enum: [manual, self, automatic]
+        pricingRules:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationServicePricingRule"
         isActive:
           type: boolean
         sortOrder:
@@ -1024,6 +1028,10 @@ components:
           items:
             type: string
             enum: [manual, self, automatic]
+        pricingRules:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationServicePricingRuleInput"
         isActive:
           type: boolean
         sortOrder:
@@ -1063,10 +1071,42 @@ components:
           items:
             type: string
             enum: [manual, self, automatic]
+        pricingRules:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationServicePricingRuleInput"
         isActive:
           type: boolean
         sortOrder:
           type: integer
+          minimum: 0
+
+    OperationServicePricingRule:
+      type: object
+      required: [vehicleType, mode, price]
+      properties:
+        vehicleType:
+          type: string
+          enum: [motorcycle, car, commercial]
+        mode:
+          type: string
+          enum: [manual, self, automatic]
+        price:
+          type: number
+          minimum: 0
+
+    OperationServicePricingRuleInput:
+      type: object
+      required: [vehicleType, mode, price]
+      properties:
+        vehicleType:
+          type: string
+          enum: [motorcycle, car, commercial]
+        mode:
+          type: string
+          enum: [manual, self, automatic]
+        price:
+          type: number
           minimum: 0
 
     OperationVisit:

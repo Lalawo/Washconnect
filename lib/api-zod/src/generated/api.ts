@@ -784,6 +784,10 @@ export const ListOperationServicesQueryParams = zod.object({
   "branchId": zod.coerce.number().min(1).optional()
 })
 
+export const listOperationServicesResponsePricingRulesItemPriceMin = 0;
+
+
+
 export const ListOperationServicesResponseItem = zod.object({
   "id": zod.number(),
   "branchId": zod.number().nullable(),
@@ -793,6 +797,11 @@ export const ListOperationServicesResponseItem = zod.object({
   "price": zod.number(),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
   "modes": zod.array(zod.enum(['manual', 'self', 'automatic'])),
+  "pricingRules": zod.array(zod.object({
+  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
+  "mode": zod.enum(['manual', 'self', 'automatic']),
+  "price": zod.number().min(listOperationServicesResponsePricingRulesItemPriceMin)
+})),
   "isActive": zod.boolean(),
   "sortOrder": zod.number()
 })
@@ -816,6 +825,8 @@ export const createOperationServiceBodyPriceMin = 0;
 
 
 
+export const createOperationServiceBodyPricingRulesItemPriceMin = 0;
+
 export const createOperationServiceBodySortOrderMin = 0;
 
 
@@ -828,6 +839,11 @@ export const CreateOperationServiceBody = zod.object({
   "price": zod.number().min(createOperationServiceBodyPriceMin),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).min(1),
   "modes": zod.array(zod.enum(['manual', 'self', 'automatic'])).min(1),
+  "pricingRules": zod.array(zod.object({
+  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
+  "mode": zod.enum(['manual', 'self', 'automatic']),
+  "price": zod.number().min(createOperationServiceBodyPricingRulesItemPriceMin)
+})).optional(),
   "isActive": zod.boolean(),
   "sortOrder": zod.number().min(createOperationServiceBodySortOrderMin)
 })
@@ -857,6 +873,8 @@ export const updateOperationServiceBodyPriceMin = 0;
 
 
 
+export const updateOperationServiceBodyPricingRulesItemPriceMin = 0;
+
 export const updateOperationServiceBodySortOrderMin = 0;
 
 
@@ -869,9 +887,18 @@ export const UpdateOperationServiceBody = zod.object({
   "price": zod.number().min(updateOperationServiceBodyPriceMin).optional(),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).min(1).optional(),
   "modes": zod.array(zod.enum(['manual', 'self', 'automatic'])).min(1).optional(),
+  "pricingRules": zod.array(zod.object({
+  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
+  "mode": zod.enum(['manual', 'self', 'automatic']),
+  "price": zod.number().min(updateOperationServiceBodyPricingRulesItemPriceMin)
+})).optional(),
   "isActive": zod.boolean().optional(),
   "sortOrder": zod.number().min(updateOperationServiceBodySortOrderMin).optional()
 })
+
+export const updateOperationServiceResponsePricingRulesItemPriceMin = 0;
+
+
 
 export const UpdateOperationServiceResponse = zod.object({
   "id": zod.number(),
@@ -882,6 +909,11 @@ export const UpdateOperationServiceResponse = zod.object({
   "price": zod.number(),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
   "modes": zod.array(zod.enum(['manual', 'self', 'automatic'])),
+  "pricingRules": zod.array(zod.object({
+  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
+  "mode": zod.enum(['manual', 'self', 'automatic']),
+  "price": zod.number().min(updateOperationServiceResponsePricingRulesItemPriceMin)
+})),
   "isActive": zod.boolean(),
   "sortOrder": zod.number()
 })

@@ -48,9 +48,13 @@ type ServiceOption = {
   id: string;
   name: string;
   description: string;
-  price: number;
-  types: VehicleType[];
-  modes: WashMode[];
+  pricingRules: {
+    vehicleType: VehicleType;
+    mode: WashMode;
+    price: number;
+  }[];
+  branchId: number | null;
+  isActive: boolean;
 };
 
 type VisitDraft = Pick<OperationVisitInput, "plate" | "confidence" | "lane" | "type" | "customer" | "customerKind" | "mode"> & {
@@ -147,21 +151,21 @@ export default function Operations() {
     },
   );
   const serviceOptions = useMemo<ServiceOption[]>(() => {
-    const effectiveByCode = new Map<string, ServiceOption & { branchId: number | null }>();
-    for (const service of (serviceQuery.data ?? []).filter((item) => item.isActive)) {
-      if (!effectiveByCode.has(service.code) || service.branchId === activeBranchId) {
+    const effectiveByCode = new Map<string, ServiceOption>();
+    for (const service of serviceQuery.data ?? []) {
+      const existing = effectiveByCode.get(service.code);
+      if (!existing || (existing.branchId !== activeBranchId && service.branchId === activeBranchId)) {
         effectiveByCode.set(service.code, {
           id: service.code,
           name: service.name,
           description: service.description,
-          price: service.price,
-          types: service.vehicleTypes,
-          modes: service.modes,
+          pricingRules: service.pricingRules,
           branchId: service.branchId,
+          isActive: service.isActive,
         });
       }
     }
-    return Array.from(effectiveByCode.values());
+    return Array.from(effectiveByCode.values()).filter((service) => service.isActive);
   }, [activeBranchId, serviceQuery.data]);
   const visitsQuery = useListOperationVisits(
     { branchId: activeBranchId },
@@ -246,8 +250,11 @@ export default function Operations() {
     [filter, search, visits],
   );
   const selectedServices = selected?.services ?? [];
+  const matchingRule = (service: ServiceOption, type = draft.type, mode = draft.mode) =>
+    service.pricingRules.find((rule) => rule.vehicleType === type && rule.mode === mode);
+  const compatibleServices = serviceOptions.filter((service) => matchingRule(service));
   const draftServices = serviceOptions.filter((service) => draft.services.includes(service.id));
-  const draftTotal = draftServices.reduce((sum, service) => sum + service.price, 0);
+  const draftTotal = draftServices.reduce((sum, service) => sum + (matchingRule(service)?.price ?? 0), 0);
   const duplicate = selected
     ? visits.some(
         (visit) =>
@@ -350,10 +357,7 @@ export default function Operations() {
       setToast("Biển số này đã có lượt đang mở.");
       return;
     }
-    const compatible = serviceOptions.filter(
-      (service) => service.types.includes(draft.type) && service.modes.includes(draft.mode),
-    );
-    if (!draft.services.length || draft.services.some((id) => !compatible.some((service) => service.id === id))) {
+    if (!draft.services.length || draft.services.some((id) => !compatibleServices.some((service) => service.id === id))) {
       setToast("Chọn ít nhất một dịch vụ phù hợp với loại xe và hình thức rửa.");
       return;
     }
@@ -649,11 +653,13 @@ export default function Operations() {
                   </div>
                   {serviceQuery.isError && <Notice tone="rose"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>Không tải được danh mục dịch vụ: {getErrorMessage(serviceQuery.error)}</span></Notice>}
                   {!serviceQuery.isLoading && !serviceOptions.length && <Notice tone="amber"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>Chưa có dịch vụ đang hoạt động phù hợp. Hãy thêm dịch vụ trong mục Cài đặt → Cấu hình dịch vụ.</span></Notice>}
+                  {!serviceQuery.isLoading && serviceOptions.length > 0 && !compatibleServices.length && <Notice tone="amber"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>Chưa có dịch vụ cho tổ hợp loại xe và hình thức rửa này. Hãy điều chỉnh cấu hình dịch vụ tại cơ sở.</span></Notice>}
                   <div className="grid gap-2 sm:grid-cols-2">
-                    {serviceOptions.filter((service) => service.types.includes(draft.type) && service.modes.includes(draft.mode)).map((service) => {
+                    {compatibleServices.map((service) => {
                       const chosen = selected.orderConfirmed
                         ? selectedServices.some((item) => item.id === service.id)
                         : draft.services.includes(service.id);
+                      const rule = matchingRule(service);
                       return (
                         <button
                           key={service.id}
@@ -666,7 +672,7 @@ export default function Operations() {
                             <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${chosen ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300"}`}>{chosen && <Check className="h-3 w-3" />}</span>
                             <span><span className="block text-xs font-semibold text-slate-800">{service.name}</span><span className="mt-0.5 block text-[10px] text-slate-500">{service.description}</span></span>
                           </span>
-                          <span className="shrink-0 text-xs font-semibold text-slate-700">{formatMoney(service.price)}</span>
+                          <span className="shrink-0 text-xs font-semibold text-slate-700">{formatMoney(rule?.price ?? 0)}</span>
                         </button>
                       );
                     })}

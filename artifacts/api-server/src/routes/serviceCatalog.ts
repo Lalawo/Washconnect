@@ -5,18 +5,49 @@ import {
   ListOperationServicesResponseItem,
   UpdateOperationServiceBody,
   UpdateOperationServiceParams,
+  type OperationServicePricingRuleInput,
 } from "@workspace/api-zod";
 import { branchesTable, db, washServicesTable } from "@workspace/db";
 import { asc, eq, isNull, or } from "drizzle-orm";
+import type { WashServicePricingRule } from "@workspace/db";
 
 const router: IRouter = Router();
 
 function toApiService(service: typeof washServicesTable.$inferSelect) {
+  const pricingRules = service.pricingRules.length
+    ? service.pricingRules
+    : service.vehicleTypes.flatMap((vehicleType) =>
+        service.modes.map((mode) => ({
+          vehicleType,
+          mode,
+          price: Number(service.price),
+        })),
+      );
   const result = {
     ...service,
     price: Number(service.price),
+    pricingRules,
   };
   return ListOperationServicesResponseItem.parse(result);
+}
+
+function uniquePricingRules(rules: OperationServicePricingRuleInput[]): boolean {
+  const keys = rules.map((rule) => `${rule.vehicleType}:${rule.mode}`);
+  return new Set(keys).size === keys.length;
+}
+
+function defaultPricingRules(
+  vehicleTypes: string[],
+  modes: string[],
+  price: number,
+): WashServicePricingRule[] {
+  return vehicleTypes.flatMap((vehicleType) =>
+    modes.map((mode) => ({
+      vehicleType: vehicleType as WashServicePricingRule["vehicleType"],
+      mode: mode as WashServicePricingRule["mode"],
+      price,
+    })),
+  );
 }
 
 function isUniqueViolation(error: unknown, depth = 0): boolean {
@@ -60,9 +91,24 @@ router.post("/operations/services", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Không tìm thấy cơ sở." });
     return;
   }
+  const pricingRules =
+    parsed.data.pricingRules ??
+    defaultPricingRules(parsed.data.vehicleTypes, parsed.data.modes, parsed.data.price);
+  if (!pricingRules.length || !uniquePricingRules(pricingRules)) {
+    res.status(400).json({ error: "Mỗi loại xe và hình thức rửa chỉ được cấu hình một lần." });
+    return;
+  }
+  const configuredTypes = [...new Set(pricingRules.map((rule) => rule.vehicleType))];
+  const configuredModes = [...new Set(pricingRules.map((rule) => rule.mode))];
   try {
     const [service] = await db.insert(washServicesTable)
-      .values({ ...parsed.data, price: String(parsed.data.price) })
+      .values({
+        ...parsed.data,
+        vehicleTypes: configuredTypes,
+        modes: configuredModes,
+        pricingRules,
+        price: String(parsed.data.price),
+      })
       .returning();
     res.status(201).json(toApiService(service));
   } catch (error) {
@@ -93,11 +139,41 @@ router.patch("/operations/services/:id", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Không tìm thấy cơ sở." });
     return;
   }
+  const [existingService] = await db
+    .select()
+    .from(washServicesTable)
+    .where(eq(washServicesTable.id, params.data.id))
+    .limit(1);
+  if (!existingService) {
+    res.status(404).json({ error: "Không tìm thấy dịch vụ." });
+    return;
+  }
   try {
-    const { price, ...rest } = parsed.data;
+    const { price, pricingRules: suppliedRules, ...rest } = parsed.data;
+    const updatesCompatibility = suppliedRules !== undefined || rest.vehicleTypes !== undefined || rest.modes !== undefined || price !== undefined;
+    const normalizedRules = suppliedRules
+      ? suppliedRules
+      : updatesCompatibility
+        ? defaultPricingRules(
+            rest.vehicleTypes ?? existingService.vehicleTypes,
+            rest.modes ?? existingService.modes,
+            price ?? Number(existingService.price),
+          )
+        : undefined;
+    if (normalizedRules && (!normalizedRules.length || !uniquePricingRules(normalizedRules))) {
+      res.status(400).json({ error: "Mỗi loại xe và hình thức rửa chỉ được cấu hình một lần." });
+      return;
+    }
     const update = {
       ...rest,
       ...(price !== undefined ? { price: String(price) } : {}),
+      ...(normalizedRules
+        ? {
+            pricingRules: normalizedRules,
+            vehicleTypes: [...new Set(normalizedRules.map((rule) => rule.vehicleType))],
+            modes: [...new Set(normalizedRules.map((rule) => rule.mode))],
+          }
+        : {}),
       updatedAt: new Date(),
     };
     const [service] = await db.update(washServicesTable)

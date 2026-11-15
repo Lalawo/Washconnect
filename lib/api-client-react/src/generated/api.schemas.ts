@@ -29,6 +29,31 @@ export const OperationServiceModesItem = {
   automatic: 'automatic',
 } as const;
 
+export type OperationServicePricingRuleVehicleType = typeof OperationServicePricingRuleVehicleType[keyof typeof OperationServicePricingRuleVehicleType];
+
+
+export const OperationServicePricingRuleVehicleType = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type OperationServicePricingRuleMode = typeof OperationServicePricingRuleMode[keyof typeof OperationServicePricingRuleMode];
+
+
+export const OperationServicePricingRuleMode = {
+  manual: 'manual',
+  self: 'self',
+  automatic: 'automatic',
+} as const;
+
+export interface OperationServicePricingRule {
+  vehicleType: OperationServicePricingRuleVehicleType;
+  mode: OperationServicePricingRuleMode;
+  /** @minimum 0 */
+  price: number;
+}
+
 export interface OperationService {
   id: number;
   /** @nullable */
@@ -39,6 +64,7 @@ export interface OperationService {
   price: number;
   vehicleTypes: OperationServiceVehicleTypesItem[];
   modes: OperationServiceModesItem[];
+  pricingRules: OperationServicePricingRule[];
   isActive: boolean;
   sortOrder: number;
 }
@@ -60,6 +86,31 @@ export const OperationServiceInputModesItem = {
   self: 'self',
   automatic: 'automatic',
 } as const;
+
+export type OperationServicePricingRuleInputVehicleType = typeof OperationServicePricingRuleInputVehicleType[keyof typeof OperationServicePricingRuleInputVehicleType];
+
+
+export const OperationServicePricingRuleInputVehicleType = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type OperationServicePricingRuleInputMode = typeof OperationServicePricingRuleInputMode[keyof typeof OperationServicePricingRuleInputMode];
+
+
+export const OperationServicePricingRuleInputMode = {
+  manual: 'manual',
+  self: 'self',
+  automatic: 'automatic',
+} as const;
+
+export interface OperationServicePricingRuleInput {
+  vehicleType: OperationServicePricingRuleInputVehicleType;
+  mode: OperationServicePricingRuleInputMode;
+  /** @minimum 0 */
+  price: number;
+}
 
 export interface OperationServiceInput {
   /** @nullable */
@@ -83,6 +134,7 @@ export interface OperationServiceInput {
   vehicleTypes: OperationServiceInputVehicleTypesItem[];
   /** @minItems 1 */
   modes: OperationServiceInputModesItem[];
+  pricingRules?: OperationServicePricingRuleInput[];
   isActive: boolean;
   /** @minimum 0 */
   sortOrder: number;
@@ -128,6 +180,7 @@ export interface OperationServiceUpdate {
   vehicleTypes?: OperationServiceUpdateVehicleTypesItem[];
   /** @minItems 1 */
   modes?: OperationServiceUpdateModesItem[];
+  pricingRules?: OperationServicePricingRuleInput[];
   isActive?: boolean;
   /** @minimum 0 */
   sortOrder?: number;

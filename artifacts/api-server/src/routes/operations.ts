@@ -18,6 +18,7 @@ import {
   washServicesTable,
   washVisitEventsTable,
   washVisitsTable,
+  type WashServicePricingRule,
   type WashOrderServiceSnapshot,
 } from "@workspace/db";
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
@@ -52,6 +53,20 @@ function isUniqueViolation(error: unknown, depth = 0): boolean {
 
 function isPaymentCleared(paymentStatus: string): boolean {
   return ["paid", "package_covered", "corporate_credit"].includes(paymentStatus);
+}
+
+function servicePricingRules(
+  service: typeof washServicesTable.$inferSelect,
+): WashServicePricingRule[] {
+  return service.pricingRules.length
+    ? service.pricingRules
+    : service.vehicleTypes.flatMap((vehicleType) =>
+        service.modes.map((mode) => ({
+          vehicleType: vehicleType as WashServicePricingRule["vehicleType"],
+          mode: mode as WashServicePricingRule["mode"],
+          price: Number(service.price),
+        })),
+      );
 }
 
 async function getVisitView(id: number) {
@@ -331,32 +346,40 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
       .select()
       .from(washServicesTable)
       .where(
-        and(
-          eq(washServicesTable.isActive, true),
-          or(isNull(washServicesTable.branchId), eq(washServicesTable.branchId, visit.branchId)),
-        ),
+        or(isNull(washServicesTable.branchId), eq(washServicesTable.branchId, visit.branchId)),
       )
       .orderBy(asc(washServicesTable.sortOrder), asc(washServicesTable.code));
     const serviceByCode = new Map<string, (typeof configuredServices)[number]>();
     for (const service of configuredServices) {
-      if (!serviceByCode.has(service.code) || service.branchId === visit.branchId) {
+      const existing = serviceByCode.get(service.code);
+      if (!existing || (existing.branchId !== visit.branchId && service.branchId === visit.branchId)) {
         serviceByCode.set(service.code, service);
       }
     }
     const selectedServices = parsed.data.services.map((code) => serviceByCode.get(code));
+    const selectedRules = selectedServices.map((service) =>
+      service
+        ? servicePricingRules(service).find(
+            (rule) =>
+              rule.vehicleType === visit.vehicleType &&
+              rule.mode === visit.washMode,
+          )
+        : undefined,
+    );
     if (
       selectedServices.some(
         (service) =>
-          !service || !service.vehicleTypes.includes(visit.vehicleType as VehicleType) || !service.modes.includes(visit.washMode as WashMode),
-      )
+          !service || !service.isActive,
+      ) ||
+      selectedRules.some((rule) => !rule)
     ) {
       return { error: "incompatible_service" as const };
     }
 
-    const snapshots: WashOrderServiceSnapshot[] = selectedServices.map((service) => ({
+    const snapshots: WashOrderServiceSnapshot[] = selectedServices.map((service, index) => ({
       id: service!.code,
       name: service!.name,
-      price: Number(service!.price),
+      price: selectedRules[index]!.price,
     }));
     const paymentMethod = parsed.data.paymentMethod as PaymentMethod;
     const paymentStatus =

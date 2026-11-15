@@ -5,6 +5,7 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { OperationServicePricingRuleInput } from './operationServicePricingRuleInput';
 import type { OperationServiceUpdateModesItem } from './operationServiceUpdateModesItem';
 import type { OperationServiceUpdateVehicleTypesItem } from './operationServiceUpdateVehicleTypesItem';
 
@@ -30,6 +31,7 @@ export interface OperationServiceUpdate {
   vehicleTypes?: OperationServiceUpdateVehicleTypesItem[];
   /** @minItems 1 */
   modes?: OperationServiceUpdateModesItem[];
+  pricingRules?: OperationServicePricingRuleInput[];
   isActive?: boolean;
   /** @minimum 0 */
   sortOrder?: number;
