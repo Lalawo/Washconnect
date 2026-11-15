@@ -17,6 +17,7 @@ import Reports from "@/pages/reports";
 import Settings from "@/pages/settings";
 import Logs from "@/pages/logs";
 import Support from "@/pages/support";
+import Operations from "@/pages/operations";
 
 const queryClient = new QueryClient();
 
@@ -30,6 +31,7 @@ function Router() {
       <Switch>
         <Route path="/" component={() => <Redirect to="/dashboard" />} />
         <Route path="/dashboard" component={Dashboard} />
+        <Route path="/operations" component={Operations} />
         
         <Route path="/stations" component={Stations} />
         <Route path="/devices" component={() => <StubPage title="Thiết bị" />} />

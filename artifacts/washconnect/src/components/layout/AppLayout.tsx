@@ -17,7 +17,8 @@ import {
   UserSquare2,
   Calendar,
   Bell,
-  Truck
+  Truck,
+  ClipboardList,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -31,6 +32,7 @@ interface AppLayoutProps {
 const navItems = [
   { name: "Tổng quan", path: "/dashboard", icon: LayoutDashboard },
   { name: "Bảng điều khiển", path: "/dashboard", icon: LayoutDashboard },
+  { name: "Trung tâm vận hành", path: "/operations", icon: ClipboardList },
   {
     name: "Trạm & Thiết bị",
     icon: MapPin,
