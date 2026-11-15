@@ -1,0 +1,523 @@
+import { Router, type IRouter } from "express";
+import {
+  ApplyOperationVisitActionBody,
+  ApplyOperationVisitActionParams,
+  ConfirmOperationOrderBody,
+  ConfirmOperationOrderParams,
+  CreateOperationVisitBody,
+  ListOperationVisitsQueryParams,
+  ListOperationVisitsResponse,
+  ListOperationVisitsResponseItem,
+  UpdateOperationVisitBody,
+  UpdateOperationVisitParams,
+} from "@workspace/api-zod";
+import {
+  branchesTable,
+  db,
+  washOrdersTable,
+  washVisitEventsTable,
+  washVisitsTable,
+  type WashOrderServiceSnapshot,
+} from "@workspace/db";
+import { desc, eq, inArray } from "drizzle-orm";
+
+const router: IRouter = Router();
+
+type VehicleType = "motorcycle" | "car" | "commercial";
+type WashMode = "manual" | "self" | "automatic";
+type PaymentMethod = "cash" | "qr" | "package" | "corporate";
+type VisitAction =
+  | "start_wash"
+  | "finish_wash"
+  | "quality_pass"
+  | "handover"
+  | "mark_paid"
+  | "rework"
+  | "exit";
+
+const serviceCatalog: Array<{
+  id: string;
+  name: string;
+  price: number;
+  types: VehicleType[];
+  modes: WashMode[];
+}> = [
+  { id: "quick", name: "Rửa nhanh", price: 45_000, types: ["motorcycle", "car"], modes: ["manual"] },
+  { id: "premium", name: "Rửa & chăm sóc", price: 125_000, types: ["car"], modes: ["manual"] },
+  { id: "motor-detail", name: "Vệ sinh xe máy", price: 35_000, types: ["motorcycle"], modes: ["manual"] },
+  { id: "underbody", name: "Rửa gầm xe", price: 85_000, types: ["car", "commercial"], modes: ["manual"] },
+  { id: "fleet", name: "Rửa xe thương mại", price: 240_000, types: ["commercial"], modes: ["manual"] },
+  { id: "self-program", name: "Chương trình tự phục vụ", price: 30_000, types: ["motorcycle", "car"], modes: ["self"] },
+  { id: "automatic-basic", name: "Chương trình rửa tự động", price: 90_000, types: ["car"], modes: ["automatic"] },
+];
+
+function normalizePlate(value: string): string {
+  return value.trim().toUpperCase().replace(/\s+/g, " ");
+}
+
+function plateKey(value: string): string {
+  return value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+}
+
+function isUniqueViolation(error: unknown, depth = 0): boolean {
+  if (!error || typeof error !== "object" || depth > 5) return false;
+  const candidate = error as { code?: unknown; cause?: unknown };
+  return candidate.code === "23505" || isUniqueViolation(candidate.cause, depth + 1);
+}
+
+function isPaymentCleared(paymentStatus: string): boolean {
+  return ["paid", "package_covered", "corporate_credit"].includes(paymentStatus);
+}
+
+async function getVisitView(id: number) {
+  const [row] = await db
+    .select({ visit: washVisitsTable, order: washOrdersTable })
+    .from(washVisitsTable)
+    .leftJoin(washOrdersTable, eq(washOrdersTable.visitId, washVisitsTable.id))
+    .where(eq(washVisitsTable.id, id))
+    .limit(1);
+  if (!row) return null;
+
+  const events = await db
+    .select()
+    .from(washVisitEventsTable)
+    .where(eq(washVisitEventsTable.visitId, id))
+    .orderBy(desc(washVisitEventsTable.createdAt));
+
+  return ListOperationVisitsResponseItem.parse({
+    id: row.visit.id,
+    publicId: row.visit.publicId,
+    branchId: row.visit.branchId,
+    plate: row.visit.plateNumber,
+    detectedPlate: row.visit.detectedPlate,
+    confidence: row.visit.confidence,
+    lane: row.visit.lane,
+    type: row.visit.vehicleType,
+    customer: row.visit.customerName,
+    customerKind: row.visit.customerKind,
+    mode: row.visit.washMode,
+    status: row.visit.status,
+    services: row.order?.services ?? [],
+    paymentMethod: row.order?.paymentMethod ?? "cash",
+    paymentStatus: row.order?.paymentStatus ?? "unpaid",
+    paid: row.order ? isPaymentCleared(row.order.paymentStatus) : false,
+    orderConfirmed: !!row.order,
+    packageHeld: row.order?.packageHeld ?? false,
+    handoverConfirmed: row.visit.handoverConfirmed,
+    reworkCount: row.visit.reworkCount,
+    notes: events.map(
+      (event) =>
+        `${event.createdAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} · ${event.message}`,
+    ),
+    totalAmount: row.order ? Number(row.order.totalAmount) : 0,
+    arrivedAt: row.visit.arrivedAt.toISOString(),
+    exitedAt: row.visit.exitedAt?.toISOString() ?? null,
+  });
+}
+
+router.get("/operations/visits", async (req, res): Promise<void> => {
+  const parsed = ListOperationVisitsQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const rows = await db
+    .select({ visit: washVisitsTable, order: washOrdersTable })
+    .from(washVisitsTable)
+    .leftJoin(washOrdersTable, eq(washOrdersTable.visitId, washVisitsTable.id))
+    .where(eq(washVisitsTable.branchId, parsed.data.branchId))
+    .orderBy(desc(washVisitsTable.arrivedAt))
+    .limit(500);
+  const visitIds = rows.map((row) => row.visit.id);
+  const events = visitIds.length
+    ? await db
+        .select()
+        .from(washVisitEventsTable)
+        .where(inArray(washVisitEventsTable.visitId, visitIds))
+        .orderBy(desc(washVisitEventsTable.createdAt))
+    : [];
+  const eventsByVisit = new Map<number, typeof events>();
+  for (const event of events) {
+    const visitEvents = eventsByVisit.get(event.visitId) ?? [];
+    visitEvents.push(event);
+    eventsByVisit.set(event.visitId, visitEvents);
+  }
+
+  const response = ListOperationVisitsResponse.parse(
+    rows.map(({ visit, order }) => ({
+      id: visit.id,
+      publicId: visit.publicId,
+      branchId: visit.branchId,
+      plate: visit.plateNumber,
+      detectedPlate: visit.detectedPlate,
+      confidence: visit.confidence,
+      lane: visit.lane,
+      type: visit.vehicleType,
+      customer: visit.customerName,
+      customerKind: visit.customerKind,
+      mode: visit.washMode,
+      status: visit.status,
+      services: order?.services ?? [],
+      paymentMethod: order?.paymentMethod ?? "cash",
+      paymentStatus: order?.paymentStatus ?? "unpaid",
+      paid: order ? isPaymentCleared(order.paymentStatus) : false,
+      orderConfirmed: !!order,
+      packageHeld: order?.packageHeld ?? false,
+      handoverConfirmed: visit.handoverConfirmed,
+      reworkCount: visit.reworkCount,
+      notes: (eventsByVisit.get(visit.id) ?? []).map(
+        (event) =>
+          `${event.createdAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} · ${event.message}`,
+      ),
+      totalAmount: order ? Number(order.totalAmount) : 0,
+      arrivedAt: visit.arrivedAt.toISOString(),
+      exitedAt: visit.exitedAt?.toISOString() ?? null,
+    })),
+  );
+  res.json(response);
+});
+
+router.post("/operations/visits", async (req, res): Promise<void> => {
+  const parsed = CreateOperationVisitBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const [branch] = await db
+    .select({ id: branchesTable.id })
+    .from(branchesTable)
+    .where(eq(branchesTable.id, parsed.data.branchId))
+    .limit(1);
+  if (!branch) {
+    res.status(404).json({ error: "Không tìm thấy cơ sở." });
+    return;
+  }
+
+  const plate = normalizePlate(parsed.data.plate);
+  const publicId = `WV-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+  try {
+    const visit = await db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(washVisitsTable)
+        .values({
+          publicId,
+          branchId: parsed.data.branchId,
+          plateNumber: plate,
+          detectedPlate: plate,
+          confidence: parsed.data.confidence,
+          lane: parsed.data.lane,
+          vehicleType: parsed.data.type,
+          customerName: parsed.data.customer,
+          customerKind: parsed.data.customerKind,
+          washMode: parsed.data.mode,
+          status: "waiting",
+        })
+        .returning();
+      await tx.insert(washVisitEventsTable).values({
+        visitId: created.id,
+        eventType: "arrival",
+        message: "Lượt xe vào được ghi nhận.",
+      });
+      return created;
+    });
+    const response = await getVisitView(visit.id);
+    if (!response) {
+      res.status(500).json({ error: "Không thể đọc lại lượt xe vừa tạo." });
+      return;
+    }
+    res.status(201).json(response);
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      res.status(409).json({ error: "Biển số này đã có lượt đang mở tại hệ thống." });
+      return;
+    }
+    throw error;
+  }
+});
+
+router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
+  const params = UpdateOperationVisitParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const parsed = UpdateOperationVisitBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  if (Object.keys(parsed.data).length === 0) {
+    res.status(400).json({ error: "Cần có ít nhất một trường để cập nhật." });
+    return;
+  }
+
+  try {
+    const updatedId = await db.transaction(async (tx) => {
+      const [visit] = await tx
+        .select()
+        .from(washVisitsTable)
+        .where(eq(washVisitsTable.id, params.data.id))
+        .for("update");
+      if (!visit) return { error: "not_found" as const };
+      const [existingOrder] = await tx
+        .select({ id: washOrdersTable.id })
+        .from(washOrdersTable)
+        .where(eq(washOrdersTable.visitId, visit.id))
+        .limit(1);
+      if (existingOrder) return { error: "locked" as const };
+
+      const patch: Partial<typeof washVisitsTable.$inferInsert> = { updatedAt: new Date() };
+      if (parsed.data.plate !== undefined) patch.plateNumber = normalizePlate(parsed.data.plate);
+      if (parsed.data.confidence !== undefined) patch.confidence = parsed.data.confidence;
+      if (parsed.data.lane !== undefined) patch.lane = parsed.data.lane;
+      if (parsed.data.type !== undefined) patch.vehicleType = parsed.data.type;
+      if (parsed.data.customer !== undefined) patch.customerName = parsed.data.customer;
+      if (parsed.data.customerKind !== undefined) {
+        patch.customerKind = parsed.data.customerKind;
+        if (parsed.data.customerKind === "walkin" && parsed.data.customer === undefined) {
+          patch.customerName = "Khách vãng lai";
+        }
+      }
+      if (parsed.data.mode !== undefined) patch.washMode = parsed.data.mode;
+      await tx.update(washVisitsTable).set(patch).where(eq(washVisitsTable.id, visit.id));
+      await tx.insert(washVisitEventsTable).values({
+        visitId: visit.id,
+        eventType: "details_updated",
+        message: "Thông tin tiếp nhận xe được cập nhật.",
+      });
+      return { id: visit.id };
+    });
+
+    if ("error" in updatedId) {
+      res.status(updatedId.error === "not_found" ? 404 : 409).json({
+        error: updatedId.error === "not_found" ? "Không tìm thấy lượt xe." : "Đơn đã xác nhận, không thể sửa thông tin tiếp nhận.",
+      });
+      return;
+    }
+    const response = await getVisitView(updatedId.id);
+    res.json(response);
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      res.status(409).json({ error: "Biển số này đã có lượt đang mở tại hệ thống." });
+      return;
+    }
+    throw error;
+  }
+});
+
+router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<void> => {
+  const params = ConfirmOperationOrderParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const parsed = ConfirmOperationOrderBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  type ConfirmOrderError =
+    | "not_found"
+    | "already_confirmed"
+    | "low_confidence"
+    | "duplicate_services"
+    | "incompatible_service";
+  const result: { id: number } | { error: ConfirmOrderError } = await db.transaction(async (tx) => {
+    const [visit] = await tx
+      .select()
+      .from(washVisitsTable)
+      .where(eq(washVisitsTable.id, params.data.id))
+      .for("update");
+    if (!visit) return { error: "not_found" as const };
+    const [existingOrder] = await tx
+      .select({ id: washOrdersTable.id })
+      .from(washOrdersTable)
+      .where(eq(washOrdersTable.visitId, visit.id))
+      .limit(1);
+    if (existingOrder || visit.status !== "waiting") return { error: "already_confirmed" as const };
+    if (visit.confidence < 80) return { error: "low_confidence" as const };
+    if (new Set(parsed.data.services).size !== parsed.data.services.length) {
+      return { error: "duplicate_services" as const };
+    }
+
+    const selectedServices = parsed.data.services.map((id) => serviceCatalog.find((service) => service.id === id));
+    if (
+      selectedServices.some(
+        (service) =>
+          !service || !service.types.includes(visit.vehicleType as VehicleType) || !service.modes.includes(visit.washMode as WashMode),
+      )
+    ) {
+      return { error: "incompatible_service" as const };
+    }
+
+    const snapshots: WashOrderServiceSnapshot[] = selectedServices.map((service) => ({
+      id: service!.id,
+      name: service!.name,
+      price: service!.price,
+    }));
+    const paymentMethod = parsed.data.paymentMethod as PaymentMethod;
+    const paymentStatus =
+      paymentMethod === "package"
+        ? "package_covered"
+        : paymentMethod === "corporate"
+          ? "corporate_credit"
+          : "unpaid";
+    const [order] = await tx
+      .insert(washOrdersTable)
+      .values({
+        publicId: `WO-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
+        visitId: visit.id,
+        services: snapshots,
+        totalAmount: snapshots.reduce((sum, service) => sum + service.price, 0).toString(),
+        paymentMethod,
+        paymentStatus,
+        packageHeld: paymentMethod === "package",
+      })
+      .returning();
+    await tx
+      .update(washVisitsTable)
+      .set({ status: "assigned", updatedAt: new Date() })
+      .where(eq(washVisitsTable.id, visit.id));
+    await tx.insert(washVisitEventsTable).values({
+      visitId: visit.id,
+      eventType: "order_confirmed",
+      message: paymentMethod === "package"
+        ? `Đơn ${order.publicId} được xác nhận; quyền gói đã giữ chỗ, chưa trừ lượt.`
+        : `Đơn ${order.publicId} được xác nhận.`,
+    });
+    return { id: visit.id };
+  });
+
+  if ("error" in result) {
+    const messages: Record<ConfirmOrderError, string> = {
+      not_found: "Không tìm thấy lượt xe.",
+      already_confirmed: "Lượt xe đã có đơn hoặc không còn ở trạng thái chờ tiếp nhận.",
+      low_confidence: "Cần xác nhận biển số trước khi tạo đơn.",
+      duplicate_services: "Không thể thêm cùng một dịch vụ nhiều lần.",
+      incompatible_service: "Một hoặc nhiều dịch vụ không phù hợp với loại xe hoặc hình thức rửa.",
+    };
+    res.status(result.error === "not_found" ? 404 : 409).json({ error: messages[result.error] });
+    return;
+  }
+  const response = await getVisitView(result.id);
+  res.json(response);
+});
+
+router.post("/operations/visits/:id/actions", async (req, res): Promise<void> => {
+  const params = ApplyOperationVisitActionParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const parsed = ApplyOperationVisitActionBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  type VisitActionError =
+    | "not_found"
+    | "order_required"
+    | "payment_not_required"
+    | "exit_blocked"
+    | "invalid_transition"
+    | "payment_required";
+  const result: { id: number } | { error: VisitActionError } = await db.transaction(async (tx) => {
+    const [visit] = await tx
+      .select()
+      .from(washVisitsTable)
+      .where(eq(washVisitsTable.id, params.data.id))
+      .for("update");
+    if (!visit) return { error: "not_found" as const };
+    const [order] = await tx
+      .select()
+      .from(washOrdersTable)
+      .where(eq(washOrdersTable.visitId, visit.id))
+      .limit(1);
+    const action = parsed.data.action as VisitAction;
+    const patch: Partial<typeof washVisitsTable.$inferInsert> = { updatedAt: new Date() };
+    let orderPatch: Partial<typeof washOrdersTable.$inferInsert> | undefined;
+    let eventType: string = action;
+    let message = "";
+
+    if (action === "mark_paid") {
+      if (!order) return { error: "order_required" as const };
+      if (order.paymentMethod === "package" || order.paymentMethod === "corporate") {
+        return { error: "payment_not_required" as const };
+      }
+      orderPatch = { paymentStatus: "paid" };
+      message = "Nhân viên ghi nhận đã thu tiền; không có cổng thanh toán được kết nối.";
+    } else if (action === "exit") {
+      const complete = !!order && isPaymentCleared(order.paymentStatus) && visit.handoverConfirmed && visit.status === "handed";
+      const reason = parsed.data.exitOverrideReason?.trim();
+      if (!complete && !reason) return { error: "exit_blocked" as const };
+      if (visit.status === "exited") return { error: "invalid_transition" as const };
+      patch.status = "exited";
+      patch.exitedAt = new Date();
+      eventType = complete ? "exit" : "exit_override";
+      message = complete
+        ? "Xe rời trạm sau khi hoàn tất thanh toán và bàn giao."
+        : `Xe rời trạm theo ngoại lệ: ${reason}`;
+    } else {
+      if (!order) return { error: "order_required" as const };
+      switch (action) {
+        case "start_wash":
+          if (visit.status !== "assigned") return { error: "invalid_transition" as const };
+          patch.status = "washing";
+          message = "Bắt đầu thực hiện rửa xe.";
+          break;
+        case "finish_wash":
+          if (visit.status !== "washing") return { error: "invalid_transition" as const };
+          patch.status = "quality";
+          message = "Hoàn tất rửa, chuyển sang kiểm tra chất lượng.";
+          break;
+        case "quality_pass":
+          if (visit.status !== "quality") return { error: "invalid_transition" as const };
+          patch.status = "ready";
+          message = "Đạt kiểm tra chất lượng, sẵn sàng bàn giao.";
+          break;
+        case "handover":
+          if (visit.status !== "ready") return { error: "invalid_transition" as const };
+          if (!isPaymentCleared(order.paymentStatus)) return { error: "payment_required" as const };
+          patch.status = "handed";
+          patch.handoverConfirmed = true;
+          message = "Đã xác nhận bàn giao xe.";
+          break;
+        case "rework":
+          if (visit.status !== "quality") return { error: "invalid_transition" as const };
+          patch.status = "washing";
+          patch.reworkCount = visit.reworkCount + 1;
+          message = "Yêu cầu làm lại; không tạo đơn hoặc phí mới.";
+          break;
+      }
+    }
+
+    if (Object.keys(patch).length > 1) {
+      await tx.update(washVisitsTable).set(patch).where(eq(washVisitsTable.id, visit.id));
+    }
+    if (orderPatch) {
+      await tx.update(washOrdersTable).set(orderPatch).where(eq(washOrdersTable.id, order.id));
+    }
+    await tx.insert(washVisitEventsTable).values({ visitId: visit.id, eventType, message });
+    return { id: visit.id };
+  });
+
+  if ("error" in result) {
+    const messages: Record<VisitActionError, string> = {
+      not_found: "Không tìm thấy lượt xe.",
+      order_required: "Cần xác nhận đơn rửa trước.",
+      payment_not_required: "Gói thành viên hoặc công nợ đã được ghi nhận theo chính sách mẫu.",
+      exit_blocked: "Chưa đủ điều kiện rời trạm. Cần hoàn tất đơn, thanh toán và bàn giao hoặc nhập lý do ngoại lệ.",
+      invalid_transition: "Thao tác không phù hợp với trạng thái hiện tại.",
+      payment_required: "Cần ghi nhận thanh toán trước khi bàn giao xe.",
+    };
+    res.status(result.error === "not_found" ? 404 : 409).json({ error: messages[result.error] });
+    return;
+  }
+  const response = await getVisitView(result.id);
+  res.json(response);
+});
+
+export default router;

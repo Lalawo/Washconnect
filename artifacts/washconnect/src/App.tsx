@@ -17,7 +17,7 @@ import Reports from "@/pages/reports";
 import Settings from "@/pages/settings";
 import Logs from "@/pages/logs";
 import Support from "@/pages/support";
-import Operations from "@/pages/operations";
+import Operations from "@/pages/operations-shared";
 
 const queryClient = new QueryClient();
 

@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
 import { db, washSessionsTable, devicesTable } from "@workspace/db";
+import type { QueueEntry } from "@workspace/api-zod";
 import { eq, desc } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -10,7 +11,7 @@ router.get("/technician/queue", async (_req, res): Promise<void> => {
     .orderBy(desc(washSessionsTable.startTime))
     .limit(20);
 
-  const queue = sessions.map((s, i) => ({
+  const queue: QueueEntry[] = sessions.map((s, i) => ({
     id: s.id,
     plateNumber: s.plateNumber ?? `51G-${10000 + i * 137}`,
     vehicleBrand: ["Honda", "Toyota", "Mazda", "Hyundai", "Ford"][i % 5],

@@ -41,17 +41,17 @@ router.get("/dashboard/stats", async (_req, res): Promise<void> => {
     .reduce((sum, s) => sum + parseFloat(s.totalAmount), 0);
 
   const revenueMock = revenueToday > 0 ? revenueToday : 22500000;
-  const onlinePct = totalDevices[0]?.count > 0
-    ? Math.round((onlineDevices[0]?.count / totalDevices[0]?.count) * 100)
+  const onlinePct = totalDevices.count > 0
+    ? Math.round((onlineDevices.count / totalDevices.count) * 100)
     : 92;
 
   res.json({
     revenueToday: revenueMock,
     revenueThisMonth: revenueMock * 22,
-    activeSessions: activeSessions[0]?.count ?? 0,
+    activeSessions: activeSessions.count ?? 0,
     onlineDevicesPercent: onlinePct,
-    totalCustomers: totalCustomers[0]?.count ?? 0,
-    totalBranches: totalBranches[0]?.count ?? 0,
+    totalCustomers: totalCustomers.count ?? 0,
+    totalBranches: totalBranches.count ?? 0,
     sessionsToday: todaySessions.length,
     avgSessionDurationMinutes: 12.5,
   });

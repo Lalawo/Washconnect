@@ -701,6 +701,242 @@ export const GetVehicleResponse = zod.object({
 
 
 /**
+ * @summary List vehicle visits for a branch
+ */
+
+
+
+export const ListOperationVisitsQueryParams = zod.object({
+  "branchId": zod.coerce.number().min(1)
+})
+
+export const ListOperationVisitsResponseItem = zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "branchId": zod.number(),
+  "plate": zod.string(),
+  "detectedPlate": zod.string().nullish(),
+  "confidence": zod.number(),
+  "lane": zod.string(),
+  "type": zod.enum(['motorcycle', 'car', 'commercial']),
+  "customer": zod.string(),
+  "customerKind": zod.enum(['customer', 'walkin']),
+  "mode": zod.enum(['manual', 'self', 'automatic']),
+  "status": zod.enum(['waiting', 'assigned', 'washing', 'quality', 'ready', 'handed', 'exited']),
+  "services": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "price": zod.number()
+})),
+  "paymentMethod": zod.enum(['cash', 'qr', 'package', 'corporate']),
+  "paymentStatus": zod.enum(['unpaid', 'paid', 'package_covered', 'corporate_credit']),
+  "paid": zod.boolean(),
+  "orderConfirmed": zod.boolean(),
+  "packageHeld": zod.boolean(),
+  "handoverConfirmed": zod.boolean(),
+  "reworkCount": zod.number(),
+  "notes": zod.array(zod.string()),
+  "totalAmount": zod.number(),
+  "arrivedAt": zod.string(),
+  "exitedAt": zod.string().nullish()
+})
+export const ListOperationVisitsResponse = zod.array(ListOperationVisitsResponseItem)
+
+
+/**
+ * @summary Record a vehicle arrival
+ */
+
+export const createOperationVisitBodyPlateMin = 2;
+export const createOperationVisitBodyPlateMax = 20;
+
+export const createOperationVisitBodyConfidenceMin = 0;
+export const createOperationVisitBodyConfidenceMax = 100;
+
+export const createOperationVisitBodyLaneMax = 50;
+
+export const createOperationVisitBodyCustomerMax = 160;
+
+
+
+export const CreateOperationVisitBody = zod.object({
+  "branchId": zod.number().min(1),
+  "plate": zod.string().min(createOperationVisitBodyPlateMin).max(createOperationVisitBodyPlateMax),
+  "confidence": zod.number().min(createOperationVisitBodyConfidenceMin).max(createOperationVisitBodyConfidenceMax),
+  "lane": zod.string().min(1).max(createOperationVisitBodyLaneMax),
+  "type": zod.enum(['motorcycle', 'car', 'commercial']),
+  "customer": zod.string().min(1).max(createOperationVisitBodyCustomerMax),
+  "customerKind": zod.enum(['customer', 'walkin']),
+  "mode": zod.enum(['manual', 'self', 'automatic'])
+})
+
+
+/**
+ * @summary Update vehicle details before order confirmation
+ */
+
+
+
+export const UpdateOperationVisitParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const updateOperationVisitBodyPlateMin = 2;
+export const updateOperationVisitBodyPlateMax = 20;
+
+export const updateOperationVisitBodyConfidenceMin = 0;
+export const updateOperationVisitBodyConfidenceMax = 100;
+
+export const updateOperationVisitBodyLaneMax = 50;
+
+export const updateOperationVisitBodyCustomerMax = 160;
+
+
+
+export const UpdateOperationVisitBody = zod.object({
+  "plate": zod.string().min(updateOperationVisitBodyPlateMin).max(updateOperationVisitBodyPlateMax).optional(),
+  "confidence": zod.number().min(updateOperationVisitBodyConfidenceMin).max(updateOperationVisitBodyConfidenceMax).optional(),
+  "lane": zod.string().min(1).max(updateOperationVisitBodyLaneMax).optional(),
+  "type": zod.enum(['motorcycle', 'car', 'commercial']).optional(),
+  "customer": zod.string().min(1).max(updateOperationVisitBodyCustomerMax).optional(),
+  "customerKind": zod.enum(['customer', 'walkin']).optional(),
+  "mode": zod.enum(['manual', 'self', 'automatic']).optional()
+})
+
+export const UpdateOperationVisitResponse = zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "branchId": zod.number(),
+  "plate": zod.string(),
+  "detectedPlate": zod.string().nullish(),
+  "confidence": zod.number(),
+  "lane": zod.string(),
+  "type": zod.enum(['motorcycle', 'car', 'commercial']),
+  "customer": zod.string(),
+  "customerKind": zod.enum(['customer', 'walkin']),
+  "mode": zod.enum(['manual', 'self', 'automatic']),
+  "status": zod.enum(['waiting', 'assigned', 'washing', 'quality', 'ready', 'handed', 'exited']),
+  "services": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "price": zod.number()
+})),
+  "paymentMethod": zod.enum(['cash', 'qr', 'package', 'corporate']),
+  "paymentStatus": zod.enum(['unpaid', 'paid', 'package_covered', 'corporate_credit']),
+  "paid": zod.boolean(),
+  "orderConfirmed": zod.boolean(),
+  "packageHeld": zod.boolean(),
+  "handoverConfirmed": zod.boolean(),
+  "reworkCount": zod.number(),
+  "notes": zod.array(zod.string()),
+  "totalAmount": zod.number(),
+  "arrivedAt": zod.string(),
+  "exitedAt": zod.string().nullish()
+})
+
+
+/**
+ * @summary Confirm services and create a wash order
+ */
+
+
+
+export const ConfirmOperationOrderParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+
+
+
+export const ConfirmOperationOrderBody = zod.object({
+  "services": zod.array(zod.string()).min(1),
+  "paymentMethod": zod.enum(['cash', 'qr', 'package', 'corporate'])
+})
+
+export const ConfirmOperationOrderResponse = zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "branchId": zod.number(),
+  "plate": zod.string(),
+  "detectedPlate": zod.string().nullish(),
+  "confidence": zod.number(),
+  "lane": zod.string(),
+  "type": zod.enum(['motorcycle', 'car', 'commercial']),
+  "customer": zod.string(),
+  "customerKind": zod.enum(['customer', 'walkin']),
+  "mode": zod.enum(['manual', 'self', 'automatic']),
+  "status": zod.enum(['waiting', 'assigned', 'washing', 'quality', 'ready', 'handed', 'exited']),
+  "services": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "price": zod.number()
+})),
+  "paymentMethod": zod.enum(['cash', 'qr', 'package', 'corporate']),
+  "paymentStatus": zod.enum(['unpaid', 'paid', 'package_covered', 'corporate_credit']),
+  "paid": zod.boolean(),
+  "orderConfirmed": zod.boolean(),
+  "packageHeld": zod.boolean(),
+  "handoverConfirmed": zod.boolean(),
+  "reworkCount": zod.number(),
+  "notes": zod.array(zod.string()),
+  "totalAmount": zod.number(),
+  "arrivedAt": zod.string(),
+  "exitedAt": zod.string().nullish()
+})
+
+
+/**
+ * @summary Apply a validated wash workflow action
+ */
+
+
+
+export const ApplyOperationVisitActionParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const applyOperationVisitActionBodyExitOverrideReasonMax = 300;
+
+
+
+export const ApplyOperationVisitActionBody = zod.object({
+  "action": zod.enum(['start_wash', 'finish_wash', 'quality_pass', 'handover', 'mark_paid', 'rework', 'exit']),
+  "exitOverrideReason": zod.string().max(applyOperationVisitActionBodyExitOverrideReasonMax).optional()
+})
+
+export const ApplyOperationVisitActionResponse = zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "branchId": zod.number(),
+  "plate": zod.string(),
+  "detectedPlate": zod.string().nullish(),
+  "confidence": zod.number(),
+  "lane": zod.string(),
+  "type": zod.enum(['motorcycle', 'car', 'commercial']),
+  "customer": zod.string(),
+  "customerKind": zod.enum(['customer', 'walkin']),
+  "mode": zod.enum(['manual', 'self', 'automatic']),
+  "status": zod.enum(['waiting', 'assigned', 'washing', 'quality', 'ready', 'handed', 'exited']),
+  "services": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "price": zod.number()
+})),
+  "paymentMethod": zod.enum(['cash', 'qr', 'package', 'corporate']),
+  "paymentStatus": zod.enum(['unpaid', 'paid', 'package_covered', 'corporate_credit']),
+  "paid": zod.boolean(),
+  "orderConfirmed": zod.boolean(),
+  "packageHeld": zod.boolean(),
+  "handoverConfirmed": zod.boolean(),
+  "reworkCount": zod.number(),
+  "notes": zod.array(zod.string()),
+  "totalAmount": zod.number(),
+  "arrivedAt": zod.string(),
+  "exitedAt": zod.string().nullish()
+})
+
+
+/**
  * @summary Get service queue for technician
  */
 export const GetTechnicianQueueResponseItem = zod.object({

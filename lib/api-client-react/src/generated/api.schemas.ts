@@ -5,6 +5,241 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+export interface OperationServiceSnapshot {
+  id: string;
+  name: string;
+  price: number;
+}
+
+export type OperationVisitType = typeof OperationVisitType[keyof typeof OperationVisitType];
+
+
+export const OperationVisitType = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type OperationVisitCustomerKind = typeof OperationVisitCustomerKind[keyof typeof OperationVisitCustomerKind];
+
+
+export const OperationVisitCustomerKind = {
+  customer: 'customer',
+  walkin: 'walkin',
+} as const;
+
+export type OperationVisitMode = typeof OperationVisitMode[keyof typeof OperationVisitMode];
+
+
+export const OperationVisitMode = {
+  manual: 'manual',
+  self: 'self',
+  automatic: 'automatic',
+} as const;
+
+export type OperationVisitStatus = typeof OperationVisitStatus[keyof typeof OperationVisitStatus];
+
+
+export const OperationVisitStatus = {
+  waiting: 'waiting',
+  assigned: 'assigned',
+  washing: 'washing',
+  quality: 'quality',
+  ready: 'ready',
+  handed: 'handed',
+  exited: 'exited',
+} as const;
+
+export type OperationVisitPaymentMethod = typeof OperationVisitPaymentMethod[keyof typeof OperationVisitPaymentMethod];
+
+
+export const OperationVisitPaymentMethod = {
+  cash: 'cash',
+  qr: 'qr',
+  package: 'package',
+  corporate: 'corporate',
+} as const;
+
+export type OperationVisitPaymentStatus = typeof OperationVisitPaymentStatus[keyof typeof OperationVisitPaymentStatus];
+
+
+export const OperationVisitPaymentStatus = {
+  unpaid: 'unpaid',
+  paid: 'paid',
+  package_covered: 'package_covered',
+  corporate_credit: 'corporate_credit',
+} as const;
+
+export interface OperationVisit {
+  id: number;
+  publicId: string;
+  branchId: number;
+  plate: string;
+  /** @nullable */
+  detectedPlate?: string | null;
+  confidence: number;
+  lane: string;
+  type: OperationVisitType;
+  customer: string;
+  customerKind: OperationVisitCustomerKind;
+  mode: OperationVisitMode;
+  status: OperationVisitStatus;
+  services: OperationServiceSnapshot[];
+  paymentMethod: OperationVisitPaymentMethod;
+  paymentStatus: OperationVisitPaymentStatus;
+  paid: boolean;
+  orderConfirmed: boolean;
+  packageHeld: boolean;
+  handoverConfirmed: boolean;
+  reworkCount: number;
+  notes: string[];
+  totalAmount: number;
+  arrivedAt: string;
+  /** @nullable */
+  exitedAt?: string | null;
+}
+
+export type OperationVisitInputType = typeof OperationVisitInputType[keyof typeof OperationVisitInputType];
+
+
+export const OperationVisitInputType = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type OperationVisitInputCustomerKind = typeof OperationVisitInputCustomerKind[keyof typeof OperationVisitInputCustomerKind];
+
+
+export const OperationVisitInputCustomerKind = {
+  customer: 'customer',
+  walkin: 'walkin',
+} as const;
+
+export type OperationVisitInputMode = typeof OperationVisitInputMode[keyof typeof OperationVisitInputMode];
+
+
+export const OperationVisitInputMode = {
+  manual: 'manual',
+  self: 'self',
+  automatic: 'automatic',
+} as const;
+
+export interface OperationVisitInput {
+  /** @minimum 1 */
+  branchId: number;
+  /**
+     * @minLength 2
+     * @maxLength 20
+     */
+  plate: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  confidence: number;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  lane: string;
+  type: OperationVisitInputType;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  customer: string;
+  customerKind: OperationVisitInputCustomerKind;
+  mode: OperationVisitInputMode;
+}
+
+export type OperationVisitUpdateType = typeof OperationVisitUpdateType[keyof typeof OperationVisitUpdateType];
+
+
+export const OperationVisitUpdateType = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type OperationVisitUpdateCustomerKind = typeof OperationVisitUpdateCustomerKind[keyof typeof OperationVisitUpdateCustomerKind];
+
+
+export const OperationVisitUpdateCustomerKind = {
+  customer: 'customer',
+  walkin: 'walkin',
+} as const;
+
+export type OperationVisitUpdateMode = typeof OperationVisitUpdateMode[keyof typeof OperationVisitUpdateMode];
+
+
+export const OperationVisitUpdateMode = {
+  manual: 'manual',
+  self: 'self',
+  automatic: 'automatic',
+} as const;
+
+export interface OperationVisitUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 20
+     */
+  plate?: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  confidence?: number;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  lane?: string;
+  type?: OperationVisitUpdateType;
+  /**
+     * @minLength 1
+     * @maxLength 160
+     */
+  customer?: string;
+  customerKind?: OperationVisitUpdateCustomerKind;
+  mode?: OperationVisitUpdateMode;
+}
+
+export type OperationOrderInputPaymentMethod = typeof OperationOrderInputPaymentMethod[keyof typeof OperationOrderInputPaymentMethod];
+
+
+export const OperationOrderInputPaymentMethod = {
+  cash: 'cash',
+  qr: 'qr',
+  package: 'package',
+  corporate: 'corporate',
+} as const;
+
+export interface OperationOrderInput {
+  /** @minItems 1 */
+  services: string[];
+  paymentMethod: OperationOrderInputPaymentMethod;
+}
+
+export type OperationVisitActionInputAction = typeof OperationVisitActionInputAction[keyof typeof OperationVisitActionInputAction];
+
+
+export const OperationVisitActionInputAction = {
+  start_wash: 'start_wash',
+  finish_wash: 'finish_wash',
+  quality_pass: 'quality_pass',
+  handover: 'handover',
+  mark_paid: 'mark_paid',
+  rework: 'rework',
+  exit: 'exit',
+} as const;
+
+export interface OperationVisitActionInput {
+  action: OperationVisitActionInputAction;
+  /** @maxLength 300 */
+  exitOverrideReason?: string;
+}
+
 export interface HealthStatus {
   status: string;
 }
@@ -492,5 +727,12 @@ tier?: string;
 export type ListVehiclesParams = {
 q?: string;
 type?: string;
+};
+
+export type ListOperationVisitsParams = {
+/**
+ * @minimum 1
+ */
+branchId: number;
 };
 

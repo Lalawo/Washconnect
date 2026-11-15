@@ -32,6 +32,8 @@ tags:
     description: Customer management (admin)
   - name: vehicles
     description: Vehicle management (admin)
+  - name: operations
+    description: Vehicle visits and wash orders
 
 paths:
   /healthz:
@@ -646,6 +648,135 @@ paths:
         "404":
           description: Not found
 
+  # WASH OPERATIONS
+  /operations/visits:
+    get:
+      operationId: listOperationVisits
+      tags: [operations]
+      summary: List vehicle visits for a branch
+      parameters:
+        - name: branchId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Vehicle visits and latest order details
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OperationVisit"
+    post:
+      operationId: createOperationVisit
+      tags: [operations]
+      summary: Record a vehicle arrival
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationVisitInput"
+      responses:
+        "201":
+          description: Vehicle arrival recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationVisit"
+        "409":
+          description: An open visit already exists for this plate
+  /operations/visits/{id}:
+    patch:
+      operationId: updateOperationVisit
+      tags: [operations]
+      summary: Update vehicle details before order confirmation
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationVisitUpdate"
+      responses:
+        "200":
+          description: Visit updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationVisit"
+        "404":
+          description: Visit not found
+        "409":
+          description: Visit is locked or conflicts with an open plate
+  /operations/visits/{id}/confirm-order:
+    post:
+      operationId: confirmOperationOrder
+      tags: [operations]
+      summary: Confirm services and create a wash order
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationOrderInput"
+      responses:
+        "200":
+          description: Order confirmed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationVisit"
+        "404":
+          description: Visit not found
+        "409":
+          description: Visit is not eligible for order confirmation
+  /operations/visits/{id}/actions:
+    post:
+      operationId: applyOperationVisitAction
+      tags: [operations]
+      summary: Apply a validated wash workflow action
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationVisitActionInput"
+      responses:
+        "200":
+          description: Workflow action applied
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationVisit"
+        "404":
+          description: Visit not found
+        "409":
+          description: Action is not allowed for the current visit state
+
   # TECHNICIAN
   /technician/queue:
     get:
@@ -679,6 +810,167 @@ paths:
 
 components:
   schemas:
+    OperationServiceSnapshot:
+      type: object
+      required: [id, name, price]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        price:
+          type: number
+
+    OperationVisit:
+      type: object
+      required: [id, publicId, branchId, plate, confidence, lane, type, customer, customerKind, mode, status, services, paymentMethod, paymentStatus, paid, orderConfirmed, packageHeld, handoverConfirmed, reworkCount, notes, totalAmount, arrivedAt]
+      properties:
+        id:
+          type: integer
+        publicId:
+          type: string
+        branchId:
+          type: integer
+        plate:
+          type: string
+        detectedPlate:
+          type: ["string", "null"]
+        confidence:
+          type: integer
+        lane:
+          type: string
+        type:
+          type: string
+          enum: [motorcycle, car, commercial]
+        customer:
+          type: string
+        customerKind:
+          type: string
+          enum: [customer, walkin]
+        mode:
+          type: string
+          enum: [manual, self, automatic]
+        status:
+          type: string
+          enum: [waiting, assigned, washing, quality, ready, handed, exited]
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationServiceSnapshot"
+        paymentMethod:
+          type: string
+          enum: [cash, qr, package, corporate]
+        paymentStatus:
+          type: string
+          enum: [unpaid, paid, package_covered, corporate_credit]
+        paid:
+          type: boolean
+        orderConfirmed:
+          type: boolean
+        packageHeld:
+          type: boolean
+        handoverConfirmed:
+          type: boolean
+        reworkCount:
+          type: integer
+        notes:
+          type: array
+          items:
+            type: string
+        totalAmount:
+          type: number
+        arrivedAt:
+          type: string
+        exitedAt:
+          type: ["string", "null"]
+
+    OperationVisitInput:
+      type: object
+      required: [branchId, plate, confidence, lane, type, customer, customerKind, mode]
+      properties:
+        branchId:
+          type: integer
+          minimum: 1
+        plate:
+          type: string
+          minLength: 2
+          maxLength: 20
+        confidence:
+          type: integer
+          minimum: 0
+          maximum: 100
+        lane:
+          type: string
+          minLength: 1
+          maxLength: 50
+        type:
+          type: string
+          enum: [motorcycle, car, commercial]
+        customer:
+          type: string
+          minLength: 1
+          maxLength: 160
+        customerKind:
+          type: string
+          enum: [customer, walkin]
+        mode:
+          type: string
+          enum: [manual, self, automatic]
+
+    OperationVisitUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        plate:
+          type: string
+          minLength: 2
+          maxLength: 20
+        confidence:
+          type: integer
+          minimum: 0
+          maximum: 100
+        lane:
+          type: string
+          minLength: 1
+          maxLength: 50
+        type:
+          type: string
+          enum: [motorcycle, car, commercial]
+        customer:
+          type: string
+          minLength: 1
+          maxLength: 160
+        customerKind:
+          type: string
+          enum: [customer, walkin]
+        mode:
+          type: string
+          enum: [manual, self, automatic]
+
+    OperationOrderInput:
+      type: object
+      required: [services, paymentMethod]
+      properties:
+        services:
+          type: array
+          minItems: 1
+          items:
+            type: string
+        paymentMethod:
+          type: string
+          enum: [cash, qr, package, corporate]
+
+    OperationVisitActionInput:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [start_wash, finish_wash, quality_pass, handover, mark_paid, rework, exit]
+        exitOverrideReason:
+          type: string
+          maxLength: 300
+
     HealthStatus:
       type: object
       required: [status]

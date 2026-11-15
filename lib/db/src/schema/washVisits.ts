@@ -1,0 +1,103 @@
+import {
+  boolean,
+  index,
+  integer,
+  jsonb,
+  numeric,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+} from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { createInsertSchema } from "drizzle-zod";
+import { z } from "zod/v4";
+import { branchesTable } from "./branches";
+
+export type WashOrderServiceSnapshot = {
+  id: string;
+  name: string;
+  price: number;
+};
+
+export const washVisitsTable = pgTable(
+  "wash_visits",
+  {
+    id: serial("id").primaryKey(),
+    publicId: text("public_id").notNull().unique(),
+    branchId: integer("branch_id")
+      .notNull()
+      .references(() => branchesTable.id),
+    plateNumber: text("plate_number").notNull(),
+    detectedPlate: text("detected_plate"),
+    confidence: integer("confidence").notNull().default(100),
+    lane: text("lane").notNull(),
+    vehicleType: text("vehicle_type").notNull(),
+    customerName: text("customer_name").notNull(),
+    customerKind: text("customer_kind").notNull(),
+    washMode: text("wash_mode").notNull(),
+    status: text("status").notNull().default("waiting"),
+    handoverConfirmed: boolean("handover_confirmed").notNull().default(false),
+    reworkCount: integer("rework_count").notNull().default(0),
+    arrivedAt: timestamp("arrived_at", { withTimezone: true }).notNull().defaultNow(),
+    exitedAt: timestamp("exited_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index("wash_visits_branch_status_idx").on(table.branchId, table.status),
+    uniqueIndex("wash_visits_open_plate_unique")
+      .on(sql`regexp_replace(upper(${table.plateNumber}), '[^A-Z0-9]', '', 'g')`)
+      .where(sql`${table.exitedAt} IS NULL`),
+  ],
+);
+
+export const washOrdersTable = pgTable(
+  "wash_orders",
+  {
+    id: serial("id").primaryKey(),
+    publicId: text("public_id").notNull().unique(),
+    visitId: integer("visit_id")
+      .notNull()
+      .references(() => washVisitsTable.id),
+    services: jsonb("services")
+      .$type<WashOrderServiceSnapshot[]>()
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull().default("0"),
+    paymentMethod: text("payment_method").notNull(),
+    paymentStatus: text("payment_status").notNull().default("unpaid"),
+    packageHeld: boolean("package_held").notNull().default(false),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("wash_orders_visit_unique").on(table.visitId)],
+);
+
+export const washVisitEventsTable = pgTable(
+  "wash_visit_events",
+  {
+    id: serial("id").primaryKey(),
+    visitId: integer("visit_id")
+      .notNull()
+      .references(() => washVisitsTable.id),
+    eventType: text("event_type").notNull(),
+    message: text("message").notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("wash_visit_events_visit_created_idx").on(table.visitId, table.createdAt)],
+);
+
+export const insertWashVisitSchema = createInsertSchema(washVisitsTable).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export type InsertWashVisit = z.infer<typeof insertWashVisitSchema>;
+export type WashVisit = typeof washVisitsTable.$inferSelect;
+export type WashOrder = typeof washOrdersTable.$inferSelect;
+export type WashVisitEvent = typeof washVisitEventsTable.$inferSelect;

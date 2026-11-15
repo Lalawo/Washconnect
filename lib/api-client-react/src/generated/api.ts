@@ -34,10 +34,16 @@ import type {
   HealthStatus,
   ListCustomersParams,
   ListDevicesParams,
+  ListOperationVisitsParams,
   ListVehiclesParams,
   LoginInput,
   Membership,
   ModeInput,
+  OperationOrderInput,
+  OperationVisit,
+  OperationVisitActionInput,
+  OperationVisitInput,
+  OperationVisitUpdate,
   QueueEntry,
   RegisterInput,
   RevenueEntry,
@@ -2656,6 +2662,377 @@ export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TE
 
 
 
+
+export const getListOperationVisitsUrl = (params: ListOperationVisitsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/operations/visits?${stringifiedParams}` : `/api/operations/visits`
+}
+
+/**
+ * @summary List vehicle visits for a branch
+ */
+export const listOperationVisits = async (params: ListOperationVisitsParams, options?: RequestInit): Promise<OperationVisit[]> => {
+
+  return customFetch<OperationVisit[]>(getListOperationVisitsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOperationVisitsQueryKey = (params?: ListOperationVisitsParams,) => {
+    return [
+    `/api/operations/visits`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListOperationVisitsQueryOptions = <TData = Awaited<ReturnType<typeof listOperationVisits>>, TError = ErrorType<unknown>>(params: ListOperationVisitsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOperationVisits>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOperationVisitsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOperationVisits>>> = ({ signal }) => listOperationVisits(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOperationVisits>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListOperationVisitsQueryResult = NonNullable<Awaited<ReturnType<typeof listOperationVisits>>>
+export type ListOperationVisitsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List vehicle visits for a branch
+ */
+
+export function useListOperationVisits<TData = Awaited<ReturnType<typeof listOperationVisits>>, TError = ErrorType<unknown>>(
+ params: ListOperationVisitsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOperationVisits>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListOperationVisitsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateOperationVisitUrl = () => {
+
+
+
+
+  return `/api/operations/visits`
+}
+
+/**
+ * @summary Record a vehicle arrival
+ */
+export const createOperationVisit = async (operationVisitInput: OperationVisitInput, options?: RequestInit): Promise<OperationVisit> => {
+
+  return customFetch<OperationVisit>(getCreateOperationVisitUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      operationVisitInput,)
+  }
+);}
+
+
+
+
+export const getCreateOperationVisitMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOperationVisit>>, TError,{data: BodyType<OperationVisitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createOperationVisit>>, TError,{data: BodyType<OperationVisitInput>}, TContext> => {
+
+const mutationKey = ['createOperationVisit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createOperationVisit>>, {data: BodyType<OperationVisitInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createOperationVisit(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateOperationVisitMutationResult = NonNullable<Awaited<ReturnType<typeof createOperationVisit>>>
+    export type CreateOperationVisitMutationBody = BodyType<OperationVisitInput>
+    export type CreateOperationVisitMutationError = ErrorType<void>
+
+    /**
+ * @summary Record a vehicle arrival
+ */
+export const useCreateOperationVisit = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOperationVisit>>, TError,{data: BodyType<OperationVisitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createOperationVisit>>,
+        TError,
+        {data: BodyType<OperationVisitInput>},
+        TContext
+      > => {
+      return useMutation(getCreateOperationVisitMutationOptions(options));
+    }
+
+export const getUpdateOperationVisitUrl = (id: number,) => {
+
+
+
+
+  return `/api/operations/visits/${id}`
+}
+
+/**
+ * @summary Update vehicle details before order confirmation
+ */
+export const updateOperationVisit = async (id: number,
+    operationVisitUpdate: OperationVisitUpdate, options?: RequestInit): Promise<OperationVisit> => {
+
+  return customFetch<OperationVisit>(getUpdateOperationVisitUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      operationVisitUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateOperationVisitMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOperationVisit>>, TError,{id: number;data: BodyType<OperationVisitUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateOperationVisit>>, TError,{id: number;data: BodyType<OperationVisitUpdate>}, TContext> => {
+
+const mutationKey = ['updateOperationVisit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateOperationVisit>>, {id: number;data: BodyType<OperationVisitUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateOperationVisit(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateOperationVisitMutationResult = NonNullable<Awaited<ReturnType<typeof updateOperationVisit>>>
+    export type UpdateOperationVisitMutationBody = BodyType<OperationVisitUpdate>
+    export type UpdateOperationVisitMutationError = ErrorType<void>
+
+    /**
+ * @summary Update vehicle details before order confirmation
+ */
+export const useUpdateOperationVisit = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOperationVisit>>, TError,{id: number;data: BodyType<OperationVisitUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateOperationVisit>>,
+        TError,
+        {id: number;data: BodyType<OperationVisitUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateOperationVisitMutationOptions(options));
+    }
+
+export const getConfirmOperationOrderUrl = (id: number,) => {
+
+
+
+
+  return `/api/operations/visits/${id}/confirm-order`
+}
+
+/**
+ * @summary Confirm services and create a wash order
+ */
+export const confirmOperationOrder = async (id: number,
+    operationOrderInput: OperationOrderInput, options?: RequestInit): Promise<OperationVisit> => {
+
+  return customFetch<OperationVisit>(getConfirmOperationOrderUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      operationOrderInput,)
+  }
+);}
+
+
+
+
+export const getConfirmOperationOrderMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmOperationOrder>>, TError,{id: number;data: BodyType<OperationOrderInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmOperationOrder>>, TError,{id: number;data: BodyType<OperationOrderInput>}, TContext> => {
+
+const mutationKey = ['confirmOperationOrder'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmOperationOrder>>, {id: number;data: BodyType<OperationOrderInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  confirmOperationOrder(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmOperationOrderMutationResult = NonNullable<Awaited<ReturnType<typeof confirmOperationOrder>>>
+    export type ConfirmOperationOrderMutationBody = BodyType<OperationOrderInput>
+    export type ConfirmOperationOrderMutationError = ErrorType<void>
+
+    /**
+ * @summary Confirm services and create a wash order
+ */
+export const useConfirmOperationOrder = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmOperationOrder>>, TError,{id: number;data: BodyType<OperationOrderInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof confirmOperationOrder>>,
+        TError,
+        {id: number;data: BodyType<OperationOrderInput>},
+        TContext
+      > => {
+      return useMutation(getConfirmOperationOrderMutationOptions(options));
+    }
+
+export const getApplyOperationVisitActionUrl = (id: number,) => {
+
+
+
+
+  return `/api/operations/visits/${id}/actions`
+}
+
+/**
+ * @summary Apply a validated wash workflow action
+ */
+export const applyOperationVisitAction = async (id: number,
+    operationVisitActionInput: OperationVisitActionInput, options?: RequestInit): Promise<OperationVisit> => {
+
+  return customFetch<OperationVisit>(getApplyOperationVisitActionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      operationVisitActionInput,)
+  }
+);}
+
+
+
+
+export const getApplyOperationVisitActionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applyOperationVisitAction>>, TError,{id: number;data: BodyType<OperationVisitActionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof applyOperationVisitAction>>, TError,{id: number;data: BodyType<OperationVisitActionInput>}, TContext> => {
+
+const mutationKey = ['applyOperationVisitAction'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof applyOperationVisitAction>>, {id: number;data: BodyType<OperationVisitActionInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  applyOperationVisitAction(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApplyOperationVisitActionMutationResult = NonNullable<Awaited<ReturnType<typeof applyOperationVisitAction>>>
+    export type ApplyOperationVisitActionMutationBody = BodyType<OperationVisitActionInput>
+    export type ApplyOperationVisitActionMutationError = ErrorType<void>
+
+    /**
+ * @summary Apply a validated wash workflow action
+ */
+export const useApplyOperationVisitAction = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof applyOperationVisitAction>>, TError,{id: number;data: BodyType<OperationVisitActionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof applyOperationVisitAction>>,
+        TError,
+        {id: number;data: BodyType<OperationVisitActionInput>},
+        TContext
+      > => {
+      return useMutation(getApplyOperationVisitActionMutationOptions(options));
+    }
 
 export const getGetTechnicianQueueUrl = () => {
 
