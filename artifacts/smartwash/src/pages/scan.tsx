@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useLocation } from "wouter";
-import { getListBoxesQueryKey, useListBranches, useListBoxes, useStartSession } from "@workspace/api-client-react";
+import { useListBranches, useListBoxes, useStartSession } from "@workspace/api-client-react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import * as z from "zod";
@@ -37,7 +37,7 @@ export default function Scan() {
   const branchId = branchIdStr ? parseInt(branchIdStr, 10) : 0;
 
   const { data: boxes, isLoading: boxesLoading } = useListBoxes(branchId, {
-    query: { queryKey: getListBoxesQueryKey(branchId), enabled: !!branchId }
+    query: { enabled: !!branchId }
   });
 
   const startSession = useStartSession();

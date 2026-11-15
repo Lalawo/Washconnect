@@ -16,7 +16,6 @@ import vehiclesRouter from "./vehicles";
 import operationsRouter from "./operations";
 import serviceCatalogRouter from "./serviceCatalog";
 import staffRouter from "./staff";
-import vehicleRecognitionRouter from "./vehicle-recognition";
 
 const router: IRouter = Router();
 
@@ -37,6 +36,5 @@ router.use(vehiclesRouter);
 router.use(operationsRouter);
 router.use(serviceCatalogRouter);
 router.use(staffRouter);
-router.use(vehicleRecognitionRouter);
 
 export default router;

@@ -10,5 +10,3 @@ export * from "./alerts";
 export * from "./vehicles";
 export * from "./washVisits";
 export * from "./washServices";
-export * from "./vehicleRecognition";
-export * from "./vehicleRecognitionSettings";

@@ -5,7 +5,6 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
-import type { StaffListItemRole } from './staffListItemRole';
 
 export interface StaffListItem {
   id: number;
@@ -13,11 +12,6 @@ export interface StaffListItem {
   phone: string;
   /** @nullable */
   email?: string | null;
-  role: StaffListItemRole;
-  /** @nullable */
-  branchId?: number | null;
-  /** @nullable */
-  branchName?: string | null;
-  isActive: boolean;
+  role: string;
   createdAt: Date;
 }

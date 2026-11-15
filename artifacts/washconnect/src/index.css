@@ -222,19 +222,18 @@
   --sidebar-ring: 217 91% 60%;
 }
 
-/* WashConnect operations: mineral paper, deep petrol, and a signal-orange accent. */
+/* Shared module-page finish: a quiet cool surface with crisp operational hierarchy. */
 .wc-module {
-  --wc-ink: #18343a;
-  --wc-muted: #64777a;
-  --wc-line: #d9e3df;
-  --wc-teal: #176b68;
-  --wc-mist: #eef4ef;
-  --wc-signal: #c75b35;
-  --primary: 177 64% 26%;
+  --wc-ink: #21313a;
+  --wc-muted: #697b83;
+  --wc-line: #dce6e7;
+  --wc-teal: #176b70;
+  --wc-mist: #edf5f4;
+  --primary: 184 62% 31%;
   --primary-foreground: 0 0% 100%;
-  --ring: 177 64% 34%;
-  --accent: 30 52% 92%;
-  --accent-foreground: 19 57% 38%;
+  --ring: 184 62% 35%;
+  --accent: 178 40% 92%;
+  --accent-foreground: 184 62% 28%;
   --app-font-sans: 'DM Sans', sans-serif;
   --app-font-mono: 'IBM Plex Mono', monospace;
   font-family: var(--app-font-sans);
@@ -245,24 +244,15 @@
 .wc-module > .flex:first-child h1,
 .wc-module .module-heading h1 { font-family: var(--app-font-sans); }
 .wc-module :is(table) { border-collapse: separate; border-spacing: 0; }
-.wc-module :is(thead) { background: #eef4ef; }
+.wc-module :is(thead) { background: #f1f6f5; }
 .wc-module :is(thead th) { color: #61737a; font-weight: 700; letter-spacing: .09em; }
 .wc-module :is(tbody tr) { transition: background-color 140ms ease; }
-.wc-module :is(tbody tr:hover) { background-color: #f4f8f3; }
+.wc-module :is(tbody tr:hover) { background-color: #f4f8f7; }
 .wc-module :is(input, select, textarea):focus-visible { outline: 2px solid #79b9b4; outline-offset: 1px; }
 .wc-module :is(.rounded-xl.border-slate-200) { border-color: var(--wc-line); box-shadow: 0 1px 2px rgb(34 57 62 / 4%), 0 8px 24px rgb(34 57 62 / 3%); }
 .wc-module .wc-eyebrow { color: var(--wc-teal); }
 .wc-module .wc-header-actions { width: 100%; }
 .wc-module .wc-header-actions > :is(select, button) { max-width: 100%; }
-.wc-module .wc-enter { animation: wc-enter 340ms cubic-bezier(.2,.7,.2,1) both; }
-.wc-module .wc-enter-delay { animation: wc-enter 420ms cubic-bezier(.2,.7,.2,1) 70ms both; }
-@keyframes wc-enter {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .wc-module *, .wc-module *::before, .wc-module *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
-}
 @media (min-width: 640px) {
   .wc-module .wc-header-actions { width: auto; }
 }

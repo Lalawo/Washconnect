@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   Home, Droplets, QrCode, Wallet, Award, Clock,
-  LayoutDashboard, Server, Wrench, User,
+  LayoutDashboard, Server, Wrench, LogOut, User,
   Users, Bike, ChevronDown, ChevronRight,
   Building2, BarChart2, ShieldCheck, Boxes,
   Package, DollarSign, Tag, ClipboardList
 } from "lucide-react";
-import { getGetMeQueryKey, useGetMe } from "@workspace/api-client-react";
+import { useGetMe } from "@workspace/api-client-react";
+import { Button } from "@/components/ui/button";
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -50,7 +51,7 @@ const ADMIN_SECTIONS = [
 
 export default function AppLayout({ children }: AppLayoutProps) {
   const [location, setLocation] = useLocation();
-  const { data: user, isLoading } = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
+  const { data: user, isLoading } = useGetMe({ query: { retry: false } });
 
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     "Customer Management": true,
@@ -67,6 +68,11 @@ export default function AppLayout({ children }: AppLayoutProps) {
       setLocation("/kiosk");
     }
   }, [isLoading, user, location, setLocation]);
+
+  const handleLogout = () => {
+    localStorage.removeItem("sw_token");
+    setLocation("/login");
+  };
 
   const NavItem = ({ href, icon: Icon, label }: { href: string; icon: any; label: string }) => {
     const isActive = location === href || (href.length > 1 && location.startsWith(href) && (location.length === href.length || location[href.length] === "/"));
@@ -178,7 +184,10 @@ export default function AppLayout({ children }: AppLayoutProps) {
               <div className="text-[9px] text-primary uppercase tracking-widest">{user?.role || "customer"}</div>
             </div>
           </div>
-          <div className="px-2 text-[10px] text-amber-500">Phiên quản trị dùng chung</div>
+          <Button variant="outline" size="sm" className="w-full justify-start text-muted-foreground text-xs" onClick={handleLogout}>
+            <LogOut className="w-3.5 h-3.5 mr-2" />
+            Đăng xuất
+          </Button>
         </div>
       </aside>
 

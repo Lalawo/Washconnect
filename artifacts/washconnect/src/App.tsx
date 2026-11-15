@@ -3,8 +3,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
-import LoginPage from "@/pages/login";
-import { getGetMeQueryKey, useGetMe } from "@workspace/api-client-react";
 
 import { AppLayout } from "@/components/layout/AppLayout";
 import { HeaderProvider } from "@/contexts/HeaderContext";
@@ -24,31 +22,15 @@ import TransactionsPage from "@/pages/modules/Transactions";
 import WashProgramsPage from "@/pages/modules/Programs";
 import WebSettingsPage from "@/pages/modules/WebSettings";
 import ServiceCatalogPage from "@/pages/service-catalog";
-import RecognitionPage from "@/pages/recognition";
 
 const queryClient = new QueryClient();
 
-function ProtectedRouter() {
-  const auth = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
-
-  if (auth.isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-sm text-slate-300">
-        Đang xác thực phiên đăng nhập...
-      </div>
-    );
-  }
-  if (auth.isError || !auth.data) return <Redirect to="/login" />;
-  if (auth.data.role !== "admin" && auth.data.role !== "supervisor") {
-    return <Redirect to="/login" />;
-  }
-
+function Router() {
   return (
     <AppLayout>
       <Switch>
         <Route path="/" component={() => <Redirect to="/dashboard" />} />
         <Route path="/dashboard" component={Dashboard} />
-        <Route path="/recognition" component={RecognitionPage} />
         <Route path="/operations" component={Operations} />
         
         <Route path="/stations" component={StationsDirectory} />
@@ -80,15 +62,6 @@ function ProtectedRouter() {
         <Route component={NotFound} />
       </Switch>
     </AppLayout>
-  );
-}
-
-function Router() {
-  return (
-    <Switch>
-      <Route path="/login" component={LoginPage} />
-      <Route component={ProtectedRouter} />
-    </Switch>
   );
 }
 

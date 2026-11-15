@@ -1,12 +1,10 @@
 import { Router, type IRouter } from "express";
-import { requireManager } from "../lib/auth-session";
 import { db, washSessionsTable, usersTable, branchesTable, devicesTable, alertsTable, washBoxesTable } from "@workspace/db";
 import { and, eq, desc, gte, sql } from "drizzle-orm";
 
 const router: IRouter = Router();
 
 router.get("/dashboard/stats", async (_req, res): Promise<void> => {
-  if (!requireManager(res)) return;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
 
@@ -60,7 +58,6 @@ router.get("/dashboard/stats", async (_req, res): Promise<void> => {
 });
 
 router.get("/dashboard/alerts", async (_req, res): Promise<void> => {
-  if (!requireManager(res)) return;
   const alerts = await db.select().from(alertsTable).orderBy(desc(alertsTable.createdAt)).limit(20);
   res.json(alerts.map(a => ({
     ...a,
@@ -69,7 +66,6 @@ router.get("/dashboard/alerts", async (_req, res): Promise<void> => {
 });
 
 router.get("/dashboard/revenue", async (_req, res): Promise<void> => {
-  if (!requireManager(res)) return;
   const startDate = new Date();
   startDate.setUTCHours(0, 0, 0, 0);
   startDate.setUTCDate(startDate.getUTCDate() - 13);
@@ -103,7 +99,6 @@ router.get("/dashboard/revenue", async (_req, res): Promise<void> => {
 });
 
 router.get("/dashboard/branch-performance", async (_req, res): Promise<void> => {
-  if (!requireManager(res)) return;
   const branches = await db.select().from(branchesTable);
   const startDate = new Date();
   startDate.setUTCHours(0, 0, 0, 0);
@@ -155,7 +150,6 @@ router.get("/dashboard/branch-performance", async (_req, res): Promise<void> => 
 });
 
 router.get("/dashboard/device-health", async (_req, res): Promise<void> => {
-  if (!requireManager(res)) return;
   const devices = await db.select().from(devicesTable);
   const online = devices.filter(d => d.status === "online").length;
   const offline = devices.filter(d => d.status === "offline").length;

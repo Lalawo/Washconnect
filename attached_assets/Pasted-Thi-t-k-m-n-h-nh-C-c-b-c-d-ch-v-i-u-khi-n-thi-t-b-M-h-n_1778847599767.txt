@@ -1,0 +1,321 @@
+Thiết kế màn hình “Các bước dịch vụ + điều khiển thiết bị”
+
+(Mô hình giống GEIZER nhưng tối ưu cho self-service + detailing + garage)
+
+1. Triết lý thiết kế
+
+Mục tiêu:
+
+Người dùng thao tác cực nhanh
+Đứng xa vẫn nhìn rõ
+Đeo găng tay vẫn bấm được
+Không cần học vẫn dùng được
+
+Phong cách:
+
+Dark mode
+Icon lớn
+Nút dạng công nghiệp
+Realtime animation
+Giống Tesla + máy CNC + GEIZER
+2. Flow tổng thể
+Nhận diện xe
+↓
+Chọn box
+↓
+Scan QR / biển số
+↓
+Bắt đầu session
+↓
+Hiện các bước dịch vụ
+↓
+Khách chọn bước
+↓
+Hệ thống bật thiết bị tương ứng
+↓
+Timer chạy
+↓
+Đổi bước
+↓
+Thanh toán
+↓
+Hoàn tất
+3. Màn hình chính điều khiển
+Layout tổng
+ ------------------------------------------------
+| BOX A1                      Timer: 08:22      |
+|------------------------------------------------|
+|                                                |
+|            [ HÌNH XE / ANIMATION ]             |
+|                                                |
+|------------------------------------------------|
+| Foam | Water | Wax | Air | Vacuum | Stop      |
+|------------------------------------------------|
+| Remaining Balance: 45,000đ                     |
+| Pressure: 120bar                               |
+| Water Temp: 32°C                               |
+ ------------------------------------------------
+4. Các bước dịch vụ + mapping thiết bị
+STEP 1 — Pre Wash
+UI
+[ PRE-WASH ]
+Loại bỏ bụi bẩn ban đầu
+Thiết bị bật
+Máy bơm nước
+Van nước áp lực thấp
+Điều khiển IoT
+{
+  "pump": true,
+  "pressure": "low",
+  "foam": false
+}
+STEP 2 — Foam
+UI
+[ FOAM ]
+Phun bọt tuyết
+Thiết bị bật
+Foam pump
+Solenoid foam valve
+Animation
+Hiệu ứng bọt chuyển động
+IoT
+{
+  "foam_pump": true,
+  "foam_valve": true
+}
+STEP 3 — High Pressure Wash
+UI
+[ HIGH PRESSURE ]
+Rửa áp lực cao
+Thiết bị
+Motor áp lực
+High pressure valve
+Hiển thị realtime
+Áp suất
+Lưu lượng nước
+IoT
+{
+  "high_pressure_pump": true,
+  "pressure": 120
+}
+STEP 4 — Wax
+UI
+[ WAX COATING ]
+Phủ wax bảo vệ
+Thiết bị
+Wax chemical pump
+Wax valve
+Hiệu ứng
+Xe bóng lên
+STEP 5 — Spot Free Rinse
+UI
+[ SPOT FREE ]
+Nước tinh khiết không đọng cặn
+Thiết bị
+RO water valve
+Final rinse system
+STEP 6 — Air Blow
+UI
+[ AIR BLOW ]
+Thổi khô
+Thiết bị
+Máy thổi khí
+Heater (optional)
+Realtime
+Air temperature
+RPM blower
+STEP 7 — Vacuum
+UI
+[ VACUUM ]
+Hút bụi nội thất
+Thiết bị
+Vacuum motor
+UI đặc biệt
+Countdown lớn
+Công suất hút
+5. Trạng thái nút điều khiển
+Normal
+[ FOAM ]
+Active
+[ FOAM ]
+● RUNNING
+Error
+[ FOAM ]
+⚠ LOW CHEMICAL
+Locked
+[ FOAM ]
+Requires Upgrade
+6. UI Realtime bên phải
+Card trạng thái
+-------------------
+Balance: 55,000đ
+-------------------
+Time Used: 05:22
+-------------------
+Pressure: 120bar
+-------------------
+Water Flow: 12L/min
+-------------------
+Chemical Level: 72%
+-------------------
+7. Emergency UI
+Khi lỗi thiết bị
+⚠ MACHINE ERROR
+
+High pressure pump offline
+
+[ Retry ]
+[ Call Support ]
+8. Smart UX nâng cao
+Auto Suggest
+
+Ví dụ:
+
+Bạn đã foam quá lâu.
+Đề xuất chuyển sang High Pressure.
+AI Detect
+
+Camera detect:
+
+Người rời box
+Xe đã sạch
+Idle quá lâu
+
+Tự:
+
+Pause timer
+Giảm hao phí nước
+9. Giao diện cho Kiosk cảm ứng
+Màn hình 32 inch
+Chia 3 vùng
+LEFT
+Steps
+Service menu
+CENTER
+Animation xe
+Timer
+RIGHT
+Payment
+Remaining balance
+Support button
+10. Flow điều khiển IoT thực tế
+User chọn Foam
+
+App gửi:
+
+{
+  "command": "START_FOAM",
+  "box_id": "A1",
+  "duration": 120
+}
+Gateway gửi MQTT
+
+Topic:
+
+washbox/A1/foam
+
+Payload:
+
+{
+  "state": "ON"
+}
+ESP32 nhận lệnh
+
+ESP32:
+
+Bật relay
+Mở valve
+Start pump
+11. Màn hình kỹ thuật viên
+
+Khác với khách hàng.
+
+Có thêm:
+Manual override
+Prime chemical
+Maintenance mode
+Error logs
+12. Chế độ PRO DETAILING
+
+Khách chọn:
+
+[ Ceramic ]
+[ Interior ]
+[ Engine Bay ]
+
+Hệ thống:
+
+Đặt lịch
+Gọi kỹ thuật viên
+Chuyển sang workflow detailing
+13. Thiết kế UI chuẩn hiện đại
+Font
+Inter
+SF Pro
+UI framework
+Glassmorphism nhẹ
+Rounded 2xl
+Motion animation
+Màu
+Black
+Gunmetal
+Electric Blue
+Neon Cyan
+14. Kiến trúc phần mềm điều khiển
+Frontend
+Flutter kiosk
+Flutter mobile
+Backend
+NestJS
+Websocket realtime
+IoT
+MQTT Broker
+ESP32
+Modbus
+Database
+PostgreSQL
+Redis
+15. Mô hình database
+Table ServiceStep
+id
+name
+device_code
+price_per_minute
+icon
+sequence
+Table Device
+id
+device_type
+iot_topic
+status
+last_online
+16. Các màn hình bạn nên có
+Customer
+Home
+Scan QR
+Wash Control
+Wallet
+Membership
+Technician
+Device Monitor
+Chemical Level
+Maintenance
+Admin
+Realtime Dashboard
+Revenue
+Device Health
+AI Analytics
+
+Nếu muốn, mình có thể tiếp tục thiết kế:
+
+Wireframe UI dạng hình ảnh thực tế
+Full UX flow
+Prototype Flutter
+Dashboard realtime
+Kiến trúc IoT chi tiết
+Sơ đồ relay/ESP32
+Database ERD
+API backend
+Thiết kế kiosk 32 inch
+Thiết kế animation điều khiển thiết bị
+Thiết kế màn hình kỹ thuật viên chuẩn garage chain system

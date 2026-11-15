@@ -1,2 +1,0 @@
-- [Safe schema changes](safe-schema-changes.md) — Drizzle may ask to truncate populated tables when adding uniqueness; do not accept data loss to force a schema push.
-- [Development database schema drift](development-database-schema-drift.md) — the configured dev database may lag behind the service schema; check before API tests that depend on newer columns.

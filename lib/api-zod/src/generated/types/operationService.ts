@@ -6,7 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { OperationServiceModesItem } from './operationServiceModesItem';
-import type { OperationServicePricingRule } from './operationServicePricingRule';
 import type { OperationServiceVehicleTypesItem } from './operationServiceVehicleTypesItem';
 
 export interface OperationService {
@@ -19,7 +18,6 @@ export interface OperationService {
   price: number;
   vehicleTypes: OperationServiceVehicleTypesItem[];
   modes: OperationServiceModesItem[];
-  pricingRules: OperationServicePricingRule[];
   isActive: boolean;
   sortOrder: number;
 }

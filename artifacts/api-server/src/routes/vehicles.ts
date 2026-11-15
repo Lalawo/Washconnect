@@ -1,12 +1,10 @@
 import { Router, type IRouter } from "express";
-import { requireManager } from "../lib/auth-session";
 import { db, vehiclesTable, usersTable, washSessionsTable } from "@workspace/db";
 import { eq, ilike, or, and, desc } from "drizzle-orm";
 
 const router: IRouter = Router();
 
 router.get("/vehicles", async (req, res): Promise<void> => {
-  if (!requireManager(res)) return;
   const q = typeof req.query.q === "string" ? req.query.q : undefined;
   const type = typeof req.query.type === "string" ? req.query.type : undefined;
 
@@ -69,7 +67,6 @@ router.get("/vehicles", async (req, res): Promise<void> => {
 });
 
 router.get("/vehicles/:id", async (req, res): Promise<void> => {
-  if (!requireManager(res)) return;
   const id = parseInt(req.params.id, 10);
 
   const [row] = await db

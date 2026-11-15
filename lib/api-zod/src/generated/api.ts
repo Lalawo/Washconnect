@@ -31,26 +31,7 @@ export const LoginResponse = zod.object({
   "name": zod.string(),
   "phone": zod.string(),
   "email": zod.string().nullish(),
-  "role": zod.enum(['customer', 'technician', 'supervisor', 'admin']),
-  "membershipTier": zod.enum(['bronze', 'silver', 'gold', 'platinum']).optional(),
-  "walletBalance": zod.number().optional(),
-  "points": zod.number().optional(),
-  "createdAt": zod.string().optional()
-})
-})
-
-
-/**
- * @summary Start the shared no-password preview session
- */
-export const CreatePreviewSessionResponse = zod.object({
-  "token": zod.string(),
-  "user": zod.object({
-  "id": zod.number(),
-  "name": zod.string(),
-  "phone": zod.string(),
-  "email": zod.string().nullish(),
-  "role": zod.enum(['customer', 'technician', 'supervisor', 'admin']),
+  "role": zod.enum(['customer', 'technician', 'admin']),
   "membershipTier": zod.enum(['bronze', 'silver', 'gold', 'platinum']).optional(),
   "walletBalance": zod.number().optional(),
   "points": zod.number().optional(),
@@ -62,18 +43,10 @@ export const CreatePreviewSessionResponse = zod.object({
 /**
  * @summary Register new user
  */
-export const registerBodyNameMin = 2;
-
-export const registerBodyPhoneMin = 7;
-
-export const registerBodyPasswordMin = 8;
-
-
-
 export const RegisterBody = zod.object({
-  "name": zod.string().min(registerBodyNameMin),
-  "phone": zod.string().min(registerBodyPhoneMin),
-  "password": zod.string().min(registerBodyPasswordMin)
+  "name": zod.string(),
+  "phone": zod.string(),
+  "password": zod.string()
 })
 
 
@@ -85,7 +58,7 @@ export const GetMeResponse = zod.object({
   "name": zod.string(),
   "phone": zod.string(),
   "email": zod.string().nullish(),
-  "role": zod.enum(['customer', 'technician', 'supervisor', 'admin']),
+  "role": zod.enum(['customer', 'technician', 'admin']),
   "membershipTier": zod.enum(['bronze', 'silver', 'gold', 'platinum']).optional(),
   "walletBalance": zod.number().optional(),
   "points": zod.number().optional(),
@@ -560,52 +533,16 @@ export const GetMembershipResponse = zod.object({
 export const ListMembershipsResponseItem = zod.object({
   "id": zod.number(),
   "userId": zod.number(),
-  "cardNumber": zod.string().nullish(),
   "customerName": zod.string(),
   "phone": zod.string(),
   "tier": zod.enum(['bronze', 'silver', 'gold', 'platinum']),
   "points": zod.number(),
   "totalWashes": zod.number(),
   "expiryDate": zod.coerce.date().nullish(),
-  "status": zod.enum(['active', 'suspended', 'expired']),
+  "status": zod.enum(['active', 'expired']),
   "createdAt": zod.coerce.date()
 })
 export const ListMembershipsResponse = zod.array(ListMembershipsResponseItem)
-
-
-/**
- * @summary Issue a membership card to a customer
- */
-export const IssueMembershipCardBody = zod.object({
-  "userId": zod.number(),
-  "tier": zod.enum(['bronze', 'silver', 'gold', 'platinum']),
-  "expiryDate": zod.coerce.date().nullish()
-})
-
-
-export const UpdateMembershipCardParams = zod.object({
-  "id": zod.coerce.number()
-})
-
-export const UpdateMembershipCardBody = zod.object({
-  "tier": zod.enum(['bronze', 'silver', 'gold', 'platinum']).optional(),
-  "expiryDate": zod.coerce.date().nullish(),
-  "status": zod.enum(['active', 'suspended']).optional()
-})
-
-export const UpdateMembershipCardResponse = zod.object({
-  "id": zod.number(),
-  "userId": zod.number(),
-  "cardNumber": zod.string().nullish(),
-  "customerName": zod.string(),
-  "phone": zod.string(),
-  "tier": zod.enum(['bronze', 'silver', 'gold', 'platinum']),
-  "points": zod.number(),
-  "totalWashes": zod.number(),
-  "expiryDate": zod.coerce.date().nullish(),
-  "status": zod.enum(['active', 'suspended', 'expired']),
-  "createdAt": zod.coerce.date()
-})
 
 
 /**
@@ -616,69 +553,10 @@ export const ListStaffResponseItem = zod.object({
   "name": zod.string(),
   "phone": zod.string(),
   "email": zod.string().nullish(),
-  "role": zod.enum(['admin', 'supervisor', 'technician']),
-  "branchId": zod.number().nullish(),
-  "branchName": zod.string().nullish(),
-  "isActive": zod.boolean(),
+  "role": zod.string(),
   "createdAt": zod.coerce.date()
 })
 export const ListStaffResponse = zod.array(ListStaffResponseItem)
-
-
-/**
- * @summary Create a staff account
- */
-export const createStaffBodyNameMin = 2;
-
-export const createStaffBodyPhoneMin = 7;
-
-export const createStaffBodyPasswordMin = 12;
-
-
-
-export const CreateStaffBody = zod.object({
-  "name": zod.string().min(createStaffBodyNameMin),
-  "phone": zod.string().min(createStaffBodyPhoneMin),
-  "email": zod.string().email().nullish(),
-  "password": zod.string().min(createStaffBodyPasswordMin),
-  "role": zod.enum(['admin', 'supervisor', 'technician']),
-  "branchId": zod.number().nullish()
-})
-
-
-export const UpdateStaffParams = zod.object({
-  "id": zod.coerce.number()
-})
-
-export const updateStaffBodyNameMin = 2;
-
-export const updateStaffBodyPhoneMin = 7;
-
-export const updateStaffBodyPasswordMin = 12;
-
-
-
-export const UpdateStaffBody = zod.object({
-  "name": zod.string().min(updateStaffBodyNameMin).optional(),
-  "phone": zod.string().min(updateStaffBodyPhoneMin).optional(),
-  "email": zod.string().email().nullish(),
-  "password": zod.string().min(updateStaffBodyPasswordMin).optional(),
-  "role": zod.enum(['admin', 'supervisor', 'technician']).optional(),
-  "branchId": zod.number().nullish(),
-  "isActive": zod.boolean().optional()
-})
-
-export const UpdateStaffResponse = zod.object({
-  "id": zod.number(),
-  "name": zod.string(),
-  "phone": zod.string(),
-  "email": zod.string().nullish(),
-  "role": zod.enum(['admin', 'supervisor', 'technician']),
-  "branchId": zod.number().nullish(),
-  "branchName": zod.string().nullish(),
-  "isActive": zod.boolean(),
-  "createdAt": zod.coerce.date()
-})
 
 
 /**
@@ -897,271 +775,6 @@ export const GetVehicleResponse = zod.object({
 
 
 /**
- * @summary List recognition events for review
- */
-export const listVehicleRecognitionEventsQueryLimitDefault = 50;
-export const listVehicleRecognitionEventsQueryLimitMax = 100;
-
-
-
-export const ListVehicleRecognitionEventsQueryParams = zod.object({
-  "status": zod.enum(['needs_review', 'confirmed', 'rejected']).optional(),
-  "branchId": zod.coerce.number().optional(),
-  "q": zod.coerce.string().optional(),
-  "limit": zod.coerce.number().min(1).max(listVehicleRecognitionEventsQueryLimitMax).default(listVehicleRecognitionEventsQueryLimitDefault)
-})
-
-export const ListVehicleRecognitionEventsResponseItem = zod.object({
-  "id": zod.number(),
-  "branchId": zod.number().nullable(),
-  "branchName": zod.string().nullish(),
-  "vehicleId": zod.number().nullish(),
-  "cameraId": zod.string(),
-  "source": zod.enum(['manual', 'camera', 'integration']),
-  "capturedAt": zod.coerce.date(),
-  "snapshotUrl": zod.string().nullish(),
-  "plateNumber": zod.string().nullish(),
-  "plateConfidence": zod.number().nullable(),
-  "vehicleCategory": zod.union([zod.literal('motorcycle'),zod.literal('car'),zod.literal('truck'),zod.literal('bus'),zod.literal('unknown'),zod.literal(null)]).nullish(),
-  "vehicleType": zod.string().nullish(),
-  "vehicleColor": zod.string().nullish(),
-  "vehicleBrand": zod.string().nullish(),
-  "vehicleModel": zod.string().nullish(),
-  "vehicleConfidence": zod.number().nullable(),
-  "anprEngine": zod.string().nullish(),
-  "visionEngine": zod.string().nullish(),
-  "confidenceBand": zod.enum(['high', 'medium', 'low', 'unknown']),
-  "reviewStatus": zod.enum(['needs_review', 'auto_confirmed', 'confirmed', 'rejected']),
-  "confirmedPlateNumber": zod.string().nullish(),
-  "confirmedVehicleCategory": zod.union([zod.literal('motorcycle'),zod.literal('car'),zod.literal('truck'),zod.literal('bus'),zod.literal('unknown'),zod.literal(null)]).nullish(),
-  "confirmedVehicleType": zod.string().nullish(),
-  "confirmedVehicleColor": zod.string().nullish(),
-  "confirmedVehicleBrand": zod.string().nullish(),
-  "confirmedVehicleModel": zod.string().nullish(),
-  "reviewedBy": zod.number().nullish(),
-  "reviewerName": zod.string().nullish(),
-  "reviewedAt": zod.coerce.date().nullish(),
-  "createdAt": zod.coerce.date()
-})
-export const ListVehicleRecognitionEventsResponse = zod.array(ListVehicleRecognitionEventsResponseItem)
-
-
-/**
- * @summary Create a manual recognition record
- */
-
-export const createVehicleRecognitionEventBodyPlateConfidenceMin = 0;
-export const createVehicleRecognitionEventBodyPlateConfidenceMax = 100;
-
-export const createVehicleRecognitionEventBodyVehicleConfidenceMin = 0;
-export const createVehicleRecognitionEventBodyVehicleConfidenceMax = 100;
-
-
-
-export const CreateVehicleRecognitionEventBody = zod.object({
-  "branchId": zod.number(),
-  "cameraId": zod.string().min(1),
-  "capturedAt": zod.coerce.date(),
-  "snapshotUrl": zod.string().url().nullish(),
-  "plateNumber": zod.string().nullish(),
-  "plateConfidence": zod.number().min(createVehicleRecognitionEventBodyPlateConfidenceMin).max(createVehicleRecognitionEventBodyPlateConfidenceMax).nullish(),
-  "vehicleCategory": zod.union([zod.literal('motorcycle'),zod.literal('car'),zod.literal('truck'),zod.literal('bus'),zod.literal('unknown'),zod.literal(null)]).nullish(),
-  "vehicleType": zod.string().nullish(),
-  "vehicleColor": zod.string().nullish(),
-  "vehicleBrand": zod.string().nullish(),
-  "vehicleModel": zod.string().nullish(),
-  "vehicleConfidence": zod.number().min(createVehicleRecognitionEventBodyVehicleConfidenceMin).max(createVehicleRecognitionEventBodyVehicleConfidenceMax).nullish(),
-  "anprEngine": zod.string().nullish(),
-  "visionEngine": zod.string().nullish()
-})
-
-
-/**
- * @summary Get a recognition event
- */
-export const GetVehicleRecognitionEventParams = zod.object({
-  "id": zod.coerce.number()
-})
-
-export const GetVehicleRecognitionEventResponse = zod.object({
-  "id": zod.number(),
-  "branchId": zod.number().nullable(),
-  "branchName": zod.string().nullish(),
-  "vehicleId": zod.number().nullish(),
-  "cameraId": zod.string(),
-  "source": zod.enum(['manual', 'camera', 'integration']),
-  "capturedAt": zod.coerce.date(),
-  "snapshotUrl": zod.string().nullish(),
-  "plateNumber": zod.string().nullish(),
-  "plateConfidence": zod.number().nullable(),
-  "vehicleCategory": zod.union([zod.literal('motorcycle'),zod.literal('car'),zod.literal('truck'),zod.literal('bus'),zod.literal('unknown'),zod.literal(null)]).nullish(),
-  "vehicleType": zod.string().nullish(),
-  "vehicleColor": zod.string().nullish(),
-  "vehicleBrand": zod.string().nullish(),
-  "vehicleModel": zod.string().nullish(),
-  "vehicleConfidence": zod.number().nullable(),
-  "anprEngine": zod.string().nullish(),
-  "visionEngine": zod.string().nullish(),
-  "confidenceBand": zod.enum(['high', 'medium', 'low', 'unknown']),
-  "reviewStatus": zod.enum(['needs_review', 'auto_confirmed', 'confirmed', 'rejected']),
-  "confirmedPlateNumber": zod.string().nullish(),
-  "confirmedVehicleCategory": zod.union([zod.literal('motorcycle'),zod.literal('car'),zod.literal('truck'),zod.literal('bus'),zod.literal('unknown'),zod.literal(null)]).nullish(),
-  "confirmedVehicleType": zod.string().nullish(),
-  "confirmedVehicleColor": zod.string().nullish(),
-  "confirmedVehicleBrand": zod.string().nullish(),
-  "confirmedVehicleModel": zod.string().nullish(),
-  "reviewedBy": zod.number().nullish(),
-  "reviewerName": zod.string().nullish(),
-  "reviewedAt": zod.coerce.date().nullish(),
-  "createdAt": zod.coerce.date()
-})
-
-
-/**
- * @summary Confirm or correct a recognition event
- */
-export const ReviewVehicleRecognitionEventParams = zod.object({
-  "id": zod.coerce.number()
-})
-
-export const ReviewVehicleRecognitionEventBody = zod.object({
-  "reviewStatus": zod.enum(['confirmed', 'rejected']),
-  "confirmedPlateNumber": zod.string().nullish(),
-  "confirmedVehicleCategory": zod.union([zod.literal('motorcycle'),zod.literal('car'),zod.literal('truck'),zod.literal('bus'),zod.literal('unknown'),zod.literal(null)]).nullish(),
-  "confirmedVehicleType": zod.string().nullish(),
-  "confirmedVehicleColor": zod.string().nullish(),
-  "confirmedVehicleBrand": zod.string().nullish(),
-  "confirmedVehicleModel": zod.string().nullish(),
-  "vehicleId": zod.number().nullish()
-})
-
-export const ReviewVehicleRecognitionEventResponse = zod.object({
-  "id": zod.number(),
-  "branchId": zod.number().nullable(),
-  "branchName": zod.string().nullish(),
-  "vehicleId": zod.number().nullish(),
-  "cameraId": zod.string(),
-  "source": zod.enum(['manual', 'camera', 'integration']),
-  "capturedAt": zod.coerce.date(),
-  "snapshotUrl": zod.string().nullish(),
-  "plateNumber": zod.string().nullish(),
-  "plateConfidence": zod.number().nullable(),
-  "vehicleCategory": zod.union([zod.literal('motorcycle'),zod.literal('car'),zod.literal('truck'),zod.literal('bus'),zod.literal('unknown'),zod.literal(null)]).nullish(),
-  "vehicleType": zod.string().nullish(),
-  "vehicleColor": zod.string().nullish(),
-  "vehicleBrand": zod.string().nullish(),
-  "vehicleModel": zod.string().nullish(),
-  "vehicleConfidence": zod.number().nullable(),
-  "anprEngine": zod.string().nullish(),
-  "visionEngine": zod.string().nullish(),
-  "confidenceBand": zod.enum(['high', 'medium', 'low', 'unknown']),
-  "reviewStatus": zod.enum(['needs_review', 'auto_confirmed', 'confirmed', 'rejected']),
-  "confirmedPlateNumber": zod.string().nullish(),
-  "confirmedVehicleCategory": zod.union([zod.literal('motorcycle'),zod.literal('car'),zod.literal('truck'),zod.literal('bus'),zod.literal('unknown'),zod.literal(null)]).nullish(),
-  "confirmedVehicleType": zod.string().nullish(),
-  "confirmedVehicleColor": zod.string().nullish(),
-  "confirmedVehicleBrand": zod.string().nullish(),
-  "confirmedVehicleModel": zod.string().nullish(),
-  "reviewedBy": zod.number().nullish(),
-  "reviewerName": zod.string().nullish(),
-  "reviewedAt": zod.coerce.date().nullish(),
-  "createdAt": zod.coerce.date()
-})
-
-
-/**
- * @summary Get today's recognition quality metrics
- */
-export const GetVehicleRecognitionMetricsQueryParams = zod.object({
-  "branchId": zod.coerce.number().optional()
-})
-
-export const GetVehicleRecognitionMetricsResponse = zod.object({
-  "totalToday": zod.number(),
-  "needsReview": zod.number(),
-  "confirmedToday": zod.number(),
-  "rejectedToday": zod.number(),
-  "lowConfidenceToday": zod.number(),
-  "correctedToday": zod.number(),
-  "correctionRate": zod.number()
-})
-
-
-/**
- * @summary Get branch recognition thresholds
- */
-export const GetVehicleRecognitionSettingsQueryParams = zod.object({
-  "branchId": zod.coerce.number()
-})
-
-export const GetVehicleRecognitionSettingsResponse = zod.object({
-  "branchId": zod.number(),
-  "highConfidenceThreshold": zod.number(),
-  "mediumConfidenceThreshold": zod.number(),
-  "isCalibrated": zod.boolean(),
-  "calibrationNotes": zod.string().nullable(),
-  "autoConfirmEnabled": zod.boolean(),
-  "updatedAt": zod.coerce.date()
-})
-
-
-/**
- * @summary Configure confidence thresholds for a branch
- */
-export const UpdateVehicleRecognitionSettingsQueryParams = zod.object({
-  "branchId": zod.coerce.number()
-})
-
-export const updateVehicleRecognitionSettingsBodyHighConfidenceThresholdMin = 0;
-export const updateVehicleRecognitionSettingsBodyHighConfidenceThresholdMax = 100;
-
-export const updateVehicleRecognitionSettingsBodyMediumConfidenceThresholdMin = 0;
-export const updateVehicleRecognitionSettingsBodyMediumConfidenceThresholdMax = 100;
-
-
-
-export const UpdateVehicleRecognitionSettingsBody = zod.object({
-  "highConfidenceThreshold": zod.number().min(updateVehicleRecognitionSettingsBodyHighConfidenceThresholdMin).max(updateVehicleRecognitionSettingsBodyHighConfidenceThresholdMax),
-  "mediumConfidenceThreshold": zod.number().min(updateVehicleRecognitionSettingsBodyMediumConfidenceThresholdMin).max(updateVehicleRecognitionSettingsBodyMediumConfidenceThresholdMax),
-  "isCalibrated": zod.boolean(),
-  "calibrationNotes": zod.string().nullish(),
-  "autoConfirmEnabled": zod.boolean()
-})
-
-export const UpdateVehicleRecognitionSettingsResponse = zod.object({
-  "branchId": zod.number(),
-  "highConfidenceThreshold": zod.number(),
-  "mediumConfidenceThreshold": zod.number(),
-  "isCalibrated": zod.boolean(),
-  "calibrationNotes": zod.string().nullable(),
-  "autoConfirmEnabled": zod.boolean(),
-  "updatedAt": zod.coerce.date()
-})
-
-
-/**
- * @summary List services compatible with a recognized vehicle
- */
-export const ListRecognitionCompatibleServicesQueryParams = zod.object({
-  "vehicleCategory": zod.enum(['motorcycle', 'car', 'truck', 'bus', 'unknown']),
-  "vehicleType": zod.coerce.string().optional(),
-  "branchId": zod.coerce.number()
-})
-
-export const ListRecognitionCompatibleServicesResponseItem = zod.object({
-  "id": zod.number(),
-  "code": zod.string(),
-  "name": zod.string(),
-  "description": zod.string(),
-  "price": zod.number(),
-  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
-  "modes": zod.array(zod.enum(['manual', 'self', 'automatic'])),
-  "branchId": zod.number().nullish()
-})
-export const ListRecognitionCompatibleServicesResponse = zod.array(ListRecognitionCompatibleServicesResponseItem)
-
-
-/**
  * @summary List wash services globally or for a branch
  */
 
@@ -1170,10 +783,6 @@ export const ListRecognitionCompatibleServicesResponse = zod.array(ListRecogniti
 export const ListOperationServicesQueryParams = zod.object({
   "branchId": zod.coerce.number().min(1).optional()
 })
-
-export const listOperationServicesResponsePricingRulesItemPriceMin = 0;
-
-
 
 export const ListOperationServicesResponseItem = zod.object({
   "id": zod.number(),
@@ -1184,11 +793,6 @@ export const ListOperationServicesResponseItem = zod.object({
   "price": zod.number(),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
   "modes": zod.array(zod.enum(['manual', 'self', 'automatic'])),
-  "pricingRules": zod.array(zod.object({
-  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
-  "mode": zod.enum(['manual', 'self', 'automatic']),
-  "price": zod.number().min(listOperationServicesResponsePricingRulesItemPriceMin)
-})),
   "isActive": zod.boolean(),
   "sortOrder": zod.number()
 })
@@ -1212,8 +816,6 @@ export const createOperationServiceBodyPriceMin = 0;
 
 
 
-export const createOperationServiceBodyPricingRulesItemPriceMin = 0;
-
 export const createOperationServiceBodySortOrderMin = 0;
 
 
@@ -1226,11 +828,6 @@ export const CreateOperationServiceBody = zod.object({
   "price": zod.number().min(createOperationServiceBodyPriceMin),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).min(1),
   "modes": zod.array(zod.enum(['manual', 'self', 'automatic'])).min(1),
-  "pricingRules": zod.array(zod.object({
-  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
-  "mode": zod.enum(['manual', 'self', 'automatic']),
-  "price": zod.number().min(createOperationServiceBodyPricingRulesItemPriceMin)
-})).optional(),
   "isActive": zod.boolean(),
   "sortOrder": zod.number().min(createOperationServiceBodySortOrderMin)
 })
@@ -1260,8 +857,6 @@ export const updateOperationServiceBodyPriceMin = 0;
 
 
 
-export const updateOperationServiceBodyPricingRulesItemPriceMin = 0;
-
 export const updateOperationServiceBodySortOrderMin = 0;
 
 
@@ -1274,18 +869,9 @@ export const UpdateOperationServiceBody = zod.object({
   "price": zod.number().min(updateOperationServiceBodyPriceMin).optional(),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).min(1).optional(),
   "modes": zod.array(zod.enum(['manual', 'self', 'automatic'])).min(1).optional(),
-  "pricingRules": zod.array(zod.object({
-  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
-  "mode": zod.enum(['manual', 'self', 'automatic']),
-  "price": zod.number().min(updateOperationServiceBodyPricingRulesItemPriceMin)
-})).optional(),
   "isActive": zod.boolean().optional(),
   "sortOrder": zod.number().min(updateOperationServiceBodySortOrderMin).optional()
 })
-
-export const updateOperationServiceResponsePricingRulesItemPriceMin = 0;
-
-
 
 export const UpdateOperationServiceResponse = zod.object({
   "id": zod.number(),
@@ -1296,11 +882,6 @@ export const UpdateOperationServiceResponse = zod.object({
   "price": zod.number(),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
   "modes": zod.array(zod.enum(['manual', 'self', 'automatic'])),
-  "pricingRules": zod.array(zod.object({
-  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
-  "mode": zod.enum(['manual', 'self', 'automatic']),
-  "price": zod.number().min(updateOperationServiceResponsePricingRulesItemPriceMin)
-})),
   "isActive": zod.boolean(),
   "sortOrder": zod.number()
 })

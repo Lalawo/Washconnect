@@ -7,7 +7,6 @@
  */
 import type { OperationServiceInputModesItem } from './operationServiceInputModesItem';
 import type { OperationServiceInputVehicleTypesItem } from './operationServiceInputVehicleTypesItem';
-import type { OperationServicePricingRuleInput } from './operationServicePricingRuleInput';
 
 export interface OperationServiceInput {
   /** @nullable */
@@ -31,7 +30,6 @@ export interface OperationServiceInput {
   vehicleTypes: OperationServiceInputVehicleTypesItem[];
   /** @minItems 1 */
   modes: OperationServiceInputModesItem[];
-  pricingRules?: OperationServicePricingRuleInput[];
   isActive: boolean;
   /** @minimum 0 */
   sortOrder: number;

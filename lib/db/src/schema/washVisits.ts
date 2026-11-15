@@ -51,7 +51,7 @@ export const washVisitsTable = pgTable(
   (table) => [
     index("wash_visits_branch_status_idx").on(table.branchId, table.status),
     uniqueIndex("wash_visits_open_plate_unique")
-      .on(table.branchId, sql`regexp_replace(upper(${table.plateNumber}), '[^A-Z0-9]', '', 'g')`)
+      .on(sql`regexp_replace(upper(${table.plateNumber}), '[^A-Z0-9]', '', 'g')`)
       .where(sql`${table.exitedAt} IS NULL`),
   ],
 );

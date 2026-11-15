@@ -8,7 +8,6 @@ import {
   useUpdateOperationService,
   type OperationService,
   type OperationServiceInput,
-  type OperationServicePricingRuleInput,
 } from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -29,9 +28,9 @@ import {
 
 type VehicleType = OperationServiceInput["vehicleTypes"][number];
 type WashMode = OperationServiceInput["modes"][number];
-type ServiceForm = Omit<OperationServiceInput, "price" | "sortOrder" | "vehicleTypes" | "modes" | "pricingRules"> & {
+type ServiceForm = Omit<OperationServiceInput, "price" | "sortOrder"> & {
+  price: string;
   sortOrder: string;
-  pricingRules: OperationServicePricingRuleInput[];
 };
 
 const vehicleLabels: Record<VehicleType, string> = {
@@ -44,27 +43,20 @@ const modeLabels: Record<WashMode, string> = {
   self: "Tự phục vụ",
   automatic: "Tự động",
 };
-const vehicleTypes: VehicleType[] = ["motorcycle", "car", "commercial"];
-const washModes: WashMode[] = ["manual", "self", "automatic"];
 
 const emptyForm = (branchId: number | null): ServiceForm => ({
   branchId,
   code: "",
   name: "",
   description: "",
+  price: "0",
+  vehicleTypes: ["car"],
+  modes: ["manual"],
   isActive: true,
   sortOrder: "0",
-  pricingRules: [{ vehicleType: "car", mode: "manual", price: 0 }],
 });
 
 const formatMoney = (value: number) => new Intl.NumberFormat("vi-VN").format(value) + " ₫";
-const formatPriceRange = (rules: OperationService["pricingRules"]) => {
-  if (!rules.length) return "—";
-  const prices = rules.map((rule) => rule.price);
-  const min = Math.min(...prices);
-  const max = Math.max(...prices);
-  return min === max ? formatMoney(min) : `${formatMoney(min)} – ${formatMoney(max)}`;
-};
 const apiError = (error: unknown) =>
   error instanceof Error ? error.message.replace(/^HTTP \d+ [^:]+:\s*/, "") : "Không thể lưu dữ liệu.";
 
@@ -124,9 +116,11 @@ export default function ServiceCatalogPage() {
       code: service.code,
       name: service.name,
       description: service.description,
+      price: String(service.price),
+      vehicleTypes: service.vehicleTypes,
+      modes: service.modes,
       isActive: service.isActive,
       sortOrder: String(service.sortOrder),
-      pricingRules: service.pricingRules.map((rule) => ({ ...rule })),
     });
     setEditorOpen(true);
     setMessage("");
@@ -137,26 +131,18 @@ export default function ServiceCatalogPage() {
   };
 
   const saveService = async () => {
-    if (
-      !form.code.trim() ||
-      !form.name.trim() ||
-      !form.pricingRules.length ||
-      form.pricingRules.some((rule) => !Number.isFinite(Number(rule.price)) || Number(rule.price) < 0) ||
-      new Set(form.pricingRules.map((rule) => `${rule.vehicleType}:${rule.mode}`)).size !== form.pricingRules.length
-    ) {
-      setMessage("Nhập mã, tên và ít nhất một cặp loại xe/hình thức rửa có giá hợp lệ.");
+    if (!form.code.trim() || !form.name.trim() || Number(form.price) < 0 || !form.vehicleTypes.length || !form.modes.length) {
+      setMessage("Nhập mã, tên, giá hợp lệ và chọn ít nhất một loại xe, chế độ rửa.");
       return;
     }
-    const pricingRules = form.pricingRules.map((rule) => ({ ...rule, price: Number(rule.price) }));
     const payload: OperationServiceInput = {
       branchId: form.branchId,
       code: form.code.trim().toLowerCase(),
       name: form.name.trim(),
       description: form.description.trim(),
-      price: pricingRules[0].price,
-      vehicleTypes: [...new Set(pricingRules.map((rule) => rule.vehicleType))],
-      modes: [...new Set(pricingRules.map((rule) => rule.mode))],
-      pricingRules,
+      price: Number(form.price),
+      vehicleTypes: form.vehicleTypes,
+      modes: form.modes,
       isActive: form.isActive,
       sortOrder: Math.max(0, Number(form.sortOrder) || 0),
     };
@@ -181,59 +167,14 @@ export default function ServiceCatalogPage() {
     }
   };
 
-  const setBranchAvailability = async (service: OperationService, isActive: boolean) => {
-    const override = services.find((item) => item.code === service.code && item.branchId === activeBranchId);
-    try {
-      if (override) {
-        await updateMutation.mutateAsync({ id: override.id, data: { isActive } });
-      } else {
-        const payload: OperationServiceInput = {
-          branchId: activeBranchId,
-          code: service.code,
-          name: service.name,
-          description: service.description,
-          price: service.price,
-          vehicleTypes: service.vehicleTypes,
-          modes: service.modes,
-          pricingRules: service.pricingRules,
-          isActive,
-          sortOrder: service.sortOrder,
-        };
-        await createMutation.mutateAsync({ data: payload });
-      }
-      await refreshCatalog();
-      setMessage("");
-    } catch (error) {
-      setMessage(apiError(error));
-    }
-  };
-
-  const toggleCombination = (vehicleType: VehicleType, mode: WashMode) => {
+  const toggleValue = <T extends string>(key: "vehicleTypes" | "modes", value: T) => {
     setForm((current) => {
-      const found = current.pricingRules.some((rule) => rule.vehicleType === vehicleType && rule.mode === mode);
+      const values = current[key] as T[];
       return {
         ...current,
-        pricingRules: found
-          ? current.pricingRules.filter((rule) => rule.vehicleType !== vehicleType || rule.mode !== mode)
-          : [
-              ...current.pricingRules,
-              {
-                vehicleType,
-                mode,
-                price: current.pricingRules[0]?.price ?? 0,
-              },
-            ],
+        [key]: values.includes(value) ? values.filter((item) => item !== value) : [...values, value],
       };
     });
-  };
-
-  const updateCombinationPrice = (vehicleType: VehicleType, mode: WashMode, price: number) => {
-    setForm((current) => ({
-      ...current,
-      pricingRules: current.pricingRules.map((rule) =>
-        rule.vehicleType === vehicleType && rule.mode === mode ? { ...rule, price } : rule,
-      ),
-    }));
   };
 
   const activeCount = services.filter((service) => service.isActive).length;
@@ -297,46 +238,31 @@ export default function ServiceCatalogPage() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left text-sm">
               <thead className="bg-slate-50 text-[10px] uppercase tracking-wide text-slate-500">
-                <tr><th className="px-4 py-3">Dịch vụ</th><th className="px-4 py-3">Loại xe · hình thức</th><th className="px-4 py-3">Phạm vi</th><th className="px-4 py-3 text-right">Khoảng giá</th><th className="px-4 py-3">Trạng thái</th><th className="px-4 py-3 text-right">Thao tác</th></tr>
+                <tr><th className="px-4 py-3">Dịch vụ</th><th className="px-4 py-3">Loại xe</th><th className="px-4 py-3">Hình thức</th><th className="px-4 py-3">Phạm vi</th><th className="px-4 py-3 text-right">Giá</th><th className="px-4 py-3">Trạng thái</th><th className="px-4 py-3 text-right">Thao tác</th></tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {servicesQuery.isLoading ? (
-                  <tr><td colSpan={6} className="p-10 text-center text-slate-500">Đang tải danh mục…</td></tr>
+                  <tr><td colSpan={7} className="p-10 text-center text-slate-500">Đang tải danh mục…</td></tr>
                 ) : filtered.length ? filtered.map((service) => (
                   <tr key={service.id} className="hover:bg-slate-50/70">
                     <td className="px-4 py-3.5">
                       <div className="font-medium text-slate-900">{service.name}</div>
                       <div className="mt-0.5 text-[11px] text-slate-500"><span className="font-mono">{service.code}</span>{service.description && ` · ${service.description}`}</div>
                     </td>
-                    <td className="px-4 py-3">{service.pricingRules.map((rule) => <Badge key={`${rule.vehicleType}:${rule.mode}`} variant="secondary" className="mr-1 mb-1 text-[10px]">{vehicleLabels[rule.vehicleType]} · {modeLabels[rule.mode]}</Badge>)}</td>
+                    <td className="px-4 py-3">{service.vehicleTypes.map((type) => <Badge key={type} variant="secondary" className="mr-1 mb-1 text-[10px]">{vehicleLabels[type]}</Badge>)}</td>
+                    <td className="px-4 py-3">{service.modes.map((mode) => <Badge key={mode} variant="outline" className="mr-1 mb-1 text-[10px]">{modeLabels[mode]}</Badge>)}</td>
                     <td className="px-4 py-3 text-xs">{service.branchId === null ? <span className="text-slate-600">Dùng chung</span> : branches.find((branch) => branch.id === service.branchId)?.name ?? `Cơ sở ${service.branchId}`}</td>
-                    <td className="px-4 py-3 text-right font-mono text-xs font-semibold">{formatPriceRange(service.pricingRules)}</td>
+                    <td className="px-4 py-3 text-right font-mono font-semibold">{formatMoney(service.price)}</td>
                     <td className="px-4 py-3"><Badge className={service.isActive ? "bg-emerald-50 text-emerald-700 hover:bg-emerald-50" : "bg-slate-100 text-slate-600 hover:bg-slate-100"}>{service.isActive ? "Đang bán" : "Tạm dừng"}</Badge></td>
                     <td className="px-4 py-3 text-right">
                       <div className="inline-flex gap-1">
                         <Button size="icon" variant="ghost" onClick={() => openEdit(service)} aria-label={`Sửa ${service.name}`} data-testid={`button-edit-service-${service.id}`}><Edit3 className="h-4 w-4" /></Button>
                         <Button size="icon" variant="ghost" disabled={busy} onClick={() => void toggleActive(service)} aria-label={service.isActive ? `Tạm dừng ${service.name}` : `Kích hoạt ${service.name}`} data-testid={`button-toggle-service-${service.id}`}>{service.isActive ? <ToggleRight className="h-4 w-4 text-emerald-600" /> : <ToggleLeft className="h-4 w-4 text-slate-400" />}</Button>
-                        {service.branchId === null && activeBranchId > 0 && (() => {
-                          const override = services.find((item) => item.code === service.code && item.branchId === activeBranchId);
-                          const enabled = override?.isActive ?? service.isActive;
-                          return (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              disabled={busy}
-                              onClick={() => void setBranchAvailability(service, !enabled)}
-                              aria-label={`${enabled ? "Tắt" : "Bật"} ${service.name} tại cơ sở`}
-                              data-testid={`button-branch-service-${service.id}`}
-                            >
-                              {enabled ? "Tắt tại cơ sở" : "Bật tại cơ sở"}
-                            </Button>
-                          );
-                        })()}
                       </div>
                     </td>
                   </tr>
                 )) : (
-                  <tr><td colSpan={6} className="p-10 text-center"><p className="font-medium text-slate-700">Chưa có dịch vụ phù hợp</p><p className="mt-1 text-xs text-slate-500">Thêm dịch vụ dùng chung hoặc riêng cho cơ sở này.</p></td></tr>
+                  <tr><td colSpan={7} className="p-10 text-center"><p className="font-medium text-slate-700">Chưa có dịch vụ phù hợp</p><p className="mt-1 text-xs text-slate-500">Thêm dịch vụ dùng chung hoặc riêng cho cơ sở này.</p></td></tr>
                 )}
               </tbody>
             </table>
@@ -355,61 +281,26 @@ export default function ServiceCatalogPage() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Phạm vi áp dụng">
-                <select value={form.branchId === null ? "global" : String(form.branchId)} disabled={Boolean(editing)} onChange={(event) => setForm((current) => ({ ...current, branchId: event.target.value === "global" ? null : Number(event.target.value) }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm disabled:bg-slate-100" data-testid="select-edit-service-scope">
+                <select value={form.branchId === null ? "global" : String(form.branchId)} onChange={(event) => setForm((current) => ({ ...current, branchId: event.target.value === "global" ? null : Number(event.target.value) }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-edit-service-scope">
                   <option value="global">Dùng chung toàn hệ thống</option>
                   {branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
                 </select>
               </Field>
               <Field label="Mã dịch vụ"><Input value={form.code} onChange={(event) => setForm((current) => ({ ...current, code: event.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-") }))} placeholder="rua-nhanh" disabled={Boolean(editing)} data-testid="input-service-code" /></Field>
               <Field label="Tên dịch vụ"><Input value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} placeholder="Rửa nhanh" data-testid="input-service-name" /></Field>
+              <Field label="Giá (VND)"><Input type="number" min="0" step="1000" value={form.price} onChange={(event) => setForm((current) => ({ ...current, price: event.target.value }))} data-testid="input-service-price" /></Field>
               <Field label="Thứ tự hiển thị"><Input type="number" min="0" value={form.sortOrder} onChange={(event) => setForm((current) => ({ ...current, sortOrder: event.target.value }))} data-testid="input-service-order" /></Field>
               <Field label="Mô tả"><Input value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} placeholder="Mô tả ngắn" data-testid="input-service-description" /></Field>
               <div className="space-y-2 sm:col-span-2">
-                <div>
-                  <span className="block text-[11px] font-medium text-slate-700">Áp dụng và giá theo từng loại xe, hình thức rửa</span>
-                  <span className="text-[10px] text-slate-500">Bỏ chọn một tổ hợp để không bán dịch vụ đó cho loại xe/hình thức tương ứng.</span>
+                <span className="block text-[11px] font-medium text-slate-500">Loại xe áp dụng</span>
+                <div className="flex flex-wrap gap-2">
+                  {Object.entries(vehicleLabels).map(([value, label]) => <Choice key={value} checked={form.vehicleTypes.includes(value as VehicleType)} label={label} onClick={() => toggleValue("vehicleTypes", value as VehicleType)} />)}
                 </div>
-                <div className="overflow-x-auto rounded-lg border border-slate-200">
-                  <table className="w-full min-w-[620px] text-left text-xs">
-                    <thead className="bg-slate-50 text-slate-500">
-                      <tr><th className="px-3 py-2">Loại xe</th>{washModes.map((mode) => <th key={mode} className="px-3 py-2">{modeLabels[mode]}</th>)}</tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {vehicleTypes.map((vehicleType) => (
-                        <tr key={vehicleType}>
-                          <th className="px-3 py-2 font-medium text-slate-700">{vehicleLabels[vehicleType]}</th>
-                          {washModes.map((mode) => {
-                            const rule = form.pricingRules.find((item) => item.vehicleType === vehicleType && item.mode === mode);
-                            return (
-                              <td key={mode} className="px-3 py-2">
-                                <label className="flex items-center gap-2">
-                                  <input
-                                    type="checkbox"
-                                    checked={Boolean(rule)}
-                                    onChange={() => toggleCombination(vehicleType, mode)}
-                                    className="h-4 w-4 accent-blue-700"
-                                    aria-label={`${vehicleLabels[vehicleType]} · ${modeLabels[mode]}`}
-                                  />
-                                  {rule && (
-                                    <Input
-                                      aria-label={`Giá ${vehicleLabels[vehicleType]} · ${modeLabels[mode]}`}
-                                      type="number"
-                                      min="0"
-                                      step="1000"
-                                      value={rule.price}
-                                      onChange={(event) => updateCombinationPrice(vehicleType, mode, Number(event.target.value) || 0)}
-                                      className="h-8 min-w-24"
-                                      data-testid={`input-price-${vehicleType}-${mode}`}
-                                    />
-                                  )}
-                                </label>
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+              </div>
+              <div className="space-y-2 sm:col-span-2">
+                <span className="block text-[11px] font-medium text-slate-500">Hình thức rửa</span>
+                <div className="flex flex-wrap gap-2">
+                  {Object.entries(modeLabels).map(([value, label]) => <Choice key={value} checked={form.modes.includes(value as WashMode)} label={label} onClick={() => toggleValue("modes", value as WashMode)} />)}
                 </div>
               </div>
               <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-700 sm:col-span-2">
@@ -435,4 +326,8 @@ function Metric({ icon, label, value, note }: { icon: React.ReactNode; label: st
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return <label className="block min-w-0 space-y-1.5"><span className="block text-[11px] font-medium text-slate-500">{label}</span>{children}</label>;
+}
+
+function Choice({ checked, label, onClick }: { checked: boolean; label: string; onClick: () => void }) {
+  return <button type="button" onClick={onClick} className={`rounded-full border px-3 py-1.5 text-xs transition ${checked ? "border-blue-300 bg-blue-50 text-blue-800" : "border-slate-200 text-slate-600 hover:bg-slate-50"}`}><span className="flex items-center gap-1.5">{checked && <Check className="h-3 w-3" />}{label}</span></button>;
 }

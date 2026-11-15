@@ -71,21 +71,6 @@ paths:
         "401":
           description: Invalid credentials
 
-  /auth/preview:
-    post:
-      operationId: createPreviewSession
-      tags: [auth]
-      summary: Start the shared no-password preview session
-      responses:
-        "200":
-          description: Preview session started
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthResponse"
-        "503":
-          description: No active administrator is available
-
   /auth/register:
     post:
       operationId: register
@@ -104,15 +89,6 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/AuthResponse"
-
-  /auth/logout:
-    post:
-      operationId: logout
-      tags: [auth]
-      summary: End the current session
-      responses:
-        "204":
-          description: Session ended
 
   /auth/me:
     get:
@@ -563,57 +539,6 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/MembershipListItem"
-    post:
-      operationId: issueMembershipCard
-      tags: [membership]
-      summary: Issue a membership card to a customer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/MembershipInput"
-      responses:
-        "201":
-          description: Membership card issued
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MembershipListItem"
-        "400":
-          description: Invalid membership request
-        "404":
-          description: Customer not found
-        "409":
-          description: Customer already has a card
-
-  /memberships/{id}:
-    patch:
-      operationId: updateMembershipCard
-      tags: [membership]
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/MembershipUpdate"
-      responses:
-        "200":
-          description: Membership card updated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/MembershipListItem"
-        "400":
-          description: Invalid membership update
-        "404":
-          description: Membership not found
 
   /staff:
     get:
@@ -629,57 +554,6 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/StaffListItem"
-    post:
-      operationId: createStaff
-      tags: [staff]
-      summary: Create a staff account
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/StaffInput"
-      responses:
-        "201":
-          description: Staff account created
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/StaffListItem"
-        "400":
-          description: Invalid staff account
-        "409":
-          description: Phone number already exists
-
-  /staff/{id}:
-    patch:
-      operationId: updateStaff
-      tags: [staff]
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/StaffUpdate"
-      responses:
-        "200":
-          description: Staff account updated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/StaffListItem"
-        "400":
-          description: Invalid staff update
-        "404":
-          description: Staff account not found
-        "409":
-          description: Phone number already exists
 
   # DASHBOARD
   /dashboard/stats:
@@ -844,212 +718,6 @@ paths:
                 $ref: "#/components/schemas/VehicleDetail"
         "404":
           description: Not found
-
-  /vehicle-recognition/events:
-    get:
-      operationId: listVehicleRecognitionEvents
-      tags: [vehicle-recognition]
-      summary: List recognition events for review
-      parameters:
-        - name: status
-          in: query
-          schema:
-            type: string
-            enum: [needs_review, confirmed, rejected]
-        - name: branchId
-          in: query
-          schema:
-            type: integer
-        - name: q
-          in: query
-          schema:
-            type: string
-        - name: limit
-          in: query
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 50
-      responses:
-        "200":
-          description: Recognition event list
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/VehicleRecognitionEvent"
-    post:
-      operationId: createVehicleRecognitionEvent
-      tags: [vehicle-recognition]
-      summary: Create a manual recognition record
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/VehicleRecognitionEventInput"
-      responses:
-        "201":
-          description: Recognition event created
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/VehicleRecognitionEvent"
-        "400":
-          description: Invalid recognition event
-        "404":
-          description: Branch not found
-
-  /vehicle-recognition/events/{id}:
-    get:
-      operationId: getVehicleRecognitionEvent
-      tags: [vehicle-recognition]
-      summary: Get a recognition event
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      responses:
-        "200":
-          description: Recognition event details
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/VehicleRecognitionEvent"
-        "404":
-          description: Recognition event not found
-
-  /vehicle-recognition/events/{id}/review:
-    patch:
-      operationId: reviewVehicleRecognitionEvent
-      tags: [vehicle-recognition]
-      summary: Confirm or correct a recognition event
-      parameters:
-        - name: id
-          in: path
-          required: true
-          schema:
-            type: integer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/VehicleRecognitionReviewInput"
-      responses:
-        "200":
-          description: Recognition event reviewed
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/VehicleRecognitionEvent"
-        "400":
-          description: Invalid review result
-        "404":
-          description: Recognition event not found
-
-  /vehicle-recognition/metrics:
-    get:
-      operationId: getVehicleRecognitionMetrics
-      tags: [vehicle-recognition]
-      summary: Get today's recognition quality metrics
-      parameters:
-        - name: branchId
-          in: query
-          schema:
-            type: integer
-      responses:
-        "200":
-          description: Recognition quality metrics
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/VehicleRecognitionMetrics"
-
-  /vehicle-recognition/settings:
-    get:
-      operationId: getVehicleRecognitionSettings
-      tags: [vehicle-recognition]
-      summary: Get branch recognition thresholds
-      parameters:
-        - name: branchId
-          in: query
-          required: true
-          schema:
-            type: integer
-      responses:
-        "200":
-          description: Branch recognition settings
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/VehicleRecognitionSettings"
-        "404":
-          description: Branch not found
-    patch:
-      operationId: updateVehicleRecognitionSettings
-      tags: [vehicle-recognition]
-      summary: Configure confidence thresholds for a branch
-      parameters:
-        - name: branchId
-          in: query
-          required: true
-          schema:
-            type: integer
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/VehicleRecognitionSettingsInput"
-      responses:
-        "200":
-          description: Recognition settings updated
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/VehicleRecognitionSettings"
-        "400":
-          description: Invalid thresholds or calibration state
-        "404":
-          description: Branch not found
-
-  /vehicle-recognition/compatible-services:
-    get:
-      operationId: listRecognitionCompatibleServices
-      tags: [vehicle-recognition]
-      summary: List services compatible with a recognized vehicle
-      parameters:
-        - name: vehicleCategory
-          in: query
-          required: true
-          schema:
-            type: string
-            enum: [motorcycle, car, truck, bus, unknown]
-        - name: vehicleType
-          in: query
-          schema:
-            type: string
-        - name: branchId
-          in: query
-          required: true
-          schema:
-            type: integer
-      responses:
-        "200":
-          description: Compatible wash services
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: "#/components/schemas/RecognitionCompatibleService"
-        "404":
-          description: Branch not found
 
   # WASH OPERATIONS
   /operations/services:
@@ -1294,7 +962,7 @@ components:
 
     OperationService:
       type: object
-      required: [id, branchId, code, name, description, price, vehicleTypes, modes, pricingRules, isActive, sortOrder]
+      required: [id, branchId, code, name, description, price, vehicleTypes, modes, isActive, sortOrder]
       properties:
         id:
           type: integer
@@ -1318,10 +986,6 @@ components:
           items:
             type: string
             enum: [manual, self, automatic]
-        pricingRules:
-          type: array
-          items:
-            $ref: "#/components/schemas/OperationServicePricingRule"
         isActive:
           type: boolean
         sortOrder:
@@ -1360,10 +1024,6 @@ components:
           items:
             type: string
             enum: [manual, self, automatic]
-        pricingRules:
-          type: array
-          items:
-            $ref: "#/components/schemas/OperationServicePricingRuleInput"
         isActive:
           type: boolean
         sortOrder:
@@ -1403,42 +1063,10 @@ components:
           items:
             type: string
             enum: [manual, self, automatic]
-        pricingRules:
-          type: array
-          items:
-            $ref: "#/components/schemas/OperationServicePricingRuleInput"
         isActive:
           type: boolean
         sortOrder:
           type: integer
-          minimum: 0
-
-    OperationServicePricingRule:
-      type: object
-      required: [vehicleType, mode, price]
-      properties:
-        vehicleType:
-          type: string
-          enum: [motorcycle, car, commercial]
-        mode:
-          type: string
-          enum: [manual, self, automatic]
-        price:
-          type: number
-          minimum: 0
-
-    OperationServicePricingRuleInput:
-      type: object
-      required: [vehicleType, mode, price]
-      properties:
-        vehicleType:
-          type: string
-          enum: [motorcycle, car, commercial]
-        mode:
-          type: string
-          enum: [manual, self, automatic]
-        price:
-          type: number
           minimum: 0
 
     OperationVisit:
@@ -1613,13 +1241,10 @@ components:
       properties:
         name:
           type: string
-          minLength: 2
         phone:
           type: string
-          minLength: 7
         password:
           type: string
-          minLength: 8
 
     AuthResponse:
       type: object
@@ -1644,7 +1269,7 @@ components:
           type: ["string", "null"]
         role:
           type: string
-          enum: [customer, technician, supervisor, admin]
+          enum: [customer, technician, admin]
         membershipTier:
           type: string
           enum: [bronze, silver, gold, platinum]
@@ -1974,8 +1599,6 @@ components:
           type: integer
         userId:
           type: integer
-        cardNumber:
-          type: ["string", "null"]
         customerName:
           type: string
         phone:
@@ -1992,40 +1615,14 @@ components:
           format: date-time
         status:
           type: string
-          enum: [active, suspended, expired]
+          enum: [active, expired]
         createdAt:
           type: string
           format: date-time
 
-    MembershipInput:
-      type: object
-      required: [userId, tier]
-      properties:
-        userId:
-          type: integer
-        tier:
-          type: string
-          enum: [bronze, silver, gold, platinum]
-        expiryDate:
-          type: ["string", "null"]
-          format: date-time
-
-    MembershipUpdate:
-      type: object
-      properties:
-        tier:
-          type: string
-          enum: [bronze, silver, gold, platinum]
-        expiryDate:
-          type: ["string", "null"]
-          format: date-time
-        status:
-          type: string
-          enum: [active, suspended]
-
     StaffListItem:
       type: object
-      required: [id, name, phone, role, isActive, createdAt]
+      required: [id, name, phone, role, createdAt]
       properties:
         id:
           type: integer
@@ -2037,61 +1634,9 @@ components:
           type: ["string", "null"]
         role:
           type: string
-          enum: [admin, supervisor, technician]
-        branchId:
-          type: ["integer", "null"]
-        branchName:
-          type: ["string", "null"]
-        isActive:
-          type: boolean
         createdAt:
           type: string
           format: date-time
-
-    StaffInput:
-      type: object
-      required: [name, phone, password, role]
-      properties:
-        name:
-          type: string
-          minLength: 2
-        phone:
-          type: string
-          minLength: 7
-        email:
-          type: ["string", "null"]
-          format: email
-        password:
-          type: string
-          minLength: 12
-        role:
-          type: string
-          enum: [admin, supervisor, technician]
-        branchId:
-          type: ["integer", "null"]
-
-    StaffUpdate:
-      type: object
-      properties:
-        name:
-          type: string
-          minLength: 2
-        phone:
-          type: string
-          minLength: 7
-        email:
-          type: ["string", "null"]
-          format: email
-        password:
-          type: string
-          minLength: 12
-        role:
-          type: string
-          enum: [admin, supervisor, technician]
-        branchId:
-          type: ["integer", "null"]
-        isActive:
-          type: boolean
 
     DeviceHealthSummary:
       type: object
@@ -2280,223 +1825,3 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/WashSession"
-
-    VehicleRecognitionEvent:
-      type: object
-      required: [id, branchId, cameraId, source, capturedAt, plateConfidence, vehicleConfidence, confidenceBand, reviewStatus, createdAt]
-      properties:
-        id:
-          type: integer
-        branchId:
-          type: ["integer", "null"]
-        branchName:
-          type: ["string", "null"]
-        vehicleId:
-          type: ["integer", "null"]
-        cameraId:
-          type: string
-        source:
-          type: string
-          enum: [manual, camera, integration]
-        capturedAt:
-          type: string
-          format: date-time
-        snapshotUrl:
-          type: ["string", "null"]
-        plateNumber:
-          type: ["string", "null"]
-        plateConfidence:
-          type: ["number", "null"]
-        vehicleCategory:
-          type: ["string", "null"]
-          enum: [motorcycle, car, truck, bus, unknown, null]
-        vehicleType:
-          type: ["string", "null"]
-        vehicleColor:
-          type: ["string", "null"]
-        vehicleBrand:
-          type: ["string", "null"]
-        vehicleModel:
-          type: ["string", "null"]
-        vehicleConfidence:
-          type: ["number", "null"]
-        anprEngine:
-          type: ["string", "null"]
-        visionEngine:
-          type: ["string", "null"]
-        confidenceBand:
-          type: string
-          enum: [high, medium, low, unknown]
-        reviewStatus:
-          type: string
-          enum: [needs_review, auto_confirmed, confirmed, rejected]
-        confirmedPlateNumber:
-          type: ["string", "null"]
-        confirmedVehicleCategory:
-          type: ["string", "null"]
-          enum: [motorcycle, car, truck, bus, unknown, null]
-        confirmedVehicleType:
-          type: ["string", "null"]
-        confirmedVehicleColor:
-          type: ["string", "null"]
-        confirmedVehicleBrand:
-          type: ["string", "null"]
-        confirmedVehicleModel:
-          type: ["string", "null"]
-        reviewedBy:
-          type: ["integer", "null"]
-        reviewerName:
-          type: ["string", "null"]
-        reviewedAt:
-          type: ["string", "null"]
-          format: date-time
-        createdAt:
-          type: string
-          format: date-time
-
-    VehicleRecognitionEventInput:
-      type: object
-      required: [branchId, cameraId, capturedAt]
-      properties:
-        branchId:
-          type: integer
-        cameraId:
-          type: string
-          minLength: 1
-        capturedAt:
-          type: string
-          format: date-time
-        snapshotUrl:
-          type: ["string", "null"]
-          format: uri
-        plateNumber:
-          type: ["string", "null"]
-        plateConfidence:
-          type: ["number", "null"]
-          minimum: 0
-          maximum: 100
-        vehicleCategory:
-          type: ["string", "null"]
-          enum: [motorcycle, car, truck, bus, unknown, null]
-        vehicleType:
-          type: ["string", "null"]
-        vehicleColor:
-          type: ["string", "null"]
-        vehicleBrand:
-          type: ["string", "null"]
-        vehicleModel:
-          type: ["string", "null"]
-        vehicleConfidence:
-          type: ["number", "null"]
-          minimum: 0
-          maximum: 100
-        anprEngine:
-          type: ["string", "null"]
-        visionEngine:
-          type: ["string", "null"]
-
-    VehicleRecognitionReviewInput:
-      type: object
-      required: [reviewStatus]
-      properties:
-        reviewStatus:
-          type: string
-          enum: [confirmed, rejected]
-        confirmedPlateNumber:
-          type: ["string", "null"]
-        confirmedVehicleCategory:
-          type: ["string", "null"]
-          enum: [motorcycle, car, truck, bus, unknown, null]
-        confirmedVehicleType:
-          type: ["string", "null"]
-        confirmedVehicleColor:
-          type: ["string", "null"]
-        confirmedVehicleBrand:
-          type: ["string", "null"]
-        confirmedVehicleModel:
-          type: ["string", "null"]
-        vehicleId:
-          type: ["integer", "null"]
-
-    VehicleRecognitionMetrics:
-      type: object
-      required: [totalToday, needsReview, confirmedToday, rejectedToday, lowConfidenceToday, correctedToday, correctionRate]
-      properties:
-        totalToday:
-          type: integer
-        needsReview:
-          type: integer
-        confirmedToday:
-          type: integer
-        rejectedToday:
-          type: integer
-        lowConfidenceToday:
-          type: integer
-        correctedToday:
-          type: integer
-        correctionRate:
-          type: number
-
-    VehicleRecognitionSettings:
-      type: object
-      required: [branchId, highConfidenceThreshold, mediumConfidenceThreshold, isCalibrated, calibrationNotes, autoConfirmEnabled, updatedAt]
-      properties:
-        branchId:
-          type: integer
-        highConfidenceThreshold:
-          type: number
-        mediumConfidenceThreshold:
-          type: number
-        isCalibrated:
-          type: boolean
-        calibrationNotes:
-          type: ["string", "null"]
-        autoConfirmEnabled:
-          type: boolean
-        updatedAt:
-          type: string
-          format: date-time
-
-    VehicleRecognitionSettingsInput:
-      type: object
-      required: [highConfidenceThreshold, mediumConfidenceThreshold, isCalibrated, autoConfirmEnabled]
-      properties:
-        highConfidenceThreshold:
-          type: number
-          minimum: 0
-          maximum: 100
-        mediumConfidenceThreshold:
-          type: number
-          minimum: 0
-          maximum: 100
-        isCalibrated:
-          type: boolean
-        calibrationNotes:
-          type: ["string", "null"]
-        autoConfirmEnabled:
-          type: boolean
-
-    RecognitionCompatibleService:
-      type: object
-      required: [id, code, name, description, price, vehicleType, modes]
-      properties:
-        id:
-          type: integer
-        code:
-          type: string
-        name:
-          type: string
-        description:
-          type: string
-        price:
-          type: number
-        vehicleType:
-          type: string
-          enum: [motorcycle, car, commercial]
-        modes:
-          type: array
-          items:
-            type: string
-            enum: [manual, self, automatic]
-        branchId:
-          type: ["integer", "null"]

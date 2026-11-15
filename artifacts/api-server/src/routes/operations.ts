@@ -1,5 +1,4 @@
-import { Router, type IRouter, type Response } from "express";
-import { requireStaff } from "../lib/auth-session";
+import { Router, type IRouter } from "express";
 import {
   ApplyOperationVisitActionBody,
   ApplyOperationVisitActionParams,
@@ -19,41 +18,11 @@ import {
   washServicesTable,
   washVisitEventsTable,
   washVisitsTable,
-  type WashServicePricingRule,
   type WashOrderServiceSnapshot,
 } from "@workspace/db";
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 
 const router: IRouter = Router();
-const operationEventClients = new Map<number, Set<Response>>();
-
-function removeOperationEventClient(
-  branchId: number,
-  client: Response,
-): void {
-  const clients = operationEventClients.get(branchId);
-  if (!clients) return;
-  clients.delete(client);
-  if (clients.size === 0) operationEventClients.delete(branchId);
-}
-
-function publishOperationVisitChange(branchId: number, visitId: number): void {
-  const clients = operationEventClients.get(branchId);
-  if (!clients) return;
-
-  const message = `event: visit-change\ndata: ${JSON.stringify({ visitId })}\n\n`;
-  for (const client of clients) {
-    if (client.destroyed || client.writableEnded) {
-      removeOperationEventClient(branchId, client);
-      continue;
-    }
-    try {
-      client.write(message);
-    } catch {
-      removeOperationEventClient(branchId, client);
-    }
-  }
-}
 
 type VehicleType = "motorcycle" | "car" | "commercial";
 type WashMode = "manual" | "self" | "automatic";
@@ -83,20 +52,6 @@ function isUniqueViolation(error: unknown, depth = 0): boolean {
 
 function isPaymentCleared(paymentStatus: string): boolean {
   return ["paid", "package_covered", "corporate_credit"].includes(paymentStatus);
-}
-
-function servicePricingRules(
-  service: typeof washServicesTable.$inferSelect,
-): WashServicePricingRule[] {
-  return service.pricingRules.length
-    ? service.pricingRules
-    : service.vehicleTypes.flatMap((vehicleType) =>
-        service.modes.map((mode) => ({
-          vehicleType: vehicleType as WashServicePricingRule["vehicleType"],
-          mode: mode as WashServicePricingRule["mode"],
-          price: Number(service.price),
-        })),
-      );
 }
 
 async function getVisitView(id: number) {
@@ -145,41 +100,7 @@ async function getVisitView(id: number) {
   });
 }
 
-router.get("/operations/events", (req, res): void => {
-  if (!requireStaff(res)) return;
-  const branchId = Number(req.query.branchId);
-  if (!Number.isSafeInteger(branchId) || branchId <= 0) {
-    res.status(400).json({ error: "Cần chọn cơ sở hợp lệ." });
-    return;
-  }
-
-  res.status(200);
-  res.set({
-    "Content-Type": "text/event-stream",
-    "Cache-Control": "no-cache, no-transform",
-    Connection: "keep-alive",
-    "X-Accel-Buffering": "no",
-  });
-  res.flushHeaders();
-  res.write("retry: 3000\n: connected\n\n");
-
-  const clients = operationEventClients.get(branchId) ?? new Set();
-  clients.add(res);
-  operationEventClients.set(branchId, clients);
-
-  const heartbeat = setInterval(() => {
-    if (!res.destroyed && !res.writableEnded) res.write(": keep-alive\n\n");
-  }, 25000);
-  heartbeat.unref();
-
-  res.on("close", () => {
-    clearInterval(heartbeat);
-    removeOperationEventClient(branchId, res);
-  });
-});
-
 router.get("/operations/visits", async (req, res): Promise<void> => {
-  if (!requireStaff(res)) return;
   const parsed = ListOperationVisitsQueryParams.safeParse(req.query);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -243,7 +164,6 @@ router.get("/operations/visits", async (req, res): Promise<void> => {
 });
 
 router.post("/operations/visits", async (req, res): Promise<void> => {
-  if (!requireStaff(res)) return;
   const parsed = CreateOperationVisitBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -291,7 +211,6 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
       res.status(500).json({ error: "Không thể đọc lại lượt xe vừa tạo." });
       return;
     }
-    publishOperationVisitChange(response.branchId, response.id);
     res.status(201).json(response);
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -303,7 +222,6 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
 });
 
 router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
-  if (!requireStaff(res)) return;
   const params = UpdateOperationVisitParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -363,7 +281,6 @@ router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
       return;
     }
     const response = await getVisitView(updatedId.id);
-    if (response) publishOperationVisitChange(response.branchId, response.id);
     res.json(response);
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -375,7 +292,6 @@ router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
 });
 
 router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<void> => {
-  if (!requireStaff(res)) return;
   const params = ConfirmOperationOrderParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -415,40 +331,32 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
       .select()
       .from(washServicesTable)
       .where(
-        or(isNull(washServicesTable.branchId), eq(washServicesTable.branchId, visit.branchId)),
+        and(
+          eq(washServicesTable.isActive, true),
+          or(isNull(washServicesTable.branchId), eq(washServicesTable.branchId, visit.branchId)),
+        ),
       )
       .orderBy(asc(washServicesTable.sortOrder), asc(washServicesTable.code));
     const serviceByCode = new Map<string, (typeof configuredServices)[number]>();
     for (const service of configuredServices) {
-      const existing = serviceByCode.get(service.code);
-      if (!existing || (existing.branchId !== visit.branchId && service.branchId === visit.branchId)) {
+      if (!serviceByCode.has(service.code) || service.branchId === visit.branchId) {
         serviceByCode.set(service.code, service);
       }
     }
     const selectedServices = parsed.data.services.map((code) => serviceByCode.get(code));
-    const selectedRules = selectedServices.map((service) =>
-      service
-        ? servicePricingRules(service).find(
-            (rule) =>
-              rule.vehicleType === visit.vehicleType &&
-              rule.mode === visit.washMode,
-          )
-        : undefined,
-    );
     if (
       selectedServices.some(
         (service) =>
-          !service || !service.isActive,
-      ) ||
-      selectedRules.some((rule) => !rule)
+          !service || !service.vehicleTypes.includes(visit.vehicleType as VehicleType) || !service.modes.includes(visit.washMode as WashMode),
+      )
     ) {
       return { error: "incompatible_service" as const };
     }
 
-    const snapshots: WashOrderServiceSnapshot[] = selectedServices.map((service, index) => ({
+    const snapshots: WashOrderServiceSnapshot[] = selectedServices.map((service) => ({
       id: service!.code,
       name: service!.name,
-      price: selectedRules[index]!.price,
+      price: Number(service!.price),
     }));
     const paymentMethod = parsed.data.paymentMethod as PaymentMethod;
     const paymentStatus =
@@ -495,12 +403,10 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
     return;
   }
   const response = await getVisitView(result.id);
-  if (response) publishOperationVisitChange(response.branchId, response.id);
   res.json(response);
 });
 
 router.post("/operations/visits/:id/actions", async (req, res): Promise<void> => {
-  if (!requireStaff(res)) return;
   const params = ApplyOperationVisitActionParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -612,7 +518,6 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
     return;
   }
   const response = await getVisitView(result.id);
-  if (response) publishOperationVisitChange(response.branchId, response.id);
   res.json(response);
 });
 

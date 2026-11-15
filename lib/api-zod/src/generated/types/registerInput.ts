@@ -7,10 +7,7 @@
  */
 
 export interface RegisterInput {
-  /** @minLength 2 */
   name: string;
-  /** @minLength 7 */
   phone: string;
-  /** @minLength 8 */
   password: string;
 }

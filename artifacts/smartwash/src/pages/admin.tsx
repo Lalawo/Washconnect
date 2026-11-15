@@ -105,7 +105,7 @@ export default function AdminDashboard() {
                     <td className="px-4 py-3 font-bold uppercase">{p.branchName}</td>
                     <td className="px-4 py-3 font-mono text-green-400">${p.revenue.toFixed(2)}</td>
                     <td className="px-4 py-3 font-mono">{p.sessions}</td>
-                    <td className="px-4 py-3 font-mono">{p.avgRating?.toFixed(1) ?? "—"}</td>
+                    <td className="px-4 py-3 font-mono">{p.avgRating.toFixed(1)}</td>
                     <td className="px-4 py-3 font-mono text-primary">{p.deviceUptime?.toFixed(1)}%</td>
                   </tr>
                 ))}

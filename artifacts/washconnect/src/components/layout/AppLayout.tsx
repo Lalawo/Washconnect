@@ -19,12 +19,11 @@ import {
   Bell,
   Truck,
   ClipboardList,
-  ScanLine,
 } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useHeader } from "@/contexts/HeaderContext";
-import { useGetMe } from "@workspace/api-client-react";
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -33,7 +32,6 @@ interface AppLayoutProps {
 const navItems = [
   { name: "Tổng quan", path: "/dashboard", icon: LayoutDashboard },
   { name: "Trung tâm vận hành", path: "/operations", icon: ClipboardList },
-  { name: "Nhận diện phương tiện", path: "/recognition", icon: ScanLine },
   {
     name: "Trạm & Thiết bị",
     icon: MapPin,
@@ -88,15 +86,10 @@ const navItems = [
 ];
 
 export function AppLayout({ children }: AppLayoutProps) {
-  const [location, setLocation] = useLocation();
-  const currentUser = useGetMe();
+  const [location] = useLocation();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const { title, breadcrumb } = useHeader();
-  const userName = currentUser.data?.name ?? "Tài khoản";
-  const userRole = currentUser.data?.role;
-  const roleLabel = userRole === "admin" ? "Quản trị viên" : userRole === "supervisor" ? "Quản lý" : "Nhân viên";
-  const initials = userName.trim().split(/\s+/).slice(-2).map((part) => part[0]).join("").toUpperCase();
 
   const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({
     "Trạm & Thiết bị": true,
@@ -335,15 +328,15 @@ export function AppLayout({ children }: AppLayoutProps) {
                   className="text-xs font-bold text-white"
                   style={{ backgroundColor: "hsl(221,83%,53%)" }}
                 >
-                  {initials}
+                  SA
                 </AvatarFallback>
               </Avatar>
               <div className="hidden md:flex flex-col">
                 <span className="text-[13px] font-semibold leading-tight" style={{ color: "hsl(15,23%,12%)" }}>
-                  {userName}
+                  Super Admin
                 </span>
                 <span className="text-[11px] leading-tight" style={{ color: "hsl(215,16%,47%)" }}>
-                  {roleLabel}
+                  Quản trị viên
                 </span>
               </div>
               <ChevronDown className="h-4 w-4 hidden sm:block" style={{ color: "hsl(215,16%,47%)" }} />
