@@ -1,6 +1,7 @@
 import { Router, type IRouter } from "express";
 import { db, membershipsTable, usersTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { eq, desc } from "drizzle-orm";
+import { ListMembershipsResponse } from "@workspace/api-zod";
 
 const router: IRouter = Router();
 
@@ -44,6 +45,35 @@ router.get("/membership", async (req, res): Promise<void> => {
   } catch {
     res.status(401).json({ error: "Unauthorized" });
   }
+});
+
+router.get("/memberships", async (_req, res): Promise<void> => {
+  const memberships = await db
+    .select({
+      id: membershipsTable.id,
+      userId: membershipsTable.userId,
+      customerName: usersTable.name,
+      phone: usersTable.phone,
+      tier: membershipsTable.tier,
+      points: membershipsTable.points,
+      totalWashes: membershipsTable.totalWashes,
+      expiryDate: membershipsTable.expiryDate,
+      createdAt: membershipsTable.createdAt,
+    })
+    .from(membershipsTable)
+    .innerJoin(usersTable, eq(membershipsTable.userId, usersTable.id))
+    .where(eq(usersTable.role, "customer"))
+    .orderBy(desc(membershipsTable.createdAt));
+
+  const now = new Date();
+  const result = memberships.map((membership) => ({
+    ...membership,
+    expiryDate: membership.expiryDate?.toISOString() ?? null,
+    status: membership.expiryDate && membership.expiryDate < now ? "expired" as const : "active" as const,
+    createdAt: membership.createdAt.toISOString(),
+  }));
+
+  res.json(ListMembershipsResponse.parse(result));
 });
 
 export default router;

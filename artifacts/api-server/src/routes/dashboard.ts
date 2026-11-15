@@ -1,6 +1,6 @@
 import { Router, type IRouter } from "express";
-import { db, washSessionsTable, usersTable, branchesTable, devicesTable, alertsTable } from "@workspace/db";
-import { eq, desc, gte, sql } from "drizzle-orm";
+import { db, washSessionsTable, usersTable, branchesTable, devicesTable, alertsTable, washBoxesTable } from "@workspace/db";
+import { and, eq, desc, gte, sql } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -66,35 +66,87 @@ router.get("/dashboard/alerts", async (_req, res): Promise<void> => {
 });
 
 router.get("/dashboard/revenue", async (_req, res): Promise<void> => {
-  // Generate 14 days of revenue data
-  const entries = [];
-  for (let i = 13; i >= 0; i--) {
-    const d = new Date();
-    d.setDate(d.getDate() - i);
-    const dateStr = d.toISOString().slice(0, 10);
-    const dayOfWeek = d.getDay();
-    const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-    const base = isWeekend ? 18000000 : 12000000;
-    const variance = (Math.random() - 0.5) * 4000000;
-    entries.push({
-      date: dateStr,
-      revenue: Math.round((base + variance) / 1000) * 1000,
-      sessions: Math.round((isWeekend ? 38 : 24) + (Math.random() - 0.5) * 10),
-    });
+  const startDate = new Date();
+  startDate.setUTCHours(0, 0, 0, 0);
+  startDate.setUTCDate(startDate.getUTCDate() - 13);
+
+  const sessions = await db
+    .select({
+      startTime: washSessionsTable.startTime,
+      totalAmount: washSessionsTable.totalAmount,
+    })
+    .from(washSessionsTable)
+    .where(and(eq(washSessionsTable.status, "completed"), gte(washSessionsTable.startTime, startDate)));
+
+  const totals = new Map<string, { revenue: number; sessions: number }>();
+  for (const session of sessions) {
+    const date = session.startTime.toISOString().slice(0, 10);
+    const day = totals.get(date) ?? { revenue: 0, sessions: 0 };
+    day.revenue += Number(session.totalAmount);
+    day.sessions += 1;
+    totals.set(date, day);
   }
+
+  const entries = Array.from({ length: 14 }, (_, index) => {
+    const day = new Date(startDate);
+    day.setUTCDate(startDate.getUTCDate() + index);
+    const date = day.toISOString().slice(0, 10);
+    const total = totals.get(date) ?? { revenue: 0, sessions: 0 };
+    return { date, ...total };
+  });
+
   res.json(entries);
 });
 
 router.get("/dashboard/branch-performance", async (_req, res): Promise<void> => {
   const branches = await db.select().from(branchesTable);
-  res.json(branches.map((b, i) => ({
-    branchId: b.id,
-    branchName: b.name,
-    revenue: 8500000 + i * 2000000 + Math.round((Math.random() - 0.5) * 1000000),
-    sessions: 18 + i * 4 + Math.round((Math.random() - 0.5) * 5),
-    avgRating: parseFloat((4.2 + Math.random() * 0.7).toFixed(1)),
-    deviceUptime: Math.round(88 + Math.random() * 11),
-  })));
+  const startDate = new Date();
+  startDate.setUTCHours(0, 0, 0, 0);
+  startDate.setUTCDate(startDate.getUTCDate() - 13);
+
+  const completedSessions = await db
+    .select({
+      branchId: washBoxesTable.branchId,
+      totalAmount: washSessionsTable.totalAmount,
+    })
+    .from(washSessionsTable)
+    .innerJoin(washBoxesTable, eq(washSessionsTable.boxId, washBoxesTable.id))
+    .where(and(eq(washSessionsTable.status, "completed"), gte(washSessionsTable.startTime, startDate)));
+
+  const devices = await db
+    .select({ branchId: devicesTable.branchId, status: devicesTable.status })
+    .from(devicesTable);
+
+  const branchTotals = new Map<number, { revenue: number; sessions: number }>();
+  for (const session of completedSessions) {
+    if (session.branchId == null) continue;
+    const total = branchTotals.get(session.branchId) ?? { revenue: 0, sessions: 0 };
+    total.revenue += Number(session.totalAmount);
+    total.sessions += 1;
+    branchTotals.set(session.branchId, total);
+  }
+
+  const deviceTotals = new Map<number, { total: number; online: number }>();
+  for (const device of devices) {
+    if (device.branchId == null) continue;
+    const total = deviceTotals.get(device.branchId) ?? { total: 0, online: 0 };
+    total.total += 1;
+    if (device.status === "online") total.online += 1;
+    deviceTotals.set(device.branchId, total);
+  }
+
+  res.json(branches.map((branch) => {
+    const totals = branchTotals.get(branch.id) ?? { revenue: 0, sessions: 0 };
+    const health = deviceTotals.get(branch.id) ?? { total: 0, online: 0 };
+    return {
+      branchId: branch.id,
+      branchName: branch.name,
+      revenue: totals.revenue,
+      sessions: totals.sessions,
+      avgRating: null,
+      deviceUptime: health.total > 0 ? Math.round((health.online / health.total) * 100) : 0,
+    };
+  }));
 });
 
 router.get("/dashboard/device-health", async (_req, res): Promise<void> => {

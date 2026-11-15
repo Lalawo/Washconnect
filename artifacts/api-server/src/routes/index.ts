@@ -15,6 +15,7 @@ import customersRouter from "./customers";
 import vehiclesRouter from "./vehicles";
 import operationsRouter from "./operations";
 import serviceCatalogRouter from "./serviceCatalog";
+import staffRouter from "./staff";
 
 const router: IRouter = Router();
 
@@ -34,5 +35,6 @@ router.use(customersRouter);
 router.use(vehiclesRouter);
 router.use(operationsRouter);
 router.use(serviceCatalogRouter);
+router.use(staffRouter);
 
 export default router;

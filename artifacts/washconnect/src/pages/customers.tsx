@@ -1,178 +1,240 @@
-import { useState, useMemo } from "react";
-import { mockCustomers } from "@/lib/mockData";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { useState } from "react";
+import {
+  getGetCustomerQueryKey,
+  getListCustomersQueryKey,
+  useGetCustomer,
+  useListCustomers,
+  type CustomerListItem,
+} from "@workspace/api-client-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search, Eye, Filter, Download } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { format } from "date-fns";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { Download, Eye, Search } from "lucide-react";
+import { ModuleHeader, MetricCard } from "./modules/shared";
+import { csvDownload, formatDateTime, formatMoney, getApiError } from "./modules/shared-utils";
+
+const tiers = ["bronze", "silver", "gold", "platinum"] as const;
+
+function tierClass(tier: string) {
+  return {
+    bronze: "bg-orange-50 text-orange-800 border-orange-200",
+    silver: "bg-slate-100 text-slate-600 border-slate-300",
+    gold: "bg-amber-100 text-amber-800 border-amber-300",
+    platinum: "bg-slate-800 text-white border-slate-700",
+  }[tier] ?? "bg-slate-100 text-slate-700";
+}
 
 export default function Customers() {
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCustomer, setSelectedCustomer] = useState<typeof mockCustomers[0] | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [tierFilter, setTierFilter] = useState("all");
+  const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
 
-  const filteredCustomers = useMemo(() => {
-    return mockCustomers.filter(c => 
-      c.name.toLowerCase().includes(searchQuery.toLowerCase()) || 
-      c.phone.includes(searchQuery)
-    );
-  }, [searchQuery]);
-
-  const handleRowClick = (customer: typeof mockCustomers[0]) => {
-    setSelectedCustomer(customer);
-    setIsModalOpen(true);
+  const params = {
+    q: searchQuery.trim() || undefined,
+    tier: tierFilter === "all" ? undefined : tierFilter,
   };
+  const customersQuery = useListCustomers(params, {
+    query: { queryKey: getListCustomersQueryKey(params), refetchInterval: 30000 },
+  });
+  const detailQuery = useGetCustomer(selectedCustomerId ?? 0, {
+    query: {
+      queryKey: getGetCustomerQueryKey(selectedCustomerId ?? 0),
+      enabled: selectedCustomerId !== null,
+    },
+  });
+  const customers = customersQuery.data ?? [];
 
-  const getTierColor = (tier: string) => {
-    switch (tier) {
-      case 'platinum': return 'bg-slate-800 text-slate-100 border-slate-700';
-      case 'gold': return 'bg-amber-100 text-amber-800 border-amber-300';
-      case 'silver': return 'bg-slate-100 text-slate-600 border-slate-300';
-      default: return 'bg-orange-50 text-orange-800 border-orange-200';
-    }
+  function exportCustomers() {
+    const rows: (string | number)[][] = [
+      ["Khách hàng", "Điện thoại", "Email", "Hạng", "Điểm", "Số xe", "Số phiên", "Ví (VND)", "Ngày đăng ký"],
+      ...customers.map((customer: CustomerListItem) => [
+        customer.name,
+        customer.phone,
+        customer.email ?? "",
+        customer.membershipTier,
+        customer.points,
+        customer.vehicleCount,
+        customer.totalVisits,
+        customer.walletBalance,
+        new Date(customer.createdAt).toLocaleDateString("vi-VN"),
+      ]),
+    ];
+    csvDownload("washconnect-khach-hang.csv", rows);
+  }
+
+  const detail = detailQuery.data;
+  const sessionStatusLabel: Record<string, string> = {
+    active: "Đang rửa",
+    completed: "Hoàn tất",
+    cancelled: "Đã hủy",
   };
 
   return (
-    <div className="flex flex-col h-full gap-6 animate-in fade-in duration-300">
-      <div className="flex justify-between items-end">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Quản lý khách hàng</h1>
-          <p className="text-muted-foreground mt-1">Danh sách thông tin và lịch sử sử dụng của khách hàng.</p>
-        </div>
-        <Button variant="outline">
-          <Download className="h-4 w-4 mr-2" /> Xuất Excel
-        </Button>
+    <div className="space-y-6 animate-in fade-in duration-300">
+      <ModuleHeader
+        eyebrow="Khách hàng · Danh bạ"
+        title="Quản lý khách hàng"
+        description="Hồ sơ, hạng thành viên, số dư ví và lịch sử phiên được tải từ máy chủ."
+        actions={
+          <Button variant="outline" onClick={exportCustomers} disabled={!customers.length}>
+            <Download className="mr-2 h-4 w-4" />Xuất CSV
+          </Button>
+        }
+      />
+
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <MetricCard label="Khách hàng" value={customers.length} note="Theo bộ lọc hiện tại" />
+        <MetricCard
+          label="Tổng lượt ghé"
+          value={customers.reduce((sum, customer) => sum + customer.totalVisits, 0)}
+          note="Các phiên hoàn tất"
+          color="green"
+        />
+        <MetricCard
+          label="Tổng điểm hiện có"
+          value={customers.reduce((sum, customer) => sum + customer.points, 0).toLocaleString("vi-VN")}
+          note="Trong danh sách đang xem"
+          color="amber"
+        />
       </div>
 
-      <Card className="flex-1 flex flex-col overflow-hidden">
-        <div className="p-4 border-b flex flex-col md:flex-row gap-4 justify-between items-center bg-muted/20">
-          <div className="relative w-full md:w-96">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input 
-              placeholder="Tìm kiếm theo tên, số điện thoại..." 
-              className="pl-9 bg-background"
+      <Card className="overflow-hidden rounded-xl border-slate-200">
+        <div className="flex flex-col gap-3 border-b bg-white p-4 sm:flex-row sm:items-center">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <Input
+              placeholder="Tìm theo tên hoặc số điện thoại..."
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(event) => setSearchQuery(event.target.value)}
+              className="pl-9"
+              aria-label="Tìm khách hàng"
             />
           </div>
-          <Button variant="secondary">
-            <Filter className="h-4 w-4 mr-2" /> Bộ lọc
-          </Button>
+          <select
+            value={tierFilter}
+            onChange={(event) => setTierFilter(event.target.value)}
+            className="h-10 rounded-md border border-input bg-background px-3 text-sm"
+            aria-label="Lọc theo hạng thành viên"
+          >
+            <option value="all">Tất cả hạng thành viên</option>
+            {tiers.map((tier) => <option key={tier} value={tier}>{tier}</option>)}
+          </select>
         </div>
-        
-        <div className="flex-1 overflow-auto">
-          <Table>
-            <TableHeader className="sticky top-0 bg-card z-10 shadow-sm">
-              <TableRow>
-                <TableHead>Khách hàng</TableHead>
-                <TableHead>Số điện thoại</TableHead>
-                <TableHead>Hạng thành viên</TableHead>
-                <TableHead className="text-right">Số phiên rửa</TableHead>
-                <TableHead className="text-right">Tổng chi tiêu</TableHead>
-                <TableHead>Ngày đăng ký</TableHead>
-                <TableHead className="w-[50px]"></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {filteredCustomers.map((customer) => (
-                <TableRow 
-                  key={customer.id} 
-                  className="cursor-pointer hover:bg-muted/50 transition-colors"
-                  onClick={() => handleRowClick(customer)}
-                >
-                  <TableCell className="font-medium">{customer.name}</TableCell>
-                  <TableCell>{customer.phone}</TableCell>
-                  <TableCell>
-                    <Badge variant="outline" className={`capitalize ${getTierColor(customer.tier)}`}>
-                      {customer.tier}
-                    </Badge>
-                  </TableCell>
-                  <TableCell className="text-right">{customer.totalSessions}</TableCell>
-                  <TableCell className="text-right font-medium">
-                    {new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(customer.totalSpend)}
-                  </TableCell>
-                  <TableCell className="text-muted-foreground">
-                    {format(new Date(customer.registeredAt), 'dd/MM/yyyy')}
-                  </TableCell>
-                  <TableCell>
-                    <Button variant="ghost" size="icon" className="h-8 w-8">
-                      <Eye className="h-4 w-4 text-muted-foreground" />
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-              {filteredCustomers.length === 0 && (
+        {customersQuery.isError ? (
+          <div role="alert" className="p-6 text-sm text-rose-700">{getApiError(customersQuery.error)}</div>
+        ) : customersQuery.isLoading ? (
+          <div className="p-8 text-center text-sm text-slate-500">Đang tải danh sách khách hàng…</div>
+        ) : (
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader>
                 <TableRow>
-                  <TableCell colSpan={7} className="h-32 text-center text-muted-foreground">
-                    Không tìm thấy khách hàng nào.
-                  </TableCell>
+                  <TableHead>Khách hàng</TableHead>
+                  <TableHead>Điện thoại</TableHead>
+                  <TableHead>Hạng</TableHead>
+                  <TableHead className="text-right">Phiên</TableHead>
+                  <TableHead className="text-right">Điểm</TableHead>
+                  <TableHead className="text-right">Số dư ví</TableHead>
+                  <TableHead>Ngày đăng ký</TableHead>
+                  <TableHead className="w-12" />
                 </TableRow>
-              )}
-            </TableBody>
-          </Table>
-        </div>
+              </TableHeader>
+              <TableBody>
+                {customers.map((customer) => (
+                  <TableRow
+                    key={customer.id}
+                    className="cursor-pointer hover:bg-slate-50"
+                    onClick={() => setSelectedCustomerId(customer.id)}
+                  >
+                    <TableCell className="font-semibold">{customer.name}</TableCell>
+                    <TableCell>{customer.phone}</TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className={`capitalize ${tierClass(customer.membershipTier)}`}>
+                        {customer.membershipTier}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-right">{customer.totalVisits}</TableCell>
+                    <TableCell className="text-right">{customer.points.toLocaleString("vi-VN")}</TableCell>
+                    <TableCell className="text-right font-medium">{formatMoney(customer.walletBalance)}</TableCell>
+                    <TableCell className="text-slate-500">{new Date(customer.createdAt).toLocaleDateString("vi-VN")}</TableCell>
+                    <TableCell>
+                      <Button variant="ghost" size="icon" aria-label={`Xem ${customer.name}`}>
+                        <Eye className="h-4 w-4 text-slate-500" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+                {!customers.length && (
+                  <TableRow>
+                    <TableCell colSpan={8} className="h-28 text-center text-slate-500">
+                      Không có khách hàng phù hợp với bộ lọc.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        )}
       </Card>
 
-      <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-        <DialogContent className="sm:max-w-[600px]">
+      <Dialog open={selectedCustomerId !== null} onOpenChange={(open) => { if (!open) setSelectedCustomerId(null); }}>
+        <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Chi tiết khách hàng</DialogTitle>
-            <DialogDescription>Thông tin và lịch sử hoạt động</DialogDescription>
+            <DialogTitle>Hồ sơ khách hàng</DialogTitle>
+            <DialogDescription>Chi tiết và hoạt động gần đây từ dữ liệu máy chủ.</DialogDescription>
           </DialogHeader>
-          
-          {selectedCustomer && (
-            <div className="space-y-6">
-              <div className="flex justify-between items-start">
+          {detailQuery.isLoading ? (
+            <p className="py-8 text-center text-sm text-slate-500">Đang tải hồ sơ…</p>
+          ) : detailQuery.isError ? (
+            <p role="alert" className="py-4 text-sm text-rose-700">{getApiError(detailQuery.error)}</p>
+          ) : detail ? (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-xl font-bold">{selectedCustomer.name}</h3>
-                  <p className="text-muted-foreground">{selectedCustomer.phone}</p>
+                  <h3 className="text-xl font-bold text-slate-900">{detail.name}</h3>
+                  <p className="text-sm text-slate-500">{detail.phone}{detail.email ? ` · ${detail.email}` : ""}</p>
                 </div>
-                <Badge variant="outline" className={`px-3 py-1 text-sm capitalize ${getTierColor(selectedCustomer.tier)}`}>
-                  Thành viên {selectedCustomer.tier}
+                <Badge variant="outline" className={`capitalize ${tierClass(detail.membershipTier)}`}>
+                  {detail.membershipTier}
                 </Badge>
               </div>
-
-              <div className="grid grid-cols-2 gap-4">
-                <Card className="bg-muted/30">
-                  <CardContent className="p-4 space-y-1">
-                    <p className="text-sm text-muted-foreground">Số dư ví (VNĐ)</p>
-                    <p className="text-2xl font-bold text-primary">
-                      {new Intl.NumberFormat('vi-VN').format(selectedCustomer.walletBalance)}
-                    </p>
-                  </CardContent>
-                </Card>
-                <Card className="bg-muted/30">
-                  <CardContent className="p-4 space-y-1">
-                    <p className="text-sm text-muted-foreground">Điểm tích lũy</p>
-                    <p className="text-2xl font-bold text-amber-600">{selectedCustomer.points}</p>
-                  </CardContent>
-                </Card>
+              <div className="grid gap-3 sm:grid-cols-3">
+                <MetricCard label="Số dư ví" value={formatMoney(detail.walletBalance)} note="VND" />
+                <MetricCard label="Điểm tích lũy" value={detail.points.toLocaleString("vi-VN")} note="Điểm" color="amber" />
+                <MetricCard label="Tổng chi tiêu" value={formatMoney(detail.totalSpend)} note="Phiên hoàn tất" color="green" />
               </div>
-
-              <div className="space-y-2">
-                <h4 className="font-semibold text-sm uppercase tracking-wider text-muted-foreground">Lịch sử gần đây</h4>
-                <div className="border rounded-md divide-y">
-                  {[1, 2, 3].map(i => (
-                    <div key={i} className="p-3 flex justify-between items-center text-sm hover:bg-muted/20">
-                      <div>
-                        <p className="font-medium">Rửa xe tự phục vụ - Trạm {i}</p>
-                        <p className="text-muted-foreground text-xs">{format(new Date(), 'dd/MM/yyyy HH:mm')}</p>
-                      </div>
-                      <span className="font-medium text-destructive">-50,000đ</span>
+              <section>
+                <h4 className="mb-2 text-sm font-semibold text-slate-800">Xe đã đăng ký ({detail.vehicles.length})</h4>
+                <div className="divide-y rounded-lg border">
+                  {detail.vehicles.map((vehicle) => (
+                    <div key={vehicle.id} className="flex flex-wrap justify-between gap-2 p-3 text-sm">
+                      <span className="font-mono font-semibold">{vehicle.plateNumber}</span>
+                      <span className="text-slate-500">{[vehicle.brand, vehicle.vehicleType].filter(Boolean).join(" · ") || "Chưa có thông tin"}</span>
                     </div>
                   ))}
+                  {!detail.vehicles.length && <p className="p-3 text-sm text-slate-500">Chưa có xe đăng ký.</p>}
                 </div>
-              </div>
-              
-              <div className="flex justify-end gap-2">
-                <Button variant="outline" onClick={() => setIsModalOpen(false)}>Đóng</Button>
-                <Button>Nạp tiền ví</Button>
-              </div>
+              </section>
+              <section>
+                <h4 className="mb-2 text-sm font-semibold text-slate-800">Phiên gần đây</h4>
+                <div className="divide-y rounded-lg border">
+                  {detail.recentSessions.map((session) => (
+                    <div key={session.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
+                      <div>
+                        <p className="font-medium">{session.plateNumber || "Không có biển số"} · {session.boxCode}</p>
+                        <p className="text-xs text-slate-500">{formatDateTime(session.startTime)} · {sessionStatusLabel[session.status] ?? session.status}</p>
+                      </div>
+                      <span className="font-mono font-semibold">{formatMoney(session.totalAmount)}</span>
+                    </div>
+                  ))}
+                  {!detail.recentSessions.length && <p className="p-3 text-sm text-slate-500">Chưa có phiên rửa.</p>}
+                </div>
+              </section>
             </div>
-          )}
+          ) : null}
         </DialogContent>
       </Dialog>
     </div>

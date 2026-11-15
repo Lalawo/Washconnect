@@ -528,6 +528,38 @@ export const GetMembershipResponse = zod.object({
 
 
 /**
+ * @summary List customer memberships for administration
+ */
+export const ListMembershipsResponseItem = zod.object({
+  "id": zod.number(),
+  "userId": zod.number(),
+  "customerName": zod.string(),
+  "phone": zod.string(),
+  "tier": zod.enum(['bronze', 'silver', 'gold', 'platinum']),
+  "points": zod.number(),
+  "totalWashes": zod.number(),
+  "expiryDate": zod.coerce.date().nullish(),
+  "status": zod.enum(['active', 'expired']),
+  "createdAt": zod.coerce.date()
+})
+export const ListMembershipsResponse = zod.array(ListMembershipsResponseItem)
+
+
+/**
+ * @summary List staff accounts
+ */
+export const ListStaffResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string().nullish(),
+  "role": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+export const ListStaffResponse = zod.array(ListStaffResponseItem)
+
+
+/**
  * @summary Get admin dashboard stats
  */
 export const GetDashboardStatsResponse = zod.object({
@@ -576,7 +608,7 @@ export const GetBranchPerformanceResponseItem = zod.object({
   "branchName": zod.string(),
   "revenue": zod.number(),
   "sessions": zod.number(),
-  "avgRating": zod.number(),
+  "avgRating": zod.number().nullish(),
   "deviceUptime": zod.number().optional()
 })
 export const GetBranchPerformanceResponse = zod.array(GetBranchPerformanceResponseItem)

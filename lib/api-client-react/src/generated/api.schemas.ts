@@ -704,8 +704,51 @@ export interface BranchPerformance {
   branchName: string;
   revenue: number;
   sessions: number;
-  avgRating: number;
+  /** @nullable */
+  avgRating?: number | null;
   deviceUptime?: number;
+}
+
+export type MembershipListItemTier = typeof MembershipListItemTier[keyof typeof MembershipListItemTier];
+
+
+export const MembershipListItemTier = {
+  bronze: 'bronze',
+  silver: 'silver',
+  gold: 'gold',
+  platinum: 'platinum',
+} as const;
+
+export type MembershipListItemStatus = typeof MembershipListItemStatus[keyof typeof MembershipListItemStatus];
+
+
+export const MembershipListItemStatus = {
+  active: 'active',
+  expired: 'expired',
+} as const;
+
+export interface MembershipListItem {
+  id: number;
+  userId: number;
+  customerName: string;
+  phone: string;
+  tier: MembershipListItemTier;
+  points: number;
+  totalWashes: number;
+  /** @nullable */
+  expiryDate?: string | null;
+  status: MembershipListItemStatus;
+  createdAt: string;
+}
+
+export interface StaffListItem {
+  id: number;
+  name: string;
+  phone: string;
+  /** @nullable */
+  email?: string | null;
+  role: string;
+  createdAt: string;
 }
 
 export interface DeviceHealthSummary {

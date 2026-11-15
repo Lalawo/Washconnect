@@ -525,6 +525,36 @@ paths:
               schema:
                 $ref: "#/components/schemas/Membership"
 
+  /memberships:
+    get:
+      operationId: listMemberships
+      tags: [membership]
+      summary: List customer memberships for administration
+      responses:
+        "200":
+          description: Customer memberships
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MembershipListItem"
+
+  /staff:
+    get:
+      operationId: listStaff
+      tags: [staff]
+      summary: List staff accounts
+      responses:
+        "200":
+          description: Staff accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StaffListItem"
+
   # DASHBOARD
   /dashboard/stats:
     get:
@@ -1546,7 +1576,7 @@ components:
 
     BranchPerformance:
       type: object
-      required: [branchId, branchName, revenue, sessions, avgRating]
+      required: [branchId, branchName, revenue, sessions]
       properties:
         branchId:
           type: integer
@@ -1557,9 +1587,56 @@ components:
         sessions:
           type: integer
         avgRating:
-          type: number
+          type: ["number", "null"]
         deviceUptime:
           type: number
+
+    MembershipListItem:
+      type: object
+      required: [id, userId, customerName, phone, tier, points, totalWashes, status, createdAt]
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        customerName:
+          type: string
+        phone:
+          type: string
+        tier:
+          type: string
+          enum: [bronze, silver, gold, platinum]
+        points:
+          type: integer
+        totalWashes:
+          type: integer
+        expiryDate:
+          type: ["string", "null"]
+          format: date-time
+        status:
+          type: string
+          enum: [active, expired]
+        createdAt:
+          type: string
+          format: date-time
+
+    StaffListItem:
+      type: object
+      required: [id, name, phone, role, createdAt]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: ["string", "null"]
+        role:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
 
     DeviceHealthSummary:
       type: object

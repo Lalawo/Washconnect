@@ -11,6 +11,7 @@ export interface BranchPerformance {
   branchName: string;
   revenue: number;
   sessions: number;
-  avgRating: number;
+  /** @nullable */
+  avgRating?: number | null;
   deviceUptime?: number;
 }
