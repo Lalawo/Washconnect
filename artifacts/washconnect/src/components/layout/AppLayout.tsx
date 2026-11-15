@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
 import { 
   LayoutDashboard, 
   MapPin, 
@@ -19,11 +20,14 @@ import {
   Bell,
   Truck,
   ClipboardList,
+  ScanLine,
+  LogOut,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useHeader } from "@/contexts/HeaderContext";
+import { useGetMe, useLogout } from "@workspace/api-client-react";
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -32,6 +36,7 @@ interface AppLayoutProps {
 const navItems = [
   { name: "Tổng quan", path: "/dashboard", icon: LayoutDashboard },
   { name: "Trung tâm vận hành", path: "/operations", icon: ClipboardList },
+  { name: "Nhận diện phương tiện", path: "/recognition", icon: ScanLine },
   {
     name: "Trạm & Thiết bị",
     icon: MapPin,
@@ -86,10 +91,17 @@ const navItems = [
 ];
 
 export function AppLayout({ children }: AppLayoutProps) {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
+  const currentUser = useGetMe();
+  const logout = useLogout();
+  const queryClient = useQueryClient();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const { title, breadcrumb } = useHeader();
+  const userName = currentUser.data?.name ?? "Tài khoản";
+  const userRole = currentUser.data?.role;
+  const roleLabel = userRole === "admin" ? "Quản trị viên" : userRole === "supervisor" ? "Quản lý" : "Nhân viên";
+  const initials = userName.trim().split(/\s+/).slice(-2).map((part) => part[0]).join("").toUpperCase();
 
   const [expandedMenus, setExpandedMenus] = useState<Record<string, boolean>>({
     "Trạm & Thiết bị": true,
@@ -328,19 +340,36 @@ export function AppLayout({ children }: AppLayoutProps) {
                   className="text-xs font-bold text-white"
                   style={{ backgroundColor: "hsl(221,83%,53%)" }}
                 >
-                  SA
+                  {initials}
                 </AvatarFallback>
               </Avatar>
               <div className="hidden md:flex flex-col">
                 <span className="text-[13px] font-semibold leading-tight" style={{ color: "hsl(15,23%,12%)" }}>
-                  Super Admin
+                  {userName}
                 </span>
                 <span className="text-[11px] leading-tight" style={{ color: "hsl(215,16%,47%)" }}>
-                  Quản trị viên
+                  {roleLabel}
                 </span>
               </div>
               <ChevronDown className="h-4 w-4 hidden sm:block" style={{ color: "hsl(215,16%,47%)" }} />
             </div>
+            <button
+              type="button"
+              className="flex h-9 items-center gap-2 rounded-md border px-3 text-xs font-medium transition hover:bg-slate-50 disabled:opacity-50"
+              style={{ borderColor: "hsl(214,32%,88%)", color: "hsl(215,16%,35%)" }}
+              aria-label="Đăng xuất"
+              title="Đăng xuất"
+              disabled={logout.isPending}
+              onClick={() => logout.mutate(undefined, {
+                onSettled: () => {
+                  queryClient.clear();
+                  setLocation("/login");
+                },
+              })}
+            >
+              <LogOut className="h-4 w-4" />
+              <span className="hidden lg:inline">Đăng xuất</span>
+            </button>
           </div>
         </header>
 

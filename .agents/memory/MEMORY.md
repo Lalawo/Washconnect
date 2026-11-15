@@ -1,0 +1,1 @@
+- [Safe schema changes](safe-schema-changes.md) — Drizzle may ask to truncate populated tables when adding uniqueness; do not accept data loss to force a schema push.

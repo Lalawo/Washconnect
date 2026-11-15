@@ -3,6 +3,7 @@ import cors from "cors";
 import pinoHttp from "pino-http";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { authenticateRequest } from "./lib/auth-session";
 
 const app: Express = express();
 
@@ -28,6 +29,22 @@ app.use(
 app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+const publicApiPaths = new Set(["/healthz", "/auth/login", "/auth/register", "/auth/logout"]);
+app.use("/api", (req, res, next): void => {
+  if (publicApiPaths.has(req.path)) {
+    next();
+    return;
+  }
+  void authenticateRequest(req).then((user) => {
+    if (!user) {
+      res.status(401).json({ error: "Authentication required" });
+      return;
+    }
+    res.locals.authUser = user;
+    next();
+  }).catch(next);
+});
 
 app.use("/api", router);
 

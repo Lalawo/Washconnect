@@ -1,4 +1,4 @@
-import { pgTable, text, serial, timestamp, numeric, integer } from "drizzle-orm/pg-core";
+import { pgTable, text, serial, timestamp, numeric, integer, boolean } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 
@@ -9,6 +9,8 @@ export const usersTable = pgTable("users", {
   email: text("email"),
   passwordHash: text("password_hash").notNull(),
   role: text("role").notNull().default("customer"),
+  branchId: integer("branch_id"),
+  isActive: boolean("is_active").notNull().default(true),
   membershipTier: text("membership_tier").notNull().default("bronze"),
   walletBalance: numeric("wallet_balance", { precision: 15, scale: 2 }).notNull().default("0"),
   points: integer("points").notNull().default(0),

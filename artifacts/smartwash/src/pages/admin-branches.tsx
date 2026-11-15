@@ -19,8 +19,8 @@ export default function AdminBranchesPage() {
   const total     = branches.length;
   const open      = branches.filter(b => b.status === "open").length;
   const busy      = branches.filter(b => b.status === "busy").length;
-  const totalBoxes = branches.reduce((a, b) => a + b.totalBoxes, 0);
-  const availableBoxes = branches.reduce((a, b) => a + b.availableBoxes, 0);
+  const totalBoxes = branches.reduce((a, b) => a + (b.totalBoxes ?? 0), 0);
+  const availableBoxes = branches.reduce((a, b) => a + (b.availableBoxes ?? 0), 0);
 
   return (
     <div className="space-y-6">
@@ -66,8 +66,10 @@ export default function AdminBranchesPage() {
         <div className="grid grid-cols-3 gap-5">
           {branches.map(branch => {
             const sc = STATUS_CFG[branch.status] ?? STATUS_CFG.closed;
-            const utilPct = branch.totalBoxes > 0
-              ? Math.round(((branch.totalBoxes - branch.availableBoxes) / branch.totalBoxes) * 100)
+            const branchTotalBoxes = branch.totalBoxes ?? 0;
+            const branchAvailableBoxes = branch.availableBoxes ?? 0;
+            const utilPct = branchTotalBoxes > 0
+              ? Math.round(((branchTotalBoxes - branchAvailableBoxes) / branchTotalBoxes) * 100)
               : 0;
             return (
               <div key={branch.id} className="rounded-2xl border border-slate-700/60 bg-slate-900/40 overflow-hidden hover:border-cyan-500/40 transition-all group cursor-pointer"
@@ -101,7 +103,7 @@ export default function AdminBranchesPage() {
                     <div className="flex items-center justify-between text-xs mb-1.5">
                       <span className="text-slate-500">Sử dụng box</span>
                       <span className="font-mono font-bold text-white">
-                        {branch.totalBoxes - branch.availableBoxes}/{branch.totalBoxes}
+                        {branchTotalBoxes - branchAvailableBoxes}/{branchTotalBoxes}
                         <span className="text-slate-600 ml-1">({utilPct}%)</span>
                       </span>
                     </div>
@@ -117,12 +119,12 @@ export default function AdminBranchesPage() {
                   <div className="flex items-center justify-between">
                     <div className="flex gap-3">
                       <div className="text-center">
-                        <div className="text-lg font-black font-mono text-green-400">{branch.availableBoxes}</div>
+                        <div className="text-lg font-black font-mono text-green-400">{branchAvailableBoxes}</div>
                         <div className="text-[9px] text-slate-600 uppercase tracking-wider">Sẵn sàng</div>
                       </div>
                       <div className="w-px bg-slate-800" />
                       <div className="text-center">
-                        <div className="text-lg font-black font-mono text-yellow-400">{branch.totalBoxes - branch.availableBoxes}</div>
+                        <div className="text-lg font-black font-mono text-yellow-400">{branchTotalBoxes - branchAvailableBoxes}</div>
                         <div className="text-[9px] text-slate-600 uppercase tracking-wider">Đang dùng</div>
                       </div>
                     </div>

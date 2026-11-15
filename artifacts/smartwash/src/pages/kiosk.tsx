@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useLocation } from "wouter";
-import { useGetMe, useGetWallet } from "@workspace/api-client-react";
+import { getGetMeQueryKey, getGetWalletQueryKey, useGetMe, useGetWallet } from "@workspace/api-client-react";
 import {
   Droplets, CloudSun, CheckCircle2, ScanLine,
   Wifi, ShieldCheck, Leaf, Zap, Phone, ChevronRight,
@@ -1070,8 +1070,8 @@ export default function KioskPage() {
   const [autoPkg, setAutoPkg] = useState<AutoPackage>("standard");
   const [, setLocation] = useLocation();
 
-  const { data: user } = useGetMe({ query: { retry: false } });
-  const { data: wallet } = useGetWallet({ query: { retry: false, enabled: !!user } });
+  const { data: user } = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
+  const { data: wallet } = useGetWallet({ query: { queryKey: getGetWalletQueryKey(), retry: false, enabled: !!user } });
 
   const walletBalance = wallet?.balance ?? undefined;
   const userName = user?.name ?? undefined;

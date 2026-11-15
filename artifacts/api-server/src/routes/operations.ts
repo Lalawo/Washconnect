@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { requireStaff } from "../lib/auth-session";
 import {
   ApplyOperationVisitActionBody,
   ApplyOperationVisitActionParams,
@@ -116,6 +117,7 @@ async function getVisitView(id: number) {
 }
 
 router.get("/operations/visits", async (req, res): Promise<void> => {
+  if (!requireStaff(res)) return;
   const parsed = ListOperationVisitsQueryParams.safeParse(req.query);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -179,6 +181,7 @@ router.get("/operations/visits", async (req, res): Promise<void> => {
 });
 
 router.post("/operations/visits", async (req, res): Promise<void> => {
+  if (!requireStaff(res)) return;
   const parsed = CreateOperationVisitBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -237,6 +240,7 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
 });
 
 router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
+  if (!requireStaff(res)) return;
   const params = UpdateOperationVisitParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -307,6 +311,7 @@ router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
 });
 
 router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<void> => {
+  if (!requireStaff(res)) return;
   const params = ConfirmOperationOrderParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -430,6 +435,7 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
 });
 
 router.post("/operations/visits/:id/actions", async (req, res): Promise<void> => {
+  if (!requireStaff(res)) return;
   const params = ApplyOperationVisitActionParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

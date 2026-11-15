@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { requireAdmin } from "../lib/auth-session";
 import { UpdateBoxBody, UpdateBoxParams } from "@workspace/api-zod";
 import { db, washBoxesTable, branchesTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
@@ -37,6 +38,7 @@ router.get("/boxes/:id", async (req, res): Promise<void> => {
 });
 
 router.patch("/boxes/:id", async (req, res): Promise<void> => {
+  if (!requireAdmin(res)) return;
   const params = UpdateBoxParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

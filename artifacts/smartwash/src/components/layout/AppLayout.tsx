@@ -7,7 +7,7 @@ import {
   Building2, BarChart2, ShieldCheck, Boxes,
   Package, DollarSign, Tag, ClipboardList
 } from "lucide-react";
-import { useGetMe } from "@workspace/api-client-react";
+import { getGetMeQueryKey, useGetMe } from "@workspace/api-client-react";
 import { Button } from "@/components/ui/button";
 
 interface AppLayoutProps {
@@ -51,7 +51,7 @@ const ADMIN_SECTIONS = [
 
 export default function AppLayout({ children }: AppLayoutProps) {
   const [location, setLocation] = useLocation();
-  const { data: user, isLoading } = useGetMe({ query: { retry: false } });
+  const { data: user, isLoading } = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
 
   const [openSections, setOpenSections] = useState<Record<string, boolean>>({
     "Customer Management": true,

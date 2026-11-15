@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { requireManager, requireStaff } from "../lib/auth-session";
 import {
   CreateOperationServiceBody,
   ListOperationServicesQueryParams,
@@ -66,6 +67,7 @@ async function branchExists(branchId: number | null): Promise<boolean> {
 }
 
 router.get("/operations/services", async (req, res): Promise<void> => {
+  if (!requireStaff(res)) return;
   const parsed = ListOperationServicesQueryParams.safeParse(req.query);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -82,6 +84,7 @@ router.get("/operations/services", async (req, res): Promise<void> => {
 });
 
 router.post("/operations/services", async (req, res): Promise<void> => {
+  if (!requireManager(res)) return;
   const parsed = CreateOperationServiceBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -121,6 +124,7 @@ router.post("/operations/services", async (req, res): Promise<void> => {
 });
 
 router.patch("/operations/services/:id", async (req, res): Promise<void> => {
+  if (!requireManager(res)) return;
   const params = UpdateOperationServiceParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });

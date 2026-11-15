@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { requireAdmin, requireStaff } from "../lib/auth-session";
 import { db, devicesTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 import { z } from "zod/v4";
@@ -16,6 +17,7 @@ function parseDevice(d: typeof devicesTable.$inferSelect) {
 }
 
 router.get("/devices", async (req, res): Promise<void> => {
+  if (!requireStaff(res)) return;
   const branchIdRaw = req.query["branchId"];
   if (branchIdRaw) {
     const branchId = parseInt(branchIdRaw as string, 10);
@@ -28,6 +30,7 @@ router.get("/devices", async (req, res): Promise<void> => {
 });
 
 router.get("/devices/:id", async (req, res): Promise<void> => {
+  if (!requireStaff(res)) return;
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(raw, 10);
   const [device] = await db.select().from(devicesTable).where(eq(devicesTable.id, id));
@@ -39,6 +42,7 @@ router.get("/devices/:id", async (req, res): Promise<void> => {
 });
 
 router.post("/devices/:id/restart", async (req, res): Promise<void> => {
+  if (!requireAdmin(res)) return;
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(raw, 10);
   const [device] = await db.update(devicesTable)
@@ -53,6 +57,7 @@ router.post("/devices/:id/restart", async (req, res): Promise<void> => {
 });
 
 router.get("/devices/:id/telemetry", async (req, res): Promise<void> => {
+  if (!requireStaff(res)) return;
   const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = parseInt(raw, 10);
   const [device] = await db.select().from(devicesTable).where(eq(devicesTable.id, id));

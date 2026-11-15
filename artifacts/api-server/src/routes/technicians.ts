@@ -1,10 +1,12 @@
 import { Router, type IRouter } from "express";
+import { requireManager } from "../lib/auth-session";
 import { db, usersTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
 
 const router: IRouter = Router();
 
 router.get("/technicians", async (_req, res): Promise<void> => {
+  if (!requireManager(res)) return;
   const techs = await db
     .select({
       id: usersTable.id,

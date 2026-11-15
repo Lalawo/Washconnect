@@ -1,4 +1,5 @@
 import { Router, type IRouter } from "express";
+import { requireStaff } from "../lib/auth-session";
 import { db, washSessionsTable, devicesTable } from "@workspace/db";
 import type { QueueEntry } from "@workspace/api-zod";
 import { eq, desc } from "drizzle-orm";
@@ -6,6 +7,7 @@ import { eq, desc } from "drizzle-orm";
 const router: IRouter = Router();
 
 router.get("/technician/queue", async (_req, res): Promise<void> => {
+  if (!requireStaff(res)) return;
   const sessions = await db.select().from(washSessionsTable)
     .where(eq(washSessionsTable.status, "active"))
     .orderBy(desc(washSessionsTable.startTime))
@@ -38,6 +40,7 @@ router.get("/technician/queue", async (_req, res): Promise<void> => {
 });
 
 router.get("/technician/chemical-levels", async (_req, res): Promise<void> => {
+  if (!requireStaff(res)) return;
   res.json([
     { id: 1, name: "Foam Soap", levelPercent: 68, status: "ok", lastRefilled: new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(), branchName: "Chi nhánh Thủ Đức" },
     { id: 2, name: "Wax Coating", levelPercent: 22, status: "low", lastRefilled: new Date(Date.now() - 5 * 24 * 60 * 60 * 1000).toISOString(), branchName: "Chi nhánh Thủ Đức" },

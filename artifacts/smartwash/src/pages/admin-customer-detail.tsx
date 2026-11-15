@@ -198,7 +198,7 @@ export default function AdminCustomerDetailPage() {
                 </div>
                 <div className="divide-y divide-slate-800/40">
                   {customer.recentSessions.map(s => {
-                    const mins = Math.floor(s.durationSeconds / 60);
+                    const mins = Math.floor((s.durationSeconds ?? 0) / 60);
                     const statusCfg = {
                       completed: { label: "Hoàn tất", color: "text-green-400" },
                       active:    { label: "Đang rửa", color: "text-cyan-400"  },

@@ -11,6 +11,8 @@ import type { MembershipListItemTier } from './membershipListItemTier';
 export interface MembershipListItem {
   id: number;
   userId: number;
+  /** @nullable */
+  cardNumber?: string | null;
   customerName: string;
   phone: string;
   tier: MembershipListItemTier;

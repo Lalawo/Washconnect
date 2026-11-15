@@ -425,8 +425,11 @@ export interface LoginInput {
 }
 
 export interface RegisterInput {
+  /** @minLength 2 */
   name: string;
+  /** @minLength 7 */
   phone: string;
+  /** @minLength 8 */
   password: string;
 }
 
@@ -436,6 +439,7 @@ export type UserRole = typeof UserRole[keyof typeof UserRole];
 export const UserRole = {
   customer: 'customer',
   technician: 'technician',
+  supervisor: 'supervisor',
   admin: 'admin',
 } as const;
 
@@ -777,12 +781,15 @@ export type MembershipListItemStatus = typeof MembershipListItemStatus[keyof typ
 
 export const MembershipListItemStatus = {
   active: 'active',
+  suspended: 'suspended',
   expired: 'expired',
 } as const;
 
 export interface MembershipListItem {
   id: number;
   userId: number;
+  /** @nullable */
+  cardNumber?: string | null;
   customerName: string;
   phone: string;
   tier: MembershipListItemTier;
@@ -794,14 +801,117 @@ export interface MembershipListItem {
   createdAt: string;
 }
 
+export type MembershipInputTier = typeof MembershipInputTier[keyof typeof MembershipInputTier];
+
+
+export const MembershipInputTier = {
+  bronze: 'bronze',
+  silver: 'silver',
+  gold: 'gold',
+  platinum: 'platinum',
+} as const;
+
+export interface MembershipInput {
+  userId: number;
+  tier: MembershipInputTier;
+  /** @nullable */
+  expiryDate?: string | null;
+}
+
+export type MembershipUpdateTier = typeof MembershipUpdateTier[keyof typeof MembershipUpdateTier];
+
+
+export const MembershipUpdateTier = {
+  bronze: 'bronze',
+  silver: 'silver',
+  gold: 'gold',
+  platinum: 'platinum',
+} as const;
+
+export type MembershipUpdateStatus = typeof MembershipUpdateStatus[keyof typeof MembershipUpdateStatus];
+
+
+export const MembershipUpdateStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface MembershipUpdate {
+  tier?: MembershipUpdateTier;
+  /** @nullable */
+  expiryDate?: string | null;
+  status?: MembershipUpdateStatus;
+}
+
+export type StaffListItemRole = typeof StaffListItemRole[keyof typeof StaffListItemRole];
+
+
+export const StaffListItemRole = {
+  admin: 'admin',
+  supervisor: 'supervisor',
+  technician: 'technician',
+} as const;
+
 export interface StaffListItem {
   id: number;
   name: string;
   phone: string;
   /** @nullable */
   email?: string | null;
-  role: string;
+  role: StaffListItemRole;
+  /** @nullable */
+  branchId?: number | null;
+  /** @nullable */
+  branchName?: string | null;
+  isActive: boolean;
   createdAt: string;
+}
+
+export type StaffInputRole = typeof StaffInputRole[keyof typeof StaffInputRole];
+
+
+export const StaffInputRole = {
+  admin: 'admin',
+  supervisor: 'supervisor',
+  technician: 'technician',
+} as const;
+
+export interface StaffInput {
+  /** @minLength 2 */
+  name: string;
+  /** @minLength 7 */
+  phone: string;
+  /** @nullable */
+  email?: string | null;
+  /** @minLength 12 */
+  password: string;
+  role: StaffInputRole;
+  /** @nullable */
+  branchId?: number | null;
+}
+
+export type StaffUpdateRole = typeof StaffUpdateRole[keyof typeof StaffUpdateRole];
+
+
+export const StaffUpdateRole = {
+  admin: 'admin',
+  supervisor: 'supervisor',
+  technician: 'technician',
+} as const;
+
+export interface StaffUpdate {
+  /** @minLength 2 */
+  name?: string;
+  /** @minLength 7 */
+  phone?: string;
+  /** @nullable */
+  email?: string | null;
+  /** @minLength 12 */
+  password?: string;
+  role?: StaffUpdateRole;
+  /** @nullable */
+  branchId?: number | null;
+  isActive?: boolean;
 }
 
 export interface DeviceHealthSummary {
@@ -956,6 +1066,278 @@ export interface VehicleDetail {
   recentSessions: WashSession[];
 }
 
+export type VehicleRecognitionEventSource = typeof VehicleRecognitionEventSource[keyof typeof VehicleRecognitionEventSource];
+
+
+export const VehicleRecognitionEventSource = {
+  manual: 'manual',
+  camera: 'camera',
+  integration: 'integration',
+} as const;
+
+/**
+ * @nullable
+ */
+export type VehicleRecognitionEventVehicleCategory = typeof VehicleRecognitionEventVehicleCategory[keyof typeof VehicleRecognitionEventVehicleCategory] | null;
+
+
+export const VehicleRecognitionEventVehicleCategory = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  truck: 'truck',
+  bus: 'bus',
+  unknown: 'unknown',
+} as const;
+
+export type VehicleRecognitionEventConfidenceBand = typeof VehicleRecognitionEventConfidenceBand[keyof typeof VehicleRecognitionEventConfidenceBand];
+
+
+export const VehicleRecognitionEventConfidenceBand = {
+  high: 'high',
+  medium: 'medium',
+  low: 'low',
+  unknown: 'unknown',
+} as const;
+
+export type VehicleRecognitionEventReviewStatus = typeof VehicleRecognitionEventReviewStatus[keyof typeof VehicleRecognitionEventReviewStatus];
+
+
+export const VehicleRecognitionEventReviewStatus = {
+  needs_review: 'needs_review',
+  auto_confirmed: 'auto_confirmed',
+  confirmed: 'confirmed',
+  rejected: 'rejected',
+} as const;
+
+/**
+ * @nullable
+ */
+export type VehicleRecognitionEventConfirmedVehicleCategory = typeof VehicleRecognitionEventConfirmedVehicleCategory[keyof typeof VehicleRecognitionEventConfirmedVehicleCategory] | null;
+
+
+export const VehicleRecognitionEventConfirmedVehicleCategory = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  truck: 'truck',
+  bus: 'bus',
+  unknown: 'unknown',
+} as const;
+
+export interface VehicleRecognitionEvent {
+  id: number;
+  /** @nullable */
+  branchId: number | null;
+  /** @nullable */
+  branchName?: string | null;
+  /** @nullable */
+  vehicleId?: number | null;
+  cameraId: string;
+  source: VehicleRecognitionEventSource;
+  capturedAt: string;
+  /** @nullable */
+  snapshotUrl?: string | null;
+  /** @nullable */
+  plateNumber?: string | null;
+  /** @nullable */
+  plateConfidence: number | null;
+  /** @nullable */
+  vehicleCategory?: VehicleRecognitionEventVehicleCategory;
+  /** @nullable */
+  vehicleType?: string | null;
+  /** @nullable */
+  vehicleColor?: string | null;
+  /** @nullable */
+  vehicleBrand?: string | null;
+  /** @nullable */
+  vehicleModel?: string | null;
+  /** @nullable */
+  vehicleConfidence: number | null;
+  /** @nullable */
+  anprEngine?: string | null;
+  /** @nullable */
+  visionEngine?: string | null;
+  confidenceBand: VehicleRecognitionEventConfidenceBand;
+  reviewStatus: VehicleRecognitionEventReviewStatus;
+  /** @nullable */
+  confirmedPlateNumber?: string | null;
+  /** @nullable */
+  confirmedVehicleCategory?: VehicleRecognitionEventConfirmedVehicleCategory;
+  /** @nullable */
+  confirmedVehicleType?: string | null;
+  /** @nullable */
+  confirmedVehicleColor?: string | null;
+  /** @nullable */
+  confirmedVehicleBrand?: string | null;
+  /** @nullable */
+  confirmedVehicleModel?: string | null;
+  /** @nullable */
+  reviewedBy?: number | null;
+  /** @nullable */
+  reviewerName?: string | null;
+  /** @nullable */
+  reviewedAt?: string | null;
+  createdAt: string;
+}
+
+/**
+ * @nullable
+ */
+export type VehicleRecognitionEventInputVehicleCategory = typeof VehicleRecognitionEventInputVehicleCategory[keyof typeof VehicleRecognitionEventInputVehicleCategory] | null;
+
+
+export const VehicleRecognitionEventInputVehicleCategory = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  truck: 'truck',
+  bus: 'bus',
+  unknown: 'unknown',
+} as const;
+
+export interface VehicleRecognitionEventInput {
+  branchId: number;
+  /** @minLength 1 */
+  cameraId: string;
+  capturedAt: string;
+  /** @nullable */
+  snapshotUrl?: string | null;
+  /** @nullable */
+  plateNumber?: string | null;
+  /**
+     * @minimum 0
+     * @maximum 100
+     * @nullable
+     */
+  plateConfidence?: number | null;
+  /** @nullable */
+  vehicleCategory?: VehicleRecognitionEventInputVehicleCategory;
+  /** @nullable */
+  vehicleType?: string | null;
+  /** @nullable */
+  vehicleColor?: string | null;
+  /** @nullable */
+  vehicleBrand?: string | null;
+  /** @nullable */
+  vehicleModel?: string | null;
+  /**
+     * @minimum 0
+     * @maximum 100
+     * @nullable
+     */
+  vehicleConfidence?: number | null;
+  /** @nullable */
+  anprEngine?: string | null;
+  /** @nullable */
+  visionEngine?: string | null;
+}
+
+export type VehicleRecognitionReviewInputReviewStatus = typeof VehicleRecognitionReviewInputReviewStatus[keyof typeof VehicleRecognitionReviewInputReviewStatus];
+
+
+export const VehicleRecognitionReviewInputReviewStatus = {
+  confirmed: 'confirmed',
+  rejected: 'rejected',
+} as const;
+
+/**
+ * @nullable
+ */
+export type VehicleRecognitionReviewInputConfirmedVehicleCategory = typeof VehicleRecognitionReviewInputConfirmedVehicleCategory[keyof typeof VehicleRecognitionReviewInputConfirmedVehicleCategory] | null;
+
+
+export const VehicleRecognitionReviewInputConfirmedVehicleCategory = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  truck: 'truck',
+  bus: 'bus',
+  unknown: 'unknown',
+} as const;
+
+export interface VehicleRecognitionReviewInput {
+  reviewStatus: VehicleRecognitionReviewInputReviewStatus;
+  /** @nullable */
+  confirmedPlateNumber?: string | null;
+  /** @nullable */
+  confirmedVehicleCategory?: VehicleRecognitionReviewInputConfirmedVehicleCategory;
+  /** @nullable */
+  confirmedVehicleType?: string | null;
+  /** @nullable */
+  confirmedVehicleColor?: string | null;
+  /** @nullable */
+  confirmedVehicleBrand?: string | null;
+  /** @nullable */
+  confirmedVehicleModel?: string | null;
+  /** @nullable */
+  vehicleId?: number | null;
+}
+
+export interface VehicleRecognitionMetrics {
+  totalToday: number;
+  needsReview: number;
+  confirmedToday: number;
+  rejectedToday: number;
+  lowConfidenceToday: number;
+  correctedToday: number;
+  correctionRate: number;
+}
+
+export interface VehicleRecognitionSettings {
+  branchId: number;
+  highConfidenceThreshold: number;
+  mediumConfidenceThreshold: number;
+  isCalibrated: boolean;
+  /** @nullable */
+  calibrationNotes: string | null;
+  autoConfirmEnabled: boolean;
+  updatedAt: string;
+}
+
+export interface VehicleRecognitionSettingsInput {
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  highConfidenceThreshold: number;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  mediumConfidenceThreshold: number;
+  isCalibrated: boolean;
+  /** @nullable */
+  calibrationNotes?: string | null;
+  autoConfirmEnabled: boolean;
+}
+
+export type RecognitionCompatibleServiceVehicleType = typeof RecognitionCompatibleServiceVehicleType[keyof typeof RecognitionCompatibleServiceVehicleType];
+
+
+export const RecognitionCompatibleServiceVehicleType = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type RecognitionCompatibleServiceModesItem = typeof RecognitionCompatibleServiceModesItem[keyof typeof RecognitionCompatibleServiceModesItem];
+
+
+export const RecognitionCompatibleServiceModesItem = {
+  manual: 'manual',
+  self: 'self',
+  automatic: 'automatic',
+} as const;
+
+export interface RecognitionCompatibleService {
+  id: number;
+  code: string;
+  name: string;
+  description: string;
+  price: number;
+  vehicleType: RecognitionCompatibleServiceVehicleType;
+  modes: RecognitionCompatibleServiceModesItem[];
+  /** @nullable */
+  branchId?: number | null;
+}
+
 export type ListDevicesParams = {
 branchId?: number;
 };
@@ -969,6 +1351,55 @@ export type ListVehiclesParams = {
 q?: string;
 type?: string;
 };
+
+export type ListVehicleRecognitionEventsParams = {
+status?: ListVehicleRecognitionEventsStatus;
+branchId?: number;
+q?: string;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+};
+
+export type ListVehicleRecognitionEventsStatus = typeof ListVehicleRecognitionEventsStatus[keyof typeof ListVehicleRecognitionEventsStatus];
+
+
+export const ListVehicleRecognitionEventsStatus = {
+  needs_review: 'needs_review',
+  confirmed: 'confirmed',
+  rejected: 'rejected',
+} as const;
+
+export type GetVehicleRecognitionMetricsParams = {
+branchId?: number;
+};
+
+export type GetVehicleRecognitionSettingsParams = {
+branchId: number;
+};
+
+export type UpdateVehicleRecognitionSettingsParams = {
+branchId: number;
+};
+
+export type ListRecognitionCompatibleServicesParams = {
+vehicleCategory: ListRecognitionCompatibleServicesVehicleCategory;
+vehicleType?: string;
+branchId: number;
+};
+
+export type ListRecognitionCompatibleServicesVehicleCategory = typeof ListRecognitionCompatibleServicesVehicleCategory[keyof typeof ListRecognitionCompatibleServicesVehicleCategory];
+
+
+export const ListRecognitionCompatibleServicesVehicleCategory = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  truck: 'truck',
+  bus: 'bus',
+  unknown: 'unknown',
+} as const;
 
 export type ListOperationServicesParams = {
 /**

@@ -5,7 +5,9 @@ import { z } from "zod/v4";
 export const membershipsTable = pgTable("memberships", {
   id: serial("id").primaryKey(),
   userId: integer("user_id").notNull().unique(),
+  cardNumber: text("card_number"),
   tier: text("tier").notNull().default("bronze"),
+  status: text("status").notNull().default("active"),
   points: integer("points").notNull().default(0),
   totalWashes: integer("total_washes").notNull().default(0),
   expiryDate: timestamp("expiry_date", { withTimezone: true }),
