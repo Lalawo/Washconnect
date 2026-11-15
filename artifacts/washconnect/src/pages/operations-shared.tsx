@@ -140,6 +140,11 @@ export default function Operations() {
   const branches = branchesQuery.data ?? [];
   const [branchId, setBranchId] = useState<number | null>(null);
   const activeBranchId = branchId ?? branches[0]?.id ?? 1;
+  const queryKey = useMemo(
+    () => getListOperationVisitsQueryKey({ branchId: activeBranchId }),
+    [activeBranchId],
+  );
+  const [liveConnection, setLiveConnection] = useState<"connecting" | "connected" | "reconnecting">("connecting");
   const serviceQuery = useListOperationServices(
     { branchId: activeBranchId },
     {
@@ -195,7 +200,6 @@ export default function Operations() {
   const [detailsSaved, setDetailsSaved] = useState(true);
 
   const selected = visits.find((visit) => visit.id === selectedId) ?? visits[0];
-  const queryKey = getListOperationVisitsQueryKey({ branchId: activeBranchId });
   const busy =
     createVisitMutation.isPending ||
     updateVisitMutation.isPending ||
@@ -205,6 +209,23 @@ export default function Operations() {
   useEffect(() => {
     if (branchId === null && branches.length) setBranchId(branches[0].id);
   }, [branchId, branches]);
+
+  useEffect(() => {
+    if (activeBranchId <= 0) return;
+
+    setLiveConnection("connecting");
+    const source = new EventSource(`/api/operations/events?branchId=${activeBranchId}`);
+    source.onopen = () => {
+      setLiveConnection("connected");
+      void queryClient.invalidateQueries({ queryKey });
+    };
+    source.onerror = () => setLiveConnection("reconnecting");
+    source.addEventListener("visit-change", () => {
+      void queryClient.invalidateQueries({ queryKey });
+    });
+
+    return () => source.close();
+  }, [activeBranchId, queryClient, queryKey]);
 
   useEffect(() => {
     if (selected && selected.id !== selectedId) setSelectedId(selected.id);
@@ -466,9 +487,19 @@ export default function Operations() {
           <p className="mt-1 text-sm text-slate-500">Theo dõi lượt xe từ cổng vào đến khi rời trạm.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <span className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            Đồng bộ từ máy chủ · ANPR mô phỏng
+          <span
+            className={`flex items-center gap-2 rounded-full border px-3 py-2 text-xs font-medium ${
+              liveConnection === "connected"
+                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                : "border-amber-200 bg-amber-50 text-amber-800"
+            }`}
+            aria-live="polite"
+            data-testid="status-operations-live"
+          >
+            <span className={`h-1.5 w-1.5 rounded-full ${liveConnection === "connected" ? "bg-emerald-500" : "bg-amber-500"}`} />
+            {liveConnection === "connected"
+              ? "Cập nhật trực tiếp · polling dự phòng"
+              : "Đang kết nối lại · polling dự phòng"}
           </span>
           <Button
             onClick={() => {

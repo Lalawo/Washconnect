@@ -1,4 +1,4 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Response } from "express";
 import { requireStaff } from "../lib/auth-session";
 import {
   ApplyOperationVisitActionBody,
@@ -25,6 +25,35 @@ import {
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 
 const router: IRouter = Router();
+const operationEventClients = new Map<number, Set<Response>>();
+
+function removeOperationEventClient(
+  branchId: number,
+  client: Response,
+): void {
+  const clients = operationEventClients.get(branchId);
+  if (!clients) return;
+  clients.delete(client);
+  if (clients.size === 0) operationEventClients.delete(branchId);
+}
+
+function publishOperationVisitChange(branchId: number, visitId: number): void {
+  const clients = operationEventClients.get(branchId);
+  if (!clients) return;
+
+  const message = `event: visit-change\ndata: ${JSON.stringify({ visitId })}\n\n`;
+  for (const client of clients) {
+    if (client.destroyed || client.writableEnded) {
+      removeOperationEventClient(branchId, client);
+      continue;
+    }
+    try {
+      client.write(message);
+    } catch {
+      removeOperationEventClient(branchId, client);
+    }
+  }
+}
 
 type VehicleType = "motorcycle" | "car" | "commercial";
 type WashMode = "manual" | "self" | "automatic";
@@ -115,6 +144,39 @@ async function getVisitView(id: number) {
     exitedAt: row.visit.exitedAt?.toISOString() ?? null,
   });
 }
+
+router.get("/operations/events", (req, res): void => {
+  if (!requireStaff(res)) return;
+  const branchId = Number(req.query.branchId);
+  if (!Number.isSafeInteger(branchId) || branchId <= 0) {
+    res.status(400).json({ error: "Cần chọn cơ sở hợp lệ." });
+    return;
+  }
+
+  res.status(200);
+  res.set({
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-cache, no-transform",
+    Connection: "keep-alive",
+    "X-Accel-Buffering": "no",
+  });
+  res.flushHeaders();
+  res.write("retry: 3000\n: connected\n\n");
+
+  const clients = operationEventClients.get(branchId) ?? new Set();
+  clients.add(res);
+  operationEventClients.set(branchId, clients);
+
+  const heartbeat = setInterval(() => {
+    if (!res.destroyed && !res.writableEnded) res.write(": keep-alive\n\n");
+  }, 25000);
+  heartbeat.unref();
+
+  res.on("close", () => {
+    clearInterval(heartbeat);
+    removeOperationEventClient(branchId, res);
+  });
+});
 
 router.get("/operations/visits", async (req, res): Promise<void> => {
   if (!requireStaff(res)) return;
@@ -229,6 +291,7 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
       res.status(500).json({ error: "Không thể đọc lại lượt xe vừa tạo." });
       return;
     }
+    publishOperationVisitChange(response.branchId, response.id);
     res.status(201).json(response);
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -300,6 +363,7 @@ router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
       return;
     }
     const response = await getVisitView(updatedId.id);
+    if (response) publishOperationVisitChange(response.branchId, response.id);
     res.json(response);
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -431,6 +495,7 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
     return;
   }
   const response = await getVisitView(result.id);
+  if (response) publishOperationVisitChange(response.branchId, response.id);
   res.json(response);
 });
 
@@ -547,6 +612,7 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
     return;
   }
   const response = await getVisitView(result.id);
+  if (response) publishOperationVisitChange(response.branchId, response.id);
   res.json(response);
 });
 
