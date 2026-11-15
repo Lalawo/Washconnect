@@ -5,12 +5,14 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { WashBoxBoxType } from './washBoxBoxType';
 import type { WashBoxStatus } from './washBoxStatus';
 
 export interface WashBox {
   id: number;
   boxCode: string;
   branchId: number;
+  boxType: WashBoxBoxType;
   status: WashBoxStatus;
   /** @nullable */
   currentSessionId?: number | null;

@@ -7,6 +7,7 @@ export const washBoxesTable = pgTable("wash_boxes", {
   id: serial("id").primaryKey(),
   boxCode: text("box_code").notNull(),
   branchId: integer("branch_id").notNull().references(() => branchesTable.id),
+  boxType: text("box_type").notNull().default("unclassified"),
   status: text("status").notNull().default("available"),
   currentSessionId: integer("current_session_id"),
   currentMode: text("current_mode"),

@@ -31,7 +31,6 @@ interface AppLayoutProps {
 
 const navItems = [
   { name: "Tổng quan", path: "/dashboard", icon: LayoutDashboard },
-  { name: "Bảng điều khiển", path: "/dashboard", icon: LayoutDashboard },
   { name: "Trung tâm vận hành", path: "/operations", icon: ClipboardList },
   {
     name: "Trạm & Thiết bị",
@@ -102,6 +101,23 @@ export function AppLayout({ children }: AppLayoutProps) {
 
   useEffect(() => {
     setIsMobileMenuOpen(false);
+  }, [location]);
+
+  useEffect(() => {
+    const activeGroups: Record<string, string[]> = {
+      "Trạm & Thiết bị": ["/stations", "/devices", "/transactions"],
+      "Rửa xe tự phục vụ": ["/self-service", "/self-service/devices", "/self-service/transactions"],
+      "Buồng rửa tự động": ["/auto-wash", "/auto-wash/programs", "/auto-wash/transactions"],
+      "Báo cáo": ["/reports", "/reports/history"],
+      "Cài đặt": ["/settings", "/settings/devices", "/settings/services", "/settings/web"],
+    };
+    setExpandedMenus((current) => {
+      const next = { ...current };
+      for (const [name, paths] of Object.entries(activeGroups)) {
+        if (paths.includes(location)) next[name] = true;
+      }
+      return next;
+    });
   }, [location]);
 
   const toggleMenu = (name: string) => {

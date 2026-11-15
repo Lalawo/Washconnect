@@ -9,3 +9,4 @@ export * from "./memberships";
 export * from "./alerts";
 export * from "./vehicles";
 export * from "./washVisits";
+export * from "./washServices";

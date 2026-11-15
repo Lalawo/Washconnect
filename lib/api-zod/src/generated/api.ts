@@ -114,11 +114,27 @@ export const ListBoxesResponseItem = zod.object({
   "id": zod.number(),
   "boxCode": zod.string(),
   "branchId": zod.number(),
+  "boxType": zod.enum(['unclassified', 'self_service', 'automatic']),
   "status": zod.enum(['available', 'occupied', 'maintenance', 'offline']),
   "currentSessionId": zod.number().nullish(),
   "currentMode": zod.string().nullish()
 })
 export const ListBoxesResponse = zod.array(ListBoxesResponseItem)
+
+
+/**
+ * @summary List all wash boxes
+ */
+export const ListAllBoxesResponseItem = zod.object({
+  "id": zod.number(),
+  "boxCode": zod.string(),
+  "branchId": zod.number(),
+  "boxType": zod.enum(['unclassified', 'self_service', 'automatic']),
+  "status": zod.enum(['available', 'occupied', 'maintenance', 'offline']),
+  "currentSessionId": zod.number().nullish(),
+  "currentMode": zod.string().nullish()
+})
+export const ListAllBoxesResponse = zod.array(ListAllBoxesResponseItem)
 
 
 /**
@@ -132,6 +148,32 @@ export const GetBoxResponse = zod.object({
   "id": zod.number(),
   "boxCode": zod.string(),
   "branchId": zod.number(),
+  "boxType": zod.enum(['unclassified', 'self_service', 'automatic']),
+  "status": zod.enum(['available', 'occupied', 'maintenance', 'offline']),
+  "currentSessionId": zod.number().nullish(),
+  "currentMode": zod.string().nullish()
+})
+
+
+/**
+ * @summary Set the wash box operating type
+ */
+
+
+
+export const UpdateBoxParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const UpdateBoxBody = zod.object({
+  "boxType": zod.enum(['unclassified', 'self_service', 'automatic'])
+})
+
+export const UpdateBoxResponse = zod.object({
+  "id": zod.number(),
+  "boxCode": zod.string(),
+  "branchId": zod.number(),
+  "boxType": zod.enum(['unclassified', 'self_service', 'automatic']),
   "status": zod.enum(['available', 'occupied', 'maintenance', 'offline']),
   "currentSessionId": zod.number().nullish(),
   "currentMode": zod.string().nullish()
@@ -697,6 +739,119 @@ export const GetVehicleResponse = zod.object({
   "waterFlow": zod.number().nullish(),
   "chemicalLevel": zod.number().nullish()
 }))
+})
+
+
+/**
+ * @summary List wash services globally or for a branch
+ */
+
+
+
+export const ListOperationServicesQueryParams = zod.object({
+  "branchId": zod.coerce.number().min(1).optional()
+})
+
+export const ListOperationServicesResponseItem = zod.object({
+  "id": zod.number(),
+  "branchId": zod.number().nullable(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "price": zod.number(),
+  "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "modes": zod.array(zod.enum(['manual', 'self', 'automatic'])),
+  "isActive": zod.boolean(),
+  "sortOrder": zod.number()
+})
+export const ListOperationServicesResponse = zod.array(ListOperationServicesResponseItem)
+
+
+/**
+ * @summary Create a wash service
+ */
+export const createOperationServiceBodyCodeMin = 2;
+export const createOperationServiceBodyCodeMax = 48;
+
+
+export const createOperationServiceBodyCodeRegExp = new RegExp('^[a-z0-9-]+$');
+export const createOperationServiceBodyNameMin = 2;
+export const createOperationServiceBodyNameMax = 120;
+
+export const createOperationServiceBodyDescriptionMax = 300;
+
+export const createOperationServiceBodyPriceMin = 0;
+
+
+
+export const createOperationServiceBodySortOrderMin = 0;
+
+
+
+export const CreateOperationServiceBody = zod.object({
+  "branchId": zod.number().nullable(),
+  "code": zod.string().min(createOperationServiceBodyCodeMin).max(createOperationServiceBodyCodeMax).regex(createOperationServiceBodyCodeRegExp),
+  "name": zod.string().min(createOperationServiceBodyNameMin).max(createOperationServiceBodyNameMax),
+  "description": zod.string().max(createOperationServiceBodyDescriptionMax),
+  "price": zod.number().min(createOperationServiceBodyPriceMin),
+  "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).min(1),
+  "modes": zod.array(zod.enum(['manual', 'self', 'automatic'])).min(1),
+  "isActive": zod.boolean(),
+  "sortOrder": zod.number().min(createOperationServiceBodySortOrderMin)
+})
+
+
+/**
+ * @summary Update or deactivate a wash service
+ */
+
+
+
+export const UpdateOperationServiceParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const updateOperationServiceBodyCodeMin = 2;
+export const updateOperationServiceBodyCodeMax = 48;
+
+
+export const updateOperationServiceBodyCodeRegExp = new RegExp('^[a-z0-9-]+$');
+export const updateOperationServiceBodyNameMin = 2;
+export const updateOperationServiceBodyNameMax = 120;
+
+export const updateOperationServiceBodyDescriptionMax = 300;
+
+export const updateOperationServiceBodyPriceMin = 0;
+
+
+
+export const updateOperationServiceBodySortOrderMin = 0;
+
+
+
+export const UpdateOperationServiceBody = zod.object({
+  "branchId": zod.number().nullish(),
+  "code": zod.string().min(updateOperationServiceBodyCodeMin).max(updateOperationServiceBodyCodeMax).regex(updateOperationServiceBodyCodeRegExp).optional(),
+  "name": zod.string().min(updateOperationServiceBodyNameMin).max(updateOperationServiceBodyNameMax).optional(),
+  "description": zod.string().max(updateOperationServiceBodyDescriptionMax).optional(),
+  "price": zod.number().min(updateOperationServiceBodyPriceMin).optional(),
+  "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).min(1).optional(),
+  "modes": zod.array(zod.enum(['manual', 'self', 'automatic'])).min(1).optional(),
+  "isActive": zod.boolean().optional(),
+  "sortOrder": zod.number().min(updateOperationServiceBodySortOrderMin).optional()
+})
+
+export const UpdateOperationServiceResponse = zod.object({
+  "id": zod.number(),
+  "branchId": zod.number().nullable(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "price": zod.number(),
+  "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "modes": zod.array(zod.enum(['manual', 'self', 'automatic'])),
+  "isActive": zod.boolean(),
+  "sortOrder": zod.number()
 })
 
 

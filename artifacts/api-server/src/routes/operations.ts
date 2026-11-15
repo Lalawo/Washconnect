@@ -15,11 +15,12 @@ import {
   branchesTable,
   db,
   washOrdersTable,
+  washServicesTable,
   washVisitEventsTable,
   washVisitsTable,
   type WashOrderServiceSnapshot,
 } from "@workspace/db";
-import { desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 
 const router: IRouter = Router();
 
@@ -34,22 +35,6 @@ type VisitAction =
   | "mark_paid"
   | "rework"
   | "exit";
-
-const serviceCatalog: Array<{
-  id: string;
-  name: string;
-  price: number;
-  types: VehicleType[];
-  modes: WashMode[];
-}> = [
-  { id: "quick", name: "Rửa nhanh", price: 45_000, types: ["motorcycle", "car"], modes: ["manual"] },
-  { id: "premium", name: "Rửa & chăm sóc", price: 125_000, types: ["car"], modes: ["manual"] },
-  { id: "motor-detail", name: "Vệ sinh xe máy", price: 35_000, types: ["motorcycle"], modes: ["manual"] },
-  { id: "underbody", name: "Rửa gầm xe", price: 85_000, types: ["car", "commercial"], modes: ["manual"] },
-  { id: "fleet", name: "Rửa xe thương mại", price: 240_000, types: ["commercial"], modes: ["manual"] },
-  { id: "self-program", name: "Chương trình tự phục vụ", price: 30_000, types: ["motorcycle", "car"], modes: ["self"] },
-  { id: "automatic-basic", name: "Chương trình rửa tự động", price: 90_000, types: ["car"], modes: ["automatic"] },
-];
 
 function normalizePlate(value: string): string {
   return value.trim().toUpperCase().replace(/\s+/g, " ");
@@ -342,20 +327,36 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
       return { error: "duplicate_services" as const };
     }
 
-    const selectedServices = parsed.data.services.map((id) => serviceCatalog.find((service) => service.id === id));
+    const configuredServices = await tx
+      .select()
+      .from(washServicesTable)
+      .where(
+        and(
+          eq(washServicesTable.isActive, true),
+          or(isNull(washServicesTable.branchId), eq(washServicesTable.branchId, visit.branchId)),
+        ),
+      )
+      .orderBy(asc(washServicesTable.sortOrder), asc(washServicesTable.code));
+    const serviceByCode = new Map<string, (typeof configuredServices)[number]>();
+    for (const service of configuredServices) {
+      if (!serviceByCode.has(service.code) || service.branchId === visit.branchId) {
+        serviceByCode.set(service.code, service);
+      }
+    }
+    const selectedServices = parsed.data.services.map((code) => serviceByCode.get(code));
     if (
       selectedServices.some(
         (service) =>
-          !service || !service.types.includes(visit.vehicleType as VehicleType) || !service.modes.includes(visit.washMode as WashMode),
+          !service || !service.vehicleTypes.includes(visit.vehicleType as VehicleType) || !service.modes.includes(visit.washMode as WashMode),
       )
     ) {
       return { error: "incompatible_service" as const };
     }
 
     const snapshots: WashOrderServiceSnapshot[] = selectedServices.map((service) => ({
-      id: service!.id,
+      id: service!.code,
       name: service!.name,
-      price: service!.price,
+      price: Number(service!.price),
     }));
     const paymentMethod = parsed.data.paymentMethod as PaymentMethod;
     const paymentStatus =

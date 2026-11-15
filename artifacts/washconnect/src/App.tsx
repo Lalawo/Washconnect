@@ -7,9 +7,6 @@ import NotFound from "@/pages/not-found";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { HeaderProvider } from "@/contexts/HeaderContext";
 import Dashboard from "@/pages/dashboard";
-import Stations from "@/pages/stations";
-import SelfService from "@/pages/self-service";
-import AutoWash from "@/pages/auto-wash";
 import Customers from "@/pages/customers";
 import Membership from "@/pages/membership";
 import Staff from "@/pages/staff";
@@ -18,12 +15,15 @@ import Settings from "@/pages/settings";
 import Logs from "@/pages/logs";
 import Support from "@/pages/support";
 import Operations from "@/pages/operations-shared";
+import StationsDirectory from "@/pages/modules/StationsDirectory";
+import WashBoxOverview from "@/pages/modules/WashBoxOverview";
+import DeviceInventory from "@/pages/modules/Devices";
+import TransactionsPage from "@/pages/modules/Transactions";
+import WashProgramsPage from "@/pages/modules/Programs";
+import WebSettingsPage from "@/pages/modules/WebSettings";
+import ServiceCatalogPage from "@/pages/service-catalog";
 
 const queryClient = new QueryClient();
-
-function StubPage({ title }: { title: string }) {
-  return <div className="p-8"><h1 className="text-2xl font-bold">{title}</h1><p>Đang xây dựng...</p></div>;
-}
 
 function Router() {
   return (
@@ -33,29 +33,29 @@ function Router() {
         <Route path="/dashboard" component={Dashboard} />
         <Route path="/operations" component={Operations} />
         
-        <Route path="/stations" component={Stations} />
-        <Route path="/devices" component={() => <StubPage title="Thiết bị" />} />
-        <Route path="/transactions" component={() => <StubPage title="Giao dịch" />} />
+        <Route path="/stations" component={StationsDirectory} />
+        <Route path="/devices" component={() => <DeviceInventory />} />
+        <Route path="/transactions" component={() => <TransactionsPage />} />
         
-        <Route path="/self-service" component={SelfService} />
-        <Route path="/self-service/devices" component={() => <StubPage title="Thiết bị tự phục vụ" />} />
-        <Route path="/self-service/transactions" component={() => <StubPage title="Giao dịch tự phục vụ" />} />
+        <Route path="/self-service" component={() => <WashBoxOverview boxType="self_service" />} />
+        <Route path="/self-service/devices" component={() => <DeviceInventory scope="self_service" />} />
+        <Route path="/self-service/transactions" component={() => <TransactionsPage scope="self_service" />} />
         
-        <Route path="/auto-wash" component={AutoWash} />
-        <Route path="/auto-wash/programs" component={() => <StubPage title="Chương trình rửa" />} />
-        <Route path="/auto-wash/transactions" component={() => <StubPage title="Giao dịch buồng rửa tự động" />} />
+        <Route path="/auto-wash" component={() => <WashBoxOverview boxType="automatic" />} />
+        <Route path="/auto-wash/programs" component={WashProgramsPage} />
+        <Route path="/auto-wash/transactions" component={() => <TransactionsPage scope="automatic" />} />
         
         <Route path="/customers" component={Customers} />
         <Route path="/membership" component={Membership} />
         <Route path="/staff" component={Staff} />
         
         <Route path="/reports" component={Reports} />
-        <Route path="/reports/history" component={() => <StubPage title="Lịch sử báo cáo" />} />
+        <Route path="/reports/history" component={() => <TransactionsPage />} />
         
         <Route path="/settings" component={Settings} />
-        <Route path="/settings/devices" component={() => <StubPage title="Cấu hình thiết bị" />} />
-        <Route path="/settings/services" component={() => <StubPage title="Cấu hình dịch vụ" />} />
-        <Route path="/settings/web" component={() => <StubPage title="Cấu hình trang web" />} />
+        <Route path="/settings/devices" component={() => <DeviceInventory />} />
+        <Route path="/settings/services" component={ServiceCatalogPage} />
+        <Route path="/settings/web" component={WebSettingsPage} />
         
         <Route path="/logs" component={Logs} />
         <Route path="/support" component={Support} />

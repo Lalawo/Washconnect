@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   getListOperationVisitsQueryKey,
+  getListOperationServicesQueryKey,
   useApplyOperationVisitAction,
   useConfirmOperationOrder,
   useCreateOperationVisit,
   useListBranches,
+  useListOperationServices,
   useListOperationVisits,
   useUpdateOperationVisit,
   type OperationOrderInput,
@@ -55,16 +57,6 @@ type VisitDraft = Pick<OperationVisitInput, "plate" | "confidence" | "lane" | "t
   services: string[];
   paymentMethod: PaymentMethod;
 };
-
-const serviceOptions: ServiceOption[] = [
-  { id: "quick", name: "Rửa nhanh", description: "Ngoại thất cơ bản", price: 45000, types: ["motorcycle", "car"], modes: ["manual"] },
-  { id: "premium", name: "Rửa & chăm sóc", description: "Ngoại thất + hút bụi", price: 125000, types: ["car"], modes: ["manual"] },
-  { id: "motor-detail", name: "Vệ sinh xe máy", description: "Rửa thân xe, làm sạch vành", price: 35000, types: ["motorcycle"], modes: ["manual"] },
-  { id: "underbody", name: "Rửa gầm xe", description: "Làm sạch gầm & bánh xe", price: 85000, types: ["car", "commercial"], modes: ["manual"] },
-  { id: "fleet", name: "Rửa xe thương mại", description: "Khoang lớn · quy trình thủ công", price: 240000, types: ["commercial"], modes: ["manual"] },
-  { id: "self-program", name: "Chương trình tự phục vụ", description: "Xịt áp lực · bọt tuyết · tráng nước", price: 30000, types: ["motorcycle", "car"], modes: ["self"] },
-  { id: "automatic-basic", name: "Chương trình rửa tự động", description: "Chỉ dành cho xe phù hợp giới hạn máy", price: 90000, types: ["car"], modes: ["automatic"] },
-];
 
 const statusLabels: Record<VisitStatus, string> = {
   waiting: "Chờ tiếp nhận",
@@ -144,6 +136,33 @@ export default function Operations() {
   const branches = branchesQuery.data ?? [];
   const [branchId, setBranchId] = useState<number | null>(null);
   const activeBranchId = branchId ?? branches[0]?.id ?? 1;
+  const serviceQuery = useListOperationServices(
+    { branchId: activeBranchId },
+    {
+      query: {
+        queryKey: getListOperationServicesQueryKey({ branchId: activeBranchId }),
+        enabled: activeBranchId > 0,
+        refetchInterval: 30000,
+      },
+    },
+  );
+  const serviceOptions = useMemo<ServiceOption[]>(() => {
+    const effectiveByCode = new Map<string, ServiceOption & { branchId: number | null }>();
+    for (const service of (serviceQuery.data ?? []).filter((item) => item.isActive)) {
+      if (!effectiveByCode.has(service.code) || service.branchId === activeBranchId) {
+        effectiveByCode.set(service.code, {
+          id: service.code,
+          name: service.name,
+          description: service.description,
+          price: service.price,
+          types: service.vehicleTypes,
+          modes: service.modes,
+          branchId: service.branchId,
+        });
+      }
+    }
+    return Array.from(effectiveByCode.values());
+  }, [activeBranchId, serviceQuery.data]);
   const visitsQuery = useListOperationVisits(
     { branchId: activeBranchId },
     {
@@ -415,7 +434,7 @@ export default function Operations() {
   const showExitException = selected && selected.status !== "exited" && selected.status !== "handed";
 
   return (
-    <div className="ops-page space-y-5 pb-8">
+    <div className="ops-page wc-module space-y-5 pb-8">
       <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
         <div>
           <div className="mb-2 flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[.16em] text-slate-500">
@@ -628,6 +647,8 @@ export default function Operations() {
                     </div>
                     <span className="text-xs font-semibold text-slate-700">{selected.orderConfirmed ? selectedServices.length : draft.services.length} đã chọn</span>
                   </div>
+                  {serviceQuery.isError && <Notice tone="rose"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>Không tải được danh mục dịch vụ: {getErrorMessage(serviceQuery.error)}</span></Notice>}
+                  {!serviceQuery.isLoading && !serviceOptions.length && <Notice tone="amber"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>Chưa có dịch vụ đang hoạt động phù hợp. Hãy thêm dịch vụ trong mục Cài đặt → Cấu hình dịch vụ.</span></Notice>}
                   <div className="grid gap-2 sm:grid-cols-2">
                     {serviceOptions.filter((service) => service.types.includes(draft.type) && service.modes.includes(draft.mode)).map((service) => {
                       const chosen = selected.orderConfirmed
@@ -663,7 +684,7 @@ export default function Operations() {
                 <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-slate-500"><KeyRound className="mt-0.5 h-3 w-3 shrink-0" />Quyền gói chỉ được giữ khi xác nhận đơn. QR/tiền mặt chỉ được nhân viên ghi nhận; chưa kết nối cổng thanh toán.</p>
                 {!selected.orderConfirmed && (
                   <div className="mt-4 flex flex-wrap justify-end gap-2">
-                    <Button onClick={confirmOrder} disabled={busy || !detailsSaved || selected.confidence < 80 || duplicate || !draft.services.length} className="h-9 gap-2 rounded-lg bg-blue-700 px-4 text-white hover:bg-blue-800 disabled:opacity-45" data-testid="button-confirm-order"><CheckCircle2 className="h-4 w-4" />Xác nhận đơn & phân công</Button>
+                  <Button onClick={confirmOrder} disabled={busy || serviceQuery.isLoading || serviceQuery.isError || !detailsSaved || selected.confidence < 80 || duplicate || !draft.services.length} className="h-9 gap-2 rounded-lg bg-blue-700 px-4 text-white hover:bg-blue-800 disabled:opacity-45" data-testid="button-confirm-order"><CheckCircle2 className="h-4 w-4" />Xác nhận đơn & phân công</Button>
                   </div>
                 )}
               </CardContent>

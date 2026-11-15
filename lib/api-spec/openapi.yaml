@@ -160,6 +160,21 @@ paths:
                 items:
                   $ref: "#/components/schemas/WashBox"
 
+  /boxes:
+    get:
+      operationId: listAllBoxes
+      tags: [boxes]
+      summary: List all wash boxes
+      responses:
+        "200":
+          description: Wash boxes across branches
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WashBox"
+
   /boxes/{id}:
     get:
       operationId: getBox
@@ -178,6 +193,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/WashBox"
+    patch:
+      operationId: updateBox
+      tags: [boxes]
+      summary: Set the wash box operating type
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BoxUpdate"
+      responses:
+        "200":
+          description: Box configuration updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashBox"
+        "404":
+          description: Box not found
 
   # SESSIONS
   /sessions:
@@ -649,6 +690,74 @@ paths:
           description: Not found
 
   # WASH OPERATIONS
+  /operations/services:
+    get:
+      operationId: listOperationServices
+      tags: [operations]
+      summary: List wash services globally or for a branch
+      parameters:
+        - name: branchId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Wash service catalog
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OperationService"
+    post:
+      operationId: createOperationService
+      tags: [operations]
+      summary: Create a wash service
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationServiceInput"
+      responses:
+        "201":
+          description: Wash service created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationService"
+        "409":
+          description: A service with that code already exists in this scope
+  /operations/services/{id}:
+    patch:
+      operationId: updateOperationService
+      tags: [operations]
+      summary: Update or deactivate a wash service
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationServiceUpdate"
+      responses:
+        "200":
+          description: Wash service updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationService"
+        "404":
+          description: Service not found
+        "409":
+          description: A service with that code already exists in this scope
   /operations/visits:
     get:
       operationId: listOperationVisits
@@ -820,6 +929,115 @@ components:
           type: string
         price:
           type: number
+
+    OperationService:
+      type: object
+      required: [id, branchId, code, name, description, price, vehicleTypes, modes, isActive, sortOrder]
+      properties:
+        id:
+          type: integer
+        branchId:
+          type: ["integer", "null"]
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        vehicleTypes:
+          type: array
+          items:
+            type: string
+            enum: [motorcycle, car, commercial]
+        modes:
+          type: array
+          items:
+            type: string
+            enum: [manual, self, automatic]
+        isActive:
+          type: boolean
+        sortOrder:
+          type: integer
+
+    OperationServiceInput:
+      type: object
+      required: [branchId, code, name, description, price, vehicleTypes, modes, isActive, sortOrder]
+      properties:
+        branchId:
+          type: ["integer", "null"]
+        code:
+          type: string
+          minLength: 2
+          maxLength: 48
+          pattern: "^[a-z0-9-]+$"
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 300
+        price:
+          type: number
+          minimum: 0
+        vehicleTypes:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [motorcycle, car, commercial]
+        modes:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [manual, self, automatic]
+        isActive:
+          type: boolean
+        sortOrder:
+          type: integer
+          minimum: 0
+
+    OperationServiceUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        branchId:
+          type: ["integer", "null"]
+        code:
+          type: string
+          minLength: 2
+          maxLength: 48
+          pattern: "^[a-z0-9-]+$"
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 300
+        price:
+          type: number
+          minimum: 0
+        vehicleTypes:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [motorcycle, car, commercial]
+        modes:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [manual, self, automatic]
+        isActive:
+          type: boolean
+        sortOrder:
+          type: integer
+          minimum: 0
 
     OperationVisit:
       type: object
@@ -1058,7 +1276,7 @@ components:
 
     WashBox:
       type: object
-      required: [id, boxCode, branchId, status]
+      required: [id, boxCode, branchId, boxType, status]
       properties:
         id:
           type: integer
@@ -1066,6 +1284,9 @@ components:
           type: string
         branchId:
           type: integer
+        boxType:
+          type: string
+          enum: [unclassified, self_service, automatic]
         status:
           type: string
           enum: [available, occupied, maintenance, offline]
@@ -1073,6 +1294,14 @@ components:
           type: ["integer", "null"]
         currentMode:
           type: ["string", "null"]
+
+    BoxUpdate:
+      type: object
+      required: [boxType]
+      properties:
+        boxType:
+          type: string
+          enum: [unclassified, self_service, automatic]
 
     WashSession:
       type: object

@@ -11,6 +11,128 @@ export interface OperationServiceSnapshot {
   price: number;
 }
 
+export type OperationServiceVehicleTypesItem = typeof OperationServiceVehicleTypesItem[keyof typeof OperationServiceVehicleTypesItem];
+
+
+export const OperationServiceVehicleTypesItem = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type OperationServiceModesItem = typeof OperationServiceModesItem[keyof typeof OperationServiceModesItem];
+
+
+export const OperationServiceModesItem = {
+  manual: 'manual',
+  self: 'self',
+  automatic: 'automatic',
+} as const;
+
+export interface OperationService {
+  id: number;
+  /** @nullable */
+  branchId: number | null;
+  code: string;
+  name: string;
+  description: string;
+  price: number;
+  vehicleTypes: OperationServiceVehicleTypesItem[];
+  modes: OperationServiceModesItem[];
+  isActive: boolean;
+  sortOrder: number;
+}
+
+export type OperationServiceInputVehicleTypesItem = typeof OperationServiceInputVehicleTypesItem[keyof typeof OperationServiceInputVehicleTypesItem];
+
+
+export const OperationServiceInputVehicleTypesItem = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type OperationServiceInputModesItem = typeof OperationServiceInputModesItem[keyof typeof OperationServiceInputModesItem];
+
+
+export const OperationServiceInputModesItem = {
+  manual: 'manual',
+  self: 'self',
+  automatic: 'automatic',
+} as const;
+
+export interface OperationServiceInput {
+  /** @nullable */
+  branchId: number | null;
+  /**
+     * @minLength 2
+     * @maxLength 48
+     * @pattern ^[a-z0-9-]+$
+     */
+  code: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /** @maxLength 300 */
+  description: string;
+  /** @minimum 0 */
+  price: number;
+  /** @minItems 1 */
+  vehicleTypes: OperationServiceInputVehicleTypesItem[];
+  /** @minItems 1 */
+  modes: OperationServiceInputModesItem[];
+  isActive: boolean;
+  /** @minimum 0 */
+  sortOrder: number;
+}
+
+export type OperationServiceUpdateVehicleTypesItem = typeof OperationServiceUpdateVehicleTypesItem[keyof typeof OperationServiceUpdateVehicleTypesItem];
+
+
+export const OperationServiceUpdateVehicleTypesItem = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type OperationServiceUpdateModesItem = typeof OperationServiceUpdateModesItem[keyof typeof OperationServiceUpdateModesItem];
+
+
+export const OperationServiceUpdateModesItem = {
+  manual: 'manual',
+  self: 'self',
+  automatic: 'automatic',
+} as const;
+
+export interface OperationServiceUpdate {
+  /** @nullable */
+  branchId?: number | null;
+  /**
+     * @minLength 2
+     * @maxLength 48
+     * @pattern ^[a-z0-9-]+$
+     */
+  code?: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name?: string;
+  /** @maxLength 300 */
+  description?: string;
+  /** @minimum 0 */
+  price?: number;
+  /** @minItems 1 */
+  vehicleTypes?: OperationServiceUpdateVehicleTypesItem[];
+  /** @minItems 1 */
+  modes?: OperationServiceUpdateModesItem[];
+  isActive?: boolean;
+  /** @minimum 0 */
+  sortOrder?: number;
+}
+
 export type OperationVisitType = typeof OperationVisitType[keyof typeof OperationVisitType];
 
 
@@ -316,6 +438,15 @@ export interface Branch {
   lng?: number | null;
 }
 
+export type WashBoxBoxType = typeof WashBoxBoxType[keyof typeof WashBoxBoxType];
+
+
+export const WashBoxBoxType = {
+  unclassified: 'unclassified',
+  self_service: 'self_service',
+  automatic: 'automatic',
+} as const;
+
 export type WashBoxStatus = typeof WashBoxStatus[keyof typeof WashBoxStatus];
 
 
@@ -330,11 +461,25 @@ export interface WashBox {
   id: number;
   boxCode: string;
   branchId: number;
+  boxType: WashBoxBoxType;
   status: WashBoxStatus;
   /** @nullable */
   currentSessionId?: number | null;
   /** @nullable */
   currentMode?: string | null;
+}
+
+export type BoxUpdateBoxType = typeof BoxUpdateBoxType[keyof typeof BoxUpdateBoxType];
+
+
+export const BoxUpdateBoxType = {
+  unclassified: 'unclassified',
+  self_service: 'self_service',
+  automatic: 'automatic',
+} as const;
+
+export interface BoxUpdate {
+  boxType: BoxUpdateBoxType;
 }
 
 export type WashSessionStatus = typeof WashSessionStatus[keyof typeof WashSessionStatus];
@@ -727,6 +872,13 @@ tier?: string;
 export type ListVehiclesParams = {
 q?: string;
 type?: string;
+};
+
+export type ListOperationServicesParams = {
+/**
+ * @minimum 1
+ */
+branchId?: number;
 };
 
 export type ListOperationVisitsParams = {

@@ -22,6 +22,7 @@ import type {
 import type {
   Alert,
   AuthResponse,
+  BoxUpdate,
   Branch,
   BranchPerformance,
   ChemicalLevel,
@@ -34,12 +35,16 @@ import type {
   HealthStatus,
   ListCustomersParams,
   ListDevicesParams,
+  ListOperationServicesParams,
   ListOperationVisitsParams,
   ListVehiclesParams,
   LoginInput,
   Membership,
   ModeInput,
   OperationOrderInput,
+  OperationService,
+  OperationServiceInput,
+  OperationServiceUpdate,
   OperationVisit,
   OperationVisitActionInput,
   OperationVisitInput,
@@ -599,6 +604,83 @@ export function useListBoxes<TData = Awaited<ReturnType<typeof listBoxes>>, TErr
 
 
 
+export const getListAllBoxesUrl = () => {
+
+
+
+
+  return `/api/boxes`
+}
+
+/**
+ * @summary List all wash boxes
+ */
+export const listAllBoxes = async ( options?: RequestInit): Promise<WashBox[]> => {
+
+  return customFetch<WashBox[]>(getListAllBoxesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAllBoxesQueryKey = () => {
+    return [
+    `/api/boxes`
+    ] as const;
+    }
+
+
+export const getListAllBoxesQueryOptions = <TData = Awaited<ReturnType<typeof listAllBoxes>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAllBoxes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAllBoxesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAllBoxes>>> = ({ signal }) => listAllBoxes({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAllBoxes>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAllBoxesQueryResult = NonNullable<Awaited<ReturnType<typeof listAllBoxes>>>
+export type ListAllBoxesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List all wash boxes
+ */
+
+export function useListAllBoxes<TData = Awaited<ReturnType<typeof listAllBoxes>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAllBoxes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAllBoxesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
 export const getGetBoxUrl = (id: number,) => {
 
 
@@ -675,6 +757,78 @@ export function useGetBox<TData = Awaited<ReturnType<typeof getBox>>, TError = E
 
 
 
+
+export const getUpdateBoxUrl = (id: number,) => {
+
+
+
+
+  return `/api/boxes/${id}`
+}
+
+/**
+ * @summary Set the wash box operating type
+ */
+export const updateBox = async (id: number,
+    boxUpdate: BoxUpdate, options?: RequestInit): Promise<WashBox> => {
+
+  return customFetch<WashBox>(getUpdateBoxUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      boxUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateBoxMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBox>>, TError,{id: number;data: BodyType<BoxUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateBox>>, TError,{id: number;data: BodyType<BoxUpdate>}, TContext> => {
+
+const mutationKey = ['updateBox'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateBox>>, {id: number;data: BodyType<BoxUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateBox(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateBoxMutationResult = NonNullable<Awaited<ReturnType<typeof updateBox>>>
+    export type UpdateBoxMutationBody = BodyType<BoxUpdate>
+    export type UpdateBoxMutationError = ErrorType<void>
+
+    /**
+ * @summary Set the wash box operating type
+ */
+export const useUpdateBox = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBox>>, TError,{id: number;data: BodyType<BoxUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateBox>>,
+        TError,
+        {id: number;data: BodyType<BoxUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateBoxMutationOptions(options));
+    }
 
 export const getListSessionsUrl = () => {
 
@@ -2662,6 +2816,233 @@ export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TE
 
 
 
+
+export const getListOperationServicesUrl = (params?: ListOperationServicesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/operations/services?${stringifiedParams}` : `/api/operations/services`
+}
+
+/**
+ * @summary List wash services globally or for a branch
+ */
+export const listOperationServices = async (params?: ListOperationServicesParams, options?: RequestInit): Promise<OperationService[]> => {
+
+  return customFetch<OperationService[]>(getListOperationServicesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOperationServicesQueryKey = (params?: ListOperationServicesParams,) => {
+    return [
+    `/api/operations/services`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListOperationServicesQueryOptions = <TData = Awaited<ReturnType<typeof listOperationServices>>, TError = ErrorType<unknown>>(params?: ListOperationServicesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOperationServices>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOperationServicesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOperationServices>>> = ({ signal }) => listOperationServices(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOperationServices>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListOperationServicesQueryResult = NonNullable<Awaited<ReturnType<typeof listOperationServices>>>
+export type ListOperationServicesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List wash services globally or for a branch
+ */
+
+export function useListOperationServices<TData = Awaited<ReturnType<typeof listOperationServices>>, TError = ErrorType<unknown>>(
+ params?: ListOperationServicesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOperationServices>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListOperationServicesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateOperationServiceUrl = () => {
+
+
+
+
+  return `/api/operations/services`
+}
+
+/**
+ * @summary Create a wash service
+ */
+export const createOperationService = async (operationServiceInput: OperationServiceInput, options?: RequestInit): Promise<OperationService> => {
+
+  return customFetch<OperationService>(getCreateOperationServiceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      operationServiceInput,)
+  }
+);}
+
+
+
+
+export const getCreateOperationServiceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOperationService>>, TError,{data: BodyType<OperationServiceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createOperationService>>, TError,{data: BodyType<OperationServiceInput>}, TContext> => {
+
+const mutationKey = ['createOperationService'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createOperationService>>, {data: BodyType<OperationServiceInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createOperationService(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateOperationServiceMutationResult = NonNullable<Awaited<ReturnType<typeof createOperationService>>>
+    export type CreateOperationServiceMutationBody = BodyType<OperationServiceInput>
+    export type CreateOperationServiceMutationError = ErrorType<void>
+
+    /**
+ * @summary Create a wash service
+ */
+export const useCreateOperationService = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOperationService>>, TError,{data: BodyType<OperationServiceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createOperationService>>,
+        TError,
+        {data: BodyType<OperationServiceInput>},
+        TContext
+      > => {
+      return useMutation(getCreateOperationServiceMutationOptions(options));
+    }
+
+export const getUpdateOperationServiceUrl = (id: number,) => {
+
+
+
+
+  return `/api/operations/services/${id}`
+}
+
+/**
+ * @summary Update or deactivate a wash service
+ */
+export const updateOperationService = async (id: number,
+    operationServiceUpdate: OperationServiceUpdate, options?: RequestInit): Promise<OperationService> => {
+
+  return customFetch<OperationService>(getUpdateOperationServiceUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      operationServiceUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateOperationServiceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOperationService>>, TError,{id: number;data: BodyType<OperationServiceUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateOperationService>>, TError,{id: number;data: BodyType<OperationServiceUpdate>}, TContext> => {
+
+const mutationKey = ['updateOperationService'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateOperationService>>, {id: number;data: BodyType<OperationServiceUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateOperationService(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateOperationServiceMutationResult = NonNullable<Awaited<ReturnType<typeof updateOperationService>>>
+    export type UpdateOperationServiceMutationBody = BodyType<OperationServiceUpdate>
+    export type UpdateOperationServiceMutationError = ErrorType<void>
+
+    /**
+ * @summary Update or deactivate a wash service
+ */
+export const useUpdateOperationService = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOperationService>>, TError,{id: number;data: BodyType<OperationServiceUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateOperationService>>,
+        TError,
+        {id: number;data: BodyType<OperationServiceUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateOperationServiceMutationOptions(options));
+    }
 
 export const getListOperationVisitsUrl = (params: ListOperationVisitsParams,) => {
   const normalizedParams = new URLSearchParams();
