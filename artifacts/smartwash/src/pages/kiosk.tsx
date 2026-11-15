@@ -6,7 +6,7 @@ import {
   Wifi, ShieldCheck, Leaf, Zap, Phone, ChevronRight,
   QrCode, CreditCard, Wallet, Star, Wind,
   Pause, Play, Square, Printer, ArrowRight,
-  AlertTriangle, Gauge, FlaskConical, LogOut, User,
+  AlertTriangle, Gauge, FlaskConical, User,
   Camera, RefreshCw, CheckCheck, Clock, Ban, Bike,
   Banknote, Smartphone
 } from "lucide-react";
@@ -98,7 +98,7 @@ const SIDEBAR_STEP: Record<Screen, number> = {
   plate: 0, select: 1, payment: 2, "self-service": 3, "auto-wash": 3,
 };
 
-function Sidebar({ screen, userName, onLogout }: { screen: Screen; userName?: string; onLogout?: () => void }) {
+function Sidebar({ screen, userName }: { screen: Screen; userName?: string }) {
   const now = useRealTimeClock();
   const step = SIDEBAR_STEP[screen];
   const icons = [Camera, QrCode, Banknote, Droplets, CheckCircle2];
@@ -176,12 +176,7 @@ function Sidebar({ screen, userName, onLogout }: { screen: Screen; userName?: st
             <span className="mx-1 text-slate-700">•</span>
             <span className="text-[9px] text-slate-500 font-mono">v2.4.1</span>
           </div>
-          {onLogout && (
-            <button onClick={onLogout} className="flex items-center gap-1 text-[9px] text-slate-600 hover:text-red-400 transition-colors">
-              <LogOut className="w-3 h-3" />
-              Đăng xuất
-            </button>
-          )}
+          <span className="text-[9px] text-amber-500">Phiên dùng chung</span>
         </div>
       </div>
     </div>
@@ -1068,18 +1063,12 @@ export default function KioskPage() {
   const [plate, setPlate] = useState("");
   const [service, setService] = useState<ServiceType>("self-service");
   const [autoPkg, setAutoPkg] = useState<AutoPackage>("standard");
-  const [, setLocation] = useLocation();
 
   const { data: user } = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
   const { data: wallet } = useGetWallet({ query: { queryKey: getGetWalletQueryKey(), retry: false, enabled: !!user } });
 
   const walletBalance = wallet?.balance ?? undefined;
   const userName = user?.name ?? undefined;
-
-  const handleLogout = useCallback(() => {
-    localStorage.removeItem("sw_token");
-    setLocation("/login");
-  }, [setLocation]);
 
   const navigate = useCallback((to: Screen) => {
     setTransitioning(true);
@@ -1107,7 +1096,7 @@ export default function KioskPage() {
       `}</style>
 
       <div className="w-full h-full grid" style={{ gridTemplateColumns:"220px 1fr" }}>
-        <Sidebar screen={screen} userName={userName} onLogout={user ? handleLogout : undefined} />
+        <Sidebar screen={screen} userName={userName} />
 
         <div key={screen} className={`screen-enter overflow-hidden flex flex-col ${transitioning ? "opacity-0" : ""}`}
           style={{ transition:"opacity .14s ease" }}>

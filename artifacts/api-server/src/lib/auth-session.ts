@@ -14,6 +14,7 @@ export type AuthenticatedUser = {
   role: string;
   branchId: number | null;
   isActive: boolean;
+  isPreview: boolean;
 };
 
 function sessionSecret() {
@@ -26,10 +27,11 @@ function sign(payload: string) {
   return createHmac("sha256", sessionSecret()).update(payload).digest("base64url");
 }
 
-export function createSessionToken(userId: number) {
+export function createSessionToken(userId: number, isPreview = false) {
   const payload = Buffer.from(JSON.stringify({
     userId,
     exp: Date.now() + SESSION_MAX_AGE_MS,
+    preview: isPreview,
   })).toString("base64url");
   return `${payload}.${sign(payload)}`;
 }
@@ -61,9 +63,10 @@ function decodeSessionToken(token: string) {
   if (actual.length !== expected.length || !timingSafeEqual(actual, expected)) return null;
 
   try {
-    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { userId?: unknown; exp?: unknown };
+    const data = JSON.parse(Buffer.from(payload, "base64url").toString("utf8")) as { userId?: unknown; exp?: unknown; preview?: unknown };
     if (!Number.isInteger(data.userId) || typeof data.exp !== "number" || data.exp <= Date.now()) return null;
-    return { userId: data.userId as number };
+    if (data.preview !== undefined && typeof data.preview !== "boolean") return null;
+    return { userId: data.userId as number, isPreview: data.preview === true };
   } catch {
     return null;
   }
@@ -89,7 +92,7 @@ export async function authenticateRequest(req: Request): Promise<AuthenticatedUs
     .where(eq(usersTable.id, session.userId));
 
   if (!user || !user.isActive) return null;
-  return user;
+  return { ...user, isPreview: session.isPreview };
 }
 
 export function setSessionCookie(res: Response, token: string) {

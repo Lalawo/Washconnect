@@ -1,10 +1,10 @@
-import { Switch, Route, Router as WouterRouter, Redirect, useLocation } from "wouter";
+import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import NotFound from "@/pages/not-found";
 import LoginPage from "@/pages/login";
-import { getGetMeQueryKey, useGetMe, useLogout } from "@workspace/api-client-react";
+import { getGetMeQueryKey, useGetMe } from "@workspace/api-client-react";
 
 import { AppLayout } from "@/components/layout/AppLayout";
 import { HeaderProvider } from "@/contexts/HeaderContext";
@@ -30,8 +30,6 @@ const queryClient = new QueryClient();
 
 function ProtectedRouter() {
   const auth = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
-  const logout = useLogout();
-  const [, setLocation] = useLocation();
 
   if (auth.isLoading) {
     return (
@@ -42,20 +40,7 @@ function ProtectedRouter() {
   }
   if (auth.isError || !auth.data) return <Redirect to="/login" />;
   if (auth.data.role !== "admin" && auth.data.role !== "supervisor") {
-    return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-950 px-4 text-center text-slate-100">
-        <h1 className="text-xl font-bold">Tài khoản không có quyền quản trị</h1>
-        <p className="max-w-md text-sm text-slate-400">Hãy đăng nhập bằng tài khoản nhân viên được cấp quyền.</p>
-        <button
-          type="button"
-          className="rounded-lg bg-cyan-400 px-4 py-2 text-sm font-semibold text-slate-950 disabled:opacity-60"
-          disabled={logout.isPending}
-          onClick={() => logout.mutate(undefined, { onSettled: () => setLocation("/login") })}
-        >
-          Đăng xuất
-        </button>
-      </main>
-    );
+    return <Redirect to="/login" />;
   }
 
   return (

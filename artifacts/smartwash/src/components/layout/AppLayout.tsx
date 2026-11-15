@@ -2,13 +2,12 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import {
   Home, Droplets, QrCode, Wallet, Award, Clock,
-  LayoutDashboard, Server, Wrench, LogOut, User,
+  LayoutDashboard, Server, Wrench, User,
   Users, Bike, ChevronDown, ChevronRight,
   Building2, BarChart2, ShieldCheck, Boxes,
   Package, DollarSign, Tag, ClipboardList
 } from "lucide-react";
 import { getGetMeQueryKey, useGetMe } from "@workspace/api-client-react";
-import { Button } from "@/components/ui/button";
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -68,11 +67,6 @@ export default function AppLayout({ children }: AppLayoutProps) {
       setLocation("/kiosk");
     }
   }, [isLoading, user, location, setLocation]);
-
-  const handleLogout = () => {
-    localStorage.removeItem("sw_token");
-    setLocation("/login");
-  };
 
   const NavItem = ({ href, icon: Icon, label }: { href: string; icon: any; label: string }) => {
     const isActive = location === href || (href.length > 1 && location.startsWith(href) && (location.length === href.length || location[href.length] === "/"));
@@ -184,10 +178,7 @@ export default function AppLayout({ children }: AppLayoutProps) {
               <div className="text-[9px] text-primary uppercase tracking-widest">{user?.role || "customer"}</div>
             </div>
           </div>
-          <Button variant="outline" size="sm" className="w-full justify-start text-muted-foreground text-xs" onClick={handleLogout}>
-            <LogOut className="w-3.5 h-3.5 mr-2" />
-            Đăng xuất
-          </Button>
+          <div className="px-2 text-[10px] text-amber-500">Phiên quản trị dùng chung</div>
         </div>
       </aside>
 

@@ -41,6 +41,25 @@ export const LoginResponse = zod.object({
 
 
 /**
+ * @summary Start the shared no-password preview session
+ */
+export const CreatePreviewSessionResponse = zod.object({
+  "token": zod.string(),
+  "user": zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string().nullish(),
+  "role": zod.enum(['customer', 'technician', 'supervisor', 'admin']),
+  "membershipTier": zod.enum(['bronze', 'silver', 'gold', 'platinum']).optional(),
+  "walletBalance": zod.number().optional(),
+  "points": zod.number().optional(),
+  "createdAt": zod.string().optional()
+})
+})
+
+
+/**
  * @summary Register new user
  */
 export const registerBodyNameMin = 2;

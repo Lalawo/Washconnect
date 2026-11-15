@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation } from "wouter";
-import { useQueryClient } from "@tanstack/react-query";
 import { 
   LayoutDashboard, 
   MapPin, 
@@ -21,13 +20,11 @@ import {
   Truck,
   ClipboardList,
   ScanLine,
-  LogOut,
 } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useHeader } from "@/contexts/HeaderContext";
-import { useGetMe, useLogout } from "@workspace/api-client-react";
+import { useGetMe } from "@workspace/api-client-react";
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -93,8 +90,6 @@ const navItems = [
 export function AppLayout({ children }: AppLayoutProps) {
   const [location, setLocation] = useLocation();
   const currentUser = useGetMe();
-  const logout = useLogout();
-  const queryClient = useQueryClient();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isCollapsed, setIsCollapsed] = useState(false);
   const { title, breadcrumb } = useHeader();
@@ -353,23 +348,6 @@ export function AppLayout({ children }: AppLayoutProps) {
               </div>
               <ChevronDown className="h-4 w-4 hidden sm:block" style={{ color: "hsl(215,16%,47%)" }} />
             </div>
-            <button
-              type="button"
-              className="flex h-9 items-center gap-2 rounded-md border px-3 text-xs font-medium transition hover:bg-slate-50 disabled:opacity-50"
-              style={{ borderColor: "hsl(214,32%,88%)", color: "hsl(215,16%,35%)" }}
-              aria-label="Đăng xuất"
-              title="Đăng xuất"
-              disabled={logout.isPending}
-              onClick={() => logout.mutate(undefined, {
-                onSettled: () => {
-                  queryClient.clear();
-                  setLocation("/login");
-                },
-              })}
-            >
-              <LogOut className="h-4 w-4" />
-              <span className="hidden lg:inline">Đăng xuất</span>
-            </button>
           </div>
         </header>
 

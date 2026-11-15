@@ -1,6 +1,6 @@
 import { Router, type IRouter, type Request } from "express";
 import { db, usersTable, membershipsTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { GetMeResponse, LoginBody, LoginResponse, RegisterBody } from "@workspace/api-zod";
 import { authenticateRequest, clearSessionCookie, createSessionToken, setSessionCookie } from "../lib/auth-session";
 import { hashPassword, verifyPassword } from "../lib/passwords";
@@ -80,6 +80,35 @@ router.post("/auth/login", async (req, res): Promise<void> => {
   }));
 });
 
+router.post("/auth/preview", async (_req, res): Promise<void> => {
+  const [admin] = await db
+    .select()
+    .from(usersTable)
+    .where(and(eq(usersTable.role, "admin"), eq(usersTable.isActive, true)))
+    .orderBy(usersTable.id)
+    .limit(1);
+  if (!admin) {
+    res.status(503).json({ error: "No active administrator is available for preview." });
+    return;
+  }
+  const token = createSessionToken(admin.id, true);
+  setSessionCookie(res, token);
+  res.json(LoginResponse.parse({
+    token,
+    user: {
+      id: admin.id,
+      name: "Phiên quản trị dùng chung",
+      phone: "",
+      email: null,
+      role: "admin",
+      membershipTier: admin.membershipTier,
+      walletBalance: Number(admin.walletBalance),
+      points: admin.points,
+      createdAt: admin.createdAt.toISOString(),
+    },
+  }));
+});
+
 router.post("/auth/register", async (req, res): Promise<void> => {
   const parsed = RegisterBody.safeParse(req.body);
   if (!parsed.success) {
@@ -149,9 +178,9 @@ router.get("/auth/me", async (req, res): Promise<void> => {
   }
   res.json(GetMeResponse.parse({
     id: record.id,
-    name: record.name,
-    phone: record.phone,
-    email: record.email,
+    name: user.isPreview ? "Phiên quản trị dùng chung" : record.name,
+    phone: user.isPreview ? "" : record.phone,
+    email: user.isPreview ? null : record.email,
     role: record.role,
     membershipTier: record.membershipTier,
     walletBalance: Number(record.walletBalance),

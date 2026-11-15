@@ -243,6 +243,76 @@ export const useLogin = <TError = ErrorType<void>,
       return useMutation(getLoginMutationOptions(options));
     }
 
+export const getCreatePreviewSessionUrl = () => {
+
+
+
+
+  return `/api/auth/preview`
+}
+
+/**
+ * @summary Start the shared no-password preview session
+ */
+export const createPreviewSession = async ( options?: RequestInit): Promise<AuthResponse> => {
+
+  return customFetch<AuthResponse>(getCreatePreviewSessionUrl(),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCreatePreviewSessionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPreviewSession>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPreviewSession>>, TError,void, TContext> => {
+
+const mutationKey = ['createPreviewSession'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPreviewSession>>, void> = () => {
+
+
+          return  createPreviewSession(requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePreviewSessionMutationResult = NonNullable<Awaited<ReturnType<typeof createPreviewSession>>>
+
+    export type CreatePreviewSessionMutationError = ErrorType<void>
+
+    /**
+ * @summary Start the shared no-password preview session
+ */
+export const useCreatePreviewSession = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPreviewSession>>, TError,void, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPreviewSession>>,
+        TError,
+        void,
+        TContext
+      > => {
+      return useMutation(getCreatePreviewSessionMutationOptions(options));
+    }
+
 export const getRegisterUrl = () => {
 
 

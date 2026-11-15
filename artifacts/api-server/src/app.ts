@@ -30,7 +30,7 @@ app.use(cors());
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-const publicApiPaths = new Set(["/healthz", "/auth/login", "/auth/register", "/auth/logout"]);
+const publicApiPaths = new Set(["/healthz", "/auth/login", "/auth/preview", "/auth/register", "/auth/logout"]);
 app.use("/api", (req, res, next): void => {
   if (publicApiPaths.has(req.path)) {
     next();

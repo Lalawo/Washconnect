@@ -71,6 +71,21 @@ paths:
         "401":
           description: Invalid credentials
 
+  /auth/preview:
+    post:
+      operationId: createPreviewSession
+      tags: [auth]
+      summary: Start the shared no-password preview session
+      responses:
+        "200":
+          description: Preview session started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "503":
+          description: No active administrator is available
+
   /auth/register:
     post:
       operationId: register
