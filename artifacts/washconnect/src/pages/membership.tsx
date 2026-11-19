@@ -1,12 +1,32 @@
 import { useMemo, useState } from "react";
-import { getListMembershipsQueryKey, useListMemberships, type MembershipListItem } from "@workspace/api-client-react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  getListMembershipsQueryKey,
+  useListMemberships,
+  useUpdateMembershipCard,
+  type MembershipListItem,
+} from "@workspace/api-client-react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Search } from "lucide-react";
+import { Check, Search, X } from "lucide-react";
 import { MetricCard, ModuleHeader } from "./modules/shared";
 import { formatDateTime, getApiError } from "./modules/shared-utils";
+
+type VehicleType = MembershipListItem["coveredVehicleTypes"][number];
+type WashMode = MembershipListItem["coveredModes"][number];
+const vehicleOptions: { value: VehicleType; label: string }[] = [
+  { value: "motorcycle", label: "Xe máy" },
+  { value: "car", label: "Ô tô" },
+  { value: "commercial", label: "Xe thương mại" },
+];
+const modeOptions: { value: WashMode; label: string }[] = [
+  { value: "manual", label: "Thủ công" },
+  { value: "self", label: "Tự phục vụ" },
+  { value: "automatic", label: "Tự động" },
+];
 
 function tierClass(tier: string) {
   return {
@@ -18,10 +38,17 @@ function tierClass(tier: string) {
 }
 
 export default function Membership() {
+  const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [coveredVehicleTypes, setCoveredVehicleTypes] = useState<VehicleType[]>([]);
+  const [coveredModes, setCoveredModes] = useState<WashMode[]>([]);
+  const [saveError, setSaveError] = useState("");
   const membershipsQuery = useListMemberships({
     query: { queryKey: getListMembershipsQueryKey(), refetchInterval: 30000 },
   });
+  const updateMembership = useUpdateMembershipCard();
+  const saving = updateMembership.isPending;
   const memberships = membershipsQuery.data ?? [];
   const filtered = useMemo(() => {
     const search = searchQuery.trim().toLowerCase();
@@ -35,6 +62,29 @@ export default function Membership() {
   }, [memberships, searchQuery]);
   const activeCount = memberships.filter((membership) => membership.status === "active").length;
   const expiredCount = memberships.length - activeCount;
+  const beginEdit = (membership: MembershipListItem) => {
+    setEditingId(membership.id);
+    setCoveredVehicleTypes(membership.coveredVehicleTypes);
+    setCoveredModes(membership.coveredModes);
+    setSaveError("");
+  };
+  const saveCoverage = async (id: number) => {
+    if (!coveredVehicleTypes.length || !coveredModes.length) {
+      setSaveError("Chọn ít nhất một loại xe và một hình thức rửa.");
+      return;
+    }
+    try {
+      await updateMembership.mutateAsync({
+        id,
+        data: { coveredVehicleTypes, coveredModes },
+      });
+      await queryClient.invalidateQueries({ queryKey: getListMembershipsQueryKey() });
+      setEditingId(null);
+      setSaveError("");
+    } catch (error) {
+      setSaveError(getApiError(error));
+    }
+  };
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -77,6 +127,7 @@ export default function Membership() {
                   <TableHead className="text-right">Điểm</TableHead>
                   <TableHead className="text-right">Tổng lượt rửa</TableHead>
                   <TableHead>Hết hạn</TableHead>
+                  <TableHead>Phạm vi gói</TableHead>
                   <TableHead>Trạng thái</TableHead>
                   <TableHead>Tham gia từ</TableHead>
                 </TableRow>
@@ -97,6 +148,70 @@ export default function Membership() {
                     <TableCell className="text-slate-500">
                       {membership.expiryDate ? new Date(membership.expiryDate).toLocaleDateString("vi-VN") : "Không giới hạn"}
                     </TableCell>
+                    <TableCell className="min-w-64">
+                      {editingId === membership.id ? (
+                        <div className="space-y-2">
+                          <div className="flex flex-wrap gap-x-3 gap-y-1">
+                            {vehicleOptions.map(({ value, label }) => (
+                              <label key={value} className="inline-flex items-center gap-1 text-xs">
+                                <input
+                                  type="checkbox"
+                                  checked={coveredVehicleTypes.includes(value)}
+                                  onChange={(event) => setCoveredVehicleTypes((current) =>
+                                    event.target.checked
+                                      ? [...current, value]
+                                      : current.filter((item) => item !== value),
+                                  )}
+                                />
+                                {label}
+                              </label>
+                            ))}
+                          </div>
+                          <div className="flex flex-wrap gap-x-3 gap-y-1">
+                            {modeOptions.map(({ value, label }) => (
+                              <label key={value} className="inline-flex items-center gap-1 text-xs">
+                                <input
+                                  type="checkbox"
+                                  checked={coveredModes.includes(value)}
+                                  onChange={(event) => setCoveredModes((current) =>
+                                    event.target.checked
+                                      ? [...current, value]
+                                      : current.filter((item) => item !== value),
+                                  )}
+                                />
+                                {label}
+                              </label>
+                            ))}
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Button size="sm" className="h-7" disabled={saving} onClick={() => void saveCoverage(membership.id)}>
+                              <Check className="mr-1 h-3 w-3" /> Lưu
+                            </Button>
+                            <Button size="sm" variant="ghost" className="h-7" disabled={saving} onClick={() => setEditingId(null)}>
+                              <X className="mr-1 h-3 w-3" /> Hủy
+                            </Button>
+                          </div>
+                          {saveError && <p role="alert" className="text-xs text-rose-700">{saveError}</p>}
+                        </div>
+                      ) : (
+                        <div>
+                          <p className="text-xs text-slate-700">
+                            {vehicleOptions.filter(({ value }) => membership.coveredVehicleTypes.includes(value)).map(({ label }) => label).join(", ")}
+                          </p>
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            {modeOptions.filter(({ value }) => membership.coveredModes.includes(value)).map(({ label }) => label).join(", ")}
+                          </p>
+                          <Button
+                            size="sm"
+                            variant="link"
+                            className="h-6 px-0 text-xs"
+                            onClick={() => beginEdit(membership)}
+                          >
+                            Cấu hình phạm vi
+                          </Button>
+                        </div>
+                      )}
+                    </TableCell>
                     <TableCell>
                       <Badge variant="outline" className={membership.status === "active"
                         ? "border-emerald-200 bg-emerald-50 text-emerald-700"
@@ -109,7 +224,7 @@ export default function Membership() {
                 ))}
                 {!filtered.length && (
                   <TableRow>
-                    <TableCell colSpan={8} className="h-28 text-center text-slate-500">
+                    <TableCell colSpan={9} className="h-28 text-center text-slate-500">
                       {memberships.length ? "Không tìm thấy hội viên phù hợp." : "Chưa có hồ sơ thành viên được lưu."}
                     </TableCell>
                   </TableRow>

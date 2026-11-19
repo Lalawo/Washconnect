@@ -11,5 +11,6 @@ export type MembershipListItemStatus = typeof MembershipListItemStatus[keyof typ
 
 export const MembershipListItemStatus = {
   active: 'active',
+  suspended: 'suspended',
   expired: 'expired',
 } as const;

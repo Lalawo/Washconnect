@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   boolean,
   integer,
+  jsonb,
   numeric,
   pgTable,
   serial,
@@ -10,6 +11,12 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { branchesTable } from "./branches";
+
+export type WashServicePricingRule = {
+  vehicleType: "motorcycle" | "car" | "commercial";
+  mode: "manual" | "self" | "automatic";
+  price: number;
+};
 
 export const washServicesTable = pgTable(
   "wash_services",
@@ -22,6 +29,7 @@ export const washServicesTable = pgTable(
     price: numeric("price", { precision: 12, scale: 2 }).notNull().default("0"),
     vehicleTypes: text("vehicle_types").array().notNull().default(sql`ARRAY['car']::text[]`),
     modes: text("modes").array().notNull().default(sql`ARRAY['manual']::text[]`),
+    pricingRules: jsonb("pricing_rules").$type<WashServicePricingRule[]>().notNull().default([]),
     isActive: boolean("is_active").notNull().default(true),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

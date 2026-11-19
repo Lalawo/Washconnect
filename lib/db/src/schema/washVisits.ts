@@ -14,6 +14,7 @@ import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { branchesTable } from "./branches";
+import { membershipsTable } from "./memberships";
 
 export type WashOrderServiceSnapshot = {
   id: string;
@@ -64,6 +65,7 @@ export const washOrdersTable = pgTable(
     visitId: integer("visit_id")
       .notNull()
       .references(() => washVisitsTable.id),
+    membershipId: integer("membership_id").references(() => membershipsTable.id),
     services: jsonb("services")
       .$type<WashOrderServiceSnapshot[]>()
       .notNull()

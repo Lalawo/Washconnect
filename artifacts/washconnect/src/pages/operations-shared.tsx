@@ -2,10 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import {
   getListOperationVisitsQueryKey,
   getListOperationServicesQueryKey,
+  getListMembershipsQueryKey,
   useApplyOperationVisitAction,
   useConfirmOperationOrder,
   useCreateOperationVisit,
   useListBranches,
+  useListMemberships,
   useListOperationServices,
   useListOperationVisits,
   useUpdateOperationVisit,
@@ -14,6 +16,7 @@ import {
   type OperationVisitActionInput,
   type OperationVisitInput,
   type OperationVisitUpdate,
+  type MembershipListItem,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -56,6 +59,7 @@ type ServiceOption = {
 type VisitDraft = Pick<OperationVisitInput, "plate" | "confidence" | "lane" | "type" | "customer" | "customerKind" | "mode"> & {
   services: string[];
   paymentMethod: PaymentMethod;
+  membershipId: number | null;
 };
 
 const statusLabels: Record<VisitStatus, string> = {
@@ -117,6 +121,7 @@ const emptyDraft = (): VisitDraft => ({
   mode: "manual",
   services: [],
   paymentMethod: "cash",
+  membershipId: null,
 });
 
 const formatMoney = (amount: number) => new Intl.NumberFormat("vi-VN").format(amount) + " ₫";
@@ -133,6 +138,9 @@ const getErrorMessage = (error: unknown) =>
 export default function Operations() {
   const queryClient = useQueryClient();
   const branchesQuery = useListBranches();
+  const membershipsQuery = useListMemberships({
+    query: { queryKey: getListMembershipsQueryKey(), refetchInterval: 30000 },
+  });
   const branches = branchesQuery.data ?? [];
   const [branchId, setBranchId] = useState<number | null>(null);
   const activeBranchId = branchId ?? branches[0]?.id ?? 1;
@@ -174,6 +182,12 @@ export default function Operations() {
     },
   );
   const visits = visitsQuery.data ?? [];
+  const eligibleMemberships = (membershipsQuery.data ?? []).filter((membership: MembershipListItem) =>
+    membership.status === "active" &&
+    (!membership.expiryDate || new Date(membership.expiryDate).getTime() > Date.now()) &&
+    membership.coveredVehicleTypes.includes(draft.type) &&
+    membership.coveredModes.includes(draft.mode),
+  );
   const createVisitMutation = useCreateOperationVisit();
   const updateVisitMutation = useUpdateOperationVisit();
   const confirmOrderMutation = useConfirmOperationOrder();
@@ -218,6 +232,7 @@ export default function Operations() {
       mode: selected.mode,
       services: selected.services.map((service) => service.id),
       paymentMethod: selected.paymentMethod,
+      membershipId: null,
     });
     setDetailsSaved(true);
   }, [selectedId]); // Refresh the edit draft only when staff choose a different visit.
@@ -360,6 +375,9 @@ export default function Operations() {
     const payload: OperationOrderInput = {
       services: draft.services,
       paymentMethod: draft.paymentMethod,
+      ...(draft.paymentMethod === "package" && draft.membershipId
+        ? { membershipId: draft.membershipId }
+        : {}),
     };
     try {
       const updated = await confirmOrderMutation.mutateAsync({ id: selected.id, data: payload });
@@ -614,20 +632,20 @@ export default function Operations() {
                     </div>
                   </Field>
                   <Field label="Phân loại xe">
-                    <select value={draft.type} disabled={selected.orderConfirmed} onChange={(event) => { setDraft((current) => ({ ...current, type: event.target.value as VehicleType, services: [] })); setDetailsSaved(false); }} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus:ring-2 focus:ring-blue-200" data-testid="select-vehicle-type">
+                    <select value={draft.type} disabled={selected.orderConfirmed} onChange={(event) => { setDraft((current) => ({ ...current, type: event.target.value as VehicleType, services: [], membershipId: null })); setDetailsSaved(false); }} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus:ring-2 focus:ring-blue-200" data-testid="select-vehicle-type">
                       {Object.entries(typeLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
                     </select>
                   </Field>
                   <Field label="Khách hàng">
                     <div className="flex gap-2">
-                      <select value={draft.customerKind} disabled={selected.orderConfirmed} onChange={(event) => { const customerKind = event.target.value as VisitDraft["customerKind"]; setDraft((current) => ({ ...current, customerKind, customer: customerKind === "walkin" ? "Khách vãng lai" : current.customer })); setDetailsSaved(false); }} className="h-9 rounded-md border border-slate-200 bg-white px-2 text-xs" data-testid="select-customer-kind">
+                      <select value={draft.customerKind} disabled={selected.orderConfirmed} onChange={(event) => { const customerKind = event.target.value as VisitDraft["customerKind"]; setDraft((current) => ({ ...current, customerKind, customer: customerKind === "walkin" ? "Khách vãng lai" : current.customer, membershipId: null })); setDetailsSaved(false); }} className="h-9 rounded-md border border-slate-200 bg-white px-2 text-xs" data-testid="select-customer-kind">
                         <option value="walkin">Vãng lai</option><option value="customer">Thành viên</option>
                       </select>
-                      {draft.customerKind === "customer" && <Input value={draft.customer} disabled={selected.orderConfirmed} onChange={(event) => { setDraft((current) => ({ ...current, customer: event.target.value })); setDetailsSaved(false); }} className="h-9 min-w-0" placeholder="Tên khách hàng" data-testid="input-customer-name" />}
+                      {draft.customerKind === "customer" && <Input value={draft.customer} disabled={selected.orderConfirmed} onChange={(event) => { setDraft((current) => ({ ...current, customer: event.target.value, membershipId: null })); setDetailsSaved(false); }} className="h-9 min-w-0" placeholder="Tên khách hàng" data-testid="input-customer-name" />}
                     </div>
                   </Field>
                   <Field label="Hình thức rửa">
-                    <select value={draft.mode} disabled={selected.orderConfirmed} onChange={(event) => { setDraft((current) => ({ ...current, mode: event.target.value as WashMode, services: [] })); setDetailsSaved(false); }} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-wash-mode">
+                    <select value={draft.mode} disabled={selected.orderConfirmed} onChange={(event) => { setDraft((current) => ({ ...current, mode: event.target.value as WashMode, services: [], membershipId: null })); setDetailsSaved(false); }} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-wash-mode">
                       {Object.entries(modeLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
                     </select>
                   </Field>
@@ -675,16 +693,58 @@ export default function Operations() {
 
                 <div className="mt-4 grid gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-[1fr_auto] sm:items-center">
                   <Field label="Hình thức thanh toán">
-                    <select value={draft.paymentMethod} disabled={selected.orderConfirmed} onChange={(event) => setDraft((current) => ({ ...current, paymentMethod: event.target.value as PaymentMethod }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-payment-method">
+                    <select value={draft.paymentMethod} disabled={selected.orderConfirmed} onChange={(event) => setDraft((current) => ({ ...current, paymentMethod: event.target.value as PaymentMethod, membershipId: event.target.value === "package" ? current.membershipId : null }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-payment-method">
                       {Object.entries(paymentLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
                     </select>
                   </Field>
                   <div className="text-right"><p className="text-[10px] uppercase tracking-wide text-slate-500">Tổng đơn</p><p className="font-mono text-lg font-bold text-slate-900">{formatMoney(selected.orderConfirmed ? selected.totalAmount : draftTotal)}</p></div>
                 </div>
-                <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-slate-500"><KeyRound className="mt-0.5 h-3 w-3 shrink-0" />Quyền gói chỉ được giữ khi xác nhận đơn. QR/tiền mặt chỉ được nhân viên ghi nhận; chưa kết nối cổng thanh toán.</p>
+                {!selected.orderConfirmed && draft.paymentMethod === "package" && (
+                  <div className="mt-3">
+                    <Field label="Hội viên sử dụng gói">
+                      <select
+                        value={draft.membershipId ?? ""}
+                        disabled={membershipsQuery.isLoading || membershipsQuery.isError || !eligibleMemberships.length}
+                        onChange={(event) => {
+                          const membership = eligibleMemberships.find((item) => item.id === Number(event.target.value));
+                          if (!membership) {
+                            setDraft((current) => ({ ...current, membershipId: null }));
+                            return;
+                          }
+                          setDraft((current) => ({
+                            ...current,
+                            membershipId: membership.id,
+                            customerKind: "customer",
+                            customer: membership.customerName,
+                          }));
+                          if (draft.customerKind !== "customer" || draft.customer !== membership.customerName) {
+                            setDetailsSaved(false);
+                          }
+                        }}
+                        className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
+                        data-testid="select-package-membership"
+                      >
+                        <option value="">Chọn hội viên...</option>
+                        {eligibleMemberships.map((membership) => (
+                          <option value={membership.id} key={membership.id}>
+                            {membership.customerName} · {`HV-${String(membership.userId).padStart(6, "0")}`} · {membership.tier}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    {membershipsQuery.isError && <p role="alert" className="mt-1 text-xs text-rose-700">Không tải được danh sách hội viên: {getErrorMessage(membershipsQuery.error)}</p>}
+                    {!membershipsQuery.isLoading && !membershipsQuery.isError && !eligibleMemberships.length && (
+                      <p className="mt-1 text-xs text-amber-700">Không có gói đang hiệu lực cho loại xe và hình thức rửa đã chọn.</p>
+                    )}
+                    {draft.membershipId && !detailsSaved && (
+                      <p className="mt-1 text-xs text-amber-700">Lưu thông tin khách hàng trước khi xác nhận đơn sử dụng gói.</p>
+                    )}
+                  </div>
+                )}
+                <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-slate-500"><KeyRound className="mt-0.5 h-3 w-3 shrink-0" />Gói được giữ khi xác nhận và trừ lượt khi bắt đầu rửa. QR/tiền mặt chỉ được nhân viên ghi nhận; chưa kết nối cổng thanh toán.</p>
                 {!selected.orderConfirmed && (
                   <div className="mt-4 flex flex-wrap justify-end gap-2">
-                  <Button onClick={confirmOrder} disabled={busy || serviceQuery.isLoading || serviceQuery.isError || !detailsSaved || selected.confidence < 80 || duplicate || !draft.services.length} className="h-9 gap-2 rounded-lg bg-blue-700 px-4 text-white hover:bg-blue-800 disabled:opacity-45" data-testid="button-confirm-order"><CheckCircle2 className="h-4 w-4" />Xác nhận đơn & phân công</Button>
+                  <Button onClick={confirmOrder} disabled={busy || serviceQuery.isLoading || serviceQuery.isError || !detailsSaved || selected.confidence < 80 || duplicate || !draft.services.length || (draft.paymentMethod === "package" && (!draft.membershipId || membershipsQuery.isLoading || membershipsQuery.isError))} className="h-9 gap-2 rounded-lg bg-blue-700 px-4 text-white hover:bg-blue-800 disabled:opacity-45" data-testid="button-confirm-order"><CheckCircle2 className="h-4 w-4" />Xác nhận đơn & phân công</Button>
                   </div>
                 )}
               </CardContent>
@@ -778,7 +838,7 @@ export default function Operations() {
 
 function paymentStatusLabel(visit: OperationVisit): string {
   if (!visit.orderConfirmed) return "Chưa có đơn";
-  if (visit.paymentStatus === "package_covered") return "Gói đang giữ";
+  if (visit.paymentStatus === "package_covered") return visit.packageHeld ? "Gói đang giữ" : "Đã dùng gói";
   if (visit.paymentStatus === "corporate_credit") return "Công nợ được ghi nhận";
   return visit.paid ? "Đã thu" : "Chưa thu";
 }

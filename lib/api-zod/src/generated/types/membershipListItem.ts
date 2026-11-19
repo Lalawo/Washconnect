@@ -5,17 +5,23 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { MembershipListItemCoveredModesItem } from './membershipListItemCoveredModesItem';
+import type { MembershipListItemCoveredVehicleTypesItem } from './membershipListItemCoveredVehicleTypesItem';
 import type { MembershipListItemStatus } from './membershipListItemStatus';
 import type { MembershipListItemTier } from './membershipListItemTier';
 
 export interface MembershipListItem {
   id: number;
   userId: number;
+  /** @nullable */
+  cardNumber?: string | null;
   customerName: string;
   phone: string;
   tier: MembershipListItemTier;
   points: number;
   totalWashes: number;
+  coveredVehicleTypes: MembershipListItemCoveredVehicleTypesItem[];
+  coveredModes: MembershipListItemCoveredModesItem[];
   /** @nullable */
   expiryDate?: Date | null;
   status: MembershipListItemStatus;

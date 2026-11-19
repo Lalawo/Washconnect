@@ -11,4 +11,6 @@ export interface OperationOrderInput {
   /** @minItems 1 */
   services: string[];
   paymentMethod: OperationOrderInputPaymentMethod;
+  /** @minimum 1 */
+  membershipId?: number;
 }

@@ -1,4 +1,4 @@
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type Response } from "express";
 import {
   ApplyOperationVisitActionBody,
   ApplyOperationVisitActionParams,
@@ -15,14 +15,47 @@ import {
   branchesTable,
   db,
   washOrdersTable,
+  membershipsTable,
   washServicesTable,
+  usersTable,
   washVisitEventsTable,
   washVisitsTable,
+  type WashServicePricingRule,
   type WashOrderServiceSnapshot,
 } from "@workspace/db";
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { membershipEligibilityError } from "../lib/membership-eligibility";
 
 const router: IRouter = Router();
+const operationEventClients = new Map<number, Set<Response>>();
+
+function removeOperationEventClient(
+  branchId: number,
+  client: Response,
+): void {
+  const clients = operationEventClients.get(branchId);
+  if (!clients) return;
+  clients.delete(client);
+  if (clients.size === 0) operationEventClients.delete(branchId);
+}
+
+function publishOperationVisitChange(branchId: number, visitId: number): void {
+  const clients = operationEventClients.get(branchId);
+  if (!clients) return;
+
+  const message = `event: visit-change\ndata: ${JSON.stringify({ visitId })}\n\n`;
+  for (const client of clients) {
+    if (client.destroyed || client.writableEnded) {
+      removeOperationEventClient(branchId, client);
+      continue;
+    }
+    try {
+      client.write(message);
+    } catch {
+      removeOperationEventClient(branchId, client);
+    }
+  }
+}
 
 type VehicleType = "motorcycle" | "car" | "commercial";
 type WashMode = "manual" | "self" | "automatic";
@@ -52,6 +85,20 @@ function isUniqueViolation(error: unknown, depth = 0): boolean {
 
 function isPaymentCleared(paymentStatus: string): boolean {
   return ["paid", "package_covered", "corporate_credit"].includes(paymentStatus);
+}
+
+function servicePricingRules(
+  service: typeof washServicesTable.$inferSelect,
+): WashServicePricingRule[] {
+  return service.pricingRules.length
+    ? service.pricingRules
+    : service.vehicleTypes.flatMap((vehicleType) =>
+        service.modes.map((mode) => ({
+          vehicleType: vehicleType as WashServicePricingRule["vehicleType"],
+          mode: mode as WashServicePricingRule["mode"],
+          price: Number(service.price),
+        })),
+      );
 }
 
 async function getVisitView(id: number) {
@@ -99,6 +146,38 @@ async function getVisitView(id: number) {
     exitedAt: row.visit.exitedAt?.toISOString() ?? null,
   });
 }
+
+router.get("/operations/events", (req, res): void => {
+  const branchId = Number(req.query.branchId);
+  if (!Number.isSafeInteger(branchId) || branchId <= 0) {
+    res.status(400).json({ error: "Cần chọn cơ sở hợp lệ." });
+    return;
+  }
+
+  res.status(200);
+  res.set({
+    "Content-Type": "text/event-stream",
+    "Cache-Control": "no-cache, no-transform",
+    Connection: "keep-alive",
+    "X-Accel-Buffering": "no",
+  });
+  res.flushHeaders();
+  res.write("retry: 3000\n: connected\n\n");
+
+  const clients = operationEventClients.get(branchId) ?? new Set();
+  clients.add(res);
+  operationEventClients.set(branchId, clients);
+
+  const heartbeat = setInterval(() => {
+    if (!res.destroyed && !res.writableEnded) res.write(": keep-alive\n\n");
+  }, 25000);
+  heartbeat.unref();
+
+  res.on("close", () => {
+    clearInterval(heartbeat);
+    removeOperationEventClient(branchId, res);
+  });
+});
 
 router.get("/operations/visits", async (req, res): Promise<void> => {
   const parsed = ListOperationVisitsQueryParams.safeParse(req.query);
@@ -211,6 +290,7 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
       res.status(500).json({ error: "Không thể đọc lại lượt xe vừa tạo." });
       return;
     }
+    publishOperationVisitChange(response.branchId, response.id);
     res.status(201).json(response);
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -281,6 +361,7 @@ router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
       return;
     }
     const response = await getVisitView(updatedId.id);
+    if (response) publishOperationVisitChange(response.branchId, response.id);
     res.json(response);
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -308,7 +389,11 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
     | "already_confirmed"
     | "low_confidence"
     | "duplicate_services"
-    | "incompatible_service";
+    | "incompatible_service"
+    | "membership_required"
+    | "membership_inactive"
+    | "membership_customer_mismatch"
+    | "incompatible_membership";
   const result: { id: number } | { error: ConfirmOrderError } = await db.transaction(async (tx) => {
     const [visit] = await tx
       .select()
@@ -331,32 +416,72 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
       .select()
       .from(washServicesTable)
       .where(
-        and(
-          eq(washServicesTable.isActive, true),
-          or(isNull(washServicesTable.branchId), eq(washServicesTable.branchId, visit.branchId)),
-        ),
+        or(isNull(washServicesTable.branchId), eq(washServicesTable.branchId, visit.branchId)),
       )
       .orderBy(asc(washServicesTable.sortOrder), asc(washServicesTable.code));
     const serviceByCode = new Map<string, (typeof configuredServices)[number]>();
     for (const service of configuredServices) {
-      if (!serviceByCode.has(service.code) || service.branchId === visit.branchId) {
+      const existing = serviceByCode.get(service.code);
+      if (!existing || (existing.branchId !== visit.branchId && service.branchId === visit.branchId)) {
         serviceByCode.set(service.code, service);
       }
     }
     const selectedServices = parsed.data.services.map((code) => serviceByCode.get(code));
+    const selectedRules = selectedServices.map((service) =>
+      service
+        ? servicePricingRules(service).find(
+            (rule) =>
+              rule.vehicleType === visit.vehicleType &&
+              rule.mode === visit.washMode,
+          )
+        : undefined,
+    );
     if (
       selectedServices.some(
         (service) =>
-          !service || !service.vehicleTypes.includes(visit.vehicleType as VehicleType) || !service.modes.includes(visit.washMode as WashMode),
-      )
+          !service || !service.isActive,
+      ) ||
+      selectedRules.some((rule) => !rule)
     ) {
       return { error: "incompatible_service" as const };
     }
 
-    const snapshots: WashOrderServiceSnapshot[] = selectedServices.map((service) => ({
+    let membershipId: number | null = null;
+    if (parsed.data.paymentMethod === "package") {
+      if (!parsed.data.membershipId) return { error: "membership_required" as const };
+      const [membership] = await tx
+        .select()
+        .from(membershipsTable)
+        .where(eq(membershipsTable.id, parsed.data.membershipId))
+        .for("update");
+      if (!membership) return { error: "membership_required" as const };
+      const [customer] = await tx
+        .select({ id: usersTable.id, name: usersTable.name, role: usersTable.role })
+        .from(usersTable)
+        .where(eq(usersTable.id, membership.userId))
+        .limit(1);
+      if (
+        visit.customerKind !== "customer" ||
+        !customer ||
+        customer.role !== "customer" ||
+        customer.name !== visit.customerName
+      ) {
+        return { error: "membership_customer_mismatch" as const };
+      }
+      const eligibilityError = membershipEligibilityError(
+        membership,
+        visit.vehicleType,
+        visit.washMode,
+      );
+      if (eligibilityError === "inactive") return { error: "membership_inactive" as const };
+      if (eligibilityError) return { error: "incompatible_membership" as const };
+      membershipId = membership.id;
+    }
+
+    const snapshots: WashOrderServiceSnapshot[] = selectedServices.map((service, index) => ({
       id: service!.code,
       name: service!.name,
-      price: Number(service!.price),
+      price: selectedRules[index]!.price,
     }));
     const paymentMethod = parsed.data.paymentMethod as PaymentMethod;
     const paymentStatus =
@@ -370,6 +495,7 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
       .values({
         publicId: `WO-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
         visitId: visit.id,
+        membershipId,
         services: snapshots,
         totalAmount: snapshots.reduce((sum, service) => sum + service.price, 0).toString(),
         paymentMethod,
@@ -398,11 +524,16 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
       low_confidence: "Cần xác nhận biển số trước khi tạo đơn.",
       duplicate_services: "Không thể thêm cùng một dịch vụ nhiều lần.",
       incompatible_service: "Một hoặc nhiều dịch vụ không phù hợp với loại xe hoặc hình thức rửa.",
+      membership_required: "Chọn hội viên có thẻ thành viên để sử dụng gói.",
+      membership_inactive: "Thẻ thành viên đã hết hạn hoặc đang bị tạm khóa.",
+      membership_customer_mismatch: "Gói thành viên không thuộc khách hàng của lượt xe.",
+      incompatible_membership: "Gói thành viên không áp dụng cho loại xe hoặc hình thức rửa này.",
     };
     res.status(result.error === "not_found" ? 404 : 409).json({ error: messages[result.error] });
     return;
   }
   const response = await getVisitView(result.id);
+  if (response) publishOperationVisitChange(response.branchId, response.id);
   res.json(response);
 });
 
@@ -424,7 +555,11 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
     | "payment_not_required"
     | "exit_blocked"
     | "invalid_transition"
-    | "payment_required";
+    | "payment_required"
+    | "membership_required"
+    | "membership_inactive"
+    | "membership_customer_mismatch"
+    | "incompatible_membership";
   const result: { id: number } | { error: VisitActionError } = await db.transaction(async (tx) => {
     const [visit] = await tx
       .select()
@@ -466,8 +601,44 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
       switch (action) {
         case "start_wash":
           if (visit.status !== "assigned") return { error: "invalid_transition" as const };
+          if (order.paymentMethod === "package") {
+            if (!order.membershipId) return { error: "membership_required" as const };
+            const [membership] = await tx
+              .select()
+              .from(membershipsTable)
+              .where(eq(membershipsTable.id, order.membershipId))
+              .for("update");
+            if (!membership) return { error: "membership_required" as const };
+            const [customer] = await tx
+              .select({ id: usersTable.id, name: usersTable.name, role: usersTable.role })
+              .from(usersTable)
+              .where(eq(usersTable.id, membership.userId))
+              .limit(1);
+            if (
+              visit.customerKind !== "customer" ||
+              !customer ||
+              customer.role !== "customer" ||
+              customer.name !== visit.customerName
+            ) {
+              return { error: "membership_customer_mismatch" as const };
+            }
+            const eligibilityError = membershipEligibilityError(
+              membership,
+              visit.vehicleType,
+              visit.washMode,
+            );
+            if (eligibilityError === "inactive") return { error: "membership_inactive" as const };
+            if (eligibilityError) return { error: "incompatible_membership" as const };
+            await tx
+              .update(membershipsTable)
+              .set({ totalWashes: membership.totalWashes + 1 })
+              .where(eq(membershipsTable.id, membership.id));
+            orderPatch = { packageHeld: false };
+            message = "Bắt đầu rửa xe; quyền lợi gói thành viên đã được sử dụng.";
+          } else {
+            message = "Bắt đầu thực hiện rửa xe.";
+          }
           patch.status = "washing";
-          message = "Bắt đầu thực hiện rửa xe.";
           break;
         case "finish_wash":
           if (visit.status !== "washing") return { error: "invalid_transition" as const };
@@ -513,11 +684,16 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
       exit_blocked: "Chưa đủ điều kiện rời trạm. Cần hoàn tất đơn, thanh toán và bàn giao hoặc nhập lý do ngoại lệ.",
       invalid_transition: "Thao tác không phù hợp với trạng thái hiện tại.",
       payment_required: "Cần ghi nhận thanh toán trước khi bàn giao xe.",
+      membership_required: "Không tìm thấy gói thành viên được giữ cho đơn này.",
+      membership_inactive: "Thẻ thành viên đã hết hạn hoặc đang bị tạm khóa; chưa thể sử dụng gói.",
+      membership_customer_mismatch: "Gói thành viên không thuộc khách hàng của lượt xe.",
+      incompatible_membership: "Gói thành viên không áp dụng cho loại xe hoặc hình thức rửa này.",
     };
     res.status(result.error === "not_found" ? 404 : 409).json({ error: messages[result.error] });
     return;
   }
   const response = await getVisitView(result.id);
+  if (response) publishOperationVisitChange(response.branchId, response.id);
   res.json(response);
 });
 
