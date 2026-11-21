@@ -37,14 +37,23 @@ function LoadingPage({ label = "Đang kiểm tra phiên đăng nhập…" }: { l
 }
 
 function PublicLanding() {
+  const [, setLocation] = useLocation();
+  const enterDevelopmentPortal = () => {
+    sessionStorage.setItem("smartwash-dev-portal", "1");
+    setLocation("/staff");
+  };
   return (
     <main className="min-h-screen overflow-hidden bg-[#0c1820] text-[#edf7f5]">
       <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
         <Link href="/" className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#183c3c] text-[#55ddc7]"><Droplets size={20} /></span><span className="text-base font-black tracking-wider">SMART<span className="text-[#55ddc7]">WASH</span></span></Link>
-        <div className="flex items-center gap-2"><Link href="/sign-in" className="rounded-lg px-4 py-2.5 text-sm font-semibold text-[#bdd0cd] hover:bg-white/5">Đăng nhập</Link><Link href="/sign-up" className="rounded-lg bg-[#55ddc7] px-4 py-2.5 text-sm font-bold text-[#0c1820] hover:bg-[#79e7d8]">Truy cập cổng nhân viên <ArrowRight className="ml-1 inline h-4 w-4" /></Link></div>
+        {import.meta.env.DEV ? (
+          <button type="button" onClick={enterDevelopmentPortal} className="rounded-lg bg-[#55ddc7] px-4 py-2.5 text-sm font-bold text-[#0c1820] hover:bg-[#79e7d8]" data-testid="button-enter-dev-portal">Vào portal phát triển <ArrowRight className="ml-1 inline h-4 w-4" /></button>
+        ) : (
+          <div className="flex items-center gap-2"><Link href="/sign-in" className="rounded-lg px-4 py-2.5 text-sm font-semibold text-[#bdd0cd] hover:bg-white/5">Đăng nhập</Link><Link href="/sign-up" className="rounded-lg bg-[#55ddc7] px-4 py-2.5 text-sm font-bold text-[#0c1820] hover:bg-[#79e7d8]">Truy cập cổng nhân viên <ArrowRight className="ml-1 inline h-4 w-4" /></Link></div>
+        )}
       </header>
       <section className="mx-auto grid max-w-7xl gap-12 px-5 pb-20 pt-14 sm:px-8 lg:grid-cols-[1.2fr_.8fr] lg:items-center lg:pb-28 lg:pt-24">
-        <div className="relative"><div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#2b4b4d] bg-[#12272d] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.16em] text-[#92d9cd]"><span className="h-1.5 w-1.5 rounded-full bg-[#55ddc7]" /> Vận hành tại điểm rửa</div><h1 className="max-w-3xl text-[clamp(2.8rem,6vw,5.2rem)] font-semibold leading-[.98] tracking-[-.06em]">Mỗi lượt xe, một quy trình <span className="text-[#55ddc7]">rõ ràng.</span></h1><p className="mt-6 max-w-xl text-base leading-7 text-[#a8bfbc] sm:text-lg">SmartWash hỗ trợ nhân viên tiếp nhận xe, xác nhận dịch vụ và theo dõi từng bước rửa trong phạm vi chi nhánh được cấp quyền.</p><div className="mt-8 flex flex-wrap gap-3"><Link href="/sign-in" className="rounded-lg bg-[#55ddc7] px-5 py-3 text-sm font-bold text-[#0c1820] hover:bg-[#79e7d8]">Đăng nhập nhân viên <ArrowRight className="ml-2 inline h-4 w-4" /></Link><span className="inline-flex items-center gap-2 rounded-lg border border-[#345052] px-4 py-3 text-xs font-semibold text-[#adc2bd]"><LockKeyhole size={14} /> Quyền truy cập theo chi nhánh</span></div></div>
+        <div className="relative"><div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#2b4b4d] bg-[#12272d] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.16em] text-[#92d9cd]"><span className="h-1.5 w-1.5 rounded-full bg-[#55ddc7]" /> Vận hành tại điểm rửa</div><h1 className="max-w-3xl text-[clamp(2.8rem,6vw,5.2rem)] font-semibold leading-[.98] tracking-[-.06em]">Mỗi lượt xe, một quy trình <span className="text-[#55ddc7]">rõ ràng.</span></h1><p className="mt-6 max-w-xl text-base leading-7 text-[#a8bfbc] sm:text-lg">SmartWash hỗ trợ nhân viên tiếp nhận xe, xác nhận dịch vụ và theo dõi từng bước rửa trong phạm vi chi nhánh được cấp quyền.</p><div className="mt-8 flex flex-wrap gap-3">{import.meta.env.DEV ? <button type="button" onClick={enterDevelopmentPortal} className="rounded-lg bg-[#55ddc7] px-5 py-3 text-sm font-bold text-[#0c1820] hover:bg-[#79e7d8]" data-testid="button-enter-dev-portal-hero">Vào cổng nhân viên <ArrowRight className="ml-2 inline h-4 w-4" /></button> : <Link href="/sign-in" className="rounded-lg bg-[#55ddc7] px-5 py-3 text-sm font-bold text-[#0c1820] hover:bg-[#79e7d8]">Đăng nhập nhân viên <ArrowRight className="ml-2 inline h-4 w-4" /></Link>}<span className="inline-flex items-center gap-2 rounded-lg border border-[#345052] px-4 py-3 text-xs font-semibold text-[#adc2bd]">{import.meta.env.DEV ? <><ShieldCheck size={14} /> Chế độ phát triển · không cần đăng nhập</> : <><LockKeyhole size={14} /> Quyền truy cập theo chi nhánh</>}</span></div></div>
         <div className="grid gap-3 sm:grid-cols-2">
           <FeatureCard icon={<Droplets />} title="Tiếp nhận" text="Ghi nhận xe đến và tạo lượt vận hành bằng dữ liệu hệ thống." />
           <FeatureCard icon={<ShieldCheck />} title="Phân luồng" text="Chỉ xem điểm rửa được quản lý cấp quyền cho tài khoản." />
@@ -63,7 +72,9 @@ function FeatureCard({ icon, title, text }: { icon: ReactNode; title: string; te
 function HomeRedirect() {
   const { isLoaded, isSignedIn } = useAuth();
   if (!isLoaded) return <LoadingPage />;
-  return isSignedIn ? <Redirect to="/staff" /> : <PublicLanding />;
+  const hasDevelopmentAccess =
+    import.meta.env.DEV && sessionStorage.getItem("smartwash-dev-portal") === "1";
+  return isSignedIn || hasDevelopmentAccess ? <Redirect to="/staff" /> : <PublicLanding />;
 }
 
 function AuthPage({ signUp = false }: { signUp?: boolean }) {
@@ -76,9 +87,12 @@ function PortalAccessNotice({ title, description }: { title: string; description
 
 function StaffGate({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn } = useAuth();
-  const access = useGetMe({ query: { queryKey: getGetMeQueryKey(), enabled: isLoaded && Boolean(isSignedIn), retry: false } });
-  if (!isLoaded || (isSignedIn && access.isLoading)) return <LoadingPage />;
-  if (!isSignedIn) return <Redirect to="/" />;
+  const hasDevelopmentAccess =
+    import.meta.env.DEV && sessionStorage.getItem("smartwash-dev-portal") === "1";
+  const canLoadPortal = Boolean(isSignedIn || hasDevelopmentAccess);
+  const access = useGetMe({ query: { queryKey: getGetMeQueryKey(), enabled: isLoaded && canLoadPortal, retry: false } });
+  if (!isLoaded || (canLoadPortal && access.isLoading)) return <LoadingPage />;
+  if (!canLoadPortal) return <Redirect to="/" />;
   if (access.isError) return <main className="flex min-h-screen items-center justify-center bg-[#0d1418] p-5"><section className="max-w-xl rounded-xl border border-[#693f39] bg-[#211817] p-6"><h1 className="font-semibold text-[#ffe1d9]">Không thể kiểm tra quyền truy cập</h1><p className="mt-2 text-sm text-[#c8a49c]">{access.error instanceof Error ? access.error.message : "Vui lòng thử lại."}</p><button type="button" onClick={() => void access.refetch()} className="mt-4 rounded-lg bg-[#37d6c2] px-4 py-2 text-sm font-semibold text-[#0c1820]">Thử lại</button></section></main>;
   if (!access.data || access.data.status !== "active" || access.data.roles.length === 0) {
     return <PortalAccessNotice title="Chưa được cấp vai trò nhân viên" description="Tài khoản đã đăng nhập nhưng chưa được quản lý gán vai trò và phạm vi chi nhánh. Hãy liên hệ quản trị viên WashConnect để hoàn tất thiết lập." />;

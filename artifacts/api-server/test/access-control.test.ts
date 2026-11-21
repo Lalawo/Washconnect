@@ -3,8 +3,27 @@ import { test } from "node:test";
 import {
   hasBranchAccess,
   hasBranchPermission,
+  isDevelopmentPortalRequest,
   hasPermissionInScope,
 } from "../src/lib/access-control";
+
+test("development portal entry requires both the development runtime and opt-in header", () => {
+  const previousNodeEnv = process.env.NODE_ENV;
+  const request = { header: (name: string) => name === "x-smartwash-dev-portal" ? "1" : undefined };
+  try {
+    process.env.NODE_ENV = "development";
+    assert.equal(isDevelopmentPortalRequest(request), true);
+    assert.equal(
+      isDevelopmentPortalRequest({ header: () => undefined }),
+      false,
+    );
+    process.env.NODE_ENV = "production";
+    assert.equal(isDevelopmentPortalRequest(request), false);
+  } finally {
+    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previousNodeEnv;
+  }
+});
 
 test("platform administrators can access branches across the network", () => {
   assert.equal(

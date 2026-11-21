@@ -17,8 +17,18 @@ export default function StaffShell({
   auth: PortalAuthContext;
   children: React.ReactNode;
 }) {
-  const [location] = useLocation();
+  const [location, setLocation] = useLocation();
   const { signOut } = useClerk();
+  const isDevelopmentAccess =
+    import.meta.env.DEV && sessionStorage.getItem("smartwash-dev-portal") === "1";
+  const exitPortal = () => {
+    if (isDevelopmentAccess) {
+      sessionStorage.removeItem("smartwash-dev-portal");
+      setLocation("/");
+      return;
+    }
+    void signOut({ redirectUrl: basePath || "/" });
+  };
   return (
     <div className="min-h-screen bg-[#0d1418] text-[#eaf4f1]">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-[232px] flex-col border-r border-[#26383b] bg-[#111c20] md:flex">
@@ -31,6 +41,7 @@ export default function StaffShell({
         </div>
       </aside>
       <div className="md:pl-[232px]">
+        {isDevelopmentAccess && <div className="flex items-center justify-between gap-3 border-b border-[#345052] bg-[#17292e] px-4 py-2 text-[11px] text-[#acd5ce] md:px-6"><span><strong>Chế độ phát triển.</strong> Quyền thử nghiệm chỉ dùng trong môi trường này.</span><button type="button" onClick={exitPortal} className="shrink-0 font-semibold text-[#78e4d1] hover:text-white">Thoát portal</button></div>}
         <div className="border-b border-[#26383b] bg-[#111c20] px-3 py-2 md:hidden"><nav className="flex gap-2 overflow-x-auto">{navigation.map(({ href, label, icon: Icon }) => <Link key={href} href={href} className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${location === href ? "bg-[#1b393b] text-[#78e4d1]" : "text-[#9fb5b1]"}`}><Icon size={14} />{label}</Link>)}</nav></div>
         <main className="min-h-screen">{children}</main>
       </div>

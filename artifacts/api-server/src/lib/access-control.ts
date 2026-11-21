@@ -24,6 +24,9 @@ import {
   branchesTable,
 } from "@workspace/db";
 
+const DEVELOPMENT_PORTAL_CLERK_USER_ID = "dev:smartwash-portal";
+const DEVELOPMENT_PORTAL_HEADER = "x-smartwash-dev-portal";
+
 export type AccessScope = {
   scopeType: string;
   scopeId: string | null;
@@ -74,7 +77,44 @@ export function hasBranchPermission(
 
 const now = () => new Date();
 
+export function isDevelopmentPortalRequest(req: Pick<Request, "header">) {
+  return (
+    process.env.NODE_ENV === "development" &&
+    req.header(DEVELOPMENT_PORTAL_HEADER) === "1"
+  );
+}
+
+function isDevelopmentPortalUser(user: typeof appUsersTable.$inferSelect) {
+  return (
+    process.env.NODE_ENV === "development" &&
+    user.clerkUserId === DEVELOPMENT_PORTAL_CLERK_USER_ID
+  );
+}
+
+async function ensureDevelopmentPortalUser() {
+  const [user] = await db
+    .insert(appUsersTable)
+    .values({
+      clerkUserId: DEVELOPMENT_PORTAL_CLERK_USER_ID,
+      email: "developer@smartwash.local",
+      displayName: "Local developer",
+      status: "active",
+    })
+    .onConflictDoUpdate({
+      target: appUsersTable.clerkUserId,
+      set: {
+        email: "developer@smartwash.local",
+        displayName: "Local developer",
+        status: "active",
+        updatedAt: now(),
+      },
+    })
+    .returning();
+  return user;
+}
+
 export async function ensureAppUser(req: Request) {
+  if (isDevelopmentPortalRequest(req)) return ensureDevelopmentPortalUser();
   const clerkUserId = getAuth(req).userId;
   if (!clerkUserId) return null;
 
@@ -111,6 +151,28 @@ export async function ensureAppUser(req: Request) {
 export async function loadAccessContext(
   user: typeof appUsersTable.$inferSelect,
 ): Promise<AccessContext> {
+  if (isDevelopmentPortalUser(user)) {
+    const [permissionRows, branchRows] = await Promise.all([
+      db
+        .select({ permissionCode: permissionsTable.permissionCode })
+        .from(permissionsTable)
+        .where(eq(permissionsTable.status, "active")),
+      db.select({ id: branchesTable.id }).from(branchesTable),
+    ]);
+    const allowedBranchAccessLevels = new Map(
+      branchRows.map(({ id }) => [id, "ADMIN"] as const),
+    );
+    return {
+      user,
+      roles: ["location_manager"],
+      permissions: permissionRows.map(({ permissionCode }) => permissionCode),
+      scopes: [{ scopeType: "PLATFORM", scopeId: null, accessLevel: "ADMIN" }],
+      isPlatformAdmin: true,
+      allowedBranchIds: [...allowedBranchAccessLevels.keys()],
+      allowedBranchAccessLevels,
+    };
+  }
+
   const time = now();
   const activeAssignmentFilter = and(
     eq(userRoleAssignmentsTable.userId, user.id),
