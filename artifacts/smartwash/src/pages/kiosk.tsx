@@ -1,6 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import { useLocation } from "wouter";
-import { useGetMe, useGetWallet } from "@workspace/api-client-react";
+import { useClerk } from "@clerk/react";
+import {
+  getGetMeQueryKey,
+  getGetWalletQueryKey,
+  useGetMe,
+  useGetWallet,
+} from "@workspace/api-client-react";
+import { basePath } from "@/auth/clerk";
 import {
   Droplets, CloudSun, CheckCircle2, ScanLine,
   Wifi, ShieldCheck, Leaf, Zap, Phone, ChevronRight,
@@ -1068,18 +1074,17 @@ export default function KioskPage() {
   const [plate, setPlate] = useState("");
   const [service, setService] = useState<ServiceType>("self-service");
   const [autoPkg, setAutoPkg] = useState<AutoPackage>("standard");
-  const [, setLocation] = useLocation();
+  const { signOut } = useClerk();
 
-  const { data: user } = useGetMe({ query: { retry: false } });
-  const { data: wallet } = useGetWallet({ query: { retry: false, enabled: !!user } });
+  const { data: user } = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
+  const { data: wallet } = useGetWallet({ query: { queryKey: getGetWalletQueryKey(), retry: false, enabled: false } });
 
   const walletBalance = wallet?.balance ?? undefined;
   const userName = user?.name ?? undefined;
 
   const handleLogout = useCallback(() => {
-    localStorage.removeItem("sw_token");
-    setLocation("/login");
-  }, [setLocation]);
+    void signOut({ redirectUrl: basePath || "/" });
+  }, [signOut]);
 
   const navigate = useCallback((to: Screen) => {
     setTransitioning(true);

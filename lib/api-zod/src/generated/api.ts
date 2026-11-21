@@ -17,80 +17,254 @@ export const HealthCheckResponse = zod.object({
 
 
 /**
- * @summary Login
- */
-export const LoginBody = zod.object({
-  "phone": zod.string(),
-  "password": zod.string()
-})
-
-export const LoginResponse = zod.object({
-  "token": zod.string(),
-  "user": zod.object({
-  "id": zod.number(),
-  "name": zod.string(),
-  "phone": zod.string(),
-  "email": zod.string().nullish(),
-  "role": zod.enum(['customer', 'technician', 'supervisor', 'admin']),
-  "membershipTier": zod.enum(['bronze', 'silver', 'gold', 'platinum']).optional(),
-  "walletBalance": zod.number().optional(),
-  "points": zod.number().optional(),
-  "createdAt": zod.string().optional()
-})
-})
-
-
-/**
- * @summary Start the shared no-password preview session
- */
-export const CreatePreviewSessionResponse = zod.object({
-  "token": zod.string(),
-  "user": zod.object({
-  "id": zod.number(),
-  "name": zod.string(),
-  "phone": zod.string(),
-  "email": zod.string().nullish(),
-  "role": zod.enum(['customer', 'technician', 'supervisor', 'admin']),
-  "membershipTier": zod.enum(['bronze', 'silver', 'gold', 'platinum']).optional(),
-  "walletBalance": zod.number().optional(),
-  "points": zod.number().optional(),
-  "createdAt": zod.string().optional()
-})
-})
-
-
-/**
- * @summary Register new user
- */
-export const registerBodyNameMin = 2;
-
-export const registerBodyPhoneMin = 7;
-
-export const registerBodyPasswordMin = 8;
-
-
-
-export const RegisterBody = zod.object({
-  "name": zod.string().min(registerBodyNameMin),
-  "phone": zod.string().min(registerBodyPhoneMin),
-  "password": zod.string().min(registerBodyPasswordMin)
-})
-
-
-/**
- * @summary Get current user profile
+ * @summary Get the current signed-in user's portal access
  */
 export const GetMeResponse = zod.object({
-  "id": zod.number(),
+  "id": zod.string().uuid(),
   "name": zod.string(),
-  "phone": zod.string(),
-  "email": zod.string().nullish(),
-  "role": zod.enum(['customer', 'technician', 'supervisor', 'admin']),
-  "membershipTier": zod.enum(['bronze', 'silver', 'gold', 'platinum']).optional(),
-  "walletBalance": zod.number().optional(),
-  "points": zod.number().optional(),
-  "createdAt": zod.string().optional()
+  "email": zod.string(),
+  "status": zod.enum(['pending', 'active', 'suspended']),
+  "roles": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "portalType": zod.enum(['super_admin', 'partner', 'staff']),
+  "scopeType": zod.string()
+})),
+  "permissions": zod.array(zod.string()),
+  "scopes": zod.array(zod.object({
+  "scopeType": zod.string(),
+  "scopeId": zod.string().uuid().nullish(),
+  "accessLevel": zod.string()
+}))
 })
+
+
+/**
+ * @summary Claim the one-time platform administrator role
+ */
+export const BootstrapPlatformAdminResponse = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "status": zod.enum(['pending', 'active', 'suspended']),
+  "roles": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "portalType": zod.enum(['super_admin', 'partner', 'staff']),
+  "scopeType": zod.string()
+})),
+  "permissions": zod.array(zod.string()),
+  "scopes": zod.array(zod.object({
+  "scopeType": zod.string(),
+  "scopeId": zod.string().uuid().nullish(),
+  "accessLevel": zod.string()
+}))
+})
+
+
+/**
+ * @summary List organizations visible to the current user
+ */
+export const ListOrganizationsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "organizationCode": zod.string(),
+  "organizationName": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date().optional()
+})
+export const ListOrganizationsResponse = zod.array(ListOrganizationsResponseItem)
+
+
+/**
+ * @summary Create an organization
+ */
+export const createOrganizationBodyOrganizationCodeMin = 2;
+export const createOrganizationBodyOrganizationCodeMax = 50;
+
+export const createOrganizationBodyOrganizationNameMin = 2;
+export const createOrganizationBodyOrganizationNameMax = 200;
+
+
+
+export const CreateOrganizationBody = zod.object({
+  "organizationCode": zod.string().min(createOrganizationBodyOrganizationCodeMin).max(createOrganizationBodyOrganizationCodeMax),
+  "organizationName": zod.string().min(createOrganizationBodyOrganizationNameMin).max(createOrganizationBodyOrganizationNameMax)
+})
+
+
+/**
+ * @summary List partners visible to the current user
+ */
+export const ListPartnersResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "organizationId": zod.string().uuid(),
+  "partnerCode": zod.string(),
+  "partnerName": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date().optional()
+})
+export const ListPartnersResponse = zod.array(ListPartnersResponseItem)
+
+
+/**
+ * @summary Create a partner
+ */
+export const createPartnerBodyPartnerCodeMin = 2;
+export const createPartnerBodyPartnerCodeMax = 50;
+
+export const createPartnerBodyPartnerNameMin = 2;
+export const createPartnerBodyPartnerNameMax = 200;
+
+
+
+export const CreatePartnerBody = zod.object({
+  "organizationId": zod.string().uuid(),
+  "partnerCode": zod.string().min(createPartnerBodyPartnerCodeMin).max(createPartnerBodyPartnerCodeMax),
+  "partnerName": zod.string().min(createPartnerBodyPartnerNameMin).max(createPartnerBodyPartnerNameMax)
+})
+
+
+/**
+ * @summary List brands visible to the current user
+ */
+export const ListBrandsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "brandCode": zod.string(),
+  "brandName": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date().optional()
+})
+export const ListBrandsResponse = zod.array(ListBrandsResponseItem)
+
+
+/**
+ * @summary Create a brand
+ */
+export const createBrandBodyBrandCodeMin = 2;
+export const createBrandBodyBrandCodeMax = 50;
+
+export const createBrandBodyBrandNameMin = 2;
+export const createBrandBodyBrandNameMax = 200;
+
+
+
+export const CreateBrandBody = zod.object({
+  "brandCode": zod.string().min(createBrandBodyBrandCodeMin).max(createBrandBodyBrandCodeMax),
+  "brandName": zod.string().min(createBrandBodyBrandNameMin).max(createBrandBodyBrandNameMax)
+})
+
+
+/**
+ * @summary List locations visible to the current user
+ */
+export const ListLocationsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid().nullish(),
+  "brandId": zod.string().uuid().nullish(),
+  "legacyBranchId": zod.number().nullish(),
+  "locationCode": zod.string(),
+  "locationName": zod.string(),
+  "address": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date().optional()
+})
+export const ListLocationsResponse = zod.array(ListLocationsResponseItem)
+
+
+/**
+ * @summary Create a location
+ */
+export const createLocationBodyLocationCodeMin = 2;
+export const createLocationBodyLocationCodeMax = 50;
+
+export const createLocationBodyLocationNameMin = 2;
+export const createLocationBodyLocationNameMax = 200;
+
+export const createLocationBodyAddressMax = 500;
+
+
+
+export const CreateLocationBody = zod.object({
+  "partnerId": zod.string().uuid().nullish(),
+  "brandId": zod.string().uuid().nullish(),
+  "locationCode": zod.string().min(createLocationBodyLocationCodeMin).max(createLocationBodyLocationCodeMax),
+  "locationName": zod.string().min(createLocationBodyLocationNameMin).max(createLocationBodyLocationNameMax),
+  "address": zod.string().max(createLocationBodyAddressMax).optional()
+})
+
+
+/**
+ * @summary Import legacy branches as unassigned locations
+ */
+export const SyncLegacyBranchesResponse = zod.object({
+  "synced": zod.number()
+})
+
+
+/**
+ * @summary Assign a location to a partner or brand
+ */
+export const UpdateLocationParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const UpdateLocationBody = zod.object({
+  "partnerId": zod.string().uuid().nullish(),
+  "brandId": zod.string().uuid().nullish(),
+  "status": zod.enum(['unassigned', 'active', 'suspended', 'maintenance']).optional()
+})
+
+export const UpdateLocationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid().nullish(),
+  "brandId": zod.string().uuid().nullish(),
+  "legacyBranchId": zod.number().nullish(),
+  "locationCode": zod.string(),
+  "locationName": zod.string(),
+  "address": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date().optional()
+})
+
+
+/**
+ * @summary Assign a portal role and data scope to a user
+ */
+export const AssignUserRoleParams = zod.object({
+  "userId": zod.coerce.string().uuid()
+})
+
+export const AssignUserRoleBody = zod.object({
+  "roleCode": zod.string(),
+  "scopeType": zod.enum(['PLATFORM', 'ORGANIZATION', 'PARTNER', 'BRAND', 'LOCATION']),
+  "scopeId": zod.string().uuid().nullish(),
+  "accessLevel": zod.enum(['ADMIN', 'MANAGE', 'VIEW'])
+})
+
+
+/**
+ * @summary List signed-in users available for role assignment
+ */
+export const ListAccessUsersResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "email": zod.string(),
+  "name": zod.string(),
+  "status": zod.enum(['pending', 'active', 'suspended']),
+  "roles": zod.array(zod.string())
+})
+export const ListAccessUsersResponse = zod.array(ListAccessUsersResponseItem)
+
+
+/**
+ * @summary List built-in portal roles
+ */
+export const ListAccessRolesResponseItem = zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "portalType": zod.enum(['super_admin', 'partner', 'staff']),
+  "scopeType": zod.string()
+})
+export const ListAccessRolesResponse = zod.array(ListAccessRolesResponseItem)
 
 
 /**

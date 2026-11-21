@@ -34,6 +34,8 @@ tags:
     description: Vehicle management (admin)
   - name: operations
     description: Vehicle visits and wash orders
+  - name: tenancy
+    description: Organizations, partners, brands, and locations
 
 paths:
   /healthz:
@@ -50,82 +52,264 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
 
   # AUTH
-  /auth/login:
-    post:
-      operationId: login
-      tags: [auth]
-      summary: Login
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/LoginInput"
-      responses:
-        "200":
-          description: Login success
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthResponse"
-        "401":
-          description: Invalid credentials
-
-  /auth/preview:
-    post:
-      operationId: createPreviewSession
-      tags: [auth]
-      summary: Start the shared no-password preview session
-      responses:
-        "200":
-          description: Preview session started
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthResponse"
-        "503":
-          description: No active administrator is available
-
-  /auth/register:
-    post:
-      operationId: register
-      tags: [auth]
-      summary: Register new user
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/RegisterInput"
-      responses:
-        "201":
-          description: Registered
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/AuthResponse"
-
-  /auth/logout:
-    post:
-      operationId: logout
-      tags: [auth]
-      summary: End the current session
-      responses:
-        "204":
-          description: Session ended
-
   /auth/me:
     get:
       operationId: getMe
       tags: [auth]
-      summary: Get current user profile
+      summary: Get the current signed-in user's portal access
       responses:
         "200":
-          description: Current user
+          description: User profile, roles, scopes, and permissions
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/User"
+                $ref: "#/components/schemas/PortalAuthContext"
+        "401":
+          description: Sign-in required
+
+  /v1/auth/bootstrap:
+    post:
+      operationId: bootstrapPlatformAdmin
+      tags: [auth]
+      summary: Claim the one-time platform administrator role
+      responses:
+        "200":
+          description: Platform administrator access granted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalAuthContext"
+        "401":
+          description: Sign-in required
+        "403":
+          description: Signed-in account is not on the administrator allowlist
+        "409":
+          description: Platform administrator has already been claimed
+        "503":
+          description: Administrator allowlist is not configured
+
+  /v1/tenancy/organizations:
+    get:
+      operationId: listOrganizations
+      tags: [tenancy]
+      summary: List organizations visible to the current user
+      responses:
+        "200":
+          description: Visible organizations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Organization"
+    post:
+      operationId: createOrganization
+      tags: [tenancy]
+      summary: Create an organization
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationCreateInput"
+      responses:
+        "201":
+          description: Organization created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Organization"
+
+  /v1/tenancy/partners:
+    get:
+      operationId: listPartners
+      tags: [tenancy]
+      summary: List partners visible to the current user
+      responses:
+        "200":
+          description: Visible partners
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Partner"
+    post:
+      operationId: createPartner
+      tags: [tenancy]
+      summary: Create a partner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartnerCreateInput"
+      responses:
+        "201":
+          description: Partner created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Partner"
+
+  /v1/tenancy/brands:
+    get:
+      operationId: listBrands
+      tags: [tenancy]
+      summary: List brands visible to the current user
+      responses:
+        "200":
+          description: Visible brands
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Brand"
+    post:
+      operationId: createBrand
+      tags: [tenancy]
+      summary: Create a brand
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrandCreateInput"
+      responses:
+        "201":
+          description: Brand created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+
+  /v1/tenancy/locations:
+    get:
+      operationId: listLocations
+      tags: [tenancy]
+      summary: List locations visible to the current user
+      responses:
+        "200":
+          description: Visible locations
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Location"
+    post:
+      operationId: createLocation
+      tags: [tenancy]
+      summary: Create a location
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationCreateInput"
+      responses:
+        "201":
+          description: Location created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Location"
+
+  /v1/tenancy/locations/sync-branches:
+    post:
+      operationId: syncLegacyBranches
+      tags: [tenancy]
+      summary: Import legacy branches as unassigned locations
+      responses:
+        "200":
+          description: Number of branch records synchronized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SyncBranchesResult"
+
+  /v1/tenancy/locations/{id}:
+    patch:
+      operationId: updateLocation
+      tags: [tenancy]
+      summary: Assign a location to a partner or brand
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationUpdateInput"
+      responses:
+        "200":
+          description: Location updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Location"
+
+  /v1/access/users/{userId}/roles:
+    post:
+      operationId: assignUserRole
+      tags: [auth]
+      summary: Assign a portal role and data scope to a user
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoleAssignmentInput"
+      responses:
+        "201":
+          description: Role and scope assigned
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PortalAuthContext"
+
+  /v1/access/users:
+    get:
+      operationId: listAccessUsers
+      tags: [auth]
+      summary: List signed-in users available for role assignment
+      responses:
+        "200":
+          description: Users and their current roles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AccessUser"
+
+  /v1/access/roles:
+    get:
+      operationId: listAccessRoles
+      tags: [auth]
+      summary: List built-in portal roles
+      responses:
+        "200":
+          description: Available roles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PortalRole"
 
   # BRANCHES
   /branches:
@@ -1601,62 +1785,258 @@ components:
         status:
           type: string
 
-    LoginInput:
+    PortalAuthContext:
       type: object
-      required: [phone, password]
-      properties:
-        phone:
-          type: string
-        password:
-          type: string
-
-    RegisterInput:
-      type: object
-      required: [name, phone, password]
-      properties:
-        name:
-          type: string
-          minLength: 2
-        phone:
-          type: string
-          minLength: 7
-        password:
-          type: string
-          minLength: 8
-
-    AuthResponse:
-      type: object
-      required: [token, user]
-      properties:
-        token:
-          type: string
-        user:
-          $ref: "#/components/schemas/User"
-
-    User:
-      type: object
-      required: [id, name, phone, role]
+      required: [id, email, name, status, roles, permissions, scopes]
       properties:
         id:
-          type: integer
+          type: string
+          format: uuid
         name:
           type: string
-        phone:
-          type: string
         email:
+          type: string
+        status:
+          type: string
+          enum: [pending, active, suspended]
+        roles:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalRole"
+        permissions:
+          type: array
+          items:
+            type: string
+        scopes:
+          type: array
+          items:
+            $ref: "#/components/schemas/PortalScope"
+
+    PortalRole:
+      type: object
+      required: [code, name, portalType, scopeType]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        portalType:
+          type: string
+          enum: [super_admin, partner, staff]
+        scopeType:
+          type: string
+
+    PortalScope:
+      type: object
+      required: [scopeType, accessLevel]
+      properties:
+        scopeType:
+          type: string
+        scopeId:
           type: ["string", "null"]
-        role:
+          format: uuid
+        accessLevel:
           type: string
-          enum: [customer, technician, supervisor, admin]
-        membershipTier:
+
+    Organization:
+      type: object
+      required: [id, organizationCode, organizationName, status]
+      properties:
+        id:
           type: string
-          enum: [bronze, silver, gold, platinum]
-        walletBalance:
-          type: number
-        points:
-          type: integer
+          format: uuid
+        organizationCode:
+          type: string
+        organizationName:
+          type: string
+        status:
+          type: string
         createdAt:
           type: string
+          format: date-time
+
+    OrganizationCreateInput:
+      type: object
+      required: [organizationCode, organizationName]
+      properties:
+        organizationCode:
+          type: string
+          minLength: 2
+          maxLength: 50
+        organizationName:
+          type: string
+          minLength: 2
+          maxLength: 200
+
+    Partner:
+      type: object
+      required: [id, organizationId, partnerCode, partnerName, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        organizationId:
+          type: string
+          format: uuid
+        partnerCode:
+          type: string
+        partnerName:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    PartnerCreateInput:
+      type: object
+      required: [organizationId, partnerCode, partnerName]
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+        partnerCode:
+          type: string
+          minLength: 2
+          maxLength: 50
+        partnerName:
+          type: string
+          minLength: 2
+          maxLength: 200
+
+    Brand:
+      type: object
+      required: [id, brandCode, brandName, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        brandCode:
+          type: string
+        brandName:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    BrandCreateInput:
+      type: object
+      required: [brandCode, brandName]
+      properties:
+        brandCode:
+          type: string
+          minLength: 2
+          maxLength: 50
+        brandName:
+          type: string
+          minLength: 2
+          maxLength: 200
+
+    Location:
+      type: object
+      required: [id, locationCode, locationName, address, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        partnerId:
+          type: ["string", "null"]
+          format: uuid
+        brandId:
+          type: ["string", "null"]
+          format: uuid
+        legacyBranchId:
+          type: ["integer", "null"]
+        locationCode:
+          type: string
+        locationName:
+          type: string
+        address:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    LocationCreateInput:
+      type: object
+      required: [locationCode, locationName]
+      properties:
+        partnerId:
+          type: ["string", "null"]
+          format: uuid
+        brandId:
+          type: ["string", "null"]
+          format: uuid
+        locationCode:
+          type: string
+          minLength: 2
+          maxLength: 50
+        locationName:
+          type: string
+          minLength: 2
+          maxLength: 200
+        address:
+          type: string
+          maxLength: 500
+
+    LocationUpdateInput:
+      type: object
+      properties:
+        partnerId:
+          type: ["string", "null"]
+          format: uuid
+        brandId:
+          type: ["string", "null"]
+          format: uuid
+        status:
+          type: string
+          enum: [unassigned, active, suspended, maintenance]
+
+    SyncBranchesResult:
+      type: object
+      required: [synced]
+      properties:
+        synced:
+          type: integer
+
+    RoleAssignmentInput:
+      type: object
+      required: [roleCode, scopeType, accessLevel]
+      properties:
+        roleCode:
+          type: string
+        scopeType:
+          type: string
+          enum: [PLATFORM, ORGANIZATION, PARTNER, BRAND, LOCATION]
+        scopeId:
+          type: ["string", "null"]
+          format: uuid
+        accessLevel:
+          type: string
+          enum: [ADMIN, MANAGE, VIEW]
+
+    AccessUser:
+      type: object
+      required: [id, email, name, status, roles]
+      properties:
+        id:
+          type: string
+          format: uuid
+        email:
+          type: string
+        name:
+          type: string
+        status:
+          type: string
+          enum: [pending, active, suspended]
+        roles:
+          type: array
+          items:
+            type: string
 
     Branch:
       type: object

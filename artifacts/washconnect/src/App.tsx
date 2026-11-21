@@ -1,83 +1,163 @@
-import { Switch, Route, Router as WouterRouter, Redirect } from "wouter";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useEffect, type ReactNode } from "react";
+import {
+  ClerkProvider,
+  SignIn,
+  SignUp,
+  useAuth,
+  useClerk,
+} from "@clerk/react";
+import { publishableKeyFromHost } from "@clerk/react/internal";
+import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
+import { Link, Redirect, Route, Router as WouterRouter, Switch, useLocation } from "wouter";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import NotFound from "@/pages/not-found";
-
-import { AppLayout } from "@/components/layout/AppLayout";
+import { PortalShell } from "@/components/layout/PortalShell";
 import { HeaderProvider } from "@/contexts/HeaderContext";
-import Dashboard from "@/pages/dashboard";
-import Customers from "@/pages/customers";
-import Membership from "@/pages/membership";
-import Staff from "@/pages/staff";
-import Reports from "@/pages/reports";
-import Settings from "@/pages/settings";
-import Logs from "@/pages/logs";
+import { PortalDashboard, OrganizationsPage, PartnersPage, BrandsPage, LocationsPage, AccessUsersPage, PartnerOperationsPage } from "@/pages/portal";
+import { clerkAppearance, clerkProxyUrl, basePath, stripBase } from "@/auth/clerk";
+import { getGetMeQueryKey, useBootstrapPlatformAdmin, useGetMe } from "@workspace/api-client-react";
 import Support from "@/pages/support";
-import Operations from "@/pages/operations-shared";
-import StationsDirectory from "@/pages/modules/StationsDirectory";
-import WashBoxOverview from "@/pages/modules/WashBoxOverview";
-import DeviceInventory from "@/pages/modules/Devices";
-import TransactionsPage from "@/pages/modules/Transactions";
-import WashProgramsPage from "@/pages/modules/Programs";
-import WebSettingsPage from "@/pages/modules/WebSettings";
-import ServiceCatalogPage from "@/pages/service-catalog";
+import NotFound from "@/pages/not-found";
+import { ArrowRight, Droplets, LockKeyhole, Network, ShieldCheck } from "lucide-react";
 
 const queryClient = new QueryClient();
+const clerkPubKey = publishableKeyFromHost(
+  window.location.hostname,
+  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
+);
 
-function Router() {
+function ClerkQueryCacheInvalidator() {
+  const { addListener } = useClerk();
+  const cache = useQueryClient();
+  useEffect(() => {
+    let previousUserId: string | null | undefined;
+    const unsubscribe = addListener(({ user }) => {
+      const nextUserId = user?.id ?? null;
+      if (previousUserId !== undefined && previousUserId !== nextUserId) cache.clear();
+      previousUserId = nextUserId;
+    });
+    return unsubscribe;
+  }, [addListener, cache]);
+  return null;
+}
+
+function LoadingPage({ label = "Đang kiểm tra phiên đăng nhập…" }: { label?: string }) {
+  return <div className="flex min-h-[60vh] items-center justify-center"><div className="flex items-center gap-3 rounded-xl border border-[#dce7e5] bg-white px-5 py-4 text-sm text-[#526c6b] shadow-sm"><span className="h-4 w-4 animate-spin rounded-full border-2 border-[#176c70] border-t-transparent" />{label}</div></div>;
+}
+
+function PublicLanding() {
   return (
-    <AppLayout>
-      <Switch>
-        <Route path="/" component={() => <Redirect to="/dashboard" />} />
-        <Route path="/dashboard" component={Dashboard} />
-        <Route path="/operations" component={Operations} />
-        
-        <Route path="/stations" component={StationsDirectory} />
-        <Route path="/devices" component={() => <DeviceInventory />} />
-        <Route path="/transactions" component={() => <TransactionsPage />} />
-        
-        <Route path="/self-service" component={() => <WashBoxOverview boxType="self_service" />} />
-        <Route path="/self-service/devices" component={() => <DeviceInventory scope="self_service" />} />
-        <Route path="/self-service/transactions" component={() => <TransactionsPage scope="self_service" />} />
-        
-        <Route path="/auto-wash" component={() => <WashBoxOverview boxType="automatic" />} />
-        <Route path="/auto-wash/programs" component={WashProgramsPage} />
-        <Route path="/auto-wash/transactions" component={() => <TransactionsPage scope="automatic" />} />
-        
-        <Route path="/customers" component={Customers} />
-        <Route path="/membership" component={Membership} />
-        <Route path="/staff" component={Staff} />
-        
-        <Route path="/reports" component={Reports} />
-        <Route path="/reports/history" component={() => <TransactionsPage />} />
-        
-        <Route path="/settings" component={Settings} />
-        <Route path="/settings/devices" component={() => <DeviceInventory />} />
-        <Route path="/settings/services" component={ServiceCatalogPage} />
-        <Route path="/settings/web" component={WebSettingsPage} />
-        
-        <Route path="/logs" component={Logs} />
-        <Route path="/support" component={Support} />
-        <Route component={NotFound} />
-      </Switch>
-    </AppLayout>
+    <main className="min-h-screen overflow-hidden bg-[#102326] text-white">
+      <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
+        <Link href="/" className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#176c70]"><Droplets size={20} /></span><span><span className="block text-[10px] font-bold uppercase tracking-[.18em] text-[#a6c8bf]">Network control</span><span className="block text-lg font-bold">WashConnect</span></span></Link>
+        <div className="flex items-center gap-2"><Link href="/sign-in" className="rounded-lg px-4 py-2.5 text-sm font-semibold text-[#d0e1dc] hover:bg-white/5">Đăng nhập</Link><Link href="/sign-up" className="rounded-lg bg-[#55b99a] px-4 py-2.5 text-sm font-bold text-[#0e2927] transition hover:bg-[#71cfad]">Tạo tài khoản <ArrowRight className="ml-1 inline h-4 w-4" /></Link></div>
+      </header>
+      <section className="relative mx-auto grid max-w-7xl gap-12 px-5 pb-20 pt-16 sm:px-8 lg:grid-cols-[1.2fr_.8fr] lg:items-center lg:pb-28 lg:pt-24">
+        <div className="pointer-events-none absolute -right-24 top-20 h-[430px] w-[430px] rounded-full border border-[#3f6863]/30 before:absolute before:inset-10 before:rounded-full before:border before:border-[#3f6863]/30 after:absolute after:inset-24 after:rounded-full after:border after:border-[#3f6863]/30" />
+        <div className="relative">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#315457] bg-[#183438] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.16em] text-[#a8d6c7]"><Network size={13} /> Nền tảng quản lý rửa xe toàn quốc</div>
+          <h1 className="max-w-3xl text-[clamp(2.7rem,6vw,5.2rem)] font-semibold leading-[.99] tracking-[-.06em]">Một góc nhìn rõ ràng cho <span className="text-[#72d5b4]">mọi điểm rửa.</span></h1>
+          <p className="mt-6 max-w-xl text-base leading-7 text-[#b2c8c2] sm:text-lg">WashConnect kết nối quản trị nền tảng, đối tác và cơ sở vận hành trong cùng một hệ thống phân quyền theo phạm vi.</p>
+          <div className="mt-8 flex flex-wrap gap-3"><Link href="/sign-in" className="rounded-lg bg-[#55b99a] px-5 py-3 text-sm font-bold text-[#0e2927] hover:bg-[#71cfad]">Mở cổng quản trị <ArrowRight className="ml-2 inline h-4 w-4" /></Link><Link href="/sign-up" className="rounded-lg border border-[#55706c] px-5 py-3 text-sm font-semibold text-[#d0e1dc] hover:bg-white/5">Đăng ký tài khoản</Link></div>
+        </div>
+        <div className="relative grid gap-3 sm:grid-cols-2">
+          <FeatureCard icon={<ShieldCheck />} title="Super Admin" description="Quản lý tổ chức, đối tác, địa điểm và quyền truy cập." />
+          <FeatureCard icon={<MapPinIcon />} title="Partner Portal" description="Theo dõi cơ sở được phân công, không xem dữ liệu ngoài phạm vi." />
+          <div className="rounded-2xl border border-[#315457] bg-[#183438]/90 p-5 sm:col-span-2">
+            <div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-[.16em] text-[#91b8ae]">Nguyên tắc truy cập</span><LockKeyhole size={16} className="text-[#72d5b4]" /></div>
+            <p className="mt-3 text-lg font-semibold leading-7 text-[#e2efeb]">Mỗi tài khoản chỉ nhìn thấy dữ liệu nằm trong vai trò và phạm vi được cấp.</p>
+            <p className="mt-2 text-xs leading-5 text-[#a2bbb5]">Các khu vực chưa có API hoặc tích hợp thật sẽ được đánh dấu rõ ràng thay vì hiển thị số liệu mẫu.</p>
+          </div>
+        </div>
+      </section>
+      <footer className="border-t border-[#2b494b] px-5 py-5 text-center text-[11px] text-[#789590]">WashConnect · Quản trị mạng lưới rửa xe đa chi nhánh</footer>
+    </main>
+  );
+}
+
+function MapPinIcon() {
+  return <span className="inline-flex"><Network /></span>;
+}
+
+function FeatureCard({ icon, title, description }: { icon: ReactNode; title: string; description: string }) {
+  return <div className="rounded-2xl border border-[#315457] bg-[#183438]/90 p-5"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#225052] text-[#76d0b5]">{icon}</span><h2 className="mt-4 text-base font-semibold">{title}</h2><p className="mt-2 text-xs leading-5 text-[#a2bbb5]">{description}</p></div>;
+}
+
+function HomeRedirect() {
+  const { isLoaded, isSignedIn } = useAuth();
+  if (!isLoaded) return <LoadingPage />;
+  return isSignedIn ? <Redirect to="/dashboard" /> : <PublicLanding />;
+}
+
+function AuthPage({ signUp = false }: { signUp?: boolean }) {
+  return <main className="flex min-h-screen items-center justify-center bg-[#edf4f1] px-4 py-10"><div className="w-full max-w-xl"><Link href="/" className="mb-6 flex items-center justify-center gap-2 text-sm font-bold text-[#234347]"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#176c70] text-white"><Droplets size={18} /></span>WashConnect</Link>{signUp ? <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} /> : <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />}</div></main>;
+}
+
+function AccessPending() {
+  const cache = useQueryClient();
+  const bootstrap = useBootstrapPlatformAdmin();
+  const message = bootstrap.error instanceof Error
+    ? bootstrap.error.message.replace(/^HTTP \d+ [^:]+:\s*/, "")
+    : "";
+  return <div className="mx-auto flex min-h-[75vh] max-w-2xl items-center justify-center"><section className="w-full rounded-2xl border border-[#dce7e5] bg-white p-7 shadow-[0_12px_45px_rgba(27,58,57,.08)] sm:p-9"><span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#e7f3ee] text-[#176c70]"><ShieldCheck size={22} /></span><p className="mt-5 text-[10px] font-bold uppercase tracking-[.18em] text-[#47847b]">Tài khoản đã đăng nhập</p><h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#20383a]">Chưa được cấp quyền vào cổng</h1><p className="mt-3 text-sm leading-6 text-[#6e8280]">Tài khoản của bạn chưa có vai trò quản trị hoặc đối tác. Nếu đây là tài khoản Super Admin được chỉ định ban đầu, hãy khởi tạo quyền một lần tại đây. Các tài khoản khác cần được quản trị viên cấp vai trò và phạm vi.</p>{message && <p role="alert" className="mt-4 rounded-lg border border-[#efd0c9] bg-[#fff4f0] px-3 py-2.5 text-xs text-[#934d40]">{message}</p>}<div className="mt-6 flex flex-wrap gap-2"><button type="button" onClick={() => bootstrap.mutate(undefined, { onSuccess: () => void cache.invalidateQueries({ queryKey: getGetMeQueryKey() }) })} disabled={bootstrap.isPending} className="rounded-lg bg-[#176c70] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#105b60] disabled:cursor-not-allowed disabled:opacity-60" data-testid="button-bootstrap-admin">{bootstrap.isPending ? "Đang khởi tạo…" : "Khởi tạo Super Admin"}</button><Link href="/sign-in" className="rounded-lg border border-[#d5e1de] px-4 py-2.5 text-sm font-semibold text-[#496765] hover:bg-[#f5f9f7]">Đổi tài khoản</Link></div><p className="mt-5 text-[11px] text-[#8a9b96]">Việc khởi tạo chỉ thành công với email được cấu hình và chỉ có thể thực hiện một lần.</p></section></div>;
+}
+
+function PortalGate({ children, adminOnly = false }: { children: ReactNode; adminOnly?: boolean }) {
+  const { isLoaded, isSignedIn } = useAuth();
+  const access = useGetMe({ query: { queryKey: getGetMeQueryKey(), enabled: isLoaded && Boolean(isSignedIn), retry: false } });
+  if (!isLoaded || (isSignedIn && access.isLoading)) return <LoadingPage />;
+  if (!isSignedIn) return <Redirect to="/" />;
+  if (access.isError) return <main className="px-4 py-10"><section className="mx-auto max-w-xl rounded-xl border border-[#efd0c9] bg-white p-6"><h1 className="font-semibold text-[#334b4d]">Không tải được quyền truy cập</h1><p className="mt-2 text-sm text-[#718481]">{access.error instanceof Error ? access.error.message : "Hãy thử lại sau."}</p><button onClick={() => void access.refetch()} className="mt-4 rounded-lg bg-[#176c70] px-4 py-2 text-sm font-semibold text-white">Thử lại</button></section></main>;
+  if (!access.data || access.data.status !== "active" || access.data.roles.length === 0) return <AccessPending />;
+  const isAdmin = access.data.roles.some((role) => role.portalType === "super_admin");
+  const isPartner = access.data.roles.some((role) => role.portalType === "partner");
+  if (!isAdmin && !isPartner) return <main className="flex min-h-screen items-center justify-center bg-[#f3f7f5] p-5"><section className="max-w-lg rounded-2xl border border-[#dce7e5] bg-white p-7 text-center"><ShieldCheck className="mx-auto h-8 w-8 text-[#176c70]" /><h1 className="mt-4 text-xl font-semibold text-[#263f41]">Tài khoản thuộc cổng nhân viên</h1><p className="mt-2 text-sm leading-6 text-[#718481]">Hãy mở SmartWash để truy cập công cụ tại điểm rửa.</p><a href="/smartwash/" className="mt-5 inline-flex rounded-lg bg-[#176c70] px-4 py-2.5 text-sm font-semibold text-white">Mở SmartWash</a></section></main>;
+  if (adminOnly && !isAdmin) return <PortalShell auth={access.data}><main className="rounded-xl border border-[#efd0c9] bg-white p-8 text-center"><h1 className="text-lg font-semibold text-[#354b4d]">Chỉ Super Admin mới được mở mục này</h1><p className="mt-2 text-sm text-[#718481]">Dữ liệu tổ chức và quyền người dùng nằm ngoài phạm vi của tài khoản đối tác.</p></main></PortalShell>;
+  return <PortalShell auth={access.data}>{children}</PortalShell>;
+}
+
+function ClerkProviderWithRoutes() {
+  const [, setLocation] = useLocation();
+  return (
+    <ClerkProvider
+      publishableKey={clerkPubKey}
+      proxyUrl={clerkProxyUrl}
+      appearance={clerkAppearance}
+      signInUrl={`${basePath}/sign-in`}
+      signUpUrl={`${basePath}/sign-up`}
+      localization={{
+        signIn: { start: { title: "Chào mừng trở lại", subtitle: "Đăng nhập vào không gian WashConnect" } },
+        signUp: { start: { title: "Tạo tài khoản", subtitle: "Bắt đầu sử dụng WashConnect" } },
+      }}
+      routerPush={(to) => setLocation(stripBase(to))}
+      routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
+    >
+      <QueryClientProvider client={queryClient}>
+        <ClerkQueryCacheInvalidator />
+        <HeaderProvider>
+          <Switch>
+            <Route path="/" component={HomeRedirect} />
+            <Route path="/sign-in/*?" component={() => <AuthPage />} />
+            <Route path="/sign-up/*?" component={() => <AuthPage signUp />} />
+            <Route path="/dashboard"><PortalGate><PortalDashboard /></PortalGate></Route>
+            <Route path="/organizations"><PortalGate adminOnly><OrganizationsPage /></PortalGate></Route>
+            <Route path="/partners"><PortalGate adminOnly><PartnersPage /></PortalGate></Route>
+            <Route path="/brands"><PortalGate adminOnly><BrandsPage /></PortalGate></Route>
+            <Route path="/locations"><PortalGate><LocationsPage /></PortalGate></Route>
+            <Route path="/access"><PortalGate adminOnly><AccessUsersPage /></PortalGate></Route>
+            <Route path="/operations"><PortalGate><PartnerOperationsPage /></PortalGate></Route>
+            <Route path="/support"><PortalGate><Support /></PortalGate></Route>
+            <Route><PortalGate><NotFound /></PortalGate></Route>
+          </Switch>
+        </HeaderProvider>
+        <Toaster />
+      </QueryClientProvider>
+    </ClerkProvider>
   );
 }
 
 function App() {
-  return (
-    <QueryClientProvider client={queryClient}>
-      <TooltipProvider>
-        <HeaderProvider>
-          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, "")}>
-            <Router />
-          </WouterRouter>
-        </HeaderProvider>
-        <Toaster />
-      </TooltipProvider>
-    </QueryClientProvider>
-  );
+  return <TooltipProvider><WouterRouter base={basePath}><ClerkProviderWithRoutes /></WouterRouter></TooltipProvider>;
 }
 
 export default App;

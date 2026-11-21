@@ -34,6 +34,7 @@ export default function WashControl() {
       }, 1000);
       return () => clearInterval(interval);
     }
+    return undefined;
   }, [session?.startTime]);
 
   const handleModeChange = (mode: string) => {

@@ -19,9 +19,7 @@ function useTechnicians() {
   return useQuery<Technician[]>({
     queryKey: ["technicians"],
     queryFn: async () => {
-      const r = await fetch("/api/technicians", {
-        headers: { Authorization: `Bearer ${localStorage.getItem("sw_token") ?? ""}` },
-      });
+      const r = await fetch("/api/technicians");
       if (!r.ok) throw new Error("Failed");
       return r.json();
     },

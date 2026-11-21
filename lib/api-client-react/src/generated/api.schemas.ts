@@ -421,56 +421,212 @@ export interface HealthStatus {
   status: string;
 }
 
-export interface LoginInput {
-  phone: string;
-  password: string;
-}
-
-export interface RegisterInput {
-  /** @minLength 2 */
-  name: string;
-  /** @minLength 7 */
-  phone: string;
-  /** @minLength 8 */
-  password: string;
-}
-
-export type UserRole = typeof UserRole[keyof typeof UserRole];
+export type PortalAuthContextStatus = typeof PortalAuthContextStatus[keyof typeof PortalAuthContextStatus];
 
 
-export const UserRole = {
-  customer: 'customer',
-  technician: 'technician',
-  supervisor: 'supervisor',
-  admin: 'admin',
+export const PortalAuthContextStatus = {
+  pending: 'pending',
+  active: 'active',
+  suspended: 'suspended',
 } as const;
 
-export type UserMembershipTier = typeof UserMembershipTier[keyof typeof UserMembershipTier];
+export type PortalRolePortalType = typeof PortalRolePortalType[keyof typeof PortalRolePortalType];
 
 
-export const UserMembershipTier = {
-  bronze: 'bronze',
-  silver: 'silver',
-  gold: 'gold',
-  platinum: 'platinum',
+export const PortalRolePortalType = {
+  super_admin: 'super_admin',
+  partner: 'partner',
+  staff: 'staff',
 } as const;
 
-export interface User {
-  id: number;
+export interface PortalRole {
+  code: string;
   name: string;
-  phone: string;
+  portalType: PortalRolePortalType;
+  scopeType: string;
+}
+
+export interface PortalScope {
+  scopeType: string;
   /** @nullable */
-  email?: string | null;
-  role: UserRole;
-  membershipTier?: UserMembershipTier;
-  walletBalance?: number;
-  points?: number;
+  scopeId?: string | null;
+  accessLevel: string;
+}
+
+export interface PortalAuthContext {
+  id: string;
+  name: string;
+  email: string;
+  status: PortalAuthContextStatus;
+  roles: PortalRole[];
+  permissions: string[];
+  scopes: PortalScope[];
+}
+
+export interface Organization {
+  id: string;
+  organizationCode: string;
+  organizationName: string;
+  status: string;
   createdAt?: string;
 }
 
-export interface AuthResponse {
-  token: string;
-  user: User;
+export interface OrganizationCreateInput {
+  /**
+     * @minLength 2
+     * @maxLength 50
+     */
+  organizationCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  organizationName: string;
+}
+
+export interface Partner {
+  id: string;
+  organizationId: string;
+  partnerCode: string;
+  partnerName: string;
+  status: string;
+  createdAt?: string;
+}
+
+export interface PartnerCreateInput {
+  organizationId: string;
+  /**
+     * @minLength 2
+     * @maxLength 50
+     */
+  partnerCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  partnerName: string;
+}
+
+export interface Brand {
+  id: string;
+  brandCode: string;
+  brandName: string;
+  status: string;
+  createdAt?: string;
+}
+
+export interface BrandCreateInput {
+  /**
+     * @minLength 2
+     * @maxLength 50
+     */
+  brandCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  brandName: string;
+}
+
+export interface Location {
+  id: string;
+  /** @nullable */
+  partnerId?: string | null;
+  /** @nullable */
+  brandId?: string | null;
+  /** @nullable */
+  legacyBranchId?: number | null;
+  locationCode: string;
+  locationName: string;
+  address: string;
+  status: string;
+  createdAt?: string;
+}
+
+export interface LocationCreateInput {
+  /** @nullable */
+  partnerId?: string | null;
+  /** @nullable */
+  brandId?: string | null;
+  /**
+     * @minLength 2
+     * @maxLength 50
+     */
+  locationCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  locationName: string;
+  /** @maxLength 500 */
+  address?: string;
+}
+
+export type LocationUpdateInputStatus = typeof LocationUpdateInputStatus[keyof typeof LocationUpdateInputStatus];
+
+
+export const LocationUpdateInputStatus = {
+  unassigned: 'unassigned',
+  active: 'active',
+  suspended: 'suspended',
+  maintenance: 'maintenance',
+} as const;
+
+export interface LocationUpdateInput {
+  /** @nullable */
+  partnerId?: string | null;
+  /** @nullable */
+  brandId?: string | null;
+  status?: LocationUpdateInputStatus;
+}
+
+export interface SyncBranchesResult {
+  synced: number;
+}
+
+export type RoleAssignmentInputScopeType = typeof RoleAssignmentInputScopeType[keyof typeof RoleAssignmentInputScopeType];
+
+
+export const RoleAssignmentInputScopeType = {
+  PLATFORM: 'PLATFORM',
+  ORGANIZATION: 'ORGANIZATION',
+  PARTNER: 'PARTNER',
+  BRAND: 'BRAND',
+  LOCATION: 'LOCATION',
+} as const;
+
+export type RoleAssignmentInputAccessLevel = typeof RoleAssignmentInputAccessLevel[keyof typeof RoleAssignmentInputAccessLevel];
+
+
+export const RoleAssignmentInputAccessLevel = {
+  ADMIN: 'ADMIN',
+  MANAGE: 'MANAGE',
+  VIEW: 'VIEW',
+} as const;
+
+export interface RoleAssignmentInput {
+  roleCode: string;
+  scopeType: RoleAssignmentInputScopeType;
+  /** @nullable */
+  scopeId?: string | null;
+  accessLevel: RoleAssignmentInputAccessLevel;
+}
+
+export type AccessUserStatus = typeof AccessUserStatus[keyof typeof AccessUserStatus];
+
+
+export const AccessUserStatus = {
+  pending: 'pending',
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface AccessUser {
+  id: string;
+  email: string;
+  name: string;
+  status: AccessUserStatus;
+  roles: string[];
 }
 
 export type BranchStatus = typeof BranchStatus[keyof typeof BranchStatus];

@@ -37,3 +37,8 @@ externalPort = 3001
 
 [nix]
 channel = "stable-25_05"
+
+[userenv]
+
+[userenv.development]
+PLATFORM_ADMIN_EMAIL = "couqpp@gmail.com"

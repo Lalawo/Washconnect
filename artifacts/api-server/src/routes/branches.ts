@@ -1,12 +1,17 @@
 import { Router, type IRouter } from "express";
 import { db, branchesTable, washBoxesTable } from "@workspace/db";
 import { eq } from "drizzle-orm";
+import type { AccessContext } from "../lib/access-control";
 
 const router: IRouter = Router();
 
 router.get("/branches", async (_req, res): Promise<void> => {
+  const context = res.locals.accessContext as AccessContext;
   const branches = await db.select().from(branchesTable).orderBy(branchesTable.id);
-  res.json(branches.map(b => ({
+  const visibleBranches = context?.isPlatformAdmin
+    ? branches
+    : branches.filter((branch) => context?.allowedBranchIds.includes(branch.id));
+  res.json(visibleBranches.map(b => ({
     ...b,
     lat: b.lat ? parseFloat(b.lat) : null,
     lng: b.lng ? parseFloat(b.lng) : null,

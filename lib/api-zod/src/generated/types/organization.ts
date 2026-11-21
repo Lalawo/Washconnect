@@ -5,9 +5,11 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
-import type { User } from './user';
 
-export interface AuthResponse {
-  token: string;
-  user: User;
+export interface Organization {
+  id: string;
+  organizationCode: string;
+  organizationName: string;
+  status: string;
+  createdAt?: Date;
 }

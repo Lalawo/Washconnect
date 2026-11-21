@@ -6,7 +6,6 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export interface LoginInput {
-  phone: string;
-  password: string;
+export interface SyncBranchesResult {
+  synced: number;
 }

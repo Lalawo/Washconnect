@@ -37,7 +37,7 @@ function useAllBoxes() {
   return useQuery<BoxRow[]>({
     queryKey: ["boxes-all"],
     queryFn: async () => {
-      const r = await fetch("/api/boxes", { headers: { "Authorization": `Bearer ${localStorage.getItem("sw_token") ?? ""}` } });
+      const r = await fetch("/api/boxes");
       if (!r.ok) throw new Error("Failed to fetch boxes");
       return r.json();
     },

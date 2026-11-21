@@ -1,0 +1,320 @@
+import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import {
+  getGetMeQueryKey,
+  getListBranchesQueryKey,
+  getListOperationServicesQueryKey,
+  getListOperationVisitsQueryKey,
+  useApplyOperationVisitAction,
+  useConfirmOperationOrder,
+  useCreateOperationVisit,
+  useGetMe,
+  useListBranches,
+  useListOperationServices,
+  useListOperationVisits,
+  useUpdateOperationVisit,
+} from "@workspace/api-client-react";
+import type { OperationVisit } from "@workspace/api-client-react";
+import {
+  AlertTriangle, ArrowDownRight, ArrowUpRight, Check, CheckCircle2, ChevronDown, CircleDot,
+  ClipboardCheck, Clock3, Droplets, Gauge, Plus, RefreshCw, Search, ShieldCheck, SlidersHorizontal,
+  Sparkles, Waves, X,
+} from "lucide-react";
+import "./staff-portal.css";
+
+type Props = { technician?: boolean };
+type VisitStatus = OperationVisit["status"];
+type IntakeValues = {
+  plate: string;
+  type: "car" | "motorcycle" | "commercial";
+  customer: string;
+  customerKind: "customer" | "walkin";
+  mode: "manual" | "self" | "automatic";
+  lane: string;
+  confidence: number;
+};
+
+const statusLabels: Record<VisitStatus, string> = {
+  waiting: "Chờ tiếp nhận", assigned: "Đã phân luồng", washing: "Đang rửa", quality: "Kiểm tra",
+  ready: "Chờ bàn giao", handed: "Đã bàn giao", exited: "Đã rời trạm",
+};
+const statusTone: Record<VisitStatus, string> = {
+  waiting: "wait", assigned: "assigned", washing: "wash", quality: "quality",
+  ready: "ready", handed: "handed", exited: "exited",
+};
+const vehicleLabels = { car: "Ô tô", motorcycle: "Xe máy", commercial: "Xe thương mại" };
+const modeLabels = { manual: "Rửa thủ công", self: "Tự phục vụ", automatic: "Tự động" };
+const paymentLabels = { cash: "Tiền mặt", qr: "QR", package: "Gói dịch vụ", corporate: "Doanh nghiệp" };
+const money = (amount: number) => new Intl.NumberFormat("vi-VN").format(amount) + " ₫";
+const timeLabel = (date: string) => new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit" }).format(new Date(date));
+
+function errorText(error: unknown) {
+  const e = error as { message?: string; response?: { data?: { message?: string; error?: string; details?: string } } };
+  const server = e?.response?.data?.message || e?.response?.data?.error || e?.response?.data?.details || e?.message;
+  if (!server) return "Có lỗi hệ thống. Vui lòng thử lại.";
+  if (/[ăâđêôơưáàảãạắằẳẵặấầẩẫậéèẻẽẹếềểễệíìỉĩịóòỏõọốồổỗộớờởỡợúùủũụứừửữựýỳỷỹỵ]/i.test(server)) {
+    return `Không thể hoàn tất: ${server}`;
+  }
+  const message = server.toLowerCase();
+  if (message.includes("plate") && (message.includes("exist") || message.includes("duplicate"))) return "Biển số này đã có lượt xe đang mở tại chi nhánh.";
+  if (message.includes("plate")) return "Biển số xe chưa hợp lệ. Vui lòng kiểm tra và nhập lại.";
+  if (message.includes("service")) return "Dịch vụ đã chọn không hợp lệ hoặc không còn khả dụng.";
+  if (message.includes("branch") || message.includes("location")) return "Không thể thao tác tại chi nhánh này. Vui lòng kiểm tra quyền truy cập.";
+  if (message.includes("permission") || message.includes("forbidden") || message.includes("unauthorized")) return "Tài khoản chưa được cấp quyền thực hiện thao tác này.";
+  if (message.includes("not found")) return "Không tìm thấy lượt xe. Vui lòng tải lại hàng đợi.";
+  if (message.includes("required") || message.includes("invalid") || message.includes("validation")) return "Thông tin chưa hợp lệ. Vui lòng kiểm tra các trường và thử lại.";
+  return "Không thể hoàn tất thao tác. Vui lòng kiểm tra thông tin và thử lại.";
+}
+
+function SkeletonRows() {
+  return <div className="sw-skeleton-list" aria-label="Đang tải lượt xe">{[1, 2, 3].map((n) => <div className="sw-skeleton-row" key={n}><i /><span /><span /><b /></div>)}</div>;
+}
+
+function Modal({ title, eyebrow, onClose, children }: { title: string; eyebrow?: string; onClose: () => void; children: React.ReactNode }) {
+  return <div className="sw-modal-backdrop" role="presentation" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <section className="sw-modal" role="dialog" aria-modal="true" aria-label={title}>
+      <header className="sw-modal-head"><div><span className="sw-eyebrow">{eyebrow || "TÁC VỤ TẠI QUẦY"}</span><h2>{title}</h2></div><button className="sw-icon-button" onClick={onClose} aria-label="Đóng"><X size={18} /></button></header>
+      {children}
+    </section>
+  </div>;
+}
+
+export function StaffWorkbench({ technician = false }: Props) {
+  const queryClient = useQueryClient();
+  const me = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
+  const branchesQuery = useListBranches({ query: { queryKey: getListBranchesQueryKey(), retry: 1 } });
+  const branches = branchesQuery.data ?? [];
+  const [branchId, setBranchId] = useState<number | null>(null);
+  const activeBranch = branches.find((branch) => branch.id === branchId) ?? branches[0];
+  const resolvedBranchId = activeBranch?.id;
+  const visitParams = { branchId: resolvedBranchId as number };
+  const visitsQuery = useListOperationVisits(visitParams, {
+    query: { queryKey: getListOperationVisitsQueryKey(visitParams), enabled: Boolean(resolvedBranchId), retry: 1 },
+  });
+  const servicesQuery = useListOperationServices(resolvedBranchId ? { branchId: resolvedBranchId } : undefined, {
+    query: {
+      queryKey: getListOperationServicesQueryKey(resolvedBranchId ? { branchId: resolvedBranchId } : undefined),
+      enabled: Boolean(resolvedBranchId), retry: 1,
+    },
+  });
+  const createVisit = useCreateOperationVisit();
+  const updateVisit = useUpdateOperationVisit();
+  const confirmOrder = useConfirmOperationOrder();
+  const applyAction = useApplyOperationVisitAction();
+  const [intakeOpen, setIntakeOpen] = useState(false);
+  const [editing, setEditing] = useState<OperationVisit | null>(null);
+  const [ordering, setOrdering] = useState<OperationVisit | null>(null);
+  const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all");
+  const [selectedServices, setSelectedServices] = useState<string[]>([]);
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "qr" | "package" | "corporate">("cash");
+  const [notice, setNotice] = useState("");
+  const [error, setError] = useState("");
+  const [busyId, setBusyId] = useState<number | null>(null);
+  const [intake, setIntake] = useState<IntakeValues>({
+    plate: "", type: "car", customer: "", customerKind: "walkin", mode: "manual", lane: "A", confidence: 100,
+  });
+  const [editValues, setEditValues] = useState<IntakeValues | null>(null);
+
+  const allVisits = visitsQuery.data ?? [];
+  const visibleVisits = useMemo(() => allVisits.filter((visit) => {
+    const matchesStatus = statusFilter === "all" || visit.status === statusFilter;
+    const needle = search.trim().toLocaleLowerCase("vi");
+    return matchesStatus && (!needle || `${visit.plate} ${visit.customer} ${visit.lane}`.toLocaleLowerCase("vi").includes(needle));
+  }).filter((visit) => !technician || !["handed", "exited"].includes(visit.status)), [allVisits, search, statusFilter, technician]);
+  const activeCount = allVisits.filter((visit) => !["handed", "exited"].includes(visit.status)).length;
+  const waitingCount = allVisits.filter((visit) => ["waiting", "assigned"].includes(visit.status)).length;
+  const washCount = allVisits.filter((visit) => visit.status === "washing").length;
+  const handoverCount = allVisits.filter((visit) => visit.status === "ready").length;
+  const activeServices = (servicesQuery.data ?? []).filter((service) => service.isActive);
+  const queryError = branchesQuery.error ? errorText(branchesQuery.error) : visitsQuery.error ? errorText(visitsQuery.error) : servicesQuery.error ? errorText(servicesQuery.error) : "";
+
+  const refreshVisits = () => queryClient.invalidateQueries({ queryKey: getListOperationVisitsQueryKey(visitParams) });
+  const openOrder = (visit: OperationVisit) => {
+    setOrdering(visit);
+    setSelectedServices(visit.services.map((visitService) =>
+      activeServices.find((service) => service.name === visitService.name)?.code ?? visitService.name
+    ));
+    setPaymentMethod(visit.paymentMethod);
+    setError("");
+  };
+  const submitIntake = () => {
+    if (!resolvedBranchId) return;
+    setError(""); setNotice("");
+    createVisit.mutate({ data: { ...intake, branchId: resolvedBranchId, plate: intake.plate.trim().toUpperCase(), customer: intake.customer.trim() || "Khách vãng lai" } }, {
+      onSuccess: () => {
+        setIntakeOpen(false);
+        setIntake({ plate: "", type: "car", customer: "", customerKind: "walkin", mode: "manual", lane: "A", confidence: 100 });
+        setNotice("Đã ghi nhận xe đến. Lượt xe đã được thêm vào hàng chờ.");
+        refreshVisits();
+      },
+      onError: (e) => setError(errorText(e)),
+    });
+  };
+  const submitEdit = () => {
+    if (!editing || !editValues) return;
+    setError("");
+    updateVisit.mutate({ id: editing.id, data: { ...editValues, plate: editValues.plate.trim().toUpperCase(), customer: editValues.customer.trim() || "Khách vãng lai" } }, {
+      onSuccess: () => { setEditing(null); setNotice("Thông tin lượt xe đã được cập nhật."); refreshVisits(); },
+      onError: (e) => setError(errorText(e)),
+    });
+  };
+  const saveOrder = () => {
+    if (!ordering || !selectedServices.length) { setError("Vui lòng chọn ít nhất một dịch vụ."); return; }
+    setError("");
+    confirmOrder.mutate({ id: ordering.id, data: { services: selectedServices, paymentMethod } }, {
+      onSuccess: () => { setOrdering(null); setNotice("Đã xác nhận dịch vụ cho lượt xe."); refreshVisits(); },
+      onError: (e) => setError(errorText(e)),
+    });
+  };
+  const performAction = (visit: OperationVisit, action: "start_wash" | "finish_wash" | "quality_pass" | "handover" | "mark_paid" | "rework" | "exit") => {
+    setError(""); setNotice(""); setBusyId(visit.id);
+    applyAction.mutate({ id: visit.id, data: { action } }, {
+      onSuccess: () => {
+        const messages: Record<typeof action, string> = {
+          start_wash: "Đã chuyển xe vào công đoạn rửa.", finish_wash: "Đã kết thúc công đoạn rửa.",
+          quality_pass: "Đã xác nhận kiểm tra đạt.", handover: "Đã xác nhận bàn giao xe.",
+          mark_paid: "Đã ghi nhận trạng thái thanh toán.", rework: "Đã chuyển xe sang làm lại.", exit: "Đã hoàn tất lượt xe.",
+        };
+        setNotice(messages[action]); setBusyId(null); refreshVisits();
+      },
+      onError: (e) => { setError(errorText(e)); setBusyId(null); },
+    });
+  };
+  const startEdit = (visit: OperationVisit) => {
+    setError("");
+    setEditing(visit);
+    setEditValues({ plate: visit.plate, type: visit.type, customer: visit.customer, customerKind: visit.customerKind, mode: visit.mode, lane: visit.lane, confidence: visit.confidence });
+  };
+  const openIntake = () => { setError(""); setNotice(""); setIntakeOpen(true); };
+  const staffName = me.data?.name || "Nhân sự SmartWash";
+  const pageTitle = technician ? "Nhịp rửa tại trạm" : "Bàn điều phối";
+
+  return <div className={`sw-workbench ${technician ? "sw-technician" : ""}`}>
+    <div className="sw-topline">
+      <div className="sw-brand-mark"><Droplets size={19} strokeWidth={2.4} /><span>SMART<span>WASH</span></span></div>
+      <div className="sw-topmeta"><span className="sw-live-dot" /> VẬN HÀNH TẠI ĐIỂM RỬA <span className="sw-top-divider" /> <span>{staffName}</span></div>
+    </div>
+
+    <section className="sw-heading">
+      <div><div className="sw-kicker"><span className="sw-kicker-line" /> WORKFLOOR / {technician ? "KỸ THUẬT" : "TIẾP NHẬN"}</div><h1>{pageTitle}<span className="sw-heading-period">.</span></h1>
+        <p>{technician ? "Theo dõi từng xe từ lúc vào khu rửa đến khi sẵn sàng bàn giao." : "Ghi nhận xe đến, chốt đúng dịch vụ, giữ luồng vận hành rõ ràng."}</p>
+      </div>
+      <div className="sw-heading-actions">
+        <label className="sw-branch-select"><span>ĐIỂM LÀM VIỆC</span><select value={activeBranch?.id ?? ""} onChange={(e) => setBranchId(Number(e.target.value))} disabled={!branches.length} data-testid="select-staff-branch">
+          {branches.map((branch) => <option value={branch.id} key={branch.id}>{branch.name}</option>)}
+        </select><ChevronDown size={15} /></label>
+        {!technician && <button className="sw-primary-button" onClick={openIntake} disabled={!resolvedBranchId} data-testid="button-register-arrival"><Plus size={16} /> Ghi nhận xe đến</button>}
+      </div>
+    </section>
+
+    {branchesQuery.isLoading && <section className="sw-access-card"><div className="sw-access-icon"><Waves size={22} /></div><div><span className="sw-eyebrow">ĐANG ĐỒNG BỘ PHẠM VI</span><h2>Đang kiểm tra điểm làm việc</h2><p>Đang tải các chi nhánh được phân quyền cho tài khoản.</p></div></section>}
+    {branchesQuery.error && <section className="sw-access-card sw-error-card"><div className="sw-access-icon"><AlertTriangle size={22} /></div><div><span className="sw-eyebrow">KẾT NỐI KHÔNG ỔN ĐỊNH</span><h2>Không tải được danh sách điểm rửa</h2><p>{errorText(branchesQuery.error)}</p><button className="sw-outline-button" onClick={() => branchesQuery.refetch()}><RefreshCw size={14} /> Thử tải lại</button></div></section>}
+    {!branchesQuery.isLoading && !branchesQuery.error && branches.length === 0 && <section className="sw-access-card"><div className="sw-access-icon"><ShieldCheck size={22} /></div><div><span className="sw-eyebrow">CHƯA CÓ PHẠM VI TRUY CẬP</span><h2>Tài khoản chưa được gán điểm làm việc</h2><p>SmartWash chỉ hiển thị lượt xe tại chi nhánh được phân quyền. Hãy liên hệ quản lý để hoàn tất thiết lập quyền truy cập.</p></div><span className="sw-access-code">ACCESS / 00</span></section>}
+
+    {Boolean(resolvedBranchId) && <>
+      <section className="sw-overview">
+        <div className="sw-branch-strip"><div className="sw-branch-symbol"><Waves size={19} /></div><div><span className="sw-eyebrow">ĐIỂM ĐANG PHỤC VỤ</span><strong>{activeBranch?.name}</strong><span className="sw-address">{[activeBranch?.district, activeBranch?.address].filter(Boolean).join(" · ")}</span></div><span className={`sw-branch-status ${activeBranch?.status || "open"}`}><i />{activeBranch?.status === "closed" ? "Đã đóng" : activeBranch?.status === "maintenance" ? "Bảo trì" : activeBranch?.status === "busy" ? "Đang đông" : "Đang mở"}</span></div>
+        <div className="sw-metrics">
+          <Metric label="ĐANG TRONG QUY TRÌNH" value={visitsQuery.isLoading ? "—" : String(activeCount).padStart(2, "0")} icon={<CircleDot size={15} />} accent="teal" hint="lượt xe chưa hoàn tất" />
+          <Metric label="CHỜ TIẾP NHẬN" value={visitsQuery.isLoading ? "—" : String(waitingCount).padStart(2, "0")} icon={<Clock3 size={15} />} accent="amber" hint="cần chốt dịch vụ" />
+          <Metric label="ĐANG RỬA" value={visitsQuery.isLoading ? "—" : String(washCount).padStart(2, "0")} icon={<Droplets size={15} />} accent="blue" hint="đang ở khu rửa" />
+          <Metric label="CHỜ BÀN GIAO" value={visitsQuery.isLoading ? "—" : String(handoverCount).padStart(2, "0")} icon={<ClipboardCheck size={15} />} accent="coral" hint="cần kiểm tra cuối" />
+        </div>
+      </section>
+
+      <div className="sw-section-heading"><div><span className="sw-eyebrow">HÀNG ĐỢI THEO THỜI GIAN THỰC</span><h2>{technician ? "Xe trong khu rửa" : "Lượt xe tại chi nhánh"}</h2></div><div className="sw-data-note"><span className="sw-live-dot" /> CẬP NHẬT TỪ HỆ THỐNG</div></div>
+      {(notice || error || queryError) && <div className={`sw-banner ${error || queryError ? "is-error" : "is-success"}`} role="status"><span>{error || queryError || notice}</span>{(error || queryError) && <button onClick={() => { setError(""); visitsQuery.refetch(); servicesQuery.refetch(); }}><RefreshCw size={13} /> Thử lại</button>}<button aria-label="Đóng thông báo" onClick={() => { setNotice(""); setError(""); }}><X size={15} /></button></div>}
+
+      <section className="sw-queue">
+        <div className="sw-queue-toolbar">
+          <label className="sw-search"><Search size={16} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm biển số, khách, làn..." aria-label="Tìm lượt xe" data-testid="input-search-visits" /><kbd>/</kbd></label>
+          <label className="sw-filter"><SlidersHorizontal size={15} /><select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Lọc theo trạng thái" data-testid="select-status-filter"><option value="all">Tất cả trạng thái</option>{Object.entries(statusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select><ChevronDown size={14} /></label>
+          <div className="sw-queue-count">{visibleVisits.length} <span>LƯỢT</span></div>
+        </div>
+        {visitsQuery.isLoading ? <SkeletonRows /> : visitsQuery.error ? <div className="sw-empty-state"><div className="sw-empty-icon"><AlertTriangle size={22} /></div><h3>Không thể tải hàng đợi</h3><p>{errorText(visitsQuery.error)}</p><button className="sw-outline-button" onClick={() => visitsQuery.refetch()}><RefreshCw size={14} /> Thử lại</button></div> : visibleVisits.length === 0 ? <div className="sw-empty-state"><div className="sw-empty-icon"><Waves size={22} /></div><h3>{allVisits.length ? "Không tìm thấy lượt xe phù hợp" : "Hàng đợi đang thông thoáng"}</h3><p>{allVisits.length ? "Thử đổi từ khóa hoặc bộ lọc trạng thái." : "Xe mới sẽ xuất hiện tại đây ngay khi được ghi nhận ở quầy."}</p>{!allVisits.length && !technician && <button className="sw-outline-button" onClick={openIntake}><Plus size={14} /> Ghi nhận xe đầu tiên</button>}</div> : <div className="sw-visit-list">{visibleVisits.map((visit) => <VisitRow key={visit.id} visit={visit} busy={busyId === visit.id} onEdit={() => startEdit(visit)} onOrder={() => openOrder(visit)} onAction={performAction} />)}</div>}
+        <footer className="sw-queue-footer"><span><i className="sw-footer-led" /> DỮ LIỆU GIỚI HẠN THEO PHÂN QUYỀN CHI NHÁNH</span><span>SMARTWASH OPS <b>·</b> 01</span></footer>
+      </section>
+
+      <section className="sw-capability-note"><div className="sw-capability-mark"><Gauge size={17} /></div><div><strong>Điều khiển thiết bị và thu tiền chưa khả dụng</strong><p>Trang này chỉ ghi nhận quy trình vận hành. Camera, xử lý thanh toán và kết nối máy rửa chưa được xác nhận là đang hoạt động.</p></div><span className="sw-unavailable-tag">CHƯA KẾT NỐI</span></section>
+    </>}
+
+    {intakeOpen && <Modal title="Ghi nhận xe đến" eyebrow="TIẾP NHẬN / MỞ LƯỢT XE" onClose={() => setIntakeOpen(false)}>
+      <div className="sw-form-grid">
+        <FormField label="Biển số xe" wide><input autoFocus value={intake.plate} onChange={(e) => setIntake({ ...intake, plate: e.target.value.toUpperCase() })} placeholder="Ví dụ: 51K-123.45" data-testid="input-arrival-plate" /></FormField>
+        <FormField label="Loại xe"><select value={intake.type} onChange={(e) => setIntake({ ...intake, type: e.target.value as IntakeValues["type"] })}>{Object.entries(vehicleLabels).map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></FormField>
+        <FormField label="Hình thức rửa"><select value={intake.mode} onChange={(e) => setIntake({ ...intake, mode: e.target.value as IntakeValues["mode"] })}>{Object.entries(modeLabels).map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></FormField>
+        <FormField label="Tên khách (không bắt buộc)"><input value={intake.customer} onChange={(e) => setIntake({ ...intake, customer: e.target.value })} placeholder="Khách vãng lai" /></FormField>
+        <FormField label="Làn tiếp nhận"><input value={intake.lane} onChange={(e) => setIntake({ ...intake, lane: e.target.value })} placeholder="A" /></FormField>
+        <FormField label="Loại khách"><select value={intake.customerKind} onChange={(e) => setIntake({ ...intake, customerKind: e.target.value as IntakeValues["customerKind"] })}><option value="walkin">Khách vãng lai</option><option value="customer">Khách đã có hồ sơ</option></select></FormField>
+      </div>
+      <div className="sw-form-caption"><Sparkles size={14} /> Nhận diện biển số tự động hiện chưa kết nối. Nhân viên nhập và xác nhận thông tin thủ công.</div>
+      <ModalError error={error} />
+      <div className="sw-modal-actions"><button className="sw-text-button" onClick={() => setIntakeOpen(false)}>Hủy</button><button className="sw-primary-button" onClick={submitIntake} disabled={createVisit.isPending || !intake.plate.trim()}>{createVisit.isPending ? "Đang ghi nhận..." : <><Check size={16} /> Tạo lượt xe</>}</button></div>
+    </Modal>}
+
+    {editing && editValues && <Modal title="Điều chỉnh thông tin xe" eyebrow={`LƯỢT #${editing.id} / CẬP NHẬT`} onClose={() => setEditing(null)}>
+      <div className="sw-form-grid">
+        <FormField label="Biển số xe" wide><input value={editValues.plate} onChange={(e) => setEditValues({ ...editValues, plate: e.target.value.toUpperCase() })} /></FormField>
+        <FormField label="Loại xe"><select value={editValues.type} onChange={(e) => setEditValues({ ...editValues, type: e.target.value as IntakeValues["type"] })}>{Object.entries(vehicleLabels).map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></FormField>
+        <FormField label="Hình thức rửa"><select value={editValues.mode} onChange={(e) => setEditValues({ ...editValues, mode: e.target.value as IntakeValues["mode"] })}>{Object.entries(modeLabels).map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></FormField>
+        <FormField label="Tên khách"><input value={editValues.customer} onChange={(e) => setEditValues({ ...editValues, customer: e.target.value })} /></FormField>
+        <FormField label="Làn tiếp nhận"><input value={editValues.lane} onChange={(e) => setEditValues({ ...editValues, lane: e.target.value })} /></FormField>
+      </div>
+      <ModalError error={error} />
+      <div className="sw-modal-actions"><button className="sw-text-button" onClick={() => setEditing(null)}>Hủy</button><button className="sw-primary-button" onClick={submitEdit} disabled={updateVisit.isPending}>{updateVisit.isPending ? "Đang lưu..." : <><Check size={16} /> Lưu thay đổi</>}</button></div>
+    </Modal>}
+
+    {ordering && <Modal title="Xác nhận dịch vụ" eyebrow={`LƯỢT #${ordering.id} / ${ordering.plate}`} onClose={() => setOrdering(null)}>
+      <div className="sw-order-intro"><span>DỊCH VỤ ÁP DỤNG</span><span>{vehicleLabels[ordering.type]} <b>·</b> {modeLabels[ordering.mode]}</span></div>
+      {servicesQuery.isLoading ? <SkeletonRows /> : activeServices.filter((s) => s.vehicleTypes.includes(ordering.type) && s.modes.includes(ordering.mode)).length === 0 ? <div className="sw-inline-empty">Chưa có dịch vụ phù hợp được cấu hình cho loại xe và hình thức rửa này.</div> : <div className="sw-service-list">{activeServices.filter((s) => s.vehicleTypes.includes(ordering.type) && s.modes.includes(ordering.mode)).map((service) => {
+        const price = service.pricingRules.find((rule) => rule.vehicleType === ordering.type && rule.mode === ordering.mode)?.price ?? service.price;
+        const checked = selectedServices.includes(service.code) || ordering.services.some((s) => s.name === service.name && selectedServices.includes(s.name));
+        return <label className={`sw-service-choice ${checked ? "selected" : ""}`} key={service.id}><input type="checkbox" checked={checked} onChange={(e) => setSelectedServices(e.target.checked ? [...selectedServices.filter((s) => s !== service.name), service.code] : selectedServices.filter((s) => s !== service.code && s !== service.name))} /><span className="sw-service-check"><Check size={13} /></span><span className="sw-service-copy"><strong>{service.name}</strong><small>{service.description || service.code}</small></span><b>{money(price)}</b></label>;
+      })}</div>}
+      <div className="sw-order-payment"><FormField label="Phương thức ghi nhận"><select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as typeof paymentMethod)}>{Object.entries(paymentLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></FormField><p>Chỉ lưu lựa chọn phương thức. Không thực hiện giao dịch thanh toán tại đây.</p></div>
+      <ModalError error={error} />
+      <div className="sw-modal-actions"><button className="sw-text-button" onClick={() => setOrdering(null)}>Để sau</button><button className="sw-primary-button" onClick={saveOrder} disabled={confirmOrder.isPending || servicesQuery.isLoading}>{confirmOrder.isPending ? "Đang xác nhận..." : <><Check size={16} /> Chốt dịch vụ</>}</button></div>
+    </Modal>}
+  </div>;
+}
+
+function Metric({ label, value, icon, accent, hint }: { label: string; value: string; icon: React.ReactNode; accent: string; hint: string }) {
+  return <div className={`sw-metric sw-${accent}`}><div className="sw-metric-top"><span>{label}</span><i>{icon}</i></div><div className="sw-metric-value">{value}</div><div className="sw-metric-hint">{hint}</div></div>;
+}
+
+function FormField({ label, wide, children }: { label: string; wide?: boolean; children: React.ReactNode }) {
+  return <label className={`sw-field ${wide ? "sw-field-wide" : ""}`}><span>{label}</span>{children}</label>;
+}
+
+function ModalError({ error }: { error: string }) {
+  return error ? <div className="sw-modal-error" role="alert"><AlertTriangle size={15} />{error}</div> : null;
+}
+
+function VisitRow({ visit, busy, onEdit, onOrder, onAction }: {
+  visit: OperationVisit; busy: boolean; onEdit: () => void; onOrder: () => void;
+  onAction: (visit: OperationVisit, action: "start_wash" | "finish_wash" | "quality_pass" | "handover" | "mark_paid" | "rework" | "exit") => void;
+}) {
+  const primaryAction = () => {
+    if (visit.status === "waiting" || visit.status === "assigned") return visit.orderConfirmed ? "start_wash" : null;
+    if (visit.status === "washing") return "finish_wash";
+    if (visit.status === "quality") return "quality_pass";
+    if (visit.status === "ready") return "handover";
+    if (visit.status === "handed") return "exit";
+    return null;
+  };
+  const action = primaryAction();
+  const actionCopy: Record<string, string> = { start_wash: "Bắt đầu rửa", finish_wash: "Rửa xong", quality_pass: "Đạt kiểm tra", handover: "Bàn giao xe", exit: "Hoàn tất lượt" };
+  return <article className={`sw-visit-row ${visit.status === "washing" ? "is-washing" : ""}`} data-testid={`card-visit-${visit.id}`}>
+    <div className="sw-visit-time"><span>{timeLabel(visit.arrivedAt)}</span><small>ĐẾN TRẠM</small><i className={statusTone[visit.status]} /></div>
+    <div className="sw-visit-main"><div className="sw-visit-title"><strong>{visit.plate}</strong>{visit.detectedPlate && visit.detectedPlate !== visit.plate && <span className="sw-detected-plate">nhận diện: {visit.detectedPlate}</span>}<span className={`sw-status-pill ${statusTone[visit.status]}`}><i />{statusLabels[visit.status]}</span></div><div className="sw-visit-details"><span>{visit.customer || "Khách vãng lai"}</span><i /> <span>{vehicleLabels[visit.type]}</span><i /> <span>{modeLabels[visit.mode]}</span><i /> <span>Làn {visit.lane || "—"}</span></div><div className="sw-visit-services">{visit.services.length ? visit.services.map((s) => <span key={`${visit.id}-${s.id}`}>{s.name}</span>) : <span className="sw-not-set">Chưa chốt dịch vụ</span>}</div></div>
+    <div className="sw-visit-meta"><span>{visit.services.length ? money(visit.totalAmount) : "—"}</span><small>{visit.orderConfirmed ? `Đã chốt · ${paymentLabels[visit.paymentMethod]}` : "Chờ chốt dịch vụ"}</small>{visit.paymentStatus === "paid" && <b className="sw-paid-mark"><CheckCircle2 size={12} /> Đã ghi nhận</b>}</div>
+    <div className="sw-visit-actions">
+      {(visit.status === "waiting" || visit.status === "assigned") && <button className="sw-row-secondary" onClick={onEdit} disabled={busy}>Sửa</button>}
+      {(visit.status === "waiting" || visit.status === "assigned") && <button className="sw-row-secondary" onClick={onOrder} disabled={busy}>{visit.orderConfirmed ? "Sửa dịch vụ" : "Chốt dịch vụ"}</button>}
+      {visit.orderConfirmed && visit.paymentStatus === "unpaid" && !["handed", "exited"].includes(visit.status) && <button className="sw-row-secondary" onClick={() => onAction(visit, "mark_paid")} disabled={busy}>{busy ? "Đang ghi nhận" : "Xác nhận đã thu"}</button>}
+      {visit.status === "quality" && <button className="sw-row-secondary" onClick={() => onAction(visit, "rework")} disabled={busy}>Làm lại</button>}
+      {action && <button className="sw-row-action" onClick={() => onAction(visit, action)} disabled={busy}>{busy ? <RefreshCw className="sw-spin" size={14} /> : action === "start_wash" ? <ArrowDownRight size={14} /> : action === "exit" ? <ArrowUpRight size={14} /> : <Check size={14} />}{busy ? "Đang xử lý" : actionCopy[action]}</button>}
+    </div>
+  </article>;
+}

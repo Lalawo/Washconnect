@@ -16,11 +16,41 @@ import vehiclesRouter from "./vehicles";
 import operationsRouter from "./operations";
 import serviceCatalogRouter from "./serviceCatalog";
 import staffRouter from "./staff";
+import tenancyRouter from "./tenancy";
+import { requireActivePortalUser, requirePermission } from "../lib/access-control";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(authRouter);
+router.use(requireActivePortalUser);
+router.use(tenancyRouter);
+router.use(
+  "/branches",
+  requirePermission("branches.read", { branchDomain: "branches" }),
+);
+router.use(
+  "/operations",
+  (req, res, next) =>
+    requirePermission(
+      req.method === "GET" ? "operations.read" : "operations.write",
+      { branchDomain: "operations", requireBranch: true },
+    )(req, res, next),
+);
+router.use("/boxes", requirePermission("branches.read", { platformOnly: true }));
+router.use("/sessions", requirePermission("operations.read", { platformOnly: true }));
+router.use("/service-steps", requirePermission("operations.write", { platformOnly: true }));
+router.use("/devices", requirePermission("devices.read", { platformOnly: true }));
+router.use("/wallet", requirePermission("customers.read", { platformOnly: true }));
+router.use("/membership", requirePermission("customers.read", { platformOnly: true }));
+router.use("/memberships", requirePermission("customers.read", { platformOnly: true }));
+router.use("/dashboard", requirePermission("reports.read", { platformOnly: true }));
+router.use("/technician", requirePermission("technician.read", { platformOnly: true }));
+router.use("/technicians", requirePermission("staff.read", { platformOnly: true }));
+router.use("/customers", requirePermission("customers.read", { platformOnly: true }));
+router.use("/vehicles", requirePermission("vehicles.read", { platformOnly: true }));
+router.use("/services", requirePermission("operations.write", { platformOnly: true }));
+router.use("/staff", requirePermission("staff.read", { platformOnly: true }));
 router.use(branchesRouter);
 router.use(boxesRouter);
 router.use(sessionsRouter);

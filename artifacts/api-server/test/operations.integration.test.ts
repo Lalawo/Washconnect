@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
-import app from "../src/app";
+import express from "express";
+import operationsRouter from "../src/routes/operations";
 import {
   branchesTable,
   db,
@@ -51,6 +52,9 @@ before(async () => {
     .returning({ id: branchesTable.id });
   branchId = branch.id;
 
+  const app = express();
+  app.use(express.json());
+  app.use("/api", operationsRouter);
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = server.address() as AddressInfo;

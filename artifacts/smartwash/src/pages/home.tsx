@@ -1,6 +1,10 @@
 import { useState } from "react";
 import { Link, useLocation } from "wouter";
-import { useListBranches, useListBoxes } from "@workspace/api-client-react";
+import {
+  getListBoxesQueryKey,
+  useListBranches,
+  useListBoxes,
+} from "@workspace/api-client-react";
 import { MapPin, Box, Zap } from "lucide-react";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -41,7 +45,7 @@ export default function Home() {
 
 function BranchCard({ branch }: { branch: any }) {
   const { data: boxes, isLoading } = useListBoxes(branch.id, {
-    query: { enabled: !!branch.id }
+    query: { queryKey: getListBoxesQueryKey(branch.id), enabled: !!branch.id }
   });
 
   return (
