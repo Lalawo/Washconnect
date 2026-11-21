@@ -9,16 +9,21 @@ import {
 
 test("development portal entry requires both the development runtime and opt-in header", () => {
   const previousNodeEnv = process.env.NODE_ENV;
-  const request = { header: (name: string) => name === "x-smartwash-dev-portal" ? "1" : undefined };
+  const requestForRole = (role: string) => ({
+    header: (name: string) => name === "x-washconnect-dev-portal" ? role : undefined,
+  });
   try {
     process.env.NODE_ENV = "development";
-    assert.equal(isDevelopmentPortalRequest(request), true);
+    for (const role of ["super_admin", "partner", "staff"]) {
+      assert.equal(isDevelopmentPortalRequest(requestForRole(role)), true);
+    }
+    assert.equal(isDevelopmentPortalRequest(requestForRole("unknown")), false);
     assert.equal(
       isDevelopmentPortalRequest({ header: () => undefined }),
       false,
     );
     process.env.NODE_ENV = "production";
-    assert.equal(isDevelopmentPortalRequest(request), false);
+    assert.equal(isDevelopmentPortalRequest(requestForRole("super_admin")), false);
   } finally {
     if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previousNodeEnv;

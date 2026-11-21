@@ -38,8 +38,9 @@ function LoadingPage({ label = "Đang kiểm tra phiên đăng nhập…" }: { l
 
 function PublicLanding() {
   const [, setLocation] = useLocation();
+  const openPortalSelector = () => window.location.assign("/washconnect/");
   const enterDevelopmentPortal = () => {
-    sessionStorage.setItem("smartwash-dev-portal", "1");
+    sessionStorage.setItem("washconnect-dev-portal", "staff");
     setLocation("/staff");
   };
   return (
@@ -47,7 +48,7 @@ function PublicLanding() {
       <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
         <Link href="/" className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#183c3c] text-[#55ddc7]"><Droplets size={20} /></span><span className="text-base font-black tracking-wider">SMART<span className="text-[#55ddc7]">WASH</span></span></Link>
         {import.meta.env.DEV ? (
-          <button type="button" onClick={enterDevelopmentPortal} className="rounded-lg bg-[#55ddc7] px-4 py-2.5 text-sm font-bold text-[#0c1820] hover:bg-[#79e7d8]" data-testid="button-enter-dev-portal">Vào portal phát triển <ArrowRight className="ml-1 inline h-4 w-4" /></button>
+          <button type="button" onClick={openPortalSelector} className="rounded-lg bg-[#55ddc7] px-4 py-2.5 text-sm font-bold text-[#0c1820] hover:bg-[#79e7d8]" data-testid="button-enter-dev-portal">Chọn portal <ArrowRight className="ml-1 inline h-4 w-4" /></button>
         ) : (
           <div className="flex items-center gap-2"><Link href="/sign-in" className="rounded-lg px-4 py-2.5 text-sm font-semibold text-[#bdd0cd] hover:bg-white/5">Đăng nhập</Link><Link href="/sign-up" className="rounded-lg bg-[#55ddc7] px-4 py-2.5 text-sm font-bold text-[#0c1820] hover:bg-[#79e7d8]">Truy cập cổng nhân viên <ArrowRight className="ml-1 inline h-4 w-4" /></Link></div>
         )}
@@ -73,7 +74,7 @@ function HomeRedirect() {
   const { isLoaded, isSignedIn } = useAuth();
   if (!isLoaded) return <LoadingPage />;
   const hasDevelopmentAccess =
-    import.meta.env.DEV && sessionStorage.getItem("smartwash-dev-portal") === "1";
+    import.meta.env.DEV && sessionStorage.getItem("washconnect-dev-portal") === "staff";
   return isSignedIn || hasDevelopmentAccess ? <Redirect to="/staff" /> : <PublicLanding />;
 }
 
@@ -88,7 +89,7 @@ function PortalAccessNotice({ title, description }: { title: string; description
 function StaffGate({ children }: { children: ReactNode }) {
   const { isLoaded, isSignedIn } = useAuth();
   const hasDevelopmentAccess =
-    import.meta.env.DEV && sessionStorage.getItem("smartwash-dev-portal") === "1";
+    import.meta.env.DEV && sessionStorage.getItem("washconnect-dev-portal") === "staff";
   const canLoadPortal = Boolean(isSignedIn || hasDevelopmentAccess);
   const access = useGetMe({ query: { queryKey: getGetMeQueryKey(), enabled: isLoaded && canLoadPortal, retry: false } });
   if (!isLoaded || (canLoadPortal && access.isLoading)) return <LoadingPage />;

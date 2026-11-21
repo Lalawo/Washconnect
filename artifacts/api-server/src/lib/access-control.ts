@@ -24,8 +24,29 @@ import {
   branchesTable,
 } from "@workspace/db";
 
-const DEVELOPMENT_PORTAL_CLERK_USER_ID = "dev:smartwash-portal";
-const DEVELOPMENT_PORTAL_HEADER = "x-smartwash-dev-portal";
+const DEVELOPMENT_PORTAL_HEADER = "x-washconnect-dev-portal";
+const DEVELOPMENT_PORTAL_USER_PREFIX = "dev:smartwash-portal:";
+const DEVELOPMENT_PORTALS = {
+  super_admin: {
+    clerkUserId: `${DEVELOPMENT_PORTAL_USER_PREFIX}super_admin`,
+    email: "developer+super-admin@smartwash.local",
+    displayName: "Local developer · Super Admin",
+    roleCode: "platform_super_admin",
+  },
+  partner: {
+    clerkUserId: `${DEVELOPMENT_PORTAL_USER_PREFIX}partner`,
+    email: "developer+partner@smartwash.local",
+    displayName: "Local developer · Partner",
+    roleCode: "partner_admin",
+  },
+  staff: {
+    clerkUserId: "dev:smartwash-portal",
+    email: "developer+staff@smartwash.local",
+    displayName: "Local developer · Staff",
+    roleCode: "location_manager",
+  },
+} as const;
+type DevelopmentPortal = keyof typeof DEVELOPMENT_PORTALS;
 
 export type AccessScope = {
   scopeType: string;
@@ -77,34 +98,45 @@ export function hasBranchPermission(
 
 const now = () => new Date();
 
+function getDevelopmentPortalRequestRole(
+  req: Pick<Request, "header">,
+): DevelopmentPortal | null {
+  if (process.env.NODE_ENV !== "development") return null;
+  const role = req.header(DEVELOPMENT_PORTAL_HEADER);
+  return role === "super_admin" || role === "partner" || role === "staff"
+    ? role
+    : null;
+}
+
 export function isDevelopmentPortalRequest(req: Pick<Request, "header">) {
-  return (
-    process.env.NODE_ENV === "development" &&
-    req.header(DEVELOPMENT_PORTAL_HEADER) === "1"
-  );
+  return getDevelopmentPortalRequestRole(req) !== null;
 }
 
-function isDevelopmentPortalUser(user: typeof appUsersTable.$inferSelect) {
-  return (
-    process.env.NODE_ENV === "development" &&
-    user.clerkUserId === DEVELOPMENT_PORTAL_CLERK_USER_ID
-  );
+function getDevelopmentPortalUserRole(
+  user: typeof appUsersTable.$inferSelect,
+): DevelopmentPortal | null {
+  if (process.env.NODE_ENV !== "development") return null;
+  const portal = (Object.entries(DEVELOPMENT_PORTALS) as Array<
+    [DevelopmentPortal, (typeof DEVELOPMENT_PORTALS)[DevelopmentPortal]]
+  >).find(([, config]) => config.clerkUserId === user.clerkUserId);
+  return portal?.[0] ?? null;
 }
 
-async function ensureDevelopmentPortalUser() {
+async function ensureDevelopmentPortalUser(portal: DevelopmentPortal) {
+  const config = DEVELOPMENT_PORTALS[portal];
   const [user] = await db
     .insert(appUsersTable)
     .values({
-      clerkUserId: DEVELOPMENT_PORTAL_CLERK_USER_ID,
-      email: "developer@smartwash.local",
-      displayName: "Local developer",
+      clerkUserId: config.clerkUserId,
+      email: config.email,
+      displayName: config.displayName,
       status: "active",
     })
     .onConflictDoUpdate({
       target: appUsersTable.clerkUserId,
       set: {
-        email: "developer@smartwash.local",
-        displayName: "Local developer",
+        email: config.email,
+        displayName: config.displayName,
         status: "active",
         updatedAt: now(),
       },
@@ -114,7 +146,8 @@ async function ensureDevelopmentPortalUser() {
 }
 
 export async function ensureAppUser(req: Request) {
-  if (isDevelopmentPortalRequest(req)) return ensureDevelopmentPortalUser();
+  const developmentPortal = getDevelopmentPortalRequestRole(req);
+  if (developmentPortal) return ensureDevelopmentPortalUser(developmentPortal);
   const clerkUserId = getAuth(req).userId;
   if (!clerkUserId) return null;
 
@@ -151,7 +184,8 @@ export async function ensureAppUser(req: Request) {
 export async function loadAccessContext(
   user: typeof appUsersTable.$inferSelect,
 ): Promise<AccessContext> {
-  if (isDevelopmentPortalUser(user)) {
+  const developmentPortal = getDevelopmentPortalUserRole(user);
+  if (developmentPortal) {
     const [permissionRows, branchRows] = await Promise.all([
       db
         .select({ permissionCode: permissionsTable.permissionCode })
@@ -162,11 +196,17 @@ export async function loadAccessContext(
     const allowedBranchAccessLevels = new Map(
       branchRows.map(({ id }) => [id, "ADMIN"] as const),
     );
+    const scopeType =
+      developmentPortal === "super_admin"
+        ? "PLATFORM"
+        : developmentPortal === "partner"
+          ? "PARTNER"
+          : "LOCATION";
     return {
       user,
-      roles: ["location_manager"],
+      roles: [DEVELOPMENT_PORTALS[developmentPortal].roleCode],
       permissions: permissionRows.map(({ permissionCode }) => permissionCode),
-      scopes: [{ scopeType: "PLATFORM", scopeId: null, accessLevel: "ADMIN" }],
+      scopes: [{ scopeType, scopeId: null, accessLevel: "ADMIN" }],
       isPlatformAdmin: true,
       allowedBranchIds: [...allowedBranchAccessLevels.keys()],
       allowedBranchAccessLevels,

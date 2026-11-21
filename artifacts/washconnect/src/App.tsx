@@ -46,11 +46,26 @@ function LoadingPage({ label = "Đang kiểm tra phiên đăng nhập…" }: { l
 }
 
 function PublicLanding() {
+  const [, setLocation] = useLocation();
+  const cache = useQueryClient();
+  const enterDevelopmentPortal = (portal: "super_admin" | "partner" | "staff") => {
+    sessionStorage.setItem("washconnect-dev-portal", portal);
+    cache.clear();
+    if (portal === "staff") {
+      window.location.assign("/staff");
+      return;
+    }
+    setLocation("/dashboard");
+  };
   return (
     <main className="min-h-screen overflow-hidden bg-[#102326] text-white">
       <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
         <Link href="/" className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#176c70]"><Droplets size={20} /></span><span><span className="block text-[10px] font-bold uppercase tracking-[.18em] text-[#a6c8bf]">Network control</span><span className="block text-lg font-bold">WashConnect</span></span></Link>
-        <div className="flex items-center gap-2"><Link href="/sign-in" className="rounded-lg px-4 py-2.5 text-sm font-semibold text-[#d0e1dc] hover:bg-white/5">Đăng nhập</Link><Link href="/sign-up" className="rounded-lg bg-[#55b99a] px-4 py-2.5 text-sm font-bold text-[#0e2927] transition hover:bg-[#71cfad]">Tạo tài khoản <ArrowRight className="ml-1 inline h-4 w-4" /></Link></div>
+        {import.meta.env.DEV ? (
+          <span className="rounded-full border border-[#47706a] bg-[#183438] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.14em] text-[#9de0c8]">Development · chọn portal</span>
+        ) : (
+          <div className="flex items-center gap-2"><Link href="/sign-in" className="rounded-lg px-4 py-2.5 text-sm font-semibold text-[#d0e1dc] hover:bg-white/5">Đăng nhập</Link><Link href="/sign-up" className="rounded-lg bg-[#55b99a] px-4 py-2.5 text-sm font-bold text-[#0e2927] transition hover:bg-[#71cfad]">Tạo tài khoản <ArrowRight className="ml-1 inline h-4 w-4" /></Link></div>
+        )}
       </header>
       <section className="relative mx-auto grid max-w-7xl gap-12 px-5 pb-20 pt-16 sm:px-8 lg:grid-cols-[1.2fr_.8fr] lg:items-center lg:pb-28 lg:pt-24">
         <div className="pointer-events-none absolute -right-24 top-20 h-[430px] w-[430px] rounded-full border border-[#3f6863]/30 before:absolute before:inset-10 before:rounded-full before:border before:border-[#3f6863]/30 after:absolute after:inset-24 after:rounded-full after:border after:border-[#3f6863]/30" />
@@ -58,11 +73,22 @@ function PublicLanding() {
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#315457] bg-[#183438] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.16em] text-[#a8d6c7]"><Network size={13} /> Nền tảng quản lý rửa xe toàn quốc</div>
           <h1 className="max-w-3xl text-[clamp(2.7rem,6vw,5.2rem)] font-semibold leading-[.99] tracking-[-.06em]">Một góc nhìn rõ ràng cho <span className="text-[#72d5b4]">mọi điểm rửa.</span></h1>
           <p className="mt-6 max-w-xl text-base leading-7 text-[#b2c8c2] sm:text-lg">WashConnect kết nối quản trị nền tảng, đối tác và cơ sở vận hành trong cùng một hệ thống phân quyền theo phạm vi.</p>
-          <div className="mt-8 flex flex-wrap gap-3"><Link href="/sign-in" className="rounded-lg bg-[#55b99a] px-5 py-3 text-sm font-bold text-[#0e2927] hover:bg-[#71cfad]">Mở cổng quản trị <ArrowRight className="ml-2 inline h-4 w-4" /></Link><Link href="/sign-up" className="rounded-lg border border-[#55706c] px-5 py-3 text-sm font-semibold text-[#d0e1dc] hover:bg-white/5">Đăng ký tài khoản</Link></div>
+          <div className="mt-8 flex flex-wrap gap-3">{import.meta.env.DEV ? <span className="inline-flex items-center gap-2 rounded-lg border border-[#55706c] px-4 py-3 text-xs font-semibold text-[#d0e1dc]"><ShieldCheck size={14} /> Bấm portal bên cạnh để vào thử</span> : <><Link href="/sign-in" className="rounded-lg bg-[#55b99a] px-5 py-3 text-sm font-bold text-[#0e2927] hover:bg-[#71cfad]">Mở cổng quản trị <ArrowRight className="ml-2 inline h-4 w-4" /></Link><Link href="/sign-up" className="rounded-lg border border-[#55706c] px-5 py-3 text-sm font-semibold text-[#d0e1dc] hover:bg-white/5">Đăng ký tài khoản</Link></>}</div>
         </div>
         <div className="relative grid gap-3 sm:grid-cols-2">
-          <FeatureCard icon={<ShieldCheck />} title="Super Admin" description="Quản lý tổ chức, đối tác, địa điểm và quyền truy cập." />
-          <FeatureCard icon={<MapPinIcon />} title="Partner Portal" description="Theo dõi cơ sở được phân công, không xem dữ liệu ngoài phạm vi." />
+          {import.meta.env.DEV ? (
+            <>
+              <PortalEntryCard icon={<ShieldCheck />} title="Super Admin" description="Quản lý tổ chức, đối tác, địa điểm và quyền truy cập." onClick={() => enterDevelopmentPortal("super_admin")} testId="portal-entry-super-admin" />
+              <PortalEntryCard icon={<Network />} title="Partner" description="Theo dõi địa điểm, hoạt động và phạm vi của đối tác." onClick={() => enterDevelopmentPortal("partner")} testId="portal-entry-partner" />
+              <PortalEntryCard icon={<Droplets />} title="Staff" description="Tiếp nhận xe và theo dõi quy trình rửa tại cơ sở." onClick={() => enterDevelopmentPortal("staff")} testId="portal-entry-staff" className="sm:col-span-2" />
+            </>
+          ) : (
+            <>
+              <FeatureCard icon={<ShieldCheck />} title="Super Admin" description="Quản lý tổ chức, đối tác, địa điểm và quyền truy cập." />
+              <FeatureCard icon={<MapPinIcon />} title="Partner Portal" description="Theo dõi cơ sở được phân công, không xem dữ liệu ngoài phạm vi." />
+              <FeatureCard icon={<Droplets />} title="Staff Portal" description="Nhân viên vận hành tiếp nhận xe và xử lý quy trình tại cơ sở." />
+            </>
+          )}
           <div className="rounded-2xl border border-[#315457] bg-[#183438]/90 p-5 sm:col-span-2">
             <div className="flex items-center justify-between"><span className="text-[10px] font-bold uppercase tracking-[.16em] text-[#91b8ae]">Nguyên tắc truy cập</span><LockKeyhole size={16} className="text-[#72d5b4]" /></div>
             <p className="mt-3 text-lg font-semibold leading-7 text-[#e2efeb]">Mỗi tài khoản chỉ nhìn thấy dữ liệu nằm trong vai trò và phạm vi được cấp.</p>
@@ -83,10 +109,25 @@ function FeatureCard({ icon, title, description }: { icon: ReactNode; title: str
   return <div className="rounded-2xl border border-[#315457] bg-[#183438]/90 p-5"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#225052] text-[#76d0b5]">{icon}</span><h2 className="mt-4 text-base font-semibold">{title}</h2><p className="mt-2 text-xs leading-5 text-[#a2bbb5]">{description}</p></div>;
 }
 
+function PortalEntryCard({ icon, title, description, onClick, testId, className = "" }: { icon: ReactNode; title: string; description: string; onClick: () => void; testId: string; className?: string }) {
+  return <button type="button" onClick={onClick} className={`group rounded-2xl border border-[#315457] bg-[#183438]/90 p-5 text-left transition hover:-translate-y-0.5 hover:border-[#72d5b4] hover:bg-[#1c3d40] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#72d5b4] ${className}`} data-testid={testId}><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#225052] text-[#76d0b5]">{icon}</span><h2 className="mt-4 text-base font-semibold">{title}</h2><p className="mt-2 min-h-10 text-xs leading-5 text-[#a2bbb5]">{description}</p><span className="mt-4 inline-flex items-center gap-1.5 text-[11px] font-bold text-[#8de0c1]">Vào portal <ArrowRight className="h-3.5 w-3.5 transition group-hover:translate-x-1" /></span></button>;
+}
+
+function developmentPortalMode(): "super_admin" | "partner" | "staff" | null {
+  if (!import.meta.env.DEV) return null;
+  const value = sessionStorage.getItem("washconnect-dev-portal");
+  return value === "super_admin" || value === "partner" || value === "staff"
+    ? value
+    : null;
+}
+
 function HomeRedirect() {
   const { isLoaded, isSignedIn } = useAuth();
   if (!isLoaded) return <LoadingPage />;
-  return isSignedIn ? <Redirect to="/dashboard" /> : <PublicLanding />;
+  const devPortal = developmentPortalMode();
+  return isSignedIn || devPortal === "super_admin" || devPortal === "partner"
+    ? <Redirect to="/dashboard" />
+    : <PublicLanding />;
 }
 
 function AuthPage({ signUp = false }: { signUp?: boolean }) {
@@ -104,14 +145,18 @@ function AccessPending() {
 
 function PortalGate({ children, adminOnly = false }: { children: ReactNode; adminOnly?: boolean }) {
   const { isLoaded, isSignedIn } = useAuth();
-  const access = useGetMe({ query: { queryKey: getGetMeQueryKey(), enabled: isLoaded && Boolean(isSignedIn), retry: false } });
-  if (!isLoaded || (isSignedIn && access.isLoading)) return <LoadingPage />;
-  if (!isSignedIn) return <Redirect to="/" />;
+  const devPortal = developmentPortalMode();
+  const canLoadPortal = Boolean(
+    isSignedIn || devPortal === "super_admin" || devPortal === "partner",
+  );
+  const access = useGetMe({ query: { queryKey: getGetMeQueryKey(), enabled: isLoaded && canLoadPortal, retry: false } });
+  if (!isLoaded || (canLoadPortal && access.isLoading)) return <LoadingPage />;
+  if (!canLoadPortal) return <Redirect to="/" />;
   if (access.isError) return <main className="px-4 py-10"><section className="mx-auto max-w-xl rounded-xl border border-[#efd0c9] bg-white p-6"><h1 className="font-semibold text-[#334b4d]">Không tải được quyền truy cập</h1><p className="mt-2 text-sm text-[#718481]">{access.error instanceof Error ? access.error.message : "Hãy thử lại sau."}</p><button onClick={() => void access.refetch()} className="mt-4 rounded-lg bg-[#176c70] px-4 py-2 text-sm font-semibold text-white">Thử lại</button></section></main>;
   if (!access.data || access.data.status !== "active" || access.data.roles.length === 0) return <AccessPending />;
   const isAdmin = access.data.roles.some((role) => role.portalType === "super_admin");
   const isPartner = access.data.roles.some((role) => role.portalType === "partner");
-  if (!isAdmin && !isPartner) return <main className="flex min-h-screen items-center justify-center bg-[#f3f7f5] p-5"><section className="max-w-lg rounded-2xl border border-[#dce7e5] bg-white p-7 text-center"><ShieldCheck className="mx-auto h-8 w-8 text-[#176c70]" /><h1 className="mt-4 text-xl font-semibold text-[#263f41]">Tài khoản thuộc cổng nhân viên</h1><p className="mt-2 text-sm leading-6 text-[#718481]">Hãy mở SmartWash để truy cập công cụ tại điểm rửa.</p><a href="/smartwash/" className="mt-5 inline-flex rounded-lg bg-[#176c70] px-4 py-2.5 text-sm font-semibold text-white">Mở SmartWash</a></section></main>;
+  if (!isAdmin && !isPartner) return <main className="flex min-h-screen items-center justify-center bg-[#f3f7f5] p-5"><section className="max-w-lg rounded-2xl border border-[#dce7e5] bg-white p-7 text-center"><ShieldCheck className="mx-auto h-8 w-8 text-[#176c70]" /><h1 className="mt-4 text-xl font-semibold text-[#263f41]">Tài khoản thuộc cổng nhân viên</h1><p className="mt-2 text-sm leading-6 text-[#718481]">Hãy mở SmartWash để truy cập công cụ tại điểm rửa.</p><a href="/staff" className="mt-5 inline-flex rounded-lg bg-[#176c70] px-4 py-2.5 text-sm font-semibold text-white">Mở SmartWash</a></section></main>;
   if (adminOnly && !isAdmin) return <PortalShell auth={access.data}><main className="rounded-xl border border-[#efd0c9] bg-white p-8 text-center"><h1 className="text-lg font-semibold text-[#354b4d]">Chỉ Super Admin mới được mở mục này</h1><p className="mt-2 text-sm text-[#718481]">Dữ liệu tổ chức và quyền người dùng nằm ngoài phạm vi của tài khoản đối tác.</p></main></PortalShell>;
   return <PortalShell auth={access.data}>{children}</PortalShell>;
 }
