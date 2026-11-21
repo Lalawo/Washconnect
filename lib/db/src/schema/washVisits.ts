@@ -95,6 +95,7 @@ export const washVisitEventsTable = pgTable(
       .references(() => washVisitsTable.id),
     eventType: text("event_type").notNull(),
     message: text("message").notNull(),
+    actorId: text("actor_id"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("wash_visit_events_visit_created_idx").on(table.visitId, table.createdAt)],

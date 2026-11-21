@@ -26,7 +26,10 @@ import type {
   Branch,
   BranchCustomerDetail,
   BranchCustomerListItem,
+  BranchOperationTransaction,
   BranchPerformance,
+  BranchSettlementTerms,
+  BranchSettlementTermsInput,
   Brand,
   BrandCreateInput,
   BrandUpdateInput,
@@ -36,11 +39,18 @@ import type {
   CustomerListItem,
   CustomerPackage,
   CustomerUpdate,
+  DailySettlement,
+  DailySettlementCloseInput,
+  DailySettlementPayoutInput,
+  DailySettlementView,
   DashboardStats,
   Device,
   DeviceHealthSummary,
   ExtendInput,
   GetBranchCustomerDetailParams,
+  GetBranchSettlementTermsParams,
+  GetDailyOperationSettlementParams,
+  GetOperationShiftParams,
   GetVehicleRecognitionMetricsParams,
   GetVehicleRecognitionSettingsParams,
   HealthStatus,
@@ -50,6 +60,7 @@ import type {
   ListDevicesParams,
   ListEligibleCustomerPackagesParams,
   ListOperationServicesParams,
+  ListOperationTransactionsParams,
   ListOperationVisitsParams,
   ListProvincesParams,
   ListRecognitionCompatibleServicesParams,
@@ -69,9 +80,13 @@ import type {
   MembershipUpdate,
   ModeInput,
   OperationOrderInput,
+  OperationRefundInput,
   OperationService,
   OperationServiceInput,
   OperationServiceUpdate,
+  OperationShiftCloseInput,
+  OperationShiftInput,
+  OperationShiftView,
   OperationVisit,
   OperationVisitActionInput,
   OperationVisitInput,
@@ -7955,6 +7970,771 @@ export const useApplyOperationVisitAction = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getApplyOperationVisitActionMutationOptions(options));
+    }
+
+export const getGetOperationShiftUrl = (params: GetOperationShiftParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/operations/shifts?${stringifiedParams}` : `/api/operations/shifts`
+}
+
+/**
+ * @summary Get the signed-in staff member's open branch shift
+ */
+export const getOperationShift = async (params: GetOperationShiftParams, options?: RequestInit): Promise<OperationShiftView | null> => {
+
+  return customFetch<OperationShiftView | null>(getGetOperationShiftUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOperationShiftQueryKey = (params?: GetOperationShiftParams,) => {
+    return [
+    `/api/operations/shifts`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetOperationShiftQueryOptions = <TData = Awaited<ReturnType<typeof getOperationShift>>, TError = ErrorType<unknown>>(params: GetOperationShiftParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOperationShift>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOperationShiftQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOperationShift>>> = ({ signal }) => getOperationShift(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOperationShift>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetOperationShiftQueryResult = NonNullable<Awaited<ReturnType<typeof getOperationShift>>>
+export type GetOperationShiftQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get the signed-in staff member's open branch shift
+ */
+
+export function useGetOperationShift<TData = Awaited<ReturnType<typeof getOperationShift>>, TError = ErrorType<unknown>>(
+ params: GetOperationShiftParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOperationShift>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetOperationShiftQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getOpenOperationShiftUrl = () => {
+
+
+
+
+  return `/api/operations/shifts/open`
+}
+
+/**
+ * @summary Open a cashier shift for a branch
+ */
+export const openOperationShift = async (operationShiftInput: OperationShiftInput, options?: RequestInit): Promise<OperationShiftView> => {
+
+  return customFetch<OperationShiftView>(getOpenOperationShiftUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      operationShiftInput,)
+  }
+);}
+
+
+
+
+export const getOpenOperationShiftMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openOperationShift>>, TError,{data: BodyType<OperationShiftInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof openOperationShift>>, TError,{data: BodyType<OperationShiftInput>}, TContext> => {
+
+const mutationKey = ['openOperationShift'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof openOperationShift>>, {data: BodyType<OperationShiftInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  openOperationShift(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OpenOperationShiftMutationResult = NonNullable<Awaited<ReturnType<typeof openOperationShift>>>
+    export type OpenOperationShiftMutationBody = BodyType<OperationShiftInput>
+    export type OpenOperationShiftMutationError = ErrorType<void>
+
+    /**
+ * @summary Open a cashier shift for a branch
+ */
+export const useOpenOperationShift = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openOperationShift>>, TError,{data: BodyType<OperationShiftInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof openOperationShift>>,
+        TError,
+        {data: BodyType<OperationShiftInput>},
+        TContext
+      > => {
+      return useMutation(getOpenOperationShiftMutationOptions(options));
+    }
+
+export const getCloseOperationShiftUrl = (id: number,) => {
+
+
+
+
+  return `/api/operations/shifts/${id}/close`
+}
+
+/**
+ * @summary Close a shift and record counted cash
+ */
+export const closeOperationShift = async (id: number,
+    operationShiftCloseInput: OperationShiftCloseInput, options?: RequestInit): Promise<OperationShiftView> => {
+
+  return customFetch<OperationShiftView>(getCloseOperationShiftUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      operationShiftCloseInput,)
+  }
+);}
+
+
+
+
+export const getCloseOperationShiftMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeOperationShift>>, TError,{id: number;data: BodyType<OperationShiftCloseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof closeOperationShift>>, TError,{id: number;data: BodyType<OperationShiftCloseInput>}, TContext> => {
+
+const mutationKey = ['closeOperationShift'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof closeOperationShift>>, {id: number;data: BodyType<OperationShiftCloseInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  closeOperationShift(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CloseOperationShiftMutationResult = NonNullable<Awaited<ReturnType<typeof closeOperationShift>>>
+    export type CloseOperationShiftMutationBody = BodyType<OperationShiftCloseInput>
+    export type CloseOperationShiftMutationError = ErrorType<void>
+
+    /**
+ * @summary Close a shift and record counted cash
+ */
+export const useCloseOperationShift = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeOperationShift>>, TError,{id: number;data: BodyType<OperationShiftCloseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof closeOperationShift>>,
+        TError,
+        {id: number;data: BodyType<OperationShiftCloseInput>},
+        TContext
+      > => {
+      return useMutation(getCloseOperationShiftMutationOptions(options));
+    }
+
+export const getListOperationTransactionsUrl = (params: ListOperationTransactionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/operations/transactions?${stringifiedParams}` : `/api/operations/transactions`
+}
+
+/**
+ * @summary List branch financial transactions
+ */
+export const listOperationTransactions = async (params: ListOperationTransactionsParams, options?: RequestInit): Promise<BranchOperationTransaction[]> => {
+
+  return customFetch<BranchOperationTransaction[]>(getListOperationTransactionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOperationTransactionsQueryKey = (params?: ListOperationTransactionsParams,) => {
+    return [
+    `/api/operations/transactions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListOperationTransactionsQueryOptions = <TData = Awaited<ReturnType<typeof listOperationTransactions>>, TError = ErrorType<unknown>>(params: ListOperationTransactionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOperationTransactions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOperationTransactionsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOperationTransactions>>> = ({ signal }) => listOperationTransactions(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOperationTransactions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListOperationTransactionsQueryResult = NonNullable<Awaited<ReturnType<typeof listOperationTransactions>>>
+export type ListOperationTransactionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List branch financial transactions
+ */
+
+export function useListOperationTransactions<TData = Awaited<ReturnType<typeof listOperationTransactions>>, TError = ErrorType<unknown>>(
+ params: ListOperationTransactionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOperationTransactions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListOperationTransactionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getRefundOperationTransactionUrl = (id: number,) => {
+
+
+
+
+  return `/api/operations/transactions/${id}/refund`
+}
+
+/**
+ * @summary Record a full or partial refund
+ */
+export const refundOperationTransaction = async (id: number,
+    operationRefundInput: OperationRefundInput, options?: RequestInit): Promise<BranchOperationTransaction> => {
+
+  return customFetch<BranchOperationTransaction>(getRefundOperationTransactionUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      operationRefundInput,)
+  }
+);}
+
+
+
+
+export const getRefundOperationTransactionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refundOperationTransaction>>, TError,{id: number;data: BodyType<OperationRefundInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof refundOperationTransaction>>, TError,{id: number;data: BodyType<OperationRefundInput>}, TContext> => {
+
+const mutationKey = ['refundOperationTransaction'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof refundOperationTransaction>>, {id: number;data: BodyType<OperationRefundInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  refundOperationTransaction(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RefundOperationTransactionMutationResult = NonNullable<Awaited<ReturnType<typeof refundOperationTransaction>>>
+    export type RefundOperationTransactionMutationBody = BodyType<OperationRefundInput>
+    export type RefundOperationTransactionMutationError = ErrorType<void>
+
+    /**
+ * @summary Record a full or partial refund
+ */
+export const useRefundOperationTransaction = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof refundOperationTransaction>>, TError,{id: number;data: BodyType<OperationRefundInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof refundOperationTransaction>>,
+        TError,
+        {id: number;data: BodyType<OperationRefundInput>},
+        TContext
+      > => {
+      return useMutation(getRefundOperationTransactionMutationOptions(options));
+    }
+
+export const getGetBranchSettlementTermsUrl = (params: GetBranchSettlementTermsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/operations/settlement-terms?${stringifiedParams}` : `/api/operations/settlement-terms`
+}
+
+/**
+ * @summary Get fee and partner-share terms for a branch
+ */
+export const getBranchSettlementTerms = async (params: GetBranchSettlementTermsParams, options?: RequestInit): Promise<BranchSettlementTerms | null> => {
+
+  return customFetch<BranchSettlementTerms | null>(getGetBranchSettlementTermsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBranchSettlementTermsQueryKey = (params?: GetBranchSettlementTermsParams,) => {
+    return [
+    `/api/operations/settlement-terms`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetBranchSettlementTermsQueryOptions = <TData = Awaited<ReturnType<typeof getBranchSettlementTerms>>, TError = ErrorType<unknown>>(params: GetBranchSettlementTermsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBranchSettlementTerms>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBranchSettlementTermsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBranchSettlementTerms>>> = ({ signal }) => getBranchSettlementTerms(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBranchSettlementTerms>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetBranchSettlementTermsQueryResult = NonNullable<Awaited<ReturnType<typeof getBranchSettlementTerms>>>
+export type GetBranchSettlementTermsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get fee and partner-share terms for a branch
+ */
+
+export function useGetBranchSettlementTerms<TData = Awaited<ReturnType<typeof getBranchSettlementTerms>>, TError = ErrorType<unknown>>(
+ params: GetBranchSettlementTermsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBranchSettlementTerms>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetBranchSettlementTermsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSetBranchSettlementTermsUrl = () => {
+
+
+
+
+  return `/api/operations/settlement-terms`
+}
+
+/**
+ * @summary Configure platform fee and partner share
+ */
+export const setBranchSettlementTerms = async (branchSettlementTermsInput: BranchSettlementTermsInput, options?: RequestInit): Promise<BranchSettlementTerms> => {
+
+  return customFetch<BranchSettlementTerms>(getSetBranchSettlementTermsUrl(),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      branchSettlementTermsInput,)
+  }
+);}
+
+
+
+
+export const getSetBranchSettlementTermsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setBranchSettlementTerms>>, TError,{data: BodyType<BranchSettlementTermsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setBranchSettlementTerms>>, TError,{data: BodyType<BranchSettlementTermsInput>}, TContext> => {
+
+const mutationKey = ['setBranchSettlementTerms'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setBranchSettlementTerms>>, {data: BodyType<BranchSettlementTermsInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  setBranchSettlementTerms(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetBranchSettlementTermsMutationResult = NonNullable<Awaited<ReturnType<typeof setBranchSettlementTerms>>>
+    export type SetBranchSettlementTermsMutationBody = BodyType<BranchSettlementTermsInput>
+    export type SetBranchSettlementTermsMutationError = ErrorType<void>
+
+    /**
+ * @summary Configure platform fee and partner share
+ */
+export const useSetBranchSettlementTerms = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setBranchSettlementTerms>>, TError,{data: BodyType<BranchSettlementTermsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setBranchSettlementTerms>>,
+        TError,
+        {data: BodyType<BranchSettlementTermsInput>},
+        TContext
+      > => {
+      return useMutation(getSetBranchSettlementTermsMutationOptions(options));
+    }
+
+export const getGetDailyOperationSettlementUrl = (params: GetDailyOperationSettlementParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/operations/settlements?${stringifiedParams}` : `/api/operations/settlements`
+}
+
+/**
+ * @summary Get branch revenue and settlement totals for one day
+ */
+export const getDailyOperationSettlement = async (params: GetDailyOperationSettlementParams, options?: RequestInit): Promise<DailySettlementView> => {
+
+  return customFetch<DailySettlementView>(getGetDailyOperationSettlementUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDailyOperationSettlementQueryKey = (params?: GetDailyOperationSettlementParams,) => {
+    return [
+    `/api/operations/settlements`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetDailyOperationSettlementQueryOptions = <TData = Awaited<ReturnType<typeof getDailyOperationSettlement>>, TError = ErrorType<unknown>>(params: GetDailyOperationSettlementParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDailyOperationSettlement>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDailyOperationSettlementQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDailyOperationSettlement>>> = ({ signal }) => getDailyOperationSettlement(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDailyOperationSettlement>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetDailyOperationSettlementQueryResult = NonNullable<Awaited<ReturnType<typeof getDailyOperationSettlement>>>
+export type GetDailyOperationSettlementQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get branch revenue and settlement totals for one day
+ */
+
+export function useGetDailyOperationSettlement<TData = Awaited<ReturnType<typeof getDailyOperationSettlement>>, TError = ErrorType<unknown>>(
+ params: GetDailyOperationSettlementParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDailyOperationSettlement>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetDailyOperationSettlementQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCloseDailyOperationSettlementUrl = () => {
+
+
+
+
+  return `/api/operations/settlements/close`
+}
+
+/**
+ * @summary Reconcile and close one branch business day
+ */
+export const closeDailyOperationSettlement = async (dailySettlementCloseInput: DailySettlementCloseInput, options?: RequestInit): Promise<DailySettlement> => {
+
+  return customFetch<DailySettlement>(getCloseDailyOperationSettlementUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      dailySettlementCloseInput,)
+  }
+);}
+
+
+
+
+export const getCloseDailyOperationSettlementMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeDailyOperationSettlement>>, TError,{data: BodyType<DailySettlementCloseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof closeDailyOperationSettlement>>, TError,{data: BodyType<DailySettlementCloseInput>}, TContext> => {
+
+const mutationKey = ['closeDailyOperationSettlement'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof closeDailyOperationSettlement>>, {data: BodyType<DailySettlementCloseInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  closeDailyOperationSettlement(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CloseDailyOperationSettlementMutationResult = NonNullable<Awaited<ReturnType<typeof closeDailyOperationSettlement>>>
+    export type CloseDailyOperationSettlementMutationBody = BodyType<DailySettlementCloseInput>
+    export type CloseDailyOperationSettlementMutationError = ErrorType<void>
+
+    /**
+ * @summary Reconcile and close one branch business day
+ */
+export const useCloseDailyOperationSettlement = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof closeDailyOperationSettlement>>, TError,{data: BodyType<DailySettlementCloseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof closeDailyOperationSettlement>>,
+        TError,
+        {data: BodyType<DailySettlementCloseInput>},
+        TContext
+      > => {
+      return useMutation(getCloseDailyOperationSettlementMutationOptions(options));
+    }
+
+export const getMarkDailyOperationSettlementPaidUrl = (id: number,) => {
+
+
+
+
+  return `/api/operations/settlements/${id}/payout`
+}
+
+/**
+ * @summary Record that a closed partner settlement was paid
+ */
+export const markDailyOperationSettlementPaid = async (id: number,
+    dailySettlementPayoutInput: DailySettlementPayoutInput, options?: RequestInit): Promise<DailySettlement> => {
+
+  return customFetch<DailySettlement>(getMarkDailyOperationSettlementPaidUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      dailySettlementPayoutInput,)
+  }
+);}
+
+
+
+
+export const getMarkDailyOperationSettlementPaidMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markDailyOperationSettlementPaid>>, TError,{id: number;data: BodyType<DailySettlementPayoutInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof markDailyOperationSettlementPaid>>, TError,{id: number;data: BodyType<DailySettlementPayoutInput>}, TContext> => {
+
+const mutationKey = ['markDailyOperationSettlementPaid'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof markDailyOperationSettlementPaid>>, {id: number;data: BodyType<DailySettlementPayoutInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  markDailyOperationSettlementPaid(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MarkDailyOperationSettlementPaidMutationResult = NonNullable<Awaited<ReturnType<typeof markDailyOperationSettlementPaid>>>
+    export type MarkDailyOperationSettlementPaidMutationBody = BodyType<DailySettlementPayoutInput>
+    export type MarkDailyOperationSettlementPaidMutationError = ErrorType<void>
+
+    /**
+ * @summary Record that a closed partner settlement was paid
+ */
+export const useMarkDailyOperationSettlementPaid = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof markDailyOperationSettlementPaid>>, TError,{id: number;data: BodyType<DailySettlementPayoutInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof markDailyOperationSettlementPaid>>,
+        TError,
+        {id: number;data: BodyType<DailySettlementPayoutInput>},
+        TContext
+      > => {
+      return useMutation(getMarkDailyOperationSettlementPaidMutationOptions(options));
     }
 
 export const getGetTechnicianQueueUrl = () => {

@@ -4,11 +4,17 @@ import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import express from "express";
 import operationsRouter from "../src/routes/operations";
+import operationFinanceRouter from "../src/routes/operationFinance";
 import {
   branchesTable,
   db,
+  branchSettlementTermsTable,
+  branchTransactionsTable,
+  dailySettlementsTable,
   membershipsTable,
+  operationShiftsTable,
   pool,
+  transactionsTable,
   usersTable,
   washBoxesTable,
   washOrdersTable,
@@ -44,6 +50,11 @@ async function post(path: string, body: unknown) {
   return { response, body: await response.json() as Record<string, unknown> };
 }
 
+async function get(path: string) {
+  const response = await fetch(`${baseUrl}${path}`);
+  return { response, body: await response.json() as unknown };
+}
+
 function visitPayload(plate: string) {
   assert.ok(branchId);
   return {
@@ -61,7 +72,7 @@ function visitPayload(plate: string) {
 async function confirmOrder(
   visitId: number,
   serviceCode: string,
-  paymentMethod: "cash" | "package" = "cash",
+  paymentMethod: "cash" | "wallet" | "package" | "corporate" = "cash",
   membershipId?: number,
 ) {
   return post(`/operations/visits/${visitId}/confirm-order`, {
@@ -117,7 +128,13 @@ before(async () => {
 
   const app = express();
   app.use(express.json());
+  app.use((_req, res, next) => {
+    res.locals.appUser = { id: "operations-integration-staff" };
+    res.locals.accessContext = { isPlatformAdmin: true };
+    next();
+  });
   app.use("/api", operationsRouter);
+  app.use("/api", operationFinanceRouter);
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = server.address() as AddressInfo;
@@ -133,6 +150,13 @@ after(async () => {
   if (branchId !== undefined) {
     if (testCreatedServiceIds.length > 0) {
       await db.delete(washServicesTable).where(inArray(washServicesTable.id, testCreatedServiceIds));
+    }
+    await db.delete(branchTransactionsTable).where(eq(branchTransactionsTable.branchId, branchId));
+    await db.delete(dailySettlementsTable).where(eq(dailySettlementsTable.branchId, branchId));
+    await db.delete(branchSettlementTermsTable).where(eq(branchSettlementTermsTable.branchId, branchId));
+    await db.delete(operationShiftsTable).where(eq(operationShiftsTable.branchId, branchId));
+    if (customerId !== undefined && otherCustomerId !== undefined) {
+      await db.delete(transactionsTable).where(inArray(transactionsTable.userId, [customerId, otherCustomerId]));
     }
 
     const visits = await db

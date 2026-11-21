@@ -12,6 +12,8 @@ export type OperationVisitPaymentStatus = typeof OperationVisitPaymentStatus[key
 export const OperationVisitPaymentStatus = {
   unpaid: 'unpaid',
   paid: 'paid',
+  partially_refunded: 'partially_refunded',
+  refunded: 'refunded',
   package_covered: 'package_covered',
   corporate_credit: 'corporate_credit',
 } as const;

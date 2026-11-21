@@ -12,6 +12,7 @@ export type OperationOrderInputPaymentMethod = typeof OperationOrderInputPayment
 export const OperationOrderInputPaymentMethod = {
   cash: 'cash',
   qr: 'qr',
+  wallet: 'wallet',
   package: 'package',
   corporate: 'corporate',
 } as const;

@@ -2221,6 +2221,260 @@ paths:
           description: Visit not found
         "409":
           description: Action is not allowed for the current visit state
+  /operations/shifts:
+    get:
+      operationId: getOperationShift
+      tags: [operations]
+      summary: Get the signed-in staff member's open branch shift
+      parameters:
+        - name: branchId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Current open shift, or null
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/OperationShiftView"
+                  - type: "null"
+  /operations/shifts/open:
+    post:
+      operationId: openOperationShift
+      tags: [operations]
+      summary: Open a cashier shift for a branch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationShiftInput"
+      responses:
+        "201":
+          description: Shift opened
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationShiftView"
+        "409":
+          description: An open shift already exists for this staff member
+  /operations/shifts/{id}/close:
+    post:
+      operationId: closeOperationShift
+      tags: [operations]
+      summary: Close a shift and record counted cash
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationShiftCloseInput"
+      responses:
+        "200":
+          description: Shift closed with cash variance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationShiftView"
+        "404":
+          description: Shift not found in this branch
+  /operations/transactions:
+    get:
+      operationId: listOperationTransactions
+      tags: [operations]
+      summary: List branch financial transactions
+      parameters:
+        - name: branchId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Recent transactions in the requested branch
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BranchOperationTransaction"
+  /operations/transactions/{id}/refund:
+    post:
+      operationId: refundOperationTransaction
+      tags: [operations]
+      summary: Record a full or partial refund
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationRefundInput"
+      responses:
+        "201":
+          description: Refund recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchOperationTransaction"
+        "409":
+          description: Refund is not allowed or exceeds the remaining balance
+  /operations/transactions/adjustment:
+    post:
+      operationId: createOperationAdjustment
+      tags: [operations]
+      summary: Record an audited branch cash or digital adjustment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationAdjustmentInput"
+      responses:
+        "201":
+          description: Adjustment recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchOperationTransaction"
+        "409":
+          description: An open shift is required
+  /operations/settlement-terms:
+    get:
+      operationId: getBranchSettlementTerms
+      tags: [operations]
+      summary: Get fee and partner-share terms for a branch
+      parameters:
+        - name: branchId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Settlement terms, or null if not configured
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: "#/components/schemas/BranchSettlementTerms"
+                  - type: "null"
+    put:
+      operationId: setBranchSettlementTerms
+      tags: [operations]
+      summary: Configure platform fee and partner share
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BranchSettlementTermsInput"
+      responses:
+        "200":
+          description: Settlement terms saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettlementTerms"
+        "403":
+          description: Only platform administrators can change terms
+  /operations/settlements:
+    get:
+      operationId: getDailyOperationSettlement
+      tags: [operations]
+      summary: Get branch revenue and settlement totals for one day
+      parameters:
+        - name: branchId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: date
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Current daily settlement summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailySettlementView"
+  /operations/settlements/close:
+    post:
+      operationId: closeDailyOperationSettlement
+      tags: [operations]
+      summary: Reconcile and close one branch business day
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DailySettlementCloseInput"
+      responses:
+        "200":
+          description: Daily settlement closed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailySettlement"
+        "409":
+          description: Settlement terms are missing or shifts remain open
+  /operations/settlements/{id}/payout:
+    post:
+      operationId: markDailyOperationSettlementPaid
+      tags: [operations]
+      summary: Record that a closed partner settlement was paid
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DailySettlementPayoutInput"
+      responses:
+        "200":
+          description: Payout recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DailySettlement"
+        "403":
+          description: Only platform administrators can confirm payouts
 
   # TECHNICIAN
   /technician/queue:
@@ -2255,6 +2509,162 @@ paths:
 
 components:
   schemas:
+    OperationShiftTotals:
+      type: object
+      required: [cash, qr, wallet, refunds, adjustments, expectedCash, transactionCount]
+      properties:
+        cash: { type: number }
+        qr: { type: number }
+        wallet: { type: number }
+        refunds: { type: number }
+        adjustments: { type: number }
+        expectedCash: { type: number }
+        transactionCount: { type: integer }
+    OperationShiftView:
+      type: object
+      required: [id, branchId, staffUserId, status, openingCash, expectedCash, countedCash, variance, openingNote, closingNote, openedAt, closedAt, totals]
+      properties:
+        id: { type: integer }
+        branchId: { type: integer }
+        staffUserId: { type: string }
+        status: { type: string, enum: [open, closed] }
+        openingCash: { type: number }
+        expectedCash: { type: ["number", "null"] }
+        countedCash: { type: ["number", "null"] }
+        variance: { type: ["number", "null"] }
+        openingNote: { type: ["string", "null"] }
+        closingNote: { type: ["string", "null"] }
+        openedAt: { type: string }
+        closedAt: { type: ["string", "null"] }
+        totals:
+          $ref: "#/components/schemas/OperationShiftTotals"
+    OperationShiftInput:
+      type: object
+      required: [branchId, openingCash]
+      properties:
+        branchId: { type: integer, minimum: 1 }
+        openingCash: { type: number, minimum: 0 }
+        openingNote: { type: string, maxLength: 300 }
+    OperationShiftCloseInput:
+      type: object
+      required: [branchId, countedCash]
+      properties:
+        branchId: { type: integer, minimum: 1 }
+        countedCash: { type: number, minimum: 0 }
+        closingNote: { type: string, maxLength: 300 }
+    BranchOperationTransaction:
+      type: object
+      required: [id, publicId, branchId, shiftId, visitId, orderId, sessionId, customerId, originalTransactionId, transactionType, paymentMethod, amount, status, idempotencyKey, actorId, reason, reference, createdAt]
+      properties:
+        id: { type: integer }
+        publicId: { type: string }
+        branchId: { type: integer }
+        shiftId: { type: ["integer", "null"] }
+        visitId: { type: ["integer", "null"] }
+        orderId: { type: ["integer", "null"] }
+        sessionId: { type: ["integer", "null"] }
+        customerId: { type: ["integer", "null"] }
+        originalTransactionId: { type: ["integer", "null"] }
+        transactionType: { type: string, enum: [payment, refund, adjustment, benefit_redemption, corporate_credit] }
+        paymentMethod: { type: string, enum: [cash, qr, wallet, package, corporate] }
+        amount: { type: number }
+        status: { type: string }
+        idempotencyKey: { type: ["string", "null"] }
+        actorId: { type: ["string", "null"] }
+        reason: { type: ["string", "null"] }
+        reference: { type: ["string", "null"] }
+        createdAt: { type: string }
+    OperationRefundInput:
+      type: object
+      required: [branchId, amount, reason, idempotencyKey]
+      properties:
+        branchId: { type: integer, minimum: 1 }
+        amount: { type: number, exclusiveMinimum: 0 }
+        reason: { type: string, minLength: 3, maxLength: 300 }
+        idempotencyKey: { type: string, minLength: 8, maxLength: 100 }
+    OperationAdjustmentInput:
+      type: object
+      required: [branchId, amount, paymentMethod, reason, idempotencyKey]
+      properties:
+        branchId: { type: integer, minimum: 1 }
+        amount: { type: number }
+        paymentMethod: { type: string, enum: [cash, qr] }
+        reason: { type: string, minLength: 3, maxLength: 300 }
+        idempotencyKey: { type: string, minLength: 8, maxLength: 100 }
+    BranchSettlementTerms:
+      type: object
+      required: [branchId, platformFeePercent, partnerSharePercent, updatedBy, updatedAt]
+      properties:
+        branchId: { type: integer }
+        platformFeePercent: { type: number, minimum: 0, maximum: 100 }
+        partnerSharePercent: { type: number, minimum: 0, maximum: 100 }
+        updatedBy: { type: ["string", "null"] }
+        updatedAt: { type: string }
+    BranchSettlementTermsInput:
+      type: object
+      required: [branchId, platformFeePercent, partnerSharePercent]
+      properties:
+        branchId: { type: integer, minimum: 1 }
+        platformFeePercent: { type: number, minimum: 0, maximum: 100 }
+        partnerSharePercent: { type: number, minimum: 0, maximum: 100 }
+    DailySettlementView:
+      type: object
+      required: [branchId, businessDate, terms, grossCollected, refunds, adjustments, receivables, netCollected, platformFee, partnerShare, payoutDue, status, settlementId, closedAt, paidAt, payoutReference]
+      properties:
+        branchId: { type: integer }
+        businessDate: { type: string, format: date }
+        terms:
+          oneOf:
+            - $ref: "#/components/schemas/BranchSettlementTerms"
+            - type: "null"
+        grossCollected: { type: number }
+        refunds: { type: number }
+        adjustments: { type: number }
+        receivables: { type: number }
+        netCollected: { type: number }
+        platformFee: { type: ["number", "null"] }
+        partnerShare: { type: ["number", "null"] }
+        payoutDue: { type: ["number", "null"] }
+        status: { type: string, enum: [terms_missing, open, closed, paid] }
+        settlementId: { type: ["integer", "null"] }
+        closedAt: { type: ["string", "null"] }
+        paidAt: { type: ["string", "null"] }
+        payoutReference: { type: ["string", "null"] }
+    DailySettlement:
+      type: object
+      required: [id, branchId, businessDate, platformFeePercent, partnerSharePercent, grossCollected, refunds, adjustments, receivables, netCollected, platformFee, partnerShare, payoutDue, status, preparedBy, closedAt, paidBy, paidAt, payoutReference]
+      properties:
+        id: { type: integer }
+        branchId: { type: integer }
+        businessDate: { type: string, format: date }
+        platformFeePercent: { type: number }
+        partnerSharePercent: { type: number }
+        grossCollected: { type: number }
+        refunds: { type: number }
+        adjustments: { type: number }
+        receivables: { type: number }
+        netCollected: { type: number }
+        platformFee: { type: number }
+        partnerShare: { type: number }
+        payoutDue: { type: number }
+        status: { type: string, enum: [closed, paid] }
+        preparedBy: { type: ["string", "null"] }
+        closedAt: { type: string }
+        paidBy: { type: ["string", "null"] }
+        paidAt: { type: ["string", "null"] }
+        payoutReference: { type: ["string", "null"] }
+    DailySettlementCloseInput:
+      type: object
+      required: [branchId, businessDate]
+      properties:
+        branchId: { type: integer, minimum: 1 }
+        businessDate: { type: string, format: date }
+    DailySettlementPayoutInput:
+      type: object
+      required: [branchId, payoutReference]
+      properties:
+        branchId: { type: integer, minimum: 1 }
+        payoutReference: { type: string, minLength: 2, maxLength: 120 }
     OperationServiceSnapshot:
       type: object
       required: [id, name, price]
@@ -2455,10 +2865,10 @@ components:
             $ref: "#/components/schemas/OperationServiceSnapshot"
         paymentMethod:
           type: string
-          enum: [cash, qr, package, corporate]
+          enum: [cash, qr, wallet, package, corporate]
         paymentStatus:
           type: string
-          enum: [unpaid, paid, package_covered, corporate_credit]
+          enum: [unpaid, paid, partially_refunded, refunded, package_covered, corporate_credit]
         paid:
           type: boolean
         orderConfirmed:
@@ -2560,7 +2970,7 @@ components:
             type: string
         paymentMethod:
           type: string
-          enum: [cash, qr, package, corporate]
+          enum: [cash, qr, wallet, package, corporate]
         membershipId:
           type: integer
           minimum: 1

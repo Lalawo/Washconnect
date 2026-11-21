@@ -84,6 +84,7 @@ const modeLabels: Record<WashMode, string> = {
 const paymentLabels: Record<PaymentMethod, string> = {
   cash: "Tiền mặt",
   qr: "QR (ghi nhận thủ công)",
+  wallet: "Ví khách hàng",
   package: "Gói thành viên",
   corporate: "Công nợ doanh nghiệp",
 };

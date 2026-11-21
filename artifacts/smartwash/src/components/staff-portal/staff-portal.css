@@ -25,6 +25,58 @@
   overflow: hidden;
   position: relative;
 }
+
+.sw-cash-panel { margin: 1.25rem 0; overflow: hidden; border: 1px solid #284143; border-radius: 14px; background: #132124; }
+.sw-cash-panel-head { display: flex; align-items: center; gap: .8rem; padding: 1rem 1.1rem; border-bottom: 1px solid #263b3d; }
+.sw-cash-icon { display: grid; width: 40px; height: 40px; flex: 0 0 auto; place-items: center; border: 1px solid #275454; border-radius: 12px; background: #183c3b; color: #72dec9; }
+.sw-cash-panel-head h2 { margin: .18rem 0; color: #eff8f5; font-size: 1rem; font-weight: 750; }
+.sw-cash-panel-head p { margin: 0; color: #90aaa5; font-size: .72rem; }
+.sw-cash-status { display: inline-flex; align-items: center; gap: .4rem; margin-left: auto; padding: .38rem .6rem; border-radius: 999px; font-size: .65rem; font-weight: 750; white-space: nowrap; }
+.sw-cash-status i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.sw-cash-status.is-open { background: #173d34; color: #71dfb5; }
+.sw-cash-status.is-closed { background: #263437; color: #9cb1ad; }
+.sw-cash-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: .8rem; padding: 1rem 1.1rem; }
+.sw-cash-grid > div { min-width: 0; }
+.sw-cash-grid > div small { display: block; color: #7f9b96; font-size: .56rem; font-weight: 800; letter-spacing: .08em; }
+.sw-cash-grid > div strong { display: block; margin-top: .3rem; color: #e9f5f1; font-size: .88rem; font-variant-numeric: tabular-nums; }
+.sw-cash-field { display: grid; gap: .35rem; color: #94aaa6; font-size: .67rem; font-weight: 650; }
+.sw-cash-field input, .sw-cash-field textarea { width: 100%; min-width: 0; border: 1px solid #345153; border-radius: 8px; background: #0f1c1f; padding: .55rem .65rem; color: #e7f2ef; font-size: .76rem; outline: none; }
+.sw-cash-field input:focus, .sw-cash-field textarea:focus { border-color: #56bba8; }
+.sw-cash-button { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; align-self: end; min-height: 37px; border: 1px solid #2e766b; border-radius: 8px; background: #1d554e; padding: .5rem .85rem; color: #d9fff4; font-size: .72rem; font-weight: 750; }
+.sw-cash-button:disabled { cursor: not-allowed; opacity: .48; }
+.sw-cash-open-row { display: flex; align-items: end; gap: .8rem; padding: 1rem 1.1rem; }
+.sw-cash-open-row .sw-cash-field { width: min(280px, 100%); }
+.sw-cash-notice { margin: 0 1.1rem .85rem; border: 1px solid #26584b; border-radius: 8px; background: #153b32; padding: .6rem .75rem; color: #a1e5c8; font-size: .7rem; }
+.sw-cash-notice.is-error, .sw-cash-error { border-color: #673d3a; background: #3a2424; color: #ffc1b5; }
+.sw-cash-error { margin: .7rem 1.1rem; border: 1px solid; border-radius: 8px; padding: .55rem .7rem; font-size: .7rem; }
+.sw-cash-loading, .sw-cash-empty { display: flex; align-items: center; gap: .45rem; margin: 0; padding: .7rem 1.1rem; color: #809b96; font-size: .7rem; }
+.sw-cash-transactions { border-top: 1px solid #263b3d; padding: .8rem 1.1rem 1rem; }
+.sw-cash-transactions-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .45rem; }
+.sw-cash-transactions-head strong { color: #d9e9e5; font-size: .72rem; }
+.sw-cash-transactions-head span { color: #79938e; font-size: .63rem; }
+.sw-cash-transaction-list { display: grid; }
+.sw-cash-transaction { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: .65rem; padding: .5rem 0; border-top: 1px solid #203436; }
+.sw-cash-transaction > div { min-width: 0; }
+.sw-cash-transaction strong, .sw-cash-transaction small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sw-cash-transaction strong { color: #d8e7e3; font-size: .7rem; }
+.sw-cash-transaction small { margin-top: .14rem; color: #7f9994; font-size: .59rem; }
+.sw-cash-transaction b { color: #88dfc1; font-size: .7rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sw-cash-transaction b.is-negative { color: #ff9b8d; }
+.sw-cash-transaction button { display: grid; width: 29px; height: 29px; place-items: center; border: 1px solid #385253; border-radius: 7px; background: #1b3032; color: #9bd8cc; }
+.sw-refund-backdrop { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; background: #050b0dd9; padding: 1rem; }
+.sw-refund-dialog { display: grid; width: min(460px, 100%); gap: .9rem; border: 1px solid #385254; border-radius: 14px; background: #152326; padding: 1.2rem; box-shadow: 0 22px 80px #0008; }
+.sw-refund-dialog h3 { margin: .2rem 0; color: #eff8f5; font-size: 1.05rem; }
+.sw-refund-dialog p { margin: .3rem 0 0; color: #90aaa5; font-size: .7rem; line-height: 1.5; }
+.sw-refund-actions { display: flex; justify-content: flex-end; gap: .55rem; }
+.sw-refund-actions button { display: inline-flex; align-items: center; justify-content: center; gap: .4rem; min-height: 36px; border: 1px solid #3b5556; border-radius: 8px; background: #1c3033; padding: .45rem .75rem; color: #c8d9d5; font-size: .7rem; font-weight: 700; }
+.sw-refund-actions button:last-child { border-color: #8b4b43; background: #713b35; color: #fff2ed; }
+.sw-refund-actions button:disabled { cursor: not-allowed; opacity: .5; }
+@media (max-width: 700px) {
+  .sw-cash-grid { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .sw-cash-open-row { align-items: stretch; flex-direction: column; }
+  .sw-cash-open-row .sw-cash-field { width: 100%; }
+  .sw-cash-open-row .sw-cash-button { align-self: stretch; }
+}
 .sw-workbench:before {
   content: "";
   position: absolute;

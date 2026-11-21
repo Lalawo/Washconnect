@@ -2757,8 +2757,8 @@ export const ListOperationVisitsResponseItem = zod.object({
   "name": zod.string(),
   "price": zod.number()
 })),
-  "paymentMethod": zod.enum(['cash', 'qr', 'package', 'corporate']),
-  "paymentStatus": zod.enum(['unpaid', 'paid', 'package_covered', 'corporate_credit']),
+  "paymentMethod": zod.enum(['cash', 'qr', 'wallet', 'package', 'corporate']),
+  "paymentStatus": zod.enum(['unpaid', 'paid', 'partially_refunded', 'refunded', 'package_covered', 'corporate_credit']),
   "paid": zod.boolean(),
   "orderConfirmed": zod.boolean(),
   "packageHeld": zod.boolean(),
@@ -2855,8 +2855,8 @@ export const UpdateOperationVisitResponse = zod.object({
   "name": zod.string(),
   "price": zod.number()
 })),
-  "paymentMethod": zod.enum(['cash', 'qr', 'package', 'corporate']),
-  "paymentStatus": zod.enum(['unpaid', 'paid', 'package_covered', 'corporate_credit']),
+  "paymentMethod": zod.enum(['cash', 'qr', 'wallet', 'package', 'corporate']),
+  "paymentStatus": zod.enum(['unpaid', 'paid', 'partially_refunded', 'refunded', 'package_covered', 'corporate_credit']),
   "paid": zod.boolean(),
   "orderConfirmed": zod.boolean(),
   "packageHeld": zod.boolean(),
@@ -2886,7 +2886,7 @@ export const ConfirmOperationOrderParams = zod.object({
 
 export const ConfirmOperationOrderBody = zod.object({
   "services": zod.array(zod.string()).min(1),
-  "paymentMethod": zod.enum(['cash', 'qr', 'package', 'corporate']),
+  "paymentMethod": zod.enum(['cash', 'qr', 'wallet', 'package', 'corporate']),
   "membershipId": zod.number().min(1).optional(),
   "customerPackageId": zod.number().min(1).optional()
 })
@@ -2910,8 +2910,8 @@ export const ConfirmOperationOrderResponse = zod.object({
   "name": zod.string(),
   "price": zod.number()
 })),
-  "paymentMethod": zod.enum(['cash', 'qr', 'package', 'corporate']),
-  "paymentStatus": zod.enum(['unpaid', 'paid', 'package_covered', 'corporate_credit']),
+  "paymentMethod": zod.enum(['cash', 'qr', 'wallet', 'package', 'corporate']),
+  "paymentStatus": zod.enum(['unpaid', 'paid', 'partially_refunded', 'refunded', 'package_covered', 'corporate_credit']),
   "paid": zod.boolean(),
   "orderConfirmed": zod.boolean(),
   "packageHeld": zod.boolean(),
@@ -2962,8 +2962,8 @@ export const ApplyOperationVisitActionResponse = zod.object({
   "name": zod.string(),
   "price": zod.number()
 })),
-  "paymentMethod": zod.enum(['cash', 'qr', 'package', 'corporate']),
-  "paymentStatus": zod.enum(['unpaid', 'paid', 'package_covered', 'corporate_credit']),
+  "paymentMethod": zod.enum(['cash', 'qr', 'wallet', 'package', 'corporate']),
+  "paymentStatus": zod.enum(['unpaid', 'paid', 'partially_refunded', 'refunded', 'package_covered', 'corporate_credit']),
   "paid": zod.boolean(),
   "orderConfirmed": zod.boolean(),
   "packageHeld": zod.boolean(),
@@ -2973,6 +2973,354 @@ export const ApplyOperationVisitActionResponse = zod.object({
   "totalAmount": zod.number(),
   "arrivedAt": zod.string(),
   "exitedAt": zod.string().nullish()
+})
+
+
+/**
+ * @summary Get the signed-in staff member's open branch shift
+ */
+
+
+
+export const GetOperationShiftQueryParams = zod.object({
+  "branchId": zod.coerce.number().min(1)
+})
+
+export const GetOperationShiftResponse = zod.union([zod.object({
+  "id": zod.number(),
+  "branchId": zod.number(),
+  "staffUserId": zod.string(),
+  "status": zod.enum(['open', 'closed']),
+  "openingCash": zod.number(),
+  "expectedCash": zod.number().nullable(),
+  "countedCash": zod.number().nullable(),
+  "variance": zod.number().nullable(),
+  "openingNote": zod.string().nullable(),
+  "closingNote": zod.string().nullable(),
+  "openedAt": zod.string(),
+  "closedAt": zod.string().nullable(),
+  "totals": zod.object({
+  "cash": zod.number(),
+  "qr": zod.number(),
+  "wallet": zod.number(),
+  "refunds": zod.number(),
+  "adjustments": zod.number(),
+  "expectedCash": zod.number(),
+  "transactionCount": zod.number()
+})
+}),zod.null()])
+
+
+/**
+ * @summary Open a cashier shift for a branch
+ */
+
+export const openOperationShiftBodyOpeningCashMin = 0;
+
+export const openOperationShiftBodyOpeningNoteMax = 300;
+
+
+
+export const OpenOperationShiftBody = zod.object({
+  "branchId": zod.number().min(1),
+  "openingCash": zod.number().min(openOperationShiftBodyOpeningCashMin),
+  "openingNote": zod.string().max(openOperationShiftBodyOpeningNoteMax).optional()
+})
+
+
+/**
+ * @summary Close a shift and record counted cash
+ */
+
+
+
+export const CloseOperationShiftParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+
+export const closeOperationShiftBodyCountedCashMin = 0;
+
+export const closeOperationShiftBodyClosingNoteMax = 300;
+
+
+
+export const CloseOperationShiftBody = zod.object({
+  "branchId": zod.number().min(1),
+  "countedCash": zod.number().min(closeOperationShiftBodyCountedCashMin),
+  "closingNote": zod.string().max(closeOperationShiftBodyClosingNoteMax).optional()
+})
+
+export const CloseOperationShiftResponse = zod.object({
+  "id": zod.number(),
+  "branchId": zod.number(),
+  "staffUserId": zod.string(),
+  "status": zod.enum(['open', 'closed']),
+  "openingCash": zod.number(),
+  "expectedCash": zod.number().nullable(),
+  "countedCash": zod.number().nullable(),
+  "variance": zod.number().nullable(),
+  "openingNote": zod.string().nullable(),
+  "closingNote": zod.string().nullable(),
+  "openedAt": zod.string(),
+  "closedAt": zod.string().nullable(),
+  "totals": zod.object({
+  "cash": zod.number(),
+  "qr": zod.number(),
+  "wallet": zod.number(),
+  "refunds": zod.number(),
+  "adjustments": zod.number(),
+  "expectedCash": zod.number(),
+  "transactionCount": zod.number()
+})
+})
+
+
+/**
+ * @summary List branch financial transactions
+ */
+
+
+
+export const ListOperationTransactionsQueryParams = zod.object({
+  "branchId": zod.coerce.number().min(1),
+  "date": zod.date().optional()
+})
+
+export const ListOperationTransactionsResponseItem = zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "branchId": zod.number(),
+  "shiftId": zod.number().nullable(),
+  "visitId": zod.number().nullable(),
+  "orderId": zod.number().nullable(),
+  "sessionId": zod.number().nullable(),
+  "customerId": zod.number().nullable(),
+  "originalTransactionId": zod.number().nullable(),
+  "transactionType": zod.enum(['payment', 'refund', 'adjustment', 'benefit_redemption', 'corporate_credit']),
+  "paymentMethod": zod.enum(['cash', 'qr', 'wallet', 'package', 'corporate']),
+  "amount": zod.number(),
+  "status": zod.string(),
+  "idempotencyKey": zod.string().nullable(),
+  "actorId": zod.string().nullable(),
+  "reason": zod.string().nullable(),
+  "reference": zod.string().nullable(),
+  "createdAt": zod.string()
+})
+export const ListOperationTransactionsResponse = zod.array(ListOperationTransactionsResponseItem)
+
+
+/**
+ * @summary Record a full or partial refund
+ */
+
+
+
+export const RefundOperationTransactionParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+
+export const refundOperationTransactionBodyAmountExclusiveMin = 0;
+
+export const refundOperationTransactionBodyReasonMin = 3;
+export const refundOperationTransactionBodyReasonMax = 300;
+
+export const refundOperationTransactionBodyIdempotencyKeyMin = 8;
+export const refundOperationTransactionBodyIdempotencyKeyMax = 100;
+
+
+
+export const RefundOperationTransactionBody = zod.object({
+  "branchId": zod.number().min(1),
+  "amount": zod.number().gt(refundOperationTransactionBodyAmountExclusiveMin),
+  "reason": zod.string().min(refundOperationTransactionBodyReasonMin).max(refundOperationTransactionBodyReasonMax),
+  "idempotencyKey": zod.string().min(refundOperationTransactionBodyIdempotencyKeyMin).max(refundOperationTransactionBodyIdempotencyKeyMax)
+})
+
+
+/**
+ * @summary Get fee and partner-share terms for a branch
+ */
+
+
+
+export const GetBranchSettlementTermsQueryParams = zod.object({
+  "branchId": zod.coerce.number().min(1)
+})
+
+export const getBranchSettlementTermsResponseOnePlatformFeePercentMin = 0;
+export const getBranchSettlementTermsResponseOnePlatformFeePercentMax = 100;
+
+export const getBranchSettlementTermsResponseOnePartnerSharePercentMin = 0;
+export const getBranchSettlementTermsResponseOnePartnerSharePercentMax = 100;
+
+
+
+export const GetBranchSettlementTermsResponse = zod.union([zod.object({
+  "branchId": zod.number(),
+  "platformFeePercent": zod.number().min(getBranchSettlementTermsResponseOnePlatformFeePercentMin).max(getBranchSettlementTermsResponseOnePlatformFeePercentMax),
+  "partnerSharePercent": zod.number().min(getBranchSettlementTermsResponseOnePartnerSharePercentMin).max(getBranchSettlementTermsResponseOnePartnerSharePercentMax),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.string()
+}),zod.null()])
+
+
+/**
+ * @summary Configure platform fee and partner share
+ */
+
+export const setBranchSettlementTermsBodyPlatformFeePercentMin = 0;
+export const setBranchSettlementTermsBodyPlatformFeePercentMax = 100;
+
+export const setBranchSettlementTermsBodyPartnerSharePercentMin = 0;
+export const setBranchSettlementTermsBodyPartnerSharePercentMax = 100;
+
+
+
+export const SetBranchSettlementTermsBody = zod.object({
+  "branchId": zod.number().min(1),
+  "platformFeePercent": zod.number().min(setBranchSettlementTermsBodyPlatformFeePercentMin).max(setBranchSettlementTermsBodyPlatformFeePercentMax),
+  "partnerSharePercent": zod.number().min(setBranchSettlementTermsBodyPartnerSharePercentMin).max(setBranchSettlementTermsBodyPartnerSharePercentMax)
+})
+
+export const setBranchSettlementTermsResponsePlatformFeePercentMin = 0;
+export const setBranchSettlementTermsResponsePlatformFeePercentMax = 100;
+
+export const setBranchSettlementTermsResponsePartnerSharePercentMin = 0;
+export const setBranchSettlementTermsResponsePartnerSharePercentMax = 100;
+
+
+
+export const SetBranchSettlementTermsResponse = zod.object({
+  "branchId": zod.number(),
+  "platformFeePercent": zod.number().min(setBranchSettlementTermsResponsePlatformFeePercentMin).max(setBranchSettlementTermsResponsePlatformFeePercentMax),
+  "partnerSharePercent": zod.number().min(setBranchSettlementTermsResponsePartnerSharePercentMin).max(setBranchSettlementTermsResponsePartnerSharePercentMax),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.string()
+})
+
+
+/**
+ * @summary Get branch revenue and settlement totals for one day
+ */
+
+
+
+export const GetDailyOperationSettlementQueryParams = zod.object({
+  "branchId": zod.coerce.number().min(1),
+  "date": zod.date().optional()
+})
+
+export const getDailyOperationSettlementResponseTermsOnePlatformFeePercentMin = 0;
+export const getDailyOperationSettlementResponseTermsOnePlatformFeePercentMax = 100;
+
+export const getDailyOperationSettlementResponseTermsOnePartnerSharePercentMin = 0;
+export const getDailyOperationSettlementResponseTermsOnePartnerSharePercentMax = 100;
+
+
+
+export const GetDailyOperationSettlementResponse = zod.object({
+  "branchId": zod.number(),
+  "businessDate": zod.coerce.date(),
+  "terms": zod.union([zod.object({
+  "branchId": zod.number(),
+  "platformFeePercent": zod.number().min(getDailyOperationSettlementResponseTermsOnePlatformFeePercentMin).max(getDailyOperationSettlementResponseTermsOnePlatformFeePercentMax),
+  "partnerSharePercent": zod.number().min(getDailyOperationSettlementResponseTermsOnePartnerSharePercentMin).max(getDailyOperationSettlementResponseTermsOnePartnerSharePercentMax),
+  "updatedBy": zod.string().nullable(),
+  "updatedAt": zod.string()
+}),zod.null()]),
+  "grossCollected": zod.number(),
+  "refunds": zod.number(),
+  "adjustments": zod.number(),
+  "receivables": zod.number(),
+  "netCollected": zod.number(),
+  "platformFee": zod.number().nullable(),
+  "partnerShare": zod.number().nullable(),
+  "payoutDue": zod.number().nullable(),
+  "status": zod.enum(['terms_missing', 'open', 'closed', 'paid']),
+  "settlementId": zod.number().nullable(),
+  "closedAt": zod.string().nullable(),
+  "paidAt": zod.string().nullable(),
+  "payoutReference": zod.string().nullable()
+})
+
+
+/**
+ * @summary Reconcile and close one branch business day
+ */
+
+
+
+export const CloseDailyOperationSettlementBody = zod.object({
+  "branchId": zod.number().min(1),
+  "businessDate": zod.coerce.date()
+})
+
+export const CloseDailyOperationSettlementResponse = zod.object({
+  "id": zod.number(),
+  "branchId": zod.number(),
+  "businessDate": zod.coerce.date(),
+  "platformFeePercent": zod.number(),
+  "partnerSharePercent": zod.number(),
+  "grossCollected": zod.number(),
+  "refunds": zod.number(),
+  "adjustments": zod.number(),
+  "receivables": zod.number(),
+  "netCollected": zod.number(),
+  "platformFee": zod.number(),
+  "partnerShare": zod.number(),
+  "payoutDue": zod.number(),
+  "status": zod.enum(['closed', 'paid']),
+  "preparedBy": zod.string().nullable(),
+  "closedAt": zod.string(),
+  "paidBy": zod.string().nullable(),
+  "paidAt": zod.string().nullable(),
+  "payoutReference": zod.string().nullable()
+})
+
+
+/**
+ * @summary Record that a closed partner settlement was paid
+ */
+
+
+
+export const MarkDailyOperationSettlementPaidParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+
+export const markDailyOperationSettlementPaidBodyPayoutReferenceMin = 2;
+export const markDailyOperationSettlementPaidBodyPayoutReferenceMax = 120;
+
+
+
+export const MarkDailyOperationSettlementPaidBody = zod.object({
+  "branchId": zod.number().min(1),
+  "payoutReference": zod.string().min(markDailyOperationSettlementPaidBodyPayoutReferenceMin).max(markDailyOperationSettlementPaidBodyPayoutReferenceMax)
+})
+
+export const MarkDailyOperationSettlementPaidResponse = zod.object({
+  "id": zod.number(),
+  "branchId": zod.number(),
+  "businessDate": zod.coerce.date(),
+  "platformFeePercent": zod.number(),
+  "partnerSharePercent": zod.number(),
+  "grossCollected": zod.number(),
+  "refunds": zod.number(),
+  "adjustments": zod.number(),
+  "receivables": zod.number(),
+  "netCollected": zod.number(),
+  "platformFee": zod.number(),
+  "partnerShare": zod.number(),
+  "payoutDue": zod.number(),
+  "status": zod.enum(['closed', 'paid']),
+  "preparedBy": zod.string().nullable(),
+  "closedAt": zod.string(),
+  "paidBy": zod.string().nullable(),
+  "paidAt": zod.string().nullable(),
+  "payoutReference": zod.string().nullable()
 })
 
 

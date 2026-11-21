@@ -25,6 +25,7 @@ import {
   Sparkles, Waves, X,
 } from "lucide-react";
 import "./staff-portal.css";
+import { CashShiftPanel } from "./CashShiftPanel";
 
 type Props = { technician?: boolean };
 type VisitStatus = OperationVisit["status"];
@@ -49,7 +50,7 @@ const statusTone: Record<VisitStatus, string> = {
 };
 const vehicleLabels = { car: "Ô tô", motorcycle: "Xe máy", commercial: "Xe thương mại" };
 const modeLabels = { manual: "Rửa thủ công", self: "Tự phục vụ", automatic: "Tự động" };
-const paymentLabels = { cash: "Tiền mặt", qr: "QR", package: "Gói dịch vụ", corporate: "Doanh nghiệp" };
+const paymentLabels = { cash: "Tiền mặt", qr: "QR", wallet: "Ví khách hàng", package: "Gói dịch vụ", corporate: "Doanh nghiệp" };
 const tierLabels: Record<string, string> = { bronze: "Đồng", silver: "Bạc", gold: "Vàng", platinum: "Bạch kim" };
 const money = (amount: number) => new Intl.NumberFormat("vi-VN").format(amount) + " ₫";
 const timeLabel = (date: string) => new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit" }).format(new Date(date));
@@ -95,7 +96,7 @@ export function StaffWorkbench({ technician = false }: Props) {
   const resolvedBranchId = activeBranch?.id;
   const visitParams = { branchId: resolvedBranchId as number };
   const visitsQuery = useListOperationVisits(visitParams, {
-    query: { queryKey: getListOperationVisitsQueryKey(visitParams), enabled: Boolean(resolvedBranchId), retry: 1 },
+    query: { queryKey: getListOperationVisitsQueryKey(visitParams), enabled: Boolean(resolvedBranchId), retry: 1, refetchInterval: 8000, refetchOnWindowFocus: true },
   });
   const servicesQuery = useListOperationServices(resolvedBranchId ? { branchId: resolvedBranchId } : undefined, {
     query: {
@@ -113,7 +114,7 @@ export function StaffWorkbench({ technician = false }: Props) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
-  const [paymentMethod, setPaymentMethod] = useState<"cash" | "qr" | "package" | "corporate">("cash");
+  const [paymentMethod, setPaymentMethod] = useState<"cash" | "qr" | "wallet" | "package" | "corporate">("cash");
   const [selectedCustomerPackageId, setSelectedCustomerPackageId] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -217,6 +218,10 @@ export function StaffWorkbench({ technician = false }: Props) {
       setError("Chọn hồ sơ khách hàng và gói còn hiệu lực trước khi xác nhận.");
       return;
     }
+    if (paymentMethod === "wallet" && (!ordering.customerId || ordering.customerKind !== "customer")) {
+      setError("Thanh toán ví cần chọn hồ sơ khách hàng có tài khoản.");
+      return;
+    }
     setError("");
     confirmOrder.mutate({ id: ordering.id, data: {
       services: selectedServices,
@@ -302,7 +307,8 @@ export function StaffWorkbench({ technician = false }: Props) {
         <footer className="sw-queue-footer"><span><i className="sw-footer-led" /> DỮ LIỆU GIỚI HẠN THEO PHÂN QUYỀN CHI NHÁNH</span><span>SMARTWASH OPS <b>·</b> 01</span></footer>
       </section>
 
-      <section className="sw-capability-note"><div className="sw-capability-mark"><Gauge size={17} /></div><div><strong>Điều khiển thiết bị và thu tiền chưa khả dụng</strong><p>Trang này chỉ ghi nhận quy trình vận hành. Camera, xử lý thanh toán và kết nối máy rửa chưa được xác nhận là đang hoạt động.</p></div><span className="sw-unavailable-tag">CHƯA KẾT NỐI</span></section>
+      {!technician && <CashShiftPanel branchId={resolvedBranchId} />}
+      <section className="sw-capability-note"><div className="sw-capability-mark"><Gauge size={17} /></div><div><strong>Không kết nối cổng thanh toán hoặc máy rửa ngoài</strong><p>Tiền mặt, QR ghi nhận thủ công, ví và quyền lợi gói được lưu vào sổ giao dịch; điều khiển thiết bị chưa được tích hợp.</p></div><span className="sw-unavailable-tag">GHI NHẬN NỘI BỘ</span></section>
     </>}
 
     {intakeOpen && <Modal title="Ghi nhận xe đến" eyebrow="TIẾP NHẬN / MỞ LƯỢT XE" onClose={() => setIntakeOpen(false)}>
@@ -380,7 +386,7 @@ export function StaffWorkbench({ technician = false }: Props) {
         const checked = selectedServices.includes(service.code) || ordering.services.some((s) => s.name === service.name && selectedServices.includes(s.name));
         return <label className={`sw-service-choice ${checked ? "selected" : ""}`} key={service.id}><input type="checkbox" checked={checked} onChange={(e) => setSelectedServices(e.target.checked ? [...selectedServices.filter((s) => s !== service.name), service.code] : selectedServices.filter((s) => s !== service.code && s !== service.name))} /><span className="sw-service-check"><Check size={13} /></span><span className="sw-service-copy"><strong>{service.name}</strong><small>{service.description || service.code}</small></span><b>{money(price)}</b></label>;
       })}</div>}
-      <div className="sw-order-payment"><FormField label="Phương thức ghi nhận"><select value={paymentMethod} onChange={(e) => { setPaymentMethod(e.target.value as typeof paymentMethod); setSelectedCustomerPackageId(""); }}>{Object.entries(paymentLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></FormField><p>Chỉ lưu lựa chọn phương thức. Không thực hiện giao dịch thanh toán tại đây.</p></div>
+      <div className="sw-order-payment"><FormField label="Phương thức thanh toán"><select value={paymentMethod} onChange={(e) => { setPaymentMethod(e.target.value as typeof paymentMethod); setSelectedCustomerPackageId(""); }}>{Object.entries(paymentLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></FormField><p>{paymentMethod === "wallet" ? "Ví sẽ bị trừ ngay khi chốt đơn; hệ thống kiểm tra số dư trước khi lưu." : paymentMethod === "package" ? "Gói chỉ giữ lượt khi chốt đơn và trừ lượt khi bắt đầu rửa." : paymentMethod === "corporate" ? "Khoản công nợ được ghi riêng, không tính là tiền đã thu." : "Nhân viên xác nhận đã thu trong ca đang mở; không có cổng thanh toán ngoài."}</p></div>
       {paymentMethod === "package" && <div className="sw-customer-package">
         <FormField label="Gói khách hàng sử dụng">
           {!ordering.customerId || ordering.customerKind !== "customer"

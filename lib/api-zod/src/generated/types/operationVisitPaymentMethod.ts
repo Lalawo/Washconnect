@@ -12,6 +12,7 @@ export type OperationVisitPaymentMethod = typeof OperationVisitPaymentMethod[key
 export const OperationVisitPaymentMethod = {
   cash: 'cash',
   qr: 'qr',
+  wallet: 'wallet',
   package: 'package',
   corporate: 'corporate',
 } as const;

@@ -5,6 +5,252 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+export interface OperationShiftTotals {
+  cash: number;
+  qr: number;
+  wallet: number;
+  refunds: number;
+  adjustments: number;
+  expectedCash: number;
+  transactionCount: number;
+}
+
+export type OperationShiftViewStatus = typeof OperationShiftViewStatus[keyof typeof OperationShiftViewStatus];
+
+
+export const OperationShiftViewStatus = {
+  open: 'open',
+  closed: 'closed',
+} as const;
+
+export interface OperationShiftView {
+  id: number;
+  branchId: number;
+  staffUserId: string;
+  status: OperationShiftViewStatus;
+  openingCash: number;
+  /** @nullable */
+  expectedCash: number | null;
+  /** @nullable */
+  countedCash: number | null;
+  /** @nullable */
+  variance: number | null;
+  /** @nullable */
+  openingNote: string | null;
+  /** @nullable */
+  closingNote: string | null;
+  openedAt: string;
+  /** @nullable */
+  closedAt: string | null;
+  totals: OperationShiftTotals;
+}
+
+export interface OperationShiftInput {
+  /** @minimum 1 */
+  branchId: number;
+  /** @minimum 0 */
+  openingCash: number;
+  /** @maxLength 300 */
+  openingNote?: string;
+}
+
+export interface OperationShiftCloseInput {
+  /** @minimum 1 */
+  branchId: number;
+  /** @minimum 0 */
+  countedCash: number;
+  /** @maxLength 300 */
+  closingNote?: string;
+}
+
+export type BranchOperationTransactionTransactionType = typeof BranchOperationTransactionTransactionType[keyof typeof BranchOperationTransactionTransactionType];
+
+
+export const BranchOperationTransactionTransactionType = {
+  payment: 'payment',
+  refund: 'refund',
+  adjustment: 'adjustment',
+  benefit_redemption: 'benefit_redemption',
+  corporate_credit: 'corporate_credit',
+} as const;
+
+export type BranchOperationTransactionPaymentMethod = typeof BranchOperationTransactionPaymentMethod[keyof typeof BranchOperationTransactionPaymentMethod];
+
+
+export const BranchOperationTransactionPaymentMethod = {
+  cash: 'cash',
+  qr: 'qr',
+  wallet: 'wallet',
+  package: 'package',
+  corporate: 'corporate',
+} as const;
+
+export interface BranchOperationTransaction {
+  id: number;
+  publicId: string;
+  branchId: number;
+  /** @nullable */
+  shiftId: number | null;
+  /** @nullable */
+  visitId: number | null;
+  /** @nullable */
+  orderId: number | null;
+  /** @nullable */
+  sessionId: number | null;
+  /** @nullable */
+  customerId: number | null;
+  /** @nullable */
+  originalTransactionId: number | null;
+  transactionType: BranchOperationTransactionTransactionType;
+  paymentMethod: BranchOperationTransactionPaymentMethod;
+  amount: number;
+  status: string;
+  /** @nullable */
+  idempotencyKey: string | null;
+  /** @nullable */
+  actorId: string | null;
+  /** @nullable */
+  reason: string | null;
+  /** @nullable */
+  reference: string | null;
+  createdAt: string;
+}
+
+export interface OperationRefundInput {
+  /** @minimum 1 */
+  branchId: number;
+  /** @exclusiveMinimum 0 */
+  amount: number;
+  /**
+     * @minLength 3
+     * @maxLength 300
+     */
+  reason: string;
+  /**
+     * @minLength 8
+     * @maxLength 100
+     */
+  idempotencyKey: string;
+}
+
+export interface BranchSettlementTerms {
+  branchId: number;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  platformFeePercent: number;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  partnerSharePercent: number;
+  /** @nullable */
+  updatedBy: string | null;
+  updatedAt: string;
+}
+
+export interface BranchSettlementTermsInput {
+  /** @minimum 1 */
+  branchId: number;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  platformFeePercent: number;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  partnerSharePercent: number;
+}
+
+export type DailySettlementViewStatus = typeof DailySettlementViewStatus[keyof typeof DailySettlementViewStatus];
+
+
+export const DailySettlementViewStatus = {
+  terms_missing: 'terms_missing',
+  open: 'open',
+  closed: 'closed',
+  paid: 'paid',
+} as const;
+
+export interface DailySettlementView {
+  branchId: number;
+  businessDate: string;
+  terms: BranchSettlementTerms | null;
+  grossCollected: number;
+  refunds: number;
+  adjustments: number;
+  receivables: number;
+  netCollected: number;
+  /** @nullable */
+  platformFee: number | null;
+  /** @nullable */
+  partnerShare: number | null;
+  /** @nullable */
+  payoutDue: number | null;
+  status: DailySettlementViewStatus;
+  /** @nullable */
+  settlementId: number | null;
+  /** @nullable */
+  closedAt: string | null;
+  /** @nullable */
+  paidAt: string | null;
+  /** @nullable */
+  payoutReference: string | null;
+}
+
+export type DailySettlementStatus = typeof DailySettlementStatus[keyof typeof DailySettlementStatus];
+
+
+export const DailySettlementStatus = {
+  closed: 'closed',
+  paid: 'paid',
+} as const;
+
+export interface DailySettlement {
+  id: number;
+  branchId: number;
+  businessDate: string;
+  platformFeePercent: number;
+  partnerSharePercent: number;
+  grossCollected: number;
+  refunds: number;
+  adjustments: number;
+  receivables: number;
+  netCollected: number;
+  platformFee: number;
+  partnerShare: number;
+  payoutDue: number;
+  status: DailySettlementStatus;
+  /** @nullable */
+  preparedBy: string | null;
+  closedAt: string;
+  /** @nullable */
+  paidBy: string | null;
+  /** @nullable */
+  paidAt: string | null;
+  /** @nullable */
+  payoutReference: string | null;
+}
+
+export interface DailySettlementCloseInput {
+  /** @minimum 1 */
+  branchId: number;
+  businessDate: string;
+}
+
+export interface DailySettlementPayoutInput {
+  /** @minimum 1 */
+  branchId: number;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  payoutReference: string;
+}
+
 export interface OperationServiceSnapshot {
   id: string;
   name: string;
@@ -231,6 +477,7 @@ export type OperationVisitPaymentMethod = typeof OperationVisitPaymentMethod[key
 export const OperationVisitPaymentMethod = {
   cash: 'cash',
   qr: 'qr',
+  wallet: 'wallet',
   package: 'package',
   corporate: 'corporate',
 } as const;
@@ -241,6 +488,8 @@ export type OperationVisitPaymentStatus = typeof OperationVisitPaymentStatus[key
 export const OperationVisitPaymentStatus = {
   unpaid: 'unpaid',
   paid: 'paid',
+  partially_refunded: 'partially_refunded',
+  refunded: 'refunded',
   package_covered: 'package_covered',
   corporate_credit: 'corporate_credit',
 } as const;
@@ -395,6 +644,7 @@ export type OperationOrderInputPaymentMethod = typeof OperationOrderInputPayment
 export const OperationOrderInputPaymentMethod = {
   cash: 'cash',
   qr: 'qr',
+  wallet: 'wallet',
   package: 'package',
   corporate: 'corporate',
 } as const;
@@ -2503,5 +2753,35 @@ export type ListOperationVisitsParams = {
  * @minimum 1
  */
 branchId: number;
+};
+
+export type GetOperationShiftParams = {
+/**
+ * @minimum 1
+ */
+branchId: number;
+};
+
+export type ListOperationTransactionsParams = {
+/**
+ * @minimum 1
+ */
+branchId: number;
+date?: string;
+};
+
+export type GetBranchSettlementTermsParams = {
+/**
+ * @minimum 1
+ */
+branchId: number;
+};
+
+export type GetDailyOperationSettlementParams = {
+/**
+ * @minimum 1
+ */
+branchId: number;
+date?: string;
 };
 

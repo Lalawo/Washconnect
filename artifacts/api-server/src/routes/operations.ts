@@ -14,7 +14,9 @@ import {
 import {
   branchesTable,
   db,
+  branchTransactionsTable,
   customerPackageEntitlementsTable,
+  dailySettlementsTable,
   washOrdersTable,
   membershipsTable,
   washBoxesTable,
@@ -23,13 +25,15 @@ import {
   usersTable,
   washVisitEventsTable,
   washVisitsTable,
+  operationShiftsTable,
+  transactionsTable,
   vehicleCustomerLinksTable,
   vehiclePlateHistoryTable,
   vehiclesTable,
   type WashServicePricingRule,
   type WashOrderServiceSnapshot,
 } from "@workspace/db";
-import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { membershipEligibilityError } from "../lib/membership-eligibility";
 import { findBranchCustomerAtBranch } from "../lib/branch-customers";
 import { consumeReservedPackageUse, releaseReservedPackageUse, reservePackageUse } from "../lib/customer-packages";
@@ -67,7 +71,7 @@ function publishOperationVisitChange(branchId: number, visitId: number): void {
 
 type VehicleType = "motorcycle" | "car" | "commercial";
 type WashMode = "manual" | "self" | "automatic";
-type PaymentMethod = "cash" | "qr" | "package" | "corporate";
+type PaymentMethod = "cash" | "qr" | "wallet" | "package" | "corporate";
 type VisitAction =
   | "start_wash"
   | "finish_wash"
@@ -92,7 +96,21 @@ function isUniqueViolation(error: unknown, depth = 0): boolean {
 }
 
 function isPaymentCleared(paymentStatus: string): boolean {
-  return ["paid", "package_covered", "corporate_credit"].includes(paymentStatus);
+  return ["paid", "partially_refunded", "package_covered", "corporate_credit"].includes(paymentStatus);
+}
+
+function currentActorId(res: Response): string | null {
+  const actor = res.locals.appUser as { id?: string | number } | undefined;
+  return actor?.id === undefined || actor.id === null ? null : String(actor.id);
+}
+
+function currentBusinessDate(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
 }
 
 function servicePricingRules(
@@ -340,6 +358,7 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
         visitId: created.id,
         eventType: "arrival",
         message: "Lượt xe vào được ghi nhận.",
+        actorId: currentActorId(res),
       });
       return created;
     });
@@ -459,6 +478,7 @@ router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
         visitId: visit.id,
         eventType: "details_updated",
         message: "Thông tin tiếp nhận xe được cập nhật.",
+        actorId: currentActorId(res),
       });
       return { id: visit.id };
     });
@@ -518,7 +538,10 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
     | "membership_customer_mismatch"
     | "incompatible_membership"
     | "customer_package_required"
-    | "customer_package_unavailable";
+      | "customer_package_unavailable"
+      | "wallet_customer_required"
+      | "wallet_insufficient"
+      | "day_closed";
   const result: { id: number } | { error: ConfirmOrderError } = await db.transaction(async (tx) => {
     const [visit] = await tx
       .select()
@@ -631,11 +654,37 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
       price: selectedRules[index]!.price,
     }));
     const paymentMethod = parsed.data.paymentMethod as PaymentMethod;
+    const totalAmount = snapshots.reduce((sum, service) => sum + service.price, 0);
+    let walletCustomer: typeof usersTable.$inferSelect | null = null;
+    if (paymentMethod === "wallet" || paymentMethod === "corporate") {
+      await tx.execute(sql`select pg_advisory_xact_lock(${visit.branchId}, 0)`);
+      const [closedSettlement] = await tx.select({ id: dailySettlementsTable.id }).from(dailySettlementsTable).where(and(
+        eq(dailySettlementsTable.branchId, visit.branchId),
+        eq(dailySettlementsTable.businessDate, currentBusinessDate()),
+      )).limit(1);
+      if (closedSettlement) return { error: "day_closed" as const };
+    }
+    if (paymentMethod === "wallet") {
+      if (visit.customerKind !== "customer" || !visit.customerId) {
+        return { error: "wallet_customer_required" as const };
+      }
+      const [customer] = await tx.select().from(usersTable)
+        .where(eq(usersTable.id, visit.customerId)).for("update").limit(1);
+      if (!customer || customer.role !== "customer") {
+        return { error: "wallet_customer_required" as const };
+      }
+      if (Number(customer.walletBalance) < totalAmount) {
+        return { error: "wallet_insufficient" as const };
+      }
+      walletCustomer = customer;
+    }
     const paymentStatus =
       paymentMethod === "package"
         ? "package_covered"
         : paymentMethod === "corporate"
           ? "corporate_credit"
+          : paymentMethod === "wallet"
+            ? "paid"
           : "unpaid";
     const [order] = await tx
       .insert(washOrdersTable)
@@ -645,12 +694,52 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
         membershipId,
         customerPackageId,
         services: snapshots,
-        totalAmount: snapshots.reduce((sum, service) => sum + service.price, 0).toString(),
+        totalAmount: totalAmount.toString(),
         paymentMethod,
         paymentStatus,
         packageHeld: paymentMethod === "package",
       })
       .returning();
+    if (paymentMethod === "wallet" && walletCustomer) {
+      const balanceAfter = (Number(walletCustomer.walletBalance) - totalAmount).toFixed(2);
+      await tx.update(usersTable).set({ walletBalance: balanceAfter }).where(eq(usersTable.id, walletCustomer.id));
+      await tx.insert(transactionsTable).values({
+        userId: walletCustomer.id,
+        type: "wash",
+        amount: (-totalAmount).toFixed(2),
+        description: `Thanh toán đơn ${order.publicId}`,
+        actorId: currentActorId(res),
+        idempotencyKey: `wash-order:${order.id}:wallet`,
+        balanceAfter,
+      });
+      await tx.insert(branchTransactionsTable).values({
+        publicId: `BT-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+        branchId: visit.branchId,
+        visitId: visit.id,
+        orderId: order.id,
+        customerId: visit.customerId,
+        transactionType: "payment",
+        paymentMethod: "wallet",
+        amount: totalAmount.toFixed(2),
+        status: "recorded",
+        idempotencyKey: `wash-order:${order.id}:payment`,
+        actorId: currentActorId(res),
+      });
+    } else if (paymentMethod === "corporate") {
+      await tx.insert(branchTransactionsTable).values({
+        publicId: `BT-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+        branchId: visit.branchId,
+        visitId: visit.id,
+        orderId: order.id,
+        customerId: visit.customerId,
+        transactionType: "corporate_credit",
+        paymentMethod: "corporate",
+        amount: totalAmount.toFixed(2),
+        status: "receivable",
+        idempotencyKey: `wash-order:${order.id}:corporate-credit`,
+        actorId: currentActorId(res),
+      });
+    }
     await tx
       .update(washVisitsTable)
       .set({ status: "assigned", updatedAt: new Date() })
@@ -661,6 +750,7 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
       message: paymentMethod === "package"
         ? `Đơn ${order.publicId} được xác nhận; quyền gói đã giữ chỗ, chưa trừ lượt.`
         : `Đơn ${order.publicId} được xác nhận.`,
+      actorId: currentActorId(res),
     });
     return { id: visit.id };
   });
@@ -678,6 +768,9 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
       incompatible_membership: "Gói thành viên không áp dụng cho loại xe hoặc hình thức rửa này.",
       customer_package_required: "Chọn đúng một gói của khách hàng đã liên kết với lượt xe.",
       customer_package_unavailable: "Gói đã hết lượt, hết hạn hoặc không áp dụng tại cơ sở này.",
+      wallet_customer_required: "Thanh toán bằng ví cần hồ sơ khách hàng có tài khoản hợp lệ.",
+      wallet_insufficient: "Số dư ví không đủ để thanh toán đơn này.",
+      day_closed: "Ngày kinh doanh đã chốt, không thể ghi nhận giao dịch mới.",
     };
     res.status(result.error === "not_found" ? 404 : 409).json({ error: messages[result.error] });
     return;
@@ -706,6 +799,9 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
     | "exit_blocked"
     | "invalid_transition"
     | "payment_required"
+      | "shift_required"
+      | "actor_required"
+      | "day_closed"
     | "membership_required"
     | "membership_inactive"
     | "membership_customer_mismatch"
@@ -731,11 +827,47 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
 
     if (action === "mark_paid") {
       if (!order) return { error: "order_required" as const };
-      if (order.paymentMethod === "package" || order.paymentMethod === "corporate") {
+      if (order.paymentMethod !== "cash" && order.paymentMethod !== "qr") {
         return { error: "payment_not_required" as const };
       }
+      if (order.paymentStatus !== "unpaid") return { error: "payment_not_required" as const };
+      const actor = currentActorId(res);
+      if (!actor) return { error: "actor_required" as const };
+      await tx.execute(sql`select pg_advisory_xact_lock(${visit.branchId}, 0)`);
+      const [closedSettlement] = await tx.select({ id: dailySettlementsTable.id }).from(dailySettlementsTable).where(and(
+        eq(dailySettlementsTable.branchId, visit.branchId),
+        eq(dailySettlementsTable.businessDate, currentBusinessDate()),
+      )).limit(1);
+      if (closedSettlement) return { error: "day_closed" as const };
+      const [shift] = await tx.select().from(operationShiftsTable).where(and(
+        eq(operationShiftsTable.branchId, visit.branchId),
+        eq(operationShiftsTable.staffUserId, actor),
+        eq(operationShiftsTable.status, "open"),
+      )).for("update").limit(1);
+      if (!shift) return { error: "shift_required" as const };
+      const idempotencyKey = `wash-order:${order.id}:payment`;
+      const [existingPayment] = await tx.select({ id: branchTransactionsTable.id })
+        .from(branchTransactionsTable)
+        .where(eq(branchTransactionsTable.idempotencyKey, idempotencyKey))
+        .limit(1);
+      if (!existingPayment) {
+        await tx.insert(branchTransactionsTable).values({
+          publicId: `BT-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+          branchId: visit.branchId,
+          shiftId: shift.id,
+          visitId: visit.id,
+          orderId: order.id,
+          customerId: visit.customerId,
+          transactionType: "payment",
+          paymentMethod: order.paymentMethod,
+          amount: order.totalAmount,
+          status: "recorded",
+          idempotencyKey,
+          actorId: actor,
+        });
+      }
       orderPatch = { paymentStatus: "paid" };
-      message = "Nhân viên ghi nhận đã thu tiền; không có cổng thanh toán được kết nối.";
+      message = `Đã ghi nhận khoản thu ${order.totalAmount} qua ${order.paymentMethod === "cash" ? "tiền mặt" : "QR"} trong ca ${shift.id}.`;
     } else if (action === "exit") {
       const complete = !!order && isPaymentCleared(order.paymentStatus) && visit.handoverConfirmed && visit.status === "handed";
       const reason = parsed.data.exitOverrideReason?.trim();
@@ -813,6 +945,19 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
               orderPatch = { packageHeld: false };
               message = "Bắt đầu rửa xe; quyền lợi gói thành viên đã được sử dụng.";
             }
+            await tx.insert(branchTransactionsTable).values({
+              publicId: `BT-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
+              branchId: visit.branchId,
+              visitId: visit.id,
+              orderId: order.id,
+              customerId: visit.customerId,
+              transactionType: "benefit_redemption",
+              paymentMethod: "package",
+              amount: order.totalAmount,
+              status: "recorded",
+              idempotencyKey: `wash-order:${order.id}:package-redemption`,
+              actorId: currentActorId(res),
+            });
           } else {
             message = "Bắt đầu thực hiện rửa xe.";
           }
@@ -850,7 +995,12 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
     if (orderPatch) {
       await tx.update(washOrdersTable).set(orderPatch).where(eq(washOrdersTable.id, order.id));
     }
-    await tx.insert(washVisitEventsTable).values({ visitId: visit.id, eventType, message });
+    await tx.insert(washVisitEventsTable).values({
+      visitId: visit.id,
+      eventType,
+      message,
+      actorId: currentActorId(res),
+    });
     return { id: visit.id };
   });
 
@@ -862,6 +1012,9 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
       exit_blocked: "Chưa đủ điều kiện rời trạm. Cần hoàn tất đơn, thanh toán và bàn giao hoặc nhập lý do ngoại lệ.",
       invalid_transition: "Thao tác không phù hợp với trạng thái hiện tại.",
       payment_required: "Cần ghi nhận thanh toán trước khi bàn giao xe.",
+      shift_required: "Mở ca làm việc trước khi ghi nhận khoản thu.",
+      actor_required: "Không thể ghi nhận giao dịch nếu thiếu thông tin nhân viên thực hiện.",
+      day_closed: "Ngày kinh doanh đã chốt, không thể ghi nhận giao dịch mới.",
       membership_required: "Không tìm thấy gói thành viên được giữ cho đơn này.",
       membership_inactive: "Thẻ thành viên đã hết hạn hoặc đang bị tạm khóa; chưa thể sử dụng gói.",
       membership_customer_mismatch: "Gói thành viên không thuộc khách hàng của lượt xe.",
