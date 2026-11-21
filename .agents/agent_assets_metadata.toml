@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "KEVk1_dmzGW2sBgRRDCzT"
+uri = "file://docs/car-wash-management-platform-design.md"
+type = "text"
+title = "Thiết kế nền tảng quản lý rửa xe"
+description = "Tài liệu review về 3 portal, kiến trúc, dữ liệu, ERD logic, API, RBAC, migration, workflow và kế hoạch triển khai. Chưa bắt đầu code theo yêu cầu trong prompt."
+logical_id = "c49afbdc-a022-4e84-a2a8-3cbab53adb5f"
+content_hash = "sha256:3848495013f2952b98bde7c4cf876b4104683f28200910f52a96fc858702444b"
+size = 49765
+mtime_ms = 1795251539334
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:5f1b1ac8-5f98-4688-a207-790a348a3539/c49afbdc-a022-4e84-a2a8-3cbab53adb5f/a1e95fcd-12b9-430c-a81e-842dd3f59e1c"
+storage_version_token = "1795251575317826"
+content_type = "text/markdown"
