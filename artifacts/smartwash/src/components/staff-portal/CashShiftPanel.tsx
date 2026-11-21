@@ -4,6 +4,7 @@ import {
   getGetOperationShiftQueryKey,
   getListOperationTransactionsQueryKey,
   getListOperationVisitsQueryKey,
+  useCreateOperationAdjustment,
   useGetOperationShift,
   useListOperationTransactions,
   useOpenOperationShift,
@@ -40,16 +41,24 @@ export function CashShiftPanel({ branchId }: { branchId: number }) {
   const openShift = useOpenOperationShift();
   const closeShift = useCloseOperationShift();
   const refundTransaction = useRefundOperationTransaction();
+  const createAdjustment = useCreateOperationAdjustment();
   const [openingCash, setOpeningCash] = useState("0");
   const [countedCash, setCountedCash] = useState("");
   const [closingNote, setClosingNote] = useState("");
   const [refundTarget, setRefundTarget] = useState<BranchOperationTransaction | null>(null);
   const [refundAmount, setRefundAmount] = useState("");
   const [refundReason, setRefundReason] = useState("");
+  const [adjustmentOpen, setAdjustmentOpen] = useState(false);
+  const [adjustmentAmount, setAdjustmentAmount] = useState("");
+  const [adjustmentMethod, setAdjustmentMethod] = useState<"cash" | "qr">("cash");
+  const [adjustmentReason, setAdjustmentReason] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const shift = shiftQuery.data;
   const transactions = transactionsQuery.data ?? [];
+  const remainingRefund = (transaction: BranchOperationTransaction) => Math.max(0, transaction.amount - transactions
+    .filter((entry) => entry.transactionType === "refund" && entry.originalTransactionId === transaction.id)
+    .reduce((sum, entry) => sum + Math.abs(entry.amount), 0));
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: shiftKey });
@@ -113,6 +122,26 @@ export function CashShiftPanel({ branchId }: { branchId: number }) {
     });
   };
 
+  const submitAdjustment = () => {
+    setError("");
+    createAdjustment.mutate({ data: {
+      branchId,
+      amount: Number(adjustmentAmount),
+      paymentMethod: adjustmentMethod,
+      reason: adjustmentReason.trim(),
+      idempotencyKey: crypto.randomUUID(),
+    } }, {
+      onSuccess: () => {
+        setAdjustmentOpen(false);
+        setAdjustmentAmount("");
+        setAdjustmentReason("");
+        setNotice("Đã ghi nhận khoản điều chỉnh và lưu nhân viên thực hiện.");
+        refresh();
+      },
+      onError: (cause) => setError(errorText(cause)),
+    });
+  };
+
   return <section className="sw-cash-panel">
     <div className="sw-cash-panel-head">
       <div className="sw-cash-icon"><CircleDollarSign size={18} /></div>
@@ -149,13 +178,13 @@ export function CashShiftPanel({ branchId }: { branchId: number }) {
     {(notice || error) && <div className={`sw-cash-notice ${error ? "is-error" : ""}`} role="status">{error || notice}</div>}
 
     <div className="sw-cash-transactions">
-      <div className="sw-cash-transactions-head"><strong>Giao dịch hôm nay</strong><span>{transactions.length} bản ghi</span></div>
+      <div className="sw-cash-transactions-head"><strong>Giao dịch hôm nay</strong><div><span>{transactions.length} bản ghi</span>{shift && <button type="button" onClick={() => { setAdjustmentOpen(true); setError(""); }} className="sw-cash-adjust-button">Điều chỉnh</button>}</div></div>
       {transactionsQuery.isLoading ? <p className="sw-cash-loading"><RefreshCw size={13} className="sw-spin" />Đang tải sổ giao dịch…</p> : transactionsQuery.isError ? <p className="sw-cash-error">Không tải được sổ giao dịch.</p> : transactions.length === 0 ? <p className="sw-cash-empty">Chưa có giao dịch trong ngày.</p> : (
         <div className="sw-cash-transaction-list">
           {transactions.slice(0, 8).map((transaction) => <div className="sw-cash-transaction" key={transaction.id}>
             <div><strong>{transaction.transactionType === "refund" ? "Hoàn tiền" : transaction.transactionType === "benefit_redemption" ? "Dùng gói" : transaction.transactionType === "corporate_credit" ? "Công nợ doanh nghiệp" : "Thanh toán"}</strong><small>{transaction.publicId} · {new Date(transaction.createdAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} · {transaction.paymentMethod.toUpperCase()}</small></div>
             <b className={transaction.amount < 0 ? "is-negative" : ""}>{money(transaction.amount)}</b>
-            {shift && transaction.transactionType === "payment" && transaction.amount > 0 && <button type="button" onClick={() => { setRefundTarget(transaction); setRefundAmount(String(transaction.amount)); setRefundReason(""); setError(""); }} aria-label={`Hoàn tiền giao dịch ${transaction.publicId}`}><RotateCcw size={14} /></button>}
+            {shift && transaction.transactionType === "payment" && remainingRefund(transaction) > 0 && <button type="button" onClick={() => { setRefundTarget(transaction); setRefundAmount(String(remainingRefund(transaction))); setRefundReason(""); setError(""); }} aria-label={`Hoàn tiền giao dịch ${transaction.publicId}`}><RotateCcw size={14} /></button>}
           </div>)}
         </div>
       )}
@@ -163,11 +192,21 @@ export function CashShiftPanel({ branchId }: { branchId: number }) {
 
     {refundTarget && <div className="sw-refund-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setRefundTarget(null); }}>
       <section className="sw-refund-dialog" role="dialog" aria-modal="true" aria-label="Ghi nhận hoàn tiền">
-        <div><span className="sw-eyebrow">GIAO DỊCH {refundTarget.publicId}</span><h3>Ghi nhận hoàn tiền</h3><p>Số còn có thể hoàn tối đa {money(refundTarget.amount)}. Ví khách hàng được cộng lại tự động nếu giao dịch dùng ví.</p></div>
-        <label className="sw-cash-field"><span>Số tiền hoàn</span><input type="number" min="1" max={refundTarget.amount} step="1000" value={refundAmount} onChange={(event) => setRefundAmount(event.target.value)} /></label>
+        <div><span className="sw-eyebrow">GIAO DỊCH {refundTarget.publicId}</span><h3>Ghi nhận hoàn tiền</h3><p>Số còn có thể hoàn tối đa {money(remainingRefund(refundTarget))}. Ví khách hàng được cộng lại tự động nếu giao dịch dùng ví.</p></div>
+        <label className="sw-cash-field"><span>Số tiền hoàn</span><input type="number" min="1" max={remainingRefund(refundTarget)} step="1000" value={refundAmount} onChange={(event) => setRefundAmount(event.target.value)} /></label>
         <label className="sw-cash-field"><span>Lý do hoàn tiền</span><textarea value={refundReason} onChange={(event) => setRefundReason(event.target.value)} maxLength={300} minLength={3} rows={3} /></label>
         {error && <p className="sw-cash-error" role="alert">{error}</p>}
-        <div className="sw-refund-actions"><button type="button" onClick={() => setRefundTarget(null)}>Hủy</button><button type="button" onClick={submitRefund} disabled={refundTransaction.isPending || !refundReason.trim() || Number(refundAmount) <= 0 || Number(refundAmount) > refundTarget.amount}>{refundTransaction.isPending ? <RefreshCw size={14} className="sw-spin" /> : <Check size={14} />} Xác nhận hoàn</button></div>
+        <div className="sw-refund-actions"><button type="button" onClick={() => setRefundTarget(null)}>Hủy</button><button type="button" onClick={submitRefund} disabled={refundTransaction.isPending || !refundReason.trim() || Number(refundAmount) <= 0 || Number(refundAmount) > remainingRefund(refundTarget)}>{refundTransaction.isPending ? <RefreshCw size={14} className="sw-spin" /> : <Check size={14} />} Xác nhận hoàn</button></div>
+      </section>
+    </div>}
+    {adjustmentOpen && <div className="sw-refund-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAdjustmentOpen(false); }}>
+      <section className="sw-refund-dialog" role="dialog" aria-modal="true" aria-label="Ghi nhận điều chỉnh">
+        <div><span className="sw-eyebrow">CA {shift?.id}</span><h3>Ghi nhận điều chỉnh</h3><p>Nhập số dương để cộng, số âm để trừ. Điều chỉnh tiền mặt sẽ cập nhật tiền mặt dự kiến khi đóng ca.</p></div>
+        <label className="sw-cash-field"><span>Số tiền điều chỉnh</span><input type="number" step="1000" value={adjustmentAmount} onChange={(event) => setAdjustmentAmount(event.target.value)} placeholder="Ví dụ: -50000" /></label>
+        <label className="sw-cash-field"><span>Phương thức</span><select value={adjustmentMethod} onChange={(event) => setAdjustmentMethod(event.target.value as "cash" | "qr")}><option value="cash">Tiền mặt</option><option value="qr">QR / chuyển khoản</option></select></label>
+        <label className="sw-cash-field"><span>Lý do điều chỉnh</span><textarea value={adjustmentReason} onChange={(event) => setAdjustmentReason(event.target.value)} maxLength={300} minLength={3} rows={3} /></label>
+        {error && <p className="sw-cash-error" role="alert">{error}</p>}
+        <div className="sw-refund-actions"><button type="button" onClick={() => setAdjustmentOpen(false)}>Hủy</button><button type="button" onClick={submitAdjustment} disabled={createAdjustment.isPending || !adjustmentReason.trim() || !Number(adjustmentAmount)}>{createAdjustment.isPending ? <RefreshCw size={14} className="sw-spin" /> : <Check size={14} />} Lưu điều chỉnh</button></div>
       </section>
     </div>}
   </section>;

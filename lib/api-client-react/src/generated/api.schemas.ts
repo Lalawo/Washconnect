@@ -133,6 +133,31 @@ export interface OperationRefundInput {
   idempotencyKey: string;
 }
 
+export type OperationAdjustmentInputPaymentMethod = typeof OperationAdjustmentInputPaymentMethod[keyof typeof OperationAdjustmentInputPaymentMethod];
+
+
+export const OperationAdjustmentInputPaymentMethod = {
+  cash: 'cash',
+  qr: 'qr',
+} as const;
+
+export interface OperationAdjustmentInput {
+  /** @minimum 1 */
+  branchId: number;
+  amount: number;
+  paymentMethod: OperationAdjustmentInputPaymentMethod;
+  /**
+     * @minLength 3
+     * @maxLength 300
+     */
+  reason: string;
+  /**
+     * @minLength 8
+     * @maxLength 100
+     */
+  idempotencyKey: string;
+}
+
 export interface BranchSettlementTerms {
   branchId: number;
   /**

@@ -307,7 +307,7 @@ export function StaffWorkbench({ technician = false }: Props) {
         <footer className="sw-queue-footer"><span><i className="sw-footer-led" /> DỮ LIỆU GIỚI HẠN THEO PHÂN QUYỀN CHI NHÁNH</span><span>SMARTWASH OPS <b>·</b> 01</span></footer>
       </section>
 
-      {!technician && <CashShiftPanel branchId={resolvedBranchId} />}
+      <CashShiftPanel branchId={resolvedBranchId} />
       <section className="sw-capability-note"><div className="sw-capability-mark"><Gauge size={17} /></div><div><strong>Không kết nối cổng thanh toán hoặc máy rửa ngoài</strong><p>Tiền mặt, QR ghi nhận thủ công, ví và quyền lợi gói được lưu vào sổ giao dịch; điều khiển thiết bị chưa được tích hợp.</p></div><span className="sw-unavailable-tag">GHI NHẬN NỘI BỘ</span></section>
     </>}
 

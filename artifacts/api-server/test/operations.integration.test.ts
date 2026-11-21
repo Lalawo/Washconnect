@@ -284,6 +284,8 @@ test("rejects concurrent duplicate plates, validates transitions, and releases p
   });
   assert.equal(qualityPass.body.status, "ready");
 
+  const cashierShift = await post("/operations/shifts/open", { branchId, openingCash: 0 });
+  assert.equal(cashierShift.response.status, 201);
   const unpaidHandover = await post(`/operations/visits/${visitId}/actions`, {
     action: "handover",
   });
@@ -302,6 +304,13 @@ test("rejects concurrent duplicate plates, validates transitions, and releases p
 
   const reentry = await post("/operations/visits", visitPayload("test.123 xyz"));
   assert.equal(reentry.response.status, 201, "an exited visit must release its normalized plate");
+  const openShiftResult = await get(`/operations/shifts?branchId=${branchId}`);
+  const openShift = openShiftResult.body as { id: number; totals: { expectedCash: number } };
+  const closeShiftResult = await post(`/operations/shifts/${openShift.id}/close`, {
+    branchId,
+    countedCash: openShift.totals.expectedCash,
+  });
+  assert.equal(closeShiftResult.response.status, 200);
 });
 
 test("prices orders by vehicle and wash mode, and honors branch service overrides", async () => {
@@ -494,6 +503,144 @@ test("prices orders by vehicle and wash mode, and honors branch service override
     );
     assert.equal(otherCustomerOrder.response.status, 409);
     assert.equal(otherCustomerOrder.body.error, "Gói thành viên không thuộc khách hàng của lượt xe.");
+
+    const openedShift = await post("/operations/shifts/open", { branchId, openingCash: 1000 });
+    assert.equal(openedShift.response.status, 201, JSON.stringify(openedShift.body));
+    const cashVisit = await post("/operations/visits", visitPayload(`FIN-C-${testRunId.slice(0, 10)}`));
+    assert.equal(cashVisit.response.status, 201);
+    const cashOrder = await confirmOrder(cashVisit.body.id as number, serviceCodes.matrix, "cash");
+    assert.equal(cashOrder.response.status, 200);
+
+    const concurrentPayments = await Promise.all([
+      post(`/operations/visits/${cashVisit.body.id}/actions`, { action: "mark_paid" }),
+      post(`/operations/visits/${cashVisit.body.id}/actions`, { action: "mark_paid" }),
+    ]);
+    assert.deepEqual(
+      concurrentPayments.map((result) => result.response.status).sort(),
+      [200, 409],
+      "concurrent staff actions must record one payment only",
+    );
+    const transactionList = await get(`/operations/transactions?branchId=${branchId}`);
+    const branchRows = transactionList.body as Array<Record<string, unknown>>;
+    const cashPayment = branchRows.find((row) => row.visitId === cashVisit.body.id && row.transactionType === "payment");
+    assert.ok(cashPayment, "the cash payment must be present in the branch ledger");
+    assert.equal(cashPayment.actorId, "operations-integration-staff");
+
+    const refundInput = {
+      branchId,
+      amount: 20,
+      reason: "Rửa lại do khách phản hồi",
+      idempotencyKey: `refund-${testRunId}`,
+    };
+    const refund = await post(`/operations/transactions/${cashPayment.id}/refund`, refundInput);
+    assert.equal(refund.response.status, 201, JSON.stringify(refund.body));
+    const retryRefund = await post(`/operations/transactions/${cashPayment.id}/refund`, refundInput);
+    assert.equal(retryRefund.response.status, 200, "retrying with the same key must not create another refund");
+    const excessiveRefund = await post(`/operations/transactions/${cashPayment.id}/refund`, {
+      ...refundInput,
+      amount: Number(cashPayment.amount),
+      idempotencyKey: `refund-over-${testRunId}`,
+    });
+    assert.equal(excessiveRefund.response.status, 409, "refunds cannot exceed the original payment");
+
+    const adjustment = await post("/operations/transactions/adjustment", {
+      branchId,
+      amount: -5,
+      paymentMethod: "cash",
+      reason: "Điều chỉnh lệch quỹ",
+      idempotencyKey: `adjust-${testRunId}`,
+    });
+    assert.equal(adjustment.response.status, 201, JSON.stringify(adjustment.body));
+
+    const [walletCustomer] = await db.select().from(usersTable).where(eq(usersTable.id, customerId!)).limit(1);
+    assert.ok(walletCustomer);
+    await db.update(usersTable).set({ walletBalance: "1000.00" }).where(eq(usersTable.id, customerId!));
+    const walletVisit = await post("/operations/visits", {
+      ...visitPayload(`FIN-W-${testRunId.slice(0, 10)}`),
+      customer: "Branch-linked integration customer",
+      customerKind: "customer",
+      customerId,
+    });
+    assert.equal(walletVisit.response.status, 201);
+    const walletOrder = await confirmOrder(walletVisit.body.id as number, serviceCodes.matrix, "wallet");
+    assert.equal(walletOrder.response.status, 200, JSON.stringify(walletOrder.body));
+    assert.equal(walletOrder.body.paymentStatus, "paid");
+    const [walletAfterPayment] = await db.select().from(usersTable).where(eq(usersTable.id, customerId!)).limit(1);
+    assert.equal(Number(walletAfterPayment!.walletBalance), 897, "wallet payment should debit the customer balance atomically");
+    const walletLedger = await db.select().from(transactionsTable).where(eq(transactionsTable.userId, customerId!));
+    assert.ok(walletLedger.some((row) => row.idempotencyKey?.startsWith("wash-order:")));
+    const walletBranchRows = (await get(`/operations/transactions?branchId=${branchId}`)).body as Array<Record<string, unknown>>;
+    const walletPayment = walletBranchRows.find((row) => row.visitId === walletVisit.body.id && row.transactionType === "payment");
+    assert.ok(walletPayment);
+    const walletRefund = await post(`/operations/transactions/${walletPayment.id}/refund`, {
+      branchId,
+      amount: 10,
+      reason: "Hoàn một phần vào ví",
+      idempotencyKey: `wallet-refund-${testRunId}`,
+    });
+    assert.equal(walletRefund.response.status, 201, JSON.stringify(walletRefund.body));
+    const [walletAfterRefund] = await db.select().from(usersTable).where(eq(usersTable.id, customerId!)).limit(1);
+    assert.equal(Number(walletAfterRefund!.walletBalance), 907, "wallet refunds must restore the customer balance");
+    const walletLedgerAfterRefund = await db.select().from(transactionsTable).where(eq(transactionsTable.userId, customerId!));
+    assert.ok(walletLedgerAfterRefund.some((row) => row.idempotencyKey?.startsWith("branch-wallet-refund-")));
+
+    await db.update(usersTable).set({ walletBalance: "0.00" }).where(eq(usersTable.id, customerId!));
+    const insufficientWalletVisit = await post("/operations/visits", {
+      ...visitPayload(`FIN-I-${testRunId.slice(0, 10)}`),
+      customer: "Branch-linked integration customer",
+      customerKind: "customer",
+      customerId,
+    });
+    assert.equal(insufficientWalletVisit.response.status, 201);
+    const insufficientWalletOrder = await confirmOrder(insufficientWalletVisit.body.id as number, serviceCodes.matrix, "wallet");
+    assert.equal(insufficientWalletOrder.response.status, 409);
+    assert.equal(insufficientWalletOrder.body.error, "Số dư ví không đủ để thanh toán đơn này.");
+
+    const termsResponse = await fetch(`${baseUrl}/operations/settlement-terms`, {
+      method: "PUT",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ branchId, platformFeePercent: 10, partnerSharePercent: 90 }),
+    });
+    assert.equal(termsResponse.status, 200);
+
+    const currentShiftResult = await get(`/operations/shifts?branchId=${branchId}`);
+    const currentShift = currentShiftResult.body as { id: number; totals: { expectedCash: number } };
+    const closedShift = await post(`/operations/shifts/${currentShift.id}/close`, {
+      branchId,
+      countedCash: currentShift.totals.expectedCash,
+    });
+    assert.equal(closedShift.response.status, 200);
+    assert.equal((closedShift.body as { variance: number }).variance, 0);
+
+    const date = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Ho_Chi_Minh",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+    const dailyRowsResult = await get(`/operations/transactions?branchId=${branchId}&date=${date}`);
+    const dailyRows = dailyRowsResult.body as Array<{ transactionType: string; amount: number }>;
+    const expectedGross = dailyRows.filter((row) => row.transactionType === "payment" && row.amount > 0).reduce((sum, row) => sum + row.amount, 0);
+    const expectedRefunds = dailyRows.filter((row) => row.transactionType === "refund").reduce((sum, row) => sum + Math.abs(row.amount), 0);
+    const expectedAdjustments = dailyRows.filter((row) => row.transactionType === "adjustment").reduce((sum, row) => sum + row.amount, 0);
+    const settlement = await post("/operations/settlements/close", { branchId, businessDate: date });
+    assert.equal(settlement.response.status, 200, JSON.stringify(settlement.body));
+    assert.equal((settlement.body as { grossCollected: number }).grossCollected, expectedGross);
+    assert.equal((settlement.body as { refunds: number }).refunds, expectedRefunds);
+    assert.equal((settlement.body as { adjustments: number }).adjustments, expectedAdjustments);
+    const expectedNet = expectedGross - expectedRefunds + expectedAdjustments;
+    assert.equal((settlement.body as { netCollected: number }).netCollected, expectedNet);
+    assert.equal((settlement.body as { payoutDue: number }).payoutDue, Math.round(expectedNet * 0.9 * 100) / 100);
+
+    const settlementId = (settlement.body as { id: number }).id;
+    const payout = await post(`/operations/settlements/${settlementId}/payout`, {
+      branchId,
+      payoutReference: `PAYOUT-${testRunId.slice(0, 10)}`,
+    });
+    assert.equal(payout.response.status, 200);
+    assert.equal((payout.body as { status: string }).status, "paid");
+    const reopenAfterClose = await post("/operations/shifts/open", { branchId, openingCash: 0 });
+    assert.equal(reopenAfterClose.response.status, 409, "a closed business date cannot be reopened");
   } finally {
     if (testCreatedServiceIds.length > 0) {
       await db.delete(washServicesTable).where(inArray(washServicesTable.id, testCreatedServiceIds));

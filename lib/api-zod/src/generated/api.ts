@@ -3140,6 +3140,27 @@ export const RefundOperationTransactionBody = zod.object({
 
 
 /**
+ * @summary Record an audited branch cash or digital adjustment
+ */
+
+export const createOperationAdjustmentBodyReasonMin = 3;
+export const createOperationAdjustmentBodyReasonMax = 300;
+
+export const createOperationAdjustmentBodyIdempotencyKeyMin = 8;
+export const createOperationAdjustmentBodyIdempotencyKeyMax = 100;
+
+
+
+export const CreateOperationAdjustmentBody = zod.object({
+  "branchId": zod.number().min(1),
+  "amount": zod.number(),
+  "paymentMethod": zod.enum(['cash', 'qr']),
+  "reason": zod.string().min(createOperationAdjustmentBodyReasonMin).max(createOperationAdjustmentBodyReasonMax),
+  "idempotencyKey": zod.string().min(createOperationAdjustmentBodyIdempotencyKeyMin).max(createOperationAdjustmentBodyIdempotencyKeyMax)
+})
+
+
+/**
  * @summary Get fee and partner-share terms for a branch
  */
 

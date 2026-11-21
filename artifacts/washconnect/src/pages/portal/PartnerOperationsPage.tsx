@@ -32,7 +32,7 @@ const stageNames: Record<string, string> = {
 };
 const vehicleNames: Record<string, string> = { motorcycle: "Xe máy", car: "Ô tô", commercial: "Xe thương mại" };
 const modeNames: Record<string, string> = { manual: "Thủ công", self: "Tự phục vụ", automatic: "Tự động" };
-const paymentNames: Record<string, string> = { cash: "Tiền mặt", qr: "QR", package: "Gói thành viên", corporate: "Công nợ doanh nghiệp" };
+const paymentNames: Record<string, string> = { cash: "Tiền mặt", qr: "QR", wallet: "Ví khách hàng", package: "Gói thành viên", corporate: "Công nợ doanh nghiệp" };
 const money = (amount: number | null | undefined) => amount === null || amount === undefined ? "Chưa xác định" : `${new Intl.NumberFormat("vi-VN").format(amount)} ₫`;
 const todayBusinessDate = () => new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Ho_Chi_Minh",

@@ -115,6 +115,8 @@ export * from './membershipUpdateStatus';
 export * from './membershipUpdateTier';
 export * from './modeInput';
 export * from './modeInputMode';
+export * from './operationAdjustmentInput';
+export * from './operationAdjustmentInputPaymentMethod';
 export * from './operationOrderInput';
 export * from './operationOrderInputPaymentMethod';
 export * from './operationRefundInput';

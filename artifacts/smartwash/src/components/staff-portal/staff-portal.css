@@ -40,8 +40,8 @@
 .sw-cash-grid > div small { display: block; color: #7f9b96; font-size: .56rem; font-weight: 800; letter-spacing: .08em; }
 .sw-cash-grid > div strong { display: block; margin-top: .3rem; color: #e9f5f1; font-size: .88rem; font-variant-numeric: tabular-nums; }
 .sw-cash-field { display: grid; gap: .35rem; color: #94aaa6; font-size: .67rem; font-weight: 650; }
-.sw-cash-field input, .sw-cash-field textarea { width: 100%; min-width: 0; border: 1px solid #345153; border-radius: 8px; background: #0f1c1f; padding: .55rem .65rem; color: #e7f2ef; font-size: .76rem; outline: none; }
-.sw-cash-field input:focus, .sw-cash-field textarea:focus { border-color: #56bba8; }
+.sw-cash-field input, .sw-cash-field textarea, .sw-cash-field select { width: 100%; min-width: 0; border: 1px solid #345153; border-radius: 8px; background: #0f1c1f; padding: .55rem .65rem; color: #e7f2ef; font-size: .76rem; outline: none; }
+.sw-cash-field input:focus, .sw-cash-field textarea:focus, .sw-cash-field select:focus { border-color: #56bba8; }
 .sw-cash-button { display: inline-flex; align-items: center; justify-content: center; gap: .45rem; align-self: end; min-height: 37px; border: 1px solid #2e766b; border-radius: 8px; background: #1d554e; padding: .5rem .85rem; color: #d9fff4; font-size: .72rem; font-weight: 750; }
 .sw-cash-button:disabled { cursor: not-allowed; opacity: .48; }
 .sw-cash-open-row { display: flex; align-items: end; gap: .8rem; padding: 1rem 1.1rem; }
@@ -54,6 +54,8 @@
 .sw-cash-transactions-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .45rem; }
 .sw-cash-transactions-head strong { color: #d9e9e5; font-size: .72rem; }
 .sw-cash-transactions-head span { color: #79938e; font-size: .63rem; }
+.sw-cash-transactions-head > div { display: flex; align-items: center; gap: .65rem; }
+.sw-cash-adjust-button { border: 1px solid #355354; border-radius: 7px; background: #1b3032; padding: .35rem .55rem; color: #a8dcd1; font-size: .62rem; font-weight: 700; }
 .sw-cash-transaction-list { display: grid; }
 .sw-cash-transaction { display: grid; grid-template-columns: minmax(0,1fr) auto auto; align-items: center; gap: .65rem; padding: .5rem 0; border-top: 1px solid #203436; }
 .sw-cash-transaction > div { min-width: 0; }

@@ -79,6 +79,7 @@ import type {
   MembershipListItem,
   MembershipUpdate,
   ModeInput,
+  OperationAdjustmentInput,
   OperationOrderInput,
   OperationRefundInput,
   OperationService,
@@ -8353,6 +8354,77 @@ export const useRefundOperationTransaction = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getRefundOperationTransactionMutationOptions(options));
+    }
+
+export const getCreateOperationAdjustmentUrl = () => {
+
+
+
+
+  return `/api/operations/transactions/adjustment`
+}
+
+/**
+ * @summary Record an audited branch cash or digital adjustment
+ */
+export const createOperationAdjustment = async (operationAdjustmentInput: OperationAdjustmentInput, options?: RequestInit): Promise<BranchOperationTransaction> => {
+
+  return customFetch<BranchOperationTransaction>(getCreateOperationAdjustmentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      operationAdjustmentInput,)
+  }
+);}
+
+
+
+
+export const getCreateOperationAdjustmentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOperationAdjustment>>, TError,{data: BodyType<OperationAdjustmentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createOperationAdjustment>>, TError,{data: BodyType<OperationAdjustmentInput>}, TContext> => {
+
+const mutationKey = ['createOperationAdjustment'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createOperationAdjustment>>, {data: BodyType<OperationAdjustmentInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createOperationAdjustment(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateOperationAdjustmentMutationResult = NonNullable<Awaited<ReturnType<typeof createOperationAdjustment>>>
+    export type CreateOperationAdjustmentMutationBody = BodyType<OperationAdjustmentInput>
+    export type CreateOperationAdjustmentMutationError = ErrorType<void>
+
+    /**
+ * @summary Record an audited branch cash or digital adjustment
+ */
+export const useCreateOperationAdjustment = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOperationAdjustment>>, TError,{data: BodyType<OperationAdjustmentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createOperationAdjustment>>,
+        TError,
+        {data: BodyType<OperationAdjustmentInput>},
+        TContext
+      > => {
+      return useMutation(getCreateOperationAdjustmentMutationOptions(options));
     }
 
 export const getGetBranchSettlementTermsUrl = (params: GetBranchSettlementTermsParams,) => {

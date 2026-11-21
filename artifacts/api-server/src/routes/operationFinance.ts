@@ -33,8 +33,9 @@ function parseBranchId(value: unknown) {
 
 function parseBusinessDate(value: unknown) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const calendarDate = new Date(`${value}T00:00:00Z`);
+  if (!Number.isFinite(calendarDate.getTime()) || calendarDate.toISOString().slice(0, 10) !== value) return null;
   const start = new Date(`${value}T00:00:00+07:00`);
-  if (!Number.isFinite(start.getTime()) || start.toISOString().slice(0, 10) !== value) return null;
   return { value, start, end: new Date(start.getTime() + 24 * 60 * 60 * 1000) };
 }
 
@@ -164,14 +165,26 @@ async function settlementSnapshot(branchId: number, date: { value: string; start
     eq(dailySettlementsTable.branchId, branchId),
     eq(dailySettlementsTable.businessDate, date.value),
   )).limit(1);
-  const amounts = calculateSettlement(rows, terms?.platformFeePercent, terms?.partnerSharePercent);
+  const appliedFeePercent = stored?.platformFeePercent ?? terms?.platformFeePercent;
+  const appliedSharePercent = stored?.partnerSharePercent ?? terms?.partnerSharePercent;
+  const liveAmounts = calculateSettlement(rows, appliedFeePercent, appliedSharePercent);
+  const amounts = stored ? {
+    grossCollected: money(stored.grossCollected),
+    refunds: money(stored.refunds),
+    adjustments: money(stored.adjustments),
+    receivables: money(stored.receivables),
+    netCollected: money(stored.netCollected),
+    platformFee: money(stored.platformFee),
+    partnerShare: money(stored.partnerShare),
+    payoutDue: money(stored.payoutDue),
+  } : liveAmounts;
   return {
     branchId,
     businessDate: date.value,
     terms: terms ? {
       branchId: terms.branchId,
-      platformFeePercent: money(terms.platformFeePercent),
-      partnerSharePercent: money(terms.partnerSharePercent),
+      platformFeePercent: money(appliedFeePercent),
+      partnerSharePercent: money(appliedSharePercent),
       updatedBy: terms.updatedBy,
       updatedAt: terms.updatedAt.toISOString(),
     } : null,

@@ -67,6 +67,8 @@ export function StatusTag({ value }: { value: string }) {
     active: "Đang hoạt động",
     open: "Đang mở",
     paid: "Đã thanh toán",
+    partially_refunded: "Hoàn một phần",
+    refunded: "Đã hoàn tiền",
     suspended: "Tạm ngưng",
     maintenance: "Bảo trì",
     critical: "Nghiêm trọng",
@@ -78,6 +80,9 @@ export function StatusTag({ value }: { value: string }) {
     unpaid: "Chưa thanh toán",
     package_covered: "Đã trừ gói",
     corporate_credit: "Công nợ doanh nghiệp",
+    receivable: "Khoản phải thu",
+    recorded: "Đã ghi sổ",
+    terms_missing: "Thiếu tỷ lệ",
     busy: "Đang bận",
     closed: "Đã đóng",
     inactive: "Không hoạt động",
@@ -90,11 +95,11 @@ export function StatusTag({ value }: { value: string }) {
     "handed over": "Đã bàn giao",
     "exited": "Đã rời trạm",
   };
-  const tone = ["active", "open", "paid"].includes(normalized)
+  const tone = ["active", "open", "paid", "recorded"].includes(normalized)
     ? "border-[#c3e5d8] bg-[#eef8f2] text-[#237152]"
-    : ["suspended", "maintenance", "critical", "error"].includes(normalized)
+    : ["suspended", "maintenance", "critical", "error", "refunded"].includes(normalized)
       ? "border-[#efd5cf] bg-[#fff3ef] text-[#a44e3d]"
-      : ["unassigned", "pending", "warning"].includes(normalized)
+      : ["unassigned", "pending", "warning", "terms_missing", "receivable", "partially_refunded"].includes(normalized)
         ? "border-[#eadcb4] bg-[#fff9e9] text-[#876a1f]"
         : "border-[#dce4e2] bg-[#f2f6f4] text-[#627572]";
   return <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.08em] ${tone}`}>{labels[normalized] ?? (value || "Không xác định")}</span>;
