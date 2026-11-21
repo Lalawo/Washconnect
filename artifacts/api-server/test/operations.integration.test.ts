@@ -9,14 +9,18 @@ import {
   db,
   pool,
   washOrdersTable,
+  washServicesTable,
   washVisitEventsTable,
   washVisitsTable,
+  type WashServicePricingRule,
 } from "@workspace/db";
 import { eq, inArray } from "drizzle-orm";
 
 let branchId: number | undefined;
 let server: ReturnType<typeof app.listen> | undefined;
 let baseUrl: string;
+const testRunId = crypto.randomUUID().replaceAll("-", "");
+const testCreatedServiceIds: number[] = [];
 
 function plateKey(value: string): string {
   return value.toUpperCase().replace(/[^A-Z0-9]/g, "");
@@ -45,6 +49,13 @@ function visitPayload(plate: string) {
   };
 }
 
+async function confirmOrder(visitId: number, serviceCode: string) {
+  return post(`/operations/visits/${visitId}/confirm-order`, {
+    services: [serviceCode],
+    paymentMethod: "cash",
+  });
+}
+
 before(async () => {
   const [branch] = await db
     .insert(branchesTable)
@@ -68,6 +79,10 @@ after(async () => {
   }
 
   if (branchId !== undefined) {
+    if (testCreatedServiceIds.length > 0) {
+      await db.delete(washServicesTable).where(inArray(washServicesTable.id, testCreatedServiceIds));
+    }
+
     const visits = await db
       .select({ id: washVisitsTable.id })
       .from(washVisitsTable)
@@ -173,4 +188,170 @@ test("rejects concurrent duplicate plates, validates transitions, and releases p
 
   const reentry = await post("/operations/visits", visitPayload("test.123 xyz"));
   assert.equal(reentry.response.status, 201, "an exited visit must release its normalized plate");
+});
+
+test("prices orders by vehicle and wash mode, and honors branch service overrides", async () => {
+  assert.ok(branchId);
+  const serviceCodes = {
+    matrix: `matrix-${testRunId}`,
+    activeShared: `shared-active-${testRunId}`,
+    activeBranch: `shared-active-${testRunId}`,
+    inactiveShared: `shared-inactive-${testRunId}`,
+    inactiveBranch: `shared-inactive-${testRunId}`,
+    limited: `limited-${testRunId}`,
+  };
+  const allVehicles = ["motorcycle", "car", "commercial"] as const;
+  const allModes = ["manual", "self", "automatic"] as const;
+  const rules = allVehicles.flatMap((vehicleType, vehicleIndex) =>
+    allModes.map((mode, modeIndex) => ({
+      vehicleType,
+      mode,
+      price: 100 + vehicleIndex * allModes.length + modeIndex,
+    })),
+  );
+  async function addService(input: {
+    code: string;
+    branchId: number | null;
+    price: number;
+    vehicleTypes: string[];
+    modes: string[];
+    pricingRules: WashServicePricingRule[];
+    isActive?: boolean;
+  }) {
+    const [service] = await db.insert(washServicesTable).values({
+      ...input,
+      name: input.code,
+      description: "",
+      price: String(input.price),
+      isActive: input.isActive ?? true,
+    }).returning({ id: washServicesTable.id });
+    testCreatedServiceIds.push(service.id);
+  }
+
+  await addService({
+    code: serviceCodes.matrix,
+    branchId: null,
+    price: 10,
+    vehicleTypes: [...allVehicles],
+    modes: [...allModes],
+    pricingRules: rules,
+  });
+  await addService({
+    code: serviceCodes.activeShared,
+    branchId: null,
+    price: 100,
+    vehicleTypes: ["car"],
+    modes: ["manual"],
+    pricingRules: [{ vehicleType: "car", mode: "manual", price: 100 }],
+  });
+  await addService({
+    code: serviceCodes.activeBranch,
+    branchId: branchId!,
+    price: 205,
+    vehicleTypes: ["car"],
+    modes: ["manual"],
+    pricingRules: [{ vehicleType: "car", mode: "manual", price: 205 }],
+  });
+  await addService({
+    code: serviceCodes.inactiveShared,
+    branchId: null,
+    price: 300,
+    vehicleTypes: ["car"],
+    modes: ["manual"],
+    pricingRules: [{ vehicleType: "car", mode: "manual", price: 300 }],
+  });
+  await addService({
+    code: serviceCodes.inactiveBranch,
+    branchId: branchId!,
+    price: 405,
+    vehicleTypes: ["car"],
+    modes: ["manual"],
+    pricingRules: [{ vehicleType: "car", mode: "manual", price: 405 }],
+    isActive: false,
+  });
+  await addService({
+    code: serviceCodes.limited,
+    branchId: null,
+    price: 500,
+    vehicleTypes: ["car"],
+    modes: ["manual"],
+    pricingRules: [{ vehicleType: "car", mode: "manual", price: 500 }],
+  });
+
+  try {
+    for (const [vehicleIndex, type] of allVehicles.entries()) {
+      for (const [modeIndex, mode] of allModes.entries()) {
+        const expectedPrice = 100 + vehicleIndex * allModes.length + modeIndex;
+        const created = await post("/operations/visits", {
+          ...visitPayload(`PRICE-${type}-${mode}-${testRunId}`),
+          type,
+          mode,
+        });
+        assert.equal(created.response.status, 201);
+        const visitId = created.body.id as number;
+        const confirmed = await confirmOrder(visitId, serviceCodes.matrix);
+        assert.equal(confirmed.response.status, 200);
+        assert.deepEqual(confirmed.body.services, [{
+          id: serviceCodes.matrix,
+          name: serviceCodes.matrix,
+          price: expectedPrice,
+        }], `should choose the ${type}/${mode} price`);
+        assert.equal(confirmed.body.totalAmount, expectedPrice);
+      }
+    }
+
+    const activeVisit = await post("/operations/visits", {
+      ...visitPayload(`ACTIVE-OVERRIDE-${testRunId}`),
+      type: "car",
+      mode: "manual",
+    });
+    assert.equal(activeVisit.response.status, 201);
+    const activeOrder = await confirmOrder(activeVisit.body.id as number, serviceCodes.activeShared);
+    assert.equal(activeOrder.response.status, 200);
+    assert.deepEqual(activeOrder.body.services, [{
+      id: serviceCodes.activeBranch,
+      name: serviceCodes.activeBranch,
+      price: 205,
+    }], "the active branch service should replace the shared service");
+    assert.equal(activeOrder.body.totalAmount, 205);
+
+    const inactiveVisit = await post("/operations/visits", {
+      ...visitPayload(`INACTIVE-OVERRIDE-${testRunId}`),
+      type: "car",
+      mode: "manual",
+    });
+    assert.equal(inactiveVisit.response.status, 201);
+    const inactiveOrder = await confirmOrder(
+      inactiveVisit.body.id as number,
+      serviceCodes.inactiveShared,
+    );
+    assert.equal(inactiveOrder.response.status, 409);
+    assert.equal(
+      inactiveOrder.body.error,
+      "Một hoặc nhiều dịch vụ không phù hợp với loại xe hoặc hình thức rửa.",
+      "an inactive branch override must not fall back to the shared service",
+    );
+
+    const incompatibleVisit = await post("/operations/visits", {
+      ...visitPayload(`INCOMPATIBLE-${testRunId}`),
+      type: "car",
+      mode: "self",
+    });
+    assert.equal(incompatibleVisit.response.status, 201);
+    const incompatibleOrder = await confirmOrder(
+      incompatibleVisit.body.id as number,
+      serviceCodes.limited,
+    );
+    assert.equal(incompatibleOrder.response.status, 409);
+    assert.equal(
+      incompatibleOrder.body.error,
+      "Một hoặc nhiều dịch vụ không phù hợp với loại xe hoặc hình thức rửa.",
+      "the API should reject a service unavailable for the visit's vehicle/mode",
+    );
+  } finally {
+    if (testCreatedServiceIds.length > 0) {
+      await db.delete(washServicesTable).where(inArray(washServicesTable.id, testCreatedServiceIds));
+      testCreatedServiceIds.length = 0;
+    }
+  }
 });
