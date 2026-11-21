@@ -1,74 +1,576 @@
-import { Router, type IRouter } from "express";
-import { db, devicesTable } from "@workspace/db";
-import { eq } from "drizzle-orm";
-import { z } from "zod/v4";
+import { Router, type IRouter, type Response } from "express";
+import { and, asc, desc, eq, inArray, type SQL } from "drizzle-orm";
+import {
+  db,
+  deviceEventsTable,
+  deviceMaintenanceTable,
+  devicesTable,
+  washBoxesTable,
+} from "@workspace/db";
+import {
+  CreateDeviceBody,
+  CreateDeviceMaintenanceBody,
+  GetDeviceParams,
+  GetDeviceResponse,
+  GetDeviceTelemetryParams,
+  GetDeviceTelemetryResponse,
+  ListDeviceEventsParams,
+  ListDeviceEventsResponse,
+  ListDeviceEventsResponseItem,
+  ListDeviceMaintenanceResponse,
+  ListDeviceMaintenanceResponseItem,
+  ListDevicesResponse,
+  ReportDeviceIssueBody,
+  ReportDeviceIssueParams,
+  RestartDeviceBody,
+  SimulateDeviceStatusBody,
+  SimulateDeviceStatusParams,
+  UpdateDeviceBody,
+  UpdateDeviceResponse,
+  UpdateDeviceMaintenanceBody,
+  UpdateDeviceMaintenanceParams,
+  UpdateDeviceMaintenanceResponse,
+  ListDevicesQueryParams,
+  ListDeviceMaintenanceQueryParams,
+} from "@workspace/api-zod";
+import {
+  hasBranchAccess,
+  hasBranchPermission,
+  requirePermission,
+  type AccessContext,
+} from "../lib/access-control";
 
 const router: IRouter = Router();
+router.use(requirePermission("devices.read"));
+
+function accessContext(res: Response) {
+  return res.locals.accessContext as AccessContext;
+}
 
 function parseDevice(d: typeof devicesTable.$inferSelect) {
   return {
     ...d,
     lastOnline: d.lastOnline?.toISOString() ?? null,
-    pressure: d.pressure ? parseFloat(d.pressure) : null,
-    temperature: d.temperature ? parseFloat(d.temperature) : null,
-    flowRate: d.flowRate ? parseFloat(d.flowRate) : null,
+    installedAt: d.installedAt?.toISOString() ?? null,
+    createdAt: d.createdAt.toISOString(),
+    updatedAt: d.updatedAt.toISOString(),
+    pressure: d.pressure == null ? null : Number(d.pressure),
+    temperature: d.temperature == null ? null : Number(d.temperature),
+    flowRate: d.flowRate == null ? null : Number(d.flowRate),
   };
 }
 
+function parseEvent(event: typeof deviceEventsTable.$inferSelect) {
+  return { ...event, createdAt: event.createdAt.toISOString() };
+}
+
+function parseMaintenance(item: typeof deviceMaintenanceTable.$inferSelect) {
+  return {
+    ...item,
+    scheduledAt: item.scheduledAt.toISOString(),
+    startedAt: item.startedAt?.toISOString() ?? null,
+    completedAt: item.completedAt?.toISOString() ?? null,
+    createdAt: item.createdAt.toISOString(),
+    updatedAt: item.updatedAt.toISOString(),
+  };
+}
+
+function canReadDevice(context: AccessContext, branchId: number) {
+  return hasBranchAccess(context, branchId) && hasBranchPermission(context, branchId, "devices.read");
+}
+
+function canManageDevice(context: AccessContext, branchId: number) {
+  return hasBranchAccess(context, branchId) && hasBranchPermission(context, branchId, "devices.manage");
+}
+
+async function getScopedDevice(id: number, context: AccessContext, permission: "devices.read" | "devices.manage") {
+  const [device] = await db.select().from(devicesTable).where(eq(devicesTable.id, id)).limit(1);
+  if (!device) return null;
+  const allowed = permission === "devices.manage"
+    ? canManageDevice(context, device.branchId)
+    : canReadDevice(context, device.branchId);
+  return allowed ? device : null;
+}
+
 router.get("/devices", async (req, res): Promise<void> => {
-  const branchIdRaw = req.query["branchId"];
-  if (branchIdRaw) {
-    const branchId = parseInt(branchIdRaw as string, 10);
-    const devices = await db.select().from(devicesTable).where(eq(devicesTable.branchId, branchId));
-    res.json(devices.map(parseDevice));
+  const parsed = ListDevicesQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const devices = await db.select().from(devicesTable).orderBy(devicesTable.branchId);
-  res.json(devices.map(parseDevice));
+  const context = accessContext(res);
+  if (parsed.data.branchId && !canReadDevice(context, parsed.data.branchId)) {
+    res.status(404).json({ error: "Resource not found." });
+    return;
+  }
+  const branchIds = context.isPlatformAdmin
+    ? undefined
+    : context.allowedBranchIds.filter((id) => hasBranchPermission(context, id, "devices.read"));
+  if (branchIds && !branchIds.length) {
+    res.json([]);
+    return;
+  }
+  const conditions = [
+    parsed.data.branchId ? eq(devicesTable.branchId, parsed.data.branchId) : undefined,
+    branchIds ? inArray(devicesTable.branchId, branchIds) : undefined,
+    parsed.data.status ? eq(devicesTable.status, parsed.data.status) : undefined,
+  ].filter((condition): condition is SQL => condition !== undefined);
+  const rows = await db.select().from(devicesTable)
+    .where(conditions.length ? and(...conditions) : undefined)
+    .orderBy(asc(devicesTable.branchId), asc(devicesTable.id));
+  const needle = parsed.data.search?.trim().toLowerCase();
+  res.json(ListDevicesResponse.parse(rows.filter((device) => !needle || [
+    device.deviceType, device.iotTopic, device.manufacturer, device.model, device.serialNumber,
+  ].some((field) => field?.toLowerCase().includes(needle))).map(parseDevice)));
+});
+
+router.post("/devices", requirePermission("devices.manage"), async (req, res): Promise<void> => {
+  const parsed = CreateDeviceBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const context = accessContext(res);
+  if (!canManageDevice(context, parsed.data.branchId)) {
+    res.status(404).json({ error: "Resource not found." });
+    return;
+  }
+  if (parsed.data.boxId != null) {
+    const [box] = await db.select({ id: washBoxesTable.id }).from(washBoxesTable)
+      .where(and(eq(washBoxesTable.id, parsed.data.boxId), eq(washBoxesTable.branchId, parsed.data.branchId))).limit(1);
+    if (!box) {
+      res.status(400).json({ error: "Buồng rửa không thuộc địa điểm đã chọn." });
+      return;
+    }
+  }
+  try {
+    const created = await db.transaction(async (tx) => {
+      const [device] = await tx.insert(devicesTable).values({
+        branchId: parsed.data.branchId,
+        boxId: parsed.data.boxId ?? null,
+        deviceType: parsed.data.deviceType,
+        iotTopic: parsed.data.iotTopic,
+        status: "offline",
+        manufacturer: parsed.data.manufacturer ?? "",
+        model: parsed.data.model ?? "",
+        serialNumber: parsed.data.serialNumber ?? null,
+        firmwareVersion: parsed.data.firmwareVersion ?? "",
+        installedAt: parsed.data.installedAt ? new Date(parsed.data.installedAt) : null,
+        configuration: parsed.data.configuration ?? {},
+      }).returning();
+      await tx.insert(deviceEventsTable).values({
+        deviceId: device!.id,
+        branchId: device!.branchId,
+        eventType: "registered",
+        message: "Đã đăng ký thiết bị vào danh mục.",
+        actorId: context.user.id,
+      });
+      return device!;
+    });
+    res.status(201).json(GetDeviceResponse.parse(parseDevice(created)));
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+      res.status(409).json({ error: "Số serial này đã được đăng ký." });
+      return;
+    }
+    throw error;
+  }
 });
 
 router.get("/devices/:id", async (req, res): Promise<void> => {
-  const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const id = parseInt(raw, 10);
-  const [device] = await db.select().from(devicesTable).where(eq(devicesTable.id, id));
-  if (!device) {
-    res.status(404).json({ error: "Device not found" });
+  const params = GetDeviceParams.safeParse(req.params);
+  if (!params.success || !Number.isSafeInteger(params.data.id) || params.data.id <= 0) {
+    res.status(400).json({ error: "Mã thiết bị không hợp lệ." });
     return;
   }
-  res.json(parseDevice(device));
+  const device = await getScopedDevice(params.data.id, accessContext(res), "devices.read");
+  if (!device) {
+    res.status(404).json({ error: "Resource not found." });
+    return;
+  }
+  res.json(GetDeviceResponse.parse(parseDevice(device)));
 });
 
-router.post("/devices/:id/restart", async (req, res): Promise<void> => {
-  const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const id = parseInt(raw, 10);
-  const [device] = await db.update(devicesTable)
-    .set({ status: "online", lastOnline: new Date() })
-    .where(eq(devicesTable.id, id))
-    .returning();
-  if (!device) {
-    res.status(404).json({ error: "Device not found" });
+router.patch("/devices/:id", requirePermission("devices.manage"), async (req, res): Promise<void> => {
+  const params = GetDeviceParams.safeParse(req.params);
+  const parsed = UpdateDeviceBody.safeParse(req.body);
+  if (!params.success) {
+    res.status(400).json({ error: "Mã thiết bị không hợp lệ." });
     return;
   }
-  res.json(parseDevice(device));
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  if (!Object.keys(parsed.data).length) {
+    res.status(400).json({ error: "Cần ít nhất một trường để cập nhật." });
+    return;
+  }
+  const id = params.data.id;
+  const context = accessContext(res);
+  const existing = await getScopedDevice(id, context, "devices.manage");
+  if (!existing) {
+    res.status(404).json({ error: "Resource not found." });
+    return;
+  }
+  if (parsed.data.boxId != null) {
+    const [box] = await db.select({ id: washBoxesTable.id }).from(washBoxesTable)
+      .where(and(eq(washBoxesTable.id, parsed.data.boxId), eq(washBoxesTable.branchId, existing.branchId))).limit(1);
+    if (!box) {
+      res.status(400).json({ error: "Buồng rửa không thuộc địa điểm thiết bị." });
+      return;
+    }
+  }
+  try {
+    const device = await db.transaction(async (tx) => {
+      const [updated] = await tx.update(devicesTable).set({
+        ...parsed.data,
+        installedAt: parsed.data.installedAt === undefined ? undefined : parsed.data.installedAt,
+        boxId: parsed.data.boxId,
+        updatedAt: new Date(),
+      }).where(eq(devicesTable.id, id)).returning();
+      if (!updated) return null;
+      await tx.insert(deviceEventsTable).values({
+        deviceId: id,
+        branchId: updated.branchId,
+        eventType: "configuration_updated",
+        message: "Cấu hình hoặc thông tin thiết bị đã được cập nhật.",
+        actorId: context.user.id,
+      });
+      return updated;
+    });
+    if (!device) {
+      res.status(404).json({ error: "Resource not found." });
+      return;
+    }
+    res.json(UpdateDeviceResponse.parse(parseDevice(device)));
+  } catch (error) {
+    if (typeof error === "object" && error !== null && "code" in error && error.code === "23505") {
+      res.status(409).json({ error: "Số serial này đã được đăng ký." });
+      return;
+    }
+    throw error;
+  }
+});
+
+router.post("/devices/:id/restart", requirePermission("devices.manage"), async (req, res): Promise<void> => {
+  const params = GetDeviceParams.safeParse(req.params);
+  const parsed = RestartDeviceBody.safeParse(req.body);
+  if (!params.success) {
+    res.status(400).json({ error: "Mã thiết bị không hợp lệ." });
+    return;
+  }
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  if (process.env.NODE_ENV !== "development") {
+    res.status(503).json({ error: "Gateway thiết bị chưa được cấu hình; không có lệnh nào được gửi." });
+    return;
+  }
+  const id = params.data.id;
+  const context = accessContext(res);
+  const device = await getScopedDevice(id, context, "devices.manage");
+  if (!device) {
+    res.status(404).json({ error: "Resource not found." });
+    return;
+  }
+  const result = await db.transaction(async (tx) => {
+    const [event] = await tx.insert(deviceEventsTable).values({
+      deviceId: id,
+      branchId: device.branchId,
+      eventType: "command",
+      message: "Đã ghi nhận yêu cầu khôi phục mô phỏng; không gửi lệnh tới phần cứng.",
+      details: { command: "restart", result: "simulated_only" },
+      source: "development_simulation",
+      simulated: true,
+      idempotencyKey: parsed.data.idempotencyKey,
+      actorId: context.user.id,
+    }).onConflictDoNothing().returning();
+    if (event) return { event, replay: false };
+    const [previous] = await tx.select().from(deviceEventsTable)
+      .where(eq(deviceEventsTable.idempotencyKey, parsed.data.idempotencyKey)).limit(1);
+    return { event: previous ?? null, replay: true };
+  });
+  if (!result.event) {
+    res.status(409).json({ error: "Không thể xác nhận kết quả yêu cầu." });
+    return;
+  }
+  if (result.event.deviceId !== id || result.event.eventType !== "command") {
+    res.status(409).json({ error: "Idempotency key đã được dùng cho thao tác khác." });
+    return;
+  }
+  res.status(result.replay ? 200 : 201).json(ListDeviceEventsResponseItem.parse(parseEvent(result.event)));
+});
+
+router.post("/devices/:id/simulate-status", requirePermission("devices.manage"), async (req, res): Promise<void> => {
+  const params = SimulateDeviceStatusParams.safeParse(req.params);
+  const parsed = SimulateDeviceStatusBody.safeParse(req.body);
+  if (!params.success) {
+    res.status(400).json({ error: "Mã thiết bị không hợp lệ." });
+    return;
+  }
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  if (process.env.NODE_ENV !== "development") {
+    res.status(503).json({ error: "Chỉ môi trường phát triển mới cho phép mô phỏng trạng thái thiết bị." });
+    return;
+  }
+  const context = accessContext(res);
+  const device = await getScopedDevice(params.data.id, context, "devices.manage");
+  if (!device) {
+    res.status(404).json({ error: "Resource not found." });
+    return;
+  }
+  const result = await db.transaction(async (tx) => {
+    const [previous] = await tx.select().from(deviceEventsTable)
+      .where(eq(deviceEventsTable.idempotencyKey, parsed.data.idempotencyKey)).limit(1);
+    if (previous) return { event: previous, replay: true };
+
+    const now = new Date();
+    const [event] = await tx.insert(deviceEventsTable).values({
+      deviceId: device.id,
+      branchId: device.branchId,
+      eventType: "status_simulation",
+      severity: parsed.data.status === "error" ? "error" : "info",
+      message: `Đã mô phỏng trạng thái thiết bị: ${parsed.data.status}.`,
+      details: { status: parsed.data.status },
+      source: "development_simulation",
+      simulated: true,
+      idempotencyKey: parsed.data.idempotencyKey,
+      actorId: context.user.id,
+    }).onConflictDoNothing().returning();
+    if (!event) {
+      const [duplicate] = await tx.select().from(deviceEventsTable)
+        .where(eq(deviceEventsTable.idempotencyKey, parsed.data.idempotencyKey)).limit(1);
+      return { event: duplicate ?? null, replay: true };
+    }
+    const [updated] = await tx.update(devicesTable).set({
+      status: parsed.data.status,
+      lastOnline: parsed.data.status === "online" ? now : device.lastOnline,
+      updatedAt: now,
+    }).where(eq(devicesTable.id, device.id)).returning({ id: devicesTable.id });
+    if (!updated) throw new Error("Device disappeared while recording simulated status.");
+    return { event, replay: false };
+  });
+  if (!result.event || result.event.deviceId !== device.id ||
+    result.event.eventType !== "status_simulation" ||
+    (result.event.details as Record<string, unknown>).status !== parsed.data.status) {
+    res.status(409).json({ error: "Idempotency key đã được dùng cho thao tác khác." });
+    return;
+  }
+  res.status(result.replay ? 200 : 201).json(ListDeviceEventsResponseItem.parse(parseEvent(result.event)));
+});
+
+router.post("/devices/:id/issues", requirePermission("devices.manage"), async (req, res): Promise<void> => {
+  const params = ReportDeviceIssueParams.safeParse(req.params);
+  const parsed = ReportDeviceIssueBody.safeParse(req.body);
+  if (!params.success) {
+    res.status(400).json({ error: "Mã thiết bị không hợp lệ." });
+    return;
+  }
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const context = accessContext(res);
+  const device = await getScopedDevice(params.data.id, context, "devices.manage");
+  if (!device) {
+    res.status(404).json({ error: "Resource not found." });
+    return;
+  }
+  const event = await db.transaction(async (tx) => {
+    const now = new Date();
+    const nextStatus = parsed.data.severity === "warning" ? device.status : "error";
+    await tx.update(devicesTable).set({ status: nextStatus, updatedAt: now })
+      .where(eq(devicesTable.id, device.id));
+    const [recorded] = await tx.insert(deviceEventsTable).values({
+      deviceId: device.id,
+      branchId: device.branchId,
+      eventType: "issue_reported",
+      severity: parsed.data.severity,
+      message: parsed.data.message.trim(),
+      details: { previousStatus: device.status, status: nextStatus },
+      source: "staff_report",
+      simulated: false,
+      actorId: context.user.id,
+    }).returning();
+    return recorded!;
+  });
+  res.status(201).json(ListDeviceEventsResponseItem.parse(parseEvent(event)));
 });
 
 router.get("/devices/:id/telemetry", async (req, res): Promise<void> => {
-  const raw = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-  const id = parseInt(raw, 10);
-  const [device] = await db.select().from(devicesTable).where(eq(devicesTable.id, id));
-  if (!device) {
-    res.status(404).json({ error: "Device not found" });
+  const params = GetDeviceTelemetryParams.safeParse(req.params);
+  if (!params.success || !Number.isSafeInteger(params.data.id) || params.data.id <= 0) {
+    res.status(400).json({ error: "Mã thiết bị không hợp lệ." });
     return;
   }
-  // Return simulated live telemetry
-  res.json({
+  const id = params.data.id;
+  const device = await getScopedDevice(id, accessContext(res), "devices.read");
+  if (!device) {
+    res.status(404).json({ error: "Resource not found." });
+    return;
+  }
+  res.json(GetDeviceTelemetryResponse.parse({
     deviceId: device.id,
-    pressure: device.pressure ? parseFloat(device.pressure) + (Math.random() * 4 - 2) : null,
-    flowRate: device.flowRate ? parseFloat(device.flowRate) + (Math.random() * 1 - 0.5) : null,
-    temperature: device.temperature ? parseFloat(device.temperature) + (Math.random() * 2 - 1) : null,
-    chemicalLevel: 72.5,
-    timestamp: new Date().toISOString(),
+    pressure: device.pressure == null ? null : Number(device.pressure),
+    flowRate: device.flowRate == null ? null : Number(device.flowRate),
+    temperature: device.temperature == null ? null : Number(device.temperature),
+    chemicalLevel: null,
+    timestamp: (device.lastOnline ?? device.updatedAt ?? device.createdAt).toISOString(),
+    source: process.env.NODE_ENV === "development" ? "development_simulation" : "database_snapshot",
+    simulated: process.env.NODE_ENV === "development",
+  }));
+});
+
+router.get("/devices/:id/events", async (req, res): Promise<void> => {
+  const params = ListDeviceEventsParams.safeParse(req.params);
+  if (!params.success || !Number.isSafeInteger(params.data.id) || params.data.id <= 0) {
+    res.status(400).json({ error: "Mã thiết bị không hợp lệ." });
+    return;
+  }
+  const id = params.data.id;
+  const device = await getScopedDevice(id, accessContext(res), "devices.read");
+  if (!device) {
+    res.status(404).json({ error: "Resource not found." });
+    return;
+  }
+  const events = await db.select().from(deviceEventsTable)
+    .where(eq(deviceEventsTable.deviceId, id))
+    .orderBy(desc(deviceEventsTable.createdAt))
+    .limit(100);
+  res.json(ListDeviceEventsResponse.parse(events.map(parseEvent)));
+});
+
+router.get("/device-maintenance", async (req, res): Promise<void> => {
+  const parsed = ListDeviceMaintenanceQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const context = accessContext(res);
+  if (parsed.data.branchId && !canReadDevice(context, parsed.data.branchId)) {
+    res.status(404).json({ error: "Resource not found." });
+    return;
+  }
+  const branchIds = context.isPlatformAdmin
+    ? undefined
+    : context.allowedBranchIds.filter((id) => hasBranchPermission(context, id, "devices.read"));
+  if (branchIds && !branchIds.length) {
+    res.json([]);
+    return;
+  }
+  const conditions = [
+    parsed.data.branchId ? eq(deviceMaintenanceTable.branchId, parsed.data.branchId) : undefined,
+    branchIds ? inArray(deviceMaintenanceTable.branchId, branchIds) : undefined,
+    parsed.data.status ? eq(deviceMaintenanceTable.status, parsed.data.status) : undefined,
+  ].filter((condition): condition is SQL => condition !== undefined);
+  const rows = await db.select().from(deviceMaintenanceTable)
+    .where(conditions.length ? and(...conditions) : undefined)
+    .orderBy(asc(deviceMaintenanceTable.scheduledAt))
+    .limit(200);
+  res.json(ListDeviceMaintenanceResponse.parse(rows.map(parseMaintenance)));
+});
+
+router.post("/devices/:id/maintenance", requirePermission("devices.manage"), async (req, res): Promise<void> => {
+  const params = GetDeviceParams.safeParse(req.params);
+  const parsed = CreateDeviceMaintenanceBody.safeParse(req.body);
+  if (!params.success) {
+    res.status(400).json({ error: "Mã thiết bị không hợp lệ." });
+    return;
+  }
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const id = params.data.id;
+  const context = accessContext(res);
+  const device = await getScopedDevice(id, context, "devices.manage");
+  if (!device) {
+    res.status(404).json({ error: "Resource not found." });
+    return;
+  }
+  const created = await db.transaction(async (tx) => {
+    const [item] = await tx.insert(deviceMaintenanceTable).values({
+      deviceId: id,
+      branchId: device.branchId,
+      maintenanceType: parsed.data.maintenanceType,
+      title: parsed.data.title,
+      description: parsed.data.description ?? "",
+      scheduledAt: new Date(parsed.data.scheduledAt),
+      createdBy: context.user.id,
+    }).returning();
+    await tx.insert(deviceEventsTable).values({
+      deviceId: id,
+      branchId: device.branchId,
+      eventType: "maintenance_scheduled",
+      message: `Đã lên lịch bảo trì: ${parsed.data.title}`,
+      details: { maintenanceId: item!.id },
+      actorId: context.user.id,
+    });
+    return item!;
   });
+  res.status(201).json(ListDeviceMaintenanceResponseItem.parse(parseMaintenance(created)));
+});
+
+router.patch("/device-maintenance/:id", requirePermission("devices.manage"), async (req, res): Promise<void> => {
+  const params = UpdateDeviceMaintenanceParams.safeParse(req.params);
+  const parsed = UpdateDeviceMaintenanceBody.safeParse(req.body);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const context = accessContext(res);
+  const [existing] = await db.select().from(deviceMaintenanceTable)
+    .where(eq(deviceMaintenanceTable.id, params.data.id)).limit(1);
+  if (!existing || !canManageDevice(context, existing.branchId)) {
+    res.status(404).json({ error: "Resource not found." });
+    return;
+  }
+  const validTransitions: Record<string, string[]> = {
+    scheduled: ["in_progress", "cancelled"],
+    in_progress: ["completed", "cancelled"],
+    completed: [],
+    cancelled: [],
+  };
+  if (!validTransitions[existing.status]?.includes(parsed.data.status)) {
+    res.status(409).json({ error: "Không thể chuyển trạng thái bảo trì theo luồng hiện tại." });
+    return;
+  }
+  const now = new Date();
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx.update(deviceMaintenanceTable).set({
+      status: parsed.data.status,
+      startedAt: parsed.data.status === "in_progress" ? now : existing.startedAt,
+      completedAt: parsed.data.status === "completed" ? now : existing.completedAt,
+      updatedAt: now,
+    }).where(and(
+      eq(deviceMaintenanceTable.id, existing.id),
+      eq(deviceMaintenanceTable.status, existing.status),
+    )).returning();
+    if (!row) return null;
+    await tx.insert(deviceEventsTable).values({
+      deviceId: existing.deviceId,
+      branchId: existing.branchId,
+      eventType: "maintenance_status",
+      message: `Bảo trì "${existing.title}" chuyển sang ${parsed.data.status}.`,
+      details: { maintenanceId: existing.id, status: parsed.data.status },
+      actorId: context.user.id,
+    });
+    return row;
+  });
+  if (!updated) {
+    res.status(409).json({ error: "Lịch bảo trì vừa được cập nhật bởi người khác; hãy tải lại dữ liệu." });
+    return;
+  }
+  res.json(UpdateDeviceMaintenanceResponse.parse(parseMaintenance(updated)));
 });
 
 export default router;

@@ -870,12 +870,21 @@ paths:
     get:
       operationId: listDevices
       tags: [devices]
-      summary: List all devices
+      summary: List devices within the assigned access scope
       parameters:
         - name: branchId
           in: query
           schema:
             type: integer
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [online, offline, error, maintenance]
+        - name: search
+          in: query
+          schema:
+            type: string
       responses:
         "200":
           description: Devices
@@ -885,6 +894,29 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/Device"
+    post:
+      operationId: createDevice
+      tags: [devices]
+      summary: Register a device at an assigned location
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceInput"
+      responses:
+        "201":
+          description: Device registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Device"
+        "400":
+          description: Invalid device details
+        "403":
+          description: Device management permission required
+        "409":
+          description: Serial number already registered
 
   /devices/{id}:
     get:
@@ -904,25 +936,104 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Device"
-
-  /devices/{id}/restart:
-    post:
-      operationId: restartDevice
+    patch:
+      operationId: updateDevice
       tags: [devices]
-      summary: Restart a device
+      summary: Update device configuration
       parameters:
         - name: id
           in: path
           required: true
           schema:
             type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceUpdate"
       responses:
         "200":
-          description: Device restarted
+          description: Device updated
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Device"
+
+  /devices/{id}/restart:
+    post:
+      operationId: restartDevice
+      tags: [devices]
+      summary: Record an idempotent simulated restart request
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceCommandInput"
+      responses:
+        "201":
+          description: Simulated command request recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceEvent"
+
+  /devices/{id}/simulate-status:
+    post:
+      operationId: simulateDeviceStatus
+      tags: [devices]
+      summary: Record a development-only simulated device status
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceStatusSimulationInput"
+      responses:
+        "201":
+          description: Simulated status and event recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceEvent"
+
+  /devices/{id}/issues:
+    post:
+      operationId: reportDeviceIssue
+      tags: [devices]
+      summary: Record a staff-reported device issue
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceIssueInput"
+      responses:
+        "201":
+          description: Staff-reported issue recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceEvent"
 
   /devices/{id}/telemetry:
     get:
@@ -942,6 +1053,104 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Telemetry"
+
+  /devices/{id}/events:
+    get:
+      operationId: listDeviceEvents
+      tags: [devices]
+      summary: List device status, command, and maintenance history
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Device events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DeviceEvent"
+
+  /device-maintenance:
+    get:
+      operationId: listDeviceMaintenance
+      tags: [devices]
+      summary: List maintenance schedules within the assigned access scope
+      parameters:
+        - name: branchId
+          in: query
+          schema:
+            type: integer
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [scheduled, in_progress, completed, cancelled]
+      responses:
+        "200":
+          description: Maintenance schedule
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DeviceMaintenance"
+
+  /devices/{id}/maintenance:
+    post:
+      operationId: createDeviceMaintenance
+      tags: [devices]
+      summary: Schedule device maintenance
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceMaintenanceInput"
+      responses:
+        "201":
+          description: Maintenance scheduled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceMaintenance"
+
+  /device-maintenance/{id}:
+    patch:
+      operationId: updateDeviceMaintenance
+      tags: [devices]
+      summary: Advance or cancel a maintenance work item
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceMaintenanceUpdate"
+      responses:
+        "200":
+          description: Maintenance status updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceMaintenance"
+        "409":
+          description: Invalid maintenance status transition
 
   # CUSTOMER AND BUSINESS SELF-SERVICE
   /customer-portal/me:
@@ -2113,6 +2322,46 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/DeviceHealthSummary"
+
+  /dashboard/bi:
+    get:
+      operationId: getNationwideBi
+      tags: [dashboard]
+      summary: Get scoped network performance for a selected period
+      parameters:
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: regionId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: partnerId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: branchId
+          in: query
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Network BI summary and trend
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NationwideBi"
+        "400":
+          description: Invalid reporting period or filter
 
   # CUSTOMERS (admin)
   /customers:
@@ -4073,10 +4322,227 @@ components:
           type: ["number", "null"]
         flowRate:
           type: ["number", "null"]
+        manufacturer:
+          type: string
+        model:
+          type: string
+        serialNumber:
+          type: ["string", "null"]
+        firmwareVersion:
+          type: string
+        installedAt:
+          type: ["string", "null"]
+          format: date-time
+        configuration:
+          type: object
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    DeviceInput:
+      type: object
+      required: [branchId, deviceType, iotTopic]
+      properties:
+        branchId:
+          type: integer
+          minimum: 1
+        boxId:
+          type: ["integer", "null"]
+        deviceType:
+          type: string
+          minLength: 1
+          maxLength: 100
+        iotTopic:
+          type: string
+          minLength: 1
+          maxLength: 200
+        manufacturer:
+          type: string
+          maxLength: 100
+        model:
+          type: string
+          maxLength: 100
+        serialNumber:
+          type: ["string", "null"]
+          maxLength: 100
+        firmwareVersion:
+          type: string
+          maxLength: 100
+        installedAt:
+          type: ["string", "null"]
+          format: date-time
+        configuration:
+          type: object
+          additionalProperties: true
+
+    DeviceUpdate:
+      type: object
+      properties:
+        boxId:
+          type: ["integer", "null"]
+        deviceType:
+          type: string
+          minLength: 1
+          maxLength: 100
+        iotTopic:
+          type: string
+          minLength: 1
+          maxLength: 200
+        manufacturer:
+          type: string
+          maxLength: 100
+        model:
+          type: string
+          maxLength: 100
+        serialNumber:
+          type: ["string", "null"]
+          maxLength: 100
+        firmwareVersion:
+          type: string
+          maxLength: 100
+        installedAt:
+          type: ["string", "null"]
+          format: date-time
+        configuration:
+          type: object
+          additionalProperties: true
+
+    DeviceCommandInput:
+      type: object
+      required: [idempotencyKey]
+      properties:
+        idempotencyKey:
+          type: string
+          minLength: 8
+          maxLength: 100
+
+    DeviceStatusSimulationInput:
+      type: object
+      required: [status, idempotencyKey]
+      properties:
+        status:
+          type: string
+          enum: [online, offline, error, maintenance]
+        idempotencyKey:
+          type: string
+          minLength: 8
+          maxLength: 100
+
+    DeviceIssueInput:
+      type: object
+      required: [severity, message]
+      properties:
+        severity:
+          type: string
+          enum: [warning, error, critical]
+        message:
+          type: string
+          minLength: 5
+          maxLength: 1000
+
+    DeviceEvent:
+      type: object
+      required: [id, deviceId, branchId, eventType, severity, message, details, source, simulated, createdAt]
+      properties:
+        id:
+          type: integer
+        deviceId:
+          type: integer
+        branchId:
+          type: integer
+        eventType:
+          type: string
+        severity:
+          type: string
+          enum: [info, warning, error, critical]
+        message:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
+        source:
+          type: string
+        simulated:
+          type: boolean
+        idempotencyKey:
+          type: ["string", "null"]
+        actorId:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+
+    DeviceMaintenance:
+      type: object
+      required: [id, deviceId, branchId, maintenanceType, title, description, status, scheduledAt, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        deviceId:
+          type: integer
+        branchId:
+          type: integer
+        maintenanceType:
+          type: string
+          enum: [preventive, corrective]
+        title:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+          enum: [scheduled, in_progress, completed, cancelled]
+        scheduledAt:
+          type: string
+          format: date-time
+        startedAt:
+          type: ["string", "null"]
+          format: date-time
+        completedAt:
+          type: ["string", "null"]
+          format: date-time
+        createdBy:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    DeviceMaintenanceInput:
+      type: object
+      required: [maintenanceType, title, scheduledAt]
+      properties:
+        maintenanceType:
+          type: string
+          enum: [preventive, corrective]
+        title:
+          type: string
+          minLength: 2
+          maxLength: 160
+        description:
+          type: string
+          maxLength: 1000
+        scheduledAt:
+          type: string
+          format: date-time
+
+    DeviceMaintenanceUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [in_progress, completed, cancelled]
 
     Telemetry:
       type: object
-      required: [deviceId, timestamp]
+      required: [deviceId, timestamp, source, simulated]
       properties:
         deviceId:
           type: integer
@@ -4090,6 +4556,12 @@ components:
           type: ["number", "null"]
         timestamp:
           type: string
+          format: date-time
+        source:
+          type: string
+          enum: [development_simulation, database_snapshot]
+        simulated:
+          type: boolean
 
     Wallet:
       type: object
@@ -4245,6 +4717,100 @@ components:
           type: ["number", "null"]
         deviceUptime:
           type: number
+
+    NationwideBi:
+      type: object
+      required: [from, to, summary, trend, byMode, branches]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        summary:
+          type: object
+          required: [revenue, completedWashes, uniqueCustomers, repeatCustomers, repeatCustomerRate, packageRedemptions, activeDevices, totalDevices, deviceUptimePercent, payoutDue]
+          properties:
+            revenue:
+              type: number
+            completedWashes:
+              type: integer
+            uniqueCustomers:
+              type: integer
+            repeatCustomers:
+              type: integer
+            repeatCustomerRate:
+              type: number
+            packageRedemptions:
+              type: integer
+            activeDevices:
+              type: integer
+            totalDevices:
+              type: integer
+            deviceUptimePercent:
+              type: number
+            payoutDue:
+              type: number
+        trend:
+          type: array
+          items:
+            type: object
+            required: [date, revenue, washes]
+            properties:
+              date:
+                type: string
+                format: date
+              revenue:
+                type: number
+              washes:
+                type: integer
+        byMode:
+          type: array
+          items:
+            type: object
+            required: [mode, revenue, washes]
+            properties:
+              mode:
+                type: string
+              revenue:
+                type: number
+              washes:
+                type: integer
+        branches:
+          type: array
+          items:
+            type: object
+            required: [branchId, branchName, revenue, washes, uniqueCustomers, activeSessions, packageRedemptions, onlineDevices, totalDevices, uptimePercent]
+            properties:
+              branchId:
+                type: integer
+              branchName:
+                type: string
+              partnerId:
+                type: ["string", "null"]
+              partnerName:
+                type: ["string", "null"]
+              regionId:
+                type: ["string", "null"]
+              regionName:
+                type: ["string", "null"]
+              revenue:
+                type: number
+              washes:
+                type: integer
+              uniqueCustomers:
+                type: integer
+              activeSessions:
+                type: integer
+              packageRedemptions:
+                type: integer
+              onlineDevices:
+                type: integer
+              totalDevices:
+                type: integer
+              uptimePercent:
+                type: number
 
     MembershipListItem:
       type: object

@@ -69,12 +69,22 @@ import type {
   DailySettlementView,
   DashboardStats,
   Device,
+  DeviceCommandInput,
+  DeviceEvent,
   DeviceHealthSummary,
+  DeviceInput,
+  DeviceIssueInput,
+  DeviceMaintenance,
+  DeviceMaintenanceInput,
+  DeviceMaintenanceUpdate,
+  DeviceStatusSimulationInput,
+  DeviceUpdate,
   ExtendInput,
   GetBranchCustomerDetailParams,
   GetBranchSettlementTermsParams,
   GetCustomerPortalBusinessUsageParams,
   GetDailyOperationSettlementParams,
+  GetNationwideBiParams,
   GetOperationShiftParams,
   GetVehicleRecognitionMetricsParams,
   GetVehicleRecognitionSettingsParams,
@@ -82,6 +92,7 @@ import type {
   IssueCustomerPackageInput,
   ListBranchCustomersParams,
   ListCustomersParams,
+  ListDeviceMaintenanceParams,
   ListDevicesParams,
   ListEligibleCustomerPackagesParams,
   ListOperationServicesParams,
@@ -104,6 +115,7 @@ import type {
   MembershipListItem,
   MembershipUpdate,
   ModeInput,
+  NationwideBi,
   OperationAdjustmentInput,
   OperationOrderInput,
   OperationRefundInput,
@@ -3338,7 +3350,7 @@ export const getListDevicesUrl = (params?: ListDevicesParams,) => {
 }
 
 /**
- * @summary List all devices
+ * @summary List devices within the assigned access scope
  */
 export const listDevices = async (params?: ListDevicesParams, options?: RequestInit): Promise<Device[]> => {
 
@@ -3385,7 +3397,7 @@ export type ListDevicesQueryError = ErrorType<unknown>
 
 
 /**
- * @summary List all devices
+ * @summary List devices within the assigned access scope
  */
 
 export function useListDevices<TData = Awaited<ReturnType<typeof listDevices>>, TError = ErrorType<unknown>>(
@@ -3405,6 +3417,77 @@ export function useListDevices<TData = Awaited<ReturnType<typeof listDevices>>, 
 
 
 
+
+export const getCreateDeviceUrl = () => {
+
+
+
+
+  return `/api/devices`
+}
+
+/**
+ * @summary Register a device at an assigned location
+ */
+export const createDevice = async (deviceInput: DeviceInput, options?: RequestInit): Promise<Device> => {
+
+  return customFetch<Device>(getCreateDeviceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deviceInput,)
+  }
+);}
+
+
+
+
+export const getCreateDeviceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDevice>>, TError,{data: BodyType<DeviceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createDevice>>, TError,{data: BodyType<DeviceInput>}, TContext> => {
+
+const mutationKey = ['createDevice'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createDevice>>, {data: BodyType<DeviceInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createDevice(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof createDevice>>>
+    export type CreateDeviceMutationBody = BodyType<DeviceInput>
+    export type CreateDeviceMutationError = ErrorType<void>
+
+    /**
+ * @summary Register a device at an assigned location
+ */
+export const useCreateDevice = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDevice>>, TError,{data: BodyType<DeviceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createDevice>>,
+        TError,
+        {data: BodyType<DeviceInput>},
+        TContext
+      > => {
+      return useMutation(getCreateDeviceMutationOptions(options));
+    }
 
 export const getGetDeviceUrl = (id: number,) => {
 
@@ -3483,6 +3566,78 @@ export function useGetDevice<TData = Awaited<ReturnType<typeof getDevice>>, TErr
 
 
 
+export const getUpdateDeviceUrl = (id: number,) => {
+
+
+
+
+  return `/api/devices/${id}`
+}
+
+/**
+ * @summary Update device configuration
+ */
+export const updateDevice = async (id: number,
+    deviceUpdate: DeviceUpdate, options?: RequestInit): Promise<Device> => {
+
+  return customFetch<Device>(getUpdateDeviceUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deviceUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateDeviceMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDevice>>, TError,{id: number;data: BodyType<DeviceUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateDevice>>, TError,{id: number;data: BodyType<DeviceUpdate>}, TContext> => {
+
+const mutationKey = ['updateDevice'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateDevice>>, {id: number;data: BodyType<DeviceUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateDevice(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof updateDevice>>>
+    export type UpdateDeviceMutationBody = BodyType<DeviceUpdate>
+    export type UpdateDeviceMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update device configuration
+ */
+export const useUpdateDevice = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDevice>>, TError,{id: number;data: BodyType<DeviceUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateDevice>>,
+        TError,
+        {id: number;data: BodyType<DeviceUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateDeviceMutationOptions(options));
+    }
+
 export const getRestartDeviceUrl = (id: number,) => {
 
 
@@ -3492,16 +3647,18 @@ export const getRestartDeviceUrl = (id: number,) => {
 }
 
 /**
- * @summary Restart a device
+ * @summary Record an idempotent simulated restart request
  */
-export const restartDevice = async (id: number, options?: RequestInit): Promise<Device> => {
+export const restartDevice = async (id: number,
+    deviceCommandInput: DeviceCommandInput, options?: RequestInit): Promise<DeviceEvent> => {
 
-  return customFetch<Device>(getRestartDeviceUrl(id),
+  return customFetch<DeviceEvent>(getRestartDeviceUrl(id),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deviceCommandInput,)
   }
 );}
 
@@ -3509,8 +3666,8 @@ export const restartDevice = async (id: number, options?: RequestInit): Promise<
 
 
 export const getRestartDeviceMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restartDevice>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof restartDevice>>, TError,{id: number}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restartDevice>>, TError,{id: number;data: BodyType<DeviceCommandInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof restartDevice>>, TError,{id: number;data: BodyType<DeviceCommandInput>}, TContext> => {
 
 const mutationKey = ['restartDevice'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -3522,10 +3679,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restartDevice>>, {id: number}> = (props) => {
-          const {id} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof restartDevice>>, {id: number;data: BodyType<DeviceCommandInput>}> = (props) => {
+          const {id,data} = props ?? {};
 
-          return  restartDevice(id,requestOptions)
+          return  restartDevice(id,data,requestOptions)
         }
 
 
@@ -3536,21 +3693,165 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type RestartDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof restartDevice>>>
-
+    export type RestartDeviceMutationBody = BodyType<DeviceCommandInput>
     export type RestartDeviceMutationError = ErrorType<unknown>
 
     /**
- * @summary Restart a device
+ * @summary Record an idempotent simulated restart request
  */
 export const useRestartDevice = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restartDevice>>, TError,{id: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof restartDevice>>, TError,{id: number;data: BodyType<DeviceCommandInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof restartDevice>>,
         TError,
-        {id: number},
+        {id: number;data: BodyType<DeviceCommandInput>},
         TContext
       > => {
       return useMutation(getRestartDeviceMutationOptions(options));
+    }
+
+export const getSimulateDeviceStatusUrl = (id: number,) => {
+
+
+
+
+  return `/api/devices/${id}/simulate-status`
+}
+
+/**
+ * @summary Record a development-only simulated device status
+ */
+export const simulateDeviceStatus = async (id: number,
+    deviceStatusSimulationInput: DeviceStatusSimulationInput, options?: RequestInit): Promise<DeviceEvent> => {
+
+  return customFetch<DeviceEvent>(getSimulateDeviceStatusUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deviceStatusSimulationInput,)
+  }
+);}
+
+
+
+
+export const getSimulateDeviceStatusMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof simulateDeviceStatus>>, TError,{id: number;data: BodyType<DeviceStatusSimulationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof simulateDeviceStatus>>, TError,{id: number;data: BodyType<DeviceStatusSimulationInput>}, TContext> => {
+
+const mutationKey = ['simulateDeviceStatus'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof simulateDeviceStatus>>, {id: number;data: BodyType<DeviceStatusSimulationInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  simulateDeviceStatus(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SimulateDeviceStatusMutationResult = NonNullable<Awaited<ReturnType<typeof simulateDeviceStatus>>>
+    export type SimulateDeviceStatusMutationBody = BodyType<DeviceStatusSimulationInput>
+    export type SimulateDeviceStatusMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Record a development-only simulated device status
+ */
+export const useSimulateDeviceStatus = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof simulateDeviceStatus>>, TError,{id: number;data: BodyType<DeviceStatusSimulationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof simulateDeviceStatus>>,
+        TError,
+        {id: number;data: BodyType<DeviceStatusSimulationInput>},
+        TContext
+      > => {
+      return useMutation(getSimulateDeviceStatusMutationOptions(options));
+    }
+
+export const getReportDeviceIssueUrl = (id: number,) => {
+
+
+
+
+  return `/api/devices/${id}/issues`
+}
+
+/**
+ * @summary Record a staff-reported device issue
+ */
+export const reportDeviceIssue = async (id: number,
+    deviceIssueInput: DeviceIssueInput, options?: RequestInit): Promise<DeviceEvent> => {
+
+  return customFetch<DeviceEvent>(getReportDeviceIssueUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deviceIssueInput,)
+  }
+);}
+
+
+
+
+export const getReportDeviceIssueMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportDeviceIssue>>, TError,{id: number;data: BodyType<DeviceIssueInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reportDeviceIssue>>, TError,{id: number;data: BodyType<DeviceIssueInput>}, TContext> => {
+
+const mutationKey = ['reportDeviceIssue'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reportDeviceIssue>>, {id: number;data: BodyType<DeviceIssueInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  reportDeviceIssue(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReportDeviceIssueMutationResult = NonNullable<Awaited<ReturnType<typeof reportDeviceIssue>>>
+    export type ReportDeviceIssueMutationBody = BodyType<DeviceIssueInput>
+    export type ReportDeviceIssueMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Record a staff-reported device issue
+ */
+export const useReportDeviceIssue = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reportDeviceIssue>>, TError,{id: number;data: BodyType<DeviceIssueInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reportDeviceIssue>>,
+        TError,
+        {id: number;data: BodyType<DeviceIssueInput>},
+        TContext
+      > => {
+      return useMutation(getReportDeviceIssueMutationOptions(options));
     }
 
 export const getGetDeviceTelemetryUrl = (id: number,) => {
@@ -3629,6 +3930,311 @@ export function useGetDeviceTelemetry<TData = Awaited<ReturnType<typeof getDevic
 
 
 
+
+export const getListDeviceEventsUrl = (id: number,) => {
+
+
+
+
+  return `/api/devices/${id}/events`
+}
+
+/**
+ * @summary List device status, command, and maintenance history
+ */
+export const listDeviceEvents = async (id: number, options?: RequestInit): Promise<DeviceEvent[]> => {
+
+  return customFetch<DeviceEvent[]>(getListDeviceEventsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListDeviceEventsQueryKey = (id: number,) => {
+    return [
+    `/api/devices/${id}/events`
+    ] as const;
+    }
+
+
+export const getListDeviceEventsQueryOptions = <TData = Awaited<ReturnType<typeof listDeviceEvents>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDeviceEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDeviceEventsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDeviceEvents>>> = ({ signal }) => listDeviceEvents(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDeviceEvents>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListDeviceEventsQueryResult = NonNullable<Awaited<ReturnType<typeof listDeviceEvents>>>
+export type ListDeviceEventsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List device status, command, and maintenance history
+ */
+
+export function useListDeviceEvents<TData = Awaited<ReturnType<typeof listDeviceEvents>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDeviceEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListDeviceEventsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListDeviceMaintenanceUrl = (params?: ListDeviceMaintenanceParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/device-maintenance?${stringifiedParams}` : `/api/device-maintenance`
+}
+
+/**
+ * @summary List maintenance schedules within the assigned access scope
+ */
+export const listDeviceMaintenance = async (params?: ListDeviceMaintenanceParams, options?: RequestInit): Promise<DeviceMaintenance[]> => {
+
+  return customFetch<DeviceMaintenance[]>(getListDeviceMaintenanceUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListDeviceMaintenanceQueryKey = (params?: ListDeviceMaintenanceParams,) => {
+    return [
+    `/api/device-maintenance`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListDeviceMaintenanceQueryOptions = <TData = Awaited<ReturnType<typeof listDeviceMaintenance>>, TError = ErrorType<unknown>>(params?: ListDeviceMaintenanceParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDeviceMaintenance>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDeviceMaintenanceQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDeviceMaintenance>>> = ({ signal }) => listDeviceMaintenance(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDeviceMaintenance>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListDeviceMaintenanceQueryResult = NonNullable<Awaited<ReturnType<typeof listDeviceMaintenance>>>
+export type ListDeviceMaintenanceQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List maintenance schedules within the assigned access scope
+ */
+
+export function useListDeviceMaintenance<TData = Awaited<ReturnType<typeof listDeviceMaintenance>>, TError = ErrorType<unknown>>(
+ params?: ListDeviceMaintenanceParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDeviceMaintenance>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListDeviceMaintenanceQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateDeviceMaintenanceUrl = (id: number,) => {
+
+
+
+
+  return `/api/devices/${id}/maintenance`
+}
+
+/**
+ * @summary Schedule device maintenance
+ */
+export const createDeviceMaintenance = async (id: number,
+    deviceMaintenanceInput: DeviceMaintenanceInput, options?: RequestInit): Promise<DeviceMaintenance> => {
+
+  return customFetch<DeviceMaintenance>(getCreateDeviceMaintenanceUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deviceMaintenanceInput,)
+  }
+);}
+
+
+
+
+export const getCreateDeviceMaintenanceMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDeviceMaintenance>>, TError,{id: number;data: BodyType<DeviceMaintenanceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createDeviceMaintenance>>, TError,{id: number;data: BodyType<DeviceMaintenanceInput>}, TContext> => {
+
+const mutationKey = ['createDeviceMaintenance'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createDeviceMaintenance>>, {id: number;data: BodyType<DeviceMaintenanceInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createDeviceMaintenance(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateDeviceMaintenanceMutationResult = NonNullable<Awaited<ReturnType<typeof createDeviceMaintenance>>>
+    export type CreateDeviceMaintenanceMutationBody = BodyType<DeviceMaintenanceInput>
+    export type CreateDeviceMaintenanceMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Schedule device maintenance
+ */
+export const useCreateDeviceMaintenance = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDeviceMaintenance>>, TError,{id: number;data: BodyType<DeviceMaintenanceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createDeviceMaintenance>>,
+        TError,
+        {id: number;data: BodyType<DeviceMaintenanceInput>},
+        TContext
+      > => {
+      return useMutation(getCreateDeviceMaintenanceMutationOptions(options));
+    }
+
+export const getUpdateDeviceMaintenanceUrl = (id: number,) => {
+
+
+
+
+  return `/api/device-maintenance/${id}`
+}
+
+/**
+ * @summary Advance or cancel a maintenance work item
+ */
+export const updateDeviceMaintenance = async (id: number,
+    deviceMaintenanceUpdate: DeviceMaintenanceUpdate, options?: RequestInit): Promise<DeviceMaintenance> => {
+
+  return customFetch<DeviceMaintenance>(getUpdateDeviceMaintenanceUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deviceMaintenanceUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateDeviceMaintenanceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDeviceMaintenance>>, TError,{id: number;data: BodyType<DeviceMaintenanceUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateDeviceMaintenance>>, TError,{id: number;data: BodyType<DeviceMaintenanceUpdate>}, TContext> => {
+
+const mutationKey = ['updateDeviceMaintenance'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateDeviceMaintenance>>, {id: number;data: BodyType<DeviceMaintenanceUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateDeviceMaintenance(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateDeviceMaintenanceMutationResult = NonNullable<Awaited<ReturnType<typeof updateDeviceMaintenance>>>
+    export type UpdateDeviceMaintenanceMutationBody = BodyType<DeviceMaintenanceUpdate>
+    export type UpdateDeviceMaintenanceMutationError = ErrorType<void>
+
+    /**
+ * @summary Advance or cancel a maintenance work item
+ */
+export const useUpdateDeviceMaintenance = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateDeviceMaintenance>>, TError,{id: number;data: BodyType<DeviceMaintenanceUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateDeviceMaintenance>>,
+        TError,
+        {id: number;data: BodyType<DeviceMaintenanceUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateDeviceMaintenanceMutationOptions(options));
+    }
 
 export const getGetCustomerPortalProfileUrl = () => {
 
@@ -7622,6 +8228,90 @@ export function useGetDeviceHealth<TData = Awaited<ReturnType<typeof getDeviceHe
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetDeviceHealthQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetNationwideBiUrl = (params?: GetNationwideBiParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/dashboard/bi?${stringifiedParams}` : `/api/dashboard/bi`
+}
+
+/**
+ * @summary Get scoped network performance for a selected period
+ */
+export const getNationwideBi = async (params?: GetNationwideBiParams, options?: RequestInit): Promise<NationwideBi> => {
+
+  return customFetch<NationwideBi>(getGetNationwideBiUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNationwideBiQueryKey = (params?: GetNationwideBiParams,) => {
+    return [
+    `/api/dashboard/bi`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetNationwideBiQueryOptions = <TData = Awaited<ReturnType<typeof getNationwideBi>>, TError = ErrorType<void>>(params?: GetNationwideBiParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNationwideBi>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNationwideBiQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNationwideBi>>> = ({ signal }) => getNationwideBi(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNationwideBi>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetNationwideBiQueryResult = NonNullable<Awaited<ReturnType<typeof getNationwideBi>>>
+export type GetNationwideBiQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get scoped network performance for a selected period
+ */
+
+export function useGetNationwideBi<TData = Awaited<ReturnType<typeof getNationwideBi>>, TError = ErrorType<void>>(
+ params?: GetNationwideBiParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNationwideBi>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetNationwideBiQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

@@ -903,10 +903,12 @@ export const ListServiceStepsResponse = zod.array(ListServiceStepsResponseItem)
 
 
 /**
- * @summary List all devices
+ * @summary List devices within the assigned access scope
  */
 export const ListDevicesQueryParams = zod.object({
-  "branchId": zod.coerce.number().optional()
+  "branchId": zod.coerce.number().optional(),
+  "status": zod.enum(['online', 'offline', 'error', 'maintenance']).optional(),
+  "search": zod.coerce.string().optional()
 })
 
 export const ListDevicesResponseItem = zod.object({
@@ -919,9 +921,49 @@ export const ListDevicesResponseItem = zod.object({
   "lastOnline": zod.string().nullish(),
   "pressure": zod.number().nullish(),
   "temperature": zod.number().nullish(),
-  "flowRate": zod.number().nullish()
+  "flowRate": zod.number().nullish(),
+  "manufacturer": zod.string().optional(),
+  "model": zod.string().optional(),
+  "serialNumber": zod.string().nullish(),
+  "firmwareVersion": zod.string().optional(),
+  "installedAt": zod.coerce.date().nullish(),
+  "configuration": zod.record(zod.string(), zod.unknown()).optional(),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
 })
 export const ListDevicesResponse = zod.array(ListDevicesResponseItem)
+
+
+/**
+ * @summary Register a device at an assigned location
+ */
+
+export const createDeviceBodyDeviceTypeMax = 100;
+
+export const createDeviceBodyIotTopicMax = 200;
+
+export const createDeviceBodyManufacturerMax = 100;
+
+export const createDeviceBodyModelMax = 100;
+
+export const createDeviceBodySerialNumberMax = 100;
+
+export const createDeviceBodyFirmwareVersionMax = 100;
+
+
+
+export const CreateDeviceBody = zod.object({
+  "branchId": zod.number().min(1),
+  "boxId": zod.number().nullish(),
+  "deviceType": zod.string().min(1).max(createDeviceBodyDeviceTypeMax),
+  "iotTopic": zod.string().min(1).max(createDeviceBodyIotTopicMax),
+  "manufacturer": zod.string().max(createDeviceBodyManufacturerMax).optional(),
+  "model": zod.string().max(createDeviceBodyModelMax).optional(),
+  "serialNumber": zod.string().max(createDeviceBodySerialNumberMax).nullish(),
+  "firmwareVersion": zod.string().max(createDeviceBodyFirmwareVersionMax).optional(),
+  "installedAt": zod.coerce.date().nullish(),
+  "configuration": zod.record(zod.string(), zod.unknown()).optional()
+})
 
 
 /**
@@ -941,18 +983,52 @@ export const GetDeviceResponse = zod.object({
   "lastOnline": zod.string().nullish(),
   "pressure": zod.number().nullish(),
   "temperature": zod.number().nullish(),
-  "flowRate": zod.number().nullish()
+  "flowRate": zod.number().nullish(),
+  "manufacturer": zod.string().optional(),
+  "model": zod.string().optional(),
+  "serialNumber": zod.string().nullish(),
+  "firmwareVersion": zod.string().optional(),
+  "installedAt": zod.coerce.date().nullish(),
+  "configuration": zod.record(zod.string(), zod.unknown()).optional(),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
 })
 
 
 /**
- * @summary Restart a device
+ * @summary Update device configuration
  */
-export const RestartDeviceParams = zod.object({
+export const UpdateDeviceParams = zod.object({
   "id": zod.coerce.number()
 })
 
-export const RestartDeviceResponse = zod.object({
+export const updateDeviceBodyDeviceTypeMax = 100;
+
+export const updateDeviceBodyIotTopicMax = 200;
+
+export const updateDeviceBodyManufacturerMax = 100;
+
+export const updateDeviceBodyModelMax = 100;
+
+export const updateDeviceBodySerialNumberMax = 100;
+
+export const updateDeviceBodyFirmwareVersionMax = 100;
+
+
+
+export const UpdateDeviceBody = zod.object({
+  "boxId": zod.number().nullish(),
+  "deviceType": zod.string().min(1).max(updateDeviceBodyDeviceTypeMax).optional(),
+  "iotTopic": zod.string().min(1).max(updateDeviceBodyIotTopicMax).optional(),
+  "manufacturer": zod.string().max(updateDeviceBodyManufacturerMax).optional(),
+  "model": zod.string().max(updateDeviceBodyModelMax).optional(),
+  "serialNumber": zod.string().max(updateDeviceBodySerialNumberMax).nullish(),
+  "firmwareVersion": zod.string().max(updateDeviceBodyFirmwareVersionMax).optional(),
+  "installedAt": zod.coerce.date().nullish(),
+  "configuration": zod.record(zod.string(), zod.unknown()).optional()
+})
+
+export const UpdateDeviceResponse = zod.object({
   "id": zod.number(),
   "branchId": zod.number().optional(),
   "boxId": zod.number().nullish(),
@@ -962,7 +1038,68 @@ export const RestartDeviceResponse = zod.object({
   "lastOnline": zod.string().nullish(),
   "pressure": zod.number().nullish(),
   "temperature": zod.number().nullish(),
-  "flowRate": zod.number().nullish()
+  "flowRate": zod.number().nullish(),
+  "manufacturer": zod.string().optional(),
+  "model": zod.string().optional(),
+  "serialNumber": zod.string().nullish(),
+  "firmwareVersion": zod.string().optional(),
+  "installedAt": zod.coerce.date().nullish(),
+  "configuration": zod.record(zod.string(), zod.unknown()).optional(),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+
+
+/**
+ * @summary Record an idempotent simulated restart request
+ */
+export const RestartDeviceParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const restartDeviceBodyIdempotencyKeyMin = 8;
+export const restartDeviceBodyIdempotencyKeyMax = 100;
+
+
+
+export const RestartDeviceBody = zod.object({
+  "idempotencyKey": zod.string().min(restartDeviceBodyIdempotencyKeyMin).max(restartDeviceBodyIdempotencyKeyMax)
+})
+
+
+/**
+ * @summary Record a development-only simulated device status
+ */
+export const SimulateDeviceStatusParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const simulateDeviceStatusBodyIdempotencyKeyMin = 8;
+export const simulateDeviceStatusBodyIdempotencyKeyMax = 100;
+
+
+
+export const SimulateDeviceStatusBody = zod.object({
+  "status": zod.enum(['online', 'offline', 'error', 'maintenance']),
+  "idempotencyKey": zod.string().min(simulateDeviceStatusBodyIdempotencyKeyMin).max(simulateDeviceStatusBodyIdempotencyKeyMax)
+})
+
+
+/**
+ * @summary Record a staff-reported device issue
+ */
+export const ReportDeviceIssueParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const reportDeviceIssueBodyMessageMin = 5;
+export const reportDeviceIssueBodyMessageMax = 1000;
+
+
+
+export const ReportDeviceIssueBody = zod.object({
+  "severity": zod.enum(['warning', 'error', 'critical']),
+  "message": zod.string().min(reportDeviceIssueBodyMessageMin).max(reportDeviceIssueBodyMessageMax)
 })
 
 
@@ -979,7 +1116,109 @@ export const GetDeviceTelemetryResponse = zod.object({
   "flowRate": zod.number().nullish(),
   "temperature": zod.number().nullish(),
   "chemicalLevel": zod.number().nullish(),
-  "timestamp": zod.string()
+  "timestamp": zod.coerce.date(),
+  "source": zod.enum(['development_simulation', 'database_snapshot']),
+  "simulated": zod.boolean()
+})
+
+
+/**
+ * @summary List device status, command, and maintenance history
+ */
+export const ListDeviceEventsParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ListDeviceEventsResponseItem = zod.object({
+  "id": zod.number(),
+  "deviceId": zod.number(),
+  "branchId": zod.number(),
+  "eventType": zod.string(),
+  "severity": zod.enum(['info', 'warning', 'error', 'critical']),
+  "message": zod.string(),
+  "details": zod.record(zod.string(), zod.unknown()),
+  "source": zod.string(),
+  "simulated": zod.boolean(),
+  "idempotencyKey": zod.string().nullish(),
+  "actorId": zod.string().nullish(),
+  "createdAt": zod.coerce.date()
+})
+export const ListDeviceEventsResponse = zod.array(ListDeviceEventsResponseItem)
+
+
+/**
+ * @summary List maintenance schedules within the assigned access scope
+ */
+export const ListDeviceMaintenanceQueryParams = zod.object({
+  "branchId": zod.coerce.number().optional(),
+  "status": zod.enum(['scheduled', 'in_progress', 'completed', 'cancelled']).optional()
+})
+
+export const ListDeviceMaintenanceResponseItem = zod.object({
+  "id": zod.number(),
+  "deviceId": zod.number(),
+  "branchId": zod.number(),
+  "maintenanceType": zod.enum(['preventive', 'corrective']),
+  "title": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['scheduled', 'in_progress', 'completed', 'cancelled']),
+  "scheduledAt": zod.coerce.date(),
+  "startedAt": zod.coerce.date().nullish(),
+  "completedAt": zod.coerce.date().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListDeviceMaintenanceResponse = zod.array(ListDeviceMaintenanceResponseItem)
+
+
+/**
+ * @summary Schedule device maintenance
+ */
+export const CreateDeviceMaintenanceParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const createDeviceMaintenanceBodyTitleMin = 2;
+export const createDeviceMaintenanceBodyTitleMax = 160;
+
+export const createDeviceMaintenanceBodyDescriptionMax = 1000;
+
+
+
+export const CreateDeviceMaintenanceBody = zod.object({
+  "maintenanceType": zod.enum(['preventive', 'corrective']),
+  "title": zod.string().min(createDeviceMaintenanceBodyTitleMin).max(createDeviceMaintenanceBodyTitleMax),
+  "description": zod.string().max(createDeviceMaintenanceBodyDescriptionMax).optional(),
+  "scheduledAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Advance or cancel a maintenance work item
+ */
+export const UpdateDeviceMaintenanceParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const UpdateDeviceMaintenanceBody = zod.object({
+  "status": zod.enum(['in_progress', 'completed', 'cancelled'])
+})
+
+export const UpdateDeviceMaintenanceResponse = zod.object({
+  "id": zod.number(),
+  "deviceId": zod.number(),
+  "branchId": zod.number(),
+  "maintenanceType": zod.enum(['preventive', 'corrective']),
+  "title": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['scheduled', 'in_progress', 'completed', 'cancelled']),
+  "scheduledAt": zod.coerce.date(),
+  "startedAt": zod.coerce.date().nullish(),
+  "completedAt": zod.coerce.date().nullish(),
+  "createdBy": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
 })
 
 
@@ -2769,6 +3008,61 @@ export const GetDeviceHealthResponse = zod.object({
   "error": zod.number(),
   "maintenance": zod.number().optional(),
   "uptimePercent": zod.number()
+})
+
+
+/**
+ * @summary Get scoped network performance for a selected period
+ */
+export const GetNationwideBiQueryParams = zod.object({
+  "from": zod.date().optional(),
+  "to": zod.date().optional(),
+  "regionId": zod.coerce.string().uuid().optional(),
+  "partnerId": zod.coerce.string().uuid().optional(),
+  "branchId": zod.coerce.number().optional()
+})
+
+export const GetNationwideBiResponse = zod.object({
+  "from": zod.coerce.date(),
+  "to": zod.coerce.date(),
+  "summary": zod.object({
+  "revenue": zod.number(),
+  "completedWashes": zod.number(),
+  "uniqueCustomers": zod.number(),
+  "repeatCustomers": zod.number(),
+  "repeatCustomerRate": zod.number(),
+  "packageRedemptions": zod.number(),
+  "activeDevices": zod.number(),
+  "totalDevices": zod.number(),
+  "deviceUptimePercent": zod.number(),
+  "payoutDue": zod.number()
+}),
+  "trend": zod.array(zod.object({
+  "date": zod.coerce.date(),
+  "revenue": zod.number(),
+  "washes": zod.number()
+})),
+  "byMode": zod.array(zod.object({
+  "mode": zod.string(),
+  "revenue": zod.number(),
+  "washes": zod.number()
+})),
+  "branches": zod.array(zod.object({
+  "branchId": zod.number(),
+  "branchName": zod.string(),
+  "partnerId": zod.string().nullish(),
+  "partnerName": zod.string().nullish(),
+  "regionId": zod.string().nullish(),
+  "regionName": zod.string().nullish(),
+  "revenue": zod.number(),
+  "washes": zod.number(),
+  "uniqueCustomers": zod.number(),
+  "activeSessions": zod.number(),
+  "packageRedemptions": zod.number(),
+  "onlineDevices": zod.number(),
+  "totalDevices": zod.number(),
+  "uptimePercent": zod.number()
+}))
 })
 
 

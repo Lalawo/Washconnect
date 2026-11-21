@@ -5,7 +5,10 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { ListDevicesStatus } from './listDevicesStatus';
 
 export type ListDevicesParams = {
 branchId?: number;
+status?: ListDevicesStatus;
+search?: string;
 };

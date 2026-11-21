@@ -7,6 +7,7 @@ import {
   CreditCard,
   ChevronRight,
   CircleHelp,
+  Cpu,
   Droplets,
   FileChartColumn,
   LayoutDashboard,
@@ -28,6 +29,8 @@ const adminNavigation = [
   { label: "Địa điểm", href: "/locations", icon: MapPinned },
   { label: "Khách hàng", href: "/customers", icon: UserRoundSearch },
   { label: "Gói & quyền lợi", href: "/packages", icon: CreditCard },
+  { label: "Thiết bị", href: "/devices", icon: Cpu },
+  { label: "Báo cáo BI", href: "/reports", icon: FileChartColumn },
   { label: "Tài khoản & quyền", href: "/access", icon: ShieldCheck },
   { label: "Vận hành", href: "/operations", icon: Activity },
 ];
@@ -35,6 +38,8 @@ const partnerNavigation = [
   { label: "Tổng quan", href: "/dashboard", icon: LayoutDashboard },
   { label: "Hồ sơ đối tác", href: "/partner-profile", icon: UsersRound },
   { label: "Địa điểm của bạn", href: "/locations", icon: MapPinned },
+  { label: "Thiết bị", href: "/devices", icon: Cpu },
+  { label: "Báo cáo BI", href: "/reports", icon: FileChartColumn },
   { label: "Vận hành", href: "/operations", icon: Activity },
 ];
 

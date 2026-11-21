@@ -19,6 +19,8 @@ import { getGetMeQueryKey, useBootstrapPlatformAdmin, useGetMe } from "@workspac
 import Support from "@/pages/support";
 import Customers from "@/pages/customers";
 import PackagesPage from "@/pages/portal/PackagesPage";
+import DeviceInventory from "@/pages/modules/Devices";
+import Reports from "@/pages/reports";
 import NotFound from "@/pages/not-found";
 import { ArrowRight, Droplets, LockKeyhole, Network, ShieldCheck } from "lucide-react";
 
@@ -195,6 +197,8 @@ function ClerkProviderWithRoutes() {
             <Route path="/locations"><PortalGate><LocationsPage /></PortalGate></Route>
             <Route path="/access"><PortalGate adminOnly><AccessUsersPage /></PortalGate></Route>
             <Route path="/operations"><PortalGate><PartnerOperationsPage /></PortalGate></Route>
+            <Route path="/devices"><PortalGate><DeviceInventory /></PortalGate></Route>
+            <Route path="/reports"><PortalGate><Reports /></PortalGate></Route>
             <Route path="/customers"><PortalGate adminOnly><Customers /></PortalGate></Route>
             <Route path="/packages"><PortalGate adminOnly><PackagesPage /></PortalGate></Route>
             <Route path="/support"><PortalGate><Support /></PortalGate></Route>

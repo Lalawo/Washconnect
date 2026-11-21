@@ -5,6 +5,7 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { DeviceConfiguration } from './deviceConfiguration';
 import type { DeviceStatus } from './deviceStatus';
 
 export interface Device {
@@ -23,4 +24,14 @@ export interface Device {
   temperature?: number | null;
   /** @nullable */
   flowRate?: number | null;
+  manufacturer?: string;
+  model?: string;
+  /** @nullable */
+  serialNumber?: string | null;
+  firmwareVersion?: string;
+  /** @nullable */
+  installedAt?: Date | null;
+  configuration?: DeviceConfiguration;
+  createdAt?: Date;
+  updatedAt?: Date;
 }

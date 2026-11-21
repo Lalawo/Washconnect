@@ -44,11 +44,11 @@ router.use(
 router.use("/boxes", requirePermission("branches.read", { platformOnly: true }));
 router.use("/sessions", requirePermission("operations.read", { platformOnly: true }));
 router.use("/service-steps", requirePermission("operations.write", { platformOnly: true }));
-router.use("/devices", requirePermission("devices.read", { platformOnly: true }));
+router.use("/devices", requirePermission("devices.read"));
 router.use("/wallet", requirePermission("customers.read", { platformOnly: true }));
 router.use("/membership", requirePermission("customers.read", { platformOnly: true }));
 router.use("/memberships", requirePermission("customers.read", { platformOnly: true }));
-router.use("/dashboard", requirePermission("reports.read", { platformOnly: true }));
+router.use("/dashboard", requirePermission("reports.read"));
 router.use("/technician", requirePermission("technician.read", { platformOnly: true }));
 router.use("/technicians", requirePermission("staff.read", { platformOnly: true }));
 router.use("/customers", requirePermission("customers.read", { platformOnly: true }));

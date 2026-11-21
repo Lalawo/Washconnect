@@ -1239,6 +1239,8 @@ export const DeviceStatus = {
   maintenance: 'maintenance',
 } as const;
 
+export type DeviceConfiguration = { [key: string]: unknown };
+
 export interface Device {
   id: number;
   branchId?: number;
@@ -1255,7 +1257,233 @@ export interface Device {
   temperature?: number | null;
   /** @nullable */
   flowRate?: number | null;
+  manufacturer?: string;
+  model?: string;
+  /** @nullable */
+  serialNumber?: string | null;
+  firmwareVersion?: string;
+  /** @nullable */
+  installedAt?: string | null;
+  configuration?: DeviceConfiguration;
+  createdAt?: string;
+  updatedAt?: string;
 }
+
+export type DeviceInputConfiguration = { [key: string]: unknown };
+
+export interface DeviceInput {
+  /** @minimum 1 */
+  branchId: number;
+  /** @nullable */
+  boxId?: number | null;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  deviceType: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  iotTopic: string;
+  /** @maxLength 100 */
+  manufacturer?: string;
+  /** @maxLength 100 */
+  model?: string;
+  /**
+     * @maxLength 100
+     * @nullable
+     */
+  serialNumber?: string | null;
+  /** @maxLength 100 */
+  firmwareVersion?: string;
+  /** @nullable */
+  installedAt?: string | null;
+  configuration?: DeviceInputConfiguration;
+}
+
+export type DeviceUpdateConfiguration = { [key: string]: unknown };
+
+export interface DeviceUpdate {
+  /** @nullable */
+  boxId?: number | null;
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  deviceType?: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  iotTopic?: string;
+  /** @maxLength 100 */
+  manufacturer?: string;
+  /** @maxLength 100 */
+  model?: string;
+  /**
+     * @maxLength 100
+     * @nullable
+     */
+  serialNumber?: string | null;
+  /** @maxLength 100 */
+  firmwareVersion?: string;
+  /** @nullable */
+  installedAt?: string | null;
+  configuration?: DeviceUpdateConfiguration;
+}
+
+export interface DeviceCommandInput {
+  /**
+     * @minLength 8
+     * @maxLength 100
+     */
+  idempotencyKey: string;
+}
+
+export type DeviceStatusSimulationInputStatus = typeof DeviceStatusSimulationInputStatus[keyof typeof DeviceStatusSimulationInputStatus];
+
+
+export const DeviceStatusSimulationInputStatus = {
+  online: 'online',
+  offline: 'offline',
+  error: 'error',
+  maintenance: 'maintenance',
+} as const;
+
+export interface DeviceStatusSimulationInput {
+  status: DeviceStatusSimulationInputStatus;
+  /**
+     * @minLength 8
+     * @maxLength 100
+     */
+  idempotencyKey: string;
+}
+
+export type DeviceIssueInputSeverity = typeof DeviceIssueInputSeverity[keyof typeof DeviceIssueInputSeverity];
+
+
+export const DeviceIssueInputSeverity = {
+  warning: 'warning',
+  error: 'error',
+  critical: 'critical',
+} as const;
+
+export interface DeviceIssueInput {
+  severity: DeviceIssueInputSeverity;
+  /**
+     * @minLength 5
+     * @maxLength 1000
+     */
+  message: string;
+}
+
+export type DeviceEventSeverity = typeof DeviceEventSeverity[keyof typeof DeviceEventSeverity];
+
+
+export const DeviceEventSeverity = {
+  info: 'info',
+  warning: 'warning',
+  error: 'error',
+  critical: 'critical',
+} as const;
+
+export type DeviceEventDetails = { [key: string]: unknown };
+
+export interface DeviceEvent {
+  id: number;
+  deviceId: number;
+  branchId: number;
+  eventType: string;
+  severity: DeviceEventSeverity;
+  message: string;
+  details: DeviceEventDetails;
+  source: string;
+  simulated: boolean;
+  /** @nullable */
+  idempotencyKey?: string | null;
+  /** @nullable */
+  actorId?: string | null;
+  createdAt: string;
+}
+
+export type DeviceMaintenanceMaintenanceType = typeof DeviceMaintenanceMaintenanceType[keyof typeof DeviceMaintenanceMaintenanceType];
+
+
+export const DeviceMaintenanceMaintenanceType = {
+  preventive: 'preventive',
+  corrective: 'corrective',
+} as const;
+
+export type DeviceMaintenanceStatus = typeof DeviceMaintenanceStatus[keyof typeof DeviceMaintenanceStatus];
+
+
+export const DeviceMaintenanceStatus = {
+  scheduled: 'scheduled',
+  in_progress: 'in_progress',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface DeviceMaintenance {
+  id: number;
+  deviceId: number;
+  branchId: number;
+  maintenanceType: DeviceMaintenanceMaintenanceType;
+  title: string;
+  description: string;
+  status: DeviceMaintenanceStatus;
+  scheduledAt: string;
+  /** @nullable */
+  startedAt?: string | null;
+  /** @nullable */
+  completedAt?: string | null;
+  /** @nullable */
+  createdBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type DeviceMaintenanceInputMaintenanceType = typeof DeviceMaintenanceInputMaintenanceType[keyof typeof DeviceMaintenanceInputMaintenanceType];
+
+
+export const DeviceMaintenanceInputMaintenanceType = {
+  preventive: 'preventive',
+  corrective: 'corrective',
+} as const;
+
+export interface DeviceMaintenanceInput {
+  maintenanceType: DeviceMaintenanceInputMaintenanceType;
+  /**
+     * @minLength 2
+     * @maxLength 160
+     */
+  title: string;
+  /** @maxLength 1000 */
+  description?: string;
+  scheduledAt: string;
+}
+
+export type DeviceMaintenanceUpdateStatus = typeof DeviceMaintenanceUpdateStatus[keyof typeof DeviceMaintenanceUpdateStatus];
+
+
+export const DeviceMaintenanceUpdateStatus = {
+  in_progress: 'in_progress',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface DeviceMaintenanceUpdate {
+  status: DeviceMaintenanceUpdateStatus;
+}
+
+export type TelemetrySource = typeof TelemetrySource[keyof typeof TelemetrySource];
+
+
+export const TelemetrySource = {
+  development_simulation: 'development_simulation',
+  database_snapshot: 'database_snapshot',
+} as const;
 
 export interface Telemetry {
   deviceId: number;
@@ -1268,6 +1496,8 @@ export interface Telemetry {
   /** @nullable */
   chemicalLevel?: number | null;
   timestamp: string;
+  source: TelemetrySource;
+  simulated: boolean;
 }
 
 export interface Wallet {
@@ -1403,6 +1633,61 @@ export interface BranchPerformance {
   /** @nullable */
   avgRating?: number | null;
   deviceUptime?: number;
+}
+
+export type NationwideBiSummary = {
+  revenue: number;
+  completedWashes: number;
+  uniqueCustomers: number;
+  repeatCustomers: number;
+  repeatCustomerRate: number;
+  packageRedemptions: number;
+  activeDevices: number;
+  totalDevices: number;
+  deviceUptimePercent: number;
+  payoutDue: number;
+};
+
+export type NationwideBiTrendItem = {
+  date: string;
+  revenue: number;
+  washes: number;
+};
+
+export type NationwideBiByModeItem = {
+  mode: string;
+  revenue: number;
+  washes: number;
+};
+
+export type NationwideBiBranchesItem = {
+  branchId: number;
+  branchName: string;
+  /** @nullable */
+  partnerId?: string | null;
+  /** @nullable */
+  partnerName?: string | null;
+  /** @nullable */
+  regionId?: string | null;
+  /** @nullable */
+  regionName?: string | null;
+  revenue: number;
+  washes: number;
+  uniqueCustomers: number;
+  activeSessions: number;
+  packageRedemptions: number;
+  onlineDevices: number;
+  totalDevices: number;
+  uptimePercent: number;
+};
+
+export interface NationwideBi {
+  from: string;
+  to: string;
+  summary: NationwideBiSummary;
+  trend: NationwideBiTrendItem[];
+  byMode: NationwideBiByModeItem[];
+  branches: NationwideBiBranchesItem[];
 }
 
 export type MembershipListItemTier = typeof MembershipListItemTier[keyof typeof MembershipListItemTier];
@@ -3264,7 +3549,34 @@ customerId: number;
 
 export type ListDevicesParams = {
 branchId?: number;
+status?: ListDevicesStatus;
+search?: string;
 };
+
+export type ListDevicesStatus = typeof ListDevicesStatus[keyof typeof ListDevicesStatus];
+
+
+export const ListDevicesStatus = {
+  online: 'online',
+  offline: 'offline',
+  error: 'error',
+  maintenance: 'maintenance',
+} as const;
+
+export type ListDeviceMaintenanceParams = {
+branchId?: number;
+status?: ListDeviceMaintenanceStatus;
+};
+
+export type ListDeviceMaintenanceStatus = typeof ListDeviceMaintenanceStatus[keyof typeof ListDeviceMaintenanceStatus];
+
+
+export const ListDeviceMaintenanceStatus = {
+  scheduled: 'scheduled',
+  in_progress: 'in_progress',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
 
 export type GetCustomerPortalBusinessUsageParams = {
 /**
@@ -3313,6 +3625,14 @@ export const ListEligibleCustomerPackagesMode = {
   self: 'self',
   automatic: 'automatic',
 } as const;
+
+export type GetNationwideBiParams = {
+from?: string;
+to?: string;
+regionId?: string;
+partnerId?: string;
+branchId?: number;
+};
 
 export type ListCustomersParams = {
 q?: string;

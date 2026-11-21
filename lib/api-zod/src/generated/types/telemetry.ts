@@ -5,6 +5,7 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { TelemetrySource } from './telemetrySource';
 
 export interface Telemetry {
   deviceId: number;
@@ -16,5 +17,7 @@ export interface Telemetry {
   temperature?: number | null;
   /** @nullable */
   chemicalLevel?: number | null;
-  timestamp: string;
+  timestamp: Date;
+  source: TelemetrySource;
+  simulated: boolean;
 }
