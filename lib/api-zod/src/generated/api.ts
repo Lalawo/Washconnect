@@ -305,6 +305,66 @@ export const GetBranchResponse = zod.object({
 
 
 /**
+ * @summary Search customers with wash history at this branch
+ */
+export const listBranchCustomersQueryQMin = 2;
+export const listBranchCustomersQueryQMax = 80;
+
+
+
+export const ListBranchCustomersQueryParams = zod.object({
+  "branchId": zod.coerce.number(),
+  "q": zod.coerce.string().min(listBranchCustomersQueryQMin).max(listBranchCustomersQueryQMax)
+})
+
+export const ListBranchCustomersResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "phoneMasked": zod.string(),
+  "membershipTier": zod.enum(['bronze', 'silver', 'gold', 'platinum']),
+  "visitsAtBranch": zod.number(),
+  "lastVisitAtBranch": zod.string()
+})
+export const ListBranchCustomersResponse = zod.array(ListBranchCustomersResponseItem)
+
+
+/**
+ * @summary Get a customer profile limited to this branch
+ */
+export const GetBranchCustomerDetailQueryParams = zod.object({
+  "branchId": zod.coerce.number(),
+  "customerId": zod.coerce.number()
+})
+
+export const GetBranchCustomerDetailResponse = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "phoneMasked": zod.string(),
+  "membershipTier": zod.enum(['bronze', 'silver', 'gold', 'platinum']),
+  "points": zod.number().optional(),
+  "visitsAtBranch": zod.number(),
+  "lastVisitAtBranch": zod.string(),
+  "membership": zod.object({
+  "tier": zod.string(),
+  "status": zod.string(),
+  "points": zod.number(),
+  "totalWashes": zod.number(),
+  "coveredVehicleTypes": zod.array(zod.string()),
+  "coveredModes": zod.array(zod.string()),
+  "expiryDate": zod.string().nullable()
+}).nullable(),
+  "recentWashSessions": zod.array(zod.object({
+  "id": zod.number(),
+  "status": zod.enum(['active', 'paused', 'completed', 'cancelled']),
+  "plateNumber": zod.string().nullable(),
+  "currentMode": zod.string().nullable(),
+  "startTime": zod.string(),
+  "endTime": zod.string().nullable()
+}))
+})
+
+
+/**
  * @summary List boxes for a branch
  */
 export const ListBoxesParams = zod.object({

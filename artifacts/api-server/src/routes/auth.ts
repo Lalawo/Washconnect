@@ -80,17 +80,17 @@ const permissionsByRole: Record<string, string[]> = {
   ],
   location_manager: [
     "portal.access", "operations.read", "operations.write", "branches.read",
-    "devices.read", "technician.read", "staff.read",
+    "devices.read", "customers.read", "technician.read", "staff.read",
   ],
   receptionist: [
-    "portal.access", "operations.read", "operations.write", "branches.read",
+    "portal.access", "operations.read", "operations.write", "branches.read", "customers.read",
   ],
   technician: [
     "portal.access", "operations.read", "operations.write", "branches.read",
     "devices.read", "technician.read",
   ],
   cashier: [
-    "portal.access", "operations.read", "operations.write", "branches.read",
+    "portal.access", "operations.read", "operations.write", "branches.read", "customers.read",
   ],
 };
 
@@ -122,6 +122,10 @@ async function seedBuiltInAccessControl(tx: Parameters<Parameters<typeof db.tran
   if (links.length) {
     await tx.insert(rolePermissionsTable).values(links).onConflictDoNothing();
   }
+}
+
+export async function syncBuiltInAccessControl() {
+  await db.transaction(async (tx) => seedBuiltInAccessControl(tx));
 }
 
 function contextResponse(context: Awaited<ReturnType<typeof getAccessContextForRequest>>) {

@@ -346,6 +346,66 @@ paths:
               schema:
                 $ref: "#/components/schemas/Branch"
 
+  /branch-customers:
+    get:
+      operationId: listBranchCustomers
+      tags: [customers]
+      summary: Search customers with wash history at this branch
+      parameters:
+        - name: branchId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: q
+          in: query
+          required: true
+          schema:
+            type: string
+            minLength: 2
+            maxLength: 80
+      responses:
+        "200":
+          description: Customers associated with this branch
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BranchCustomerListItem"
+        "400":
+          description: Search text is too short
+        "403":
+          description: Customer lookup is not allowed for this branch
+
+  /branch-customers/detail:
+    get:
+      operationId: getBranchCustomerDetail
+      tags: [customers]
+      summary: Get a customer profile limited to this branch
+      parameters:
+        - name: branchId
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: customerId
+          in: query
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Customer information and wash history at this branch
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchCustomerDetail"
+        "404":
+          description: Customer has no wash history at this branch
+        "403":
+          description: Customer lookup is not allowed for this branch
+
   # BOXES
   /branches/{branchId}/boxes:
     get:
@@ -2580,6 +2640,88 @@ components:
           type: integer
         createdAt:
           type: string
+
+    BranchCustomerListItem:
+      type: object
+      required: [id, name, phoneMasked, membershipTier, visitsAtBranch, lastVisitAtBranch]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phoneMasked:
+          type: string
+        membershipTier:
+          type: string
+          enum: [bronze, silver, gold, platinum]
+        visitsAtBranch:
+          type: integer
+        lastVisitAtBranch:
+          type: string
+
+    BranchCustomerDetail:
+      type: object
+      required: [id, name, phoneMasked, membershipTier, visitsAtBranch, lastVisitAtBranch, membership, recentWashSessions]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phoneMasked:
+          type: string
+        membershipTier:
+          type: string
+          enum: [bronze, silver, gold, platinum]
+        points:
+          type: integer
+        visitsAtBranch:
+          type: integer
+        lastVisitAtBranch:
+          type: string
+        membership:
+          type: ["object", "null"]
+          required: [tier, status, points, totalWashes, coveredVehicleTypes, coveredModes, expiryDate]
+          properties:
+            tier:
+              type: string
+            status:
+              type: string
+            points:
+              type: integer
+            totalWashes:
+              type: integer
+            coveredVehicleTypes:
+              type: array
+              items:
+                type: string
+            coveredModes:
+              type: array
+              items:
+                type: string
+            expiryDate:
+              type: ["string", "null"]
+        recentWashSessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/BranchCustomerWashSession"
+
+    BranchCustomerWashSession:
+      type: object
+      required: [id, status, plateNumber, currentMode, startTime, endTime]
+      properties:
+        id:
+          type: integer
+        status:
+          type: string
+          enum: [active, paused, completed, cancelled]
+        plateNumber:
+          type: ["string", "null"]
+        currentMode:
+          type: ["string", "null"]
+        startTime:
+          type: string
+        endTime:
+          type: ["string", "null"]
 
     CustomerDetail:
       type: object

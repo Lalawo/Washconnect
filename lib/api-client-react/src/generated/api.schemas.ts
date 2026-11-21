@@ -1189,6 +1189,84 @@ export interface CustomerListItem {
   createdAt: string;
 }
 
+export type BranchCustomerListItemMembershipTier = typeof BranchCustomerListItemMembershipTier[keyof typeof BranchCustomerListItemMembershipTier];
+
+
+export const BranchCustomerListItemMembershipTier = {
+  bronze: 'bronze',
+  silver: 'silver',
+  gold: 'gold',
+  platinum: 'platinum',
+} as const;
+
+export interface BranchCustomerListItem {
+  id: number;
+  name: string;
+  phoneMasked: string;
+  membershipTier: BranchCustomerListItemMembershipTier;
+  visitsAtBranch: number;
+  lastVisitAtBranch: string;
+}
+
+export type BranchCustomerDetailMembershipTier = typeof BranchCustomerDetailMembershipTier[keyof typeof BranchCustomerDetailMembershipTier];
+
+
+export const BranchCustomerDetailMembershipTier = {
+  bronze: 'bronze',
+  silver: 'silver',
+  gold: 'gold',
+  platinum: 'platinum',
+} as const;
+
+/**
+ * @nullable
+ */
+export type BranchCustomerDetailMembership = {
+  tier: string;
+  status: string;
+  points: number;
+  totalWashes: number;
+  coveredVehicleTypes: string[];
+  coveredModes: string[];
+  /** @nullable */
+  expiryDate: string | null;
+} | null;
+
+export type BranchCustomerWashSessionStatus = typeof BranchCustomerWashSessionStatus[keyof typeof BranchCustomerWashSessionStatus];
+
+
+export const BranchCustomerWashSessionStatus = {
+  active: 'active',
+  paused: 'paused',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export interface BranchCustomerWashSession {
+  id: number;
+  status: BranchCustomerWashSessionStatus;
+  /** @nullable */
+  plateNumber: string | null;
+  /** @nullable */
+  currentMode: string | null;
+  startTime: string;
+  /** @nullable */
+  endTime: string | null;
+}
+
+export interface BranchCustomerDetail {
+  id: number;
+  name: string;
+  phoneMasked: string;
+  membershipTier: BranchCustomerDetailMembershipTier;
+  points?: number;
+  visitsAtBranch: number;
+  lastVisitAtBranch: string;
+  /** @nullable */
+  membership: BranchCustomerDetailMembership;
+  recentWashSessions: BranchCustomerWashSession[];
+}
+
 export type CustomerDetailMembershipTier = typeof CustomerDetailMembershipTier[keyof typeof CustomerDetailMembershipTier];
 
 
@@ -1537,6 +1615,20 @@ export interface RecognitionCompatibleService {
   /** @nullable */
   branchId?: number | null;
 }
+
+export type ListBranchCustomersParams = {
+branchId: number;
+/**
+ * @minLength 2
+ * @maxLength 80
+ */
+q: string;
+};
+
+export type GetBranchCustomerDetailParams = {
+branchId: number;
+customerId: number;
+};
 
 export type ListDevicesParams = {
 branchId?: number;

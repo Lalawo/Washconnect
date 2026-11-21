@@ -24,6 +24,8 @@ import type {
   Alert,
   BoxUpdate,
   Branch,
+  BranchCustomerDetail,
+  BranchCustomerListItem,
   BranchPerformance,
   Brand,
   BrandCreateInput,
@@ -34,9 +36,11 @@ import type {
   Device,
   DeviceHealthSummary,
   ExtendInput,
+  GetBranchCustomerDetailParams,
   GetVehicleRecognitionMetricsParams,
   GetVehicleRecognitionSettingsParams,
   HealthStatus,
+  ListBranchCustomersParams,
   ListCustomersParams,
   ListDevicesParams,
   ListOperationServicesParams,
@@ -1431,6 +1435,174 @@ export function useGetBranch<TData = Awaited<ReturnType<typeof getBranch>>, TErr
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetBranchQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListBranchCustomersUrl = (params: ListBranchCustomersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/branch-customers?${stringifiedParams}` : `/api/branch-customers`
+}
+
+/**
+ * @summary Search customers with wash history at this branch
+ */
+export const listBranchCustomers = async (params: ListBranchCustomersParams, options?: RequestInit): Promise<BranchCustomerListItem[]> => {
+
+  return customFetch<BranchCustomerListItem[]>(getListBranchCustomersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListBranchCustomersQueryKey = (params?: ListBranchCustomersParams,) => {
+    return [
+    `/api/branch-customers`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListBranchCustomersQueryOptions = <TData = Awaited<ReturnType<typeof listBranchCustomers>>, TError = ErrorType<void>>(params: ListBranchCustomersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBranchCustomers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListBranchCustomersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBranchCustomers>>> = ({ signal }) => listBranchCustomers(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBranchCustomers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListBranchCustomersQueryResult = NonNullable<Awaited<ReturnType<typeof listBranchCustomers>>>
+export type ListBranchCustomersQueryError = ErrorType<void>
+
+
+/**
+ * @summary Search customers with wash history at this branch
+ */
+
+export function useListBranchCustomers<TData = Awaited<ReturnType<typeof listBranchCustomers>>, TError = ErrorType<void>>(
+ params: ListBranchCustomersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBranchCustomers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListBranchCustomersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetBranchCustomerDetailUrl = (params: GetBranchCustomerDetailParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/branch-customers/detail?${stringifiedParams}` : `/api/branch-customers/detail`
+}
+
+/**
+ * @summary Get a customer profile limited to this branch
+ */
+export const getBranchCustomerDetail = async (params: GetBranchCustomerDetailParams, options?: RequestInit): Promise<BranchCustomerDetail> => {
+
+  return customFetch<BranchCustomerDetail>(getGetBranchCustomerDetailUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetBranchCustomerDetailQueryKey = (params?: GetBranchCustomerDetailParams,) => {
+    return [
+    `/api/branch-customers/detail`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetBranchCustomerDetailQueryOptions = <TData = Awaited<ReturnType<typeof getBranchCustomerDetail>>, TError = ErrorType<void>>(params: GetBranchCustomerDetailParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBranchCustomerDetail>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetBranchCustomerDetailQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getBranchCustomerDetail>>> = ({ signal }) => getBranchCustomerDetail(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getBranchCustomerDetail>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetBranchCustomerDetailQueryResult = NonNullable<Awaited<ReturnType<typeof getBranchCustomerDetail>>>
+export type GetBranchCustomerDetailQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get a customer profile limited to this branch
+ */
+
+export function useGetBranchCustomerDetail<TData = Awaited<ReturnType<typeof getBranchCustomerDetail>>, TError = ErrorType<void>>(
+ params: GetBranchCustomerDetailParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getBranchCustomerDetail>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetBranchCustomerDetailQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

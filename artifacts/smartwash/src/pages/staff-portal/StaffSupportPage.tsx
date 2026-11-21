@@ -4,21 +4,13 @@ import {
   Banknote,
   Camera,
   CircleHelp,
-  ContactRound,
   Cpu,
   ShieldAlert,
   Wrench,
 } from "lucide-react";
+import { BranchCustomerLookup } from "./BranchCustomerLookup";
 
 const modules = [
-  {
-    title: "Tra cứu khách hàng và thành viên",
-    category: "Hồ sơ khách hàng",
-    icon: ContactRound,
-    status: "Chưa mở cho nhân viên",
-    detail:
-      "Hồ sơ khách hàng và ví cũ chưa gắn chắc với từng địa điểm. Chưa hiển thị để tránh nhân viên nhìn thấy dữ liệu ngoài phạm vi.",
-  },
   {
     title: "Camera và nhận diện biển số",
     category: "Tiếp nhận xe",
@@ -51,15 +43,17 @@ export function StaffSupportPage() {
       <header className="mb-7">
         <p className="text-[10px] font-bold uppercase tracking-[.18em] text-[#78cfc2]">SmartWash / Hỗ trợ tại trạm</p>
         <div className="mt-2 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-          <div><h1 className="text-3xl font-semibold tracking-tight text-[#edf7f5]">Công cụ hỗ trợ</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-[#9cb4b0]">Các màn hình khách hàng cũ vẫn được giữ lại. Trang này cho biết công cụ nào nhân viên có thể dùng an toàn theo phạm vi hiện tại.</p></div>
+          <div><h1 className="text-3xl font-semibold tracking-tight text-[#edf7f5]">Công cụ hỗ trợ</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-[#9cb4b0]">Tra cứu hồ sơ tại chi nhánh được cấp quyền; các tích hợp camera, thanh toán trực tuyến và máy rửa được ghi rõ trạng thái.</p></div>
           <Link href="/staff" className="inline-flex w-fit items-center gap-2 rounded-lg bg-[#37d6c2] px-4 py-2.5 text-sm font-bold text-[#0c1820] hover:bg-[#57e4d1]">Mở điều phối <ArrowUpRight size={15} /></Link>
         </div>
       </header>
 
-      <div className="mb-5 flex items-start gap-3 rounded-xl border border-[#584d32] bg-[#211f17] p-4 text-sm text-[#d8c997]">
+      <div className="mb-5 flex items-start gap-3 rounded-xl border border-[#1d4e49] bg-[#112522] p-4 text-sm text-[#a6d7cf]">
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" />
-        <p className="leading-6">Các hồ sơ khách hàng cũ chưa gắn với địa điểm vận hành. Chúng tôi chưa mở chức năng tra cứu cho nhân viên cho đến khi API có thể giới hạn dữ liệu theo chi nhánh.</p>
+        <p className="leading-6">Kết quả tra cứu giới hạn theo lịch sử rửa tại chi nhánh đã chọn. Số điện thoại được che bớt; email, số dư ví và lịch sử của chi nhánh khác không hiển thị.</p>
       </div>
+
+      <BranchCustomerLookup />
 
       <section className="grid gap-4 md:grid-cols-2" aria-label="Trạng thái công cụ hỗ trợ">
         {modules.map(({ title, category, icon: Icon, status, detail }) => (

@@ -1,8 +1,57 @@
 import { Router, type IRouter } from "express";
 import { db, usersTable, membershipsTable, washSessionsTable, vehiclesTable } from "@workspace/db";
 import { eq, ilike, or, desc, and, sql, count } from "drizzle-orm";
+import {
+  GetBranchCustomerDetailQueryParams,
+  GetBranchCustomerDetailResponse,
+  ListBranchCustomersQueryParams,
+  ListBranchCustomersResponse,
+} from "@workspace/api-zod";
+import { requirePermission } from "../lib/access-control";
+import {
+  getBranchCustomer,
+  listBranchCustomers,
+} from "../lib/branch-customers";
 
 const router: IRouter = Router();
+
+router.get(
+  "/branch-customers",
+  requirePermission("customers.read", { branchDomain: "operations", requireBranch: true }),
+  async (req, res): Promise<void> => {
+    const parsed = ListBranchCustomersQueryParams.safeParse({
+      branchId: req.query.branchId,
+      q: typeof req.query.q === "string" ? req.query.q.trim() : undefined,
+    });
+    if (!parsed.success) {
+      res.status(400).json({ error: "Nhập ít nhất 2 ký tự để tra cứu." });
+      return;
+    }
+
+    const customers = await listBranchCustomers(parsed.data.branchId, parsed.data.q);
+    res.json(ListBranchCustomersResponse.parse(customers));
+  },
+);
+
+router.get(
+  "/branch-customers/detail",
+  requirePermission("customers.read", { branchDomain: "operations", requireBranch: true }),
+  async (req, res): Promise<void> => {
+    const parsed = GetBranchCustomerDetailQueryParams.safeParse(req.query);
+    if (!parsed.success) {
+      res.status(400).json({ error: "Tham số tra cứu khách hàng không hợp lệ." });
+      return;
+    }
+
+    const customer = await getBranchCustomer(parsed.data.branchId, parsed.data.customerId);
+    if (!customer) {
+      res.status(404).json({ error: "Không tìm thấy hồ sơ tại chi nhánh này." });
+      return;
+    }
+
+    res.json(GetBranchCustomerDetailResponse.parse(customer));
+  },
+);
 
 router.get("/customers", async (req, res): Promise<void> => {
   const q = typeof req.query.q === "string" ? req.query.q : undefined;
