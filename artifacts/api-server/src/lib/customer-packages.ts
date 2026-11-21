@@ -20,6 +20,16 @@ export type PackageIssueInput = {
   branchIds?: number[];
   expiresAt?: Date | null;
   idempotencyKey: string;
+  packageSnapshot?: {
+    packageCode: string;
+    packageName: string;
+    includedUses: number;
+    validDays: number | null;
+    coveredVehicleTypes: string[];
+    coveredModes: string[];
+    branchIds: number[];
+    benefits: unknown[];
+  };
   actorId?: string | null;
   reason?: string;
   voucherCode?: string | null;
@@ -60,7 +70,7 @@ export async function issueCustomerPackage(
     .where(eq(servicePackagesTable.id, input.packageId))
     .for("update")
     .limit(1);
-  if (!servicePackage || servicePackage.status !== "active") return { error: "package" };
+  if (!servicePackage || (!input.packageSnapshot && servicePackage.status !== "active")) return { error: "package" };
 
   const [program] = servicePackage.programId
     ? await tx
@@ -71,6 +81,7 @@ export async function issueCustomerPackage(
     : [null];
   const now = new Date();
   if (
+    !input.packageSnapshot &&
     servicePackage.programId &&
     (!program ||
       program.status !== "active" ||
@@ -91,7 +102,7 @@ export async function issueCustomerPackage(
     .select({ branchId: servicePackageBranchesTable.branchId })
     .from(servicePackageBranchesTable)
     .where(eq(servicePackageBranchesTable.packageId, servicePackage.id));
-  const branchIds = branchRows.map(({ branchId }) => branchId);
+  const branchIds = input.packageSnapshot?.branchIds ?? branchRows.map(({ branchId }) => branchId);
   const requestedBranchIds = input.branchIds;
   if (
     requestedBranchIds?.length &&
@@ -101,10 +112,20 @@ export async function issueCustomerPackage(
     return { error: "branches" };
   }
   const assignedBranchIds = requestedBranchIds?.length ? requestedBranchIds : branchIds;
+  const packageTerms = input.packageSnapshot ?? {
+    packageCode: servicePackage.packageCode,
+    packageName: servicePackage.packageName,
+    includedUses: servicePackage.includedUses,
+    validDays: servicePackage.validDays,
+    coveredVehicleTypes: servicePackage.coveredVehicleTypes,
+    coveredModes: servicePackage.coveredModes,
+    branchIds,
+    benefits: servicePackage.benefits,
+  };
   const expiresAt =
     input.expiresAt ??
-    (servicePackage.validDays
-      ? new Date(now.getTime() + servicePackage.validDays * 24 * 60 * 60 * 1000)
+    (packageTerms.validDays
+      ? new Date(now.getTime() + packageTerms.validDays * 24 * 60 * 60 * 1000)
       : null);
   const [entitlement] = await tx
     .insert(customerPackageEntitlementsTable)
@@ -114,11 +135,12 @@ export async function issueCustomerPackage(
       businessId: input.businessId ?? null,
       vehicleId: input.vehicleId ?? null,
       businessLocationId: input.businessLocationId ?? null,
-      totalUses: servicePackage.includedUses,
-      remainingUses: servicePackage.includedUses,
-      coveredVehicleTypes: servicePackage.coveredVehicleTypes,
-      coveredModes: servicePackage.coveredModes,
+      totalUses: packageTerms.includedUses,
+      remainingUses: packageTerms.includedUses,
+      coveredVehicleTypes: packageTerms.coveredVehicleTypes,
+      coveredModes: packageTerms.coveredModes,
       branchIds: assignedBranchIds,
+      packageSnapshot: packageTerms,
       issuedAt: now,
       validFrom: now,
       expiresAt,
@@ -130,9 +152,9 @@ export async function issueCustomerPackage(
   await tx.insert(packageLedgerTable).values({
     entitlementId: entitlement!.id,
     action: "issue",
-    remainingDelta: servicePackage.includedUses,
+    remainingDelta: packageTerms.includedUses,
     reservedDelta: 0,
-    remainingAfter: servicePackage.includedUses,
+    remainingAfter: packageTerms.includedUses,
     reservedAfter: 0,
     idempotencyKey: `issue:${input.idempotencyKey}`,
     actorId: input.actorId ?? null,

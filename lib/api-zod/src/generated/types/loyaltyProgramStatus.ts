@@ -6,11 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 
-export type LoyaltyProgramInputStatus = typeof LoyaltyProgramInputStatus[keyof typeof LoyaltyProgramInputStatus];
+export type LoyaltyProgramStatus = typeof LoyaltyProgramStatus[keyof typeof LoyaltyProgramStatus];
 
 
-export const LoyaltyProgramInputStatus = {
+export const LoyaltyProgramStatus = {
   draft: 'draft',
+  pending_review: 'pending_review',
+  approved: 'approved',
   active: 'active',
   suspended: 'suspended',
   ended: 'ended',

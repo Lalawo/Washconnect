@@ -1,6 +1,7 @@
 import {
   index,
   integer,
+  jsonb,
   numeric,
   pgTable,
   serial,
@@ -8,6 +9,7 @@ import {
   timestamp,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { branchesTable } from "./branches";
 import { customerBusinessesTable, customerBusinessLocationsTable } from "./customer360";
 import { usersTable } from "./users";
@@ -20,14 +22,73 @@ export const loyaltyProgramsTable = pgTable(
     programCode: text("program_code").notNull().unique(),
     programName: text("program_name").notNull(),
     description: text("description").notNull().default(""),
+    programType: text("program_type").notNull().default("loyalty"),
     status: text("status").notNull().default("draft"),
     startsAt: timestamp("starts_at", { withTimezone: true }),
     endsAt: timestamp("ends_at", { withTimezone: true }),
+    targetAudience: text("target_audience").array().notNull().default(["individual"]),
+    coveredVehicleTypes: text("covered_vehicle_types").array().notNull().default(["motorcycle", "car", "commercial"]),
+    serviceCodes: text("service_codes").array().notNull().default([]),
+    partnerIds: text("partner_ids").array().notNull().default([]),
+    branchIds: integer("branch_ids").array().notNull().default([]),
+    salesChannels: text("sales_channels").array().notNull().default(["admin"]),
+    conditions: jsonb("conditions").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
+    version: integer("version").notNull().default(1),
+    createdBy: text("created_by"),
+    submittedBy: text("submitted_by"),
+    approvedBy: text("approved_by"),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    publishedAt: timestamp("published_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [index("loyalty_programs_status_idx").on(table.status)],
+  (table) => [
+    index("loyalty_programs_status_idx").on(table.status),
+    index("loyalty_programs_type_status_idx").on(table.programType, table.status),
+  ],
 );
+
+export const loyaltyProgramVersionsTable = pgTable(
+  "loyalty_program_versions",
+  {
+    id: serial("id").primaryKey(),
+    programId: integer("program_id").notNull().references(() => loyaltyProgramsTable.id, { onDelete: "restrict" }),
+    version: integer("version").notNull(),
+    status: text("status").notNull(),
+    snapshot: jsonb("snapshot").$type<Record<string, unknown>>().notNull(),
+    createdBy: text("created_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("loyalty_program_versions_program_version_unique").on(table.programId, table.version),
+    index("loyalty_program_versions_program_created_idx").on(table.programId, table.createdAt),
+  ],
+);
+
+export const loyaltyProgramEventsTable = pgTable(
+  "loyalty_program_events",
+  {
+    id: serial("id").primaryKey(),
+    programId: integer("program_id").notNull().references(() => loyaltyProgramsTable.id, { onDelete: "restrict" }),
+    version: integer("version").notNull(),
+    eventType: text("event_type").notNull(),
+    actorId: text("actor_id"),
+    note: text("note").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("loyalty_program_events_program_created_idx").on(table.programId, table.createdAt),
+  ],
+);
+
+export type ServicePackageBenefit = {
+  benefitCode: string;
+  benefitName: string;
+  benefitType: "wash_uses" | "service" | "discount";
+  quantity: number;
+  serviceCode: string | null;
+  value: number | null;
+};
 
 export const servicePackagesTable = pgTable(
   "service_packages",
@@ -37,11 +98,15 @@ export const servicePackagesTable = pgTable(
     packageCode: text("package_code").notNull().unique(),
     packageName: text("package_name").notNull(),
     description: text("description").notNull().default(""),
+    commerceType: text("commerce_type").notNull().default("wash_uses"),
     price: numeric("price", { precision: 15, scale: 2 }).notNull().default("0"),
     includedUses: integer("included_uses").notNull(),
     validDays: integer("valid_days"),
     coveredVehicleTypes: text("covered_vehicle_types").array().notNull().default(["motorcycle", "car", "commercial"]),
     coveredModes: text("covered_modes").array().notNull().default(["manual", "self", "automatic"]),
+    targetAudience: text("target_audience").array().notNull().default(["individual"]),
+    salesChannels: text("sales_channels").array().notNull().default(["admin"]),
+    benefits: jsonb("benefits").$type<ServicePackageBenefit[]>().notNull().default(sql`'[]'::jsonb`),
     status: text("status").notNull().default("draft"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
@@ -78,6 +143,7 @@ export const customerPackageEntitlementsTable = pgTable(
     coveredVehicleTypes: text("covered_vehicle_types").array().notNull().default(["motorcycle", "car", "commercial"]),
     coveredModes: text("covered_modes").array().notNull().default(["manual", "self", "automatic"]),
     branchIds: integer("branch_ids").array().notNull().default([]),
+    packageSnapshot: jsonb("package_snapshot").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
     issuedAt: timestamp("issued_at", { withTimezone: true }).notNull().defaultNow(),
     validFrom: timestamp("valid_from", { withTimezone: true }).notNull().defaultNow(),
     expiresAt: timestamp("expires_at", { withTimezone: true }),

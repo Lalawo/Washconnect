@@ -1745,15 +1745,45 @@ export interface MembershipListItem {
   createdAt: string;
 }
 
-export type LoyaltyProgramInputStatus = typeof LoyaltyProgramInputStatus[keyof typeof LoyaltyProgramInputStatus];
+export type LoyaltyProgramInputProgramType = typeof LoyaltyProgramInputProgramType[keyof typeof LoyaltyProgramInputProgramType];
 
 
-export const LoyaltyProgramInputStatus = {
-  draft: 'draft',
-  active: 'active',
-  suspended: 'suspended',
-  ended: 'ended',
+export const LoyaltyProgramInputProgramType = {
+  loyalty: 'loyalty',
+  promotion: 'promotion',
+  enterprise: 'enterprise',
 } as const;
+
+export type LoyaltyProgramInputTargetAudienceItem = typeof LoyaltyProgramInputTargetAudienceItem[keyof typeof LoyaltyProgramInputTargetAudienceItem];
+
+
+export const LoyaltyProgramInputTargetAudienceItem = {
+  individual: 'individual',
+  business: 'business',
+  fleet: 'fleet',
+  member: 'member',
+} as const;
+
+export type LoyaltyProgramInputCoveredVehicleTypesItem = typeof LoyaltyProgramInputCoveredVehicleTypesItem[keyof typeof LoyaltyProgramInputCoveredVehicleTypesItem];
+
+
+export const LoyaltyProgramInputCoveredVehicleTypesItem = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type LoyaltyProgramInputSalesChannelsItem = typeof LoyaltyProgramInputSalesChannelsItem[keyof typeof LoyaltyProgramInputSalesChannelsItem];
+
+
+export const LoyaltyProgramInputSalesChannelsItem = {
+  admin: 'admin',
+  partner: 'partner',
+  customer: 'customer',
+  voucher: 'voucher',
+} as const;
+
+export type LoyaltyProgramInputConditions = { [key: string]: unknown };
 
 export interface LoyaltyProgramInput {
   /**
@@ -1768,18 +1798,151 @@ export interface LoyaltyProgramInput {
   programName: string;
   /** @maxLength 1000 */
   description: string;
-  status: LoyaltyProgramInputStatus;
+  programType: LoyaltyProgramInputProgramType;
   /** @nullable */
   startsAt?: string | null;
   /** @nullable */
   endsAt?: string | null;
+  /** @minItems 1 */
+  targetAudience: LoyaltyProgramInputTargetAudienceItem[];
+  /** @minItems 1 */
+  coveredVehicleTypes: LoyaltyProgramInputCoveredVehicleTypesItem[];
+  serviceCodes: string[];
+  partnerIds: string[];
+  branchIds: number[];
+  /** @minItems 1 */
+  salesChannels: LoyaltyProgramInputSalesChannelsItem[];
+  conditions: LoyaltyProgramInputConditions;
 }
 
-export type LoyaltyProgram = LoyaltyProgramInput & {
+export type LoyaltyProgramProgramType = typeof LoyaltyProgramProgramType[keyof typeof LoyaltyProgramProgramType];
+
+
+export const LoyaltyProgramProgramType = {
+  loyalty: 'loyalty',
+  promotion: 'promotion',
+  enterprise: 'enterprise',
+} as const;
+
+export type LoyaltyProgramStatus = typeof LoyaltyProgramStatus[keyof typeof LoyaltyProgramStatus];
+
+
+export const LoyaltyProgramStatus = {
+  draft: 'draft',
+  pending_review: 'pending_review',
+  approved: 'approved',
+  active: 'active',
+  suspended: 'suspended',
+  ended: 'ended',
+} as const;
+
+export type LoyaltyProgramTargetAudienceItem = typeof LoyaltyProgramTargetAudienceItem[keyof typeof LoyaltyProgramTargetAudienceItem];
+
+
+export const LoyaltyProgramTargetAudienceItem = {
+  individual: 'individual',
+  business: 'business',
+  fleet: 'fleet',
+  member: 'member',
+} as const;
+
+export type LoyaltyProgramCoveredVehicleTypesItem = typeof LoyaltyProgramCoveredVehicleTypesItem[keyof typeof LoyaltyProgramCoveredVehicleTypesItem];
+
+
+export const LoyaltyProgramCoveredVehicleTypesItem = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type LoyaltyProgramSalesChannelsItem = typeof LoyaltyProgramSalesChannelsItem[keyof typeof LoyaltyProgramSalesChannelsItem];
+
+
+export const LoyaltyProgramSalesChannelsItem = {
+  admin: 'admin',
+  partner: 'partner',
+  customer: 'customer',
+  voucher: 'voucher',
+} as const;
+
+export type LoyaltyProgramConditions = { [key: string]: unknown };
+
+export interface LoyaltyProgram {
   id: number;
+  programCode: string;
+  programName: string;
+  description: string;
+  programType: LoyaltyProgramProgramType;
+  status: LoyaltyProgramStatus;
+  /** @nullable */
+  startsAt: string | null;
+  /** @nullable */
+  endsAt: string | null;
+  targetAudience: LoyaltyProgramTargetAudienceItem[];
+  coveredVehicleTypes: LoyaltyProgramCoveredVehicleTypesItem[];
+  serviceCodes: string[];
+  partnerIds: string[];
+  branchIds: number[];
+  salesChannels: LoyaltyProgramSalesChannelsItem[];
+  conditions: LoyaltyProgramConditions;
+  version: number;
+  /** @nullable */
+  createdBy: string | null;
+  /** @nullable */
+  submittedBy: string | null;
+  /** @nullable */
+  approvedBy: string | null;
+  /** @nullable */
+  approvedAt: string | null;
+  /** @nullable */
+  publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
-};
+}
+
+export interface ProgramActionInput {
+  /** @maxLength 500 */
+  note?: string;
+}
+
+export type LoyaltyProgramVersionSnapshot = { [key: string]: unknown };
+
+export interface LoyaltyProgramVersion {
+  id: number;
+  programId: number;
+  version: number;
+  status: string;
+  snapshot: LoyaltyProgramVersionSnapshot;
+  /** @nullable */
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export interface LoyaltyProgramEvent {
+  id: number;
+  programId: number;
+  version: number;
+  eventType: string;
+  /** @nullable */
+  actorId: string | null;
+  note: string;
+  createdAt: string;
+}
+
+export interface LoyaltyProgramHistory {
+  versions: LoyaltyProgramVersion[];
+  events: LoyaltyProgramEvent[];
+}
+
+export type ServicePackageInputCommerceType = typeof ServicePackageInputCommerceType[keyof typeof ServicePackageInputCommerceType];
+
+
+export const ServicePackageInputCommerceType = {
+  wash_uses: 'wash_uses',
+  service_bundle: 'service_bundle',
+  discount_bundle: 'discount_bundle',
+  corporate: 'corporate',
+} as const;
 
 export type ServicePackageInputCoveredVehicleTypesItem = typeof ServicePackageInputCoveredVehicleTypesItem[keyof typeof ServicePackageInputCoveredVehicleTypesItem];
 
@@ -1799,6 +1962,26 @@ export const ServicePackageInputCoveredModesItem = {
   automatic: 'automatic',
 } as const;
 
+export type ServicePackageInputTargetAudienceItem = typeof ServicePackageInputTargetAudienceItem[keyof typeof ServicePackageInputTargetAudienceItem];
+
+
+export const ServicePackageInputTargetAudienceItem = {
+  individual: 'individual',
+  business: 'business',
+  fleet: 'fleet',
+  member: 'member',
+} as const;
+
+export type ServicePackageInputSalesChannelsItem = typeof ServicePackageInputSalesChannelsItem[keyof typeof ServicePackageInputSalesChannelsItem];
+
+
+export const ServicePackageInputSalesChannelsItem = {
+  admin: 'admin',
+  partner: 'partner',
+  customer: 'customer',
+  voucher: 'voucher',
+} as const;
+
 export type ServicePackageInputStatus = typeof ServicePackageInputStatus[keyof typeof ServicePackageInputStatus];
 
 
@@ -1808,6 +1991,41 @@ export const ServicePackageInputStatus = {
   suspended: 'suspended',
   archived: 'archived',
 } as const;
+
+export type PackageBenefitBenefitType = typeof PackageBenefitBenefitType[keyof typeof PackageBenefitBenefitType];
+
+
+export const PackageBenefitBenefitType = {
+  wash_uses: 'wash_uses',
+  service: 'service',
+  discount: 'discount',
+} as const;
+
+export interface PackageBenefit {
+  /**
+     * @minLength 2
+     * @maxLength 40
+     */
+  benefitCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  benefitName: string;
+  benefitType: PackageBenefitBenefitType;
+  /** @minimum 1 */
+  quantity: number;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  serviceCode: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  value: number | null;
+}
 
 export interface ServicePackageInput {
   /** @nullable */
@@ -1824,6 +2042,7 @@ export interface ServicePackageInput {
   packageName: string;
   /** @maxLength 1000 */
   description: string;
+  commerceType: ServicePackageInputCommerceType;
   /** @minimum 0 */
   price: number;
   /** @minimum 1 */
@@ -1839,13 +2058,365 @@ export interface ServicePackageInput {
   coveredModes: ServicePackageInputCoveredModesItem[];
   /** Empty means all active network locations. */
   branchIds: number[];
+  /** @minItems 1 */
+  targetAudience: ServicePackageInputTargetAudienceItem[];
+  /** @minItems 1 */
+  salesChannels: ServicePackageInputSalesChannelsItem[];
+  benefits: PackageBenefit[];
   status: ServicePackageInputStatus;
 }
 
+export type ServicePackageTargetAudienceItem = typeof ServicePackageTargetAudienceItem[keyof typeof ServicePackageTargetAudienceItem];
+
+
+export const ServicePackageTargetAudienceItem = {
+  individual: 'individual',
+  business: 'business',
+  fleet: 'fleet',
+  member: 'member',
+} as const;
+
+export type ServicePackageSalesChannelsItem = typeof ServicePackageSalesChannelsItem[keyof typeof ServicePackageSalesChannelsItem];
+
+
+export const ServicePackageSalesChannelsItem = {
+  admin: 'admin',
+  partner: 'partner',
+  customer: 'customer',
+  voucher: 'voucher',
+} as const;
+
 export type ServicePackage = ServicePackageInput & {
   id: number;
+  commerceType?: string;
+  targetAudience?: ServicePackageTargetAudienceItem[];
+  salesChannels?: ServicePackageSalesChannelsItem[];
+  benefits?: PackageBenefit[];
   createdAt: string;
   updatedAt: string;
+};
+
+export type SalesOrderInputOrderType = typeof SalesOrderInputOrderType[keyof typeof SalesOrderInputOrderType];
+
+
+export const SalesOrderInputOrderType = {
+  package: 'package',
+  service: 'service',
+} as const;
+
+export type SalesOrderInputChannel = typeof SalesOrderInputChannel[keyof typeof SalesOrderInputChannel];
+
+
+export const SalesOrderInputChannel = {
+  admin: 'admin',
+  partner: 'partner',
+  customer: 'customer',
+  voucher: 'voucher',
+} as const;
+
+export interface SalesServiceLineInput {
+  /**
+     * @minLength 1
+     * @maxLength 40
+     */
+  serviceCode: string;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  quantity: number;
+}
+
+export interface SalesOrderInput {
+  orderType: SalesOrderInputOrderType;
+  /** @minimum 1 */
+  customerId: number;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  branchId: number | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  packageId: number | null;
+  serviceLines: SalesServiceLineInput[];
+  /** @minimum 0 */
+  discountAmount: number;
+  /** @maxLength 300 */
+  discountReason: string;
+  channel: SalesOrderInputChannel;
+  /**
+     * @minLength 8
+     * @maxLength 120
+     */
+  idempotencyKey: string;
+}
+
+export type SalesOrderSummaryOrderType = typeof SalesOrderSummaryOrderType[keyof typeof SalesOrderSummaryOrderType];
+
+
+export const SalesOrderSummaryOrderType = {
+  package: 'package',
+  service: 'service',
+} as const;
+
+export type SalesOrderSummaryStatus = typeof SalesOrderSummaryStatus[keyof typeof SalesOrderSummaryStatus];
+
+
+export const SalesOrderSummaryStatus = {
+  pending_payment: 'pending_payment',
+  partially_paid: 'partially_paid',
+  paid: 'paid',
+  fulfilled: 'fulfilled',
+  cancelled: 'cancelled',
+  refund_pending: 'refund_pending',
+  partially_refunded: 'partially_refunded',
+  refunded: 'refunded',
+} as const;
+
+export interface SalesOrderSummary {
+  id: number;
+  publicId: string;
+  orderType: SalesOrderSummaryOrderType;
+  status: SalesOrderSummaryStatus;
+  customerId: number;
+  customerName: string;
+  /** @nullable */
+  branchId: number | null;
+  /** @nullable */
+  branchName: string | null;
+  /** @nullable */
+  packageId: number | null;
+  /** @nullable */
+  packageName: string | null;
+  channel: string;
+  currency: string;
+  subtotal: number;
+  discountAmount: number;
+  totalAmount: number;
+  paidAmount: number;
+  dueAmount: number;
+  refundedAmount: number;
+  hasPendingPayment: boolean;
+  /** @nullable */
+  packageEntitlementId: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type SalesOrderLineLineType = typeof SalesOrderLineLineType[keyof typeof SalesOrderLineLineType];
+
+
+export const SalesOrderLineLineType = {
+  package: 'package',
+  service: 'service',
+} as const;
+
+export type SalesOrderLineSnapshot = { [key: string]: unknown };
+
+export interface SalesOrderLine {
+  id: number;
+  orderId: number;
+  lineType: SalesOrderLineLineType;
+  /** @nullable */
+  packageId: number | null;
+  /** @nullable */
+  serviceCode: string | null;
+  title: string;
+  quantity: number;
+  unitPrice: number;
+  discountAmount: number;
+  totalAmount: number;
+  paidAmount: number;
+  refundedAmount: number;
+  snapshot: SalesOrderLineSnapshot;
+  createdAt: string;
+}
+
+export type PaymentReceiptInputPaymentMethod = typeof PaymentReceiptInputPaymentMethod[keyof typeof PaymentReceiptInputPaymentMethod];
+
+
+export const PaymentReceiptInputPaymentMethod = {
+  cash: 'cash',
+  qr: 'qr',
+  bank_transfer: 'bank_transfer',
+} as const;
+
+export interface PaymentReceiptInput {
+  /** @exclusiveMinimum 0 */
+  amount: number;
+  paymentMethod: PaymentReceiptInputPaymentMethod;
+  /** @maxLength 120 */
+  reference: string;
+  /**
+     * @minLength 8
+     * @maxLength 120
+     */
+  idempotencyKey: string;
+}
+
+export type PaymentReceiptPaymentMethod = typeof PaymentReceiptPaymentMethod[keyof typeof PaymentReceiptPaymentMethod];
+
+
+export const PaymentReceiptPaymentMethod = {
+  cash: 'cash',
+  qr: 'qr',
+  bank_transfer: 'bank_transfer',
+} as const;
+
+export type PaymentReceiptStatus = typeof PaymentReceiptStatus[keyof typeof PaymentReceiptStatus];
+
+
+export const PaymentReceiptStatus = {
+  pending_verification: 'pending_verification',
+  verified: 'verified',
+  rejected: 'rejected',
+} as const;
+
+export interface PaymentReceipt {
+  id: number;
+  publicId: string;
+  orderId: number;
+  amount: number;
+  paymentMethod: PaymentReceiptPaymentMethod;
+  status: PaymentReceiptStatus;
+  /** @nullable */
+  reference: string | null;
+  /** @nullable */
+  verificationNote: string | null;
+  idempotencyKey: string;
+  /** @nullable */
+  createdBy: string | null;
+  /** @nullable */
+  verifiedBy: string | null;
+  /** @nullable */
+  verifiedAt: string | null;
+  createdAt: string;
+}
+
+export interface PaymentVerificationInput {
+  /** @maxLength 500 */
+  verificationNote?: string;
+}
+
+export interface PaymentRejectionInput {
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  reason: string;
+}
+
+export interface PaymentAllocation {
+  id: number;
+  paymentReceiptId: number;
+  orderId: number;
+  orderLineId: number;
+  amount: number;
+  idempotencyKey: string;
+  createdAt: string;
+}
+
+export type PaymentLedgerEntryDetails = { [key: string]: unknown };
+
+export interface PaymentLedgerEntry {
+  id: number;
+  orderId: number;
+  /** @nullable */
+  paymentReceiptId: number | null;
+  /** @nullable */
+  refundRequestId: number | null;
+  action: string;
+  amount: number;
+  idempotencyKey: string;
+  /** @nullable */
+  actorId: string | null;
+  details: PaymentLedgerEntryDetails;
+  createdAt: string;
+}
+
+export interface RefundRequestInput {
+  /** @exclusiveMinimum 0 */
+  amount: number;
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  reason: string;
+  /**
+     * @minLength 8
+     * @maxLength 120
+     */
+  idempotencyKey: string;
+}
+
+export interface RefundDecisionInput {
+  /** @maxLength 500 */
+  note?: string;
+}
+
+export interface RefundProcessInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  manualReference: string;
+}
+
+export interface RefundRejectionInput {
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  reason: string;
+}
+
+export type RefundRequestStatus = typeof RefundRequestStatus[keyof typeof RefundRequestStatus];
+
+
+export const RefundRequestStatus = {
+  requested: 'requested',
+  approved: 'approved',
+  rejected: 'rejected',
+  processed: 'processed',
+} as const;
+
+export interface RefundRequest {
+  id: number;
+  publicId: string;
+  orderId: number;
+  /** @nullable */
+  paymentReceiptId: number | null;
+  amount: number;
+  status: RefundRequestStatus;
+  reason: string;
+  /** @nullable */
+  decisionNote: string | null;
+  idempotencyKey: string;
+  /** @nullable */
+  requestedBy: string | null;
+  /** @nullable */
+  approvedBy: string | null;
+  /** @nullable */
+  processedBy: string | null;
+  requestedAt: string;
+  /** @nullable */
+  approvedAt: string | null;
+  /** @nullable */
+  processedAt: string | null;
+}
+
+export type SalesOrderTermsSnapshot = { [key: string]: unknown };
+
+export type SalesOrder = SalesOrderSummary & {
+  termsSnapshot: SalesOrderTermsSnapshot;
+  lines: SalesOrderLine[];
+  payments: PaymentReceipt[];
+  allocations: PaymentAllocation[];
+  refunds: RefundRequest[];
+  paymentLedger: PaymentLedgerEntry[];
 };
 
 export type CustomerPackageStatus = typeof CustomerPackageStatus[keyof typeof CustomerPackageStatus];
@@ -3589,6 +4160,14 @@ to: string;
 
 export type ListServicePackagesParams = {
 status?: string;
+};
+
+export type ListSalesOrdersParams = {
+status?: string;
+/**
+ * @minimum 1
+ */
+customerId?: number;
 };
 
 export type ListEligibleCustomerPackagesParams = {

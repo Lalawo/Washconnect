@@ -5,7 +5,11 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
-import type { LoyaltyProgramInputStatus } from './loyaltyProgramInputStatus';
+import type { LoyaltyProgramInputConditions } from './loyaltyProgramInputConditions';
+import type { LoyaltyProgramInputCoveredVehicleTypesItem } from './loyaltyProgramInputCoveredVehicleTypesItem';
+import type { LoyaltyProgramInputProgramType } from './loyaltyProgramInputProgramType';
+import type { LoyaltyProgramInputSalesChannelsItem } from './loyaltyProgramInputSalesChannelsItem';
+import type { LoyaltyProgramInputTargetAudienceItem } from './loyaltyProgramInputTargetAudienceItem';
 
 export interface LoyaltyProgramInput {
   /**
@@ -20,9 +24,19 @@ export interface LoyaltyProgramInput {
   programName: string;
   /** @maxLength 1000 */
   description: string;
-  status: LoyaltyProgramInputStatus;
+  programType: LoyaltyProgramInputProgramType;
   /** @nullable */
   startsAt?: Date | null;
   /** @nullable */
   endsAt?: Date | null;
+  /** @minItems 1 */
+  targetAudience: LoyaltyProgramInputTargetAudienceItem[];
+  /** @minItems 1 */
+  coveredVehicleTypes: LoyaltyProgramInputCoveredVehicleTypesItem[];
+  serviceCodes: string[];
+  partnerIds: string[];
+  branchIds: number[];
+  /** @minItems 1 */
+  salesChannels: LoyaltyProgramInputSalesChannelsItem[];
+  conditions: LoyaltyProgramInputConditions;
 }

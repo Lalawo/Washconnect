@@ -19,6 +19,7 @@ import { getGetMeQueryKey, useBootstrapPlatformAdmin, useGetMe } from "@workspac
 import Support from "@/pages/support";
 import Customers from "@/pages/customers";
 import PackagesPage from "@/pages/portal/PackagesPage";
+import SalesPaymentsPage from "@/pages/portal/SalesPaymentsPage";
 import DeviceInventory from "@/pages/modules/Devices";
 import Reports from "@/pages/reports";
 import NotFound from "@/pages/not-found";
@@ -201,6 +202,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/reports"><PortalGate><Reports /></PortalGate></Route>
             <Route path="/customers"><PortalGate adminOnly><Customers /></PortalGate></Route>
             <Route path="/packages"><PortalGate adminOnly><PackagesPage /></PortalGate></Route>
+            <Route path="/sales"><PortalGate adminOnly><SalesPaymentsPage /></PortalGate></Route>
             <Route path="/support"><PortalGate><Support /></PortalGate></Route>
             <Route><PortalGate><NotFound /></PortalGate></Route>
           </Switch>

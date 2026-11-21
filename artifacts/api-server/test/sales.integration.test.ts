@@ -1,0 +1,361 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
+import { after, before, test } from "node:test";
+import express from "express";
+import { eq, inArray } from "drizzle-orm";
+import {
+  appUsersTable,
+  branchTransactionsTable,
+  branchesTable,
+  commercialOrderLinesTable,
+  commercialOrdersTable,
+  customerPackageEntitlementsTable,
+  db,
+  loyaltyProgramEventsTable,
+  loyaltyProgramVersionsTable,
+  loyaltyProgramsTable,
+  packageLedgerTable,
+  paymentAllocationsTable,
+  paymentLedgerTable,
+  paymentReceiptsTable,
+  refundRequestsTable,
+  rolesTable,
+  servicePackagesTable,
+  userDataScopesTable,
+  userRoleAssignmentsTable,
+  usersTable,
+  washServicesTable,
+} from "@workspace/db";
+import packagesRouter from "../src/routes/packages";
+import salesRouter from "../src/routes/sales";
+import { syncBuiltInAccessControl } from "../src/routes/auth";
+
+let server: ReturnType<ReturnType<typeof express>["listen"]> | undefined;
+let baseUrl = "";
+let previousNodeEnv: string | undefined;
+let reviewer: typeof appUsersTable.$inferSelect | undefined;
+let customerId: number | undefined;
+let branchId: number | undefined;
+let packageId: number | undefined;
+let serviceId: number | undefined;
+let programId: number | undefined;
+const orderIds: number[] = [];
+const paymentIds: number[] = [];
+const refundIds: number[] = [];
+const entitlementIds: number[] = [];
+const runId = randomUUID().replaceAll("-", "").slice(0, 12);
+
+async function request(
+  path: string,
+  method = "GET",
+  body?: unknown,
+  role: "super_admin" | "reviewer" = "super_admin",
+) {
+  const response = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers: {
+      "content-type": "application/json",
+      "x-washconnect-dev-portal": "super_admin",
+      ...(role === "reviewer" ? { "x-sales-reviewer": "true" } : {}),
+    },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+  const text = await response.text();
+  return {
+    response,
+    body: text ? JSON.parse(text) as Record<string, any> : null,
+  };
+}
+
+before(async () => {
+  previousNodeEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = "development";
+  await syncBuiltInAccessControl();
+
+  const [platformRole] = await db.select().from(rolesTable)
+    .where(eq(rolesTable.roleCode, "platform_super_admin")).limit(1);
+  assert.ok(platformRole, "built-in platform role should exist");
+  const [reviewerRow] = await db.insert(appUsersTable).values({
+    clerkUserId: `sales-reviewer-${runId}`,
+    email: `sales-reviewer-${runId}@example.test`,
+    displayName: "Sales integration reviewer",
+    status: "active",
+  }).returning();
+  reviewer = reviewerRow;
+  await db.insert(userRoleAssignmentsTable).values({
+    userId: reviewer.id,
+    roleId: platformRole.id,
+    status: "active",
+  });
+  await db.insert(userDataScopesTable).values({
+    userId: reviewer.id,
+    scopeType: "PLATFORM",
+    scopeId: null,
+    accessLevel: "ADMIN",
+    status: "active",
+  });
+
+  const [customer] = await db.insert(usersTable).values({
+    name: `Sales integration customer ${runId}`,
+    phone: `+843${runId.slice(0, 9)}`,
+    passwordHash: "integration-test-only",
+    role: "customer",
+  }).returning({ id: usersTable.id });
+  customerId = customer.id;
+  const [branch] = await db.insert(branchesTable).values({
+    name: `Sales integration branch ${runId}`,
+    address: "Test-only branch",
+    status: "open",
+  }).returning({ id: branchesTable.id });
+  branchId = branch.id;
+  const [servicePackage] = await db.insert(servicePackagesTable).values({
+    packageCode: `SALE-${runId}`,
+    packageName: "Two-use integration package",
+    description: "Test package with immutable order terms",
+    price: "10000.00",
+    includedUses: 2,
+    validDays: 60,
+    coveredVehicleTypes: ["car"],
+    coveredModes: ["manual"],
+    targetAudience: ["individual"],
+    salesChannels: ["admin"],
+    benefits: [],
+    status: "active",
+  }).returning({ id: servicePackagesTable.id });
+  packageId = servicePackage.id;
+  const [service] = await db.insert(washServicesTable).values({
+    branchId,
+    code: `SALE-SVC-${runId}`,
+    name: "Integration express wash",
+    price: "1234.50",
+    isActive: true,
+  }).returning({ id: washServicesTable.id });
+  serviceId = service.id;
+
+  const app = express();
+  app.use(express.json());
+  app.use((req, res, next) => {
+    if (req.header("x-sales-reviewer") === "true" && reviewer) res.locals.appUser = reviewer;
+    next();
+  });
+  app.use("/api", packagesRouter);
+  app.use("/api/sales", salesRouter);
+  server = app.listen(0, "127.0.0.1");
+  await once(server, "listening");
+  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+after(async () => {
+  if (server?.listening) {
+    server.close();
+    await once(server, "close");
+  }
+  if (orderIds.length) {
+    await db.delete(paymentLedgerTable).where(inArray(paymentLedgerTable.orderId, orderIds));
+    await db.delete(paymentAllocationsTable).where(inArray(paymentAllocationsTable.orderId, orderIds));
+    await db.delete(refundRequestsTable).where(inArray(refundRequestsTable.orderId, orderIds));
+    await db.delete(paymentReceiptsTable).where(inArray(paymentReceiptsTable.orderId, orderIds));
+    await db.delete(commercialOrderLinesTable).where(inArray(commercialOrderLinesTable.orderId, orderIds));
+    await db.delete(commercialOrdersTable).where(inArray(commercialOrdersTable.id, orderIds));
+  }
+  if (entitlementIds.length) {
+    await db.delete(packageLedgerTable).where(inArray(packageLedgerTable.entitlementId, entitlementIds));
+    await db.delete(customerPackageEntitlementsTable).where(inArray(customerPackageEntitlementsTable.id, entitlementIds));
+  }
+  if (refundIds.length) await db.delete(refundRequestsTable).where(inArray(refundRequestsTable.id, refundIds));
+  if (paymentIds.length) {
+    await db.delete(paymentLedgerTable).where(inArray(paymentLedgerTable.paymentReceiptId, paymentIds));
+    await db.delete(paymentAllocationsTable).where(inArray(paymentAllocationsTable.paymentReceiptId, paymentIds));
+    await db.delete(paymentReceiptsTable).where(inArray(paymentReceiptsTable.id, paymentIds));
+  }
+  if (branchId) await db.delete(branchTransactionsTable).where(eq(branchTransactionsTable.branchId, branchId));
+  if (serviceId) await db.delete(washServicesTable).where(eq(washServicesTable.id, serviceId));
+  if (packageId) await db.delete(servicePackagesTable).where(eq(servicePackagesTable.id, packageId));
+  if (programId) {
+    await db.delete(loyaltyProgramEventsTable).where(eq(loyaltyProgramEventsTable.programId, programId));
+    await db.delete(loyaltyProgramVersionsTable).where(eq(loyaltyProgramVersionsTable.programId, programId));
+    await db.delete(loyaltyProgramsTable).where(eq(loyaltyProgramsTable.id, programId));
+  }
+  if (customerId) await db.delete(usersTable).where(eq(usersTable.id, customerId));
+  if (branchId) await db.delete(branchesTable).where(eq(branchesTable.id, branchId));
+  if (reviewer) {
+    await db.delete(userDataScopesTable).where(eq(userDataScopesTable.userId, reviewer.id));
+    await db.delete(userRoleAssignmentsTable).where(eq(userRoleAssignmentsTable.userId, reviewer.id));
+    await db.delete(appUsersTable).where(eq(appUsersTable.id, reviewer.id));
+  }
+  if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
+  else process.env.NODE_ENV = previousNodeEnv;
+});
+
+test("programs require a second administrator and preserve version history", async () => {
+  const created = await request("/api/programs", "POST", {
+    programCode: `PROMO-${runId}`,
+    programName: "Reviewable package program",
+    description: "Integration test",
+    programType: "promotion",
+    startsAt: null,
+    endsAt: null,
+    targetAudience: ["individual"],
+    coveredVehicleTypes: ["car"],
+    serviceCodes: [],
+    partnerIds: [],
+    branchIds: [],
+    salesChannels: ["admin"],
+    conditions: { minVisits: 2 },
+  });
+  assert.equal(created.response.status, 201, JSON.stringify(created.body));
+  programId = created.body.id;
+  assert.equal(created.body.status, "draft");
+  assert.equal(created.body.version, 1);
+
+  const submitted = await request(`/api/programs/${programId}/submit`, "POST");
+  assert.equal(submitted.response.status, 200, JSON.stringify(submitted.body));
+  assert.equal(submitted.body.status, "pending_review");
+  const selfApproval = await request(`/api/programs/${programId}/approve`, "POST");
+  assert.equal(selfApproval.response.status, 409);
+  const approve = await request(`/api/programs/${programId}/approve`, "POST", { note: "Independent review" }, "reviewer");
+  assert.equal(approve.response.status, 200, JSON.stringify(approve.body));
+  assert.equal(approve.body.status, "approved");
+  const publish = await request(`/api/programs/${programId}/publish`, "POST", {}, "reviewer");
+  assert.equal(publish.response.status, 200, JSON.stringify(publish.body));
+  assert.equal(publish.body.status, "active");
+
+  const history = await request(`/api/programs/${programId}/history`);
+  assert.equal(history.response.status, 200, JSON.stringify(history.body));
+  assert.equal(history.body.versions.length, 1);
+  assert.deepEqual(
+    history.body.events.map((event: Record<string, unknown>) => event.eventType).sort(),
+    ["approved", "created", "published", "submitted"],
+  );
+});
+
+test("manual installments issue package rights once and refunds revoke unused uses", async () => {
+  const orderKey = `sales-order-${runId}`;
+  const orderResult = await request("/api/sales/orders", "POST", {
+    orderType: "package",
+    customerId,
+    branchId: null,
+    packageId,
+    serviceLines: [],
+    discountAmount: 0,
+    discountReason: "",
+    channel: "admin",
+    idempotencyKey: orderKey,
+  });
+  assert.equal(orderResult.response.status, 201, JSON.stringify(orderResult.body));
+  const orderId = orderResult.body.id as number;
+  orderIds.push(orderId);
+  assert.equal(orderResult.body.status, "pending_payment");
+  assert.equal(orderResult.body.packageEntitlementId, null);
+
+  const replayedOrder = await request("/api/sales/orders", "POST", {
+    orderType: "package",
+    customerId,
+    branchId: null,
+    packageId,
+    serviceLines: [],
+    discountAmount: 0,
+    discountReason: "",
+    channel: "admin",
+    idempotencyKey: orderKey,
+  });
+  assert.equal(replayedOrder.response.status, 200);
+  assert.equal(replayedOrder.body.id, orderId);
+
+  const firstReceipt = await request(`/api/sales/orders/${orderId}/payments`, "POST", {
+    amount: 5000,
+    paymentMethod: "bank_transfer",
+    reference: "TEST-TRANSFER-1",
+    idempotencyKey: `sales-payment-${runId}-1`,
+  });
+  assert.equal(firstReceipt.response.status, 201, JSON.stringify(firstReceipt.body));
+  paymentIds.push(firstReceipt.body.id);
+  const firstVerify = await request(`/api/sales/payments/${firstReceipt.body.id}/verify`, "POST", { verificationNote: "Checked manually" });
+  assert.equal(firstVerify.response.status, 200, JSON.stringify(firstVerify.body));
+  assert.equal(firstVerify.body.status, "partially_paid");
+  assert.equal(firstVerify.body.packageEntitlementId, null, "partial payment must not issue benefits");
+  const [beforeFullPayment] = await db.select().from(customerPackageEntitlementsTable)
+    .where(eq(customerPackageEntitlementsTable.customerId, customerId!));
+  assert.equal(beforeFullPayment, undefined);
+
+  const secondReceipt = await request(`/api/sales/orders/${orderId}/payments`, "POST", {
+    amount: 5000,
+    paymentMethod: "bank_transfer",
+    reference: "TEST-TRANSFER-2",
+    idempotencyKey: `sales-payment-${runId}-2`,
+  });
+  assert.equal(secondReceipt.response.status, 201, JSON.stringify(secondReceipt.body));
+  paymentIds.push(secondReceipt.body.id);
+  const verified = await request(`/api/sales/payments/${secondReceipt.body.id}/verify`, "POST");
+  assert.equal(verified.response.status, 200, JSON.stringify(verified.body));
+  assert.equal(verified.body.status, "fulfilled");
+  assert.ok(verified.body.packageEntitlementId);
+  const entitlementId = verified.body.packageEntitlementId as number;
+  entitlementIds.push(entitlementId);
+  const verifyRetry = await request(`/api/sales/payments/${secondReceipt.body.id}/verify`, "POST");
+  assert.equal(verifyRetry.response.status, 200);
+  assert.equal(verifyRetry.body.packageEntitlementId, entitlementId);
+
+  const refundRequest = await request(`/api/sales/orders/${orderId}/refund-requests`, "POST", {
+    amount: 5000,
+    reason: "One unused wash is being returned",
+    idempotencyKey: `sales-refund-${runId}`,
+  });
+  assert.equal(refundRequest.response.status, 201, JSON.stringify(refundRequest.body));
+  refundIds.push(refundRequest.body.id);
+  const approved = await request(`/api/sales/refunds/${refundRequest.body.id}/approve`, "POST", { note: "Verified unused right" }, "reviewer");
+  assert.equal(approved.response.status, 200, JSON.stringify(approved.body));
+  const processed = await request(`/api/sales/refunds/${refundRequest.body.id}/process`, "POST", {
+    manualReference: "MANUAL-REFUND-1",
+  });
+  assert.equal(processed.response.status, 200, JSON.stringify(processed.body));
+  assert.equal(processed.body.status, "partially_refunded");
+  const [entitlement] = await db.select().from(customerPackageEntitlementsTable)
+    .where(eq(customerPackageEntitlementsTable.id, entitlementId));
+  assert.equal(entitlement?.remainingUses, 1);
+  const packageLedger = await db.select().from(packageLedgerTable)
+    .where(eq(packageLedgerTable.entitlementId, entitlementId));
+  assert.equal(packageLedger.filter((entry) => entry.action === "issue").length, 1);
+  assert.equal(packageLedger.filter((entry) => entry.action === "refund").length, 1);
+  const paymentEvents = await db.select().from(paymentLedgerTable)
+    .where(eq(paymentLedgerTable.orderId, orderId));
+  assert.equal(paymentEvents.filter((entry) => entry.action === "payment_verified").length, 2);
+  assert.equal(paymentEvents.filter((entry) => entry.action === "refund_processed").length, 1);
+});
+
+test("service sales use catalog prices and enter only verified branch receipts", async () => {
+  const orderResult = await request("/api/sales/orders", "POST", {
+    orderType: "service",
+    customerId,
+    branchId,
+    packageId: null,
+    serviceLines: [{ serviceCode: `SALE-SVC-${runId}`, quantity: 2 }],
+    discountAmount: 0,
+    discountReason: "",
+    channel: "admin",
+    idempotencyKey: `service-order-${runId}`,
+  });
+  assert.equal(orderResult.response.status, 201, JSON.stringify(orderResult.body));
+  const orderId = orderResult.body.id as number;
+  orderIds.push(orderId);
+  assert.equal(orderResult.body.totalAmount, 2469);
+  assert.equal(orderResult.body.status, "pending_payment");
+  const pending = await request(`/api/sales/orders/${orderId}/payments`, "POST", {
+    amount: 2469,
+    paymentMethod: "bank_transfer",
+    reference: "SERVICE-TRANSFER",
+    idempotencyKey: `service-payment-${runId}`,
+  });
+  assert.equal(pending.response.status, 201, JSON.stringify(pending.body));
+  paymentIds.push(pending.body.id);
+  assert.equal(pending.body.status, "pending_verification");
+  const verified = await request(`/api/sales/payments/${pending.body.id}/verify`, "POST");
+  assert.equal(verified.response.status, 200, JSON.stringify(verified.body));
+  assert.equal(verified.body.paidAmount, 2469);
+  const [branchEntry] = await db.select().from(branchTransactionsTable)
+    .where(eq(branchTransactionsTable.idempotencyKey, `sales-payment:${pending.body.id}`));
+  assert.equal(branchEntry?.transactionType, "payment");
+  assert.equal(Number(branchEntry?.amount), 2469);
+});

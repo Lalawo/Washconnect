@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getListLoyaltyProgramsQueryKey,
+  getListLoyaltyProgramHistoryQueryKey,
   getListMembershipBenefitsQueryKey,
   getListPackageVouchersQueryKey,
   getListServicePackagesQueryKey,
@@ -11,6 +12,7 @@ import {
   useCreateServicePackage,
   useListBranches,
   useListLoyaltyPrograms,
+  useListLoyaltyProgramHistory,
   useListMembershipBenefits,
   useListPackageVouchers,
   useListServicePackages,
@@ -18,6 +20,10 @@ import {
   useUpdateMembershipBenefit,
   useUpdatePackageVoucher,
   useUpdateServicePackage,
+  useApproveLoyaltyProgram,
+  usePublishLoyaltyProgram,
+  useSubmitLoyaltyProgram,
+  useSuspendLoyaltyProgram,
   type LoyaltyProgram,
   type LoyaltyProgramInput,
   type MembershipBenefitInput,
@@ -39,7 +45,7 @@ import {
   textInputClass,
 } from "@/components/portal/PortalPrimitives";
 import { formatDate } from "@/components/portal/PortalPrimitives";
-import { Check, Edit3, Plus, X } from "lucide-react";
+import { Check, Edit3, Plus, X, History, Send, BadgeCheck, Rocket, Pause } from "lucide-react";
 
 type Tab = "programs" | "packages" | "vouchers" | "benefits";
 const tabs: { id: Tab; label: string; hint: string }[] = [
@@ -59,21 +65,32 @@ const emptyProgram = (): LoyaltyProgramInput => ({
   programCode: "",
   programName: "",
   description: "",
-  status: "draft",
+  programType: "loyalty",
   startsAt: null,
   endsAt: null,
+  targetAudience: ["individual"],
+  coveredVehicleTypes: ["car"],
+  serviceCodes: [],
+  partnerIds: [],
+  branchIds: [],
+  salesChannels: ["admin"],
+  conditions: {},
 });
 const emptyPackage = (): ServicePackageInput => ({
   programId: null,
   packageCode: "",
   packageName: "",
   description: "",
+  commerceType: "wash_uses",
   price: 0,
   includedUses: 5,
   validDays: 30,
   coveredVehicleTypes: ["car"],
   coveredModes: ["manual"],
   branchIds: [],
+  targetAudience: ["individual"],
+  salesChannels: ["admin"],
+  benefits: [{ benefitCode: "WASH", benefitName: "Lượt rửa", benefitType: "wash_uses", quantity: 5, serviceCode: null, value: null }],
   status: "draft",
 });
 const emptyVoucher = (): PackageVoucherInput => ({
@@ -121,6 +138,12 @@ export function PackagesPage() {
   const [packageDraft, setPackageDraft] = useState<ServicePackageInput>(emptyPackage);
   const [voucherDraft, setVoucherDraft] = useState<PackageVoucherInput>(emptyVoucher);
   const [benefitDraft, setBenefitDraft] = useState<MembershipBenefitInput>(emptyBenefit);
+  const [programConditionsText, setProgramConditionsText] = useState("{}");
+  const [programServiceCodesText, setProgramServiceCodesText] = useState("");
+  const [programPartnerIdsText, setProgramPartnerIdsText] = useState("");
+  const [programBranchIdsText, setProgramBranchIdsText] = useState("");
+  const [packageBenefitsText, setPackageBenefitsText] = useState(() => JSON.stringify(emptyPackage().benefits, null, 2));
+  const [historyProgramId, setHistoryProgramId] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -129,6 +152,12 @@ export function PackagesPage() {
   const vouchersQuery = useListPackageVouchers({ query: { queryKey: getListPackageVouchersQueryKey() } });
   const benefitsQuery = useListMembershipBenefits({ query: { queryKey: getListMembershipBenefitsQueryKey() } });
   const branchesQuery = useListBranches();
+  const programHistoryQuery = useListLoyaltyProgramHistory(historyProgramId ?? 0, {
+    query: {
+      enabled: historyProgramId !== null,
+      queryKey: getListLoyaltyProgramHistoryQueryKey(historyProgramId ?? 0),
+    },
+  });
   const createProgram = useCreateLoyaltyProgram();
   const updateProgram = useUpdateLoyaltyProgram();
   const createPackage = useCreateServicePackage();
@@ -137,6 +166,10 @@ export function PackagesPage() {
   const updateVoucher = useUpdatePackageVoucher();
   const createBenefit = useCreateMembershipBenefit();
   const updateBenefit = useUpdateMembershipBenefit();
+  const submitProgramAction = useSubmitLoyaltyProgram();
+  const approveProgramAction = useApproveLoyaltyProgram();
+  const publishProgramAction = usePublishLoyaltyProgram();
+  const suspendProgramAction = useSuspendLoyaltyProgram();
 
   const clearNotice = () => { setNotice(""); setError(""); };
   const invalidate = async (key: readonly unknown[]) => cache.invalidateQueries({ queryKey: key });
@@ -144,18 +177,42 @@ export function PackagesPage() {
     createProgram.isPending || updateProgram.isPending ||
     createPackage.isPending || updatePackage.isPending ||
     createVoucher.isPending || updateVoucher.isPending ||
-    createBenefit.isPending || updateBenefit.isPending;
+    createBenefit.isPending || updateBenefit.isPending ||
+    submitProgramAction.isPending || approveProgramAction.isPending ||
+    publishProgramAction.isPending || suspendProgramAction.isPending;
 
   const submitProgram = async (event: FormEvent) => {
     event.preventDefault();
     clearNotice();
     try {
-      const payload = { ...programDraft, startsAt: toIso(programDraft.startsAt), endsAt: toIso(programDraft.endsAt) };
+      let conditions: Record<string, unknown>;
+      try {
+        const parsedConditions: unknown = JSON.parse(programConditionsText || "{}");
+        if (!parsedConditions || typeof parsedConditions !== "object" || Array.isArray(parsedConditions)) {
+          throw new Error("Điều kiện phải là một đối tượng JSON.");
+        }
+        conditions = parsedConditions as Record<string, unknown>;
+      } catch {
+        throw new Error("Điều kiện phải là JSON hợp lệ dạng { ... }.");
+      }
+      const payload = {
+        ...programDraft,
+        startsAt: toIso(programDraft.startsAt),
+        endsAt: toIso(programDraft.endsAt),
+        serviceCodes: programServiceCodesText.split(",").map((item) => item.trim()).filter(Boolean),
+        partnerIds: programPartnerIdsText.split(",").map((item) => item.trim()).filter(Boolean),
+        branchIds: programBranchIdsText.split(",").map((item) => Number(item.trim())).filter((item) => Number.isInteger(item) && item > 0),
+        conditions,
+      };
       if (programId) await updateProgram.mutateAsync({ id: programId, data: payload });
       else await createProgram.mutateAsync({ data: payload });
       await invalidate(getListLoyaltyProgramsQueryKey());
       setProgramDraft(emptyProgram());
       setProgramId(null);
+      setProgramConditionsText("{}");
+      setProgramServiceCodesText("");
+      setProgramPartnerIdsText("");
+      setProgramBranchIdsText("");
       setNotice(programId ? "Đã cập nhật chương trình." : "Đã tạo chương trình.");
     } catch (caught) { setError(messageFrom(caught)); }
   };
@@ -168,11 +225,24 @@ export function PackagesPage() {
       return;
     }
     try {
-      if (packageId) await updatePackage.mutateAsync({ id: packageId, data: packageDraft });
-      else await createPackage.mutateAsync({ data: packageDraft });
+      let benefits: ServicePackageInput["benefits"];
+      try {
+        const parsedBenefits: unknown = JSON.parse(packageBenefitsText || "[]");
+        if (!Array.isArray(parsedBenefits)) throw new Error();
+        benefits = parsedBenefits as ServicePackageInput["benefits"];
+      } catch {
+        throw new Error("Danh sách quyền lợi phải là JSON dạng mảng hợp lệ.");
+      }
+      if (!benefits.length) {
+        throw new Error("Thêm ít nhất một quyền lợi cho gói.");
+      }
+      const payload = { ...packageDraft, benefits };
+      if (packageId) await updatePackage.mutateAsync({ id: packageId, data: payload });
+      else await createPackage.mutateAsync({ data: payload });
       await invalidate(getListServicePackagesQueryKey());
       setPackageDraft(emptyPackage());
       setPackageId(null);
+      setPackageBenefitsText(JSON.stringify(emptyPackage().benefits, null, 2));
       setNotice(packageId ? "Đã cập nhật gói dịch vụ." : "Đã tạo gói dịch vụ.");
     } catch (caught) { setError(messageFrom(caught)); }
   };
@@ -216,11 +286,16 @@ export function PackagesPage() {
   const startEditProgram = (program: LoyaltyProgram) => {
     setProgramId(program.id);
     setProgramDraft({ ...program, startsAt: localDateTime(program.startsAt), endsAt: localDateTime(program.endsAt) });
+    setProgramConditionsText(JSON.stringify(program.conditions ?? {}, null, 2));
+    setProgramServiceCodesText(program.serviceCodes.join(", "));
+    setProgramPartnerIdsText(program.partnerIds.join(", "));
+    setProgramBranchIdsText(program.branchIds.join(", "));
     clearNotice();
   };
   const startEditPackage = (item: ServicePackage) => {
     setPackageId(item.id);
     setPackageDraft({ ...item });
+    setPackageBenefitsText(JSON.stringify(item.benefits?.length ? item.benefits : emptyPackage().benefits, null, 2));
     clearNotice();
   };
   const startEditVoucher = (item: PackageVoucher) => {
@@ -232,6 +307,20 @@ export function PackagesPage() {
     setBenefitId(item.id);
     setBenefitDraft({ ...item });
     clearNotice();
+  };
+
+  const runProgramAction = async (id: number, action: "submit" | "approve" | "publish" | "suspend", note = "") => {
+    clearNotice();
+    try {
+      if (action === "submit") await submitProgramAction.mutateAsync({ id, data: { note } });
+      if (action === "approve") await approveProgramAction.mutateAsync({ id, data: { note } });
+      if (action === "publish") await publishProgramAction.mutateAsync({ id, data: { note } });
+      if (action === "suspend") await suspendProgramAction.mutateAsync({ id, data: { note } });
+      await invalidate(getListLoyaltyProgramsQueryKey());
+      setNotice(action === "submit" ? "Đã gửi chương trình chờ duyệt." :
+        action === "approve" ? "Đã phê duyệt chương trình." :
+          action === "publish" ? "Đã công bố chương trình." : "Đã tạm dừng chương trình.");
+    } catch (caught) { setError(messageFrom(caught)); }
   };
 
   return (
@@ -269,9 +358,37 @@ export function PackagesPage() {
             ) : (
               <div className="divide-y divide-[#edf1ef]">
                 {programsQuery.data.map((program) => (
-                  <div key={program.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
-                    <div><p className="font-semibold text-[#304649]">{program.programName}</p><p className="mt-1 font-mono text-[10px] text-[#82918e]">{program.programCode} · {formatDate(program.startsAt)} – {formatDate(program.endsAt)}</p><p className="mt-1 text-xs text-[#718481]">{program.description || "Không có mô tả"}</p></div>
-                    <div className="flex items-center gap-2"><StatusTag value={program.status} /><button onClick={() => startEditProgram(program)} className="rounded-lg border border-[#d5e1de] p-2 text-[#55736e] hover:bg-white" aria-label={`Sửa ${program.programName}`}><Edit3 size={15} /></button></div>
+                  <div key={program.id} className="space-y-3 px-5 py-4" data-testid={`program-row-${program.id}`}>
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2"><p className="font-semibold text-[#304649]">{program.programName}</p><StatusTag value={program.status} /><span className="rounded-full bg-[#eef5f2] px-2 py-1 text-[10px] text-[#53716a]">v{program.version}</span></div>
+                        <p className="mt-1 font-mono text-[10px] text-[#82918e]">{program.programCode} · {formatDate(program.startsAt)} – {formatDate(program.endsAt)}</p>
+                        <p className="mt-1 text-xs text-[#718481]">{program.description || "Không có mô tả"}</p>
+                        <p className="mt-1 text-[10px] text-[#82918e]">{program.targetAudience.join(", ")} · {program.salesChannels.join(", ")} · {program.branchIds.length ? `${program.branchIds.length} cơ sở` : "toàn mạng lưới"}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        {program.status === "draft" && <ActionButton kind="secondary" onClick={() => void runProgramAction(program.id, "submit")} disabled={saving}><Send size={13} />Gửi duyệt</ActionButton>}
+                        {program.status === "pending_review" && <ActionButton kind="secondary" onClick={() => void runProgramAction(program.id, "approve")} disabled={saving}><BadgeCheck size={13} />Phê duyệt</ActionButton>}
+                        {program.status === "approved" && <ActionButton onClick={() => void runProgramAction(program.id, "publish")} disabled={saving}><Rocket size={13} />Công bố</ActionButton>}
+                        {program.status === "active" && <ActionButton kind="secondary" onClick={() => {
+                          const reason = window.prompt("Nhập lý do tạm dừng chương trình");
+                          if (reason?.trim()) void runProgramAction(program.id, "suspend", reason.trim());
+                        }} disabled={saving}><Pause size={13} />Tạm dừng</ActionButton>}
+                        {program.status === "draft" && <button onClick={() => startEditProgram(program)} className="rounded-lg border border-[#d5e1de] p-2 text-[#55736e] hover:bg-white" aria-label={`Sửa ${program.programName}`}><Edit3 size={15} /></button>}
+                        <button onClick={() => setHistoryProgramId(historyProgramId === program.id ? null : program.id)} className="rounded-lg border border-[#d5e1de] p-2 text-[#55736e] hover:bg-white" aria-label={`Lịch sử ${program.programName}`} data-testid={`button-program-history-${program.id}`}><History size={15} /></button>
+                      </div>
+                    </div>
+                    {historyProgramId === program.id && (
+                      <div className="rounded-xl border border-[#dce7e5] bg-[#f7faf9] p-3" data-testid={`program-history-${program.id}`}>
+                        <p className="text-xs font-semibold text-[#385052]">Lịch sử phiên bản và duyệt</p>
+                        {programHistoryQuery.isLoading ? <p className="mt-2 text-xs text-[#718481]">Đang tải lịch sử…</p> :
+                          programHistoryQuery.isError ? <button onClick={() => void programHistoryQuery.refetch()} className="mt-2 text-xs text-red-700">Không tải được lịch sử. Thử lại</button> :
+                            <div className="mt-2 grid gap-3 md:grid-cols-2">
+                              <div className="space-y-1">{(programHistoryQuery.data?.versions ?? []).map((version) => <p key={version.id} className="text-[11px] text-[#526c69]">v{version.version} · {version.status} · {formatDate(version.createdAt)}</p>)}</div>
+                              <div className="space-y-1">{(programHistoryQuery.data?.events ?? []).map((item) => <p key={item.id} className="text-[11px] text-[#526c69]">{item.eventType} · {item.note || "—"} · {formatDate(item.createdAt)}</p>)}</div>
+                            </div>}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>
@@ -282,13 +399,20 @@ export function PackagesPage() {
             <form onSubmit={submitProgram} className="mt-4 space-y-3">
               <FormField label="Mã chương trình"><input required maxLength={40} value={programDraft.programCode} onChange={(e) => setProgramDraft({ ...programDraft, programCode: e.target.value.toUpperCase() })} className={textInputClass()} /></FormField>
               <FormField label="Tên chương trình"><input required maxLength={120} value={programDraft.programName} onChange={(e) => setProgramDraft({ ...programDraft, programName: e.target.value })} className={textInputClass()} /></FormField>
+              <FormField label="Loại chương trình"><select value={programDraft.programType} onChange={(e) => setProgramDraft({ ...programDraft, programType: e.target.value as LoyaltyProgramInput["programType"] })} className={textInputClass()}><option value="loyalty">Tích lũy thành viên</option><option value="promotion">Khuyến mại</option><option value="enterprise">Doanh nghiệp / đội xe</option></select></FormField>
               <FormField label="Mô tả và điều kiện"><textarea maxLength={1000} value={programDraft.description} onChange={(e) => setProgramDraft({ ...programDraft, description: e.target.value })} className={`${textInputClass()} min-h-20 py-2`} /></FormField>
+              <fieldset className="space-y-2"><legend className="text-xs font-semibold text-[#385052]">Đối tượng áp dụng</legend><div className="flex flex-wrap gap-x-4 gap-y-2">{(["individual", "business", "fleet", "member"] as const).map((item) => <label key={item} className="flex items-center gap-2 text-xs text-[#526c69]"><input type="checkbox" checked={programDraft.targetAudience.includes(item)} onChange={(e) => setProgramDraft({ ...programDraft, targetAudience: e.target.checked ? [...programDraft.targetAudience, item] : programDraft.targetAudience.filter((value) => value !== item) })} />{item}</label>)}</div></fieldset>
+              <fieldset className="space-y-2"><legend className="text-xs font-semibold text-[#385052]">Loại xe áp dụng</legend><div className="flex flex-wrap gap-x-4 gap-y-2">{vehicles.map((item) => <label key={item} className="flex items-center gap-2 text-xs text-[#526c69]"><input type="checkbox" checked={programDraft.coveredVehicleTypes.includes(item)} onChange={(e) => setProgramDraft({ ...programDraft, coveredVehicleTypes: e.target.checked ? [...programDraft.coveredVehicleTypes, item] : programDraft.coveredVehicleTypes.filter((value) => value !== item) })} />{vehicleLabels[item]}</label>)}</div></fieldset>
+              <fieldset className="space-y-2"><legend className="text-xs font-semibold text-[#385052]">Kênh bán</legend><div className="flex flex-wrap gap-x-4 gap-y-2">{(["admin", "partner", "customer", "voucher"] as const).map((item) => <label key={item} className="flex items-center gap-2 text-xs text-[#526c69]"><input type="checkbox" checked={programDraft.salesChannels.includes(item)} onChange={(e) => setProgramDraft({ ...programDraft, salesChannels: e.target.checked ? [...programDraft.salesChannels, item] : programDraft.salesChannels.filter((value) => value !== item) })} />{item}</label>)}</div></fieldset>
+              <div className="grid gap-3 sm:grid-cols-2"><FormField label="Mã dịch vụ (phân tách bằng dấu phẩy)"><input value={programServiceCodesText} onChange={(e) => setProgramServiceCodesText(e.target.value)} className={textInputClass()} /></FormField><FormField label="ID đối tác (UUID, phân tách bằng dấu phẩy)"><input value={programPartnerIdsText} onChange={(e) => setProgramPartnerIdsText(e.target.value)} className={textInputClass()} /></FormField></div>
+              <FormField label="ID cơ sở áp dụng (trống = toàn mạng lưới)"><input value={programBranchIdsText} onChange={(e) => setProgramBranchIdsText(e.target.value)} className={textInputClass()} /></FormField>
+              <FormField label="Điều kiện chi tiết (JSON)"><textarea value={programConditionsText} onChange={(e) => setProgramConditionsText(e.target.value)} className={`${textInputClass()} min-h-24 py-2 font-mono text-xs`} /></FormField>
               <div className="grid gap-3 sm:grid-cols-2">
                 <FormField label="Bắt đầu"><input type="datetime-local" value={localDateTime(programDraft.startsAt)} onChange={(e) => setProgramDraft({ ...programDraft, startsAt: e.target.value || null })} className={textInputClass()} /></FormField>
                 <FormField label="Kết thúc"><input type="datetime-local" value={localDateTime(programDraft.endsAt)} onChange={(e) => setProgramDraft({ ...programDraft, endsAt: e.target.value || null })} className={textInputClass()} /></FormField>
               </div>
-              <FormField label="Trạng thái"><select value={programDraft.status} onChange={(e) => setProgramDraft({ ...programDraft, status: e.target.value as LoyaltyProgramInput["status"] })} className={textInputClass()}><option value="draft">Nháp</option><option value="active">Đang chạy</option><option value="suspended">Tạm dừng</option><option value="ended">Đã kết thúc</option></select></FormField>
-              <div className="flex gap-2"><ActionButton type="submit" disabled={saving}><SubmitLabel pending={saving}>{programId ? "Lưu thay đổi" : "Tạo chương trình"}</SubmitLabel></ActionButton>{programId && <ActionButton kind="secondary" onClick={() => { setProgramDraft(emptyProgram()); setProgramId(null); }}><X size={14} />Hủy</ActionButton>}</div>
+              <p className="rounded-lg bg-[#f2f7f4] px-3 py-2 text-[11px] text-[#607771]">Lưu ở trạng thái nháp. Người tạo gửi duyệt; quản trị viên khác phê duyệt rồi mới công bố.</p>
+              <div className="flex gap-2"><ActionButton type="submit" disabled={saving || programDraft.targetAudience.length === 0 || programDraft.coveredVehicleTypes.length === 0 || programDraft.salesChannels.length === 0}><SubmitLabel pending={saving}>{programId ? "Lưu bản nháp" : "Tạo bản nháp"}</SubmitLabel></ActionButton>{programId && <ActionButton kind="secondary" onClick={() => { setProgramDraft(emptyProgram()); setProgramId(null); setProgramConditionsText("{}"); setProgramServiceCodesText(""); setProgramPartnerIdsText(""); setProgramBranchIdsText(""); }}><X size={14} />Hủy</ActionButton>}</div>
             </form>
           </Panel>
         </div>
@@ -304,7 +428,7 @@ export function PackagesPage() {
               <div className="divide-y divide-[#edf1ef]">
                 {packagesQuery.data.map((item) => (
                   <div key={item.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-4">
-                    <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="font-semibold text-[#304649]">{item.packageName}</p><StatusTag value={item.status} /></div><p className="mt-1 font-mono text-[10px] text-[#82918e]">{item.packageCode} · {item.includedUses} lượt · {item.validDays ? `${item.validDays} ngày` : "Không hết hạn"}</p><p className="mt-1 text-xs text-[#718481]">{money(item.price)} · {item.branchIds.length ? `${item.branchIds.length} cơ sở` : "Toàn mạng lưới"}</p><p className="mt-1 text-[10px] text-[#879693]">{item.coveredVehicleTypes.map((key) => vehicleLabels[key]).join(", ")} · {item.coveredModes.map((key) => modeLabels[key]).join(", ")}</p></div>
+                    <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="font-semibold text-[#304649]">{item.packageName}</p><StatusTag value={item.status} /><span className="rounded-full bg-[#eef5f2] px-2 py-1 text-[10px] text-[#53716a]">{item.commerceType}</span></div><p className="mt-1 font-mono text-[10px] text-[#82918e]">{item.packageCode} · {item.includedUses} lượt · {item.validDays ? `${item.validDays} ngày` : "Không hết hạn"}</p><p className="mt-1 text-xs text-[#718481]">{money(item.price)} · {item.branchIds.length ? `${item.branchIds.length} cơ sở` : "Toàn mạng lưới"}</p><p className="mt-1 text-[10px] text-[#879693]">{item.coveredVehicleTypes.map((key) => vehicleLabels[key]).join(", ")} · {item.coveredModes.map((key) => modeLabels[key]).join(", ")}</p><p className="mt-1 text-[10px] text-[#879693]">{item.benefits?.map((benefit) => `${benefit.benefitName} × ${benefit.quantity}`).join(" · ")}</p></div>
                     <button onClick={() => startEditPackage(item)} className="rounded-lg border border-[#d5e1de] p-2 text-[#55736e] hover:bg-white" aria-label={`Sửa ${item.packageName}`}><Edit3 size={15} /></button>
                   </div>
                 ))}
@@ -318,6 +442,7 @@ export function PackagesPage() {
                 <FormField label="Mã gói"><input required maxLength={40} value={packageDraft.packageCode} onChange={(e) => setPackageDraft({ ...packageDraft, packageCode: e.target.value.toUpperCase() })} className={textInputClass()} /></FormField>
                 <FormField label="Tên gói"><input required maxLength={120} value={packageDraft.packageName} onChange={(e) => setPackageDraft({ ...packageDraft, packageName: e.target.value })} className={textInputClass()} /></FormField>
               </div>
+              <FormField label="Loại thương mại"><select data-testid="select-package-commerce-type" value={packageDraft.commerceType} onChange={(e) => setPackageDraft({ ...packageDraft, commerceType: e.target.value as ServicePackageInput["commerceType"] })} className={textInputClass()}><option value="wash_uses">Gói lượt rửa</option><option value="service_bundle">Gói dịch vụ</option><option value="discount_bundle">Gói giảm giá</option><option value="corporate">Gói doanh nghiệp</option></select></FormField>
               <FormField label="Chương trình"><select value={packageDraft.programId ?? ""} onChange={(e) => setPackageDraft({ ...packageDraft, programId: e.target.value ? Number(e.target.value) : null })} className={textInputClass()}><option value="">Không gắn chương trình</option>{(programsQuery.data ?? []).map((program) => <option key={program.id} value={program.id}>{program.programName}</option>)}</select></FormField>
               <FormField label="Mô tả / điều kiện"><textarea maxLength={1000} value={packageDraft.description} onChange={(e) => setPackageDraft({ ...packageDraft, description: e.target.value })} className={`${textInputClass()} min-h-16 py-2`} /></FormField>
               <div className="grid gap-3 sm:grid-cols-3">
@@ -325,6 +450,9 @@ export function PackagesPage() {
                 <FormField label="Số lượt"><input type="number" min={1} required value={packageDraft.includedUses} onChange={(e) => setPackageDraft({ ...packageDraft, includedUses: Number(e.target.value) })} className={textInputClass()} /></FormField>
                 <FormField label="Hiệu lực (ngày)"><input type="number" min={1} value={packageDraft.validDays ?? ""} onChange={(e) => setPackageDraft({ ...packageDraft, validDays: e.target.value ? Number(e.target.value) : null })} className={textInputClass()} /></FormField>
               </div>
+              <fieldset className="space-y-2"><legend className="text-xs font-semibold text-[#385052]">Đối tượng mua</legend><div className="flex flex-wrap gap-x-4 gap-y-2">{(["individual", "business", "fleet", "member"] as const).map((item) => <label key={item} className="flex items-center gap-2 text-xs text-[#526c69]"><input data-testid={`checkbox-package-audience-${item}`} type="checkbox" checked={packageDraft.targetAudience.includes(item)} onChange={(e) => setPackageDraft({ ...packageDraft, targetAudience: e.target.checked ? [...packageDraft.targetAudience, item] : packageDraft.targetAudience.filter((value) => value !== item) })} />{item}</label>)}</div></fieldset>
+              <fieldset className="space-y-2"><legend className="text-xs font-semibold text-[#385052]">Kênh bán</legend><div className="flex flex-wrap gap-x-4 gap-y-2">{(["admin", "partner", "customer", "voucher"] as const).map((item) => <label key={item} className="flex items-center gap-2 text-xs text-[#526c69]"><input data-testid={`checkbox-package-channel-${item}`} type="checkbox" checked={packageDraft.salesChannels.includes(item)} onChange={(e) => setPackageDraft({ ...packageDraft, salesChannels: e.target.checked ? [...packageDraft.salesChannels, item] : packageDraft.salesChannels.filter((value) => value !== item) })} />{item}</label>)}</div></fieldset>
+              <FormField label="Quyền lợi (JSON array)"><textarea data-testid="input-package-benefits-json" value={packageBenefitsText} onChange={(e) => setPackageBenefitsText(e.target.value)} className={`${textInputClass()} min-h-28 py-2 font-mono text-xs`} /><span className="mt-1 block text-[10px] text-[#81918e]">Mỗi quyền lợi cần mã, tên, loại, số lượng, serviceCode và value. Quyền lợi mua được chụp cùng đơn.</span></FormField>
               <fieldset className="space-y-2"><legend className="text-xs font-semibold text-[#385052]">Áp dụng cho loại xe</legend><div className="flex flex-wrap gap-x-4 gap-y-2">{vehicles.map((item) => <label key={item} className="flex items-center gap-2 text-xs text-[#526c69]"><input type="checkbox" checked={packageDraft.coveredVehicleTypes.includes(item)} onChange={(e) => setPackageDraft({ ...packageDraft, coveredVehicleTypes: e.target.checked ? [...packageDraft.coveredVehicleTypes, item] : packageDraft.coveredVehicleTypes.filter((value) => value !== item) })} />{vehicleLabels[item]}</label>)}</div></fieldset>
               <fieldset className="space-y-2"><legend className="text-xs font-semibold text-[#385052]">Hình thức rửa</legend><div className="flex flex-wrap gap-x-4 gap-y-2">{modes.map((item) => <label key={item} className="flex items-center gap-2 text-xs text-[#526c69]"><input type="checkbox" checked={packageDraft.coveredModes.includes(item)} onChange={(e) => setPackageDraft({ ...packageDraft, coveredModes: e.target.checked ? [...packageDraft.coveredModes, item] : packageDraft.coveredModes.filter((value) => value !== item) })} />{modeLabels[item]}</label>)}</div></fieldset>
               <fieldset className="space-y-2"><legend className="text-xs font-semibold text-[#385052]">Cơ sở áp dụng</legend><label className="flex items-center gap-2 text-xs text-[#526c69]"><input type="checkbox" checked={!packageDraft.branchIds.length} onChange={(e) => setPackageDraft({ ...packageDraft, branchIds: e.target.checked ? [] : (branchesQuery.data ?? []).slice(0, 1).map((branch) => branch.id) })} />Toàn mạng lưới</label>{!packageDraft.branchIds.length ? <p className="text-[10px] text-[#81918e]">Gói có thể sử dụng tại tất cả cơ sở.</p> : <div className="max-h-28 space-y-1 overflow-y-auto rounded-lg border border-[#e0e9e5] p-2">{(branchesQuery.data ?? []).map((branch) => <label key={branch.id} className="flex items-center gap-2 text-xs text-[#526c69]"><input type="checkbox" checked={packageDraft.branchIds.includes(branch.id)} onChange={(e) => setPackageDraft({ ...packageDraft, branchIds: e.target.checked ? [...packageDraft.branchIds, branch.id] : packageDraft.branchIds.filter((id) => id !== branch.id) })} />{branch.name}</label>)}</div>}</fieldset>

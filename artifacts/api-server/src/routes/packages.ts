@@ -1,8 +1,11 @@
-import { Router, type IRouter, type Response } from "express";
+import { Router, type IRouter, type Request, type Response } from "express";
 import {
   AdjustCustomerPackageBody,
   AdjustCustomerPackageParams,
   AdjustCustomerPackageResponse,
+  ApproveLoyaltyProgramBody,
+  ApproveLoyaltyProgramParams,
+  ApproveLoyaltyProgramResponse,
   CreateLoyaltyProgramBody,
   CreateMembershipBenefitBody,
   CreatePackageVoucherBody,
@@ -16,11 +19,20 @@ import {
   ListEligibleCustomerPackagesQueryParams,
   ListEligibleCustomerPackagesResponse,
   ListLoyaltyProgramsResponse,
+  ListLoyaltyProgramHistoryParams,
+  ListLoyaltyProgramHistoryResponse,
   ListMembershipBenefitsResponse,
   ListPackageVouchersResponse,
   ListServicePackagesQueryParams,
   ListServicePackagesResponse,
   RedeemPackageVoucherBody,
+  PublishLoyaltyProgramParams,
+  PublishLoyaltyProgramResponse,
+  SubmitLoyaltyProgramBody,
+  SubmitLoyaltyProgramParams,
+  SubmitLoyaltyProgramResponse,
+  SuspendLoyaltyProgramParams,
+  SuspendLoyaltyProgramResponse,
   UpdateLoyaltyProgramBody,
   UpdateLoyaltyProgramParams,
   UpdateMembershipBenefitBody,
@@ -34,7 +46,9 @@ import {
   branchesTable,
   customerPackageEntitlementsTable,
   db,
+  loyaltyProgramEventsTable,
   loyaltyProgramsTable,
+  loyaltyProgramVersionsTable,
   membershipBenefitsTable,
   packageLedgerTable,
   packageVoucherRedemptionsTable,
@@ -42,10 +56,12 @@ import {
   servicePackageBranchesTable,
   servicePackagesTable,
   usersTable,
+  partnersTable,
 } from "@workspace/db";
 import { asc, desc, eq, inArray } from "drizzle-orm";
 import { getEntitlementStatus, entitlementFitsVisit, issueCustomerPackage, lockIdempotencyKey } from "../lib/customer-packages";
 import { requirePermission } from "../lib/access-control";
+import type { DbTransaction } from "../lib/customer-packages";
 
 const router: IRouter = Router();
 const readPlatform = requirePermission("customers.read", { platformOnly: true });
@@ -151,6 +167,14 @@ async function validateBranchIds(branchIds: number[]) {
   return branches.length === branchIds.length;
 }
 
+async function validatePartnerIds(partnerIds: string[]) {
+  if (new Set(partnerIds).size !== partnerIds.length) return false;
+  if (!partnerIds.length) return true;
+  const partners = await db.select({ id: partnersTable.id }).from(partnersTable)
+    .where(inArray(partnersTable.id, partnerIds));
+  return partners.length === partnerIds.length;
+}
+
 async function programExists(programId: number | null | undefined) {
   if (programId == null) return true;
   const [program] = await db.select({ id: loyaltyProgramsTable.id })
@@ -164,6 +188,92 @@ async function servicePackageExists(packageId: number) {
   return Boolean(servicePackage);
 }
 
+function programSnapshot(row: typeof loyaltyProgramsTable.$inferSelect) {
+  return {
+    programCode: row.programCode,
+    programName: row.programName,
+    description: row.description,
+    programType: row.programType,
+    startsAt: row.startsAt?.toISOString() ?? null,
+    endsAt: row.endsAt?.toISOString() ?? null,
+    targetAudience: row.targetAudience,
+    coveredVehicleTypes: row.coveredVehicleTypes,
+    serviceCodes: row.serviceCodes,
+    partnerIds: row.partnerIds,
+    branchIds: row.branchIds,
+    salesChannels: row.salesChannels,
+    conditions: row.conditions,
+  };
+}
+
+async function addProgramVersion(
+  tx: DbTransaction,
+  row: typeof loyaltyProgramsTable.$inferSelect,
+  createdBy: string | null,
+) {
+  await tx.insert(loyaltyProgramVersionsTable).values({
+    programId: row.id,
+    version: row.version,
+    status: row.status,
+    snapshot: programSnapshot(row),
+    createdBy,
+  });
+}
+
+async function addProgramEvent(
+  tx: DbTransaction,
+  row: typeof loyaltyProgramsTable.$inferSelect,
+  eventType: string,
+  actorId: string | null,
+  note: string,
+) {
+  await tx.insert(loyaltyProgramEventsTable).values({
+    programId: row.id,
+    version: row.version,
+    eventType,
+    actorId,
+    note,
+  });
+}
+
+async function transitionProgram(
+  id: number,
+  eventType: "submitted" | "approved" | "published" | "suspended",
+  actor: string | null,
+  note: string,
+) {
+  return db.transaction(async (tx) => {
+    const [current] = await tx.select().from(loyaltyProgramsTable)
+      .where(eq(loyaltyProgramsTable.id, id)).for("update").limit(1);
+    if (!current) return { error: "not_found" as const };
+    if (
+      (eventType === "submitted" && current.status !== "draft") ||
+      (eventType === "approved" && current.status !== "pending_review") ||
+      (eventType === "published" && current.status !== "approved") ||
+      (eventType === "suspended" && current.status !== "active")
+    ) return { error: "invalid_state" as const };
+    if (eventType === "approved" && (!actor || actor === current.createdBy || actor === current.submittedBy)) {
+      return { error: "self_approval" as const };
+    }
+    const now = new Date();
+    const status = {
+      submitted: "pending_review",
+      approved: "approved",
+      published: "active",
+      suspended: "suspended",
+    }[eventType];
+    const [row] = await tx.update(loyaltyProgramsTable).set({
+      status,
+      ...(eventType === "submitted" ? { submittedBy: actor } : {}),
+      ...(eventType === "approved" ? { approvedBy: actor, approvedAt: now } : {}),
+      ...(eventType === "published" ? { publishedAt: now } : {}),
+      updatedAt: now,
+    }).where(eq(loyaltyProgramsTable.id, id)).returning();
+    await addProgramEvent(tx, row!, eventType, actor, note);
+    return { row: row! };
+  });
+}
+
 router.get("/programs", readPlatform, async (_req, res): Promise<void> => {
   const rows = await db.select().from(loyaltyProgramsTable).orderBy(asc(loyaltyProgramsTable.programName));
   res.json(ListLoyaltyProgramsResponse.parse(rows));
@@ -175,12 +285,28 @@ router.post("/programs", writePlatform, async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+  if (!await validateBranchIds(parsed.data.branchIds)) {
+    res.status(400).json({ error: "Một hoặc nhiều cơ sở không hợp lệ." });
+    return;
+  }
+  if (!await validatePartnerIds(parsed.data.partnerIds)) {
+    res.status(400).json({ error: "Một hoặc nhiều đối tác không hợp lệ." });
+    return;
+  }
   try {
-    const [row] = await db.insert(loyaltyProgramsTable).values({
-      ...parsed.data,
-      startsAt: parsed.data.startsAt ?? null,
-      endsAt: parsed.data.endsAt ?? null,
-    }).returning();
+    const row = await db.transaction(async (tx) => {
+      const [created] = await tx.insert(loyaltyProgramsTable).values({
+        ...parsed.data,
+        status: "draft",
+        startsAt: parsed.data.startsAt ?? null,
+        endsAt: parsed.data.endsAt ?? null,
+        createdBy: actorId(res),
+        version: 1,
+      }).returning();
+      await addProgramVersion(tx, created!, actorId(res));
+      await addProgramEvent(tx, created!, "created", actorId(res), "");
+      return created!;
+    });
     res.status(201).json(ListLoyaltyProgramsResponse.parse([row])[0]);
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -198,18 +324,46 @@ router.patch("/programs/:id", writePlatform, async (req, res): Promise<void> => 
     res.status(400).json({ error: params.success ? "Dữ liệu chương trình không hợp lệ." : params.error.message });
     return;
   }
+  if (!await validateBranchIds(parsed.data.branchIds)) {
+    res.status(400).json({ error: "Một hoặc nhiều cơ sở không hợp lệ." });
+    return;
+  }
+  if (!await validatePartnerIds(parsed.data.partnerIds)) {
+    res.status(400).json({ error: "Một hoặc nhiều đối tác không hợp lệ." });
+    return;
+  }
   try {
-    const [row] = await db.update(loyaltyProgramsTable).set({
-      ...parsed.data,
-      startsAt: parsed.data.startsAt ?? null,
-      endsAt: parsed.data.endsAt ?? null,
-      updatedAt: new Date(),
-    }).where(eq(loyaltyProgramsTable.id, params.data.id)).returning();
-    if (!row) {
+    const result = await db.transaction(async (tx) => {
+      const [current] = await tx.select().from(loyaltyProgramsTable)
+        .where(eq(loyaltyProgramsTable.id, params.data.id)).for("update").limit(1);
+      if (!current) return { error: "not_found" as const };
+      if (current.status !== "draft" || (current.createdBy && current.createdBy !== actorId(res))) {
+        return { error: "not_editable" as const };
+      }
+      const [row] = await tx.update(loyaltyProgramsTable).set({
+        ...parsed.data,
+        startsAt: parsed.data.startsAt ?? null,
+        endsAt: parsed.data.endsAt ?? null,
+        version: current.version + 1,
+        updatedAt: new Date(),
+      }).where(eq(loyaltyProgramsTable.id, params.data.id)).returning();
+      await addProgramVersion(tx, row!, actorId(res));
+      await addProgramEvent(tx, row!, "updated", actorId(res), "");
+      return { row: row! };
+    });
+    if ("error" in result) {
+      if (result.error === "not_found") {
+        res.status(404).json({ error: "Không tìm thấy chương trình." });
+        return;
+      }
+      res.status(409).json({ error: "Chỉ người tạo mới được sửa chương trình ở trạng thái bản nháp." });
+      return;
+    }
+    if (!result.row) {
       res.status(404).json({ error: "Không tìm thấy chương trình." });
       return;
     }
-    res.json(ListLoyaltyProgramsResponse.parse([row])[0]);
+    res.json(ListLoyaltyProgramsResponse.parse([result.row])[0]);
   } catch (error) {
     if (isUniqueViolation(error)) {
       res.status(409).json({ error: "Mã chương trình đã tồn tại." });
@@ -217,6 +371,69 @@ router.patch("/programs/:id", writePlatform, async (req, res): Promise<void> => 
     }
     throw error;
   }
+});
+
+function programActionRoute(
+  eventType: "submitted" | "approved" | "published" | "suspended",
+  paramsSchema: typeof SubmitLoyaltyProgramParams | typeof ApproveLoyaltyProgramParams | typeof PublishLoyaltyProgramParams | typeof SuspendLoyaltyProgramParams,
+  responseSchema: typeof SubmitLoyaltyProgramResponse | typeof ApproveLoyaltyProgramResponse | typeof PublishLoyaltyProgramResponse | typeof SuspendLoyaltyProgramResponse,
+) {
+  return async (req: Request, res: Response): Promise<void> => {
+    const params = paramsSchema.safeParse(req.params);
+    const body = SubmitLoyaltyProgramBody.safeParse(req.body ?? {});
+    if (!params.success) {
+      res.status(400).json({ error: params.error.message });
+      return;
+    }
+    if (!body.success) {
+      res.status(400).json({ error: body.error.message });
+      return;
+    }
+    const note = body.data.note?.trim() ?? "";
+    if (eventType === "suspended" && !note) {
+      res.status(400).json({ error: "Cần ghi lý do tạm dừng chương trình." });
+      return;
+    }
+    const result = await transitionProgram(params.data.id, eventType, actorId(res), note);
+    if ("error" in result) {
+      const message = result.error === "not_found"
+        ? "Không tìm thấy chương trình."
+        : result.error === "self_approval"
+          ? "Người tạo hoặc người gửi duyệt không thể tự phê duyệt chương trình."
+          : "Trạng thái chương trình không cho phép thao tác này.";
+      res.status(result.error === "not_found" ? 404 : 409).json({ error: message });
+      return;
+    }
+    res.json(responseSchema.parse(result.row));
+  };
+}
+
+router.post("/programs/:id/submit", writePlatform, programActionRoute("submitted", SubmitLoyaltyProgramParams, SubmitLoyaltyProgramResponse));
+router.post("/programs/:id/approve", writePlatform, programActionRoute("approved", ApproveLoyaltyProgramParams, ApproveLoyaltyProgramResponse));
+router.post("/programs/:id/publish", writePlatform, programActionRoute("published", PublishLoyaltyProgramParams, PublishLoyaltyProgramResponse));
+router.post("/programs/:id/suspend", writePlatform, programActionRoute("suspended", SuspendLoyaltyProgramParams, SuspendLoyaltyProgramResponse));
+
+router.get("/programs/:id/history", readPlatform, async (req, res): Promise<void> => {
+  const params = ListLoyaltyProgramHistoryParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const [program] = await db.select({ id: loyaltyProgramsTable.id }).from(loyaltyProgramsTable)
+    .where(eq(loyaltyProgramsTable.id, params.data.id)).limit(1);
+  if (!program) {
+    res.status(404).json({ error: "Không tìm thấy chương trình." });
+    return;
+  }
+  const [versions, events] = await Promise.all([
+    db.select().from(loyaltyProgramVersionsTable)
+      .where(eq(loyaltyProgramVersionsTable.programId, program.id))
+      .orderBy(desc(loyaltyProgramVersionsTable.version)),
+    db.select().from(loyaltyProgramEventsTable)
+      .where(eq(loyaltyProgramEventsTable.programId, program.id))
+      .orderBy(desc(loyaltyProgramEventsTable.createdAt)),
+  ]);
+  res.json(ListLoyaltyProgramHistoryResponse.parse({ versions, events }));
 });
 
 router.get("/packages", readPlatform, async (req, res): Promise<void> => {
@@ -255,11 +472,15 @@ router.post("/packages", writePlatform, async (req, res): Promise<void> => {
         packageCode: parsed.data.packageCode,
         packageName: parsed.data.packageName,
         description: parsed.data.description,
+        commerceType: parsed.data.commerceType,
         price: parsed.data.price.toString(),
         includedUses: parsed.data.includedUses,
         validDays: parsed.data.validDays ?? null,
         coveredVehicleTypes: parsed.data.coveredVehicleTypes,
         coveredModes: parsed.data.coveredModes,
+        targetAudience: parsed.data.targetAudience,
+        salesChannels: parsed.data.salesChannels,
+        benefits: parsed.data.benefits,
         status: parsed.data.status,
       }).returning({ id: servicePackagesTable.id });
       if (parsed.data.branchIds.length) {
@@ -302,11 +523,15 @@ router.patch("/packages/:id", writePlatform, async (req, res): Promise<void> => 
         packageCode: parsed.data.packageCode,
         packageName: parsed.data.packageName,
         description: parsed.data.description,
+        commerceType: parsed.data.commerceType,
         price: parsed.data.price.toString(),
         includedUses: parsed.data.includedUses,
         validDays: parsed.data.validDays ?? null,
         coveredVehicleTypes: parsed.data.coveredVehicleTypes,
         coveredModes: parsed.data.coveredModes,
+        targetAudience: parsed.data.targetAudience,
+        salesChannels: parsed.data.salesChannels,
+        benefits: parsed.data.benefits,
         status: parsed.data.status,
         updatedAt: new Date(),
       }).where(eq(servicePackagesTable.id, params.data.id)).returning({ id: servicePackagesTable.id });

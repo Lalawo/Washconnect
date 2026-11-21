@@ -1837,6 +1837,127 @@ paths:
                 $ref: "#/components/schemas/LoyaltyProgram"
         "404":
           description: Program not found
+  /programs/{id}/submit:
+    post:
+      operationId: submitLoyaltyProgram
+      tags: [membership]
+      summary: Submit a draft program for independent review
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramActionInput"
+      responses:
+        "200":
+          description: Program submitted for review
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltyProgram"
+  /programs/{id}/approve:
+    post:
+      operationId: approveLoyaltyProgram
+      tags: [membership]
+      summary: Approve a program as a different administrator
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramActionInput"
+      responses:
+        "200":
+          description: Program approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltyProgram"
+        "409":
+          description: Program is not awaiting review or creator attempted self-approval
+  /programs/{id}/publish:
+    post:
+      operationId: publishLoyaltyProgram
+      tags: [membership]
+      summary: Publish an approved program
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramActionInput"
+      responses:
+        "200":
+          description: Program published
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltyProgram"
+  /programs/{id}/suspend:
+    post:
+      operationId: suspendLoyaltyProgram
+      tags: [membership]
+      summary: Suspend a published program
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProgramActionInput"
+      responses:
+        "200":
+          description: Program suspended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltyProgram"
+  /programs/{id}/history:
+    get:
+      operationId: listLoyaltyProgramHistory
+      tags: [membership]
+      summary: List immutable program versions and approval events
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Program history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltyProgramHistory"
 
   /packages:
     get:
@@ -1901,6 +2022,258 @@ paths:
                 $ref: "#/components/schemas/ServicePackage"
         "404":
           description: Package not found
+
+  /sales/orders:
+    get:
+      operationId: listSalesOrders
+      tags: [membership]
+      summary: List commercial orders for administration
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+        - name: customerId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Commercial order summaries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SalesOrderSummary"
+    post:
+      operationId: createSalesOrder
+      tags: [membership]
+      summary: Create a package or service order from current catalog prices
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesOrderInput"
+      responses:
+        "201":
+          description: Order created; no payment is considered verified
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrder"
+        "409":
+          description: Idempotency conflict or unavailable product
+
+  /sales/orders/{id}:
+    get:
+      operationId: getSalesOrder
+      tags: [membership]
+      summary: Get order lines, payments, allocations, refunds and ledgers
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Commercial order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrder"
+        "404":
+          description: Order not found
+
+  /sales/orders/{id}/payments:
+    post:
+      operationId: createOrderPayment
+      tags: [membership]
+      summary: Record a manual payment receipt awaiting verification
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentReceiptInput"
+      responses:
+        "201":
+          description: Pending manual receipt
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentReceipt"
+
+  /sales/payments/{id}/verify:
+    post:
+      operationId: verifyOrderPayment
+      tags: [membership]
+      summary: Verify a manual payment and allocate it to order lines
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentVerificationInput"
+      responses:
+        "200":
+          description: Verified payment and updated order
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrder"
+        "409":
+          description: Payment is not pending, exceeds balance, or settlement is closed
+
+  /sales/payments/{id}/reject:
+    post:
+      operationId: rejectOrderPayment
+      tags: [membership]
+      summary: Reject a manual receipt without changing order balances
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentRejectionInput"
+      responses:
+        "200":
+          description: Receipt rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentReceipt"
+
+  /sales/orders/{id}/refund-requests:
+    post:
+      operationId: createRefundRequest
+      tags: [membership]
+      summary: Request a refund within paid and unused package value
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefundRequestInput"
+      responses:
+        "201":
+          description: Refund request created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundRequest"
+        "409":
+          description: Requested amount exceeds paid or unused value
+
+  /sales/refunds/{id}/approve:
+    post:
+      operationId: approveRefundRequest
+      tags: [membership]
+      summary: Approve a refund request as a different administrator
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefundDecisionInput"
+      responses:
+        "200":
+          description: Refund approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundRequest"
+
+  /sales/refunds/{id}/reject:
+    post:
+      operationId: rejectRefundRequest
+      tags: [membership]
+      summary: Reject a refund request with an auditable reason
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefundRejectionInput"
+      responses:
+        "200":
+          description: Refund rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefundRequest"
+
+  /sales/refunds/{id}/process:
+    post:
+      operationId: processRefundRequest
+      tags: [membership]
+      summary: Record manually processed refund and revoke unused package rights
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RefundProcessInput"
+      responses:
+        "200":
+          description: Refund processed and ledgers updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrder"
 
   /customers/{id}/packages:
     get:
@@ -4854,7 +5227,7 @@ components:
           format: date-time
     LoyaltyProgramInput:
       type: object
-      required: [programCode, programName, description, status]
+      required: [programCode, programName, description, programType, targetAudience, coveredVehicleTypes, serviceCodes, partnerIds, branchIds, salesChannels, conditions]
       properties:
         programCode:
           type: string
@@ -4867,33 +5240,119 @@ components:
         description:
           type: string
           maxLength: 1000
-        status:
+        programType:
           type: string
-          enum: [draft, active, suspended, ended]
+          enum: [loyalty, promotion, enterprise]
         startsAt:
           type: ["string", "null"]
           format: date-time
         endsAt:
           type: ["string", "null"]
           format: date-time
+        targetAudience:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [individual, business, fleet, member]
+        coveredVehicleTypes:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [motorcycle, car, commercial]
+        serviceCodes:
+          type: array
+          items:
+            type: string
+        partnerIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+        branchIds:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+        salesChannels:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [admin, partner, customer, voucher]
+        conditions:
+          type: object
+          additionalProperties: true
     LoyaltyProgram:
-      allOf:
-        - $ref: "#/components/schemas/LoyaltyProgramInput"
-        - type: object
-          required: [id, createdAt, updatedAt]
-          properties:
-            id:
-              type: integer
-            createdAt:
-              type: string
-              format: date-time
-            updatedAt:
-              type: string
-              format: date-time
+      type: object
+      required: [id, programCode, programName, description, programType, status, startsAt, endsAt, targetAudience, coveredVehicleTypes, serviceCodes, partnerIds, branchIds, salesChannels, conditions, version, createdBy, submittedBy, approvedBy, approvedAt, publishedAt, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        programCode: { type: string }
+        programName: { type: string }
+        description: { type: string }
+        programType: { type: string, enum: [loyalty, promotion, enterprise] }
+        status: { type: string, enum: [draft, pending_review, approved, active, suspended, ended] }
+        startsAt: { type: ["string", "null"], format: date-time }
+        endsAt: { type: ["string", "null"], format: date-time }
+        targetAudience: { type: array, items: { type: string, enum: [individual, business, fleet, member] } }
+        coveredVehicleTypes: { type: array, items: { type: string, enum: [motorcycle, car, commercial] } }
+        serviceCodes: { type: array, items: { type: string } }
+        partnerIds: { type: array, items: { type: string, format: uuid } }
+        branchIds: { type: array, items: { type: integer } }
+        salesChannels: { type: array, items: { type: string, enum: [admin, partner, customer, voucher] } }
+        conditions: { type: object, additionalProperties: true }
+        version: { type: integer }
+        createdBy: { type: ["string", "null"] }
+        submittedBy: { type: ["string", "null"] }
+        approvedBy: { type: ["string", "null"] }
+        approvedAt: { type: ["string", "null"], format: date-time }
+        publishedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ProgramActionInput:
+      type: object
+      properties:
+        note:
+          type: string
+          maxLength: 500
+    LoyaltyProgramVersion:
+      type: object
+      required: [id, programId, version, status, snapshot, createdBy, createdAt]
+      properties:
+        id: { type: integer }
+        programId: { type: integer }
+        version: { type: integer }
+        status: { type: string }
+        snapshot: { type: object, additionalProperties: true }
+        createdBy: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+    LoyaltyProgramEvent:
+      type: object
+      required: [id, programId, version, eventType, actorId, note, createdAt]
+      properties:
+        id: { type: integer }
+        programId: { type: integer }
+        version: { type: integer }
+        eventType: { type: string }
+        actorId: { type: ["string", "null"] }
+        note: { type: string }
+        createdAt: { type: string, format: date-time }
+    LoyaltyProgramHistory:
+      type: object
+      required: [versions, events]
+      properties:
+        versions:
+          type: array
+          items: { $ref: "#/components/schemas/LoyaltyProgramVersion" }
+        events:
+          type: array
+          items: { $ref: "#/components/schemas/LoyaltyProgramEvent" }
 
     ServicePackageInput:
       type: object
-      required: [packageCode, packageName, description, price, includedUses, coveredVehicleTypes, coveredModes, branchIds, status]
+      required: [packageCode, packageName, description, commerceType, price, includedUses, coveredVehicleTypes, coveredModes, branchIds, targetAudience, salesChannels, benefits, status]
       properties:
         programId:
           type: ["integer", "null"]
@@ -4908,6 +5367,9 @@ components:
         description:
           type: string
           maxLength: 1000
+        commerceType:
+          type: string
+          enum: [wash_uses, service_bundle, discount_bundle, corporate]
         price:
           type: number
           minimum: 0
@@ -4935,9 +5397,35 @@ components:
             type: integer
             minimum: 1
           description: Empty means all active network locations.
+        targetAudience:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [individual, business, fleet, member]
+        salesChannels:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [admin, partner, customer, voucher]
+        benefits:
+          type: array
+          items:
+            $ref: "#/components/schemas/PackageBenefit"
         status:
           type: string
           enum: [draft, active, suspended, archived]
+    PackageBenefit:
+      type: object
+      required: [benefitCode, benefitName, benefitType, quantity, serviceCode, value]
+      properties:
+        benefitCode: { type: string, minLength: 2, maxLength: 40 }
+        benefitName: { type: string, minLength: 2, maxLength: 120 }
+        benefitType: { type: string, enum: [wash_uses, service, discount] }
+        quantity: { type: integer, minimum: 1 }
+        serviceCode: { type: ["string", "null"], maxLength: 40 }
+        value: { type: ["number", "null"], minimum: 0 }
     ServicePackage:
       allOf:
         - $ref: "#/components/schemas/ServicePackageInput"
@@ -4946,12 +5434,228 @@ components:
           properties:
             id:
               type: integer
+            commerceType:
+              type: string
+            targetAudience:
+              type: array
+              items: { type: string, enum: [individual, business, fleet, member] }
+            salesChannels:
+              type: array
+              items: { type: string, enum: [admin, partner, customer, voucher] }
+            benefits:
+              type: array
+              items: { $ref: "#/components/schemas/PackageBenefit" }
             createdAt:
               type: string
               format: date-time
             updatedAt:
               type: string
               format: date-time
+
+    SalesOrderInput:
+      type: object
+      required: [orderType, customerId, branchId, packageId, serviceLines, discountAmount, discountReason, channel, idempotencyKey]
+      properties:
+        orderType:
+          type: string
+          enum: [package, service]
+        customerId:
+          type: integer
+          minimum: 1
+        branchId:
+          type: ["integer", "null"]
+          minimum: 1
+        packageId:
+          type: ["integer", "null"]
+          minimum: 1
+        serviceLines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesServiceLineInput"
+        discountAmount:
+          type: number
+          minimum: 0
+        discountReason:
+          type: string
+          maxLength: 300
+        channel:
+          type: string
+          enum: [admin, partner, customer, voucher]
+        idempotencyKey:
+          type: string
+          minLength: 8
+          maxLength: 120
+    SalesServiceLineInput:
+      type: object
+      required: [serviceCode, quantity]
+      properties:
+        serviceCode: { type: string, minLength: 1, maxLength: 40 }
+        quantity: { type: integer, minimum: 1, maximum: 100 }
+    SalesOrderSummary:
+      type: object
+      required: [id, publicId, orderType, status, customerId, customerName, branchId, branchName, packageId, packageName, channel, currency, subtotal, discountAmount, totalAmount, paidAmount, dueAmount, refundedAmount, hasPendingPayment, packageEntitlementId, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        publicId: { type: string }
+        orderType: { type: string, enum: [package, service] }
+        status: { type: string, enum: [pending_payment, partially_paid, paid, fulfilled, cancelled, refund_pending, partially_refunded, refunded] }
+        customerId: { type: integer }
+        customerName: { type: string }
+        branchId: { type: ["integer", "null"] }
+        branchName: { type: ["string", "null"] }
+        packageId: { type: ["integer", "null"] }
+        packageName: { type: ["string", "null"] }
+        channel: { type: string }
+        currency: { type: string }
+        subtotal: { type: number }
+        discountAmount: { type: number }
+        totalAmount: { type: number }
+        paidAmount: { type: number }
+        dueAmount: { type: number }
+        refundedAmount: { type: number }
+        hasPendingPayment: { type: boolean }
+        packageEntitlementId: { type: ["integer", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    SalesOrderLine:
+      type: object
+      required: [id, orderId, lineType, packageId, serviceCode, title, quantity, unitPrice, discountAmount, totalAmount, paidAmount, refundedAmount, snapshot, createdAt]
+      properties:
+        id: { type: integer }
+        orderId: { type: integer }
+        lineType: { type: string, enum: [package, service] }
+        packageId: { type: ["integer", "null"] }
+        serviceCode: { type: ["string", "null"] }
+        title: { type: string }
+        quantity: { type: integer }
+        unitPrice: { type: number }
+        discountAmount: { type: number }
+        totalAmount: { type: number }
+        paidAmount: { type: number }
+        refundedAmount: { type: number }
+        snapshot: { type: object, additionalProperties: true }
+        createdAt: { type: string, format: date-time }
+    PaymentReceiptInput:
+      type: object
+      required: [amount, paymentMethod, reference, idempotencyKey]
+      properties:
+        amount: { type: number, exclusiveMinimum: 0 }
+        paymentMethod: { type: string, enum: [cash, qr, bank_transfer] }
+        reference: { type: string, maxLength: 120 }
+        idempotencyKey: { type: string, minLength: 8, maxLength: 120 }
+    PaymentReceipt:
+      type: object
+      required: [id, publicId, orderId, amount, paymentMethod, status, reference, verificationNote, idempotencyKey, createdBy, verifiedBy, verifiedAt, createdAt]
+      properties:
+        id: { type: integer }
+        publicId: { type: string }
+        orderId: { type: integer }
+        amount: { type: number }
+        paymentMethod: { type: string, enum: [cash, qr, bank_transfer] }
+        status: { type: string, enum: [pending_verification, verified, rejected] }
+        reference: { type: ["string", "null"] }
+        verificationNote: { type: ["string", "null"] }
+        idempotencyKey: { type: string }
+        createdBy: { type: ["string", "null"] }
+        verifiedBy: { type: ["string", "null"] }
+        verifiedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+    PaymentVerificationInput:
+      type: object
+      properties:
+        verificationNote: { type: string, maxLength: 500 }
+    PaymentRejectionInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    PaymentAllocation:
+      type: object
+      required: [id, paymentReceiptId, orderId, orderLineId, amount, idempotencyKey, createdAt]
+      properties:
+        id: { type: integer }
+        paymentReceiptId: { type: integer }
+        orderId: { type: integer }
+        orderLineId: { type: integer }
+        amount: { type: number }
+        idempotencyKey: { type: string }
+        createdAt: { type: string, format: date-time }
+    PaymentLedgerEntry:
+      type: object
+      required: [id, orderId, paymentReceiptId, refundRequestId, action, amount, idempotencyKey, actorId, details, createdAt]
+      properties:
+        id: { type: integer }
+        orderId: { type: integer }
+        paymentReceiptId: { type: ["integer", "null"] }
+        refundRequestId: { type: ["integer", "null"] }
+        action: { type: string }
+        amount: { type: number }
+        idempotencyKey: { type: string }
+        actorId: { type: ["string", "null"] }
+        details: { type: object, additionalProperties: true }
+        createdAt: { type: string, format: date-time }
+    RefundRequestInput:
+      type: object
+      required: [amount, reason, idempotencyKey]
+      properties:
+        amount: { type: number, exclusiveMinimum: 0 }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+        idempotencyKey: { type: string, minLength: 8, maxLength: 120 }
+    RefundDecisionInput:
+      type: object
+      properties:
+        note: { type: string, maxLength: 500 }
+    RefundProcessInput:
+      type: object
+      required: [manualReference]
+      properties:
+        manualReference: { type: string, minLength: 2, maxLength: 120 }
+    RefundRejectionInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+    RefundRequest:
+      type: object
+      required: [id, publicId, orderId, paymentReceiptId, amount, status, reason, decisionNote, idempotencyKey, requestedBy, approvedBy, processedBy, requestedAt, approvedAt, processedAt]
+      properties:
+        id: { type: integer }
+        publicId: { type: string }
+        orderId: { type: integer }
+        paymentReceiptId: { type: ["integer", "null"] }
+        amount: { type: number }
+        status: { type: string, enum: [requested, approved, rejected, processed] }
+        reason: { type: string }
+        decisionNote: { type: ["string", "null"] }
+        idempotencyKey: { type: string }
+        requestedBy: { type: ["string", "null"] }
+        approvedBy: { type: ["string", "null"] }
+        processedBy: { type: ["string", "null"] }
+        requestedAt: { type: string, format: date-time }
+        approvedAt: { type: ["string", "null"], format: date-time }
+        processedAt: { type: ["string", "null"], format: date-time }
+    SalesOrder:
+      allOf:
+        - $ref: "#/components/schemas/SalesOrderSummary"
+        - type: object
+          required: [termsSnapshot, lines, payments, allocations, refunds, paymentLedger]
+          properties:
+            termsSnapshot: { type: object, additionalProperties: true }
+            lines:
+              type: array
+              items: { $ref: "#/components/schemas/SalesOrderLine" }
+            payments:
+              type: array
+              items: { $ref: "#/components/schemas/PaymentReceipt" }
+            allocations:
+              type: array
+              items: { $ref: "#/components/schemas/PaymentAllocation" }
+            refunds:
+              type: array
+              items: { $ref: "#/components/schemas/RefundRequest" }
+            paymentLedger:
+              type: array
+              items: { $ref: "#/components/schemas/PaymentLedgerEntry" }
 
     CustomerPackage:
       type: object

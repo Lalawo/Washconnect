@@ -5,10 +5,42 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
-import type { LoyaltyProgramInput } from './loyaltyProgramInput';
+import type { LoyaltyProgramConditions } from './loyaltyProgramConditions';
+import type { LoyaltyProgramCoveredVehicleTypesItem } from './loyaltyProgramCoveredVehicleTypesItem';
+import type { LoyaltyProgramProgramType } from './loyaltyProgramProgramType';
+import type { LoyaltyProgramSalesChannelsItem } from './loyaltyProgramSalesChannelsItem';
+import type { LoyaltyProgramStatus } from './loyaltyProgramStatus';
+import type { LoyaltyProgramTargetAudienceItem } from './loyaltyProgramTargetAudienceItem';
 
-export type LoyaltyProgram = LoyaltyProgramInput & {
+export interface LoyaltyProgram {
   id: number;
+  programCode: string;
+  programName: string;
+  description: string;
+  programType: LoyaltyProgramProgramType;
+  status: LoyaltyProgramStatus;
+  /** @nullable */
+  startsAt: Date | null;
+  /** @nullable */
+  endsAt: Date | null;
+  targetAudience: LoyaltyProgramTargetAudienceItem[];
+  coveredVehicleTypes: LoyaltyProgramCoveredVehicleTypesItem[];
+  serviceCodes: string[];
+  partnerIds: string[];
+  branchIds: number[];
+  salesChannels: LoyaltyProgramSalesChannelsItem[];
+  conditions: LoyaltyProgramConditions;
+  version: number;
+  /** @nullable */
+  createdBy: string | null;
+  /** @nullable */
+  submittedBy: string | null;
+  /** @nullable */
+  approvedBy: string | null;
+  /** @nullable */
+  approvedAt: Date | null;
+  /** @nullable */
+  publishedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
-};
+}

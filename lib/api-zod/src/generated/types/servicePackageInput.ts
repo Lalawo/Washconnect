@@ -5,9 +5,13 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { PackageBenefit } from './packageBenefit';
+import type { ServicePackageInputCommerceType } from './servicePackageInputCommerceType';
 import type { ServicePackageInputCoveredModesItem } from './servicePackageInputCoveredModesItem';
 import type { ServicePackageInputCoveredVehicleTypesItem } from './servicePackageInputCoveredVehicleTypesItem';
+import type { ServicePackageInputSalesChannelsItem } from './servicePackageInputSalesChannelsItem';
 import type { ServicePackageInputStatus } from './servicePackageInputStatus';
+import type { ServicePackageInputTargetAudienceItem } from './servicePackageInputTargetAudienceItem';
 
 export interface ServicePackageInput {
   /** @nullable */
@@ -24,6 +28,7 @@ export interface ServicePackageInput {
   packageName: string;
   /** @maxLength 1000 */
   description: string;
+  commerceType: ServicePackageInputCommerceType;
   /** @minimum 0 */
   price: number;
   /** @minimum 1 */
@@ -39,5 +44,10 @@ export interface ServicePackageInput {
   coveredModes: ServicePackageInputCoveredModesItem[];
   /** Empty means all active network locations. */
   branchIds: number[];
+  /** @minItems 1 */
+  targetAudience: ServicePackageInputTargetAudienceItem[];
+  /** @minItems 1 */
+  salesChannels: ServicePackageInputSalesChannelsItem[];
+  benefits: PackageBenefit[];
   status: ServicePackageInputStatus;
 }

@@ -1,1 +1,2 @@
 - [Development portal entry](development-portal-entry.md) — In development, portal entry should be one click without username or password.
+- [API integration test runtime](api-integration-test-runtime.md) — Bundle TypeScript tests that import workspace source; Node's built-in type stripping cannot resolve directory imports.

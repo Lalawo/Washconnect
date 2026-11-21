@@ -5,10 +5,17 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { PackageBenefit } from './packageBenefit';
 import type { ServicePackageInput } from './servicePackageInput';
+import type { ServicePackageSalesChannelsItem } from './servicePackageSalesChannelsItem';
+import type { ServicePackageTargetAudienceItem } from './servicePackageTargetAudienceItem';
 
 export type ServicePackage = ServicePackageInput & {
   id: number;
+  commerceType?: string;
+  targetAudience?: ServicePackageTargetAudienceItem[];
+  salesChannels?: ServicePackageSalesChannelsItem[];
+  benefits?: PackageBenefit[];
   createdAt: Date;
   updatedAt: Date;
 };
