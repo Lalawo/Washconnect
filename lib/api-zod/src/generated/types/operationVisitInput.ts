@@ -34,5 +34,7 @@ export interface OperationVisitInput {
      */
   customer: string;
   customerKind: OperationVisitInputCustomerKind;
+  /** @minimum 1 */
+  customerId?: number;
   mode: OperationVisitInputMode;
 }

@@ -16,7 +16,9 @@ import {
   db,
   washOrdersTable,
   membershipsTable,
+  washBoxesTable,
   washServicesTable,
+  washSessionsTable,
   usersTable,
   washVisitEventsTable,
   washVisitsTable,
@@ -25,6 +27,7 @@ import {
 } from "@workspace/db";
 import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { membershipEligibilityError } from "../lib/membership-eligibility";
+import { findBranchCustomerAtBranch } from "../lib/branch-customers";
 
 const router: IRouter = Router();
 const operationEventClients = new Map<number, Set<Response>>();
@@ -127,6 +130,7 @@ async function getVisitView(id: number) {
     type: row.visit.vehicleType,
     customer: row.visit.customerName,
     customerKind: row.visit.customerKind,
+    customerId: row.visit.customerId,
     mode: row.visit.washMode,
     status: row.visit.status,
     services: row.order?.services ?? [],
@@ -220,6 +224,7 @@ router.get("/operations/visits", async (req, res): Promise<void> => {
       type: visit.vehicleType,
       customer: visit.customerName,
       customerKind: visit.customerKind,
+      customerId: visit.customerId,
       mode: visit.washMode,
       status: visit.status,
       services: order?.services ?? [],
@@ -257,6 +262,27 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Không tìm thấy cơ sở." });
     return;
   }
+  let customerId: number | null = null;
+  let customerName = parsed.data.customer;
+  if (parsed.data.customerKind === "customer") {
+    if (parsed.data.customerId === undefined) {
+      res.status(400).json({ error: "Chọn hồ sơ khách hàng trước khi tạo lượt xe." });
+      return;
+    }
+    const customer = await findBranchCustomerAtBranch(
+      parsed.data.branchId,
+      parsed.data.customerId,
+    );
+    if (!customer) {
+      res.status(404).json({ error: "Không tìm thấy hồ sơ tại chi nhánh này." });
+      return;
+    }
+    customerId = customer.id;
+    customerName = customer.name;
+  } else if (parsed.data.customerId !== undefined) {
+    res.status(400).json({ error: "Khách vãng lai không thể gắn hồ sơ khách hàng." });
+    return;
+  }
 
   const plate = normalizePlate(parsed.data.plate);
   const publicId = `WV-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
@@ -272,8 +298,9 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
           confidence: parsed.data.confidence,
           lane: parsed.data.lane,
           vehicleType: parsed.data.type,
-          customerName: parsed.data.customer,
+          customerName,
           customerKind: parsed.data.customerKind,
+          customerId,
           washMode: parsed.data.mode,
           status: "waiting",
         })
@@ -332,16 +359,67 @@ router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
         .limit(1);
       if (existingOrder) return { error: "locked" as const };
 
+      const getLinkedCustomer = async (customerId: number) => {
+        const [customer] = await tx
+          .select({ id: usersTable.id, name: usersTable.name })
+          .from(usersTable)
+          .innerJoin(washSessionsTable, eq(washSessionsTable.userId, usersTable.id))
+          .innerJoin(washBoxesTable, eq(washBoxesTable.id, washSessionsTable.boxId))
+          .where(
+            and(
+              eq(usersTable.id, customerId),
+              eq(usersTable.role, "customer"),
+              eq(washBoxesTable.branchId, visit.branchId),
+            ),
+          )
+          .limit(1);
+        return customer ?? null;
+      };
+
       const patch: Partial<typeof washVisitsTable.$inferInsert> = { updatedAt: new Date() };
       if (parsed.data.plate !== undefined) patch.plateNumber = normalizePlate(parsed.data.plate);
       if (parsed.data.confidence !== undefined) patch.confidence = parsed.data.confidence;
       if (parsed.data.lane !== undefined) patch.lane = parsed.data.lane;
       if (parsed.data.type !== undefined) patch.vehicleType = parsed.data.type;
-      if (parsed.data.customer !== undefined) patch.customerName = parsed.data.customer;
-      if (parsed.data.customerKind !== undefined) {
-        patch.customerKind = parsed.data.customerKind;
-        if (parsed.data.customerKind === "walkin" && parsed.data.customer === undefined) {
-          patch.customerName = "Khách vãng lai";
+      if (parsed.data.customerId !== undefined) {
+        if (parsed.data.customerId === null) {
+          patch.customerId = null;
+          if (parsed.data.customerKind === "customer") {
+            if (visit.customerId) return { error: "customer_required" as const };
+            patch.customerKind = "customer";
+            patch.customerName = parsed.data.customer?.trim() || visit.customerName;
+          } else {
+            patch.customerKind = "walkin";
+            patch.customerName = parsed.data.customer?.trim() || "Khách vãng lai";
+          }
+        } else {
+          if (parsed.data.customerKind === "walkin") {
+            return { error: "customer_kind_mismatch" as const };
+          }
+          const customer = await getLinkedCustomer(parsed.data.customerId);
+          if (!customer) return { error: "customer_not_in_branch" as const };
+          patch.customerId = customer.id;
+          patch.customerKind = "customer";
+          patch.customerName = customer.name;
+        }
+      } else if (parsed.data.customerKind === "walkin") {
+        patch.customerId = null;
+        patch.customerKind = "walkin";
+        patch.customerName = parsed.data.customer?.trim() || "Khách vãng lai";
+      } else if (parsed.data.customerKind === "customer") {
+        if (!visit.customerId) return { error: "customer_required" as const };
+        const customer = await getLinkedCustomer(visit.customerId);
+        if (!customer) return { error: "customer_not_in_branch" as const };
+        patch.customerId = customer.id;
+        patch.customerKind = "customer";
+        patch.customerName = customer.name;
+      } else if (parsed.data.customer !== undefined) {
+        if (visit.customerId) {
+          const customer = await getLinkedCustomer(visit.customerId);
+          if (!customer) return { error: "customer_not_in_branch" as const };
+          patch.customerName = customer.name;
+        } else {
+          patch.customerName = parsed.data.customer;
         }
       }
       if (parsed.data.mode !== undefined) patch.washMode = parsed.data.mode;
@@ -355,9 +433,23 @@ router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
     });
 
     if ("error" in updatedId) {
-      res.status(updatedId.error === "not_found" ? 404 : 409).json({
-        error: updatedId.error === "not_found" ? "Không tìm thấy lượt xe." : "Đơn đã xác nhận, không thể sửa thông tin tiếp nhận.",
-      });
+      const statusCode =
+        updatedId.error === "not_found" || updatedId.error === "customer_not_in_branch"
+          ? 404
+          : updatedId.error === "locked"
+            ? 409
+            : 400;
+      const message =
+        updatedId.error === "not_found"
+          ? "Không tìm thấy lượt xe."
+          : updatedId.error === "locked"
+            ? "Đơn đã xác nhận, không thể sửa thông tin tiếp nhận."
+            : updatedId.error === "customer_not_in_branch"
+              ? "Không tìm thấy hồ sơ tại chi nhánh này."
+              : updatedId.error === "customer_required"
+                ? "Chọn hồ sơ khách hàng trước khi gắn khách vào lượt xe."
+                : "Loại khách và hồ sơ được chọn không khớp.";
+      res.status(statusCode).json({ error: message });
       return;
     }
     const response = await getVisitView(updatedId.id);
@@ -462,9 +554,10 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
         .limit(1);
       if (
         visit.customerKind !== "customer" ||
+        !visit.customerId ||
+        membership.userId !== visit.customerId ||
         !customer ||
-        customer.role !== "customer" ||
-        customer.name !== visit.customerName
+        customer.role !== "customer"
       ) {
         return { error: "membership_customer_mismatch" as const };
       }
@@ -616,9 +709,10 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
               .limit(1);
             if (
               visit.customerKind !== "customer" ||
+              !visit.customerId ||
+              membership.userId !== visit.customerId ||
               !customer ||
-              customer.role !== "customer" ||
-              customer.name !== visit.customerName
+              customer.role !== "customer"
             ) {
               return { error: "membership_customer_mismatch" as const };
             }

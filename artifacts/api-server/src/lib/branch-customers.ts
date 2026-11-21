@@ -22,6 +22,23 @@ function toIsoString(value: Date | null) {
   return value.toISOString();
 }
 
+export async function findBranchCustomerAtBranch(branchId: number, customerId: number) {
+  const [customer] = await db
+    .select({ id: usersTable.id, name: usersTable.name })
+    .from(usersTable)
+    .innerJoin(washSessionsTable, eq(washSessionsTable.userId, usersTable.id))
+    .innerJoin(washBoxesTable, eq(washBoxesTable.id, washSessionsTable.boxId))
+    .where(
+      and(
+        eq(usersTable.id, customerId),
+        eq(usersTable.role, "customer"),
+        eq(washBoxesTable.branchId, branchId),
+      ),
+    )
+    .limit(1);
+  return customer ?? null;
+}
+
 export async function listBranchCustomers(branchId: number, search: string) {
   const searchPattern = `%${escapeLike(search.trim())}%`;
   const lastVisitAtBranch = max(washSessionsTable.startTime);

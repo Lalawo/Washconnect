@@ -7,8 +7,12 @@ import operationsRouter from "../src/routes/operations";
 import {
   branchesTable,
   db,
+  membershipsTable,
   pool,
+  usersTable,
+  washBoxesTable,
   washOrdersTable,
+  washSessionsTable,
   washServicesTable,
   washVisitEventsTable,
   washVisitsTable,
@@ -17,6 +21,11 @@ import {
 import { eq, inArray } from "drizzle-orm";
 
 let branchId: number | undefined;
+let customerId: number | undefined;
+let otherCustomerId: number | undefined;
+let membershipId: number | undefined;
+let boxId: number | undefined;
+let boxCode = "";
 let server: ReturnType<typeof app.listen> | undefined;
 let baseUrl: string;
 const testRunId = crypto.randomUUID().replaceAll("-", "");
@@ -49,10 +58,16 @@ function visitPayload(plate: string) {
   };
 }
 
-async function confirmOrder(visitId: number, serviceCode: string) {
+async function confirmOrder(
+  visitId: number,
+  serviceCode: string,
+  paymentMethod: "cash" | "package" = "cash",
+  membershipId?: number,
+) {
   return post(`/operations/visits/${visitId}/confirm-order`, {
     services: [serviceCode],
-    paymentMethod: "cash",
+    paymentMethod,
+    ...(membershipId === undefined ? {} : { membershipId }),
   });
 }
 
@@ -62,6 +77,43 @@ before(async () => {
     .values({ name: "Operations test branch", address: "Test-only address" })
     .returning({ id: branchesTable.id });
   branchId = branch.id;
+
+  const unique = crypto.randomUUID().replaceAll("-", "");
+  const customers = await db
+    .insert(usersTable)
+    .values([
+      {
+        name: "Branch-linked integration customer",
+        phone: `090${unique.slice(0, 7)}`,
+        passwordHash: "integration-test-only",
+        role: "customer",
+      },
+      {
+        name: "Branch-linked integration customer",
+        phone: `091${unique.slice(7, 14)}`,
+        passwordHash: "integration-test-only",
+        role: "customer",
+      },
+    ])
+    .returning({ id: usersTable.id });
+  customerId = customers[0]!.id;
+  otherCustomerId = customers[1]!.id;
+  const [membership] = await db
+    .insert(membershipsTable)
+    .values({ userId: customerId, cardNumber: `OPS-${unique.slice(0, 8)}` })
+    .returning({ id: membershipsTable.id });
+  membershipId = membership.id;
+
+  boxCode = `OPS-TEST-${crypto.randomUUID()}`;
+  const [box] = await db
+    .insert(washBoxesTable)
+    .values({ branchId, boxCode })
+    .returning({ id: washBoxesTable.id });
+  boxId = box.id;
+  await db.insert(washSessionsTable).values([
+    { boxId, boxCode, userId: customerId, status: "completed", plateNumber: "51C-888.88" },
+    { boxId, boxCode, userId: otherCustomerId, status: "completed", plateNumber: "51C-777.77" },
+  ]);
 
   const app = express();
   app.use(express.json());
@@ -93,9 +145,47 @@ after(async () => {
       await db.delete(washOrdersTable).where(inArray(washOrdersTable.visitId, visitIds));
       await db.delete(washVisitsTable).where(eq(washVisitsTable.branchId, branchId));
     }
+    if (customerId !== undefined && otherCustomerId !== undefined) {
+      await db.delete(washSessionsTable).where(inArray(washSessionsTable.userId, [customerId, otherCustomerId]));
+    }
+    if (boxId !== undefined) {
+      await db.delete(washBoxesTable).where(eq(washBoxesTable.id, boxId));
+    }
+    if (membershipId !== undefined) {
+      await db.delete(membershipsTable).where(eq(membershipsTable.id, membershipId));
+    }
+    if (customerId !== undefined && otherCustomerId !== undefined) {
+      await db.delete(usersTable).where(inArray(usersTable.id, [customerId, otherCustomerId]));
+    }
     await db.delete(branchesTable).where(eq(branchesTable.id, branchId));
   }
   await pool.end();
+});
+
+test("links returning customers by ID and rejects missing or unassigned profiles", async () => {
+  assert.ok(branchId && customerId);
+  const linked = await post("/operations/visits", {
+    ...visitPayload("LINK-777"),
+    customer: "Name supplied by staff",
+    customerKind: "customer",
+    customerId,
+  });
+  assert.equal(linked.response.status, 201);
+  assert.equal(linked.body.customerId, customerId);
+  assert.equal(linked.body.customer, "Branch-linked integration customer");
+
+  const missingId = await post("/operations/visits", {
+    ...visitPayload("NO-LINK-778"),
+    customerKind: "customer",
+  });
+  assert.equal(missingId.response.status, 400);
+
+  const unassignedId = await post("/operations/visits", {
+    ...visitPayload("NO-LINK-779"),
+    customerKind: "customer",
+    customerId: customerId + 1_000_000,
+  });
+  assert.equal(unassignedId.response.status, 404);
 });
 
 test("rejects concurrent duplicate plates, validates transitions, and releases plates on exit", async () => {
@@ -283,11 +373,11 @@ test("prices orders by vehicle and wash mode, and honors branch service override
       for (const [modeIndex, mode] of allModes.entries()) {
         const expectedPrice = 100 + vehicleIndex * allModes.length + modeIndex;
         const created = await post("/operations/visits", {
-          ...visitPayload(`PRICE-${type}-${mode}-${testRunId}`),
+          ...visitPayload(`P${vehicleIndex}${modeIndex}-${testRunId.slice(0, 8)}`),
           type,
           mode,
         });
-        assert.equal(created.response.status, 201);
+        assert.equal(created.response.status, 201, JSON.stringify(created.body));
         const visitId = created.body.id as number;
         const confirmed = await confirmOrder(visitId, serviceCodes.matrix);
         assert.equal(confirmed.response.status, 200);
@@ -301,7 +391,7 @@ test("prices orders by vehicle and wash mode, and honors branch service override
     }
 
     const activeVisit = await post("/operations/visits", {
-      ...visitPayload(`ACTIVE-OVERRIDE-${testRunId}`),
+      ...visitPayload(`A-${testRunId.slice(0, 12)}`),
       type: "car",
       mode: "manual",
     });
@@ -316,7 +406,7 @@ test("prices orders by vehicle and wash mode, and honors branch service override
     assert.equal(activeOrder.body.totalAmount, 205);
 
     const inactiveVisit = await post("/operations/visits", {
-      ...visitPayload(`INACTIVE-OVERRIDE-${testRunId}`),
+      ...visitPayload(`I-${testRunId.slice(0, 12)}`),
       type: "car",
       mode: "manual",
     });
@@ -333,7 +423,7 @@ test("prices orders by vehicle and wash mode, and honors branch service override
     );
 
     const incompatibleVisit = await post("/operations/visits", {
-      ...visitPayload(`INCOMPATIBLE-${testRunId}`),
+      ...visitPayload(`X-${testRunId.slice(0, 12)}`),
       type: "car",
       mode: "self",
     });
@@ -348,6 +438,38 @@ test("prices orders by vehicle and wash mode, and honors branch service override
       "Một hoặc nhiều dịch vụ không phù hợp với loại xe hoặc hình thức rửa.",
       "the API should reject a service unavailable for the visit's vehicle/mode",
     );
+
+    assert.ok(customerId && otherCustomerId && membershipId);
+    const memberVisit = await post("/operations/visits", {
+      ...visitPayload(`M-${testRunId.slice(0, 12)}`),
+      customer: "Name supplied by staff",
+      customerKind: "customer",
+      customerId,
+    });
+    assert.equal(memberVisit.response.status, 201);
+    const memberOrder = await confirmOrder(
+      memberVisit.body.id as number,
+      serviceCodes.matrix,
+      "package",
+      membershipId,
+    );
+    assert.equal(memberOrder.response.status, 200, JSON.stringify(memberOrder.body));
+
+    const sameNameVisit = await post("/operations/visits", {
+      ...visitPayload(`N-${testRunId.slice(0, 12)}`),
+      customer: "Name supplied by staff",
+      customerKind: "customer",
+      customerId: otherCustomerId,
+    });
+    assert.equal(sameNameVisit.response.status, 201);
+    const otherCustomerOrder = await confirmOrder(
+      sameNameVisit.body.id as number,
+      serviceCodes.matrix,
+      "package",
+      membershipId,
+    );
+    assert.equal(otherCustomerOrder.response.status, 409);
+    assert.equal(otherCustomerOrder.body.error, "Gói thành viên không thuộc khách hàng của lượt xe.");
   } finally {
     if (testCreatedServiceIds.length > 0) {
       await db.delete(washServicesTable).where(inArray(washServicesTable.id, testCreatedServiceIds));

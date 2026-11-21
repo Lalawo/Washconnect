@@ -32,5 +32,10 @@ export interface OperationVisitUpdate {
      */
   customer?: string;
   customerKind?: OperationVisitUpdateCustomerKind;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  customerId?: number | null;
   mode?: OperationVisitUpdateMode;
 }

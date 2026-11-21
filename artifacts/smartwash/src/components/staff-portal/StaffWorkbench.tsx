@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetMeQueryKey,
+  getListBranchCustomersQueryKey,
   getListBranchesQueryKey,
   getListOperationServicesQueryKey,
   getListOperationVisitsQueryKey,
@@ -10,6 +11,7 @@ import {
   useCreateOperationVisit,
   useGetMe,
   useListBranches,
+  useListBranchCustomers,
   useListOperationServices,
   useListOperationVisits,
   useUpdateOperationVisit,
@@ -29,6 +31,7 @@ type IntakeValues = {
   type: "car" | "motorcycle" | "commercial";
   customer: string;
   customerKind: "customer" | "walkin";
+  customerId: number | null;
   mode: "manual" | "self" | "automatic";
   lane: string;
   confidence: number;
@@ -45,6 +48,7 @@ const statusTone: Record<VisitStatus, string> = {
 const vehicleLabels = { car: "Ô tô", motorcycle: "Xe máy", commercial: "Xe thương mại" };
 const modeLabels = { manual: "Rửa thủ công", self: "Tự phục vụ", automatic: "Tự động" };
 const paymentLabels = { cash: "Tiền mặt", qr: "QR", package: "Gói dịch vụ", corporate: "Doanh nghiệp" };
+const tierLabels: Record<string, string> = { bronze: "Đồng", silver: "Bạc", gold: "Vàng", platinum: "Bạch kim" };
 const money = (amount: number) => new Intl.NumberFormat("vi-VN").format(amount) + " ₫";
 const timeLabel = (date: string) => new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit" }).format(new Date(date));
 
@@ -112,9 +116,29 @@ export function StaffWorkbench({ technician = false }: Props) {
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<number | null>(null);
   const [intake, setIntake] = useState<IntakeValues>({
-    plate: "", type: "car", customer: "", customerKind: "walkin", mode: "manual", lane: "A", confidence: 100,
+    plate: "", type: "car", customer: "", customerKind: "walkin", customerId: null, mode: "manual", lane: "A", confidence: 100,
   });
+  const [customerSearch, setCustomerSearch] = useState("");
   const [editValues, setEditValues] = useState<IntakeValues | null>(null);
+  const customerSearchQuery = useListBranchCustomers(
+    { branchId: resolvedBranchId ?? 0, q: customerSearch.trim() },
+    {
+      query: {
+        queryKey: getListBranchCustomersQueryKey({
+          branchId: resolvedBranchId ?? 0,
+          q: customerSearch.trim(),
+        }),
+        enabled: Boolean(
+          intakeOpen &&
+          resolvedBranchId &&
+          intake.customerKind === "customer" &&
+          !intake.customerId &&
+          customerSearch.trim().length >= 2,
+        ),
+        retry: 1,
+      },
+    },
+  );
 
   const allVisits = visitsQuery.data ?? [];
   const visibleVisits = useMemo(() => allVisits.filter((visit) => {
@@ -140,11 +164,22 @@ export function StaffWorkbench({ technician = false }: Props) {
   };
   const submitIntake = () => {
     if (!resolvedBranchId) return;
+    if (intake.customerKind === "customer" && !intake.customerId) {
+      setError("Tra cứu và chọn hồ sơ khách hàng trước khi tạo lượt xe.");
+      return;
+    }
     setError(""); setNotice("");
-    createVisit.mutate({ data: { ...intake, branchId: resolvedBranchId, plate: intake.plate.trim().toUpperCase(), customer: intake.customer.trim() || "Khách vãng lai" } }, {
+    createVisit.mutate({ data: {
+      ...intake,
+      customerId: intake.customerKind === "customer" ? intake.customerId ?? undefined : undefined,
+      branchId: resolvedBranchId,
+      plate: intake.plate.trim().toUpperCase(),
+      customer: intake.customer.trim() || "Khách vãng lai",
+    } }, {
       onSuccess: () => {
         setIntakeOpen(false);
-        setIntake({ plate: "", type: "car", customer: "", customerKind: "walkin", mode: "manual", lane: "A", confidence: 100 });
+        setIntake({ plate: "", type: "car", customer: "", customerKind: "walkin", customerId: null, mode: "manual", lane: "A", confidence: 100 });
+        setCustomerSearch("");
         setNotice("Đã ghi nhận xe đến. Lượt xe đã được thêm vào hàng chờ.");
         refreshVisits();
       },
@@ -184,7 +219,7 @@ export function StaffWorkbench({ technician = false }: Props) {
   const startEdit = (visit: OperationVisit) => {
     setError("");
     setEditing(visit);
-    setEditValues({ plate: visit.plate, type: visit.type, customer: visit.customer, customerKind: visit.customerKind, mode: visit.mode, lane: visit.lane, confidence: visit.confidence });
+    setEditValues({ plate: visit.plate, type: visit.type, customer: visit.customer, customerKind: visit.customerKind, customerId: visit.customerId, mode: visit.mode, lane: visit.lane, confidence: visit.confidence });
   };
   const openIntake = () => { setError(""); setNotice(""); setIntakeOpen(true); };
   const staffName = me.data?.name || "Nhân sự SmartWash";
@@ -201,7 +236,7 @@ export function StaffWorkbench({ technician = false }: Props) {
         <p>{technician ? "Theo dõi từng xe từ lúc vào khu rửa đến khi sẵn sàng bàn giao." : "Ghi nhận xe đến, chốt đúng dịch vụ, giữ luồng vận hành rõ ràng."}</p>
       </div>
       <div className="sw-heading-actions">
-        <label className="sw-branch-select"><span>ĐIỂM LÀM VIỆC</span><select value={activeBranch?.id ?? ""} onChange={(e) => setBranchId(Number(e.target.value))} disabled={!branches.length} data-testid="select-staff-branch">
+        <label className="sw-branch-select"><span>ĐIỂM LÀM VIỆC</span><select value={activeBranch?.id ?? ""} onChange={(e) => { setBranchId(Number(e.target.value)); setIntake({ ...intake, customer: "", customerId: null, customerKind: "walkin" }); setCustomerSearch(""); }} disabled={!branches.length} data-testid="select-staff-branch">
           {branches.map((branch) => <option value={branch.id} key={branch.id}>{branch.name}</option>)}
         </select><ChevronDown size={15} /></label>
         {!technician && <button className="sw-primary-button" onClick={openIntake} disabled={!resolvedBranchId} data-testid="button-register-arrival"><Plus size={16} /> Ghi nhận xe đến</button>}
@@ -244,13 +279,51 @@ export function StaffWorkbench({ technician = false }: Props) {
         <FormField label="Biển số xe" wide><input autoFocus value={intake.plate} onChange={(e) => setIntake({ ...intake, plate: e.target.value.toUpperCase() })} placeholder="Ví dụ: 51K-123.45" data-testid="input-arrival-plate" /></FormField>
         <FormField label="Loại xe"><select value={intake.type} onChange={(e) => setIntake({ ...intake, type: e.target.value as IntakeValues["type"] })}>{Object.entries(vehicleLabels).map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></FormField>
         <FormField label="Hình thức rửa"><select value={intake.mode} onChange={(e) => setIntake({ ...intake, mode: e.target.value as IntakeValues["mode"] })}>{Object.entries(modeLabels).map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></FormField>
-        <FormField label="Tên khách (không bắt buộc)"><input value={intake.customer} onChange={(e) => setIntake({ ...intake, customer: e.target.value })} placeholder="Khách vãng lai" /></FormField>
         <FormField label="Làn tiếp nhận"><input value={intake.lane} onChange={(e) => setIntake({ ...intake, lane: e.target.value })} placeholder="A" /></FormField>
-        <FormField label="Loại khách"><select value={intake.customerKind} onChange={(e) => setIntake({ ...intake, customerKind: e.target.value as IntakeValues["customerKind"] })}><option value="walkin">Khách vãng lai</option><option value="customer">Khách đã có hồ sơ</option></select></FormField>
+        <FormField label="Loại khách"><select value={intake.customerKind} onChange={(e) => {
+          const customerKind = e.target.value as IntakeValues["customerKind"];
+          setIntake({ ...intake, customerKind, customer: "", customerId: null });
+          setCustomerSearch("");
+        }}><option value="walkin">Khách vãng lai</option><option value="customer">Khách đã có hồ sơ</option></select></FormField>
+        {intake.customerKind === "walkin" ? (
+          <FormField label="Tên khách (không bắt buộc)"><input value={intake.customer} onChange={(e) => setIntake({ ...intake, customer: e.target.value })} placeholder="Khách vãng lai" /></FormField>
+        ) : (
+          <div className="sw-field sw-field-wide">
+            <span>Hồ sơ khách tại chi nhánh này</span>
+            {intake.customerId ? (
+              <div className="sw-customer-selected">
+                <div><strong>{intake.customer}</strong><small>{customerSearchQuery.data?.find((customer) => customer.id === intake.customerId)?.phoneMasked ?? "Hồ sơ đã chọn"}</small></div>
+                <button type="button" onClick={() => { setIntake({ ...intake, customer: "", customerId: null }); setCustomerSearch(""); }}>Đổi hồ sơ</button>
+              </div>
+            ) : (
+              <>
+                <input value={customerSearch} onChange={(e) => setCustomerSearch(e.target.value)} placeholder="Tìm theo tên hoặc số điện thoại (tối thiểu 2 ký tự)" autoComplete="off" data-testid="input-search-intake-customer" />
+                {customerSearch.trim().length < 2 ? (
+                  <small className="sw-customer-hint">Chỉ tìm thấy khách có lịch sử tại chi nhánh đang phục vụ.</small>
+                ) : customerSearchQuery.isLoading ? (
+                  <small className="sw-customer-hint">Đang tìm hồ sơ trong phạm vi chi nhánh...</small>
+                ) : customerSearchQuery.isError ? (
+                  <div className="sw-customer-hint sw-customer-error">Không thể tra cứu hồ sơ. Vui lòng thử lại.</div>
+                ) : customerSearchQuery.data?.length ? (
+                  <div className="sw-customer-results" role="listbox" aria-label="Khách hàng tại chi nhánh">
+                    {customerSearchQuery.data.map((customer) => (
+                      <button type="button" key={customer.id} className="sw-customer-result" onClick={() => setIntake({ ...intake, customer: customer.name, customerId: customer.id })} data-testid={`intake-customer-${customer.id}`}>
+                        <span><strong>{customer.name}</strong><small>{customer.phoneMasked} · {customer.visitsAtBranch} lượt tại trạm</small></span>
+                        <span>{tierLabels[customer.membershipTier] ?? customer.membershipTier}</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <small className="sw-customer-hint">Không tìm thấy khách đã có lịch sử tại chi nhánh này.</small>
+                )}
+              </>
+            )}
+          </div>
+        )}
       </div>
       <div className="sw-form-caption"><Sparkles size={14} /> Nhận diện biển số tự động hiện chưa kết nối. Nhân viên nhập và xác nhận thông tin thủ công.</div>
       <ModalError error={error} />
-      <div className="sw-modal-actions"><button className="sw-text-button" onClick={() => setIntakeOpen(false)}>Hủy</button><button className="sw-primary-button" onClick={submitIntake} disabled={createVisit.isPending || !intake.plate.trim()}>{createVisit.isPending ? "Đang ghi nhận..." : <><Check size={16} /> Tạo lượt xe</>}</button></div>
+      <div className="sw-modal-actions"><button className="sw-text-button" onClick={() => setIntakeOpen(false)}>Hủy</button><button className="sw-primary-button" onClick={submitIntake} disabled={createVisit.isPending || !intake.plate.trim() || (intake.customerKind === "customer" && !intake.customerId)}>{createVisit.isPending ? "Đang ghi nhận..." : <><Check size={16} /> Tạo lượt xe</>}</button></div>
     </Modal>}
 
     {editing && editValues && <Modal title="Điều chỉnh thông tin xe" eyebrow={`LƯỢT #${editing.id} / CẬP NHẬT`} onClose={() => setEditing(null)}>
@@ -258,7 +331,11 @@ export function StaffWorkbench({ technician = false }: Props) {
         <FormField label="Biển số xe" wide><input value={editValues.plate} onChange={(e) => setEditValues({ ...editValues, plate: e.target.value.toUpperCase() })} /></FormField>
         <FormField label="Loại xe"><select value={editValues.type} onChange={(e) => setEditValues({ ...editValues, type: e.target.value as IntakeValues["type"] })}>{Object.entries(vehicleLabels).map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></FormField>
         <FormField label="Hình thức rửa"><select value={editValues.mode} onChange={(e) => setEditValues({ ...editValues, mode: e.target.value as IntakeValues["mode"] })}>{Object.entries(modeLabels).map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></FormField>
-        <FormField label="Tên khách"><input value={editValues.customer} onChange={(e) => setEditValues({ ...editValues, customer: e.target.value })} /></FormField>
+        {editValues.customerId ? (
+          <FormField label="Khách đã liên kết"><input value={editValues.customer} readOnly /></FormField>
+        ) : (
+          <FormField label="Tên khách"><input value={editValues.customer} onChange={(e) => setEditValues({ ...editValues, customer: e.target.value })} /></FormField>
+        )}
         <FormField label="Làn tiếp nhận"><input value={editValues.lane} onChange={(e) => setEditValues({ ...editValues, lane: e.target.value })} /></FormField>
       </div>
       <ModalError error={error} />

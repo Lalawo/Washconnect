@@ -1571,6 +1571,7 @@ export const ListOperationVisitsResponseItem = zod.object({
   "type": zod.enum(['motorcycle', 'car', 'commercial']),
   "customer": zod.string(),
   "customerKind": zod.enum(['customer', 'walkin']),
+  "customerId": zod.number().nullable(),
   "mode": zod.enum(['manual', 'self', 'automatic']),
   "status": zod.enum(['waiting', 'assigned', 'washing', 'quality', 'ready', 'handed', 'exited']),
   "services": zod.array(zod.object({
@@ -1609,6 +1610,7 @@ export const createOperationVisitBodyCustomerMax = 160;
 
 
 
+
 export const CreateOperationVisitBody = zod.object({
   "branchId": zod.number().min(1),
   "plate": zod.string().min(createOperationVisitBodyPlateMin).max(createOperationVisitBodyPlateMax),
@@ -1617,6 +1619,7 @@ export const CreateOperationVisitBody = zod.object({
   "type": zod.enum(['motorcycle', 'car', 'commercial']),
   "customer": zod.string().min(1).max(createOperationVisitBodyCustomerMax),
   "customerKind": zod.enum(['customer', 'walkin']),
+  "customerId": zod.number().min(1).optional(),
   "mode": zod.enum(['manual', 'self', 'automatic'])
 })
 
@@ -1643,6 +1646,7 @@ export const updateOperationVisitBodyCustomerMax = 160;
 
 
 
+
 export const UpdateOperationVisitBody = zod.object({
   "plate": zod.string().min(updateOperationVisitBodyPlateMin).max(updateOperationVisitBodyPlateMax).optional(),
   "confidence": zod.number().min(updateOperationVisitBodyConfidenceMin).max(updateOperationVisitBodyConfidenceMax).optional(),
@@ -1650,6 +1654,7 @@ export const UpdateOperationVisitBody = zod.object({
   "type": zod.enum(['motorcycle', 'car', 'commercial']).optional(),
   "customer": zod.string().min(1).max(updateOperationVisitBodyCustomerMax).optional(),
   "customerKind": zod.enum(['customer', 'walkin']).optional(),
+  "customerId": zod.number().min(1).nullish(),
   "mode": zod.enum(['manual', 'self', 'automatic']).optional()
 })
 
@@ -1664,6 +1669,7 @@ export const UpdateOperationVisitResponse = zod.object({
   "type": zod.enum(['motorcycle', 'car', 'commercial']),
   "customer": zod.string(),
   "customerKind": zod.enum(['customer', 'walkin']),
+  "customerId": zod.number().nullable(),
   "mode": zod.enum(['manual', 'self', 'automatic']),
   "status": zod.enum(['waiting', 'assigned', 'washing', 'quality', 'ready', 'handed', 'exited']),
   "services": zod.array(zod.object({
@@ -1716,6 +1722,7 @@ export const ConfirmOperationOrderResponse = zod.object({
   "type": zod.enum(['motorcycle', 'car', 'commercial']),
   "customer": zod.string(),
   "customerKind": zod.enum(['customer', 'walkin']),
+  "customerId": zod.number().nullable(),
   "mode": zod.enum(['manual', 'self', 'automatic']),
   "status": zod.enum(['waiting', 'assigned', 'washing', 'quality', 'ready', 'handed', 'exited']),
   "services": zod.array(zod.object({
@@ -1767,6 +1774,7 @@ export const ApplyOperationVisitActionResponse = zod.object({
   "type": zod.enum(['motorcycle', 'car', 'commercial']),
   "customer": zod.string(),
   "customerKind": zod.enum(['customer', 'walkin']),
+  "customerId": zod.number().nullable(),
   "mode": zod.enum(['manual', 'self', 'automatic']),
   "status": zod.enum(['waiting', 'assigned', 'washing', 'quality', 'ready', 'handed', 'exited']),
   "services": zod.array(zod.object({

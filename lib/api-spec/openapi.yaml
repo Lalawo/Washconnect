@@ -1687,7 +1687,7 @@ components:
 
     OperationVisit:
       type: object
-      required: [id, publicId, branchId, plate, confidence, lane, type, customer, customerKind, mode, status, services, paymentMethod, paymentStatus, paid, orderConfirmed, packageHeld, handoverConfirmed, reworkCount, notes, totalAmount, arrivedAt]
+      required: [id, publicId, branchId, plate, confidence, lane, type, customer, customerKind, customerId, mode, status, services, paymentMethod, paymentStatus, paid, orderConfirmed, packageHeld, handoverConfirmed, reworkCount, notes, totalAmount, arrivedAt]
       properties:
         id:
           type: integer
@@ -1711,6 +1711,8 @@ components:
         customerKind:
           type: string
           enum: [customer, walkin]
+        customerId:
+          type: ["integer", "null"]
         mode:
           type: string
           enum: [manual, self, automatic]
@@ -1777,6 +1779,9 @@ components:
         customerKind:
           type: string
           enum: [customer, walkin]
+        customerId:
+          type: integer
+          minimum: 1
         mode:
           type: string
           enum: [manual, self, automatic]
@@ -1807,6 +1812,9 @@ components:
         customerKind:
           type: string
           enum: [customer, walkin]
+        customerId:
+          type: ["integer", "null"]
+          minimum: 1
         mode:
           type: string
           enum: [manual, self, automatic]

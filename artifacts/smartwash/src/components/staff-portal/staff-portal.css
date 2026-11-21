@@ -176,6 +176,19 @@
 .sw-field input, .sw-field select { background: #fff; border: 1px solid #d8e3dc; border-radius: 3px; color: #274146; font: 500 .75rem "DM Sans",sans-serif; min-height: 39px; outline: 0; padding: .55rem .65rem; width: 100%; }
 .sw-field input:focus, .sw-field select:focus { border-color: var(--sw-water); box-shadow: 0 0 0 2px rgba(8,126,131,.12); }
 .sw-field-wide { grid-column: 1 / -1; }
+.sw-customer-hint { color: #708584; font-size: .65rem; line-height: 1.45; }
+.sw-customer-error { color: #a33f38; }
+.sw-customer-results { display: grid; gap: .35rem; max-height: 170px; overflow: auto; }
+.sw-customer-result { align-items: center; background: #f8fbf9; border: 1px solid #d8e3dc; border-radius: 4px; color: #274146; cursor: pointer; display: flex; font: inherit; justify-content: space-between; gap: .8rem; min-width: 0; padding: .55rem .65rem; text-align: left; }
+.sw-customer-result:hover, .sw-customer-result:focus-visible { background: #eef7f4; border-color: var(--sw-water); outline: 0; }
+.sw-customer-result > span:first-child { display: grid; min-width: 0; }
+.sw-customer-result strong { font-size: .72rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sw-customer-result small, .sw-customer-result > span:last-child { color: #708584; font-size: .62rem; }
+.sw-customer-selected { align-items: center; background: #edf7f4; border: 1px solid #c4ddd4; border-radius: 4px; display: flex; justify-content: space-between; gap: .8rem; padding: .6rem .7rem; }
+.sw-customer-selected > div { display: grid; min-width: 0; }
+.sw-customer-selected strong { color: #274146; font-size: .75rem; }
+.sw-customer-selected small { color: #708584; font-size: .65rem; }
+.sw-customer-selected button { background: transparent; border: 0; color: #087e83; cursor: pointer; font: 700 .66rem "DM Sans",sans-serif; white-space: nowrap; }
 .sw-form-caption { align-items: flex-start; background: #edf3ed; border-radius: 3px; color: #78908b; display: flex; font-size: .65rem; gap: .45rem; line-height: 1.5; margin-top: .85rem; padding: .62rem; }
 .sw-form-caption svg { color: #a3824e; flex: 0 0 auto; margin-top: 1px; }
 .sw-modal-actions { align-items: center; border-top: 1px solid var(--sw-line); display: flex; justify-content: flex-end; gap: .65rem; margin-top: 1.05rem; padding-top: .9rem; }

@@ -257,6 +257,8 @@ export interface OperationVisit {
   type: OperationVisitType;
   customer: string;
   customerKind: OperationVisitCustomerKind;
+  /** @nullable */
+  customerId: number | null;
   mode: OperationVisitMode;
   status: OperationVisitStatus;
   services: OperationServiceSnapshot[];
@@ -325,6 +327,8 @@ export interface OperationVisitInput {
      */
   customer: string;
   customerKind: OperationVisitInputCustomerKind;
+  /** @minimum 1 */
+  customerId?: number;
   mode: OperationVisitInputMode;
 }
 
@@ -377,6 +381,11 @@ export interface OperationVisitUpdate {
      */
   customer?: string;
   customerKind?: OperationVisitUpdateCustomerKind;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  customerId?: number | null;
   mode?: OperationVisitUpdateMode;
 }
 
