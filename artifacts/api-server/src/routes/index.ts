@@ -21,6 +21,7 @@ import packagesRouter from "./packages";
 import salesRouter from "./sales";
 import tenancyRouter from "./tenancy";
 import customerPortalRouter from "./customerPortal";
+import incidentsRouter from "./incidents";
 import { requireActivePortalUser, requirePermission } from "../lib/access-control";
 
 const router: IRouter = Router();
@@ -30,6 +31,7 @@ router.use(authRouter);
 router.use(customerPortalRouter);
 router.use(requireActivePortalUser);
 router.use(tenancyRouter);
+router.use(incidentsRouter);
 router.use(
   "/branches",
   requirePermission("branches.read", { branchDomain: "branches" }),

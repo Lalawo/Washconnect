@@ -5,6 +5,167 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+export type IncidentSourceType = typeof IncidentSourceType[keyof typeof IncidentSourceType];
+
+
+export const IncidentSourceType = {
+  visit: 'visit',
+  payment: 'payment',
+  device: 'device',
+  location: 'location',
+} as const;
+
+export type IncidentSeverity = typeof IncidentSeverity[keyof typeof IncidentSeverity];
+
+
+export const IncidentSeverity = {
+  low: 'low',
+  medium: 'medium',
+  high: 'high',
+  critical: 'critical',
+} as const;
+
+export type IncidentStatus = typeof IncidentStatus[keyof typeof IncidentStatus];
+
+
+export const IncidentStatus = {
+  open: 'open',
+  in_progress: 'in_progress',
+  waiting: 'waiting',
+  closed: 'closed',
+} as const;
+
+export interface IncidentEvidenceInput {
+  /** @maxLength 2048 */
+  url: string;
+  /** @maxLength 160 */
+  label?: string;
+}
+
+export interface IncidentCreateInput {
+  /** @minimum 1 */
+  branchId?: number;
+  locationId?: string;
+  sourceType: IncidentSourceType;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  sourceId?: string | null;
+  /**
+     * @minLength 3
+     * @maxLength 200
+     */
+  title: string;
+  /**
+     * @minLength 1
+     * @maxLength 5000
+     */
+  description: string;
+  severity: IncidentSeverity;
+  /** @nullable */
+  assigneeId?: string | null;
+  /** @maxItems 10 */
+  evidence?: IncidentEvidenceInput[];
+}
+
+export interface IncidentUpdateInput {
+  /** @nullable */
+  assigneeId?: string | null;
+  severity?: IncidentSeverity;
+  status?: IncidentStatus;
+  /** @maxLength 1000 */
+  reason?: string;
+  /** @maxLength 2000 */
+  resolutionReason?: string;
+}
+
+export interface IncidentCommentInput {
+  /**
+     * @minLength 1
+     * @maxLength 2000
+     */
+  content: string;
+}
+
+export interface IncidentAssignee {
+  id: string;
+  name: string;
+}
+
+export interface IncidentEvidence {
+  id: number;
+  url: string;
+  label: string;
+  createdAt: string;
+}
+
+export interface IncidentComment {
+  id: number;
+  authorId: string;
+  authorName: string;
+  content: string;
+  createdAt: string;
+}
+
+export type IncidentActivityEventType = typeof IncidentActivityEventType[keyof typeof IncidentActivityEventType];
+
+
+export const IncidentActivityEventType = {
+  status: 'status',
+  assignee: 'assignee',
+  severity: 'severity',
+  created: 'created',
+} as const;
+
+export interface IncidentActivity {
+  id: number;
+  eventType: IncidentActivityEventType;
+  /** @nullable */
+  fromValue: string | null;
+  /** @nullable */
+  toValue: string | null;
+  reason: string;
+  actorName: string;
+  createdAt: string;
+}
+
+export interface Incident {
+  id: number;
+  ticketNo: string;
+  /** @nullable */
+  branchId: number | null;
+  /** @nullable */
+  locationId: string | null;
+  /** @nullable */
+  partnerId: string | null;
+  /** @nullable */
+  organizationId: string | null;
+  sourceType: IncidentSourceType;
+  /** @nullable */
+  sourceId: string | null;
+  title: string;
+  description: string;
+  severity: IncidentSeverity;
+  status: IncidentStatus;
+  reporterId: string;
+  reporterName: string;
+  /** @nullable */
+  assigneeId: string | null;
+  /** @nullable */
+  assigneeName: string | null;
+  slaDueAt: string;
+  /** @nullable */
+  resolutionReason: string | null;
+  /** @nullable */
+  closedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  evidence: IncidentEvidence[];
+  comments: IncidentComment[];
+  history: IncidentActivity[];
+}
+
 export interface OperationShiftTotals {
   cash: number;
   qr: number;
@@ -4102,6 +4263,23 @@ export interface RecognitionCompatibleService {
   /** @nullable */
   branchId?: number | null;
 }
+
+export type ListIncidentsParams = {
+/**
+ * @minimum 1
+ */
+branchId?: number;
+locationId?: string;
+status?: IncidentStatus;
+sourceType?: IncidentSourceType;
+};
+
+export type ListIncidentAssigneesParams = {
+/**
+ * @minimum 1
+ */
+incidentId: number;
+};
 
 export type ListProvincesParams = {
 regionId?: string;

@@ -6,7 +6,7 @@ import { Link, Redirect, Route, Router as WouterRouter, Switch, useLocation } fr
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import StaffShell from "@/components/layout/StaffShell";
-import { StaffDevicesPage, StaffOperationsPage, StaffSupportPage, StaffTechnicianPage } from "@/pages/staff-portal";
+import { StaffDevicesPage, StaffIncidentsPage, StaffOperationsPage, StaffSupportPage, StaffTechnicianPage } from "@/pages/staff-portal";
 import CustomerPortal from "@/pages/customer-portal";
 import BusinessPortal from "@/pages/business-portal";
 import { clerkAppearance, clerkProxyUrl, basePath, stripBase } from "@/auth/clerk";
@@ -152,6 +152,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/staff/technician"><StaffGate><StaffTechnicianPage /></StaffGate></Route>
            <Route path="/staff/devices"><StaffGate><StaffDevicesPage /></StaffGate></Route>
           <Route path="/staff/support"><StaffGate><StaffSupportPage /></StaffGate></Route>
+          <Route path="/staff/incidents"><StaffGate><StaffIncidentsPage /></StaffGate></Route>
           <Route path="/admin/*?" component={AdminRedirect} />
           <Route><main className="mx-auto max-w-3xl px-5 py-20"><p className="text-xs font-bold uppercase tracking-[.18em] text-[#69827a]">404 / SmartWash</p><h1 className="sw-display mt-3 text-4xl font-bold">Không tìm thấy trang</h1><p className="mt-3 text-sm text-[#697772]">Địa chỉ cổng này hiện không khả dụng.</p><Link href="/" className="mt-5 inline-flex rounded-xl bg-[#28685b] px-4 py-2.5 text-sm font-bold text-[#fffdf8]" data-testid="link-not-found-home">Về trang chọn cổng</Link></main></Route>
         </Switch>

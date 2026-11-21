@@ -9,6 +9,266 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary List incidents visible to the current user's organization and location scopes
+ */
+
+
+
+export const ListIncidentsQueryParams = zod.object({
+  "branchId": zod.coerce.number().min(1).optional(),
+  "locationId": zod.coerce.string().uuid().optional(),
+  "status": zod.enum(['open', 'in_progress', 'waiting', 'closed']).optional(),
+  "sourceType": zod.enum(['visit', 'payment', 'device', 'location']).optional()
+})
+
+export const ListIncidentsResponseItem = zod.object({
+  "id": zod.number(),
+  "ticketNo": zod.string(),
+  "branchId": zod.number().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "partnerId": zod.string().uuid().nullable(),
+  "organizationId": zod.string().uuid().nullable(),
+  "sourceType": zod.enum(['visit', 'payment', 'device', 'location']),
+  "sourceId": zod.string().nullable(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "severity": zod.enum(['low', 'medium', 'high', 'critical']),
+  "status": zod.enum(['open', 'in_progress', 'waiting', 'closed']),
+  "reporterId": zod.string().uuid(),
+  "reporterName": zod.string(),
+  "assigneeId": zod.string().uuid().nullable(),
+  "assigneeName": zod.string().nullable(),
+  "slaDueAt": zod.coerce.date(),
+  "resolutionReason": zod.string().nullable(),
+  "closedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "evidence": zod.array(zod.object({
+  "id": zod.number(),
+  "url": zod.string().url(),
+  "label": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "comments": zod.array(zod.object({
+  "id": zod.number(),
+  "authorId": zod.string().uuid(),
+  "authorName": zod.string(),
+  "content": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "history": zod.array(zod.object({
+  "id": zod.number(),
+  "eventType": zod.enum(['status', 'assignee', 'severity', 'created']),
+  "fromValue": zod.string().nullable(),
+  "toValue": zod.string().nullable(),
+  "reason": zod.string(),
+  "actorName": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+})
+export const ListIncidentsResponse = zod.array(ListIncidentsResponseItem)
+
+
+/**
+ * @summary Create an incident in an assigned branch
+ */
+
+export const createIncidentBodySourceIdMax = 80;
+
+export const createIncidentBodyTitleMin = 3;
+export const createIncidentBodyTitleMax = 200;
+
+export const createIncidentBodyDescriptionMax = 5000;
+
+export const createIncidentBodyEvidenceItemUrlMax = 2048;
+
+export const createIncidentBodyEvidenceItemLabelMax = 160;
+
+export const createIncidentBodyEvidenceMax = 10;
+
+
+
+export const CreateIncidentBody = zod.object({
+  "branchId": zod.number().min(1).optional(),
+  "locationId": zod.string().uuid().optional(),
+  "sourceType": zod.enum(['visit', 'payment', 'device', 'location']),
+  "sourceId": zod.string().max(createIncidentBodySourceIdMax).nullish(),
+  "title": zod.string().min(createIncidentBodyTitleMin).max(createIncidentBodyTitleMax),
+  "description": zod.string().min(1).max(createIncidentBodyDescriptionMax),
+  "severity": zod.enum(['low', 'medium', 'high', 'critical']),
+  "assigneeId": zod.string().uuid().nullish(),
+  "evidence": zod.array(zod.object({
+  "url": zod.string().url().max(createIncidentBodyEvidenceItemUrlMax),
+  "label": zod.string().max(createIncidentBodyEvidenceItemLabelMax).optional()
+})).max(createIncidentBodyEvidenceMax).optional()
+})
+
+
+/**
+ * @summary List people eligible for assignment to a scoped incident
+ */
+
+
+
+export const ListIncidentAssigneesQueryParams = zod.object({
+  "incidentId": zod.coerce.number().min(1)
+})
+
+export const ListIncidentAssigneesResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string()
+})
+export const ListIncidentAssigneesResponse = zod.array(ListIncidentAssigneesResponseItem)
+
+
+/**
+ * @summary Get a scoped incident with comments and history
+ */
+
+
+
+export const GetIncidentParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const GetIncidentResponse = zod.object({
+  "id": zod.number(),
+  "ticketNo": zod.string(),
+  "branchId": zod.number().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "partnerId": zod.string().uuid().nullable(),
+  "organizationId": zod.string().uuid().nullable(),
+  "sourceType": zod.enum(['visit', 'payment', 'device', 'location']),
+  "sourceId": zod.string().nullable(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "severity": zod.enum(['low', 'medium', 'high', 'critical']),
+  "status": zod.enum(['open', 'in_progress', 'waiting', 'closed']),
+  "reporterId": zod.string().uuid(),
+  "reporterName": zod.string(),
+  "assigneeId": zod.string().uuid().nullable(),
+  "assigneeName": zod.string().nullable(),
+  "slaDueAt": zod.coerce.date(),
+  "resolutionReason": zod.string().nullable(),
+  "closedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "evidence": zod.array(zod.object({
+  "id": zod.number(),
+  "url": zod.string().url(),
+  "label": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "comments": zod.array(zod.object({
+  "id": zod.number(),
+  "authorId": zod.string().uuid(),
+  "authorName": zod.string(),
+  "content": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "history": zod.array(zod.object({
+  "id": zod.number(),
+  "eventType": zod.enum(['status', 'assignee', 'severity', 'created']),
+  "fromValue": zod.string().nullable(),
+  "toValue": zod.string().nullable(),
+  "reason": zod.string(),
+  "actorName": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Assign, reprioritize, transition, or resolve an incident
+ */
+
+
+
+export const UpdateIncidentParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const updateIncidentBodyReasonMax = 1000;
+
+export const updateIncidentBodyResolutionReasonMax = 2000;
+
+
+
+export const UpdateIncidentBody = zod.object({
+  "assigneeId": zod.string().uuid().nullish(),
+  "severity": zod.enum(['low', 'medium', 'high', 'critical']).optional(),
+  "status": zod.enum(['open', 'in_progress', 'waiting', 'closed']).optional(),
+  "reason": zod.string().max(updateIncidentBodyReasonMax).optional(),
+  "resolutionReason": zod.string().max(updateIncidentBodyResolutionReasonMax).optional()
+})
+
+export const UpdateIncidentResponse = zod.object({
+  "id": zod.number(),
+  "ticketNo": zod.string(),
+  "branchId": zod.number().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "partnerId": zod.string().uuid().nullable(),
+  "organizationId": zod.string().uuid().nullable(),
+  "sourceType": zod.enum(['visit', 'payment', 'device', 'location']),
+  "sourceId": zod.string().nullable(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "severity": zod.enum(['low', 'medium', 'high', 'critical']),
+  "status": zod.enum(['open', 'in_progress', 'waiting', 'closed']),
+  "reporterId": zod.string().uuid(),
+  "reporterName": zod.string(),
+  "assigneeId": zod.string().uuid().nullable(),
+  "assigneeName": zod.string().nullable(),
+  "slaDueAt": zod.coerce.date(),
+  "resolutionReason": zod.string().nullable(),
+  "closedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "evidence": zod.array(zod.object({
+  "id": zod.number(),
+  "url": zod.string().url(),
+  "label": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "comments": zod.array(zod.object({
+  "id": zod.number(),
+  "authorId": zod.string().uuid(),
+  "authorName": zod.string(),
+  "content": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "history": zod.array(zod.object({
+  "id": zod.number(),
+  "eventType": zod.enum(['status', 'assignee', 'severity', 'created']),
+  "fromValue": zod.string().nullable(),
+  "toValue": zod.string().nullable(),
+  "reason": zod.string(),
+  "actorName": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Add an append-only comment to an open incident
+ */
+
+
+
+export const AddIncidentCommentParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const addIncidentCommentBodyContentMax = 2000;
+
+
+
+export const AddIncidentCommentBody = zod.object({
+  "content": zod.string().min(1).max(addIncidentCommentBodyContentMax)
+})
+
+
+/**
  * @summary Health check
  */
 export const HealthCheckResponse = zod.object({

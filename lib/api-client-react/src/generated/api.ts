@@ -89,12 +89,20 @@ import type {
   GetVehicleRecognitionMetricsParams,
   GetVehicleRecognitionSettingsParams,
   HealthStatus,
+  Incident,
+  IncidentAssignee,
+  IncidentComment,
+  IncidentCommentInput,
+  IncidentCreateInput,
+  IncidentUpdateInput,
   IssueCustomerPackageInput,
   ListBranchCustomersParams,
   ListCustomersParams,
   ListDeviceMaintenanceParams,
   ListDevicesParams,
   ListEligibleCustomerPackagesParams,
+  ListIncidentAssigneesParams,
+  ListIncidentsParams,
   ListOperationServicesParams,
   ListOperationTransactionsParams,
   ListOperationVisitsParams,
@@ -206,6 +214,466 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+
+export const getListIncidentsUrl = (params?: ListIncidentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/incidents?${stringifiedParams}` : `/api/incidents`
+}
+
+/**
+ * @summary List incidents visible to the current user's organization and location scopes
+ */
+export const listIncidents = async (params?: ListIncidentsParams, options?: RequestInit): Promise<Incident[]> => {
+
+  return customFetch<Incident[]>(getListIncidentsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListIncidentsQueryKey = (params?: ListIncidentsParams,) => {
+    return [
+    `/api/incidents`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListIncidentsQueryOptions = <TData = Awaited<ReturnType<typeof listIncidents>>, TError = ErrorType<unknown>>(params?: ListIncidentsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listIncidents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListIncidentsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listIncidents>>> = ({ signal }) => listIncidents(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listIncidents>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListIncidentsQueryResult = NonNullable<Awaited<ReturnType<typeof listIncidents>>>
+export type ListIncidentsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List incidents visible to the current user's organization and location scopes
+ */
+
+export function useListIncidents<TData = Awaited<ReturnType<typeof listIncidents>>, TError = ErrorType<unknown>>(
+ params?: ListIncidentsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listIncidents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListIncidentsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateIncidentUrl = () => {
+
+
+
+
+  return `/api/incidents`
+}
+
+/**
+ * @summary Create an incident in an assigned branch
+ */
+export const createIncident = async (incidentCreateInput: IncidentCreateInput, options?: RequestInit): Promise<Incident> => {
+
+  return customFetch<Incident>(getCreateIncidentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      incidentCreateInput,)
+  }
+);}
+
+
+
+
+export const getCreateIncidentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createIncident>>, TError,{data: BodyType<IncidentCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createIncident>>, TError,{data: BodyType<IncidentCreateInput>}, TContext> => {
+
+const mutationKey = ['createIncident'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createIncident>>, {data: BodyType<IncidentCreateInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createIncident(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateIncidentMutationResult = NonNullable<Awaited<ReturnType<typeof createIncident>>>
+    export type CreateIncidentMutationBody = BodyType<IncidentCreateInput>
+    export type CreateIncidentMutationError = ErrorType<void>
+
+    /**
+ * @summary Create an incident in an assigned branch
+ */
+export const useCreateIncident = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createIncident>>, TError,{data: BodyType<IncidentCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createIncident>>,
+        TError,
+        {data: BodyType<IncidentCreateInput>},
+        TContext
+      > => {
+      return useMutation(getCreateIncidentMutationOptions(options));
+    }
+
+export const getListIncidentAssigneesUrl = (params: ListIncidentAssigneesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/incidents/assignees?${stringifiedParams}` : `/api/incidents/assignees`
+}
+
+/**
+ * @summary List people eligible for assignment to a scoped incident
+ */
+export const listIncidentAssignees = async (params: ListIncidentAssigneesParams, options?: RequestInit): Promise<IncidentAssignee[]> => {
+
+  return customFetch<IncidentAssignee[]>(getListIncidentAssigneesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListIncidentAssigneesQueryKey = (params?: ListIncidentAssigneesParams,) => {
+    return [
+    `/api/incidents/assignees`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListIncidentAssigneesQueryOptions = <TData = Awaited<ReturnType<typeof listIncidentAssignees>>, TError = ErrorType<void>>(params: ListIncidentAssigneesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listIncidentAssignees>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListIncidentAssigneesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listIncidentAssignees>>> = ({ signal }) => listIncidentAssignees(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listIncidentAssignees>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListIncidentAssigneesQueryResult = NonNullable<Awaited<ReturnType<typeof listIncidentAssignees>>>
+export type ListIncidentAssigneesQueryError = ErrorType<void>
+
+
+/**
+ * @summary List people eligible for assignment to a scoped incident
+ */
+
+export function useListIncidentAssignees<TData = Awaited<ReturnType<typeof listIncidentAssignees>>, TError = ErrorType<void>>(
+ params: ListIncidentAssigneesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listIncidentAssignees>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListIncidentAssigneesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetIncidentUrl = (id: number,) => {
+
+
+
+
+  return `/api/incidents/${id}`
+}
+
+/**
+ * @summary Get a scoped incident with comments and history
+ */
+export const getIncident = async (id: number, options?: RequestInit): Promise<Incident> => {
+
+  return customFetch<Incident>(getGetIncidentUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetIncidentQueryKey = (id: number,) => {
+    return [
+    `/api/incidents/${id}`
+    ] as const;
+    }
+
+
+export const getGetIncidentQueryOptions = <TData = Awaited<ReturnType<typeof getIncident>>, TError = ErrorType<void>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getIncident>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetIncidentQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getIncident>>> = ({ signal }) => getIncident(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getIncident>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetIncidentQueryResult = NonNullable<Awaited<ReturnType<typeof getIncident>>>
+export type GetIncidentQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get a scoped incident with comments and history
+ */
+
+export function useGetIncident<TData = Awaited<ReturnType<typeof getIncident>>, TError = ErrorType<void>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getIncident>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetIncidentQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateIncidentUrl = (id: number,) => {
+
+
+
+
+  return `/api/incidents/${id}`
+}
+
+/**
+ * @summary Assign, reprioritize, transition, or resolve an incident
+ */
+export const updateIncident = async (id: number,
+    incidentUpdateInput: IncidentUpdateInput, options?: RequestInit): Promise<Incident> => {
+
+  return customFetch<Incident>(getUpdateIncidentUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      incidentUpdateInput,)
+  }
+);}
+
+
+
+
+export const getUpdateIncidentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateIncident>>, TError,{id: number;data: BodyType<IncidentUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateIncident>>, TError,{id: number;data: BodyType<IncidentUpdateInput>}, TContext> => {
+
+const mutationKey = ['updateIncident'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateIncident>>, {id: number;data: BodyType<IncidentUpdateInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateIncident(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateIncidentMutationResult = NonNullable<Awaited<ReturnType<typeof updateIncident>>>
+    export type UpdateIncidentMutationBody = BodyType<IncidentUpdateInput>
+    export type UpdateIncidentMutationError = ErrorType<void>
+
+    /**
+ * @summary Assign, reprioritize, transition, or resolve an incident
+ */
+export const useUpdateIncident = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateIncident>>, TError,{id: number;data: BodyType<IncidentUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateIncident>>,
+        TError,
+        {id: number;data: BodyType<IncidentUpdateInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateIncidentMutationOptions(options));
+    }
+
+export const getAddIncidentCommentUrl = (id: number,) => {
+
+
+
+
+  return `/api/incidents/${id}/comments`
+}
+
+/**
+ * @summary Add an append-only comment to an open incident
+ */
+export const addIncidentComment = async (id: number,
+    incidentCommentInput: IncidentCommentInput, options?: RequestInit): Promise<IncidentComment> => {
+
+  return customFetch<IncidentComment>(getAddIncidentCommentUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      incidentCommentInput,)
+  }
+);}
+
+
+
+
+export const getAddIncidentCommentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addIncidentComment>>, TError,{id: number;data: BodyType<IncidentCommentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addIncidentComment>>, TError,{id: number;data: BodyType<IncidentCommentInput>}, TContext> => {
+
+const mutationKey = ['addIncidentComment'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addIncidentComment>>, {id: number;data: BodyType<IncidentCommentInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  addIncidentComment(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddIncidentCommentMutationResult = NonNullable<Awaited<ReturnType<typeof addIncidentComment>>>
+    export type AddIncidentCommentMutationBody = BodyType<IncidentCommentInput>
+    export type AddIncidentCommentMutationError = ErrorType<void>
+
+    /**
+ * @summary Add an append-only comment to an open incident
+ */
+export const useAddIncidentComment = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addIncidentComment>>, TError,{id: number;data: BodyType<IncidentCommentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addIncidentComment>>,
+        TError,
+        {id: number;data: BodyType<IncidentCommentInput>},
+        TContext
+      > => {
+      return useMutation(getAddIncidentCommentMutationOptions(options));
+    }
 
 export const getHealthCheckUrl = () => {
 

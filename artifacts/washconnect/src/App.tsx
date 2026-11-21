@@ -23,6 +23,7 @@ import PackagesPage from "@/pages/portal/PackagesPage";
 import SalesPaymentsPage from "@/pages/portal/SalesPaymentsPage";
 import DeviceInventory from "@/pages/modules/Devices";
 import Reports from "@/pages/reports";
+import IncidentsPage from "@/pages/portal/IncidentsPage";
 import NotFound from "@/pages/not-found";
 import { ArrowRight, Droplets, LockKeyhole, Network, ShieldCheck } from "lucide-react";
 
@@ -199,6 +200,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/locations"><PortalGate><LocationsPage /></PortalGate></Route>
             <Route path="/access"><PortalGate adminOnly><AccessUsersPage /></PortalGate></Route>
             <Route path="/operations"><PortalGate><PartnerOperationsPage /></PortalGate></Route>
+            <Route path="/incidents"><PortalGate><IncidentsPage /></PortalGate></Route>
             <Route path="/devices"><PortalGate><DeviceInventory /></PortalGate></Route>
             <Route path="/reports"><PortalGate><Reports /></PortalGate></Route>
             <Route path="/customers"><PortalGate adminOnly><Customers /></PortalGate></Route>

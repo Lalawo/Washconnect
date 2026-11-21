@@ -519,8 +519,8 @@ Các bảng catalog/type dùng cấu trúc chung `id UUID PK, code TEXT UNIQUE, 
 | `audit_logs` | actor_id, portal, permission, action, entity_type/id, tenant/location, before/after redacted JSONB, correlation_id, occurred_at | Append-only, immutable; indexes actor/entity/time/tenant. |
 | `exception_types` | code, severity default, owner domain, SLA minutes, status | Unique code. |
 | `operation_exceptions` | type, visit/order/machine reference, location, severity, status, opened_at, assigned_to, resolved_at | FK refs; open queue index location/severity/time. |
-| `incident_tickets` | ticket_no, type, reporter, location, title, description, severity, owner, status, due_at | Unique ticket; tenant/location/status index. |
-| `incident_comments` / `incident_attachments` / `incident_resolution_histories` | incident refs, author/comment; attachment file id; from/to status/resolver/reason/time | FKs; comments/history append-only. |
+| `incident_tickets` | ticket_no, source_type/source_id, reporter, organization/partner/brand/location/legacy branch, title, description, severity, assignee, status, SLA due, resolution reason | Unique ticket; tenant/location/status and assignee/status indexes; closed records have no delete or silent-edit API. |
+| `incident_comments` / `incident_evidence` / `incident_activity` | incident refs, author/comment; evidence URL/label; status/assignee/severity changes with actor/reason/time | FKs; comments, evidence, and activity are append-only. |
 | `notification_templates` | code, locale, channel, subject, body, version, status | Unique code/locale/channel/version; template variables allowlisted. |
 | `notifications` | recipient_user_id, template_id, channel, payload, status, sent_at, read_at, dedupe_key | FKs; unique dedupe key; queue indexes. |
 | `notification_preferences` | user_id, channel, event_type, enabled | FKs; unique tuple. |

@@ -52,6 +52,9 @@ const permissionSeeds = [
   ["branches.read", "branches", "read", "View assigned locations"],
   ["operations.read", "operations", "read", "View wash visits and orders"],
   ["operations.write", "operations", "write", "Update wash visits and orders"],
+  ["incidents.read", "incidents", "read", "View incidents in assigned scopes"],
+  ["incidents.write", "incidents", "write", "Create incidents and add comments in assigned scopes"],
+  ["incidents.manage", "incidents", "manage", "Assign, reprioritize, transition, and resolve incidents"],
   ["devices.read", "devices", "read", "View assigned devices"],
   ["devices.manage", "devices", "manage", "Manage assigned device records and maintenance"],
   ["customers.read", "customers", "read", "View customer records"],
@@ -68,32 +71,39 @@ const permissionsByRole: Record<string, string[]> = {
   partner_admin: [
     "portal.access", "tenancy.read", "tenancy.write", "operations.read", "operations.write",
     "branches.read", "devices.read", "devices.manage", "reports.read",
+    "incidents.read", "incidents.write", "incidents.manage",
   ],
   partner_manager: [
     "portal.access", "tenancy.read", "tenancy.write", "operations.read", "operations.write",
     "branches.read", "devices.read", "devices.manage", "reports.read",
+    "incidents.read", "incidents.write", "incidents.manage",
   ],
   organization_admin: [
     "portal.access", "tenancy.read", "tenancy.write", "operations.read", "operations.write",
     "branches.read", "devices.read", "devices.manage", "reports.read",
+    "incidents.read", "incidents.write", "incidents.manage",
   ],
   brand_manager: [
     "portal.access", "tenancy.read", "tenancy.write", "operations.read", "operations.write",
     "branches.read", "devices.read", "devices.manage", "reports.read",
+    "incidents.read", "incidents.write", "incidents.manage",
   ],
   location_manager: [
     "portal.access", "operations.read", "operations.write", "branches.read",
     "devices.read", "devices.manage", "customers.read", "technician.read", "staff.read",
+    "incidents.read", "incidents.write", "incidents.manage",
   ],
   receptionist: [
     "portal.access", "operations.read", "operations.write", "branches.read", "customers.read",
+    "incidents.read", "incidents.write",
   ],
   technician: [
     "portal.access", "operations.read", "operations.write", "branches.read",
-    "devices.read", "devices.manage", "technician.read",
+    "devices.read", "devices.manage", "technician.read", "incidents.read", "incidents.write",
   ],
   cashier: [
     "portal.access", "operations.read", "operations.write", "branches.read", "customers.read",
+    "incidents.read", "incidents.write",
   ],
 };
 

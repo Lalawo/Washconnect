@@ -16,6 +16,7 @@ import {
   Palette,
   ReceiptText,
   ShieldCheck,
+  TriangleAlert,
   UsersRound,
   UserRoundSearch,
 } from "lucide-react";
@@ -37,6 +38,7 @@ const adminNavigation = [
   { label: "Báo cáo BI", href: "/reports", icon: FileChartColumn },
   { label: "Tài khoản & quyền", href: "/access", icon: ShieldCheck },
   { label: "Vận hành", href: "/operations", icon: Activity },
+  { label: "Sự cố", href: "/incidents", icon: TriangleAlert },
 ];
 const partnerNavigation = [
   { label: "Tổng quan", href: "/dashboard", icon: LayoutDashboard },
@@ -45,6 +47,7 @@ const partnerNavigation = [
   { label: "Thiết bị", href: "/devices", icon: Cpu },
   { label: "Báo cáo BI", href: "/reports", icon: FileChartColumn },
   { label: "Vận hành", href: "/operations", icon: Activity },
+  { label: "Sự cố", href: "/incidents", icon: TriangleAlert },
 ];
 
 export function PortalShell({

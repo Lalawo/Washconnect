@@ -1,6 +1,6 @@
 import { Link, useLocation } from "wouter";
 import { useClerk } from "@clerk/react";
-import { Activity, CircleHelp, Cpu, Droplets, LogOut, Wrench } from "lucide-react";
+import { Activity, CircleHelp, Cpu, Droplets, LogOut, TriangleAlert, Wrench } from "lucide-react";
 import type { PortalAuthContext } from "@workspace/api-client-react";
 import { basePath } from "@/auth/clerk";
 
@@ -9,6 +9,7 @@ const navigation = [
   { href: "/staff/technician", label: "Khu kỹ thuật", icon: Wrench },
   { href: "/staff/devices", label: "Thiết bị", icon: Cpu, permission: "devices.read" },
   { href: "/staff/support", label: "Công cụ hỗ trợ", icon: CircleHelp },
+  { href: "/staff/incidents", label: "Sự cố", icon: TriangleAlert, permission: "incidents.read" },
 ];
 
 export default function StaffShell({

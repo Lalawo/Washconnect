@@ -36,8 +36,172 @@ tags:
     description: Vehicle visits and wash orders
   - name: tenancy
     description: Organizations, partners, brands, and locations
+  - name: incidents
+    description: Tenant-scoped operational incident tickets
 
 paths:
+  /incidents:
+    get:
+      operationId: listIncidents
+      tags: [incidents]
+      summary: List incidents visible to the current user's organization and location scopes
+      parameters:
+        - name: branchId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+        - name: locationId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/IncidentStatus"
+        - name: sourceType
+          in: query
+          schema:
+            $ref: "#/components/schemas/IncidentSourceType"
+      responses:
+        "200":
+          description: Scoped incidents
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Incident"
+    post:
+      operationId: createIncident
+      tags: [incidents]
+      summary: Create an incident in an assigned branch
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IncidentCreateInput"
+      responses:
+        "201":
+          description: Incident created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Incident"
+        "400":
+          description: Invalid input or source reference
+        "404":
+          description: Branch or source is outside the user's scope
+  /incidents/assignees:
+    get:
+      operationId: listIncidentAssignees
+      tags: [incidents]
+      summary: List people eligible for assignment to a scoped incident
+      parameters:
+        - name: incidentId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Eligible assignees
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/IncidentAssignee"
+        "404":
+          description: Incident not found in the current scope
+  /incidents/{id}:
+    get:
+      operationId: getIncident
+      tags: [incidents]
+      summary: Get a scoped incident with comments and history
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Incident details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Incident"
+        "404":
+          description: Incident not found in the current scope
+    patch:
+      operationId: updateIncident
+      tags: [incidents]
+      summary: Assign, reprioritize, transition, or resolve an incident
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IncidentUpdateInput"
+      responses:
+        "200":
+          description: Incident updated with an immutable activity record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Incident"
+        "400":
+          description: Invalid update
+        "403":
+          description: Incident-management permission required
+        "404":
+          description: Incident not found in the current scope
+        "409":
+          description: Invalid transition or a closed incident must be reopened explicitly
+  /incidents/{id}/comments:
+    post:
+      operationId: addIncidentComment
+      tags: [incidents]
+      summary: Add an append-only comment to an open incident
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IncidentCommentInput"
+      responses:
+        "201":
+          description: Comment added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncidentComment"
+        "400":
+          description: Invalid comment
+        "404":
+          description: Incident not found in the current scope
+        "409":
+          description: Closed incidents do not accept comments
+
   /healthz:
     get:
       operationId: healthCheck
@@ -3608,6 +3772,222 @@ paths:
 
 components:
   schemas:
+    IncidentSourceType:
+      type: string
+      enum: [visit, payment, device, location]
+
+    IncidentSeverity:
+      type: string
+      enum: [low, medium, high, critical]
+
+    IncidentStatus:
+      type: string
+      enum: [open, in_progress, waiting, closed]
+
+    IncidentEvidenceInput:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          format: uri
+          maxLength: 2048
+        label:
+          type: string
+          maxLength: 160
+
+    IncidentCreateInput:
+      type: object
+      required: [sourceType, title, description, severity]
+      properties:
+        branchId:
+          type: integer
+          minimum: 1
+        locationId:
+          type: string
+          format: uuid
+        sourceType:
+          $ref: "#/components/schemas/IncidentSourceType"
+        sourceId:
+          type: ["string", "null"]
+          maxLength: 80
+        title:
+          type: string
+          minLength: 3
+          maxLength: 200
+        description:
+          type: string
+          minLength: 1
+          maxLength: 5000
+        severity:
+          $ref: "#/components/schemas/IncidentSeverity"
+        assigneeId:
+          type: ["string", "null"]
+          format: uuid
+        evidence:
+          type: array
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/IncidentEvidenceInput"
+
+    IncidentUpdateInput:
+      type: object
+      minProperties: 1
+      properties:
+        assigneeId:
+          type: ["string", "null"]
+          format: uuid
+        severity:
+          $ref: "#/components/schemas/IncidentSeverity"
+        status:
+          $ref: "#/components/schemas/IncidentStatus"
+        reason:
+          type: string
+          maxLength: 1000
+        resolutionReason:
+          type: string
+          maxLength: 2000
+
+    IncidentCommentInput:
+      type: object
+      required: [content]
+      properties:
+        content:
+          type: string
+          minLength: 1
+          maxLength: 2000
+
+    IncidentAssignee:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+
+    IncidentEvidence:
+      type: object
+      required: [id, url, label, createdAt]
+      properties:
+        id:
+          type: integer
+        url:
+          type: string
+          format: uri
+        label:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    IncidentComment:
+      type: object
+      required: [id, authorId, authorName, content, createdAt]
+      properties:
+        id:
+          type: integer
+        authorId:
+          type: string
+          format: uuid
+        authorName:
+          type: string
+        content:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    IncidentActivity:
+      type: object
+      required: [id, eventType, fromValue, toValue, reason, actorName, createdAt]
+      properties:
+        id:
+          type: integer
+        eventType:
+          type: string
+          enum: [status, assignee, severity, created]
+        fromValue:
+          type: ["string", "null"]
+        toValue:
+          type: ["string", "null"]
+        reason:
+          type: string
+        actorName:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    Incident:
+      type: object
+      required: [id, ticketNo, branchId, locationId, partnerId, organizationId, sourceType, sourceId, title, description, severity, status, reporterId, reporterName, assigneeId, assigneeName, slaDueAt, resolutionReason, closedAt, createdAt, updatedAt, evidence, comments, history]
+      properties:
+        id:
+          type: integer
+        ticketNo:
+          type: string
+        branchId:
+          type: ["integer", "null"]
+        locationId:
+          type: ["string", "null"]
+          format: uuid
+        partnerId:
+          type: ["string", "null"]
+          format: uuid
+        organizationId:
+          type: ["string", "null"]
+          format: uuid
+        sourceType:
+          $ref: "#/components/schemas/IncidentSourceType"
+        sourceId:
+          type: ["string", "null"]
+        title:
+          type: string
+        description:
+          type: string
+        severity:
+          $ref: "#/components/schemas/IncidentSeverity"
+        status:
+          $ref: "#/components/schemas/IncidentStatus"
+        reporterId:
+          type: string
+          format: uuid
+        reporterName:
+          type: string
+        assigneeId:
+          type: ["string", "null"]
+          format: uuid
+        assigneeName:
+          type: ["string", "null"]
+        slaDueAt:
+          type: string
+          format: date-time
+        resolutionReason:
+          type: ["string", "null"]
+        closedAt:
+          type: ["string", "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+        evidence:
+          type: array
+          items:
+            $ref: "#/components/schemas/IncidentEvidence"
+        comments:
+          type: array
+          items:
+            $ref: "#/components/schemas/IncidentComment"
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/IncidentActivity"
+
     OperationShiftTotals:
       type: object
       required: [cash, qr, wallet, refunds, adjustments, expectedCash, transactionCount]
