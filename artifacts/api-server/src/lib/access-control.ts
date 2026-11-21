@@ -2,6 +2,7 @@ import { clerkClient, getAuth } from "@clerk/express";
 import type { Request, RequestHandler } from "express";
 import {
   and,
+  asc,
   eq,
   gt,
   isNotNull,
@@ -186,6 +187,48 @@ export async function loadAccessContext(
 ): Promise<AccessContext> {
   const developmentPortal = getDevelopmentPortalUserRole(user);
   if (developmentPortal) {
+    if (developmentPortal === "partner") {
+      const [partner] = await db.select({ id: partnersTable.id })
+        .from(partnersTable)
+        .where(eq(partnersTable.status, "active"))
+        .orderBy(asc(partnersTable.createdAt))
+        .limit(1);
+      const [permissionRows, branchRows] = await Promise.all([
+        db
+          .select({ permissionCode: permissionsTable.permissionCode })
+          .from(rolePermissionsTable)
+          .innerJoin(rolesTable, eq(rolePermissionsTable.roleId, rolesTable.id))
+          .innerJoin(permissionsTable, eq(rolePermissionsTable.permissionId, permissionsTable.id))
+          .where(and(
+            eq(rolesTable.roleCode, DEVELOPMENT_PORTALS.partner.roleCode),
+            eq(rolePermissionsTable.allowed, true),
+            eq(permissionsTable.status, "active"),
+          )),
+        partner
+          ? db.select({ id: branchesTable.id })
+            .from(locationsTable)
+            .innerJoin(branchesTable, eq(locationsTable.legacyBranchId, branchesTable.id))
+            .where(eq(locationsTable.partnerId, partner.id))
+          : Promise.resolve([]),
+      ]);
+      const allowedBranchAccessLevels = new Map(
+        branchRows.map(({ id }) => [id, "MANAGE"] as const),
+      );
+      return {
+        user,
+        roles: [DEVELOPMENT_PORTALS.partner.roleCode],
+        permissions: permissionRows.map(({ permissionCode }) => permissionCode),
+        scopes: [{
+          scopeType: "PARTNER",
+          scopeId: partner?.id ?? null,
+          accessLevel: "MANAGE",
+        }],
+        isPlatformAdmin: false,
+        allowedBranchIds: [...allowedBranchAccessLevels.keys()],
+        allowedBranchAccessLevels,
+      };
+    }
+
     const [permissionRows, branchRows] = await Promise.all([
       db
         .select({ permissionCode: permissionsTable.permissionCode })
@@ -196,12 +239,7 @@ export async function loadAccessContext(
     const allowedBranchAccessLevels = new Map(
       branchRows.map(({ id }) => [id, "ADMIN"] as const),
     );
-    const scopeType =
-      developmentPortal === "super_admin"
-        ? "PLATFORM"
-        : developmentPortal === "partner"
-          ? "PARTNER"
-          : "LOCATION";
+    const scopeType = developmentPortal === "super_admin" ? "PLATFORM" : "LOCATION";
     return {
       user,
       roles: [DEVELOPMENT_PORTALS[developmentPortal].roleCode],

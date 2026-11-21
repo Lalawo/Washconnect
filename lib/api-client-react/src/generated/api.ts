@@ -29,6 +29,7 @@ import type {
   BranchPerformance,
   Brand,
   BrandCreateInput,
+  BrandUpdateInput,
   ChemicalLevel,
   CustomerDetail,
   CustomerListItem,
@@ -45,6 +46,7 @@ import type {
   ListDevicesParams,
   ListOperationServicesParams,
   ListOperationVisitsParams,
+  ListProvincesParams,
   ListRecognitionCompatibleServicesParams,
   ListVehicleRecognitionEventsParams,
   ListVehiclesParams,
@@ -66,12 +68,20 @@ import type {
   OperationVisitUpdate,
   Organization,
   OrganizationCreateInput,
+  OrganizationUpdateInput,
   Partner,
   PartnerCreateInput,
+  PartnerUpdateInput,
   PortalAuthContext,
   PortalRole,
+  Province,
+  ProvinceCreateInput,
+  ProvinceUpdateInput,
   QueueEntry,
   RecognitionCompatibleService,
+  Region,
+  RegionCreateInput,
+  RegionUpdateInput,
   RevenueEntry,
   RoleAssignmentInput,
   ServiceStep,
@@ -481,6 +491,78 @@ export const useCreateOrganization = <TError = ErrorType<unknown>,
       return useMutation(getCreateOrganizationMutationOptions(options));
     }
 
+export const getUpdateOrganizationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/organizations/${id}`
+}
+
+/**
+ * @summary Update an organization
+ */
+export const updateOrganization = async (id: string,
+    organizationUpdateInput: OrganizationUpdateInput, options?: RequestInit): Promise<Organization> => {
+
+  return customFetch<Organization>(getUpdateOrganizationUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      organizationUpdateInput,)
+  }
+);}
+
+
+
+
+export const getUpdateOrganizationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOrganization>>, TError,{id: string;data: BodyType<OrganizationUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateOrganization>>, TError,{id: string;data: BodyType<OrganizationUpdateInput>}, TContext> => {
+
+const mutationKey = ['updateOrganization'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateOrganization>>, {id: string;data: BodyType<OrganizationUpdateInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateOrganization(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateOrganizationMutationResult = NonNullable<Awaited<ReturnType<typeof updateOrganization>>>
+    export type UpdateOrganizationMutationBody = BodyType<OrganizationUpdateInput>
+    export type UpdateOrganizationMutationError = ErrorType<void>
+
+    /**
+ * @summary Update an organization
+ */
+export const useUpdateOrganization = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOrganization>>, TError,{id: string;data: BodyType<OrganizationUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateOrganization>>,
+        TError,
+        {id: string;data: BodyType<OrganizationUpdateInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateOrganizationMutationOptions(options));
+    }
+
 export const getListPartnersUrl = () => {
 
 
@@ -629,6 +711,78 @@ export const useCreatePartner = <TError = ErrorType<unknown>,
       return useMutation(getCreatePartnerMutationOptions(options));
     }
 
+export const getUpdatePartnerUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/partners/${id}`
+}
+
+/**
+ * @summary Update a partner profile within the user's assigned scope
+ */
+export const updatePartner = async (id: string,
+    partnerUpdateInput: PartnerUpdateInput, options?: RequestInit): Promise<Partner> => {
+
+  return customFetch<Partner>(getUpdatePartnerUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      partnerUpdateInput,)
+  }
+);}
+
+
+
+
+export const getUpdatePartnerMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePartner>>, TError,{id: string;data: BodyType<PartnerUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePartner>>, TError,{id: string;data: BodyType<PartnerUpdateInput>}, TContext> => {
+
+const mutationKey = ['updatePartner'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePartner>>, {id: string;data: BodyType<PartnerUpdateInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updatePartner(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePartnerMutationResult = NonNullable<Awaited<ReturnType<typeof updatePartner>>>
+    export type UpdatePartnerMutationBody = BodyType<PartnerUpdateInput>
+    export type UpdatePartnerMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a partner profile within the user's assigned scope
+ */
+export const useUpdatePartner = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePartner>>, TError,{id: string;data: BodyType<PartnerUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePartner>>,
+        TError,
+        {id: string;data: BodyType<PartnerUpdateInput>},
+        TContext
+      > => {
+      return useMutation(getUpdatePartnerMutationOptions(options));
+    }
+
 export const getListBrandsUrl = () => {
 
 
@@ -775,6 +929,525 @@ export const useCreateBrand = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getCreateBrandMutationOptions(options));
+    }
+
+export const getUpdateBrandUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/brands/${id}`
+}
+
+/**
+ * @summary Update a brand
+ */
+export const updateBrand = async (id: string,
+    brandUpdateInput: BrandUpdateInput, options?: RequestInit): Promise<Brand> => {
+
+  return customFetch<Brand>(getUpdateBrandUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      brandUpdateInput,)
+  }
+);}
+
+
+
+
+export const getUpdateBrandMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBrand>>, TError,{id: string;data: BodyType<BrandUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateBrand>>, TError,{id: string;data: BodyType<BrandUpdateInput>}, TContext> => {
+
+const mutationKey = ['updateBrand'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateBrand>>, {id: string;data: BodyType<BrandUpdateInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateBrand(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateBrandMutationResult = NonNullable<Awaited<ReturnType<typeof updateBrand>>>
+    export type UpdateBrandMutationBody = BodyType<BrandUpdateInput>
+    export type UpdateBrandMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a brand
+ */
+export const useUpdateBrand = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBrand>>, TError,{id: string;data: BodyType<BrandUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateBrand>>,
+        TError,
+        {id: string;data: BodyType<BrandUpdateInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateBrandMutationOptions(options));
+    }
+
+export const getListRegionsUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/regions`
+}
+
+/**
+ * @summary List regions visible to the current user
+ */
+export const listRegions = async ( options?: RequestInit): Promise<Region[]> => {
+
+  return customFetch<Region[]>(getListRegionsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListRegionsQueryKey = () => {
+    return [
+    `/api/v1/tenancy/regions`
+    ] as const;
+    }
+
+
+export const getListRegionsQueryOptions = <TData = Awaited<ReturnType<typeof listRegions>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRegions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListRegionsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listRegions>>> = ({ signal }) => listRegions({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listRegions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListRegionsQueryResult = NonNullable<Awaited<ReturnType<typeof listRegions>>>
+export type ListRegionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List regions visible to the current user
+ */
+
+export function useListRegions<TData = Awaited<ReturnType<typeof listRegions>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listRegions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListRegionsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateRegionUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/regions`
+}
+
+/**
+ * @summary Create a region
+ */
+export const createRegion = async (regionCreateInput: RegionCreateInput, options?: RequestInit): Promise<Region> => {
+
+  return customFetch<Region>(getCreateRegionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      regionCreateInput,)
+  }
+);}
+
+
+
+
+export const getCreateRegionMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRegion>>, TError,{data: BodyType<RegionCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createRegion>>, TError,{data: BodyType<RegionCreateInput>}, TContext> => {
+
+const mutationKey = ['createRegion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createRegion>>, {data: BodyType<RegionCreateInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createRegion(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateRegionMutationResult = NonNullable<Awaited<ReturnType<typeof createRegion>>>
+    export type CreateRegionMutationBody = BodyType<RegionCreateInput>
+    export type CreateRegionMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a region
+ */
+export const useCreateRegion = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createRegion>>, TError,{data: BodyType<RegionCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createRegion>>,
+        TError,
+        {data: BodyType<RegionCreateInput>},
+        TContext
+      > => {
+      return useMutation(getCreateRegionMutationOptions(options));
+    }
+
+export const getUpdateRegionUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/regions/${id}`
+}
+
+/**
+ * @summary Update a region
+ */
+export const updateRegion = async (id: string,
+    regionUpdateInput: RegionUpdateInput, options?: RequestInit): Promise<Region> => {
+
+  return customFetch<Region>(getUpdateRegionUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      regionUpdateInput,)
+  }
+);}
+
+
+
+
+export const getUpdateRegionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRegion>>, TError,{id: string;data: BodyType<RegionUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateRegion>>, TError,{id: string;data: BodyType<RegionUpdateInput>}, TContext> => {
+
+const mutationKey = ['updateRegion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateRegion>>, {id: string;data: BodyType<RegionUpdateInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateRegion(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateRegionMutationResult = NonNullable<Awaited<ReturnType<typeof updateRegion>>>
+    export type UpdateRegionMutationBody = BodyType<RegionUpdateInput>
+    export type UpdateRegionMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a region
+ */
+export const useUpdateRegion = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRegion>>, TError,{id: string;data: BodyType<RegionUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateRegion>>,
+        TError,
+        {id: string;data: BodyType<RegionUpdateInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateRegionMutationOptions(options));
+    }
+
+export const getListProvincesUrl = (params?: ListProvincesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/tenancy/provinces?${stringifiedParams}` : `/api/v1/tenancy/provinces`
+}
+
+/**
+ * @summary List provinces and cities
+ */
+export const listProvinces = async (params?: ListProvincesParams, options?: RequestInit): Promise<Province[]> => {
+
+  return customFetch<Province[]>(getListProvincesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListProvincesQueryKey = (params?: ListProvincesParams,) => {
+    return [
+    `/api/v1/tenancy/provinces`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListProvincesQueryOptions = <TData = Awaited<ReturnType<typeof listProvinces>>, TError = ErrorType<unknown>>(params?: ListProvincesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listProvinces>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListProvincesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listProvinces>>> = ({ signal }) => listProvinces(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listProvinces>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListProvincesQueryResult = NonNullable<Awaited<ReturnType<typeof listProvinces>>>
+export type ListProvincesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List provinces and cities
+ */
+
+export function useListProvinces<TData = Awaited<ReturnType<typeof listProvinces>>, TError = ErrorType<unknown>>(
+ params?: ListProvincesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listProvinces>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListProvincesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateProvinceUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/provinces`
+}
+
+/**
+ * @summary Create a province or city
+ */
+export const createProvince = async (provinceCreateInput: ProvinceCreateInput, options?: RequestInit): Promise<Province> => {
+
+  return customFetch<Province>(getCreateProvinceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      provinceCreateInput,)
+  }
+);}
+
+
+
+
+export const getCreateProvinceMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProvince>>, TError,{data: BodyType<ProvinceCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createProvince>>, TError,{data: BodyType<ProvinceCreateInput>}, TContext> => {
+
+const mutationKey = ['createProvince'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createProvince>>, {data: BodyType<ProvinceCreateInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createProvince(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateProvinceMutationResult = NonNullable<Awaited<ReturnType<typeof createProvince>>>
+    export type CreateProvinceMutationBody = BodyType<ProvinceCreateInput>
+    export type CreateProvinceMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a province or city
+ */
+export const useCreateProvince = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createProvince>>, TError,{data: BodyType<ProvinceCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createProvince>>,
+        TError,
+        {data: BodyType<ProvinceCreateInput>},
+        TContext
+      > => {
+      return useMutation(getCreateProvinceMutationOptions(options));
+    }
+
+export const getUpdateProvinceUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/provinces/${id}`
+}
+
+/**
+ * @summary Update a province or city
+ */
+export const updateProvince = async (id: string,
+    provinceUpdateInput: ProvinceUpdateInput, options?: RequestInit): Promise<Province> => {
+
+  return customFetch<Province>(getUpdateProvinceUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      provinceUpdateInput,)
+  }
+);}
+
+
+
+
+export const getUpdateProvinceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProvince>>, TError,{id: string;data: BodyType<ProvinceUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateProvince>>, TError,{id: string;data: BodyType<ProvinceUpdateInput>}, TContext> => {
+
+const mutationKey = ['updateProvince'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateProvince>>, {id: string;data: BodyType<ProvinceUpdateInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateProvince(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateProvinceMutationResult = NonNullable<Awaited<ReturnType<typeof updateProvince>>>
+    export type UpdateProvinceMutationBody = BodyType<ProvinceUpdateInput>
+    export type UpdateProvinceMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a province or city
+ */
+export const useUpdateProvince = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateProvince>>, TError,{id: string;data: BodyType<ProvinceUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateProvince>>,
+        TError,
+        {id: string;data: BodyType<ProvinceUpdateInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateProvinceMutationOptions(options));
     }
 
 export const getListLocationsUrl = () => {

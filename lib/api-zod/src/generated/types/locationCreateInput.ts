@@ -11,6 +11,8 @@ export interface LocationCreateInput {
   partnerId?: string | null;
   /** @nullable */
   brandId?: string | null;
+  /** @nullable */
+  provinceId?: string | null;
   /**
      * @minLength 2
      * @maxLength 50

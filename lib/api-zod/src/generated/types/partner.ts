@@ -11,6 +11,9 @@ export interface Partner {
   organizationId: string;
   partnerCode: string;
   partnerName: string;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
   status: string;
   createdAt?: Date;
 }

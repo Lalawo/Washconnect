@@ -120,6 +120,34 @@ paths:
               schema:
                 $ref: "#/components/schemas/Organization"
 
+  /v1/tenancy/organizations/{id}:
+    patch:
+      operationId: updateOrganization
+      tags: [tenancy]
+      summary: Update an organization
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OrganizationUpdateInput"
+      responses:
+        "200":
+          description: Organization updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Organization"
+        "404":
+          description: Organization not found
+
   /v1/tenancy/partners:
     get:
       operationId: listPartners
@@ -152,6 +180,36 @@ paths:
               schema:
                 $ref: "#/components/schemas/Partner"
 
+  /v1/tenancy/partners/{id}:
+    patch:
+      operationId: updatePartner
+      tags: [tenancy]
+      summary: Update a partner profile within the user's assigned scope
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartnerUpdateInput"
+      responses:
+        "200":
+          description: Partner updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Partner"
+        "403":
+          description: The partner is outside the user's editable scope
+        "404":
+          description: Partner not found
+
   /v1/tenancy/brands:
     get:
       operationId: listBrands
@@ -183,6 +241,160 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Brand"
+
+  /v1/tenancy/brands/{id}:
+    patch:
+      operationId: updateBrand
+      tags: [tenancy]
+      summary: Update a brand
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BrandUpdateInput"
+      responses:
+        "200":
+          description: Brand updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Brand"
+        "404":
+          description: Brand not found
+
+  /v1/tenancy/regions:
+    get:
+      operationId: listRegions
+      tags: [tenancy]
+      summary: List regions visible to the current user
+      responses:
+        "200":
+          description: Regions
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Region"
+    post:
+      operationId: createRegion
+      tags: [tenancy]
+      summary: Create a region
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegionCreateInput"
+      responses:
+        "201":
+          description: Region created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Region"
+
+  /v1/tenancy/regions/{id}:
+    patch:
+      operationId: updateRegion
+      tags: [tenancy]
+      summary: Update a region
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegionUpdateInput"
+      responses:
+        "200":
+          description: Region updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Region"
+        "404":
+          description: Region not found
+
+  /v1/tenancy/provinces:
+    get:
+      operationId: listProvinces
+      tags: [tenancy]
+      summary: List provinces and cities
+      parameters:
+        - name: regionId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Provinces and cities
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Province"
+    post:
+      operationId: createProvince
+      tags: [tenancy]
+      summary: Create a province or city
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProvinceCreateInput"
+      responses:
+        "201":
+          description: Province or city created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Province"
+
+  /v1/tenancy/provinces/{id}:
+    patch:
+      operationId: updateProvince
+      tags: [tenancy]
+      summary: Update a province or city
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProvinceUpdateInput"
+      responses:
+        "200":
+          description: Province or city updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Province"
+        "404":
+          description: Province not found
 
   /v1/tenancy/locations:
     get:
@@ -1922,6 +2134,9 @@ components:
         createdAt:
           type: string
           format: date-time
+        updatedAt:
+          type: string
+          format: date-time
 
     OrganizationCreateInput:
       type: object
@@ -1936,9 +2151,20 @@ components:
           minLength: 2
           maxLength: 200
 
+    OrganizationUpdateInput:
+      type: object
+      properties:
+        organizationName:
+          type: string
+          minLength: 2
+          maxLength: 200
+        status:
+          type: string
+          enum: [active, suspended]
+
     Partner:
       type: object
-      required: [id, organizationId, partnerCode, partnerName, status]
+      required: [id, organizationId, partnerCode, partnerName, contactName, contactEmail, contactPhone, status]
       properties:
         id:
           type: string
@@ -1949,6 +2175,12 @@ components:
         partnerCode:
           type: string
         partnerName:
+          type: string
+        contactName:
+          type: string
+        contactEmail:
+          type: string
+        contactPhone:
           type: string
         status:
           type: string
@@ -1971,6 +2203,42 @@ components:
           type: string
           minLength: 2
           maxLength: 200
+        contactName:
+          type: string
+          maxLength: 200
+        contactEmail:
+          type: string
+          maxLength: 320
+        contactPhone:
+          type: string
+          maxLength: 40
+
+    PartnerUpdateInput:
+      type: object
+      properties:
+        organizationId:
+          type: string
+          format: uuid
+        partnerCode:
+          type: string
+          minLength: 2
+          maxLength: 50
+        partnerName:
+          type: string
+          minLength: 2
+          maxLength: 200
+        contactName:
+          type: string
+          maxLength: 200
+        contactEmail:
+          type: string
+          maxLength: 320
+        contactPhone:
+          type: string
+          maxLength: 40
+        status:
+          type: string
+          enum: [active, suspended]
 
     Brand:
       type: object
@@ -2002,6 +2270,114 @@ components:
           minLength: 2
           maxLength: 200
 
+    BrandUpdateInput:
+      type: object
+      properties:
+        brandName:
+          type: string
+          minLength: 2
+          maxLength: 200
+        status:
+          type: string
+          enum: [active, suspended]
+
+    Region:
+      type: object
+      required: [id, regionCode, regionName, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        regionCode:
+          type: string
+        regionName:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    RegionCreateInput:
+      type: object
+      required: [regionCode, regionName]
+      properties:
+        regionCode:
+          type: string
+          minLength: 2
+          maxLength: 30
+        regionName:
+          type: string
+          minLength: 2
+          maxLength: 200
+
+    RegionUpdateInput:
+      type: object
+      properties:
+        regionName:
+          type: string
+          minLength: 2
+          maxLength: 200
+        status:
+          type: string
+          enum: [active, suspended]
+
+    Province:
+      type: object
+      required: [id, regionId, provinceCode, provinceName, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        regionId:
+          type: string
+          format: uuid
+        provinceCode:
+          type: string
+        provinceName:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    ProvinceCreateInput:
+      type: object
+      required: [regionId, provinceCode, provinceName]
+      properties:
+        regionId:
+          type: string
+          format: uuid
+        provinceCode:
+          type: string
+          minLength: 2
+          maxLength: 30
+        provinceName:
+          type: string
+          minLength: 2
+          maxLength: 200
+
+    ProvinceUpdateInput:
+      type: object
+      properties:
+        regionId:
+          type: string
+          format: uuid
+        provinceName:
+          type: string
+          minLength: 2
+          maxLength: 200
+        status:
+          type: string
+          enum: [active, suspended]
+
     Location:
       type: object
       required: [id, locationCode, locationName, address, status]
@@ -2013,6 +2389,9 @@ components:
           type: ["string", "null"]
           format: uuid
         brandId:
+          type: ["string", "null"]
+          format: uuid
+        provinceId:
           type: ["string", "null"]
           format: uuid
         legacyBranchId:
@@ -2039,6 +2418,9 @@ components:
         brandId:
           type: ["string", "null"]
           format: uuid
+        provinceId:
+          type: ["string", "null"]
+          format: uuid
         locationCode:
           type: string
           minLength: 2
@@ -2060,6 +2442,16 @@ components:
         brandId:
           type: ["string", "null"]
           format: uuid
+        provinceId:
+          type: ["string", "null"]
+          format: uuid
+        locationName:
+          type: string
+          minLength: 2
+          maxLength: 200
+        address:
+          type: string
+          maxLength: 500
         status:
           type: string
           enum: [unassigned, active, suspended, maintenance]

@@ -18,4 +18,10 @@ export interface PartnerCreateInput {
      * @maxLength 200
      */
   partnerName: string;
+  /** @maxLength 200 */
+  contactName?: string;
+  /** @maxLength 320 */
+  contactEmail?: string;
+  /** @maxLength 40 */
+  contactPhone?: string;
 }

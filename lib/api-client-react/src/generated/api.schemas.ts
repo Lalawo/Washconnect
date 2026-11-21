@@ -478,6 +478,7 @@ export interface Organization {
   organizationName: string;
   status: string;
   createdAt?: string;
+  updatedAt?: string;
 }
 
 export interface OrganizationCreateInput {
@@ -493,11 +494,31 @@ export interface OrganizationCreateInput {
   organizationName: string;
 }
 
+export type OrganizationUpdateInputStatus = typeof OrganizationUpdateInputStatus[keyof typeof OrganizationUpdateInputStatus];
+
+
+export const OrganizationUpdateInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface OrganizationUpdateInput {
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  organizationName?: string;
+  status?: OrganizationUpdateInputStatus;
+}
+
 export interface Partner {
   id: string;
   organizationId: string;
   partnerCode: string;
   partnerName: string;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
   status: string;
   createdAt?: string;
 }
@@ -514,6 +535,41 @@ export interface PartnerCreateInput {
      * @maxLength 200
      */
   partnerName: string;
+  /** @maxLength 200 */
+  contactName?: string;
+  /** @maxLength 320 */
+  contactEmail?: string;
+  /** @maxLength 40 */
+  contactPhone?: string;
+}
+
+export type PartnerUpdateInputStatus = typeof PartnerUpdateInputStatus[keyof typeof PartnerUpdateInputStatus];
+
+
+export const PartnerUpdateInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface PartnerUpdateInput {
+  organizationId?: string;
+  /**
+     * @minLength 2
+     * @maxLength 50
+     */
+  partnerCode?: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  partnerName?: string;
+  /** @maxLength 200 */
+  contactName?: string;
+  /** @maxLength 320 */
+  contactEmail?: string;
+  /** @maxLength 40 */
+  contactPhone?: string;
+  status?: PartnerUpdateInputStatus;
 }
 
 export interface Brand {
@@ -537,12 +593,112 @@ export interface BrandCreateInput {
   brandName: string;
 }
 
+export type BrandUpdateInputStatus = typeof BrandUpdateInputStatus[keyof typeof BrandUpdateInputStatus];
+
+
+export const BrandUpdateInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface BrandUpdateInput {
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  brandName?: string;
+  status?: BrandUpdateInputStatus;
+}
+
+export interface Region {
+  id: string;
+  regionCode: string;
+  regionName: string;
+  status: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface RegionCreateInput {
+  /**
+     * @minLength 2
+     * @maxLength 30
+     */
+  regionCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  regionName: string;
+}
+
+export type RegionUpdateInputStatus = typeof RegionUpdateInputStatus[keyof typeof RegionUpdateInputStatus];
+
+
+export const RegionUpdateInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface RegionUpdateInput {
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  regionName?: string;
+  status?: RegionUpdateInputStatus;
+}
+
+export interface Province {
+  id: string;
+  regionId: string;
+  provinceCode: string;
+  provinceName: string;
+  status: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface ProvinceCreateInput {
+  regionId: string;
+  /**
+     * @minLength 2
+     * @maxLength 30
+     */
+  provinceCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  provinceName: string;
+}
+
+export type ProvinceUpdateInputStatus = typeof ProvinceUpdateInputStatus[keyof typeof ProvinceUpdateInputStatus];
+
+
+export const ProvinceUpdateInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface ProvinceUpdateInput {
+  regionId?: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  provinceName?: string;
+  status?: ProvinceUpdateInputStatus;
+}
+
 export interface Location {
   id: string;
   /** @nullable */
   partnerId?: string | null;
   /** @nullable */
   brandId?: string | null;
+  /** @nullable */
+  provinceId?: string | null;
   /** @nullable */
   legacyBranchId?: number | null;
   locationCode: string;
@@ -557,6 +713,8 @@ export interface LocationCreateInput {
   partnerId?: string | null;
   /** @nullable */
   brandId?: string | null;
+  /** @nullable */
+  provinceId?: string | null;
   /**
      * @minLength 2
      * @maxLength 50
@@ -586,6 +744,15 @@ export interface LocationUpdateInput {
   partnerId?: string | null;
   /** @nullable */
   brandId?: string | null;
+  /** @nullable */
+  provinceId?: string | null;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  locationName?: string;
+  /** @maxLength 500 */
+  address?: string;
   status?: LocationUpdateInputStatus;
 }
 
@@ -1624,6 +1791,10 @@ export interface RecognitionCompatibleService {
   /** @nullable */
   branchId?: number | null;
 }
+
+export type ListProvincesParams = {
+regionId?: string;
+};
 
 export type ListBranchCustomersParams = {
 branchId: number;

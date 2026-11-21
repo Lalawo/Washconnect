@@ -12,4 +12,5 @@ export interface Organization {
   organizationName: string;
   status: string;
   createdAt?: Date;
+  updatedAt?: Date;
 }

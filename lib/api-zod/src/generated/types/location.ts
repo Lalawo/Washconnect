@@ -13,6 +13,8 @@ export interface Location {
   /** @nullable */
   brandId?: string | null;
   /** @nullable */
+  provinceId?: string | null;
+  /** @nullable */
   legacyBranchId?: number | null;
   locationCode: string;
   locationName: string;

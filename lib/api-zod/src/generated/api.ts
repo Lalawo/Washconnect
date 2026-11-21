@@ -70,7 +70,8 @@ export const ListOrganizationsResponseItem = zod.object({
   "organizationCode": zod.string(),
   "organizationName": zod.string(),
   "status": zod.string(),
-  "createdAt": zod.coerce.date().optional()
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
 })
 export const ListOrganizationsResponse = zod.array(ListOrganizationsResponseItem)
 
@@ -93,6 +94,33 @@ export const CreateOrganizationBody = zod.object({
 
 
 /**
+ * @summary Update an organization
+ */
+export const UpdateOrganizationParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateOrganizationBodyOrganizationNameMin = 2;
+export const updateOrganizationBodyOrganizationNameMax = 200;
+
+
+
+export const UpdateOrganizationBody = zod.object({
+  "organizationName": zod.string().min(updateOrganizationBodyOrganizationNameMin).max(updateOrganizationBodyOrganizationNameMax).optional(),
+  "status": zod.enum(['active', 'suspended']).optional()
+})
+
+export const UpdateOrganizationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "organizationCode": zod.string(),
+  "organizationName": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+
+
+/**
  * @summary List partners visible to the current user
  */
 export const ListPartnersResponseItem = zod.object({
@@ -100,6 +128,9 @@ export const ListPartnersResponseItem = zod.object({
   "organizationId": zod.string().uuid(),
   "partnerCode": zod.string(),
   "partnerName": zod.string(),
+  "contactName": zod.string(),
+  "contactEmail": zod.string(),
+  "contactPhone": zod.string(),
   "status": zod.string(),
   "createdAt": zod.coerce.date().optional()
 })
@@ -115,12 +146,65 @@ export const createPartnerBodyPartnerCodeMax = 50;
 export const createPartnerBodyPartnerNameMin = 2;
 export const createPartnerBodyPartnerNameMax = 200;
 
+export const createPartnerBodyContactNameMax = 200;
+
+export const createPartnerBodyContactEmailMax = 320;
+
+export const createPartnerBodyContactPhoneMax = 40;
+
 
 
 export const CreatePartnerBody = zod.object({
   "organizationId": zod.string().uuid(),
   "partnerCode": zod.string().min(createPartnerBodyPartnerCodeMin).max(createPartnerBodyPartnerCodeMax),
-  "partnerName": zod.string().min(createPartnerBodyPartnerNameMin).max(createPartnerBodyPartnerNameMax)
+  "partnerName": zod.string().min(createPartnerBodyPartnerNameMin).max(createPartnerBodyPartnerNameMax),
+  "contactName": zod.string().max(createPartnerBodyContactNameMax).optional(),
+  "contactEmail": zod.string().max(createPartnerBodyContactEmailMax).optional(),
+  "contactPhone": zod.string().max(createPartnerBodyContactPhoneMax).optional()
+})
+
+
+/**
+ * @summary Update a partner profile within the user's assigned scope
+ */
+export const UpdatePartnerParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updatePartnerBodyPartnerCodeMin = 2;
+export const updatePartnerBodyPartnerCodeMax = 50;
+
+export const updatePartnerBodyPartnerNameMin = 2;
+export const updatePartnerBodyPartnerNameMax = 200;
+
+export const updatePartnerBodyContactNameMax = 200;
+
+export const updatePartnerBodyContactEmailMax = 320;
+
+export const updatePartnerBodyContactPhoneMax = 40;
+
+
+
+export const UpdatePartnerBody = zod.object({
+  "organizationId": zod.string().uuid().optional(),
+  "partnerCode": zod.string().min(updatePartnerBodyPartnerCodeMin).max(updatePartnerBodyPartnerCodeMax).optional(),
+  "partnerName": zod.string().min(updatePartnerBodyPartnerNameMin).max(updatePartnerBodyPartnerNameMax).optional(),
+  "contactName": zod.string().max(updatePartnerBodyContactNameMax).optional(),
+  "contactEmail": zod.string().max(updatePartnerBodyContactEmailMax).optional(),
+  "contactPhone": zod.string().max(updatePartnerBodyContactPhoneMax).optional(),
+  "status": zod.enum(['active', 'suspended']).optional()
+})
+
+export const UpdatePartnerResponse = zod.object({
+  "id": zod.string().uuid(),
+  "organizationId": zod.string().uuid(),
+  "partnerCode": zod.string(),
+  "partnerName": zod.string(),
+  "contactName": zod.string(),
+  "contactEmail": zod.string(),
+  "contactPhone": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date().optional()
 })
 
 
@@ -155,12 +239,163 @@ export const CreateBrandBody = zod.object({
 
 
 /**
+ * @summary Update a brand
+ */
+export const UpdateBrandParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateBrandBodyBrandNameMin = 2;
+export const updateBrandBodyBrandNameMax = 200;
+
+
+
+export const UpdateBrandBody = zod.object({
+  "brandName": zod.string().min(updateBrandBodyBrandNameMin).max(updateBrandBodyBrandNameMax).optional(),
+  "status": zod.enum(['active', 'suspended']).optional()
+})
+
+export const UpdateBrandResponse = zod.object({
+  "id": zod.string().uuid(),
+  "brandCode": zod.string(),
+  "brandName": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date().optional()
+})
+
+
+/**
+ * @summary List regions visible to the current user
+ */
+export const ListRegionsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "regionCode": zod.string(),
+  "regionName": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+export const ListRegionsResponse = zod.array(ListRegionsResponseItem)
+
+
+/**
+ * @summary Create a region
+ */
+export const createRegionBodyRegionCodeMin = 2;
+export const createRegionBodyRegionCodeMax = 30;
+
+export const createRegionBodyRegionNameMin = 2;
+export const createRegionBodyRegionNameMax = 200;
+
+
+
+export const CreateRegionBody = zod.object({
+  "regionCode": zod.string().min(createRegionBodyRegionCodeMin).max(createRegionBodyRegionCodeMax),
+  "regionName": zod.string().min(createRegionBodyRegionNameMin).max(createRegionBodyRegionNameMax)
+})
+
+
+/**
+ * @summary Update a region
+ */
+export const UpdateRegionParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateRegionBodyRegionNameMin = 2;
+export const updateRegionBodyRegionNameMax = 200;
+
+
+
+export const UpdateRegionBody = zod.object({
+  "regionName": zod.string().min(updateRegionBodyRegionNameMin).max(updateRegionBodyRegionNameMax).optional(),
+  "status": zod.enum(['active', 'suspended']).optional()
+})
+
+export const UpdateRegionResponse = zod.object({
+  "id": zod.string().uuid(),
+  "regionCode": zod.string(),
+  "regionName": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+
+
+/**
+ * @summary List provinces and cities
+ */
+export const ListProvincesQueryParams = zod.object({
+  "regionId": zod.coerce.string().uuid().optional()
+})
+
+export const ListProvincesResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "regionId": zod.string().uuid(),
+  "provinceCode": zod.string(),
+  "provinceName": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+export const ListProvincesResponse = zod.array(ListProvincesResponseItem)
+
+
+/**
+ * @summary Create a province or city
+ */
+export const createProvinceBodyProvinceCodeMin = 2;
+export const createProvinceBodyProvinceCodeMax = 30;
+
+export const createProvinceBodyProvinceNameMin = 2;
+export const createProvinceBodyProvinceNameMax = 200;
+
+
+
+export const CreateProvinceBody = zod.object({
+  "regionId": zod.string().uuid(),
+  "provinceCode": zod.string().min(createProvinceBodyProvinceCodeMin).max(createProvinceBodyProvinceCodeMax),
+  "provinceName": zod.string().min(createProvinceBodyProvinceNameMin).max(createProvinceBodyProvinceNameMax)
+})
+
+
+/**
+ * @summary Update a province or city
+ */
+export const UpdateProvinceParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateProvinceBodyProvinceNameMin = 2;
+export const updateProvinceBodyProvinceNameMax = 200;
+
+
+
+export const UpdateProvinceBody = zod.object({
+  "regionId": zod.string().uuid().optional(),
+  "provinceName": zod.string().min(updateProvinceBodyProvinceNameMin).max(updateProvinceBodyProvinceNameMax).optional(),
+  "status": zod.enum(['active', 'suspended']).optional()
+})
+
+export const UpdateProvinceResponse = zod.object({
+  "id": zod.string().uuid(),
+  "regionId": zod.string().uuid(),
+  "provinceCode": zod.string(),
+  "provinceName": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+
+
+/**
  * @summary List locations visible to the current user
  */
 export const ListLocationsResponseItem = zod.object({
   "id": zod.string().uuid(),
   "partnerId": zod.string().uuid().nullish(),
   "brandId": zod.string().uuid().nullish(),
+  "provinceId": zod.string().uuid().nullish(),
   "legacyBranchId": zod.number().nullish(),
   "locationCode": zod.string(),
   "locationName": zod.string(),
@@ -187,6 +422,7 @@ export const createLocationBodyAddressMax = 500;
 export const CreateLocationBody = zod.object({
   "partnerId": zod.string().uuid().nullish(),
   "brandId": zod.string().uuid().nullish(),
+  "provinceId": zod.string().uuid().nullish(),
   "locationCode": zod.string().min(createLocationBodyLocationCodeMin).max(createLocationBodyLocationCodeMax),
   "locationName": zod.string().min(createLocationBodyLocationNameMin).max(createLocationBodyLocationNameMax),
   "address": zod.string().max(createLocationBodyAddressMax).optional()
@@ -208,9 +444,19 @@ export const UpdateLocationParams = zod.object({
   "id": zod.coerce.string().uuid()
 })
 
+export const updateLocationBodyLocationNameMin = 2;
+export const updateLocationBodyLocationNameMax = 200;
+
+export const updateLocationBodyAddressMax = 500;
+
+
+
 export const UpdateLocationBody = zod.object({
   "partnerId": zod.string().uuid().nullish(),
   "brandId": zod.string().uuid().nullish(),
+  "provinceId": zod.string().uuid().nullish(),
+  "locationName": zod.string().min(updateLocationBodyLocationNameMin).max(updateLocationBodyLocationNameMax).optional(),
+  "address": zod.string().max(updateLocationBodyAddressMax).optional(),
   "status": zod.enum(['unassigned', 'active', 'suspended', 'maintenance']).optional()
 })
 
@@ -218,6 +464,7 @@ export const UpdateLocationResponse = zod.object({
   "id": zod.string().uuid(),
   "partnerId": zod.string().uuid().nullish(),
   "brandId": zod.string().uuid().nullish(),
+  "provinceId": zod.string().uuid().nullish(),
   "legacyBranchId": zod.number().nullish(),
   "locationCode": zod.string(),
   "locationName": zod.string(),

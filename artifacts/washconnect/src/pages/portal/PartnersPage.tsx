@@ -1,12 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Plus, Search } from "lucide-react";
+import { Pencil, Plus, Search } from "lucide-react";
 import {
   getListOrganizationsQueryKey,
   getListPartnersQueryKey,
   useCreatePartner,
   useListOrganizations,
   useListPartners,
+  useUpdatePartner,
+  type Partner,
   type PortalAuthContext,
 } from "@workspace/api-client-react";
 import { ActionButton, Dialog, errorText, Feedback, FormField, Module, PageHeading, Panel, QueryState, StatusTag, SubmitLabel, formatDate, isSuperAdmin, textInputClass, useNotice, usePortalAuth } from "@/components/portal/PortalPrimitives";
@@ -18,10 +20,18 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
   const partnersQuery = useListPartners({ query: { queryKey: getListPartnersQueryKey(), enabled: admin } });
   const organizationsQuery = useListOrganizations({ query: { queryKey: getListOrganizationsQueryKey(), enabled: admin } });
   const create = useCreatePartner();
+  const update = useUpdatePartner();
   const [open, setOpen] = useState(false);
+  const [editing, setEditing] = useState<Partner | null>(null);
   const [organizationId, setOrganizationId] = useState("");
   const [partnerName, setPartnerName] = useState("");
   const [partnerCode, setPartnerCode] = useState("");
+  const [editOrganizationId, setEditOrganizationId] = useState("");
+  const [editPartnerName, setEditPartnerName] = useState("");
+  const [editContactName, setEditContactName] = useState("");
+  const [editContactEmail, setEditContactEmail] = useState("");
+  const [editContactPhone, setEditContactPhone] = useState("");
+  const [editStatus, setEditStatus] = useState("active");
   const [search, setSearch] = useState("");
   const { notice, setNotice } = useNotice();
   const organizations = organizationsQuery.data ?? [];
@@ -46,13 +56,53 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
     });
   };
 
+  const openEdit = (partner: Partner) => {
+    setNotice({ message: "" });
+    setEditing(partner);
+    setEditOrganizationId(partner.organizationId);
+    setEditPartnerName(partner.partnerName);
+    setEditContactName(partner.contactName);
+    setEditContactEmail(partner.contactEmail);
+    setEditContactPhone(partner.contactPhone);
+    setEditStatus(partner.status);
+  };
+
+  const saveEdit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!editing || !editOrganizationId || editPartnerName.trim().length < 2) {
+      setNotice({ message: "Hãy chọn tổ chức và nhập tên đối tác hợp lệ.", error: true });
+      return;
+    }
+    update.mutate(
+      {
+        id: editing.id,
+        data: {
+          organizationId: editOrganizationId,
+          partnerName: editPartnerName.trim(),
+          contactName: editContactName.trim(),
+          contactEmail: editContactEmail.trim(),
+          contactPhone: editContactPhone.trim(),
+          status: editStatus as "active" | "suspended",
+        },
+      },
+      {
+        onSuccess: () => {
+          void client.invalidateQueries({ queryKey: getListPartnersQueryKey() });
+          setEditing(null);
+          setNotice({ message: "Đã cập nhật hồ sơ đối tác." });
+        },
+        onError: (error) => setNotice({ message: `Không thể cập nhật đối tác. ${errorText(error)}`, error: true }),
+      },
+    );
+  };
+
   return <Module>
     <PageHeading eyebrow="Quản trị mạng lưới / danh mục" title="Đối tác" description="Các đơn vị đối tác chịu trách nhiệm vận hành những địa điểm được phân công." action={admin ? <ActionButton onClick={() => { setNotice({ message: "" }); setOpen(true); }} testId="button-create-partner"><Plus className="h-4 w-4" />Thêm đối tác</ActionButton> : undefined} />
     {notice.message && <div className="mb-4"><Feedback message={notice.message} error={notice.error} /></div>}
     {!admin ? <Panel className="p-8 text-center"><p className="text-sm font-semibold text-[#334b4d]">{authQuery.isLoading ? "Đang kiểm tra quyền truy cập…" : "Bạn không có quyền quản trị đối tác"}</p><p className="mt-1 text-xs text-[#7b8e8c]">Danh mục này chỉ dành cho Quản trị viên cấp cao.</p></Panel> : (
       <Panel className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-[#e4ece9] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"><div><h2 className="font-semibold text-[#2c4547]">Danh mục đối tác</h2><p className="mt-1 text-xs text-[#82918f]">Liên kết giữa đối tác và tổ chức</p></div><label className="relative w-full sm:max-w-xs"><Search className="absolute left-3 top-2.5 h-4 w-4 text-[#8ba09d]" /><input value={search} onChange={(event) => setSearch(event.target.value)} className={`${textInputClass()} pl-9`} placeholder="Tìm đối tác" aria-label="Tìm đối tác" data-testid="input-search-partners" /></label></div>
-        {partnersQuery.isLoading || organizationsQuery.isLoading ? <QueryState loading onRetry={() => { void partnersQuery.refetch(); void organizationsQuery.refetch(); }} /> : partnersQuery.isError ? <QueryState loading={false} error={partnersQuery.error} onRetry={() => void partnersQuery.refetch()} /> : organizationsQuery.isError ? <QueryState loading={false} error={organizationsQuery.error} onRetry={() => void organizationsQuery.refetch()} /> : partners.length ? <div className="overflow-x-auto"><table className="w-full min-w-[680px] text-left"><thead><tr className="bg-[#f2f7f5] text-[10px] uppercase tracking-[.14em] text-[#718481]"><th className="px-5 py-3 font-bold">Đối tác</th><th className="px-5 py-3 font-bold">Tổ chức</th><th className="px-5 py-3 font-bold">Mã</th><th className="px-5 py-3 font-bold">Trạng thái</th><th className="px-5 py-3 font-bold">Ngày tạo</th></tr></thead><tbody className="divide-y divide-[#edf1ef]">{partners.map((partner) => <tr key={partner.id} data-testid={`partner-row-${partner.id}`}><td className="px-5 py-4"><p className="font-semibold text-[#2e4648]">{partner.partnerName}</p><p className="mt-1 font-mono text-[10px] text-[#9aa8a5]">{partner.id}</p></td><td className="px-5 py-4 text-sm text-[#526c6b]">{organizationName(partner.organizationId)}</td><td className="px-5 py-4 font-mono text-xs text-[#607674]">{partner.partnerCode}</td><td className="px-5 py-4"><StatusTag value={partner.status} /></td><td className="px-5 py-4 text-xs text-[#718481]">{formatDate(partner.createdAt)}</td></tr>)}</tbody></table></div> : <QueryState loading={false} onRetry={() => void partnersQuery.refetch()} empty emptyTitle={search ? "Không tìm thấy đối tác phù hợp" : "Chưa có đối tác"} />}
+        {partnersQuery.isLoading || organizationsQuery.isLoading ? <QueryState loading onRetry={() => { void partnersQuery.refetch(); void organizationsQuery.refetch(); }} /> : partnersQuery.isError ? <QueryState loading={false} error={partnersQuery.error} onRetry={() => void partnersQuery.refetch()} /> : organizationsQuery.isError ? <QueryState loading={false} error={organizationsQuery.error} onRetry={() => void organizationsQuery.refetch()} /> : partners.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left"><thead><tr className="bg-[#f2f7f5] text-[10px] uppercase tracking-[.14em] text-[#718481]"><th className="px-5 py-3 font-bold">Đối tác</th><th className="px-5 py-3 font-bold">Tổ chức</th><th className="px-5 py-3 font-bold">Mã</th><th className="px-5 py-3 font-bold">Trạng thái</th><th className="px-5 py-3 font-bold">Ngày tạo</th><th className="px-5 py-3" /></tr></thead><tbody className="divide-y divide-[#edf1ef]">{partners.map((partner) => <tr key={partner.id} data-testid={`partner-row-${partner.id}`}><td className="px-5 py-4"><p className="font-semibold text-[#2e4648]">{partner.partnerName}</p><p className="mt-1 text-xs text-[#718481]">{partner.contactName || partner.contactEmail || "Chưa có đầu mối liên hệ"}</p></td><td className="px-5 py-4 text-sm text-[#526c6b]">{organizationName(partner.organizationId)}</td><td className="px-5 py-4 font-mono text-xs text-[#607674]">{partner.partnerCode}</td><td className="px-5 py-4"><StatusTag value={partner.status} /></td><td className="px-5 py-4 text-xs text-[#718481]">{formatDate(partner.createdAt)}</td><td className="px-5 py-4 text-right"><button type="button" onClick={() => openEdit(partner)} className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] hover:bg-[#eef6f3]" data-testid={`button-edit-partner-${partner.id}`}><Pencil className="h-3.5 w-3.5" />Sửa</button></td></tr>)}</tbody></table></div> : <QueryState loading={false} onRetry={() => void partnersQuery.refetch()} empty emptyTitle={search ? "Không tìm thấy đối tác phù hợp" : "Chưa có đối tác"} />}
       </Panel>
     )}
     {open && <Dialog title="Tạo đối tác" onClose={() => setOpen(false)}><form noValidate onSubmit={submit} className="space-y-4">
@@ -63,6 +113,16 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
       {organizationsQuery.isError && <Feedback message="Không thể tải danh sách tổ chức. Hãy thử lại trước khi tạo đối tác." error />}
       {notice.message && <Feedback message={notice.message} error={notice.error} />}
       <div className="flex justify-end gap-2 pt-2"><ActionButton kind="secondary" onClick={() => setOpen(false)}>Hủy</ActionButton><ActionButton type="submit" disabled={create.isPending || !organizations.length} testId="button-submit-partner"><SubmitLabel pending={create.isPending}>Tạo đối tác</SubmitLabel></ActionButton></div>
+    </form></Dialog>}
+    {editing && <Dialog title="Cập nhật hồ sơ đối tác" onClose={() => setEditing(null)}><form noValidate onSubmit={saveEdit} className="space-y-4">
+      <div className="rounded-lg bg-[#f2f7f5] px-3 py-2 font-mono text-xs text-[#718481]">{editing.partnerCode}</div>
+      <FormField label="Tổ chức cấp trên"><select value={editOrganizationId} onChange={(event) => setEditOrganizationId(event.target.value)} required className={textInputClass()} data-testid="select-edit-partner-organization"><option value="">Chọn tổ chức</option>{organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.organizationName} · {organization.organizationCode}</option>)}</select></FormField>
+      <FormField label="Tên đối tác"><input value={editPartnerName} onChange={(event) => setEditPartnerName(event.target.value)} required minLength={2} maxLength={200} className={textInputClass()} data-testid="input-edit-partner-name" /></FormField>
+      <div className="grid gap-3 sm:grid-cols-2"><FormField label="Người liên hệ"><input value={editContactName} onChange={(event) => setEditContactName(event.target.value)} maxLength={200} className={textInputClass()} data-testid="input-edit-partner-contact-name" /></FormField><FormField label="Số điện thoại"><input value={editContactPhone} onChange={(event) => setEditContactPhone(event.target.value)} maxLength={40} className={textInputClass()} data-testid="input-edit-partner-contact-phone" /></FormField></div>
+      <FormField label="Email liên hệ"><input type="email" value={editContactEmail} onChange={(event) => setEditContactEmail(event.target.value)} maxLength={320} className={textInputClass()} data-testid="input-edit-partner-contact-email" /></FormField>
+      <FormField label="Trạng thái"><select value={editStatus} onChange={(event) => setEditStatus(event.target.value)} className={textInputClass()} data-testid="select-edit-partner-status"><option value="active">Đang hoạt động</option><option value="suspended">Tạm ngưng</option></select></FormField>
+      {notice.message && <Feedback message={notice.message} error={notice.error} />}
+      <div className="flex justify-end gap-2"><ActionButton kind="secondary" onClick={() => setEditing(null)}>Hủy</ActionButton><ActionButton type="submit" disabled={update.isPending} testId="button-save-partner"><SubmitLabel pending={update.isPending}>Lưu thay đổi</SubmitLabel></ActionButton></div>
     </form></Dialog>}
   </Module>;
 }

@@ -1,18 +1,38 @@
 import { Router, type IRouter } from "express";
-import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, or } from "drizzle-orm";
 import {
   CreateBrandBody,
   CreateLocationBody,
   CreateOrganizationBody,
   CreatePartnerBody,
+  CreateProvinceBody,
+  CreateRegionBody,
   ListBrandsResponse,
   ListLocationsResponse,
   ListOrganizationsResponse,
   ListPartnersResponse,
+  ListProvincesQueryParams,
+  ListProvincesResponse,
+  ListRegionsResponse,
   SyncLegacyBranchesResponse,
+  UpdateBrandBody,
+  UpdateBrandParams,
+  UpdateBrandResponse,
   UpdateLocationBody,
   UpdateLocationParams,
   UpdateLocationResponse,
+  UpdateOrganizationBody,
+  UpdateOrganizationParams,
+  UpdateOrganizationResponse,
+  UpdatePartnerBody,
+  UpdatePartnerParams,
+  UpdatePartnerResponse,
+  UpdateProvinceBody,
+  UpdateProvinceParams,
+  UpdateProvinceResponse,
+  UpdateRegionBody,
+  UpdateRegionParams,
+  UpdateRegionResponse,
 } from "@workspace/api-zod";
 import {
   brandsTable,
@@ -23,6 +43,8 @@ import {
   organizationsTable,
   partnerBrandsTable,
   partnersTable,
+  provincesTable,
+  regionsTable,
 } from "@workspace/db";
 import { requirePermission, type AccessContext } from "../lib/access-control";
 
@@ -120,6 +142,45 @@ async function visibleBrands(context: AccessContext) {
   return db.select().from(brandsTable).where(inArray(brandsTable.id, [...brandIds]));
 }
 
+function hasWritableScope(context: AccessContext, scopeType: string, scopeId: string) {
+  return context.scopes.some((scope) =>
+    scope.scopeType === scopeType &&
+    scope.scopeId === scopeId &&
+    ["MANAGE", "ADMIN"].includes(scope.accessLevel.toUpperCase()),
+  );
+}
+
+async function canManagePartnerProfile(context: AccessContext, partnerId: string) {
+  if (context.isPlatformAdmin) return true;
+  const [partner] = await db
+    .select({ organizationId: partnersTable.organizationId })
+    .from(partnersTable)
+    .where(eq(partnersTable.id, partnerId))
+    .limit(1);
+  if (!partner) return false;
+  return hasWritableScope(context, "PARTNER", partnerId) ||
+    hasWritableScope(context, "ORGANIZATION", partner.organizationId);
+}
+
+async function canManageLocation(context: AccessContext, location: {
+  id: string;
+  partnerId: string | null;
+  brandId: string | null;
+}) {
+  if (context.isPlatformAdmin) return true;
+  const partner = location.partnerId
+    ? await db.select({ organizationId: partnersTable.organizationId })
+      .from(partnersTable)
+      .where(eq(partnersTable.id, location.partnerId))
+      .limit(1)
+      .then((rows) => rows[0])
+    : undefined;
+  return hasWritableScope(context, "LOCATION", location.id) ||
+    Boolean(location.partnerId && hasWritableScope(context, "PARTNER", location.partnerId)) ||
+    Boolean(partner && hasWritableScope(context, "ORGANIZATION", partner.organizationId)) ||
+    Boolean(location.brandId && hasWritableScope(context, "BRAND", location.brandId));
+}
+
 async function recordTenancyAudit(
   context: AccessContext,
   action: string,
@@ -196,6 +257,46 @@ router.post(
   },
 );
 
+router.patch(
+  "/v1/tenancy/organizations/:id",
+  requirePermission("tenancy.write", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    try {
+      const params = UpdateOrganizationParams.safeParse(req.params);
+      const parsed = UpdateOrganizationBody.safeParse(req.body);
+      if (!params.success || !parsed.success || Object.keys(parsed.data ?? {}).length === 0) {
+        res.status(400).json({ error: !params.success ? params.error.message : !parsed.success ? parsed.error.message : "No fields to update." });
+        return;
+      }
+      const [before] = await db.select().from(organizationsTable)
+        .where(eq(organizationsTable.id, params.data.id)).limit(1);
+      if (!before) {
+        res.status(404).json({ error: "Organization not found." });
+        return;
+      }
+      const [organization] = await db.update(organizationsTable)
+        .set({ ...parsed.data, updatedAt: new Date() })
+        .where(eq(organizationsTable.id, params.data.id))
+        .returning();
+      if (!organization) {
+        res.status(404).json({ error: "Organization not found." });
+        return;
+      }
+      await recordTenancyAudit(
+        res.locals.accessContext as AccessContext,
+        "update",
+        "organization",
+        organization.id,
+        { organizationName: organization.organizationName, status: organization.status },
+        { organizationName: before.organizationName, status: before.status },
+      );
+      res.json(UpdateOrganizationResponse.parse(organization));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
 router.get(
   "/v1/tenancy/partners",
   requirePermission("tenancy.read"),
@@ -246,6 +347,83 @@ router.post(
   },
 );
 
+router.patch(
+  "/v1/tenancy/partners/:id",
+  requirePermission("tenancy.write"),
+  async (req, res, next): Promise<void> => {
+    try {
+      const params = UpdatePartnerParams.safeParse(req.params);
+      const parsed = UpdatePartnerBody.safeParse(req.body);
+      if (!params.success || !parsed.success || Object.keys(parsed.data ?? {}).length === 0) {
+        res.status(400).json({ error: !params.success ? params.error.message : !parsed.success ? parsed.error.message : "No fields to update." });
+        return;
+      }
+
+      const context = res.locals.accessContext as AccessContext;
+      const [before] = await db.select().from(partnersTable)
+        .where(eq(partnersTable.id, params.data.id)).limit(1);
+      if (!before) {
+        res.status(404).json({ error: "Partner not found." });
+        return;
+      }
+      if (!await canManagePartnerProfile(context, before.id)) {
+        res.status(404).json({ error: "Partner not found in the current scope.", code: "RESOURCE_NOT_FOUND" });
+        return;
+      }
+
+      if (!context.isPlatformAdmin) {
+        const editableProfileFields = ["partnerName", "contactName", "contactEmail", "contactPhone"];
+        if (Object.keys(parsed.data).some((key) => !editableProfileFields.includes(key))) {
+          res.status(403).json({ error: "Partner users can only update their own profile.", code: "SCOPE_DENIED" });
+          return;
+        }
+      }
+      if (context.isPlatformAdmin && parsed.data.organizationId) {
+        const [organization] = await db.select({ id: organizationsTable.id })
+          .from(organizationsTable)
+          .where(eq(organizationsTable.id, parsed.data.organizationId))
+          .limit(1);
+        if (!organization) {
+          res.status(404).json({ error: "Organization not found." });
+          return;
+        }
+      }
+
+      const [partner] = await db.update(partnersTable)
+        .set({ ...parsed.data, updatedAt: new Date() })
+        .where(eq(partnersTable.id, params.data.id))
+        .returning();
+      if (!partner) {
+        res.status(404).json({ error: "Partner not found." });
+        return;
+      }
+      await recordTenancyAudit(
+        context,
+        "update",
+        "partner",
+        partner.id,
+        {
+          partnerName: partner.partnerName,
+          contactName: partner.contactName,
+          contactEmail: partner.contactEmail,
+          contactPhone: partner.contactPhone,
+          status: partner.status,
+        },
+        {
+          partnerName: before.partnerName,
+          contactName: before.contactName,
+          contactEmail: before.contactEmail,
+          contactPhone: before.contactPhone,
+          status: before.status,
+        },
+      );
+      res.json(UpdatePartnerResponse.parse(partner));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
 router.get(
   "/v1/tenancy/brands",
   requirePermission("tenancy.read"),
@@ -279,6 +457,229 @@ router.post(
         { brandCode: brand.brandCode, brandName: brand.brandName },
       );
       res.status(201).json(brand);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.patch(
+  "/v1/tenancy/brands/:id",
+  requirePermission("tenancy.write", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    try {
+      const params = UpdateBrandParams.safeParse(req.params);
+      const parsed = UpdateBrandBody.safeParse(req.body);
+      if (!params.success || !parsed.success || Object.keys(parsed.data ?? {}).length === 0) {
+        res.status(400).json({ error: !params.success ? params.error.message : !parsed.success ? parsed.error.message : "No fields to update." });
+        return;
+      }
+      const [before] = await db.select().from(brandsTable)
+        .where(eq(brandsTable.id, params.data.id)).limit(1);
+      if (!before) {
+        res.status(404).json({ error: "Brand not found." });
+        return;
+      }
+      const [brand] = await db.update(brandsTable)
+        .set({ ...parsed.data, updatedAt: new Date() })
+        .where(eq(brandsTable.id, params.data.id))
+        .returning();
+      if (!brand) {
+        res.status(404).json({ error: "Brand not found." });
+        return;
+      }
+      await recordTenancyAudit(
+        res.locals.accessContext as AccessContext,
+        "update",
+        "brand",
+        brand.id,
+        { brandName: brand.brandName, status: brand.status },
+        { brandName: before.brandName, status: before.status },
+      );
+      res.json(UpdateBrandResponse.parse(brand));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  "/v1/tenancy/regions",
+  requirePermission("tenancy.read"),
+  async (_req, res, next): Promise<void> => {
+    try {
+      const rows = await db.select().from(regionsTable).orderBy(asc(regionsTable.regionName));
+      res.json(ListRegionsResponse.parse(rows));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.post(
+  "/v1/tenancy/regions",
+  requirePermission("tenancy.write", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    try {
+      const parsed = CreateRegionBody.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.message });
+        return;
+      }
+      const [region] = await db.insert(regionsTable).values(parsed.data).returning();
+      await recordTenancyAudit(
+        res.locals.accessContext as AccessContext,
+        "create",
+        "region",
+        region.id,
+        { regionCode: region.regionCode, regionName: region.regionName },
+      );
+      res.status(201).json(ListRegionsResponse.element.parse(region));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.patch(
+  "/v1/tenancy/regions/:id",
+  requirePermission("tenancy.write", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    try {
+      const params = UpdateRegionParams.safeParse(req.params);
+      const parsed = UpdateRegionBody.safeParse(req.body);
+      if (!params.success || !parsed.success || Object.keys(parsed.data ?? {}).length === 0) {
+        res.status(400).json({ error: !params.success ? params.error.message : !parsed.success ? parsed.error.message : "No fields to update." });
+        return;
+      }
+      const [before] = await db.select().from(regionsTable)
+        .where(eq(regionsTable.id, params.data.id)).limit(1);
+      if (!before) {
+        res.status(404).json({ error: "Region not found." });
+        return;
+      }
+      const [region] = await db.update(regionsTable)
+        .set({ ...parsed.data, updatedAt: new Date() })
+        .where(eq(regionsTable.id, params.data.id))
+        .returning();
+      if (!region) {
+        res.status(404).json({ error: "Region not found." });
+        return;
+      }
+      await recordTenancyAudit(
+        res.locals.accessContext as AccessContext,
+        "update",
+        "region",
+        region.id,
+        { regionName: region.regionName, status: region.status },
+        { regionName: before.regionName, status: before.status },
+      );
+      res.json(UpdateRegionResponse.parse(region));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  "/v1/tenancy/provinces",
+  requirePermission("tenancy.read"),
+  async (req, res, next): Promise<void> => {
+    try {
+      const parsed = ListProvincesQueryParams.safeParse(req.query);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.message });
+        return;
+      }
+      const rows = parsed.data.regionId
+        ? await db.select().from(provincesTable)
+          .where(eq(provincesTable.regionId, parsed.data.regionId))
+          .orderBy(asc(provincesTable.provinceName))
+        : await db.select().from(provincesTable).orderBy(asc(provincesTable.provinceName));
+      res.json(ListProvincesResponse.parse(rows));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.post(
+  "/v1/tenancy/provinces",
+  requirePermission("tenancy.write", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    try {
+      const parsed = CreateProvinceBody.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.message });
+        return;
+      }
+      const [region] = await db.select({ id: regionsTable.id })
+        .from(regionsTable)
+        .where(and(eq(regionsTable.id, parsed.data.regionId), eq(regionsTable.status, "active")))
+        .limit(1);
+      if (!region) {
+        res.status(404).json({ error: "Active region not found." });
+        return;
+      }
+      const [province] = await db.insert(provincesTable).values(parsed.data).returning();
+      await recordTenancyAudit(
+        res.locals.accessContext as AccessContext,
+        "create",
+        "province",
+        province.id,
+        { regionId: province.regionId, provinceCode: province.provinceCode, provinceName: province.provinceName },
+      );
+      res.status(201).json(ListProvincesResponse.element.parse(province));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.patch(
+  "/v1/tenancy/provinces/:id",
+  requirePermission("tenancy.write", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    try {
+      const params = UpdateProvinceParams.safeParse(req.params);
+      const parsed = UpdateProvinceBody.safeParse(req.body);
+      if (!params.success || !parsed.success || Object.keys(parsed.data ?? {}).length === 0) {
+        res.status(400).json({ error: !params.success ? params.error.message : !parsed.success ? parsed.error.message : "No fields to update." });
+        return;
+      }
+      if (parsed.data.regionId) {
+        const [region] = await db.select({ id: regionsTable.id })
+          .from(regionsTable)
+          .where(and(eq(regionsTable.id, parsed.data.regionId), eq(regionsTable.status, "active")))
+          .limit(1);
+        if (!region) {
+          res.status(404).json({ error: "Active region not found." });
+          return;
+        }
+      }
+      const [before] = await db.select().from(provincesTable)
+        .where(eq(provincesTable.id, params.data.id)).limit(1);
+      if (!before) {
+        res.status(404).json({ error: "Province not found." });
+        return;
+      }
+      const [province] = await db.update(provincesTable)
+        .set({ ...parsed.data, updatedAt: new Date() })
+        .where(eq(provincesTable.id, params.data.id))
+        .returning();
+      if (!province) {
+        res.status(404).json({ error: "Province not found." });
+        return;
+      }
+      await recordTenancyAudit(
+        res.locals.accessContext as AccessContext,
+        "update",
+        "province",
+        province.id,
+        { regionId: province.regionId, provinceName: province.provinceName, status: province.status },
+        { regionId: before.regionId, provinceName: before.provinceName, status: before.status },
+      );
+      res.json(UpdateProvinceResponse.parse(province));
     } catch (error) {
       next(error);
     }
@@ -325,10 +726,26 @@ router.post(
           return;
         }
       }
+      if (parsed.data.provinceId) {
+        const [province] = await db.select({ id: provincesTable.id })
+          .from(provincesTable)
+          .innerJoin(regionsTable, eq(provincesTable.regionId, regionsTable.id))
+          .where(and(
+            eq(provincesTable.id, parsed.data.provinceId),
+            eq(provincesTable.status, "active"),
+            eq(regionsTable.status, "active"),
+          ))
+          .limit(1);
+        if (!province) {
+          res.status(404).json({ error: "Active province and region not found." });
+          return;
+        }
+      }
       const [location] = await db.insert(locationsTable).values({
         ...parsed.data,
         partnerId: parsed.data.partnerId ?? null,
         brandId: parsed.data.brandId ?? null,
+        provinceId: parsed.data.provinceId ?? null,
         address: parsed.data.address ?? "",
         status: parsed.data.partnerId ? "active" : "unassigned",
       }).returning();
@@ -386,7 +803,7 @@ router.post(
 
 router.patch(
   "/v1/tenancy/locations/:id",
-  requirePermission("tenancy.write", { platformOnly: true }),
+  requirePermission("tenancy.write"),
   async (req, res, next): Promise<void> => {
     try {
       const params = UpdateLocationParams.safeParse(req.params);
@@ -417,6 +834,33 @@ router.patch(
         res.status(404).json({ error: "Location not found." });
         return;
       }
+      const context = res.locals.accessContext as AccessContext;
+      if (!context.isPlatformAdmin) {
+        if (!await canManageLocation(context, before)) {
+          res.status(404).json({ error: "Location not found in the current scope.", code: "RESOURCE_NOT_FOUND" });
+          return;
+        }
+        const editableProfileFields = ["locationName", "address", "provinceId"];
+        if (Object.keys(parsed.data).some((key) => !editableProfileFields.includes(key))) {
+          res.status(403).json({ error: "Partner users can only update location details within their assigned scope.", code: "SCOPE_DENIED" });
+          return;
+        }
+      }
+      if (parsed.data.provinceId) {
+        const [province] = await db.select({ id: provincesTable.id })
+          .from(provincesTable)
+          .innerJoin(regionsTable, eq(provincesTable.regionId, regionsTable.id))
+          .where(and(
+            eq(provincesTable.id, parsed.data.provinceId),
+            eq(provincesTable.status, "active"),
+            eq(regionsTable.status, "active"),
+          ))
+          .limit(1);
+        if (!province) {
+          res.status(404).json({ error: "Active province and region not found." });
+          return;
+        }
+      }
       const [location] = await db.update(locationsTable)
         .set({ ...parsed.data, updatedAt: new Date() })
         .where(eq(locationsTable.id, params.data.id))
@@ -426,12 +870,12 @@ router.patch(
         return;
       }
       await recordTenancyAudit(
-        res.locals.accessContext as AccessContext,
+        context,
         "update",
         "location",
         location.id,
-        { partnerId: location.partnerId, brandId: location.brandId, locationName: location.locationName, address: location.address, status: location.status },
-        { partnerId: before.partnerId, brandId: before.brandId, locationName: before.locationName, address: before.address, status: before.status },
+        { partnerId: location.partnerId, brandId: location.brandId, provinceId: location.provinceId, locationName: location.locationName, address: location.address, status: location.status },
+        { partnerId: before.partnerId, brandId: before.brandId, provinceId: before.provinceId, locationName: before.locationName, address: before.address, status: before.status },
       );
       res.json(UpdateLocationResponse.parse(location));
     } catch (error) {

@@ -18,18 +18,20 @@ import type { PortalAuthContext } from "@workspace/api-client-react";
 import { basePath } from "@/auth/clerk";
 
 const adminNavigation = [
-  { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Organizations", href: "/organizations", icon: Building2 },
-  { label: "Partners", href: "/partners", icon: UsersRound },
-  { label: "Brands", href: "/brands", icon: Palette },
-  { label: "Locations", href: "/locations", icon: MapPinned },
-  { label: "Access users", href: "/access", icon: ShieldCheck },
-  { label: "Operations", href: "/operations", icon: Activity },
+  { label: "Tổng quan", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Tổ chức", href: "/organizations", icon: Building2 },
+  { label: "Đối tác", href: "/partners", icon: UsersRound },
+  { label: "Thương hiệu", href: "/brands", icon: Palette },
+  { label: "Khu vực", href: "/regions", icon: MapPinned },
+  { label: "Địa điểm", href: "/locations", icon: MapPinned },
+  { label: "Tài khoản & quyền", href: "/access", icon: ShieldCheck },
+  { label: "Vận hành", href: "/operations", icon: Activity },
 ];
 const partnerNavigation = [
-  { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
-  { label: "Your locations", href: "/locations", icon: MapPinned },
-  { label: "Operations", href: "/operations", icon: Activity },
+  { label: "Tổng quan", href: "/dashboard", icon: LayoutDashboard },
+  { label: "Hồ sơ đối tác", href: "/partner-profile", icon: UsersRound },
+  { label: "Địa điểm của bạn", href: "/locations", icon: MapPinned },
+  { label: "Vận hành", href: "/operations", icon: Activity },
 ];
 
 export function PortalShell({

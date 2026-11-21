@@ -12,5 +12,14 @@ export interface LocationUpdateInput {
   partnerId?: string | null;
   /** @nullable */
   brandId?: string | null;
+  /** @nullable */
+  provinceId?: string | null;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  locationName?: string;
+  /** @maxLength 500 */
+  address?: string;
   status?: LocationUpdateInputStatus;
 }

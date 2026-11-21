@@ -63,19 +63,19 @@ const permissionSeeds = [
 const permissionsByRole: Record<string, string[]> = {
   platform_super_admin: permissionSeeds.map(([code]) => code),
   partner_admin: [
-    "portal.access", "tenancy.read", "operations.read", "operations.write",
+    "portal.access", "tenancy.read", "tenancy.write", "operations.read", "operations.write",
     "branches.read", "devices.read", "reports.read",
   ],
   partner_manager: [
-    "portal.access", "tenancy.read", "operations.read", "operations.write",
+    "portal.access", "tenancy.read", "tenancy.write", "operations.read", "operations.write",
     "branches.read", "devices.read", "reports.read",
   ],
   organization_admin: [
-    "portal.access", "tenancy.read", "operations.read", "operations.write",
+    "portal.access", "tenancy.read", "tenancy.write", "operations.read", "operations.write",
     "branches.read", "devices.read", "reports.read",
   ],
   brand_manager: [
-    "portal.access", "tenancy.read", "operations.read", "operations.write",
+    "portal.access", "tenancy.read", "tenancy.write", "operations.read", "operations.write",
     "branches.read", "devices.read", "reports.read",
   ],
   location_manager: [
