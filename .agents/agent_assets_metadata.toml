@@ -14,3 +14,17 @@ mtime_ms = 1795251539334
 storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:5f1b1ac8-5f98-4688-a207-790a348a3539/c49afbdc-a022-4e84-a2a8-3cbab53adb5f/a1e95fcd-12b9-430c-a81e-842dd3f59e1c"
 storage_version_token = "1795251575317826"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "vRyLfnThGVpR-SBUcB_94"
+uri = "file://docs/architecture/washconnect-platform-architecture.md"
+type = "text"
+title = "Thiết kế kiến trúc WashConnect"
+description = "Tài liệu kiến trúc, ERD, data dictionary, API, RBAC, migration và kế hoạch triển khai để bạn xem xét trước khi có thay đổi mã nguồn."
+logical_id = "9e80b44b-ca40-402a-a1dd-dcfe4f199e08"
+content_hash = "sha256:e37e2bae6cbc35a4534eceba819a7a10fd85133b7590fcddd68337e3c694a606"
+size = 92235
+mtime_ms = 1795280299673
+storage_uri = "gcs://replit-rams-assets-pike/rams/assets/repl:5f1b1ac8-5f98-4688-a207-790a348a3539/9e80b44b-ca40-402a-a1dd-dcfe4f199e08/4ec83c0d-9806-485f-99bd-d7c86b34fa30"
+storage_version_token = "1795280343151085"
+content_type = "text/markdown"
