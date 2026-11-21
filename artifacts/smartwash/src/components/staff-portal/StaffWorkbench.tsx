@@ -148,6 +148,7 @@ export function StaffWorkbench({ technician = false }: Props) {
     branchId: resolvedBranchId ?? 0,
     vehicleType: ordering?.type ?? "car",
     mode: ordering?.mode ?? "manual",
+    ...(ordering?.vehicleId ? { vehicleId: ordering.vehicleId } : {}),
   };
   const eligiblePackagesQuery = useListEligibleCustomerPackages(eligiblePackageParams, {
     query: {

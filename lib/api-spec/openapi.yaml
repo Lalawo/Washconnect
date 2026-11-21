@@ -943,6 +943,477 @@ paths:
               schema:
                 $ref: "#/components/schemas/Telemetry"
 
+  # CUSTOMER AND BUSINESS SELF-SERVICE
+  /customer-portal/me:
+    get:
+      operationId: getCustomerPortalProfile
+      tags: [customer-portal]
+      summary: Get the signed-in customer's shared profile and activity
+      responses:
+        "200":
+          description: Customer profile and activity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPortalProfile"
+        "404":
+          description: Customer profile setup is required
+    post:
+      operationId: createCustomerPortalProfile
+      tags: [customer-portal]
+      summary: Link or create the signed-in customer's shared profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerPortalOnboardingInput"
+      responses:
+        "201":
+          description: Customer profile linked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPortalProfile"
+        "409":
+          description: Profile or contact information conflicts with another customer
+    patch:
+      operationId: updateCustomerPortalProfile
+      tags: [customer-portal]
+      summary: Update the signed-in customer's profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerPortalProfileUpdate"
+      responses:
+        "200":
+          description: Customer profile updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPortalProfile"
+
+  /customer-portal/catalog:
+    get:
+      operationId: getCustomerPortalCatalog
+      tags: [customer-portal]
+      summary: Find wash locations, services and active packages
+      responses:
+        "200":
+          description: Public customer catalog
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPortalCatalog"
+
+  /customer-portal/vehicles:
+    get:
+      operationId: listCustomerPortalVehicles
+      tags: [customer-portal]
+      summary: List vehicles the signed-in customer can access
+      responses:
+        "200":
+          description: Customer vehicles
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CustomerPortalVehicle"
+    post:
+      operationId: createCustomerPortalVehicle
+      tags: [customer-portal]
+      summary: Register a vehicle to the signed-in customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerPortalVehicleInput"
+      responses:
+        "201":
+          description: Vehicle created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPortalVehicle"
+        "409":
+          description: Plate already belongs to another vehicle
+
+  /customer-portal/vehicles/{vehicleId}:
+    patch:
+      operationId: updateCustomerPortalVehicle
+      tags: [customer-portal]
+      summary: Update a vehicle owned by the signed-in customer
+      parameters:
+        - name: vehicleId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerPortalVehicleUpdate"
+      responses:
+        "200":
+          description: Updated vehicle
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPortalVehicle"
+        "404":
+          description: Vehicle not found or not owned
+
+  /customer-portal/vehicles/{vehicleId}/users:
+    post:
+      operationId: shareCustomerPortalVehicle
+      tags: [customer-portal]
+      summary: Give another customer vehicle user or payer access
+      parameters:
+        - name: vehicleId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerPortalVehicleUserInput"
+      responses:
+        "201":
+          description: Vehicle relationship created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPortalVehicle"
+        "404":
+          description: Vehicle or customer not found
+
+  /customer-portal/businesses:
+    get:
+      operationId: listCustomerPortalBusinesses
+      tags: [customer-portal]
+      summary: List businesses the signed-in customer belongs to
+      responses:
+        "200":
+          description: Customer business memberships
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CustomerBusinessSummary"
+    post:
+      operationId: createCustomerPortalBusiness
+      tags: [customer-portal]
+      summary: Create a business profile for the signed-in customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerBusinessCreateInput"
+      responses:
+        "201":
+          description: Business created with the current customer as owner
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerBusinessSummary"
+        "409":
+          description: Business registration number already exists
+
+  /customer-portal/businesses/{businessId}:
+    get:
+      operationId: getCustomerPortalBusiness
+      tags: [customer-portal]
+      summary: Get an authorized business profile, fleet and benefits
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Business detail and usage data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerBusinessDetail"
+        "404":
+          description: Business not found or not accessible
+    patch:
+      operationId: updateCustomerPortalBusiness
+      tags: [customer-portal]
+      summary: Update a business profile as an owner or administrator
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerBusinessUpdateInput"
+      responses:
+        "200":
+          description: Updated business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerBusinessSummary"
+        "403":
+          description: Business administrator access required
+
+  /customer-portal/businesses/{businessId}/members:
+    post:
+      operationId: addCustomerPortalBusinessMember
+      tags: [customer-portal]
+      summary: Add an employee to a business using a shared customer profile
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerBusinessMemberInput"
+      responses:
+        "201":
+          description: Business member added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerBusinessMember"
+        "403":
+          description: Business administrator access required
+
+  /customer-portal/businesses/{businessId}/departments:
+    post:
+      operationId: addCustomerPortalBusinessDepartment
+      tags: [customer-portal]
+      summary: Create a department for organizing business employees
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerBusinessDepartmentInput"
+      responses:
+        "201":
+          description: Business department created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerBusinessDepartment"
+
+  /customer-portal/businesses/{businessId}/members/{customerId}:
+    patch:
+      operationId: updateCustomerPortalBusinessMember
+      tags: [customer-portal]
+      summary: Change an employee role or deactivate membership
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: customerId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerBusinessMemberUpdate"
+      responses:
+        "200":
+          description: Business member updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerBusinessMember"
+        "404":
+          description: Member not found
+
+  /customer-portal/businesses/{businessId}/locations:
+    post:
+      operationId: addCustomerPortalBusinessLocation
+      tags: [customer-portal]
+      summary: Add a company location or link a wash branch
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerBusinessLocationInput"
+      responses:
+        "201":
+          description: Business location added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerBusinessLocation"
+
+  /customer-portal/businesses/{businessId}/vehicles:
+    post:
+      operationId: addCustomerPortalBusinessVehicle
+      tags: [customer-portal]
+      summary: Add a company vehicle and assign its driver and location
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerBusinessVehicleInput"
+      responses:
+        "201":
+          description: Company vehicle added
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerBusinessVehicle"
+        "409":
+          description: Vehicle plate or assignment conflict
+
+  /customer-portal/businesses/{businessId}/vehicles/{vehicleId}:
+    patch:
+      operationId: updateCustomerPortalBusinessVehicle
+      tags: [customer-portal]
+      summary: Reassign a company vehicle to an employee or location
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: vehicleId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerBusinessVehicleUpdate"
+      responses:
+        "200":
+          description: Updated company vehicle assignment
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerBusinessVehicle"
+
+  /customer-portal/businesses/{businessId}/benefits:
+    post:
+      operationId: allocateCustomerPortalBusinessBenefit
+      tags: [customer-portal]
+      summary: Allocate a package to an employee or vehicle at selected branches
+      parameters:
+        - name: businessId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerBusinessBenefitInput"
+      responses:
+        "201":
+          description: Package allocated and recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPackage"
+        "409":
+          description: Package, employee, vehicle or branch is not eligible
+
+  /customer-portal/business-usage:
+    get:
+      operationId: getCustomerPortalBusinessUsage
+      tags: [customer-portal]
+      summary: Report business vehicle usage and cost
+      parameters:
+        - name: businessId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          description: Business usage report
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerBusinessUsageReport"
+
   # WALLET
   /wallet:
     get:
@@ -1300,6 +1771,12 @@ paths:
           schema:
             type: string
             enum: [manual, self, automatic]
+        - name: vehicleId
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
       responses:
         "200":
           description: Eligible package balances
@@ -2827,7 +3304,7 @@ components:
 
     OperationVisit:
       type: object
-      required: [id, publicId, branchId, plate, confidence, lane, type, customer, customerKind, customerId, mode, status, services, paymentMethod, paymentStatus, paid, orderConfirmed, packageHeld, handoverConfirmed, reworkCount, notes, totalAmount, arrivedAt]
+      required: [id, publicId, branchId, plate, confidence, lane, type, customer, customerKind, customerId, vehicleId, mode, status, services, paymentMethod, paymentStatus, paid, orderConfirmed, packageHeld, handoverConfirmed, reworkCount, notes, totalAmount, arrivedAt]
       properties:
         id:
           type: integer
@@ -2852,6 +3329,8 @@ components:
           type: string
           enum: [customer, walkin]
         customerId:
+          type: ["integer", "null"]
+        vehicleId:
           type: ["integer", "null"]
         mode:
           type: string
@@ -3916,6 +4395,12 @@ components:
           type: integer
         customerId:
           type: integer
+        businessId:
+          type: ["integer", "null"]
+        vehicleId:
+          type: ["integer", "null"]
+        businessLocationId:
+          type: ["integer", "null"]
         packageId:
           type: integer
         packageCode:
@@ -4537,6 +5022,667 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CustomerWashVisit"
+
+    CustomerPortalProfile:
+      type: object
+      required: [profile, vehicles, businesses, recentVisits, packages, walletTransactions]
+      properties:
+        profile:
+          type: object
+          required: [id, name, phone, email, customerType, membershipTier, walletBalance, points, createdAt]
+          properties:
+            id:
+              type: integer
+            name:
+              type: string
+            phone:
+              type: string
+            email:
+              type: ["string", "null"]
+            customerType:
+              type: string
+              enum: [individual, business]
+            membershipTier:
+              type: string
+            walletBalance:
+              type: number
+            points:
+              type: integer
+            createdAt:
+              type: string
+              format: date-time
+        vehicles:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerPortalVehicle"
+        businesses:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerBusinessSummary"
+        recentVisits:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerWashVisit"
+        packages:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerPackage"
+        walletTransactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Transaction"
+
+    CustomerPortalOnboardingInput:
+      type: object
+      required: [name, phone]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 20
+
+    CustomerPortalProfileUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 20
+
+    CustomerPortalVehicleInput:
+      type: object
+      required: [plateNumber, vehicleType]
+      properties:
+        plateNumber:
+          type: string
+          minLength: 4
+          maxLength: 20
+        vehicleType:
+          type: string
+          enum: [motorcycle, car, commercial]
+        brand:
+          type: ["string", "null"]
+          maxLength: 80
+        model:
+          type: ["string", "null"]
+          maxLength: 80
+        color:
+          type: ["string", "null"]
+          maxLength: 50
+
+    CustomerPortalVehicleUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        plateNumber:
+          type: string
+          minLength: 4
+          maxLength: 20
+        vehicleType:
+          type: string
+          enum: [motorcycle, car, commercial]
+        brand:
+          type: ["string", "null"]
+          maxLength: 80
+        model:
+          type: ["string", "null"]
+          maxLength: 80
+        color:
+          type: ["string", "null"]
+          maxLength: 50
+
+    CustomerPortalVehicleUserInput:
+      type: object
+      required: [name, phone, relationshipType]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 20
+        email:
+          type: ["string", "null"]
+          format: email
+        relationshipType:
+          type: string
+          enum: [owner, user, payer]
+
+    CustomerPortalVehicle:
+      type: object
+      required: [id, customerId, plateNumber, vehicleType, brand, model, color, relationshipType, customerRelations, totalVisits]
+      properties:
+        id:
+          type: integer
+        customerId:
+          type: integer
+        plateNumber:
+          type: string
+        vehicleType:
+          type: string
+        brand:
+          type: ["string", "null"]
+        model:
+          type: ["string", "null"]
+        color:
+          type: ["string", "null"]
+        relationshipType:
+          type: string
+          enum: [owner, user, driver, payer]
+        customerRelations:
+          type: array
+          items:
+            type: object
+            required: [customerId, name, phone, relationshipType, status]
+            properties:
+              customerId:
+                type: integer
+              name:
+                type: string
+              phone:
+                type: string
+              relationshipType:
+                type: string
+              status:
+                type: string
+        totalVisits:
+          type: integer
+        lastWash:
+          type: ["string", "null"]
+          format: date-time
+
+    CustomerPortalService:
+      type: object
+      required: [code, name, description, branchId, basePrice, vehicleTypes, modes, pricingRules]
+      properties:
+        code:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        branchId:
+          type: ["integer", "null"]
+        basePrice:
+          type: number
+        vehicleTypes:
+          type: array
+          items:
+            type: string
+        modes:
+          type: array
+          items:
+            type: string
+        pricingRules:
+          type: array
+          items:
+            type: object
+            required: [vehicleType, mode, price]
+            properties:
+              vehicleType:
+                type: string
+              mode:
+                type: string
+              price:
+                type: number
+
+    CustomerPortalBranch:
+      type: object
+      required: [id, name, address, district, status]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        address:
+          type: string
+        district:
+          type: string
+        status:
+          type: string
+        lat:
+          type: ["number", "null"]
+        lng:
+          type: ["number", "null"]
+
+    CustomerPortalCatalog:
+      type: object
+      required: [branches, services, packages]
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerPortalBranch"
+        services:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerPortalService"
+        packages:
+          type: array
+          items:
+            $ref: "#/components/schemas/ServicePackage"
+
+    CustomerBusinessCreateInput:
+      type: object
+      required: [legalName, contactName, email, phone, locationName, address]
+      properties:
+        legalName:
+          type: string
+          minLength: 2
+          maxLength: 200
+        taxCode:
+          type: ["string", "null"]
+          maxLength: 30
+        contactName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 20
+        locationName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        address:
+          type: string
+          minLength: 5
+          maxLength: 300
+
+    CustomerBusinessUpdateInput:
+      type: object
+      minProperties: 1
+      properties:
+        legalName:
+          type: string
+          minLength: 2
+          maxLength: 200
+        taxCode:
+          type: ["string", "null"]
+          maxLength: 30
+        contactName:
+          type: string
+          maxLength: 120
+        email:
+          type: string
+          format: email
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 20
+        status:
+          type: string
+          enum: [active, suspended]
+
+    CustomerBusinessSummary:
+      type: object
+      required: [id, legalName, taxCode, status, role, memberCount, vehicleCount, locationCount, createdAt]
+      properties:
+        id:
+          type: integer
+        legalName:
+          type: string
+        taxCode:
+          type: ["string", "null"]
+        status:
+          type: string
+        role:
+          type: string
+          enum: [owner, administrator, driver]
+        memberCount:
+          type: integer
+        vehicleCount:
+          type: integer
+        locationCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+
+    CustomerBusinessDetail:
+      type: object
+      required: [id, legalName, taxCode, contactName, contactEmail, contactPhone, status, role, memberCount, vehicleCount, locationCount, createdAt, members, locations, departments, vehicles, benefits]
+      properties:
+        id:
+          type: integer
+        legalName:
+          type: string
+        taxCode:
+          type: ["string", "null"]
+        contactName:
+          type: string
+        contactEmail:
+          type: string
+        contactPhone:
+          type: string
+        status:
+          type: string
+        role:
+          type: string
+          enum: [owner, administrator, driver]
+        memberCount:
+          type: integer
+        vehicleCount:
+          type: integer
+        locationCount:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        members:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerBusinessMember"
+        locations:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerBusinessLocation"
+        departments:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerBusinessDepartment"
+        vehicles:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerBusinessVehicle"
+        benefits:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerPackage"
+
+    CustomerBusinessMemberInput:
+      type: object
+      required: [name, phone, role]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 20
+        email:
+          type: ["string", "null"]
+          format: email
+        role:
+          type: string
+          enum: [administrator, driver]
+        departmentId:
+          type: ["integer", "null"]
+          minimum: 1
+
+    CustomerBusinessMemberUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        role:
+          type: string
+          enum: [administrator, driver]
+        status:
+          type: string
+          enum: [active, inactive]
+        departmentId:
+          type: ["integer", "null"]
+          minimum: 1
+
+    CustomerBusinessMember:
+      type: object
+      required: [businessId, customerId, name, phone, email, memberRole, departmentId, departmentName, status, joinedAt]
+      properties:
+        businessId:
+          type: integer
+        customerId:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: ["string", "null"]
+        memberRole:
+          type: string
+        departmentId:
+          type: ["integer", "null"]
+        departmentName:
+          type: ["string", "null"]
+        status:
+          type: string
+        joinedAt:
+          type: string
+          format: date-time
+
+    CustomerBusinessDepartmentInput:
+      type: object
+      required: [departmentName]
+      properties:
+        departmentName:
+          type: string
+          minLength: 2
+          maxLength: 120
+
+    CustomerBusinessDepartment:
+      type: object
+      required: [id, businessId, departmentName, status, createdAt]
+      properties:
+        id:
+          type: integer
+        businessId:
+          type: integer
+        departmentName:
+          type: string
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    CustomerBusinessLocationInput:
+      type: object
+      required: [locationName, address]
+      properties:
+        locationName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        address:
+          type: string
+          minLength: 5
+          maxLength: 300
+        contactName:
+          type: string
+          maxLength: 120
+        contactPhone:
+          type: string
+          maxLength: 20
+        linkedBranchId:
+          type: ["integer", "null"]
+          minimum: 1
+
+    CustomerBusinessLocation:
+      type: object
+      required: [id, businessId, locationName, address, contactName, contactPhone, linkedBranchId, status, createdAt]
+      properties:
+        id:
+          type: integer
+        businessId:
+          type: integer
+        locationName:
+          type: string
+        address:
+          type: string
+        contactName:
+          type: string
+        contactPhone:
+          type: string
+        linkedBranchId:
+          type: ["integer", "null"]
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    CustomerBusinessVehicleInput:
+      type: object
+      required: [plateNumber, vehicleType]
+      properties:
+        plateNumber:
+          type: string
+          minLength: 4
+          maxLength: 20
+        vehicleType:
+          type: string
+          enum: [motorcycle, car, commercial]
+        brand:
+          type: ["string", "null"]
+        model:
+          type: ["string", "null"]
+        color:
+          type: ["string", "null"]
+        assignedCustomerId:
+          type: ["integer", "null"]
+          minimum: 1
+        locationId:
+          type: ["integer", "null"]
+          minimum: 1
+
+    CustomerBusinessVehicleUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        assignedCustomerId:
+          type: ["integer", "null"]
+          minimum: 1
+        locationId:
+          type: ["integer", "null"]
+          minimum: 1
+        status:
+          type: string
+          enum: [active, inactive]
+
+    CustomerBusinessVehicle:
+      type: object
+      required: [id, businessId, vehicleId, plateNumber, vehicleType, brand, model, color, assignedCustomerId, assignedCustomerName, locationId, locationName, status, totalVisits]
+      properties:
+        id:
+          type: integer
+        businessId:
+          type: integer
+        vehicleId:
+          type: integer
+        plateNumber:
+          type: string
+        vehicleType:
+          type: string
+        brand:
+          type: ["string", "null"]
+        model:
+          type: ["string", "null"]
+        color:
+          type: ["string", "null"]
+        assignedCustomerId:
+          type: ["integer", "null"]
+        assignedCustomerName:
+          type: ["string", "null"]
+        locationId:
+          type: ["integer", "null"]
+        locationName:
+          type: ["string", "null"]
+        status:
+          type: string
+        totalVisits:
+          type: integer
+        lastWash:
+          type: ["string", "null"]
+          format: date-time
+
+    CustomerBusinessBenefitInput:
+      type: object
+      required: [packageId, customerId, idempotencyKey]
+      properties:
+        packageId:
+          type: integer
+          minimum: 1
+        customerId:
+          type: integer
+          minimum: 1
+        vehicleId:
+          type: ["integer", "null"]
+          minimum: 1
+        businessLocationId:
+          type: ["integer", "null"]
+          minimum: 1
+        branchIds:
+          type: array
+          items:
+            type: integer
+        expiresAt:
+          type: ["string", "null"]
+          format: date-time
+        idempotencyKey:
+          type: string
+          minLength: 8
+          maxLength: 180
+        reason:
+          type: string
+          maxLength: 300
+
+    CustomerBusinessUsageRow:
+      type: object
+      required: [visitId, branchName, plateNumber, vehicleType, status, totalAmount, arrivedAt, customerName]
+      properties:
+        visitId:
+          type: integer
+        branchName:
+          type: string
+        plateNumber:
+          type: string
+        vehicleType:
+          type: string
+        status:
+          type: string
+        totalAmount:
+          type: number
+        arrivedAt:
+          type: string
+          format: date-time
+        customerName:
+          type: ["string", "null"]
+
+    CustomerBusinessUsageReport:
+      type: object
+      required: [from, to, totalVisits, totalAmount, rows]
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        totalVisits:
+          type: integer
+        totalAmount:
+          type: number
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerBusinessUsageRow"
 
     CustomerWashVisit:
       type: object

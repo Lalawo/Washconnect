@@ -10,6 +10,7 @@ import {
 import { sql } from "drizzle-orm";
 import { usersTable } from "./users";
 import { vehiclesTable } from "./vehicles";
+import { branchesTable } from "./branches";
 
 export const customerBusinessesTable = pgTable(
   "customer_businesses",
@@ -27,12 +28,29 @@ export const customerBusinessesTable = pgTable(
   (table) => [index("customer_businesses_status_idx").on(table.status)],
 );
 
+export const customerBusinessDepartmentsTable = pgTable(
+  "customer_business_departments",
+  {
+    id: serial("id").primaryKey(),
+    businessId: integer("business_id").notNull().references(() => customerBusinessesTable.id, { onDelete: "restrict" }),
+    departmentName: text("department_name").notNull(),
+    status: text("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("customer_business_department_name_unique").on(table.businessId, table.departmentName),
+    index("customer_business_departments_business_idx").on(table.businessId, table.status),
+  ],
+);
+
 export const customerBusinessMembersTable = pgTable(
   "customer_business_members",
   {
     id: serial("id").primaryKey(),
     businessId: integer("business_id").notNull().references(() => customerBusinessesTable.id, { onDelete: "restrict" }),
     customerId: integer("customer_id").notNull().references(() => usersTable.id, { onDelete: "restrict" }),
+    departmentId: integer("department_id").references(() => customerBusinessDepartmentsTable.id, { onDelete: "set null" }),
     memberRole: text("member_role").notNull().default("driver"),
     status: text("status").notNull().default("active"),
     effectiveFrom: timestamp("effective_from", { withTimezone: true }).notNull().defaultNow(),
@@ -44,6 +62,26 @@ export const customerBusinessMembersTable = pgTable(
       .on(table.businessId, table.customerId, table.memberRole)
       .where(sql`${table.status} = 'active'`),
     index("customer_business_members_customer_idx").on(table.customerId, table.status),
+  ],
+);
+
+export const customerBusinessLocationsTable = pgTable(
+  "customer_business_locations",
+  {
+    id: serial("id").primaryKey(),
+    businessId: integer("business_id").notNull().references(() => customerBusinessesTable.id, { onDelete: "restrict" }),
+    locationName: text("location_name").notNull(),
+    address: text("address").notNull(),
+    contactName: text("contact_name").notNull().default(""),
+    contactPhone: text("contact_phone").notNull().default(""),
+    linkedBranchId: integer("linked_branch_id").references(() => branchesTable.id, { onDelete: "set null" }),
+    status: text("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("customer_business_locations_business_idx").on(table.businessId, table.status),
+    index("customer_business_locations_branch_idx").on(table.linkedBranchId),
   ],
 );
 
@@ -64,6 +102,28 @@ export const vehicleCustomerLinksTable = pgTable(
       .on(table.vehicleId, table.customerId, table.relationshipType)
       .where(sql`${table.status} = 'active'`),
     index("vehicle_customer_links_customer_idx").on(table.customerId, table.status),
+  ],
+);
+
+export const customerBusinessVehiclesTable = pgTable(
+  "customer_business_vehicles",
+  {
+    id: serial("id").primaryKey(),
+    businessId: integer("business_id").notNull().references(() => customerBusinessesTable.id, { onDelete: "restrict" }),
+    vehicleId: integer("vehicle_id").notNull().references(() => vehiclesTable.id, { onDelete: "restrict" }),
+    assignedCustomerId: integer("assigned_customer_id").references(() => usersTable.id, { onDelete: "set null" }),
+    locationId: integer("location_id").references(() => customerBusinessLocationsTable.id, { onDelete: "set null" }),
+    status: text("status").notNull().default("active"),
+    createdBy: text("created_by"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("customer_business_vehicle_active_unique")
+      .on(table.vehicleId)
+      .where(sql`${table.status} = 'active'`),
+    index("customer_business_vehicles_business_idx").on(table.businessId, table.status),
+    index("customer_business_vehicles_assigned_idx").on(table.assignedCustomerId, table.status),
   ],
 );
 

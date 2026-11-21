@@ -73,6 +73,9 @@ async function packageView(entitlementId: number) {
   return {
     id: row.entitlement.id,
     customerId: row.entitlement.customerId,
+    businessId: row.entitlement.businessId,
+    vehicleId: row.entitlement.vehicleId,
+    businessLocationId: row.entitlement.businessLocationId,
     packageId: row.entitlement.packageId,
     packageCode: row.servicePackage.packageCode,
     packageName: row.servicePackage.packageName,
@@ -100,6 +103,9 @@ async function packageViewsForCustomer(customerId: number) {
   return rows.map(({ entitlement, servicePackage }) => ({
     id: entitlement.id,
     customerId: entitlement.customerId,
+    businessId: entitlement.businessId,
+    vehicleId: entitlement.vehicleId,
+    businessLocationId: entitlement.businessLocationId,
     packageId: entitlement.packageId,
     packageCode: servicePackage.packageCode,
     packageName: servicePackage.packageName,
@@ -389,10 +395,14 @@ router.get("/customer-packages", requirePermission("operations.read", { branchDo
       branchId: parsed.data.branchId,
       vehicleType: parsed.data.vehicleType,
       mode: parsed.data.mode,
+      vehicleId: parsed.data.vehicleId ?? null,
     }))
     .map(({ entitlement, servicePackage }) => ({
       id: entitlement.id,
       customerId: entitlement.customerId,
+      businessId: entitlement.businessId,
+      vehicleId: entitlement.vehicleId,
+      businessLocationId: entitlement.businessLocationId,
       packageId: entitlement.packageId,
       packageCode: servicePackage.packageCode,
       packageName: servicePackage.packageName,

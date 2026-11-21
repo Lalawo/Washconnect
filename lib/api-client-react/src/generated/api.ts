@@ -34,10 +34,34 @@ import type {
   BrandCreateInput,
   BrandUpdateInput,
   ChemicalLevel,
+  CustomerBusinessBenefitInput,
+  CustomerBusinessCreateInput,
+  CustomerBusinessDepartment,
+  CustomerBusinessDepartmentInput,
+  CustomerBusinessDetail,
+  CustomerBusinessLocation,
+  CustomerBusinessLocationInput,
+  CustomerBusinessMember,
+  CustomerBusinessMemberInput,
+  CustomerBusinessMemberUpdate,
+  CustomerBusinessSummary,
+  CustomerBusinessUpdateInput,
+  CustomerBusinessUsageReport,
+  CustomerBusinessVehicle,
+  CustomerBusinessVehicleInput,
+  CustomerBusinessVehicleUpdate,
   CustomerDetail,
   CustomerInput,
   CustomerListItem,
   CustomerPackage,
+  CustomerPortalCatalog,
+  CustomerPortalOnboardingInput,
+  CustomerPortalProfile,
+  CustomerPortalProfileUpdate,
+  CustomerPortalVehicle,
+  CustomerPortalVehicleInput,
+  CustomerPortalVehicleUpdate,
+  CustomerPortalVehicleUserInput,
   CustomerUpdate,
   DailySettlement,
   DailySettlementCloseInput,
@@ -49,6 +73,7 @@ import type {
   ExtendInput,
   GetBranchCustomerDetailParams,
   GetBranchSettlementTermsParams,
+  GetCustomerPortalBusinessUsageParams,
   GetDailyOperationSettlementParams,
   GetOperationShiftParams,
   GetVehicleRecognitionMetricsParams,
@@ -3593,6 +3618,1483 @@ export function useGetDeviceTelemetry<TData = Awaited<ReturnType<typeof getDevic
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetDeviceTelemetryQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetCustomerPortalProfileUrl = () => {
+
+
+
+
+  return `/api/customer-portal/me`
+}
+
+/**
+ * @summary Get the signed-in customer's shared profile and activity
+ */
+export const getCustomerPortalProfile = async ( options?: RequestInit): Promise<CustomerPortalProfile> => {
+
+  return customFetch<CustomerPortalProfile>(getGetCustomerPortalProfileUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCustomerPortalProfileQueryKey = () => {
+    return [
+    `/api/customer-portal/me`
+    ] as const;
+    }
+
+
+export const getGetCustomerPortalProfileQueryOptions = <TData = Awaited<ReturnType<typeof getCustomerPortalProfile>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCustomerPortalProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCustomerPortalProfileQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCustomerPortalProfile>>> = ({ signal }) => getCustomerPortalProfile({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCustomerPortalProfile>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCustomerPortalProfileQueryResult = NonNullable<Awaited<ReturnType<typeof getCustomerPortalProfile>>>
+export type GetCustomerPortalProfileQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get the signed-in customer's shared profile and activity
+ */
+
+export function useGetCustomerPortalProfile<TData = Awaited<ReturnType<typeof getCustomerPortalProfile>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCustomerPortalProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCustomerPortalProfileQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateCustomerPortalProfileUrl = () => {
+
+
+
+
+  return `/api/customer-portal/me`
+}
+
+/**
+ * @summary Link or create the signed-in customer's shared profile
+ */
+export const createCustomerPortalProfile = async (customerPortalOnboardingInput: CustomerPortalOnboardingInput, options?: RequestInit): Promise<CustomerPortalProfile> => {
+
+  return customFetch<CustomerPortalProfile>(getCreateCustomerPortalProfileUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerPortalOnboardingInput,)
+  }
+);}
+
+
+
+
+export const getCreateCustomerPortalProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerPortalProfile>>, TError,{data: BodyType<CustomerPortalOnboardingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCustomerPortalProfile>>, TError,{data: BodyType<CustomerPortalOnboardingInput>}, TContext> => {
+
+const mutationKey = ['createCustomerPortalProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCustomerPortalProfile>>, {data: BodyType<CustomerPortalOnboardingInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCustomerPortalProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCustomerPortalProfileMutationResult = NonNullable<Awaited<ReturnType<typeof createCustomerPortalProfile>>>
+    export type CreateCustomerPortalProfileMutationBody = BodyType<CustomerPortalOnboardingInput>
+    export type CreateCustomerPortalProfileMutationError = ErrorType<void>
+
+    /**
+ * @summary Link or create the signed-in customer's shared profile
+ */
+export const useCreateCustomerPortalProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerPortalProfile>>, TError,{data: BodyType<CustomerPortalOnboardingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCustomerPortalProfile>>,
+        TError,
+        {data: BodyType<CustomerPortalOnboardingInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCustomerPortalProfileMutationOptions(options));
+    }
+
+export const getUpdateCustomerPortalProfileUrl = () => {
+
+
+
+
+  return `/api/customer-portal/me`
+}
+
+/**
+ * @summary Update the signed-in customer's profile
+ */
+export const updateCustomerPortalProfile = async (customerPortalProfileUpdate: CustomerPortalProfileUpdate, options?: RequestInit): Promise<CustomerPortalProfile> => {
+
+  return customFetch<CustomerPortalProfile>(getUpdateCustomerPortalProfileUrl(),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerPortalProfileUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateCustomerPortalProfileMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomerPortalProfile>>, TError,{data: BodyType<CustomerPortalProfileUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCustomerPortalProfile>>, TError,{data: BodyType<CustomerPortalProfileUpdate>}, TContext> => {
+
+const mutationKey = ['updateCustomerPortalProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCustomerPortalProfile>>, {data: BodyType<CustomerPortalProfileUpdate>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  updateCustomerPortalProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCustomerPortalProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateCustomerPortalProfile>>>
+    export type UpdateCustomerPortalProfileMutationBody = BodyType<CustomerPortalProfileUpdate>
+    export type UpdateCustomerPortalProfileMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update the signed-in customer's profile
+ */
+export const useUpdateCustomerPortalProfile = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomerPortalProfile>>, TError,{data: BodyType<CustomerPortalProfileUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCustomerPortalProfile>>,
+        TError,
+        {data: BodyType<CustomerPortalProfileUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateCustomerPortalProfileMutationOptions(options));
+    }
+
+export const getGetCustomerPortalCatalogUrl = () => {
+
+
+
+
+  return `/api/customer-portal/catalog`
+}
+
+/**
+ * @summary Find wash locations, services and active packages
+ */
+export const getCustomerPortalCatalog = async ( options?: RequestInit): Promise<CustomerPortalCatalog> => {
+
+  return customFetch<CustomerPortalCatalog>(getGetCustomerPortalCatalogUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCustomerPortalCatalogQueryKey = () => {
+    return [
+    `/api/customer-portal/catalog`
+    ] as const;
+    }
+
+
+export const getGetCustomerPortalCatalogQueryOptions = <TData = Awaited<ReturnType<typeof getCustomerPortalCatalog>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCustomerPortalCatalog>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCustomerPortalCatalogQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCustomerPortalCatalog>>> = ({ signal }) => getCustomerPortalCatalog({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCustomerPortalCatalog>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCustomerPortalCatalogQueryResult = NonNullable<Awaited<ReturnType<typeof getCustomerPortalCatalog>>>
+export type GetCustomerPortalCatalogQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Find wash locations, services and active packages
+ */
+
+export function useGetCustomerPortalCatalog<TData = Awaited<ReturnType<typeof getCustomerPortalCatalog>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCustomerPortalCatalog>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCustomerPortalCatalogQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListCustomerPortalVehiclesUrl = () => {
+
+
+
+
+  return `/api/customer-portal/vehicles`
+}
+
+/**
+ * @summary List vehicles the signed-in customer can access
+ */
+export const listCustomerPortalVehicles = async ( options?: RequestInit): Promise<CustomerPortalVehicle[]> => {
+
+  return customFetch<CustomerPortalVehicle[]>(getListCustomerPortalVehiclesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCustomerPortalVehiclesQueryKey = () => {
+    return [
+    `/api/customer-portal/vehicles`
+    ] as const;
+    }
+
+
+export const getListCustomerPortalVehiclesQueryOptions = <TData = Awaited<ReturnType<typeof listCustomerPortalVehicles>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCustomerPortalVehicles>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCustomerPortalVehiclesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCustomerPortalVehicles>>> = ({ signal }) => listCustomerPortalVehicles({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCustomerPortalVehicles>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCustomerPortalVehiclesQueryResult = NonNullable<Awaited<ReturnType<typeof listCustomerPortalVehicles>>>
+export type ListCustomerPortalVehiclesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List vehicles the signed-in customer can access
+ */
+
+export function useListCustomerPortalVehicles<TData = Awaited<ReturnType<typeof listCustomerPortalVehicles>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCustomerPortalVehicles>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCustomerPortalVehiclesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateCustomerPortalVehicleUrl = () => {
+
+
+
+
+  return `/api/customer-portal/vehicles`
+}
+
+/**
+ * @summary Register a vehicle to the signed-in customer
+ */
+export const createCustomerPortalVehicle = async (customerPortalVehicleInput: CustomerPortalVehicleInput, options?: RequestInit): Promise<CustomerPortalVehicle> => {
+
+  return customFetch<CustomerPortalVehicle>(getCreateCustomerPortalVehicleUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerPortalVehicleInput,)
+  }
+);}
+
+
+
+
+export const getCreateCustomerPortalVehicleMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerPortalVehicle>>, TError,{data: BodyType<CustomerPortalVehicleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCustomerPortalVehicle>>, TError,{data: BodyType<CustomerPortalVehicleInput>}, TContext> => {
+
+const mutationKey = ['createCustomerPortalVehicle'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCustomerPortalVehicle>>, {data: BodyType<CustomerPortalVehicleInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCustomerPortalVehicle(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCustomerPortalVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof createCustomerPortalVehicle>>>
+    export type CreateCustomerPortalVehicleMutationBody = BodyType<CustomerPortalVehicleInput>
+    export type CreateCustomerPortalVehicleMutationError = ErrorType<void>
+
+    /**
+ * @summary Register a vehicle to the signed-in customer
+ */
+export const useCreateCustomerPortalVehicle = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerPortalVehicle>>, TError,{data: BodyType<CustomerPortalVehicleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCustomerPortalVehicle>>,
+        TError,
+        {data: BodyType<CustomerPortalVehicleInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCustomerPortalVehicleMutationOptions(options));
+    }
+
+export const getUpdateCustomerPortalVehicleUrl = (vehicleId: number,) => {
+
+
+
+
+  return `/api/customer-portal/vehicles/${vehicleId}`
+}
+
+/**
+ * @summary Update a vehicle owned by the signed-in customer
+ */
+export const updateCustomerPortalVehicle = async (vehicleId: number,
+    customerPortalVehicleUpdate: CustomerPortalVehicleUpdate, options?: RequestInit): Promise<CustomerPortalVehicle> => {
+
+  return customFetch<CustomerPortalVehicle>(getUpdateCustomerPortalVehicleUrl(vehicleId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerPortalVehicleUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateCustomerPortalVehicleMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomerPortalVehicle>>, TError,{vehicleId: number;data: BodyType<CustomerPortalVehicleUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCustomerPortalVehicle>>, TError,{vehicleId: number;data: BodyType<CustomerPortalVehicleUpdate>}, TContext> => {
+
+const mutationKey = ['updateCustomerPortalVehicle'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCustomerPortalVehicle>>, {vehicleId: number;data: BodyType<CustomerPortalVehicleUpdate>}> = (props) => {
+          const {vehicleId,data} = props ?? {};
+
+          return  updateCustomerPortalVehicle(vehicleId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCustomerPortalVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof updateCustomerPortalVehicle>>>
+    export type UpdateCustomerPortalVehicleMutationBody = BodyType<CustomerPortalVehicleUpdate>
+    export type UpdateCustomerPortalVehicleMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a vehicle owned by the signed-in customer
+ */
+export const useUpdateCustomerPortalVehicle = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomerPortalVehicle>>, TError,{vehicleId: number;data: BodyType<CustomerPortalVehicleUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCustomerPortalVehicle>>,
+        TError,
+        {vehicleId: number;data: BodyType<CustomerPortalVehicleUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateCustomerPortalVehicleMutationOptions(options));
+    }
+
+export const getShareCustomerPortalVehicleUrl = (vehicleId: number,) => {
+
+
+
+
+  return `/api/customer-portal/vehicles/${vehicleId}/users`
+}
+
+/**
+ * @summary Give another customer vehicle user or payer access
+ */
+export const shareCustomerPortalVehicle = async (vehicleId: number,
+    customerPortalVehicleUserInput: CustomerPortalVehicleUserInput, options?: RequestInit): Promise<CustomerPortalVehicle> => {
+
+  return customFetch<CustomerPortalVehicle>(getShareCustomerPortalVehicleUrl(vehicleId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerPortalVehicleUserInput,)
+  }
+);}
+
+
+
+
+export const getShareCustomerPortalVehicleMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareCustomerPortalVehicle>>, TError,{vehicleId: number;data: BodyType<CustomerPortalVehicleUserInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof shareCustomerPortalVehicle>>, TError,{vehicleId: number;data: BodyType<CustomerPortalVehicleUserInput>}, TContext> => {
+
+const mutationKey = ['shareCustomerPortalVehicle'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof shareCustomerPortalVehicle>>, {vehicleId: number;data: BodyType<CustomerPortalVehicleUserInput>}> = (props) => {
+          const {vehicleId,data} = props ?? {};
+
+          return  shareCustomerPortalVehicle(vehicleId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ShareCustomerPortalVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof shareCustomerPortalVehicle>>>
+    export type ShareCustomerPortalVehicleMutationBody = BodyType<CustomerPortalVehicleUserInput>
+    export type ShareCustomerPortalVehicleMutationError = ErrorType<void>
+
+    /**
+ * @summary Give another customer vehicle user or payer access
+ */
+export const useShareCustomerPortalVehicle = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof shareCustomerPortalVehicle>>, TError,{vehicleId: number;data: BodyType<CustomerPortalVehicleUserInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof shareCustomerPortalVehicle>>,
+        TError,
+        {vehicleId: number;data: BodyType<CustomerPortalVehicleUserInput>},
+        TContext
+      > => {
+      return useMutation(getShareCustomerPortalVehicleMutationOptions(options));
+    }
+
+export const getListCustomerPortalBusinessesUrl = () => {
+
+
+
+
+  return `/api/customer-portal/businesses`
+}
+
+/**
+ * @summary List businesses the signed-in customer belongs to
+ */
+export const listCustomerPortalBusinesses = async ( options?: RequestInit): Promise<CustomerBusinessSummary[]> => {
+
+  return customFetch<CustomerBusinessSummary[]>(getListCustomerPortalBusinessesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCustomerPortalBusinessesQueryKey = () => {
+    return [
+    `/api/customer-portal/businesses`
+    ] as const;
+    }
+
+
+export const getListCustomerPortalBusinessesQueryOptions = <TData = Awaited<ReturnType<typeof listCustomerPortalBusinesses>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCustomerPortalBusinesses>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCustomerPortalBusinessesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCustomerPortalBusinesses>>> = ({ signal }) => listCustomerPortalBusinesses({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCustomerPortalBusinesses>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCustomerPortalBusinessesQueryResult = NonNullable<Awaited<ReturnType<typeof listCustomerPortalBusinesses>>>
+export type ListCustomerPortalBusinessesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List businesses the signed-in customer belongs to
+ */
+
+export function useListCustomerPortalBusinesses<TData = Awaited<ReturnType<typeof listCustomerPortalBusinesses>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCustomerPortalBusinesses>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCustomerPortalBusinessesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateCustomerPortalBusinessUrl = () => {
+
+
+
+
+  return `/api/customer-portal/businesses`
+}
+
+/**
+ * @summary Create a business profile for the signed-in customer
+ */
+export const createCustomerPortalBusiness = async (customerBusinessCreateInput: CustomerBusinessCreateInput, options?: RequestInit): Promise<CustomerBusinessSummary> => {
+
+  return customFetch<CustomerBusinessSummary>(getCreateCustomerPortalBusinessUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerBusinessCreateInput,)
+  }
+);}
+
+
+
+
+export const getCreateCustomerPortalBusinessMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerPortalBusiness>>, TError,{data: BodyType<CustomerBusinessCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCustomerPortalBusiness>>, TError,{data: BodyType<CustomerBusinessCreateInput>}, TContext> => {
+
+const mutationKey = ['createCustomerPortalBusiness'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCustomerPortalBusiness>>, {data: BodyType<CustomerBusinessCreateInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCustomerPortalBusiness(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCustomerPortalBusinessMutationResult = NonNullable<Awaited<ReturnType<typeof createCustomerPortalBusiness>>>
+    export type CreateCustomerPortalBusinessMutationBody = BodyType<CustomerBusinessCreateInput>
+    export type CreateCustomerPortalBusinessMutationError = ErrorType<void>
+
+    /**
+ * @summary Create a business profile for the signed-in customer
+ */
+export const useCreateCustomerPortalBusiness = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerPortalBusiness>>, TError,{data: BodyType<CustomerBusinessCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCustomerPortalBusiness>>,
+        TError,
+        {data: BodyType<CustomerBusinessCreateInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCustomerPortalBusinessMutationOptions(options));
+    }
+
+export const getGetCustomerPortalBusinessUrl = (businessId: number,) => {
+
+
+
+
+  return `/api/customer-portal/businesses/${businessId}`
+}
+
+/**
+ * @summary Get an authorized business profile, fleet and benefits
+ */
+export const getCustomerPortalBusiness = async (businessId: number, options?: RequestInit): Promise<CustomerBusinessDetail> => {
+
+  return customFetch<CustomerBusinessDetail>(getGetCustomerPortalBusinessUrl(businessId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCustomerPortalBusinessQueryKey = (businessId: number,) => {
+    return [
+    `/api/customer-portal/businesses/${businessId}`
+    ] as const;
+    }
+
+
+export const getGetCustomerPortalBusinessQueryOptions = <TData = Awaited<ReturnType<typeof getCustomerPortalBusiness>>, TError = ErrorType<void>>(businessId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCustomerPortalBusiness>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCustomerPortalBusinessQueryKey(businessId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCustomerPortalBusiness>>> = ({ signal }) => getCustomerPortalBusiness(businessId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(businessId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCustomerPortalBusiness>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCustomerPortalBusinessQueryResult = NonNullable<Awaited<ReturnType<typeof getCustomerPortalBusiness>>>
+export type GetCustomerPortalBusinessQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get an authorized business profile, fleet and benefits
+ */
+
+export function useGetCustomerPortalBusiness<TData = Awaited<ReturnType<typeof getCustomerPortalBusiness>>, TError = ErrorType<void>>(
+ businessId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCustomerPortalBusiness>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCustomerPortalBusinessQueryOptions(businessId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateCustomerPortalBusinessUrl = (businessId: number,) => {
+
+
+
+
+  return `/api/customer-portal/businesses/${businessId}`
+}
+
+/**
+ * @summary Update a business profile as an owner or administrator
+ */
+export const updateCustomerPortalBusiness = async (businessId: number,
+    customerBusinessUpdateInput: CustomerBusinessUpdateInput, options?: RequestInit): Promise<CustomerBusinessSummary> => {
+
+  return customFetch<CustomerBusinessSummary>(getUpdateCustomerPortalBusinessUrl(businessId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerBusinessUpdateInput,)
+  }
+);}
+
+
+
+
+export const getUpdateCustomerPortalBusinessMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomerPortalBusiness>>, TError,{businessId: number;data: BodyType<CustomerBusinessUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCustomerPortalBusiness>>, TError,{businessId: number;data: BodyType<CustomerBusinessUpdateInput>}, TContext> => {
+
+const mutationKey = ['updateCustomerPortalBusiness'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCustomerPortalBusiness>>, {businessId: number;data: BodyType<CustomerBusinessUpdateInput>}> = (props) => {
+          const {businessId,data} = props ?? {};
+
+          return  updateCustomerPortalBusiness(businessId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCustomerPortalBusinessMutationResult = NonNullable<Awaited<ReturnType<typeof updateCustomerPortalBusiness>>>
+    export type UpdateCustomerPortalBusinessMutationBody = BodyType<CustomerBusinessUpdateInput>
+    export type UpdateCustomerPortalBusinessMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a business profile as an owner or administrator
+ */
+export const useUpdateCustomerPortalBusiness = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomerPortalBusiness>>, TError,{businessId: number;data: BodyType<CustomerBusinessUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCustomerPortalBusiness>>,
+        TError,
+        {businessId: number;data: BodyType<CustomerBusinessUpdateInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateCustomerPortalBusinessMutationOptions(options));
+    }
+
+export const getAddCustomerPortalBusinessMemberUrl = (businessId: number,) => {
+
+
+
+
+  return `/api/customer-portal/businesses/${businessId}/members`
+}
+
+/**
+ * @summary Add an employee to a business using a shared customer profile
+ */
+export const addCustomerPortalBusinessMember = async (businessId: number,
+    customerBusinessMemberInput: CustomerBusinessMemberInput, options?: RequestInit): Promise<CustomerBusinessMember> => {
+
+  return customFetch<CustomerBusinessMember>(getAddCustomerPortalBusinessMemberUrl(businessId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerBusinessMemberInput,)
+  }
+);}
+
+
+
+
+export const getAddCustomerPortalBusinessMemberMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCustomerPortalBusinessMember>>, TError,{businessId: number;data: BodyType<CustomerBusinessMemberInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addCustomerPortalBusinessMember>>, TError,{businessId: number;data: BodyType<CustomerBusinessMemberInput>}, TContext> => {
+
+const mutationKey = ['addCustomerPortalBusinessMember'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addCustomerPortalBusinessMember>>, {businessId: number;data: BodyType<CustomerBusinessMemberInput>}> = (props) => {
+          const {businessId,data} = props ?? {};
+
+          return  addCustomerPortalBusinessMember(businessId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddCustomerPortalBusinessMemberMutationResult = NonNullable<Awaited<ReturnType<typeof addCustomerPortalBusinessMember>>>
+    export type AddCustomerPortalBusinessMemberMutationBody = BodyType<CustomerBusinessMemberInput>
+    export type AddCustomerPortalBusinessMemberMutationError = ErrorType<void>
+
+    /**
+ * @summary Add an employee to a business using a shared customer profile
+ */
+export const useAddCustomerPortalBusinessMember = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCustomerPortalBusinessMember>>, TError,{businessId: number;data: BodyType<CustomerBusinessMemberInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addCustomerPortalBusinessMember>>,
+        TError,
+        {businessId: number;data: BodyType<CustomerBusinessMemberInput>},
+        TContext
+      > => {
+      return useMutation(getAddCustomerPortalBusinessMemberMutationOptions(options));
+    }
+
+export const getAddCustomerPortalBusinessDepartmentUrl = (businessId: number,) => {
+
+
+
+
+  return `/api/customer-portal/businesses/${businessId}/departments`
+}
+
+/**
+ * @summary Create a department for organizing business employees
+ */
+export const addCustomerPortalBusinessDepartment = async (businessId: number,
+    customerBusinessDepartmentInput: CustomerBusinessDepartmentInput, options?: RequestInit): Promise<CustomerBusinessDepartment> => {
+
+  return customFetch<CustomerBusinessDepartment>(getAddCustomerPortalBusinessDepartmentUrl(businessId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerBusinessDepartmentInput,)
+  }
+);}
+
+
+
+
+export const getAddCustomerPortalBusinessDepartmentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCustomerPortalBusinessDepartment>>, TError,{businessId: number;data: BodyType<CustomerBusinessDepartmentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addCustomerPortalBusinessDepartment>>, TError,{businessId: number;data: BodyType<CustomerBusinessDepartmentInput>}, TContext> => {
+
+const mutationKey = ['addCustomerPortalBusinessDepartment'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addCustomerPortalBusinessDepartment>>, {businessId: number;data: BodyType<CustomerBusinessDepartmentInput>}> = (props) => {
+          const {businessId,data} = props ?? {};
+
+          return  addCustomerPortalBusinessDepartment(businessId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddCustomerPortalBusinessDepartmentMutationResult = NonNullable<Awaited<ReturnType<typeof addCustomerPortalBusinessDepartment>>>
+    export type AddCustomerPortalBusinessDepartmentMutationBody = BodyType<CustomerBusinessDepartmentInput>
+    export type AddCustomerPortalBusinessDepartmentMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a department for organizing business employees
+ */
+export const useAddCustomerPortalBusinessDepartment = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCustomerPortalBusinessDepartment>>, TError,{businessId: number;data: BodyType<CustomerBusinessDepartmentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addCustomerPortalBusinessDepartment>>,
+        TError,
+        {businessId: number;data: BodyType<CustomerBusinessDepartmentInput>},
+        TContext
+      > => {
+      return useMutation(getAddCustomerPortalBusinessDepartmentMutationOptions(options));
+    }
+
+export const getUpdateCustomerPortalBusinessMemberUrl = (businessId: number,
+    customerId: number,) => {
+
+
+
+
+  return `/api/customer-portal/businesses/${businessId}/members/${customerId}`
+}
+
+/**
+ * @summary Change an employee role or deactivate membership
+ */
+export const updateCustomerPortalBusinessMember = async (businessId: number,
+    customerId: number,
+    customerBusinessMemberUpdate: CustomerBusinessMemberUpdate, options?: RequestInit): Promise<CustomerBusinessMember> => {
+
+  return customFetch<CustomerBusinessMember>(getUpdateCustomerPortalBusinessMemberUrl(businessId,customerId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerBusinessMemberUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateCustomerPortalBusinessMemberMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomerPortalBusinessMember>>, TError,{businessId: number;customerId: number;data: BodyType<CustomerBusinessMemberUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCustomerPortalBusinessMember>>, TError,{businessId: number;customerId: number;data: BodyType<CustomerBusinessMemberUpdate>}, TContext> => {
+
+const mutationKey = ['updateCustomerPortalBusinessMember'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCustomerPortalBusinessMember>>, {businessId: number;customerId: number;data: BodyType<CustomerBusinessMemberUpdate>}> = (props) => {
+          const {businessId,customerId,data} = props ?? {};
+
+          return  updateCustomerPortalBusinessMember(businessId,customerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCustomerPortalBusinessMemberMutationResult = NonNullable<Awaited<ReturnType<typeof updateCustomerPortalBusinessMember>>>
+    export type UpdateCustomerPortalBusinessMemberMutationBody = BodyType<CustomerBusinessMemberUpdate>
+    export type UpdateCustomerPortalBusinessMemberMutationError = ErrorType<void>
+
+    /**
+ * @summary Change an employee role or deactivate membership
+ */
+export const useUpdateCustomerPortalBusinessMember = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomerPortalBusinessMember>>, TError,{businessId: number;customerId: number;data: BodyType<CustomerBusinessMemberUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCustomerPortalBusinessMember>>,
+        TError,
+        {businessId: number;customerId: number;data: BodyType<CustomerBusinessMemberUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateCustomerPortalBusinessMemberMutationOptions(options));
+    }
+
+export const getAddCustomerPortalBusinessLocationUrl = (businessId: number,) => {
+
+
+
+
+  return `/api/customer-portal/businesses/${businessId}/locations`
+}
+
+/**
+ * @summary Add a company location or link a wash branch
+ */
+export const addCustomerPortalBusinessLocation = async (businessId: number,
+    customerBusinessLocationInput: CustomerBusinessLocationInput, options?: RequestInit): Promise<CustomerBusinessLocation> => {
+
+  return customFetch<CustomerBusinessLocation>(getAddCustomerPortalBusinessLocationUrl(businessId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerBusinessLocationInput,)
+  }
+);}
+
+
+
+
+export const getAddCustomerPortalBusinessLocationMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCustomerPortalBusinessLocation>>, TError,{businessId: number;data: BodyType<CustomerBusinessLocationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addCustomerPortalBusinessLocation>>, TError,{businessId: number;data: BodyType<CustomerBusinessLocationInput>}, TContext> => {
+
+const mutationKey = ['addCustomerPortalBusinessLocation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addCustomerPortalBusinessLocation>>, {businessId: number;data: BodyType<CustomerBusinessLocationInput>}> = (props) => {
+          const {businessId,data} = props ?? {};
+
+          return  addCustomerPortalBusinessLocation(businessId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddCustomerPortalBusinessLocationMutationResult = NonNullable<Awaited<ReturnType<typeof addCustomerPortalBusinessLocation>>>
+    export type AddCustomerPortalBusinessLocationMutationBody = BodyType<CustomerBusinessLocationInput>
+    export type AddCustomerPortalBusinessLocationMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Add a company location or link a wash branch
+ */
+export const useAddCustomerPortalBusinessLocation = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCustomerPortalBusinessLocation>>, TError,{businessId: number;data: BodyType<CustomerBusinessLocationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addCustomerPortalBusinessLocation>>,
+        TError,
+        {businessId: number;data: BodyType<CustomerBusinessLocationInput>},
+        TContext
+      > => {
+      return useMutation(getAddCustomerPortalBusinessLocationMutationOptions(options));
+    }
+
+export const getAddCustomerPortalBusinessVehicleUrl = (businessId: number,) => {
+
+
+
+
+  return `/api/customer-portal/businesses/${businessId}/vehicles`
+}
+
+/**
+ * @summary Add a company vehicle and assign its driver and location
+ */
+export const addCustomerPortalBusinessVehicle = async (businessId: number,
+    customerBusinessVehicleInput: CustomerBusinessVehicleInput, options?: RequestInit): Promise<CustomerBusinessVehicle> => {
+
+  return customFetch<CustomerBusinessVehicle>(getAddCustomerPortalBusinessVehicleUrl(businessId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerBusinessVehicleInput,)
+  }
+);}
+
+
+
+
+export const getAddCustomerPortalBusinessVehicleMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCustomerPortalBusinessVehicle>>, TError,{businessId: number;data: BodyType<CustomerBusinessVehicleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addCustomerPortalBusinessVehicle>>, TError,{businessId: number;data: BodyType<CustomerBusinessVehicleInput>}, TContext> => {
+
+const mutationKey = ['addCustomerPortalBusinessVehicle'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addCustomerPortalBusinessVehicle>>, {businessId: number;data: BodyType<CustomerBusinessVehicleInput>}> = (props) => {
+          const {businessId,data} = props ?? {};
+
+          return  addCustomerPortalBusinessVehicle(businessId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddCustomerPortalBusinessVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof addCustomerPortalBusinessVehicle>>>
+    export type AddCustomerPortalBusinessVehicleMutationBody = BodyType<CustomerBusinessVehicleInput>
+    export type AddCustomerPortalBusinessVehicleMutationError = ErrorType<void>
+
+    /**
+ * @summary Add a company vehicle and assign its driver and location
+ */
+export const useAddCustomerPortalBusinessVehicle = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addCustomerPortalBusinessVehicle>>, TError,{businessId: number;data: BodyType<CustomerBusinessVehicleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addCustomerPortalBusinessVehicle>>,
+        TError,
+        {businessId: number;data: BodyType<CustomerBusinessVehicleInput>},
+        TContext
+      > => {
+      return useMutation(getAddCustomerPortalBusinessVehicleMutationOptions(options));
+    }
+
+export const getUpdateCustomerPortalBusinessVehicleUrl = (businessId: number,
+    vehicleId: number,) => {
+
+
+
+
+  return `/api/customer-portal/businesses/${businessId}/vehicles/${vehicleId}`
+}
+
+/**
+ * @summary Reassign a company vehicle to an employee or location
+ */
+export const updateCustomerPortalBusinessVehicle = async (businessId: number,
+    vehicleId: number,
+    customerBusinessVehicleUpdate: CustomerBusinessVehicleUpdate, options?: RequestInit): Promise<CustomerBusinessVehicle> => {
+
+  return customFetch<CustomerBusinessVehicle>(getUpdateCustomerPortalBusinessVehicleUrl(businessId,vehicleId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerBusinessVehicleUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateCustomerPortalBusinessVehicleMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomerPortalBusinessVehicle>>, TError,{businessId: number;vehicleId: number;data: BodyType<CustomerBusinessVehicleUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCustomerPortalBusinessVehicle>>, TError,{businessId: number;vehicleId: number;data: BodyType<CustomerBusinessVehicleUpdate>}, TContext> => {
+
+const mutationKey = ['updateCustomerPortalBusinessVehicle'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCustomerPortalBusinessVehicle>>, {businessId: number;vehicleId: number;data: BodyType<CustomerBusinessVehicleUpdate>}> = (props) => {
+          const {businessId,vehicleId,data} = props ?? {};
+
+          return  updateCustomerPortalBusinessVehicle(businessId,vehicleId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCustomerPortalBusinessVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof updateCustomerPortalBusinessVehicle>>>
+    export type UpdateCustomerPortalBusinessVehicleMutationBody = BodyType<CustomerBusinessVehicleUpdate>
+    export type UpdateCustomerPortalBusinessVehicleMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Reassign a company vehicle to an employee or location
+ */
+export const useUpdateCustomerPortalBusinessVehicle = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomerPortalBusinessVehicle>>, TError,{businessId: number;vehicleId: number;data: BodyType<CustomerBusinessVehicleUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCustomerPortalBusinessVehicle>>,
+        TError,
+        {businessId: number;vehicleId: number;data: BodyType<CustomerBusinessVehicleUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateCustomerPortalBusinessVehicleMutationOptions(options));
+    }
+
+export const getAllocateCustomerPortalBusinessBenefitUrl = (businessId: number,) => {
+
+
+
+
+  return `/api/customer-portal/businesses/${businessId}/benefits`
+}
+
+/**
+ * @summary Allocate a package to an employee or vehicle at selected branches
+ */
+export const allocateCustomerPortalBusinessBenefit = async (businessId: number,
+    customerBusinessBenefitInput: CustomerBusinessBenefitInput, options?: RequestInit): Promise<CustomerPackage> => {
+
+  return customFetch<CustomerPackage>(getAllocateCustomerPortalBusinessBenefitUrl(businessId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerBusinessBenefitInput,)
+  }
+);}
+
+
+
+
+export const getAllocateCustomerPortalBusinessBenefitMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof allocateCustomerPortalBusinessBenefit>>, TError,{businessId: number;data: BodyType<CustomerBusinessBenefitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof allocateCustomerPortalBusinessBenefit>>, TError,{businessId: number;data: BodyType<CustomerBusinessBenefitInput>}, TContext> => {
+
+const mutationKey = ['allocateCustomerPortalBusinessBenefit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof allocateCustomerPortalBusinessBenefit>>, {businessId: number;data: BodyType<CustomerBusinessBenefitInput>}> = (props) => {
+          const {businessId,data} = props ?? {};
+
+          return  allocateCustomerPortalBusinessBenefit(businessId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AllocateCustomerPortalBusinessBenefitMutationResult = NonNullable<Awaited<ReturnType<typeof allocateCustomerPortalBusinessBenefit>>>
+    export type AllocateCustomerPortalBusinessBenefitMutationBody = BodyType<CustomerBusinessBenefitInput>
+    export type AllocateCustomerPortalBusinessBenefitMutationError = ErrorType<void>
+
+    /**
+ * @summary Allocate a package to an employee or vehicle at selected branches
+ */
+export const useAllocateCustomerPortalBusinessBenefit = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof allocateCustomerPortalBusinessBenefit>>, TError,{businessId: number;data: BodyType<CustomerBusinessBenefitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof allocateCustomerPortalBusinessBenefit>>,
+        TError,
+        {businessId: number;data: BodyType<CustomerBusinessBenefitInput>},
+        TContext
+      > => {
+      return useMutation(getAllocateCustomerPortalBusinessBenefitMutationOptions(options));
+    }
+
+export const getGetCustomerPortalBusinessUsageUrl = (params: GetCustomerPortalBusinessUsageParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/customer-portal/business-usage?${stringifiedParams}` : `/api/customer-portal/business-usage`
+}
+
+/**
+ * @summary Report business vehicle usage and cost
+ */
+export const getCustomerPortalBusinessUsage = async (params: GetCustomerPortalBusinessUsageParams, options?: RequestInit): Promise<CustomerBusinessUsageReport> => {
+
+  return customFetch<CustomerBusinessUsageReport>(getGetCustomerPortalBusinessUsageUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetCustomerPortalBusinessUsageQueryKey = (params?: GetCustomerPortalBusinessUsageParams,) => {
+    return [
+    `/api/customer-portal/business-usage`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetCustomerPortalBusinessUsageQueryOptions = <TData = Awaited<ReturnType<typeof getCustomerPortalBusinessUsage>>, TError = ErrorType<unknown>>(params: GetCustomerPortalBusinessUsageParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCustomerPortalBusinessUsage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetCustomerPortalBusinessUsageQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getCustomerPortalBusinessUsage>>> = ({ signal }) => getCustomerPortalBusinessUsage(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getCustomerPortalBusinessUsage>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetCustomerPortalBusinessUsageQueryResult = NonNullable<Awaited<ReturnType<typeof getCustomerPortalBusinessUsage>>>
+export type GetCustomerPortalBusinessUsageQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Report business vehicle usage and cost
+ */
+
+export function useGetCustomerPortalBusinessUsage<TData = Awaited<ReturnType<typeof getCustomerPortalBusinessUsage>>, TError = ErrorType<unknown>>(
+ params: GetCustomerPortalBusinessUsageParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getCustomerPortalBusinessUsage>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetCustomerPortalBusinessUsageQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

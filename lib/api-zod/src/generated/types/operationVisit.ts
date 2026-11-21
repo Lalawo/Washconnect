@@ -27,6 +27,8 @@ export interface OperationVisit {
   customerKind: OperationVisitCustomerKind;
   /** @nullable */
   customerId: number | null;
+  /** @nullable */
+  vehicleId: number | null;
   mode: OperationVisitMode;
   status: OperationVisitStatus;
   services: OperationServiceSnapshot[];

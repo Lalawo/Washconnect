@@ -984,6 +984,841 @@ export const GetDeviceTelemetryResponse = zod.object({
 
 
 /**
+ * @summary Get the signed-in customer's shared profile and activity
+ */
+export const GetCustomerPortalProfileResponse = zod.object({
+  "profile": zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string().nullable(),
+  "customerType": zod.enum(['individual', 'business']),
+  "membershipTier": zod.string(),
+  "walletBalance": zod.number(),
+  "points": zod.number(),
+  "createdAt": zod.coerce.date()
+}),
+  "vehicles": zod.array(zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "plateNumber": zod.string(),
+  "vehicleType": zod.string(),
+  "brand": zod.string().nullable(),
+  "model": zod.string().nullable(),
+  "color": zod.string().nullable(),
+  "relationshipType": zod.enum(['owner', 'user', 'driver', 'payer']),
+  "customerRelations": zod.array(zod.object({
+  "customerId": zod.number(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "relationshipType": zod.string(),
+  "status": zod.string()
+})),
+  "totalVisits": zod.number(),
+  "lastWash": zod.coerce.date().nullish()
+})),
+  "businesses": zod.array(zod.object({
+  "id": zod.number(),
+  "legalName": zod.string(),
+  "taxCode": zod.string().nullable(),
+  "status": zod.string(),
+  "role": zod.enum(['owner', 'administrator', 'driver']),
+  "memberCount": zod.number(),
+  "vehicleCount": zod.number(),
+  "locationCount": zod.number(),
+  "createdAt": zod.coerce.date()
+})),
+  "recentVisits": zod.array(zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "branchName": zod.string(),
+  "plateNumber": zod.string(),
+  "vehicleType": zod.string(),
+  "washMode": zod.string(),
+  "status": zod.string(),
+  "totalAmount": zod.number(),
+  "arrivedAt": zod.coerce.date(),
+  "exitedAt": zod.coerce.date().nullish()
+})),
+  "packages": zod.array(zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "businessId": zod.number().nullish(),
+  "vehicleId": zod.number().nullish(),
+  "businessLocationId": zod.number().nullish(),
+  "packageId": zod.number(),
+  "packageCode": zod.string(),
+  "packageName": zod.string(),
+  "status": zod.enum(['active', 'exhausted', 'expired', 'suspended']),
+  "totalUses": zod.number(),
+  "remainingUses": zod.number(),
+  "reservedUses": zod.number(),
+  "issuedAt": zod.coerce.date(),
+  "validFrom": zod.coerce.date(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "branchIds": zod.array(zod.number()),
+  "coveredVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "coveredModes": zod.array(zod.enum(['manual', 'self', 'automatic'])),
+  "voucherCode": zod.string().nullish()
+})),
+  "walletTransactions": zod.array(zod.object({
+  "id": zod.number(),
+  "type": zod.enum(['topup', 'wash', 'refund', 'adjustment']),
+  "amount": zod.number(),
+  "description": zod.string().optional(),
+  "balanceAfter": zod.number().nullish(),
+  "idempotencyKey": zod.string().nullish(),
+  "actorId": zod.string().nullish(),
+  "createdAt": zod.string()
+}))
+})
+
+
+/**
+ * @summary Link or create the signed-in customer's shared profile
+ */
+export const createCustomerPortalProfileBodyNameMin = 2;
+export const createCustomerPortalProfileBodyNameMax = 120;
+
+export const createCustomerPortalProfileBodyPhoneMin = 8;
+export const createCustomerPortalProfileBodyPhoneMax = 20;
+
+
+
+export const CreateCustomerPortalProfileBody = zod.object({
+  "name": zod.string().min(createCustomerPortalProfileBodyNameMin).max(createCustomerPortalProfileBodyNameMax),
+  "phone": zod.string().min(createCustomerPortalProfileBodyPhoneMin).max(createCustomerPortalProfileBodyPhoneMax)
+})
+
+
+/**
+ * @summary Update the signed-in customer's profile
+ */
+export const updateCustomerPortalProfileBodyNameMin = 2;
+export const updateCustomerPortalProfileBodyNameMax = 120;
+
+export const updateCustomerPortalProfileBodyPhoneMin = 8;
+export const updateCustomerPortalProfileBodyPhoneMax = 20;
+
+
+
+export const UpdateCustomerPortalProfileBody = zod.object({
+  "name": zod.string().min(updateCustomerPortalProfileBodyNameMin).max(updateCustomerPortalProfileBodyNameMax).optional(),
+  "phone": zod.string().min(updateCustomerPortalProfileBodyPhoneMin).max(updateCustomerPortalProfileBodyPhoneMax).optional()
+})
+
+export const UpdateCustomerPortalProfileResponse = zod.object({
+  "profile": zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string().nullable(),
+  "customerType": zod.enum(['individual', 'business']),
+  "membershipTier": zod.string(),
+  "walletBalance": zod.number(),
+  "points": zod.number(),
+  "createdAt": zod.coerce.date()
+}),
+  "vehicles": zod.array(zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "plateNumber": zod.string(),
+  "vehicleType": zod.string(),
+  "brand": zod.string().nullable(),
+  "model": zod.string().nullable(),
+  "color": zod.string().nullable(),
+  "relationshipType": zod.enum(['owner', 'user', 'driver', 'payer']),
+  "customerRelations": zod.array(zod.object({
+  "customerId": zod.number(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "relationshipType": zod.string(),
+  "status": zod.string()
+})),
+  "totalVisits": zod.number(),
+  "lastWash": zod.coerce.date().nullish()
+})),
+  "businesses": zod.array(zod.object({
+  "id": zod.number(),
+  "legalName": zod.string(),
+  "taxCode": zod.string().nullable(),
+  "status": zod.string(),
+  "role": zod.enum(['owner', 'administrator', 'driver']),
+  "memberCount": zod.number(),
+  "vehicleCount": zod.number(),
+  "locationCount": zod.number(),
+  "createdAt": zod.coerce.date()
+})),
+  "recentVisits": zod.array(zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "branchName": zod.string(),
+  "plateNumber": zod.string(),
+  "vehicleType": zod.string(),
+  "washMode": zod.string(),
+  "status": zod.string(),
+  "totalAmount": zod.number(),
+  "arrivedAt": zod.coerce.date(),
+  "exitedAt": zod.coerce.date().nullish()
+})),
+  "packages": zod.array(zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "businessId": zod.number().nullish(),
+  "vehicleId": zod.number().nullish(),
+  "businessLocationId": zod.number().nullish(),
+  "packageId": zod.number(),
+  "packageCode": zod.string(),
+  "packageName": zod.string(),
+  "status": zod.enum(['active', 'exhausted', 'expired', 'suspended']),
+  "totalUses": zod.number(),
+  "remainingUses": zod.number(),
+  "reservedUses": zod.number(),
+  "issuedAt": zod.coerce.date(),
+  "validFrom": zod.coerce.date(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "branchIds": zod.array(zod.number()),
+  "coveredVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "coveredModes": zod.array(zod.enum(['manual', 'self', 'automatic'])),
+  "voucherCode": zod.string().nullish()
+})),
+  "walletTransactions": zod.array(zod.object({
+  "id": zod.number(),
+  "type": zod.enum(['topup', 'wash', 'refund', 'adjustment']),
+  "amount": zod.number(),
+  "description": zod.string().optional(),
+  "balanceAfter": zod.number().nullish(),
+  "idempotencyKey": zod.string().nullish(),
+  "actorId": zod.string().nullish(),
+  "createdAt": zod.string()
+}))
+})
+
+
+/**
+ * @summary Find wash locations, services and active packages
+ */
+export const getCustomerPortalCatalogResponsePackagesItemOnePackageCodeMin = 2;
+export const getCustomerPortalCatalogResponsePackagesItemOnePackageCodeMax = 40;
+
+export const getCustomerPortalCatalogResponsePackagesItemOnePackageNameMin = 2;
+export const getCustomerPortalCatalogResponsePackagesItemOnePackageNameMax = 120;
+
+export const getCustomerPortalCatalogResponsePackagesItemOneDescriptionMax = 1000;
+
+export const getCustomerPortalCatalogResponsePackagesItemOnePriceMin = 0;
+
+
+
+
+
+
+
+
+export const GetCustomerPortalCatalogResponse = zod.object({
+  "branches": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "address": zod.string(),
+  "district": zod.string(),
+  "status": zod.string(),
+  "lat": zod.number().nullish(),
+  "lng": zod.number().nullish()
+})),
+  "services": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "branchId": zod.number().nullable(),
+  "basePrice": zod.number(),
+  "vehicleTypes": zod.array(zod.string()),
+  "modes": zod.array(zod.string()),
+  "pricingRules": zod.array(zod.object({
+  "vehicleType": zod.string(),
+  "mode": zod.string(),
+  "price": zod.number()
+}))
+})),
+  "packages": zod.array(zod.object({
+  "programId": zod.number().nullish(),
+  "packageCode": zod.string().min(getCustomerPortalCatalogResponsePackagesItemOnePackageCodeMin).max(getCustomerPortalCatalogResponsePackagesItemOnePackageCodeMax),
+  "packageName": zod.string().min(getCustomerPortalCatalogResponsePackagesItemOnePackageNameMin).max(getCustomerPortalCatalogResponsePackagesItemOnePackageNameMax),
+  "description": zod.string().max(getCustomerPortalCatalogResponsePackagesItemOneDescriptionMax),
+  "price": zod.number().min(getCustomerPortalCatalogResponsePackagesItemOnePriceMin),
+  "includedUses": zod.number().min(1),
+  "validDays": zod.number().min(1).nullish(),
+  "coveredVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).min(1),
+  "coveredModes": zod.array(zod.enum(['manual', 'self', 'automatic'])).min(1),
+  "branchIds": zod.array(zod.number().min(1)).describe('Empty means all active network locations.'),
+  "status": zod.enum(['draft', 'active', 'suspended', 'archived'])
+}).and(zod.object({
+  "id": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})))
+})
+
+
+/**
+ * @summary List vehicles the signed-in customer can access
+ */
+export const ListCustomerPortalVehiclesResponseItem = zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "plateNumber": zod.string(),
+  "vehicleType": zod.string(),
+  "brand": zod.string().nullable(),
+  "model": zod.string().nullable(),
+  "color": zod.string().nullable(),
+  "relationshipType": zod.enum(['owner', 'user', 'driver', 'payer']),
+  "customerRelations": zod.array(zod.object({
+  "customerId": zod.number(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "relationshipType": zod.string(),
+  "status": zod.string()
+})),
+  "totalVisits": zod.number(),
+  "lastWash": zod.coerce.date().nullish()
+})
+export const ListCustomerPortalVehiclesResponse = zod.array(ListCustomerPortalVehiclesResponseItem)
+
+
+/**
+ * @summary Register a vehicle to the signed-in customer
+ */
+export const createCustomerPortalVehicleBodyPlateNumberMin = 4;
+export const createCustomerPortalVehicleBodyPlateNumberMax = 20;
+
+export const createCustomerPortalVehicleBodyBrandMax = 80;
+
+export const createCustomerPortalVehicleBodyModelMax = 80;
+
+export const createCustomerPortalVehicleBodyColorMax = 50;
+
+
+
+export const CreateCustomerPortalVehicleBody = zod.object({
+  "plateNumber": zod.string().min(createCustomerPortalVehicleBodyPlateNumberMin).max(createCustomerPortalVehicleBodyPlateNumberMax),
+  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
+  "brand": zod.string().max(createCustomerPortalVehicleBodyBrandMax).nullish(),
+  "model": zod.string().max(createCustomerPortalVehicleBodyModelMax).nullish(),
+  "color": zod.string().max(createCustomerPortalVehicleBodyColorMax).nullish()
+})
+
+
+/**
+ * @summary Update a vehicle owned by the signed-in customer
+ */
+
+
+
+export const UpdateCustomerPortalVehicleParams = zod.object({
+  "vehicleId": zod.coerce.number().min(1)
+})
+
+export const updateCustomerPortalVehicleBodyPlateNumberMin = 4;
+export const updateCustomerPortalVehicleBodyPlateNumberMax = 20;
+
+export const updateCustomerPortalVehicleBodyBrandMax = 80;
+
+export const updateCustomerPortalVehicleBodyModelMax = 80;
+
+export const updateCustomerPortalVehicleBodyColorMax = 50;
+
+
+
+export const UpdateCustomerPortalVehicleBody = zod.object({
+  "plateNumber": zod.string().min(updateCustomerPortalVehicleBodyPlateNumberMin).max(updateCustomerPortalVehicleBodyPlateNumberMax).optional(),
+  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']).optional(),
+  "brand": zod.string().max(updateCustomerPortalVehicleBodyBrandMax).nullish(),
+  "model": zod.string().max(updateCustomerPortalVehicleBodyModelMax).nullish(),
+  "color": zod.string().max(updateCustomerPortalVehicleBodyColorMax).nullish()
+})
+
+export const UpdateCustomerPortalVehicleResponse = zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "plateNumber": zod.string(),
+  "vehicleType": zod.string(),
+  "brand": zod.string().nullable(),
+  "model": zod.string().nullable(),
+  "color": zod.string().nullable(),
+  "relationshipType": zod.enum(['owner', 'user', 'driver', 'payer']),
+  "customerRelations": zod.array(zod.object({
+  "customerId": zod.number(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "relationshipType": zod.string(),
+  "status": zod.string()
+})),
+  "totalVisits": zod.number(),
+  "lastWash": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Give another customer vehicle user or payer access
+ */
+
+
+
+export const ShareCustomerPortalVehicleParams = zod.object({
+  "vehicleId": zod.coerce.number().min(1)
+})
+
+export const shareCustomerPortalVehicleBodyNameMin = 2;
+export const shareCustomerPortalVehicleBodyNameMax = 120;
+
+export const shareCustomerPortalVehicleBodyPhoneMin = 8;
+export const shareCustomerPortalVehicleBodyPhoneMax = 20;
+
+
+
+export const ShareCustomerPortalVehicleBody = zod.object({
+  "name": zod.string().min(shareCustomerPortalVehicleBodyNameMin).max(shareCustomerPortalVehicleBodyNameMax),
+  "phone": zod.string().min(shareCustomerPortalVehicleBodyPhoneMin).max(shareCustomerPortalVehicleBodyPhoneMax),
+  "email": zod.string().email().nullish(),
+  "relationshipType": zod.enum(['owner', 'user', 'payer'])
+})
+
+
+/**
+ * @summary List businesses the signed-in customer belongs to
+ */
+export const ListCustomerPortalBusinessesResponseItem = zod.object({
+  "id": zod.number(),
+  "legalName": zod.string(),
+  "taxCode": zod.string().nullable(),
+  "status": zod.string(),
+  "role": zod.enum(['owner', 'administrator', 'driver']),
+  "memberCount": zod.number(),
+  "vehicleCount": zod.number(),
+  "locationCount": zod.number(),
+  "createdAt": zod.coerce.date()
+})
+export const ListCustomerPortalBusinessesResponse = zod.array(ListCustomerPortalBusinessesResponseItem)
+
+
+/**
+ * @summary Create a business profile for the signed-in customer
+ */
+export const createCustomerPortalBusinessBodyLegalNameMin = 2;
+export const createCustomerPortalBusinessBodyLegalNameMax = 200;
+
+export const createCustomerPortalBusinessBodyTaxCodeMax = 30;
+
+export const createCustomerPortalBusinessBodyContactNameMin = 2;
+export const createCustomerPortalBusinessBodyContactNameMax = 120;
+
+export const createCustomerPortalBusinessBodyPhoneMin = 8;
+export const createCustomerPortalBusinessBodyPhoneMax = 20;
+
+export const createCustomerPortalBusinessBodyLocationNameMin = 2;
+export const createCustomerPortalBusinessBodyLocationNameMax = 120;
+
+export const createCustomerPortalBusinessBodyAddressMin = 5;
+export const createCustomerPortalBusinessBodyAddressMax = 300;
+
+
+
+export const CreateCustomerPortalBusinessBody = zod.object({
+  "legalName": zod.string().min(createCustomerPortalBusinessBodyLegalNameMin).max(createCustomerPortalBusinessBodyLegalNameMax),
+  "taxCode": zod.string().max(createCustomerPortalBusinessBodyTaxCodeMax).nullish(),
+  "contactName": zod.string().min(createCustomerPortalBusinessBodyContactNameMin).max(createCustomerPortalBusinessBodyContactNameMax),
+  "email": zod.string().email(),
+  "phone": zod.string().min(createCustomerPortalBusinessBodyPhoneMin).max(createCustomerPortalBusinessBodyPhoneMax),
+  "locationName": zod.string().min(createCustomerPortalBusinessBodyLocationNameMin).max(createCustomerPortalBusinessBodyLocationNameMax),
+  "address": zod.string().min(createCustomerPortalBusinessBodyAddressMin).max(createCustomerPortalBusinessBodyAddressMax)
+})
+
+
+/**
+ * @summary Get an authorized business profile, fleet and benefits
+ */
+
+
+
+export const GetCustomerPortalBusinessParams = zod.object({
+  "businessId": zod.coerce.number().min(1)
+})
+
+export const GetCustomerPortalBusinessResponse = zod.object({
+  "id": zod.number(),
+  "legalName": zod.string(),
+  "taxCode": zod.string().nullable(),
+  "contactName": zod.string(),
+  "contactEmail": zod.string(),
+  "contactPhone": zod.string(),
+  "status": zod.string(),
+  "role": zod.enum(['owner', 'administrator', 'driver']),
+  "memberCount": zod.number(),
+  "vehicleCount": zod.number(),
+  "locationCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "members": zod.array(zod.object({
+  "businessId": zod.number(),
+  "customerId": zod.number(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string().nullable(),
+  "memberRole": zod.string(),
+  "departmentId": zod.number().nullable(),
+  "departmentName": zod.string().nullable(),
+  "status": zod.string(),
+  "joinedAt": zod.coerce.date()
+})),
+  "locations": zod.array(zod.object({
+  "id": zod.number(),
+  "businessId": zod.number(),
+  "locationName": zod.string(),
+  "address": zod.string(),
+  "contactName": zod.string(),
+  "contactPhone": zod.string(),
+  "linkedBranchId": zod.number().nullable(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "departments": zod.array(zod.object({
+  "id": zod.number(),
+  "businessId": zod.number(),
+  "departmentName": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "vehicles": zod.array(zod.object({
+  "id": zod.number(),
+  "businessId": zod.number(),
+  "vehicleId": zod.number(),
+  "plateNumber": zod.string(),
+  "vehicleType": zod.string(),
+  "brand": zod.string().nullable(),
+  "model": zod.string().nullable(),
+  "color": zod.string().nullable(),
+  "assignedCustomerId": zod.number().nullable(),
+  "assignedCustomerName": zod.string().nullable(),
+  "locationId": zod.number().nullable(),
+  "locationName": zod.string().nullable(),
+  "status": zod.string(),
+  "totalVisits": zod.number(),
+  "lastWash": zod.coerce.date().nullish()
+})),
+  "benefits": zod.array(zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "businessId": zod.number().nullish(),
+  "vehicleId": zod.number().nullish(),
+  "businessLocationId": zod.number().nullish(),
+  "packageId": zod.number(),
+  "packageCode": zod.string(),
+  "packageName": zod.string(),
+  "status": zod.enum(['active', 'exhausted', 'expired', 'suspended']),
+  "totalUses": zod.number(),
+  "remainingUses": zod.number(),
+  "reservedUses": zod.number(),
+  "issuedAt": zod.coerce.date(),
+  "validFrom": zod.coerce.date(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "branchIds": zod.array(zod.number()),
+  "coveredVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "coveredModes": zod.array(zod.enum(['manual', 'self', 'automatic'])),
+  "voucherCode": zod.string().nullish()
+}))
+})
+
+
+/**
+ * @summary Update a business profile as an owner or administrator
+ */
+
+
+
+export const UpdateCustomerPortalBusinessParams = zod.object({
+  "businessId": zod.coerce.number().min(1)
+})
+
+export const updateCustomerPortalBusinessBodyLegalNameMin = 2;
+export const updateCustomerPortalBusinessBodyLegalNameMax = 200;
+
+export const updateCustomerPortalBusinessBodyTaxCodeMax = 30;
+
+export const updateCustomerPortalBusinessBodyContactNameMax = 120;
+
+export const updateCustomerPortalBusinessBodyPhoneMin = 8;
+export const updateCustomerPortalBusinessBodyPhoneMax = 20;
+
+
+
+export const UpdateCustomerPortalBusinessBody = zod.object({
+  "legalName": zod.string().min(updateCustomerPortalBusinessBodyLegalNameMin).max(updateCustomerPortalBusinessBodyLegalNameMax).optional(),
+  "taxCode": zod.string().max(updateCustomerPortalBusinessBodyTaxCodeMax).nullish(),
+  "contactName": zod.string().max(updateCustomerPortalBusinessBodyContactNameMax).optional(),
+  "email": zod.string().email().optional(),
+  "phone": zod.string().min(updateCustomerPortalBusinessBodyPhoneMin).max(updateCustomerPortalBusinessBodyPhoneMax).optional(),
+  "status": zod.enum(['active', 'suspended']).optional()
+})
+
+export const UpdateCustomerPortalBusinessResponse = zod.object({
+  "id": zod.number(),
+  "legalName": zod.string(),
+  "taxCode": zod.string().nullable(),
+  "status": zod.string(),
+  "role": zod.enum(['owner', 'administrator', 'driver']),
+  "memberCount": zod.number(),
+  "vehicleCount": zod.number(),
+  "locationCount": zod.number(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Add an employee to a business using a shared customer profile
+ */
+
+
+
+export const AddCustomerPortalBusinessMemberParams = zod.object({
+  "businessId": zod.coerce.number().min(1)
+})
+
+export const addCustomerPortalBusinessMemberBodyNameMin = 2;
+export const addCustomerPortalBusinessMemberBodyNameMax = 120;
+
+export const addCustomerPortalBusinessMemberBodyPhoneMin = 8;
+export const addCustomerPortalBusinessMemberBodyPhoneMax = 20;
+
+
+
+
+export const AddCustomerPortalBusinessMemberBody = zod.object({
+  "name": zod.string().min(addCustomerPortalBusinessMemberBodyNameMin).max(addCustomerPortalBusinessMemberBodyNameMax),
+  "phone": zod.string().min(addCustomerPortalBusinessMemberBodyPhoneMin).max(addCustomerPortalBusinessMemberBodyPhoneMax),
+  "email": zod.string().email().nullish(),
+  "role": zod.enum(['administrator', 'driver']),
+  "departmentId": zod.number().min(1).nullish()
+})
+
+
+/**
+ * @summary Create a department for organizing business employees
+ */
+
+
+
+export const AddCustomerPortalBusinessDepartmentParams = zod.object({
+  "businessId": zod.coerce.number().min(1)
+})
+
+export const addCustomerPortalBusinessDepartmentBodyDepartmentNameMin = 2;
+export const addCustomerPortalBusinessDepartmentBodyDepartmentNameMax = 120;
+
+
+
+export const AddCustomerPortalBusinessDepartmentBody = zod.object({
+  "departmentName": zod.string().min(addCustomerPortalBusinessDepartmentBodyDepartmentNameMin).max(addCustomerPortalBusinessDepartmentBodyDepartmentNameMax)
+})
+
+
+/**
+ * @summary Change an employee role or deactivate membership
+ */
+
+
+
+
+export const UpdateCustomerPortalBusinessMemberParams = zod.object({
+  "businessId": zod.coerce.number().min(1),
+  "customerId": zod.coerce.number().min(1)
+})
+
+
+
+
+export const UpdateCustomerPortalBusinessMemberBody = zod.object({
+  "role": zod.enum(['administrator', 'driver']).optional(),
+  "status": zod.enum(['active', 'inactive']).optional(),
+  "departmentId": zod.number().min(1).nullish()
+})
+
+export const UpdateCustomerPortalBusinessMemberResponse = zod.object({
+  "businessId": zod.number(),
+  "customerId": zod.number(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string().nullable(),
+  "memberRole": zod.string(),
+  "departmentId": zod.number().nullable(),
+  "departmentName": zod.string().nullable(),
+  "status": zod.string(),
+  "joinedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Add a company location or link a wash branch
+ */
+
+
+
+export const AddCustomerPortalBusinessLocationParams = zod.object({
+  "businessId": zod.coerce.number().min(1)
+})
+
+export const addCustomerPortalBusinessLocationBodyLocationNameMin = 2;
+export const addCustomerPortalBusinessLocationBodyLocationNameMax = 120;
+
+export const addCustomerPortalBusinessLocationBodyAddressMin = 5;
+export const addCustomerPortalBusinessLocationBodyAddressMax = 300;
+
+export const addCustomerPortalBusinessLocationBodyContactNameMax = 120;
+
+export const addCustomerPortalBusinessLocationBodyContactPhoneMax = 20;
+
+
+
+
+export const AddCustomerPortalBusinessLocationBody = zod.object({
+  "locationName": zod.string().min(addCustomerPortalBusinessLocationBodyLocationNameMin).max(addCustomerPortalBusinessLocationBodyLocationNameMax),
+  "address": zod.string().min(addCustomerPortalBusinessLocationBodyAddressMin).max(addCustomerPortalBusinessLocationBodyAddressMax),
+  "contactName": zod.string().max(addCustomerPortalBusinessLocationBodyContactNameMax).optional(),
+  "contactPhone": zod.string().max(addCustomerPortalBusinessLocationBodyContactPhoneMax).optional(),
+  "linkedBranchId": zod.number().min(1).nullish()
+})
+
+
+/**
+ * @summary Add a company vehicle and assign its driver and location
+ */
+
+
+
+export const AddCustomerPortalBusinessVehicleParams = zod.object({
+  "businessId": zod.coerce.number().min(1)
+})
+
+export const addCustomerPortalBusinessVehicleBodyPlateNumberMin = 4;
+export const addCustomerPortalBusinessVehicleBodyPlateNumberMax = 20;
+
+
+
+
+
+export const AddCustomerPortalBusinessVehicleBody = zod.object({
+  "plateNumber": zod.string().min(addCustomerPortalBusinessVehicleBodyPlateNumberMin).max(addCustomerPortalBusinessVehicleBodyPlateNumberMax),
+  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
+  "brand": zod.string().nullish(),
+  "model": zod.string().nullish(),
+  "color": zod.string().nullish(),
+  "assignedCustomerId": zod.number().min(1).nullish(),
+  "locationId": zod.number().min(1).nullish()
+})
+
+
+/**
+ * @summary Reassign a company vehicle to an employee or location
+ */
+
+
+
+
+export const UpdateCustomerPortalBusinessVehicleParams = zod.object({
+  "businessId": zod.coerce.number().min(1),
+  "vehicleId": zod.coerce.number().min(1)
+})
+
+
+
+
+
+export const UpdateCustomerPortalBusinessVehicleBody = zod.object({
+  "assignedCustomerId": zod.number().min(1).nullish(),
+  "locationId": zod.number().min(1).nullish(),
+  "status": zod.enum(['active', 'inactive']).optional()
+})
+
+export const UpdateCustomerPortalBusinessVehicleResponse = zod.object({
+  "id": zod.number(),
+  "businessId": zod.number(),
+  "vehicleId": zod.number(),
+  "plateNumber": zod.string(),
+  "vehicleType": zod.string(),
+  "brand": zod.string().nullable(),
+  "model": zod.string().nullable(),
+  "color": zod.string().nullable(),
+  "assignedCustomerId": zod.number().nullable(),
+  "assignedCustomerName": zod.string().nullable(),
+  "locationId": zod.number().nullable(),
+  "locationName": zod.string().nullable(),
+  "status": zod.string(),
+  "totalVisits": zod.number(),
+  "lastWash": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Allocate a package to an employee or vehicle at selected branches
+ */
+
+
+
+export const AllocateCustomerPortalBusinessBenefitParams = zod.object({
+  "businessId": zod.coerce.number().min(1)
+})
+
+
+
+
+
+export const allocateCustomerPortalBusinessBenefitBodyIdempotencyKeyMin = 8;
+export const allocateCustomerPortalBusinessBenefitBodyIdempotencyKeyMax = 180;
+
+export const allocateCustomerPortalBusinessBenefitBodyReasonMax = 300;
+
+
+
+export const AllocateCustomerPortalBusinessBenefitBody = zod.object({
+  "packageId": zod.number().min(1),
+  "customerId": zod.number().min(1),
+  "vehicleId": zod.number().min(1).nullish(),
+  "businessLocationId": zod.number().min(1).nullish(),
+  "branchIds": zod.array(zod.number()).optional(),
+  "expiresAt": zod.coerce.date().nullish(),
+  "idempotencyKey": zod.string().min(allocateCustomerPortalBusinessBenefitBodyIdempotencyKeyMin).max(allocateCustomerPortalBusinessBenefitBodyIdempotencyKeyMax),
+  "reason": zod.string().max(allocateCustomerPortalBusinessBenefitBodyReasonMax).optional()
+})
+
+
+/**
+ * @summary Report business vehicle usage and cost
+ */
+
+
+
+export const GetCustomerPortalBusinessUsageQueryParams = zod.object({
+  "businessId": zod.coerce.number().min(1),
+  "from": zod.date(),
+  "to": zod.date()
+})
+
+export const GetCustomerPortalBusinessUsageResponse = zod.object({
+  "from": zod.coerce.date(),
+  "to": zod.coerce.date(),
+  "totalVisits": zod.number(),
+  "totalAmount": zod.number(),
+  "rows": zod.array(zod.object({
+  "visitId": zod.number(),
+  "branchName": zod.string(),
+  "plateNumber": zod.string(),
+  "vehicleType": zod.string(),
+  "status": zod.string(),
+  "totalAmount": zod.number(),
+  "arrivedAt": zod.coerce.date(),
+  "customerName": zod.string().nullable()
+}))
+})
+
+
+/**
  * @summary Get current user wallet
  */
 export const GetWalletResponse = zod.object({
@@ -1412,6 +2247,9 @@ export const ListCustomerPackagesParams = zod.object({
 export const ListCustomerPackagesResponseItem = zod.object({
   "id": zod.number(),
   "customerId": zod.number(),
+  "businessId": zod.number().nullish(),
+  "vehicleId": zod.number().nullish(),
+  "businessLocationId": zod.number().nullish(),
   "packageId": zod.number(),
   "packageCode": zod.string(),
   "packageName": zod.string(),
@@ -1463,16 +2301,21 @@ export const IssueCustomerPackageBody = zod.object({
 
 
 
+
 export const ListEligibleCustomerPackagesQueryParams = zod.object({
   "customerId": zod.coerce.number().min(1),
   "branchId": zod.coerce.number().min(1),
   "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
-  "mode": zod.enum(['manual', 'self', 'automatic'])
+  "mode": zod.enum(['manual', 'self', 'automatic']),
+  "vehicleId": zod.coerce.number().min(1).optional()
 })
 
 export const ListEligibleCustomerPackagesResponseItem = zod.object({
   "id": zod.number(),
   "customerId": zod.number(),
+  "businessId": zod.number().nullish(),
+  "vehicleId": zod.number().nullish(),
+  "businessLocationId": zod.number().nullish(),
   "packageId": zod.number(),
   "packageCode": zod.string(),
   "packageName": zod.string(),
@@ -1547,6 +2390,9 @@ export const AdjustCustomerPackageBody = zod.object({
 export const AdjustCustomerPackageResponse = zod.object({
   "id": zod.number(),
   "customerId": zod.number(),
+  "businessId": zod.number().nullish(),
+  "vehicleId": zod.number().nullish(),
+  "businessLocationId": zod.number().nullish(),
   "packageId": zod.number(),
   "packageCode": zod.string(),
   "packageName": zod.string(),
@@ -2050,6 +2896,9 @@ export const GetCustomerResponse = zod.object({
   "packageBalances": zod.array(zod.object({
   "id": zod.number(),
   "customerId": zod.number(),
+  "businessId": zod.number().nullish(),
+  "vehicleId": zod.number().nullish(),
+  "businessLocationId": zod.number().nullish(),
   "packageId": zod.number(),
   "packageCode": zod.string(),
   "packageName": zod.string(),
@@ -2750,6 +3599,7 @@ export const ListOperationVisitsResponseItem = zod.object({
   "customer": zod.string(),
   "customerKind": zod.enum(['customer', 'walkin']),
   "customerId": zod.number().nullable(),
+  "vehicleId": zod.number().nullable(),
   "mode": zod.enum(['manual', 'self', 'automatic']),
   "status": zod.enum(['waiting', 'assigned', 'washing', 'quality', 'ready', 'handed', 'exited']),
   "services": zod.array(zod.object({
@@ -2848,6 +3698,7 @@ export const UpdateOperationVisitResponse = zod.object({
   "customer": zod.string(),
   "customerKind": zod.enum(['customer', 'walkin']),
   "customerId": zod.number().nullable(),
+  "vehicleId": zod.number().nullable(),
   "mode": zod.enum(['manual', 'self', 'automatic']),
   "status": zod.enum(['waiting', 'assigned', 'washing', 'quality', 'ready', 'handed', 'exited']),
   "services": zod.array(zod.object({
@@ -2903,6 +3754,7 @@ export const ConfirmOperationOrderResponse = zod.object({
   "customer": zod.string(),
   "customerKind": zod.enum(['customer', 'walkin']),
   "customerId": zod.number().nullable(),
+  "vehicleId": zod.number().nullable(),
   "mode": zod.enum(['manual', 'self', 'automatic']),
   "status": zod.enum(['waiting', 'assigned', 'washing', 'quality', 'ready', 'handed', 'exited']),
   "services": zod.array(zod.object({
@@ -2955,6 +3807,7 @@ export const ApplyOperationVisitActionResponse = zod.object({
   "customer": zod.string(),
   "customerKind": zod.enum(['customer', 'walkin']),
   "customerId": zod.number().nullable(),
+  "vehicleId": zod.number().nullable(),
   "mode": zod.enum(['manual', 'self', 'automatic']),
   "status": zod.enum(['waiting', 'assigned', 'washing', 'quality', 'ready', 'handed', 'exited']),
   "services": zod.array(zod.object({

@@ -7,9 +7,11 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import StaffShell from "@/components/layout/StaffShell";
 import { StaffOperationsPage, StaffSupportPage, StaffTechnicianPage } from "@/pages/staff-portal";
+import CustomerPortal from "@/pages/customer-portal";
+import BusinessPortal from "@/pages/business-portal";
 import { clerkAppearance, clerkProxyUrl, basePath, stripBase } from "@/auth/clerk";
 import { getGetMeQueryKey, useGetMe } from "@workspace/api-client-react";
-import { ArrowRight, Droplets, LockKeyhole, ShieldCheck } from "lucide-react";
+import { ArrowRight, Building2, CarFront, Droplets, LockKeyhole, ShieldCheck, Users, Wrench } from "lucide-react";
 
 const queryClient = new QueryClient();
 const clerkPubKey = publishableKeyFromHost(
@@ -38,44 +40,38 @@ function LoadingPage({ label = "Đang kiểm tra phiên đăng nhập…" }: { l
 
 function PublicLanding() {
   const [, setLocation] = useLocation();
-  const openPortalSelector = () => window.location.assign("/washconnect/");
-  const enterDevelopmentPortal = () => {
-    sessionStorage.setItem("washconnect-dev-portal", "staff");
-    setLocation("/staff");
+  const enterPortal = (role: "staff" | "customer" | "business") => {
+    if (import.meta.env.DEV) sessionStorage.setItem("washconnect-dev-portal", role);
+    setLocation(role === "staff" ? "/staff" : role === "customer" ? "/customer" : "/business");
   };
   return (
-    <main className="min-h-screen overflow-hidden bg-[#0c1820] text-[#edf7f5]">
+    <main className="min-h-[100dvh] overflow-hidden bg-[#f2f0e7] text-[#263b3d]">
       <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
-        <Link href="/" className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#183c3c] text-[#55ddc7]"><Droplets size={20} /></span><span className="text-base font-black tracking-wider">SMART<span className="text-[#55ddc7]">WASH</span></span></Link>
-        {import.meta.env.DEV ? (
-          <button type="button" onClick={openPortalSelector} className="rounded-lg bg-[#55ddc7] px-4 py-2.5 text-sm font-bold text-[#0c1820] hover:bg-[#79e7d8]" data-testid="button-enter-dev-portal">Chọn portal <ArrowRight className="ml-1 inline h-4 w-4" /></button>
-        ) : (
-          <div className="flex items-center gap-2"><Link href="/sign-in" className="rounded-lg px-4 py-2.5 text-sm font-semibold text-[#bdd0cd] hover:bg-white/5">Đăng nhập</Link><Link href="/sign-up" className="rounded-lg bg-[#55ddc7] px-4 py-2.5 text-sm font-bold text-[#0c1820] hover:bg-[#79e7d8]">Truy cập cổng nhân viên <ArrowRight className="ml-1 inline h-4 w-4" /></Link></div>
-        )}
+        <Link href="/" className="flex items-center gap-3" data-testid="link-home"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#28685b] text-[#f8f3e6]"><Droplets size={19} /></span><span className="sw-display text-base font-extrabold tracking-wide">SMART<span className="text-[#397667]">WASH</span></span></Link>
+        <Link href="/washconnect/" className="rounded-lg border border-[#d8d3c5] bg-[#fffdf8] px-4 py-2.5 text-xs font-bold text-[#53645f] hover:bg-[#ece9df]" data-testid="link-washconnect">WashConnect <ArrowRight className="ml-1 inline h-3.5 w-3.5" /></Link>
       </header>
-      <section className="mx-auto grid max-w-7xl gap-12 px-5 pb-20 pt-14 sm:px-8 lg:grid-cols-[1.2fr_.8fr] lg:items-center lg:pb-28 lg:pt-24">
-        <div className="relative"><div className="mb-6 inline-flex items-center gap-2 rounded-full border border-[#2b4b4d] bg-[#12272d] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.16em] text-[#92d9cd]"><span className="h-1.5 w-1.5 rounded-full bg-[#55ddc7]" /> Vận hành tại điểm rửa</div><h1 className="max-w-3xl text-[clamp(2.8rem,6vw,5.2rem)] font-semibold leading-[.98] tracking-[-.06em]">Mỗi lượt xe, một quy trình <span className="text-[#55ddc7]">rõ ràng.</span></h1><p className="mt-6 max-w-xl text-base leading-7 text-[#a8bfbc] sm:text-lg">SmartWash hỗ trợ nhân viên tiếp nhận xe, xác nhận dịch vụ và theo dõi từng bước rửa trong phạm vi chi nhánh được cấp quyền.</p><div className="mt-8 flex flex-wrap gap-3">{import.meta.env.DEV ? <button type="button" onClick={enterDevelopmentPortal} className="rounded-lg bg-[#55ddc7] px-5 py-3 text-sm font-bold text-[#0c1820] hover:bg-[#79e7d8]" data-testid="button-enter-dev-portal-hero">Vào cổng nhân viên <ArrowRight className="ml-2 inline h-4 w-4" /></button> : <Link href="/sign-in" className="rounded-lg bg-[#55ddc7] px-5 py-3 text-sm font-bold text-[#0c1820] hover:bg-[#79e7d8]">Đăng nhập nhân viên <ArrowRight className="ml-2 inline h-4 w-4" /></Link>}<span className="inline-flex items-center gap-2 rounded-lg border border-[#345052] px-4 py-3 text-xs font-semibold text-[#adc2bd]">{import.meta.env.DEV ? <><ShieldCheck size={14} /> Chế độ phát triển · không cần đăng nhập</> : <><LockKeyhole size={14} /> Quyền truy cập theo chi nhánh</>}</span></div></div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <FeatureCard icon={<Droplets />} title="Tiếp nhận" text="Ghi nhận xe đến và tạo lượt vận hành bằng dữ liệu hệ thống." />
-          <FeatureCard icon={<ShieldCheck />} title="Phân luồng" text="Chỉ xem điểm rửa được quản lý cấp quyền cho tài khoản." />
-          <div className="rounded-2xl border border-[#2b4549] bg-[#111f24] p-5 sm:col-span-2"><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#78cfc2]">Tình trạng tích hợp</p><p className="mt-3 text-lg font-semibold leading-7">Camera, thanh toán và điều khiển máy chưa được xác nhận đang kết nối.</p><p className="mt-2 text-xs leading-5 text-[#9cb4b0]">Giao diện không hiển thị số liệu mẫu cho các chức năng này. Nhân viên chỉ thao tác trên API vận hành hiện có.</p></div>
+      <section className="mx-auto max-w-7xl px-5 pb-16 pt-8 sm:px-8 sm:pt-14">
+        <div className="grid gap-10 lg:grid-cols-[.9fr_1.1fr] lg:items-end">
+          <div><p className="mb-5 inline-flex items-center gap-2 rounded-full border border-[#c9d5c9] bg-[#e8eee4] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.17em] text-[#38695a]"><span className="h-1.5 w-1.5 rounded-full bg-[#57947d]" /> Mạng lưới chăm sóc xe</p><h1 className="sw-display max-w-2xl text-[clamp(2.8rem,6vw,5.6rem)] font-extrabold leading-[.98] tracking-[-.065em]">Mỗi lượt rửa, một <span className="text-[#397667]">điểm đến.</span></h1><p className="mt-6 max-w-xl text-base leading-7 text-[#64736d]">Một hồ sơ khách hàng dùng chung tại mọi địa điểm. Công cụ rõ ràng cho đội ngũ quản lý xe doanh nghiệp.</p></div>
+          <div className="relative overflow-hidden rounded-[1.8rem] bg-[#244e48] p-6 text-[#f8f4e9] sm:p-8"><div className="absolute -right-10 -top-20 h-72 w-72 rounded-full border border-white/10" /><div className="absolute -right-2 -top-12 h-56 w-56 rounded-full border border-white/10" /><p className="relative text-[10px] font-bold uppercase tracking-[.18em] text-[#b8d5c7]">Chọn không gian làm việc</p><div className="relative mt-5 grid gap-3 sm:grid-cols-3">
+            {[
+              { role: "customer" as const, title: "Khách hàng", text: "Xe, lượt rửa và quyền lợi", icon: CarFront },
+              { role: "business" as const, title: "Doanh nghiệp", text: "Nhân sự, đội xe, báo cáo", icon: Building2 },
+              { role: "staff" as const, title: "Nhân viên", text: "Vận hành điểm rửa", icon: Wrench },
+            ].map(({ role, title, text, icon: Icon }) => <button key={role} type="button" onClick={() => import.meta.env.DEV ? enterPortal(role) : setLocation(`/sign-in?redirect_url=${encodeURIComponent(role === "staff" ? "/staff" : role === "customer" ? "/customer" : "/business")}`)} className="group rounded-2xl border border-white/15 bg-white/[.07] p-4 text-left transition hover:-translate-y-0.5 hover:bg-white/[.13] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#cce2ce]" data-testid={`button-enter-${role}-portal`}><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#d2e2d2] text-[#28685b]"><Icon size={19} /></span><span className="mt-4 block text-sm font-bold">{title}<ArrowRight className="ml-1 inline h-3.5 w-3.5 opacity-0 transition group-hover:opacity-100" /></span><span className="mt-1 block text-[11px] text-[#c8d9d0]">{text}</span></button>)}
+          </div><div className="relative mt-5 flex items-center gap-2 border-t border-white/15 pt-4 text-[11px] text-[#c5d8ce]">{import.meta.env.DEV ? <><ShieldCheck size={14} /> Môi trường phát triển · vào cổng trực tiếp, không cần tài khoản.</> : <><LockKeyhole size={14} /> Đăng nhập an toàn để tiếp tục vào cổng khách hàng hoặc doanh nghiệp.</>}</div>{!import.meta.env.DEV && <div className="relative mt-4 flex gap-3"><Link href="/sign-in" className="rounded-lg bg-[#d6e5d6] px-4 py-2 text-xs font-bold text-[#244e48]" data-testid="link-sign-in">Đăng nhập</Link><Link href="/sign-up" className="rounded-lg border border-white/25 px-4 py-2 text-xs font-bold text-[#f8f4e9]" data-testid="link-sign-up">Tạo tài khoản</Link></div>}</div>
         </div>
+        <div className="mt-10 grid gap-4 border-t border-[#d9d5c8] pt-6 sm:grid-cols-3"><div className="flex gap-3"><span className="text-[#397667]"><CircleUserIcon /></span><div><p className="text-sm font-bold">Hồ sơ theo bạn mọi nơi</p><p className="mt-1 text-xs leading-5 text-[#76817b]">Thông tin khách hàng nhất quán tại mọi địa điểm trong mạng lưới.</p></div></div><div className="flex gap-3"><Users size={18} className="shrink-0 text-[#397667]" /><div><p className="text-sm font-bold">Quản lý đội xe chung</p><p className="mt-1 text-xs leading-5 text-[#76817b]">Doanh nghiệp kết nối nhân viên, phương tiện và quyền lợi rửa xe.</p></div></div><div className="flex gap-3"><ShieldCheck size={18} className="shrink-0 text-[#397667]" /><div><p className="text-sm font-bold">Phân quyền rõ ràng</p><p className="mt-1 text-xs leading-5 text-[#76817b]">Mỗi cổng chỉ hiển thị dữ liệu mà tài khoản được phép truy cập.</p></div></div></div>
       </section>
-      <footer className="border-t border-[#263b40] px-5 py-5 text-center text-[11px] text-[#7d9995]">SmartWash · Công cụ vận hành dành cho nhân viên</footer>
+      <footer className="border-t border-[#d9d5c8] px-5 py-5 text-center text-[11px] text-[#78837d]">SmartWash · Một mạng lưới chăm sóc xe kết nối</footer>
     </main>
   );
 }
 
-function FeatureCard({ icon, title, text }: { icon: ReactNode; title: string; text: string }) {
-  return <div className="rounded-2xl border border-[#2b4549] bg-[#111f24] p-5"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#173b3c] text-[#55ddc7]">{icon}</span><h2 className="mt-4 text-base font-semibold">{title}</h2><p className="mt-2 text-xs leading-5 text-[#9cb4b0]">{text}</p></div>;
-}
+function CircleUserIcon() { return <Users size={18} />; }
 
 function HomeRedirect() {
-  const { isLoaded, isSignedIn } = useAuth();
-  if (!isLoaded) return <LoadingPage />;
-  const hasDevelopmentAccess =
-    import.meta.env.DEV && sessionStorage.getItem("washconnect-dev-portal") === "staff";
-  return isSignedIn || hasDevelopmentAccess ? <Redirect to="/staff" /> : <PublicLanding />;
+  return <PublicLanding />;
 }
 
 function AuthPage({ signUp = false }: { signUp?: boolean }) {
@@ -83,7 +79,7 @@ function AuthPage({ signUp = false }: { signUp?: boolean }) {
 }
 
 function PortalAccessNotice({ title, description }: { title: string; description: string }) {
-  return <main className="flex min-h-screen items-center justify-center bg-[#0d1418] p-5"><section className="max-w-xl rounded-2xl border border-[#2b4549] bg-[#111d21] p-7 text-center sm:p-9"><ShieldCheck className="mx-auto h-9 w-9 text-[#55ddc7]" /><p className="mt-5 text-[10px] font-bold uppercase tracking-[.18em] text-[#77c9bc]">SmartWash / Staff portal</p><h1 className="mt-2 text-2xl font-semibold text-[#edf7f5]">{title}</h1><p className="mt-3 text-sm leading-6 text-[#9cb4b0]">{description}</p><Link href="/sign-in" className="mt-5 inline-flex rounded-lg border border-[#365255] px-4 py-2.5 text-sm font-semibold text-[#cae0dc] hover:bg-white/5">Đăng nhập tài khoản khác</Link></section></main>;
+  return <main className="flex min-h-screen items-center justify-center bg-[#0d1418] p-5"><section className="max-w-xl rounded-2xl border border-[#2b4549] bg-[#111d21] p-7 text-center sm:p-9"><ShieldCheck className="mx-auto h-9 w-9 text-[#55ddc7]" /><p className="mt-5 text-[10px] font-bold uppercase tracking-[.18em] text-[#77c9bc]">SmartWash / Cổng nhân viên</p><h1 className="mt-2 text-2xl font-semibold text-[#edf7f5]">{title}</h1><p className="mt-3 text-sm leading-6 text-[#9cb4b0]">{description}</p><Link href="/sign-in" className="mt-5 inline-flex rounded-lg border border-[#365255] px-4 py-2.5 text-sm font-semibold text-[#cae0dc] hover:bg-white/5">Đăng nhập tài khoản khác</Link></section></main>;
 }
 
 function StaffGate({ children }: { children: ReactNode }) {
@@ -105,6 +101,22 @@ function StaffGate({ children }: { children: ReactNode }) {
   return <StaffShell auth={access.data}>{children}</StaffShell>;
 }
 
+function CustomerGate({ children }: { children: ReactNode }) {
+  const { isLoaded, isSignedIn } = useAuth();
+  const allowedDev = import.meta.env.DEV && sessionStorage.getItem("washconnect-dev-portal") === "customer";
+  if (!isLoaded) return <LoadingPage />;
+  if (!isSignedIn && !allowedDev) return <Redirect to={`/sign-in?redirect_url=${encodeURIComponent(window.location.pathname)}`} />;
+  return <>{children}</>;
+}
+
+function BusinessGate({ children }: { children: ReactNode }) {
+  const { isLoaded, isSignedIn } = useAuth();
+  const allowedDev = import.meta.env.DEV && sessionStorage.getItem("washconnect-dev-portal") === "business";
+  if (!isLoaded) return <LoadingPage />;
+  if (!isSignedIn && !allowedDev) return <Redirect to={`/sign-in?redirect_url=${encodeURIComponent(window.location.pathname)}`} />;
+  return <>{children}</>;
+}
+
 function AdminRedirect() {
   return <PortalAccessNotice title="Cổng quản trị mạng lưới" description="Quản lý tổ chức, đối tác và phạm vi truy cập được thực hiện trong WashConnect." />;
 }
@@ -119,8 +131,8 @@ function ClerkProviderWithRoutes() {
       signInUrl={`${basePath}/sign-in`}
       signUpUrl={`${basePath}/sign-up`}
       localization={{
-        signIn: { start: { title: "Chào mừng trở lại", subtitle: "Đăng nhập vào công cụ SmartWash" } },
-        signUp: { start: { title: "Tạo tài khoản nhân viên", subtitle: "Bắt đầu sử dụng SmartWash" } },
+        signIn: { start: { title: "Chào mừng trở lại", subtitle: "Đăng nhập vào SmartWash" } },
+        signUp: { start: { title: "Tạo tài khoản SmartWash", subtitle: "Một hồ sơ cho trải nghiệm rửa xe của bạn" } },
       }}
       routerPush={(to) => setLocation(stripBase(to))}
       routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
@@ -131,11 +143,16 @@ function ClerkProviderWithRoutes() {
           <Route path="/" component={HomeRedirect} />
           <Route path="/sign-in/*?" component={() => <AuthPage />} />
           <Route path="/sign-up/*?" component={() => <AuthPage signUp />} />
+          <Route path="/customer"><CustomerGate><CustomerPortal /></CustomerGate></Route>
+          <Route path="/customer/vehicles"><CustomerGate><CustomerPortal page="vehicles" /></CustomerGate></Route>
+          <Route path="/customer/businesses"><CustomerGate><CustomerPortal page="businesses" /></CustomerGate></Route>
+          <Route path="/business/:businessId">{(params) => <BusinessGate><BusinessPortal businessId={params.businessId} /></BusinessGate>}</Route>
+          <Route path="/business"><BusinessGate><BusinessPortal /></BusinessGate></Route>
           <Route path="/staff"><StaffGate><StaffOperationsPage /></StaffGate></Route>
           <Route path="/staff/technician"><StaffGate><StaffTechnicianPage /></StaffGate></Route>
           <Route path="/staff/support"><StaffGate><StaffSupportPage /></StaffGate></Route>
           <Route path="/admin/*?" component={AdminRedirect} />
-          <Route><StaffGate><main className="mx-auto max-w-3xl p-8"><h1 className="text-xl font-semibold">Trang này chưa được chuyển vào cổng nhân viên</h1><p className="mt-2 text-sm text-[#9cb4b0]">Các màn hình khách hàng cũ vẫn được giữ trong mã nguồn; cổng nhân viên hiện chỉ mở các luồng vận hành có API và phạm vi truy cập an toàn.</p></main></StaffGate></Route>
+          <Route><main className="mx-auto max-w-3xl px-5 py-20"><p className="text-xs font-bold uppercase tracking-[.18em] text-[#69827a]">404 / SmartWash</p><h1 className="sw-display mt-3 text-4xl font-bold">Không tìm thấy trang</h1><p className="mt-3 text-sm text-[#697772]">Địa chỉ cổng này hiện không khả dụng.</p><Link href="/" className="mt-5 inline-flex rounded-xl bg-[#28685b] px-4 py-2.5 text-sm font-bold text-[#fffdf8]" data-testid="link-not-found-home">Về trang chọn cổng</Link></main></Route>
         </Switch>
         <Toaster />
       </QueryClientProvider>

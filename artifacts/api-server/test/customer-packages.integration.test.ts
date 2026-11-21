@@ -8,8 +8,9 @@ import {
   packageLedgerTable,
   servicePackagesTable,
   usersTable,
+  vehiclesTable,
 } from "@workspace/db";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   consumeReservedPackageUse,
   entitlementFitsVisit,
@@ -23,6 +24,8 @@ let customerId: number;
 let packageId: number;
 let programId: number;
 let entitlementId: number;
+let vehicleId: number;
+let vehicleBoundEntitlementId: number;
 const testKey = `customer-package-test-${crypto.randomUUID()}`;
 
 before(async () => {
@@ -39,6 +42,12 @@ before(async () => {
     role: "customer",
   }).returning({ id: usersTable.id });
   customerId = customer.id;
+  const [vehicle] = await db.insert(vehiclesTable).values({
+    customerId,
+    plateNumber: `PKG-${crypto.randomUUID().replaceAll("-", "").slice(0, 8)}`,
+    vehicleType: "car",
+  }).returning({ id: vehiclesTable.id });
+  vehicleId = vehicle.id;
 
   const [program] = await db.insert(loyaltyProgramsTable).values({
     programCode: testKey.slice(0, 38),
@@ -64,14 +73,35 @@ before(async () => {
 });
 
 after(async () => {
-  if (entitlementId) {
-    await db.delete(packageLedgerTable).where(eq(packageLedgerTable.entitlementId, entitlementId));
-    await db.delete(customerPackageEntitlementsTable).where(eq(customerPackageEntitlementsTable.id, entitlementId));
+  const entitlementIds = [entitlementId, vehicleBoundEntitlementId].filter(Boolean);
+  if (entitlementIds.length) {
+    await db.delete(packageLedgerTable).where(inArray(packageLedgerTable.entitlementId, entitlementIds));
+    await db.delete(customerPackageEntitlementsTable).where(inArray(customerPackageEntitlementsTable.id, entitlementIds));
   }
+  if (vehicleId) await db.delete(vehiclesTable).where(eq(vehiclesTable.id, vehicleId));
   if (packageId) await db.delete(servicePackagesTable).where(eq(servicePackagesTable.id, packageId));
   if (programId) await db.delete(loyaltyProgramsTable).where(eq(loyaltyProgramsTable.id, programId));
   if (customerId) await db.delete(usersTable).where(eq(usersTable.id, customerId));
   if (branchId) await db.delete(branchesTable).where(eq(branchesTable.id, branchId));
+});
+
+test("vehicle-bound benefits cannot be reserved for another vehicle", async () => {
+  const result = await db.transaction((tx) => issueCustomerPackage(tx, {
+    customerId,
+    packageId,
+    vehicleId,
+    idempotencyKey: `${testKey}-vehicle-issue`,
+  }));
+  assert.ok("entitlementId" in result);
+  vehicleBoundEntitlementId = result.entitlementId;
+  const [entitlement] = await db.select().from(customerPackageEntitlementsTable)
+    .where(eq(customerPackageEntitlementsTable.id, vehicleBoundEntitlementId));
+  assert.equal(entitlementFitsVisit(entitlement!, {
+    customerId, vehicleId, branchId, vehicleType: "car", mode: "manual",
+  }), true);
+  assert.equal(entitlementFitsVisit(entitlement!, {
+    customerId, vehicleId: vehicleId + 100_000, branchId, vehicleType: "car", mode: "manual",
+  }), false);
 });
 
 test("package issuance is idempotent and visit eligibility enforces scope", async () => {

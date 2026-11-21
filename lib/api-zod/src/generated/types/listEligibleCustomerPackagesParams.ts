@@ -19,4 +19,8 @@ customerId: number;
 branchId: number;
 vehicleType: ListEligibleCustomerPackagesVehicleType;
 mode: ListEligibleCustomerPackagesMode;
+/**
+ * @minimum 1
+ */
+vehicleId?: number;
 };

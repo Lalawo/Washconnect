@@ -9,7 +9,9 @@ import {
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import { branchesTable } from "./branches";
+import { customerBusinessesTable, customerBusinessLocationsTable } from "./customer360";
 import { usersTable } from "./users";
+import { vehiclesTable } from "./vehicles";
 
 export const loyaltyProgramsTable = pgTable(
   "loyalty_programs",
@@ -65,6 +67,9 @@ export const customerPackageEntitlementsTable = pgTable(
   {
     id: serial("id").primaryKey(),
     customerId: integer("customer_id").notNull().references(() => usersTable.id, { onDelete: "restrict" }),
+    businessId: integer("business_id").references(() => customerBusinessesTable.id, { onDelete: "restrict" }),
+    vehicleId: integer("vehicle_id").references(() => vehiclesTable.id, { onDelete: "restrict" }),
+    businessLocationId: integer("business_location_id").references(() => customerBusinessLocationsTable.id, { onDelete: "set null" }),
     packageId: integer("package_id").notNull().references(() => servicePackagesTable.id, { onDelete: "restrict" }),
     status: text("status").notNull().default("active"),
     totalUses: integer("total_uses").notNull(),

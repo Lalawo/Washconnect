@@ -19,12 +19,14 @@ import serviceCatalogRouter from "./serviceCatalog";
 import staffRouter from "./staff";
 import packagesRouter from "./packages";
 import tenancyRouter from "./tenancy";
+import customerPortalRouter from "./customerPortal";
 import { requireActivePortalUser, requirePermission } from "../lib/access-control";
 
 const router: IRouter = Router();
 
 router.use(healthRouter);
 router.use(authRouter);
+router.use(customerPortalRouter);
 router.use(requireActivePortalUser);
 router.use(tenancyRouter);
 router.use(

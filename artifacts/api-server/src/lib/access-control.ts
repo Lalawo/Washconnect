@@ -46,6 +46,18 @@ const DEVELOPMENT_PORTALS = {
     displayName: "Local developer · Staff",
     roleCode: "location_manager",
   },
+  customer: {
+    clerkUserId: `${DEVELOPMENT_PORTAL_USER_PREFIX}customer`,
+    email: "developer+customer@smartwash.local",
+    displayName: "Local developer · Customer",
+    roleCode: "customer_portal",
+  },
+  business: {
+    clerkUserId: `${DEVELOPMENT_PORTAL_USER_PREFIX}business`,
+    email: "developer+business@smartwash.local",
+    displayName: "Local developer · Business",
+    roleCode: "business_portal",
+  },
 } as const;
 type DevelopmentPortal = keyof typeof DEVELOPMENT_PORTALS;
 
@@ -104,7 +116,8 @@ function getDevelopmentPortalRequestRole(
 ): DevelopmentPortal | null {
   if (process.env.NODE_ENV !== "development") return null;
   const role = req.header(DEVELOPMENT_PORTAL_HEADER);
-  return role === "super_admin" || role === "partner" || role === "staff"
+  return role === "super_admin" || role === "partner" || role === "staff" ||
+    role === "customer" || role === "business"
     ? role
     : null;
 }
@@ -226,6 +239,18 @@ export async function loadAccessContext(
         isPlatformAdmin: false,
         allowedBranchIds: [...allowedBranchAccessLevels.keys()],
         allowedBranchAccessLevels,
+      };
+    }
+
+    if (developmentPortal === "customer" || developmentPortal === "business") {
+      return {
+        user,
+        roles: [DEVELOPMENT_PORTALS[developmentPortal].roleCode],
+        permissions: [],
+        scopes: [],
+        isPlatformAdmin: false,
+        allowedBranchIds: [],
+        allowedBranchAccessLevels: new Map<number, string>(),
       };
     }
 

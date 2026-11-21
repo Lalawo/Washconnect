@@ -6,7 +6,9 @@ import "./index.css";
 if (import.meta.env.DEV) {
   setRequestHeadersGetter(() => {
     const portal = window.sessionStorage.getItem("washconnect-dev-portal");
-    return portal === "staff" ? { "x-washconnect-dev-portal": "staff" } : undefined;
+    return portal === "staff" || portal === "customer" || portal === "business"
+      ? { "x-washconnect-dev-portal": portal }
+      : undefined;
   });
 }
 

@@ -533,6 +533,8 @@ export interface OperationVisit {
   customerKind: OperationVisitCustomerKind;
   /** @nullable */
   customerId: number | null;
+  /** @nullable */
+  vehicleId: number | null;
   mode: OperationVisitMode;
   status: OperationVisitStatus;
   services: OperationServiceSnapshot[];
@@ -1592,6 +1594,12 @@ export const CustomerPackageCoveredModesItem = {
 export interface CustomerPackage {
   id: number;
   customerId: number;
+  /** @nullable */
+  businessId?: number | null;
+  /** @nullable */
+  vehicleId?: number | null;
+  /** @nullable */
+  businessLocationId?: number | null;
   packageId: number;
   packageCode: string;
   packageName: string;
@@ -2272,6 +2280,592 @@ export interface CustomerDetail {
   recentVisits?: CustomerWashVisit[];
 }
 
+export type CustomerPortalProfileProfileCustomerType = typeof CustomerPortalProfileProfileCustomerType[keyof typeof CustomerPortalProfileProfileCustomerType];
+
+
+export const CustomerPortalProfileProfileCustomerType = {
+  individual: 'individual',
+  business: 'business',
+} as const;
+
+export type CustomerPortalProfileProfile = {
+  id: number;
+  name: string;
+  phone: string;
+  /** @nullable */
+  email: string | null;
+  customerType: CustomerPortalProfileProfileCustomerType;
+  membershipTier: string;
+  walletBalance: number;
+  points: number;
+  createdAt: string;
+};
+
+export type CustomerPortalVehicleRelationshipType = typeof CustomerPortalVehicleRelationshipType[keyof typeof CustomerPortalVehicleRelationshipType];
+
+
+export const CustomerPortalVehicleRelationshipType = {
+  owner: 'owner',
+  user: 'user',
+  driver: 'driver',
+  payer: 'payer',
+} as const;
+
+export type CustomerPortalVehicleCustomerRelationsItem = {
+  customerId: number;
+  name: string;
+  phone: string;
+  relationshipType: string;
+  status: string;
+};
+
+export interface CustomerPortalVehicle {
+  id: number;
+  customerId: number;
+  plateNumber: string;
+  vehicleType: string;
+  /** @nullable */
+  brand: string | null;
+  /** @nullable */
+  model: string | null;
+  /** @nullable */
+  color: string | null;
+  relationshipType: CustomerPortalVehicleRelationshipType;
+  customerRelations: CustomerPortalVehicleCustomerRelationsItem[];
+  totalVisits: number;
+  /** @nullable */
+  lastWash?: string | null;
+}
+
+export type CustomerBusinessSummaryRole = typeof CustomerBusinessSummaryRole[keyof typeof CustomerBusinessSummaryRole];
+
+
+export const CustomerBusinessSummaryRole = {
+  owner: 'owner',
+  administrator: 'administrator',
+  driver: 'driver',
+} as const;
+
+export interface CustomerBusinessSummary {
+  id: number;
+  legalName: string;
+  /** @nullable */
+  taxCode: string | null;
+  status: string;
+  role: CustomerBusinessSummaryRole;
+  memberCount: number;
+  vehicleCount: number;
+  locationCount: number;
+  createdAt: string;
+}
+
+export interface CustomerPortalProfile {
+  profile: CustomerPortalProfileProfile;
+  vehicles: CustomerPortalVehicle[];
+  businesses: CustomerBusinessSummary[];
+  recentVisits: CustomerWashVisit[];
+  packages: CustomerPackage[];
+  walletTransactions: Transaction[];
+}
+
+export interface CustomerPortalOnboardingInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @minLength 8
+     * @maxLength 20
+     */
+  phone: string;
+}
+
+export interface CustomerPortalProfileUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name?: string;
+  /**
+     * @minLength 8
+     * @maxLength 20
+     */
+  phone?: string;
+}
+
+export type CustomerPortalVehicleInputVehicleType = typeof CustomerPortalVehicleInputVehicleType[keyof typeof CustomerPortalVehicleInputVehicleType];
+
+
+export const CustomerPortalVehicleInputVehicleType = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export interface CustomerPortalVehicleInput {
+  /**
+     * @minLength 4
+     * @maxLength 20
+     */
+  plateNumber: string;
+  vehicleType: CustomerPortalVehicleInputVehicleType;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  brand?: string | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  model?: string | null;
+  /**
+     * @maxLength 50
+     * @nullable
+     */
+  color?: string | null;
+}
+
+export type CustomerPortalVehicleUpdateVehicleType = typeof CustomerPortalVehicleUpdateVehicleType[keyof typeof CustomerPortalVehicleUpdateVehicleType];
+
+
+export const CustomerPortalVehicleUpdateVehicleType = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export interface CustomerPortalVehicleUpdate {
+  /**
+     * @minLength 4
+     * @maxLength 20
+     */
+  plateNumber?: string;
+  vehicleType?: CustomerPortalVehicleUpdateVehicleType;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  brand?: string | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  model?: string | null;
+  /**
+     * @maxLength 50
+     * @nullable
+     */
+  color?: string | null;
+}
+
+export type CustomerPortalVehicleUserInputRelationshipType = typeof CustomerPortalVehicleUserInputRelationshipType[keyof typeof CustomerPortalVehicleUserInputRelationshipType];
+
+
+export const CustomerPortalVehicleUserInputRelationshipType = {
+  owner: 'owner',
+  user: 'user',
+  payer: 'payer',
+} as const;
+
+export interface CustomerPortalVehicleUserInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @minLength 8
+     * @maxLength 20
+     */
+  phone: string;
+  /** @nullable */
+  email?: string | null;
+  relationshipType: CustomerPortalVehicleUserInputRelationshipType;
+}
+
+export type CustomerPortalServicePricingRulesItem = {
+  vehicleType: string;
+  mode: string;
+  price: number;
+};
+
+export interface CustomerPortalService {
+  code: string;
+  name: string;
+  description: string;
+  /** @nullable */
+  branchId: number | null;
+  basePrice: number;
+  vehicleTypes: string[];
+  modes: string[];
+  pricingRules: CustomerPortalServicePricingRulesItem[];
+}
+
+export interface CustomerPortalBranch {
+  id: number;
+  name: string;
+  address: string;
+  district: string;
+  status: string;
+  /** @nullable */
+  lat?: number | null;
+  /** @nullable */
+  lng?: number | null;
+}
+
+export interface CustomerPortalCatalog {
+  branches: CustomerPortalBranch[];
+  services: CustomerPortalService[];
+  packages: ServicePackage[];
+}
+
+export interface CustomerBusinessCreateInput {
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  legalName: string;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  taxCode?: string | null;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  contactName: string;
+  email: string;
+  /**
+     * @minLength 8
+     * @maxLength 20
+     */
+  phone: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  locationName: string;
+  /**
+     * @minLength 5
+     * @maxLength 300
+     */
+  address: string;
+}
+
+export type CustomerBusinessUpdateInputStatus = typeof CustomerBusinessUpdateInputStatus[keyof typeof CustomerBusinessUpdateInputStatus];
+
+
+export const CustomerBusinessUpdateInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface CustomerBusinessUpdateInput {
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  legalName?: string;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  taxCode?: string | null;
+  /** @maxLength 120 */
+  contactName?: string;
+  email?: string;
+  /**
+     * @minLength 8
+     * @maxLength 20
+     */
+  phone?: string;
+  status?: CustomerBusinessUpdateInputStatus;
+}
+
+export type CustomerBusinessDetailRole = typeof CustomerBusinessDetailRole[keyof typeof CustomerBusinessDetailRole];
+
+
+export const CustomerBusinessDetailRole = {
+  owner: 'owner',
+  administrator: 'administrator',
+  driver: 'driver',
+} as const;
+
+export interface CustomerBusinessMember {
+  businessId: number;
+  customerId: number;
+  name: string;
+  phone: string;
+  /** @nullable */
+  email: string | null;
+  memberRole: string;
+  /** @nullable */
+  departmentId: number | null;
+  /** @nullable */
+  departmentName: string | null;
+  status: string;
+  joinedAt: string;
+}
+
+export interface CustomerBusinessLocation {
+  id: number;
+  businessId: number;
+  locationName: string;
+  address: string;
+  contactName: string;
+  contactPhone: string;
+  /** @nullable */
+  linkedBranchId: number | null;
+  status: string;
+  createdAt: string;
+}
+
+export interface CustomerBusinessDepartment {
+  id: number;
+  businessId: number;
+  departmentName: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface CustomerBusinessVehicle {
+  id: number;
+  businessId: number;
+  vehicleId: number;
+  plateNumber: string;
+  vehicleType: string;
+  /** @nullable */
+  brand: string | null;
+  /** @nullable */
+  model: string | null;
+  /** @nullable */
+  color: string | null;
+  /** @nullable */
+  assignedCustomerId: number | null;
+  /** @nullable */
+  assignedCustomerName: string | null;
+  /** @nullable */
+  locationId: number | null;
+  /** @nullable */
+  locationName: string | null;
+  status: string;
+  totalVisits: number;
+  /** @nullable */
+  lastWash?: string | null;
+}
+
+export interface CustomerBusinessDetail {
+  id: number;
+  legalName: string;
+  /** @nullable */
+  taxCode: string | null;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
+  status: string;
+  role: CustomerBusinessDetailRole;
+  memberCount: number;
+  vehicleCount: number;
+  locationCount: number;
+  createdAt: string;
+  members: CustomerBusinessMember[];
+  locations: CustomerBusinessLocation[];
+  departments: CustomerBusinessDepartment[];
+  vehicles: CustomerBusinessVehicle[];
+  benefits: CustomerPackage[];
+}
+
+export type CustomerBusinessMemberInputRole = typeof CustomerBusinessMemberInputRole[keyof typeof CustomerBusinessMemberInputRole];
+
+
+export const CustomerBusinessMemberInputRole = {
+  administrator: 'administrator',
+  driver: 'driver',
+} as const;
+
+export interface CustomerBusinessMemberInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @minLength 8
+     * @maxLength 20
+     */
+  phone: string;
+  /** @nullable */
+  email?: string | null;
+  role: CustomerBusinessMemberInputRole;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  departmentId?: number | null;
+}
+
+export type CustomerBusinessMemberUpdateRole = typeof CustomerBusinessMemberUpdateRole[keyof typeof CustomerBusinessMemberUpdateRole];
+
+
+export const CustomerBusinessMemberUpdateRole = {
+  administrator: 'administrator',
+  driver: 'driver',
+} as const;
+
+export type CustomerBusinessMemberUpdateStatus = typeof CustomerBusinessMemberUpdateStatus[keyof typeof CustomerBusinessMemberUpdateStatus];
+
+
+export const CustomerBusinessMemberUpdateStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export interface CustomerBusinessMemberUpdate {
+  role?: CustomerBusinessMemberUpdateRole;
+  status?: CustomerBusinessMemberUpdateStatus;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  departmentId?: number | null;
+}
+
+export interface CustomerBusinessDepartmentInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  departmentName: string;
+}
+
+export interface CustomerBusinessLocationInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  locationName: string;
+  /**
+     * @minLength 5
+     * @maxLength 300
+     */
+  address: string;
+  /** @maxLength 120 */
+  contactName?: string;
+  /** @maxLength 20 */
+  contactPhone?: string;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  linkedBranchId?: number | null;
+}
+
+export type CustomerBusinessVehicleInputVehicleType = typeof CustomerBusinessVehicleInputVehicleType[keyof typeof CustomerBusinessVehicleInputVehicleType];
+
+
+export const CustomerBusinessVehicleInputVehicleType = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export interface CustomerBusinessVehicleInput {
+  /**
+     * @minLength 4
+     * @maxLength 20
+     */
+  plateNumber: string;
+  vehicleType: CustomerBusinessVehicleInputVehicleType;
+  /** @nullable */
+  brand?: string | null;
+  /** @nullable */
+  model?: string | null;
+  /** @nullable */
+  color?: string | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  assignedCustomerId?: number | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  locationId?: number | null;
+}
+
+export type CustomerBusinessVehicleUpdateStatus = typeof CustomerBusinessVehicleUpdateStatus[keyof typeof CustomerBusinessVehicleUpdateStatus];
+
+
+export const CustomerBusinessVehicleUpdateStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export interface CustomerBusinessVehicleUpdate {
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  assignedCustomerId?: number | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  locationId?: number | null;
+  status?: CustomerBusinessVehicleUpdateStatus;
+}
+
+export interface CustomerBusinessBenefitInput {
+  /** @minimum 1 */
+  packageId: number;
+  /** @minimum 1 */
+  customerId: number;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  vehicleId?: number | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  businessLocationId?: number | null;
+  branchIds?: number[];
+  /** @nullable */
+  expiresAt?: string | null;
+  /**
+     * @minLength 8
+     * @maxLength 180
+     */
+  idempotencyKey: string;
+  /** @maxLength 300 */
+  reason?: string;
+}
+
+export interface CustomerBusinessUsageRow {
+  visitId: number;
+  branchName: string;
+  plateNumber: string;
+  vehicleType: string;
+  status: string;
+  totalAmount: number;
+  arrivedAt: string;
+  /** @nullable */
+  customerName: string | null;
+}
+
+export interface CustomerBusinessUsageReport {
+  from: string;
+  to: string;
+  totalVisits: number;
+  totalAmount: number;
+  rows: CustomerBusinessUsageRow[];
+}
+
 export interface VehicleCustomerRelation {
   customerId: number;
   customerName: string;
@@ -2672,6 +3266,15 @@ export type ListDevicesParams = {
 branchId?: number;
 };
 
+export type GetCustomerPortalBusinessUsageParams = {
+/**
+ * @minimum 1
+ */
+businessId: number;
+from: string;
+to: string;
+};
+
 export type ListServicePackagesParams = {
 status?: string;
 };
@@ -2687,6 +3290,10 @@ customerId: number;
 branchId: number;
 vehicleType: ListEligibleCustomerPackagesVehicleType;
 mode: ListEligibleCustomerPackagesMode;
+/**
+ * @minimum 1
+ */
+vehicleId?: number;
 };
 
 export type ListEligibleCustomerPackagesVehicleType = typeof ListEligibleCustomerPackagesVehicleType[keyof typeof ListEligibleCustomerPackagesVehicleType];

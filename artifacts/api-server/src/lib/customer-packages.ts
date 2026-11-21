@@ -14,6 +14,10 @@ export type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 export type PackageIssueInput = {
   customerId: number;
   packageId: number;
+  businessId?: number | null;
+  vehicleId?: number | null;
+  businessLocationId?: number | null;
+  branchIds?: number[];
   expiresAt?: Date | null;
   idempotencyKey: string;
   actorId?: string | null;
@@ -28,7 +32,7 @@ export async function lockIdempotencyKey(tx: DbTransaction, key: string) {
 export async function issueCustomerPackage(
   tx: DbTransaction,
   input: PackageIssueInput,
-): Promise<{ entitlementId: number } | { error: "customer" | "package" | "program" | "key_conflict" }> {
+): Promise<{ entitlementId: number } | { error: "customer" | "package" | "program" | "branches" | "key_conflict" }> {
   await lockIdempotencyKey(tx, `package-issue:${input.idempotencyKey}`);
   const [existing] = await tx
     .select()
@@ -36,7 +40,16 @@ export async function issueCustomerPackage(
     .where(eq(customerPackageEntitlementsTable.issueKey, input.idempotencyKey))
     .limit(1);
   if (existing) {
-    return existing.customerId === input.customerId && existing.packageId === input.packageId
+    return existing.customerId === input.customerId &&
+      existing.packageId === input.packageId &&
+      (existing.businessId ?? null) === (input.businessId ?? null) &&
+      (existing.vehicleId ?? null) === (input.vehicleId ?? null) &&
+      (existing.businessLocationId ?? null) === (input.businessLocationId ?? null) &&
+      (!input.branchIds?.length ||
+        JSON.stringify([...existing.branchIds].sort((a, b) => a - b)) ===
+          JSON.stringify([...input.branchIds].sort((a, b) => a - b))) &&
+      (!input.expiresAt ||
+        (existing.expiresAt?.getTime() ?? null) === (input.expiresAt?.getTime() ?? null))
       ? { entitlementId: existing.id }
       : { error: "key_conflict" };
   }
@@ -79,6 +92,15 @@ export async function issueCustomerPackage(
     .from(servicePackageBranchesTable)
     .where(eq(servicePackageBranchesTable.packageId, servicePackage.id));
   const branchIds = branchRows.map(({ branchId }) => branchId);
+  const requestedBranchIds = input.branchIds;
+  if (
+    requestedBranchIds?.length &&
+    branchIds.length > 0 &&
+    requestedBranchIds.some((branchId) => !branchIds.includes(branchId))
+  ) {
+    return { error: "branches" };
+  }
+  const assignedBranchIds = requestedBranchIds?.length ? requestedBranchIds : branchIds;
   const expiresAt =
     input.expiresAt ??
     (servicePackage.validDays
@@ -89,11 +111,14 @@ export async function issueCustomerPackage(
     .values({
       customerId: input.customerId,
       packageId: servicePackage.id,
+      businessId: input.businessId ?? null,
+      vehicleId: input.vehicleId ?? null,
+      businessLocationId: input.businessLocationId ?? null,
       totalUses: servicePackage.includedUses,
       remainingUses: servicePackage.includedUses,
       coveredVehicleTypes: servicePackage.coveredVehicleTypes,
       coveredModes: servicePackage.coveredModes,
-      branchIds,
+      branchIds: assignedBranchIds,
       issuedAt: now,
       validFrom: now,
       expiresAt,
@@ -129,6 +154,7 @@ export function getEntitlementStatus(
 export function entitlementFitsVisit(
   entitlement: {
     customerId: number;
+    vehicleId: number | null;
     remainingUses: number;
     reservedUses: number;
     status: string;
@@ -138,11 +164,12 @@ export function entitlementFitsVisit(
     coveredVehicleTypes: string[];
     coveredModes: string[];
   },
-  input: { customerId: number; branchId: number; vehicleType: string; mode: string },
+  input: { customerId: number; branchId: number; vehicleType: string; mode: string; vehicleId?: number | null },
   at = new Date(),
 ) {
   return (
     entitlement.customerId === input.customerId &&
+    (!entitlement.vehicleId || entitlement.vehicleId === input.vehicleId) &&
     entitlement.status === "active" &&
     entitlement.remainingUses > 0 &&
     entitlement.validFrom <= at &&
@@ -158,6 +185,7 @@ export async function reservePackageUse(
   input: {
     entitlementId: number;
     customerId: number;
+    vehicleId?: number | null;
     branchId: number;
     visitId: number;
     vehicleType: string;

@@ -14,7 +14,7 @@ test("development portal entry requires both the development runtime and opt-in 
   });
   try {
     process.env.NODE_ENV = "development";
-    for (const role of ["super_admin", "partner", "staff"]) {
+    for (const role of ["super_admin", "partner", "staff", "customer", "business"]) {
       assert.equal(isDevelopmentPortalRequest(requestForRole(role)), true);
     }
     assert.equal(isDevelopmentPortalRequest(requestForRole("unknown")), false);
@@ -23,7 +23,9 @@ test("development portal entry requires both the development runtime and opt-in 
       false,
     );
     process.env.NODE_ENV = "production";
-    assert.equal(isDevelopmentPortalRequest(requestForRole("super_admin")), false);
+    for (const role of ["super_admin", "partner", "staff", "customer", "business"]) {
+      assert.equal(isDevelopmentPortalRequest(requestForRole(role)), false);
+    }
   } finally {
     if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
     else process.env.NODE_ENV = previousNodeEnv;

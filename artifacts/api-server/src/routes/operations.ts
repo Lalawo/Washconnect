@@ -154,6 +154,7 @@ async function getVisitView(id: number) {
     customer: row.visit.customerName,
     customerKind: row.visit.customerKind,
     customerId: row.visit.customerId,
+    vehicleId: row.visit.vehicleId,
     mode: row.visit.washMode,
     status: row.visit.status,
     services: row.order?.services ?? [],
@@ -607,6 +608,7 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
         const reservation = await reservePackageUse(tx, {
           entitlementId: parsed.data.customerPackageId,
           customerId: visit.customerId,
+          vehicleId: visit.vehicleId,
           branchId: visit.branchId,
           visitId: visit.id,
           vehicleType: visit.vehicleType,

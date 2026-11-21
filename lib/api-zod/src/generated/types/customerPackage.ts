@@ -12,6 +12,12 @@ import type { CustomerPackageStatus } from './customerPackageStatus';
 export interface CustomerPackage {
   id: number;
   customerId: number;
+  /** @nullable */
+  businessId?: number | null;
+  /** @nullable */
+  vehicleId?: number | null;
+  /** @nullable */
+  businessLocationId?: number | null;
   packageId: number;
   packageCode: string;
   packageName: string;
