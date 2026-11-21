@@ -4384,7 +4384,9 @@ export const GetVehicleResponse = zod.object({
   "customerName": zod.string(),
   "customerPhone": zod.string(),
   "relationshipType": zod.string(),
-  "status": zod.string()
+  "status": zod.string(),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullable()
 })).optional()
 })
 
@@ -4458,7 +4460,9 @@ export const UpdateVehicleResponse = zod.object({
   "customerName": zod.string(),
   "customerPhone": zod.string(),
   "relationshipType": zod.string(),
-  "status": zod.string()
+  "status": zod.string(),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullable()
 })).optional()
 })
 

@@ -450,7 +450,7 @@ function VehicleDetailPanel({
 
   const addRelation = async (values: RelationshipValues) => {
     if (values.relationshipType === "owner") {
-      if (values.customerId === vehicle.customerId) {
+      if (values.customerId === (detailQuery.data?.customerId ?? vehicle.customerId)) {
         setServerError("Khách hàng này đang là chủ sở hữu hiện tại.");
         return;
       }
@@ -463,6 +463,9 @@ function VehicleDetailPanel({
   const relationTypeValue = relationForm.watch("relationshipType");
 
   const detail: VehicleDetail | undefined = detailQuery.data;
+  const visibleRelations = (detail?.customerRelations ?? []).filter((relation) =>
+    !(relation.customerId === detail?.customerId && relation.relationshipType === "owner" && relation.status === "active"),
+  );
   if (detailQuery.isLoading) return <p className="py-8 text-center text-sm text-slate-500">Đang tải hồ sơ phương tiện…</p>;
   if (detailQuery.isError) return <p role="alert" className="py-5 text-sm text-rose-700">{getApiError(detailQuery.error)}</p>;
   if (!detail) return <p className="py-5 text-sm text-slate-500">Không tìm thấy hồ sơ phương tiện.</p>;
@@ -496,8 +499,8 @@ function VehicleDetailPanel({
         <div><h3 className="text-sm font-semibold text-slate-800">Chủ sở hữu và người sử dụng</h3><p className="mt-1 text-xs text-slate-500">Chọn “Chủ sở hữu” để chuyển chủ; các vai trò khác chỉ thêm người liên kết.</p></div>
         <div className="divide-y rounded-lg border">
           <div className="flex flex-wrap justify-between gap-2 p-3 text-sm"><span className="font-medium">{detail.ownerName} · {detail.ownerPhone}</span><Badge variant="secondary">Chủ sở hữu hiện tại</Badge></div>
-          {(detail.customerRelations ?? []).filter((relation) => relation.customerId !== detail.customerId).map((relation) => <div key={`${relation.customerId}-${relation.relationshipType}`} className="flex flex-wrap justify-between gap-2 p-3 text-sm"><span>{relation.customerName} · {relation.customerPhone}</span><Badge variant="outline">{relationshipLabel(relation.relationshipType)}</Badge></div>)}
-          {!detail.customerRelations?.length && <p className="p-3 text-xs text-slate-500">Chưa có người sử dụng bổ sung.</p>}
+          {visibleRelations.map((relation) => <div key={`${relation.customerId}-${relation.relationshipType}-${relation.effectiveFrom}`} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"><div><p>{relation.customerName} · {relation.customerPhone}</p><p className="mt-1 text-[11px] text-slate-500">{formatDateTime(relation.effectiveFrom)}{relation.effectiveTo ? ` — ${formatDateTime(relation.effectiveTo)}` : " — hiện tại"}</p></div><Badge variant={relation.status === "active" ? "secondary" : "outline"}>{relationshipLabel(relation.relationshipType)} · {relation.status === "active" ? "Đang hiệu lực" : "Đã kết thúc"}</Badge></div>)}
+          {!visibleRelations.length && <p className="p-3 text-xs text-slate-500">Chưa có người sử dụng bổ sung hoặc lịch sử liên kết.</p>}
         </div>
         <Form {...relationForm}>
           <form onSubmit={relationForm.handleSubmit(addRelation)} className="grid gap-3 rounded-xl border border-[#dceae4] bg-[#f7fbf9] p-4 sm:grid-cols-[1fr_220px_auto] sm:items-end">

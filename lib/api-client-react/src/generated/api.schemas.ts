@@ -3728,6 +3728,9 @@ export interface VehicleCustomerRelation {
   customerPhone: string;
   relationshipType: string;
   status: string;
+  effectiveFrom: string;
+  /** @nullable */
+  effectiveTo: string | null;
 }
 
 export interface VehicleDetail {

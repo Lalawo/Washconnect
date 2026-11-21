@@ -12,4 +12,7 @@ export interface VehicleCustomerRelation {
   customerPhone: string;
   relationshipType: string;
   status: string;
+  effectiveFrom: Date;
+  /** @nullable */
+  effectiveTo: Date | null;
 }

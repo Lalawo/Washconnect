@@ -99,12 +99,12 @@ async function getVehicleDetail(id: number) {
       customerPhone: usersTable.phone,
       relationshipType: vehicleCustomerLinksTable.relationshipType,
       status: vehicleCustomerLinksTable.status,
+      effectiveFrom: vehicleCustomerLinksTable.effectiveFrom,
+      effectiveTo: vehicleCustomerLinksTable.effectiveTo,
     }).from(vehicleCustomerLinksTable)
       .innerJoin(usersTable, eq(vehicleCustomerLinksTable.customerId, usersTable.id))
-      .where(and(
-        eq(vehicleCustomerLinksTable.vehicleId, id),
-        eq(vehicleCustomerLinksTable.status, "active"),
-      )),
+      .where(eq(vehicleCustomerLinksTable.vehicleId, id))
+      .orderBy(desc(vehicleCustomerLinksTable.effectiveFrom)),
   ]);
   const activePlates = [...new Set([row.plateNumber, ...plateHistory.map(({ plateNumber }) => plateNumber)])];
   const relationIds = [...new Set([row.customerId, ...relations.map(({ customerId }) => customerId)])];
@@ -133,7 +133,11 @@ async function getVehicleDetail(id: number) {
       effectiveTo: plate.effectiveTo,
       source: plate.source,
     })),
-    customerRelations: relations,
+    customerRelations: relations.map((relation) => ({
+      ...relation,
+      effectiveFrom: relation.effectiveFrom.toISOString(),
+      effectiveTo: relation.effectiveTo?.toISOString() ?? null,
+    })),
   });
 }
 
