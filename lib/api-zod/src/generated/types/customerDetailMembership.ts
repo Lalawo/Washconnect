@@ -15,4 +15,5 @@ export type CustomerDetailMembership = {
   totalWashes?: number;
   /** @nullable */
   expiryDate?: string | null;
+  benefits?: string[];
 } | null;

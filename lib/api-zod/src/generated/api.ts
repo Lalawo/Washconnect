@@ -996,9 +996,15 @@ export const GetWalletResponse = zod.object({
 /**
  * @summary Top up wallet balance
  */
+export const topupWalletBodyIdempotencyKeyMin = 8;
+export const topupWalletBodyIdempotencyKeyMax = 120;
+
+
+
 export const TopupWalletBody = zod.object({
   "amount": zod.number(),
-  "method": zod.enum(['momo', 'zalopay', 'visa', 'apple_pay', 'cash'])
+  "method": zod.enum(['momo', 'zalopay', 'visa', 'apple_pay', 'cash']),
+  "idempotencyKey": zod.string().min(topupWalletBodyIdempotencyKeyMin).max(topupWalletBodyIdempotencyKeyMax).optional()
 })
 
 export const TopupWalletResponse = zod.object({
@@ -1013,12 +1019,46 @@ export const TopupWalletResponse = zod.object({
  */
 export const ListTransactionsResponseItem = zod.object({
   "id": zod.number(),
-  "type": zod.enum(['topup', 'wash', 'refund']),
+  "type": zod.enum(['topup', 'wash', 'refund', 'adjustment']),
   "amount": zod.number(),
   "description": zod.string().optional(),
+  "balanceAfter": zod.number().nullish(),
+  "idempotencyKey": zod.string().nullish(),
+  "actorId": zod.string().nullish(),
   "createdAt": zod.string()
 })
 export const ListTransactionsResponse = zod.array(ListTransactionsResponseItem)
+
+
+/**
+ * @summary Apply an audited wallet adjustment
+ */
+
+
+
+export const AdjustCustomerWalletParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const adjustCustomerWalletBodyReasonMin = 3;
+export const adjustCustomerWalletBodyReasonMax = 300;
+
+export const adjustCustomerWalletBodyIdempotencyKeyMin = 8;
+export const adjustCustomerWalletBodyIdempotencyKeyMax = 120;
+
+
+
+export const AdjustCustomerWalletBody = zod.object({
+  "amount": zod.number(),
+  "reason": zod.string().min(adjustCustomerWalletBodyReasonMin).max(adjustCustomerWalletBodyReasonMax),
+  "idempotencyKey": zod.string().min(adjustCustomerWalletBodyIdempotencyKeyMin).max(adjustCustomerWalletBodyIdempotencyKeyMax)
+})
+
+export const AdjustCustomerWalletResponse = zod.object({
+  "userId": zod.number(),
+  "balance": zod.number(),
+  "currency": zod.string().optional()
+})
 
 
 /**
@@ -1097,6 +1137,652 @@ export const UpdateMembershipCardResponse = zod.object({
   "status": zod.enum(['active', 'suspended', 'expired']),
   "createdAt": zod.coerce.date()
 })
+
+
+/**
+ * @summary List loyalty programs
+ */
+export const listLoyaltyProgramsResponseOneProgramCodeMin = 2;
+export const listLoyaltyProgramsResponseOneProgramCodeMax = 40;
+
+export const listLoyaltyProgramsResponseOneProgramNameMin = 2;
+export const listLoyaltyProgramsResponseOneProgramNameMax = 120;
+
+export const listLoyaltyProgramsResponseOneDescriptionMax = 1000;
+
+
+
+export const ListLoyaltyProgramsResponseItem = zod.object({
+  "programCode": zod.string().min(listLoyaltyProgramsResponseOneProgramCodeMin).max(listLoyaltyProgramsResponseOneProgramCodeMax),
+  "programName": zod.string().min(listLoyaltyProgramsResponseOneProgramNameMin).max(listLoyaltyProgramsResponseOneProgramNameMax),
+  "description": zod.string().max(listLoyaltyProgramsResponseOneDescriptionMax),
+  "status": zod.enum(['draft', 'active', 'suspended', 'ended']),
+  "startsAt": zod.coerce.date().nullish(),
+  "endsAt": zod.coerce.date().nullish()
+}).and(zod.object({
+  "id": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+export const ListLoyaltyProgramsResponse = zod.array(ListLoyaltyProgramsResponseItem)
+
+
+/**
+ * @summary Create a loyalty program
+ */
+export const createLoyaltyProgramBodyProgramCodeMin = 2;
+export const createLoyaltyProgramBodyProgramCodeMax = 40;
+
+export const createLoyaltyProgramBodyProgramNameMin = 2;
+export const createLoyaltyProgramBodyProgramNameMax = 120;
+
+export const createLoyaltyProgramBodyDescriptionMax = 1000;
+
+
+
+export const CreateLoyaltyProgramBody = zod.object({
+  "programCode": zod.string().min(createLoyaltyProgramBodyProgramCodeMin).max(createLoyaltyProgramBodyProgramCodeMax),
+  "programName": zod.string().min(createLoyaltyProgramBodyProgramNameMin).max(createLoyaltyProgramBodyProgramNameMax),
+  "description": zod.string().max(createLoyaltyProgramBodyDescriptionMax),
+  "status": zod.enum(['draft', 'active', 'suspended', 'ended']),
+  "startsAt": zod.coerce.date().nullish(),
+  "endsAt": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Update a loyalty program
+ */
+
+
+
+export const UpdateLoyaltyProgramParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const updateLoyaltyProgramBodyProgramCodeMin = 2;
+export const updateLoyaltyProgramBodyProgramCodeMax = 40;
+
+export const updateLoyaltyProgramBodyProgramNameMin = 2;
+export const updateLoyaltyProgramBodyProgramNameMax = 120;
+
+export const updateLoyaltyProgramBodyDescriptionMax = 1000;
+
+
+
+export const UpdateLoyaltyProgramBody = zod.object({
+  "programCode": zod.string().min(updateLoyaltyProgramBodyProgramCodeMin).max(updateLoyaltyProgramBodyProgramCodeMax),
+  "programName": zod.string().min(updateLoyaltyProgramBodyProgramNameMin).max(updateLoyaltyProgramBodyProgramNameMax),
+  "description": zod.string().max(updateLoyaltyProgramBodyDescriptionMax),
+  "status": zod.enum(['draft', 'active', 'suspended', 'ended']),
+  "startsAt": zod.coerce.date().nullish(),
+  "endsAt": zod.coerce.date().nullish()
+})
+
+export const updateLoyaltyProgramResponseOneProgramCodeMin = 2;
+export const updateLoyaltyProgramResponseOneProgramCodeMax = 40;
+
+export const updateLoyaltyProgramResponseOneProgramNameMin = 2;
+export const updateLoyaltyProgramResponseOneProgramNameMax = 120;
+
+export const updateLoyaltyProgramResponseOneDescriptionMax = 1000;
+
+
+
+export const UpdateLoyaltyProgramResponse = zod.object({
+  "programCode": zod.string().min(updateLoyaltyProgramResponseOneProgramCodeMin).max(updateLoyaltyProgramResponseOneProgramCodeMax),
+  "programName": zod.string().min(updateLoyaltyProgramResponseOneProgramNameMin).max(updateLoyaltyProgramResponseOneProgramNameMax),
+  "description": zod.string().max(updateLoyaltyProgramResponseOneDescriptionMax),
+  "status": zod.enum(['draft', 'active', 'suspended', 'ended']),
+  "startsAt": zod.coerce.date().nullish(),
+  "endsAt": zod.coerce.date().nullish()
+}).and(zod.object({
+  "id": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+
+
+/**
+ * @summary List service packages
+ */
+export const ListServicePackagesQueryParams = zod.object({
+  "status": zod.coerce.string().optional()
+})
+
+export const listServicePackagesResponseOnePackageCodeMin = 2;
+export const listServicePackagesResponseOnePackageCodeMax = 40;
+
+export const listServicePackagesResponseOnePackageNameMin = 2;
+export const listServicePackagesResponseOnePackageNameMax = 120;
+
+export const listServicePackagesResponseOneDescriptionMax = 1000;
+
+export const listServicePackagesResponseOnePriceMin = 0;
+
+
+
+
+
+
+
+
+export const ListServicePackagesResponseItem = zod.object({
+  "programId": zod.number().nullish(),
+  "packageCode": zod.string().min(listServicePackagesResponseOnePackageCodeMin).max(listServicePackagesResponseOnePackageCodeMax),
+  "packageName": zod.string().min(listServicePackagesResponseOnePackageNameMin).max(listServicePackagesResponseOnePackageNameMax),
+  "description": zod.string().max(listServicePackagesResponseOneDescriptionMax),
+  "price": zod.number().min(listServicePackagesResponseOnePriceMin),
+  "includedUses": zod.number().min(1),
+  "validDays": zod.number().min(1).nullish(),
+  "coveredVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).min(1),
+  "coveredModes": zod.array(zod.enum(['manual', 'self', 'automatic'])).min(1),
+  "branchIds": zod.array(zod.number().min(1)).describe('Empty means all active network locations.'),
+  "status": zod.enum(['draft', 'active', 'suspended', 'archived'])
+}).and(zod.object({
+  "id": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+export const ListServicePackagesResponse = zod.array(ListServicePackagesResponseItem)
+
+
+/**
+ * @summary Create a service package
+ */
+export const createServicePackageBodyPackageCodeMin = 2;
+export const createServicePackageBodyPackageCodeMax = 40;
+
+export const createServicePackageBodyPackageNameMin = 2;
+export const createServicePackageBodyPackageNameMax = 120;
+
+export const createServicePackageBodyDescriptionMax = 1000;
+
+export const createServicePackageBodyPriceMin = 0;
+
+
+
+
+
+
+
+
+export const CreateServicePackageBody = zod.object({
+  "programId": zod.number().nullish(),
+  "packageCode": zod.string().min(createServicePackageBodyPackageCodeMin).max(createServicePackageBodyPackageCodeMax),
+  "packageName": zod.string().min(createServicePackageBodyPackageNameMin).max(createServicePackageBodyPackageNameMax),
+  "description": zod.string().max(createServicePackageBodyDescriptionMax),
+  "price": zod.number().min(createServicePackageBodyPriceMin),
+  "includedUses": zod.number().min(1),
+  "validDays": zod.number().min(1).nullish(),
+  "coveredVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).min(1),
+  "coveredModes": zod.array(zod.enum(['manual', 'self', 'automatic'])).min(1),
+  "branchIds": zod.array(zod.number().min(1)).describe('Empty means all active network locations.'),
+  "status": zod.enum(['draft', 'active', 'suspended', 'archived'])
+})
+
+
+/**
+ * @summary Update a service package
+ */
+
+
+
+export const UpdateServicePackageParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const updateServicePackageBodyPackageCodeMin = 2;
+export const updateServicePackageBodyPackageCodeMax = 40;
+
+export const updateServicePackageBodyPackageNameMin = 2;
+export const updateServicePackageBodyPackageNameMax = 120;
+
+export const updateServicePackageBodyDescriptionMax = 1000;
+
+export const updateServicePackageBodyPriceMin = 0;
+
+
+
+
+
+
+
+
+export const UpdateServicePackageBody = zod.object({
+  "programId": zod.number().nullish(),
+  "packageCode": zod.string().min(updateServicePackageBodyPackageCodeMin).max(updateServicePackageBodyPackageCodeMax),
+  "packageName": zod.string().min(updateServicePackageBodyPackageNameMin).max(updateServicePackageBodyPackageNameMax),
+  "description": zod.string().max(updateServicePackageBodyDescriptionMax),
+  "price": zod.number().min(updateServicePackageBodyPriceMin),
+  "includedUses": zod.number().min(1),
+  "validDays": zod.number().min(1).nullish(),
+  "coveredVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).min(1),
+  "coveredModes": zod.array(zod.enum(['manual', 'self', 'automatic'])).min(1),
+  "branchIds": zod.array(zod.number().min(1)).describe('Empty means all active network locations.'),
+  "status": zod.enum(['draft', 'active', 'suspended', 'archived'])
+})
+
+export const updateServicePackageResponseOnePackageCodeMin = 2;
+export const updateServicePackageResponseOnePackageCodeMax = 40;
+
+export const updateServicePackageResponseOnePackageNameMin = 2;
+export const updateServicePackageResponseOnePackageNameMax = 120;
+
+export const updateServicePackageResponseOneDescriptionMax = 1000;
+
+export const updateServicePackageResponseOnePriceMin = 0;
+
+
+
+
+
+
+
+
+export const UpdateServicePackageResponse = zod.object({
+  "programId": zod.number().nullish(),
+  "packageCode": zod.string().min(updateServicePackageResponseOnePackageCodeMin).max(updateServicePackageResponseOnePackageCodeMax),
+  "packageName": zod.string().min(updateServicePackageResponseOnePackageNameMin).max(updateServicePackageResponseOnePackageNameMax),
+  "description": zod.string().max(updateServicePackageResponseOneDescriptionMax),
+  "price": zod.number().min(updateServicePackageResponseOnePriceMin),
+  "includedUses": zod.number().min(1),
+  "validDays": zod.number().min(1).nullish(),
+  "coveredVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).min(1),
+  "coveredModes": zod.array(zod.enum(['manual', 'self', 'automatic'])).min(1),
+  "branchIds": zod.array(zod.number().min(1)).describe('Empty means all active network locations.'),
+  "status": zod.enum(['draft', 'active', 'suspended', 'archived'])
+}).and(zod.object({
+  "id": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+
+
+/**
+ * @summary List a customer's package balances
+ */
+
+
+
+export const ListCustomerPackagesParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const ListCustomerPackagesResponseItem = zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "packageId": zod.number(),
+  "packageCode": zod.string(),
+  "packageName": zod.string(),
+  "status": zod.enum(['active', 'exhausted', 'expired', 'suspended']),
+  "totalUses": zod.number(),
+  "remainingUses": zod.number(),
+  "reservedUses": zod.number(),
+  "issuedAt": zod.coerce.date(),
+  "validFrom": zod.coerce.date(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "branchIds": zod.array(zod.number()),
+  "coveredVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "coveredModes": zod.array(zod.enum(['manual', 'self', 'automatic'])),
+  "voucherCode": zod.string().nullish()
+})
+export const ListCustomerPackagesResponse = zod.array(ListCustomerPackagesResponseItem)
+
+
+/**
+ * @summary Issue a package to a customer
+ */
+
+
+
+export const IssueCustomerPackageParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+
+export const issueCustomerPackageBodyIdempotencyKeyMin = 8;
+export const issueCustomerPackageBodyIdempotencyKeyMax = 120;
+
+export const issueCustomerPackageBodyReasonMax = 300;
+
+
+
+export const IssueCustomerPackageBody = zod.object({
+  "packageId": zod.number().min(1),
+  "expiresAt": zod.coerce.date().nullish(),
+  "idempotencyKey": zod.string().min(issueCustomerPackageBodyIdempotencyKeyMin).max(issueCustomerPackageBodyIdempotencyKeyMax),
+  "reason": zod.string().max(issueCustomerPackageBodyReasonMax).optional()
+})
+
+
+/**
+ * @summary List package balances eligible for a branch visit
+ */
+
+
+
+
+export const ListEligibleCustomerPackagesQueryParams = zod.object({
+  "customerId": zod.coerce.number().min(1),
+  "branchId": zod.coerce.number().min(1),
+  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
+  "mode": zod.enum(['manual', 'self', 'automatic'])
+})
+
+export const ListEligibleCustomerPackagesResponseItem = zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "packageId": zod.number(),
+  "packageCode": zod.string(),
+  "packageName": zod.string(),
+  "status": zod.enum(['active', 'exhausted', 'expired', 'suspended']),
+  "totalUses": zod.number(),
+  "remainingUses": zod.number(),
+  "reservedUses": zod.number(),
+  "issuedAt": zod.coerce.date(),
+  "validFrom": zod.coerce.date(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "branchIds": zod.array(zod.number()),
+  "coveredVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "coveredModes": zod.array(zod.enum(['manual', 'self', 'automatic'])),
+  "voucherCode": zod.string().nullish()
+})
+export const ListEligibleCustomerPackagesResponse = zod.array(ListEligibleCustomerPackagesResponseItem)
+
+
+/**
+ * @summary List an entitlement's issue and usage history
+ */
+
+
+
+export const ListCustomerPackageLedgerParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const ListCustomerPackageLedgerResponseItem = zod.object({
+  "id": zod.number(),
+  "entitlementId": zod.number(),
+  "action": zod.enum(['issue', 'reserve', 'redeem', 'release', 'refund', 'adjustment']),
+  "remainingDelta": zod.number(),
+  "reservedDelta": zod.number(),
+  "remainingAfter": zod.number(),
+  "reservedAfter": zod.number(),
+  "visitId": zod.number().nullable(),
+  "branchId": zod.number().nullable(),
+  "idempotencyKey": zod.string(),
+  "actorId": zod.string().nullable(),
+  "reason": zod.string(),
+  "createdAt": zod.coerce.date()
+})
+export const ListCustomerPackageLedgerResponse = zod.array(ListCustomerPackageLedgerResponseItem)
+
+
+/**
+ * @summary Refund or adjust a package balance
+ */
+
+
+
+export const AdjustCustomerPackageParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const adjustCustomerPackageBodyReasonMin = 3;
+export const adjustCustomerPackageBodyReasonMax = 300;
+
+export const adjustCustomerPackageBodyIdempotencyKeyMin = 8;
+export const adjustCustomerPackageBodyIdempotencyKeyMax = 120;
+
+
+
+export const AdjustCustomerPackageBody = zod.object({
+  "delta": zod.number(),
+  "action": zod.enum(['refund', 'adjustment']),
+  "reason": zod.string().min(adjustCustomerPackageBodyReasonMin).max(adjustCustomerPackageBodyReasonMax),
+  "idempotencyKey": zod.string().min(adjustCustomerPackageBodyIdempotencyKeyMin).max(adjustCustomerPackageBodyIdempotencyKeyMax)
+})
+
+export const AdjustCustomerPackageResponse = zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "packageId": zod.number(),
+  "packageCode": zod.string(),
+  "packageName": zod.string(),
+  "status": zod.enum(['active', 'exhausted', 'expired', 'suspended']),
+  "totalUses": zod.number(),
+  "remainingUses": zod.number(),
+  "reservedUses": zod.number(),
+  "issuedAt": zod.coerce.date(),
+  "validFrom": zod.coerce.date(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "branchIds": zod.array(zod.number()),
+  "coveredVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "coveredModes": zod.array(zod.enum(['manual', 'self', 'automatic'])),
+  "voucherCode": zod.string().nullish()
+})
+
+
+/**
+ * @summary List package vouchers
+ */
+export const listPackageVouchersResponseOneCodeMin = 3;
+export const listPackageVouchersResponseOneCodeMax = 60;
+
+
+
+
+
+export const ListPackageVouchersResponseItem = zod.object({
+  "code": zod.string().min(listPackageVouchersResponseOneCodeMin).max(listPackageVouchersResponseOneCodeMax),
+  "packageId": zod.number().min(1),
+  "maxRedemptions": zod.number().min(1).nullable(),
+  "startsAt": zod.coerce.date().nullable(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['active', 'paused', 'expired'])
+}).and(zod.object({
+  "id": zod.number(),
+  "redeemedCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+export const ListPackageVouchersResponse = zod.array(ListPackageVouchersResponseItem)
+
+
+/**
+ * @summary Create a package voucher
+ */
+export const createPackageVoucherBodyCodeMin = 3;
+export const createPackageVoucherBodyCodeMax = 60;
+
+
+
+
+
+export const CreatePackageVoucherBody = zod.object({
+  "code": zod.string().min(createPackageVoucherBodyCodeMin).max(createPackageVoucherBodyCodeMax),
+  "packageId": zod.number().min(1),
+  "maxRedemptions": zod.number().min(1).nullable(),
+  "startsAt": zod.coerce.date().nullable(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['active', 'paused', 'expired'])
+})
+
+
+/**
+ * @summary Update a package voucher
+ */
+
+
+
+export const UpdatePackageVoucherParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const updatePackageVoucherBodyCodeMin = 3;
+export const updatePackageVoucherBodyCodeMax = 60;
+
+
+
+
+
+export const UpdatePackageVoucherBody = zod.object({
+  "code": zod.string().min(updatePackageVoucherBodyCodeMin).max(updatePackageVoucherBodyCodeMax),
+  "packageId": zod.number().min(1),
+  "maxRedemptions": zod.number().min(1).nullable(),
+  "startsAt": zod.coerce.date().nullable(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['active', 'paused', 'expired'])
+})
+
+export const updatePackageVoucherResponseOneCodeMin = 3;
+export const updatePackageVoucherResponseOneCodeMax = 60;
+
+
+
+
+
+export const UpdatePackageVoucherResponse = zod.object({
+  "code": zod.string().min(updatePackageVoucherResponseOneCodeMin).max(updatePackageVoucherResponseOneCodeMax),
+  "packageId": zod.number().min(1),
+  "maxRedemptions": zod.number().min(1).nullable(),
+  "startsAt": zod.coerce.date().nullable(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "status": zod.enum(['active', 'paused', 'expired'])
+}).and(zod.object({
+  "id": zod.number(),
+  "redeemedCount": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+
+
+/**
+ * @summary Redeem a voucher into a customer package
+ */
+
+export const redeemPackageVoucherBodyCodeMin = 3;
+export const redeemPackageVoucherBodyCodeMax = 60;
+
+export const redeemPackageVoucherBodyIdempotencyKeyMin = 8;
+export const redeemPackageVoucherBodyIdempotencyKeyMax = 120;
+
+
+
+export const RedeemPackageVoucherBody = zod.object({
+  "customerId": zod.number().min(1),
+  "code": zod.string().min(redeemPackageVoucherBodyCodeMin).max(redeemPackageVoucherBodyCodeMax),
+  "idempotencyKey": zod.string().min(redeemPackageVoucherBodyIdempotencyKeyMin).max(redeemPackageVoucherBodyIdempotencyKeyMax)
+})
+
+
+/**
+ * @summary List configured membership benefits
+ */
+export const listMembershipBenefitsResponseOneBenefitCodeMin = 2;
+export const listMembershipBenefitsResponseOneBenefitCodeMax = 40;
+
+export const listMembershipBenefitsResponseOneBenefitNameMin = 2;
+export const listMembershipBenefitsResponseOneBenefitNameMax = 120;
+
+export const listMembershipBenefitsResponseOneDescriptionMax = 500;
+
+
+
+export const ListMembershipBenefitsResponseItem = zod.object({
+  "tier": zod.enum(['bronze', 'silver', 'gold', 'platinum']),
+  "benefitCode": zod.string().min(listMembershipBenefitsResponseOneBenefitCodeMin).max(listMembershipBenefitsResponseOneBenefitCodeMax),
+  "benefitName": zod.string().min(listMembershipBenefitsResponseOneBenefitNameMin).max(listMembershipBenefitsResponseOneBenefitNameMax),
+  "description": zod.string().max(listMembershipBenefitsResponseOneDescriptionMax),
+  "benefitType": zod.enum(['text', 'discount_percent', 'wallet_credit', 'wash_count']),
+  "value": zod.number().nullish(),
+  "status": zod.enum(['active', 'inactive'])
+}).and(zod.object({
+  "id": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+export const ListMembershipBenefitsResponse = zod.array(ListMembershipBenefitsResponseItem)
+
+
+/**
+ * @summary Create a membership benefit
+ */
+export const createMembershipBenefitBodyBenefitCodeMin = 2;
+export const createMembershipBenefitBodyBenefitCodeMax = 40;
+
+export const createMembershipBenefitBodyBenefitNameMin = 2;
+export const createMembershipBenefitBodyBenefitNameMax = 120;
+
+export const createMembershipBenefitBodyDescriptionMax = 500;
+
+
+
+export const CreateMembershipBenefitBody = zod.object({
+  "tier": zod.enum(['bronze', 'silver', 'gold', 'platinum']),
+  "benefitCode": zod.string().min(createMembershipBenefitBodyBenefitCodeMin).max(createMembershipBenefitBodyBenefitCodeMax),
+  "benefitName": zod.string().min(createMembershipBenefitBodyBenefitNameMin).max(createMembershipBenefitBodyBenefitNameMax),
+  "description": zod.string().max(createMembershipBenefitBodyDescriptionMax),
+  "benefitType": zod.enum(['text', 'discount_percent', 'wallet_credit', 'wash_count']),
+  "value": zod.number().nullish(),
+  "status": zod.enum(['active', 'inactive'])
+})
+
+
+/**
+ * @summary Update a membership benefit
+ */
+
+
+
+export const UpdateMembershipBenefitParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const updateMembershipBenefitBodyBenefitCodeMin = 2;
+export const updateMembershipBenefitBodyBenefitCodeMax = 40;
+
+export const updateMembershipBenefitBodyBenefitNameMin = 2;
+export const updateMembershipBenefitBodyBenefitNameMax = 120;
+
+export const updateMembershipBenefitBodyDescriptionMax = 500;
+
+
+
+export const UpdateMembershipBenefitBody = zod.object({
+  "tier": zod.enum(['bronze', 'silver', 'gold', 'platinum']),
+  "benefitCode": zod.string().min(updateMembershipBenefitBodyBenefitCodeMin).max(updateMembershipBenefitBodyBenefitCodeMax),
+  "benefitName": zod.string().min(updateMembershipBenefitBodyBenefitNameMin).max(updateMembershipBenefitBodyBenefitNameMax),
+  "description": zod.string().max(updateMembershipBenefitBodyDescriptionMax),
+  "benefitType": zod.enum(['text', 'discount_percent', 'wallet_credit', 'wash_count']),
+  "value": zod.number().nullish(),
+  "status": zod.enum(['active', 'inactive'])
+})
+
+export const updateMembershipBenefitResponseOneBenefitCodeMin = 2;
+export const updateMembershipBenefitResponseOneBenefitCodeMax = 40;
+
+export const updateMembershipBenefitResponseOneBenefitNameMin = 2;
+export const updateMembershipBenefitResponseOneBenefitNameMax = 120;
+
+export const updateMembershipBenefitResponseOneDescriptionMax = 500;
+
+
+
+export const UpdateMembershipBenefitResponse = zod.object({
+  "tier": zod.enum(['bronze', 'silver', 'gold', 'platinum']),
+  "benefitCode": zod.string().min(updateMembershipBenefitResponseOneBenefitCodeMin).max(updateMembershipBenefitResponseOneBenefitCodeMax),
+  "benefitName": zod.string().min(updateMembershipBenefitResponseOneBenefitNameMin).max(updateMembershipBenefitResponseOneBenefitNameMax),
+  "description": zod.string().max(updateMembershipBenefitResponseOneDescriptionMax),
+  "benefitType": zod.enum(['text', 'discount_percent', 'wallet_credit', 'wash_count']),
+  "value": zod.number().nullish(),
+  "status": zod.enum(['active', 'inactive'])
+}).and(zod.object({
+  "id": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
 
 
 /**
@@ -1250,6 +1936,7 @@ export const ListCustomersQueryParams = zod.object({
 
 export const ListCustomersResponseItem = zod.object({
   "id": zod.number(),
+  "customerType": zod.enum(['individual', 'business']).optional(),
   "name": zod.string(),
   "phone": zod.string(),
   "email": zod.string().nullish(),
@@ -1258,9 +1945,36 @@ export const ListCustomersResponseItem = zod.object({
   "points": zod.number(),
   "vehicleCount": zod.number(),
   "totalVisits": zod.number(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "businessNames": zod.array(zod.string()).optional()
 })
 export const ListCustomersResponse = zod.array(ListCustomersResponseItem)
+
+
+/**
+ * @summary Create a customer profile
+ */
+export const createCustomerBodyNameMin = 2;
+export const createCustomerBodyNameMax = 120;
+
+export const createCustomerBodyPhoneMin = 8;
+export const createCustomerBodyPhoneMax = 20;
+
+export const createCustomerBodyBusinessNameMax = 160;
+
+export const createCustomerBodyTaxCodeMax = 30;
+
+
+
+export const CreateCustomerBody = zod.object({
+  "name": zod.string().min(createCustomerBodyNameMin).max(createCustomerBodyNameMax),
+  "phone": zod.string().min(createCustomerBodyPhoneMin).max(createCustomerBodyPhoneMax),
+  "email": zod.string().email().nullish(),
+  "customerType": zod.enum(['individual', 'business']),
+  "businessName": zod.string().max(createCustomerBodyBusinessNameMax).nullish(),
+  "taxCode": zod.string().max(createCustomerBodyTaxCodeMax).nullish(),
+  "businessRole": zod.enum(['owner', 'administrator', 'driver']).optional()
+})
 
 
 /**
@@ -1272,6 +1986,7 @@ export const GetCustomerParams = zod.object({
 
 export const GetCustomerResponse = zod.object({
   "id": zod.number(),
+  "customerType": zod.enum(['individual', 'business']).optional(),
   "name": zod.string(),
   "phone": zod.string(),
   "email": zod.string().nullish(),
@@ -1284,7 +1999,8 @@ export const GetCustomerResponse = zod.object({
   "tier": zod.string().optional(),
   "points": zod.number().optional(),
   "totalWashes": zod.number().optional(),
-  "expiryDate": zod.string().nullish()
+  "expiryDate": zod.string().nullish(),
+  "benefits": zod.array(zod.string()).optional()
 }).nullish(),
   "vehicles": zod.array(zod.object({
   "id": zod.number(),
@@ -1298,7 +2014,13 @@ export const GetCustomerResponse = zod.object({
   "ownerPhone": zod.string(),
   "totalVisits": zod.number(),
   "lastWash": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "plateHistory": zod.array(zod.object({
+  "plateNumber": zod.string(),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullable(),
+  "source": zod.string()
+})).optional()
 })),
   "recentSessions": zod.array(zod.object({
   "id": zod.number(),
@@ -1317,7 +2039,102 @@ export const GetCustomerResponse = zod.object({
   "waterTemp": zod.number().nullish(),
   "waterFlow": zod.number().nullish(),
   "chemicalLevel": zod.number().nullish()
-}))
+})),
+  "businessLinks": zod.array(zod.object({
+  "businessId": zod.number(),
+  "legalName": zod.string(),
+  "taxCode": zod.string().nullable(),
+  "role": zod.string(),
+  "status": zod.string()
+})).optional(),
+  "packageBalances": zod.array(zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "packageId": zod.number(),
+  "packageCode": zod.string(),
+  "packageName": zod.string(),
+  "status": zod.enum(['active', 'exhausted', 'expired', 'suspended']),
+  "totalUses": zod.number(),
+  "remainingUses": zod.number(),
+  "reservedUses": zod.number(),
+  "issuedAt": zod.coerce.date(),
+  "validFrom": zod.coerce.date(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "branchIds": zod.array(zod.number()),
+  "coveredVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "coveredModes": zod.array(zod.enum(['manual', 'self', 'automatic'])),
+  "voucherCode": zod.string().nullish()
+})).optional(),
+  "walletTransactions": zod.array(zod.object({
+  "id": zod.number(),
+  "type": zod.enum(['topup', 'wash', 'refund', 'adjustment']),
+  "amount": zod.number(),
+  "description": zod.string().optional(),
+  "balanceAfter": zod.number().nullish(),
+  "idempotencyKey": zod.string().nullish(),
+  "actorId": zod.string().nullish(),
+  "createdAt": zod.string()
+})).optional(),
+  "recentVisits": zod.array(zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "branchName": zod.string(),
+  "plateNumber": zod.string(),
+  "vehicleType": zod.string(),
+  "washMode": zod.string(),
+  "status": zod.string(),
+  "totalAmount": zod.number(),
+  "arrivedAt": zod.coerce.date(),
+  "exitedAt": zod.coerce.date().nullish()
+})).optional()
+})
+
+
+/**
+ * @summary Update a customer profile
+ */
+
+
+
+export const UpdateCustomerParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const updateCustomerBodyNameMin = 2;
+export const updateCustomerBodyNameMax = 120;
+
+export const updateCustomerBodyPhoneMin = 8;
+export const updateCustomerBodyPhoneMax = 20;
+
+export const updateCustomerBodyBusinessNameMax = 160;
+
+export const updateCustomerBodyTaxCodeMax = 30;
+
+
+
+export const UpdateCustomerBody = zod.object({
+  "name": zod.string().min(updateCustomerBodyNameMin).max(updateCustomerBodyNameMax).optional(),
+  "phone": zod.string().min(updateCustomerBodyPhoneMin).max(updateCustomerBodyPhoneMax).optional(),
+  "email": zod.string().email().nullish(),
+  "customerType": zod.enum(['individual', 'business']).optional(),
+  "businessName": zod.string().max(updateCustomerBodyBusinessNameMax).nullish(),
+  "taxCode": zod.string().max(updateCustomerBodyTaxCodeMax).nullish(),
+  "businessRole": zod.enum(['owner', 'administrator', 'driver']).optional()
+})
+
+export const UpdateCustomerResponse = zod.object({
+  "id": zod.number(),
+  "customerType": zod.enum(['individual', 'business']).optional(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string().nullish(),
+  "membershipTier": zod.enum(['bronze', 'silver', 'gold', 'platinum']),
+  "walletBalance": zod.number(),
+  "points": zod.number(),
+  "vehicleCount": zod.number(),
+  "totalVisits": zod.number(),
+  "createdAt": zod.string(),
+  "businessNames": zod.array(zod.string()).optional()
 })
 
 
@@ -1341,9 +2158,36 @@ export const ListVehiclesResponseItem = zod.object({
   "ownerPhone": zod.string(),
   "totalVisits": zod.number(),
   "lastWash": zod.string().nullish(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "plateHistory": zod.array(zod.object({
+  "plateNumber": zod.string(),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullable(),
+  "source": zod.string()
+})).optional()
 })
 export const ListVehiclesResponse = zod.array(ListVehiclesResponseItem)
+
+
+/**
+ * @summary Register a vehicle and its first plate record
+ */
+export const createVehicleBodyPlateNumberMin = 3;
+export const createVehicleBodyPlateNumberMax = 20;
+
+
+
+
+export const CreateVehicleBody = zod.object({
+  "plateNumber": zod.string().min(createVehicleBodyPlateNumberMin).max(createVehicleBodyPlateNumberMax),
+  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
+  "brand": zod.string().nullish(),
+  "model": zod.string().nullish(),
+  "color": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "customerId": zod.number().min(1),
+  "relationshipType": zod.enum(['owner', 'user', 'driver']).optional()
+})
 
 
 /**
@@ -1383,7 +2227,94 @@ export const GetVehicleResponse = zod.object({
   "waterTemp": zod.number().nullish(),
   "waterFlow": zod.number().nullish(),
   "chemicalLevel": zod.number().nullish()
-}))
+})),
+  "plateHistory": zod.array(zod.object({
+  "plateNumber": zod.string(),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullable(),
+  "source": zod.string()
+})).optional(),
+  "customerRelations": zod.array(zod.object({
+  "customerId": zod.number(),
+  "customerName": zod.string(),
+  "customerPhone": zod.string(),
+  "relationshipType": zod.string(),
+  "status": zod.string()
+})).optional()
+})
+
+
+/**
+ * @summary Update a vehicle and preserve plate history
+ */
+
+
+
+export const UpdateVehicleParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const updateVehicleBodyPlateNumberMin = 3;
+export const updateVehicleBodyPlateNumberMax = 20;
+
+
+
+
+export const UpdateVehicleBody = zod.object({
+  "plateNumber": zod.string().min(updateVehicleBodyPlateNumberMin).max(updateVehicleBodyPlateNumberMax).optional(),
+  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']).optional(),
+  "brand": zod.string().nullish(),
+  "model": zod.string().nullish(),
+  "color": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "customerId": zod.number().min(1).optional(),
+  "relationshipType": zod.enum(['owner', 'user', 'driver']).optional()
+})
+
+export const UpdateVehicleResponse = zod.object({
+  "id": zod.number(),
+  "plateNumber": zod.string(),
+  "vehicleType": zod.string(),
+  "brand": zod.string().nullish(),
+  "model": zod.string().nullish(),
+  "color": zod.string().nullish(),
+  "notes": zod.string().nullish(),
+  "customerId": zod.number(),
+  "ownerName": zod.string(),
+  "ownerPhone": zod.string(),
+  "ownerTier": zod.string(),
+  "createdAt": zod.string(),
+  "recentSessions": zod.array(zod.object({
+  "id": zod.number(),
+  "boxId": zod.number(),
+  "boxCode": zod.string().optional(),
+  "userId": zod.number().nullish(),
+  "plateNumber": zod.string().nullish(),
+  "status": zod.enum(['active', 'paused', 'completed', 'cancelled']),
+  "currentMode": zod.string().nullish(),
+  "startTime": zod.string(),
+  "endTime": zod.string().nullish(),
+  "durationSeconds": zod.number().optional(),
+  "totalAmount": zod.number(),
+  "remainingBalance": zod.number().optional(),
+  "pressure": zod.number().nullish(),
+  "waterTemp": zod.number().nullish(),
+  "waterFlow": zod.number().nullish(),
+  "chemicalLevel": zod.number().nullish()
+})),
+  "plateHistory": zod.array(zod.object({
+  "plateNumber": zod.string(),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullable(),
+  "source": zod.string()
+})).optional(),
+  "customerRelations": zod.array(zod.object({
+  "customerId": zod.number(),
+  "customerName": zod.string(),
+  "customerPhone": zod.string(),
+  "relationshipType": zod.string(),
+  "status": zod.string()
+})).optional()
 })
 
 
@@ -1952,10 +2883,12 @@ export const ConfirmOperationOrderParams = zod.object({
 
 
 
+
 export const ConfirmOperationOrderBody = zod.object({
   "services": zod.array(zod.string()).min(1),
   "paymentMethod": zod.enum(['cash', 'qr', 'package', 'corporate']),
-  "membershipId": zod.number().min(1).optional()
+  "membershipId": zod.number().min(1).optional(),
+  "customerPackageId": zod.number().min(1).optional()
 })
 
 export const ConfirmOperationOrderResponse = zod.object({

@@ -12,5 +12,11 @@ export interface Transaction {
   type: TransactionType;
   amount: number;
   description?: string;
+  /** @nullable */
+  balanceAfter?: number | null;
+  /** @nullable */
+  idempotencyKey?: string | null;
+  /** @nullable */
+  actorId?: string | null;
   createdAt: string;
 }

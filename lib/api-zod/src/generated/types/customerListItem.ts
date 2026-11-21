@@ -5,10 +5,12 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { CustomerListItemCustomerType } from './customerListItemCustomerType';
 import type { CustomerListItemMembershipTier } from './customerListItemMembershipTier';
 
 export interface CustomerListItem {
   id: number;
+  customerType?: CustomerListItemCustomerType;
   name: string;
   phone: string;
   /** @nullable */
@@ -19,4 +21,5 @@ export interface CustomerListItem {
   vehicleCount: number;
   totalVisits: number;
   createdAt: string;
+  businessNames?: string[];
 }

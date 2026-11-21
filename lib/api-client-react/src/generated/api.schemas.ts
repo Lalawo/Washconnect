@@ -405,6 +405,8 @@ export interface OperationOrderInput {
   paymentMethod: OperationOrderInputPaymentMethod;
   /** @minimum 1 */
   membershipId?: number;
+  /** @minimum 1 */
+  customerPackageId?: number;
 }
 
 export type OperationVisitActionInputAction = typeof OperationVisitActionInputAction[keyof typeof OperationVisitActionInputAction];
@@ -1011,6 +1013,25 @@ export const TopupInputMethod = {
 export interface TopupInput {
   amount: number;
   method: TopupInputMethod;
+  /**
+     * @minLength 8
+     * @maxLength 120
+     */
+  idempotencyKey?: string;
+}
+
+export interface WalletAdjustmentInput {
+  amount: number;
+  /**
+     * @minLength 3
+     * @maxLength 300
+     */
+  reason: string;
+  /**
+     * @minLength 8
+     * @maxLength 120
+     */
+  idempotencyKey: string;
 }
 
 export type TransactionType = typeof TransactionType[keyof typeof TransactionType];
@@ -1020,6 +1041,7 @@ export const TransactionType = {
   topup: 'topup',
   wash: 'wash',
   refund: 'refund',
+  adjustment: 'adjustment',
 } as const;
 
 export interface Transaction {
@@ -1027,6 +1049,12 @@ export interface Transaction {
   type: TransactionType;
   amount: number;
   description?: string;
+  /** @nullable */
+  balanceAfter?: number | null;
+  /** @nullable */
+  idempotencyKey?: string | null;
+  /** @nullable */
+  actorId?: string | null;
   createdAt: string;
 }
 
@@ -1154,6 +1182,331 @@ export interface MembershipListItem {
   status: MembershipListItemStatus;
   createdAt: string;
 }
+
+export type LoyaltyProgramInputStatus = typeof LoyaltyProgramInputStatus[keyof typeof LoyaltyProgramInputStatus];
+
+
+export const LoyaltyProgramInputStatus = {
+  draft: 'draft',
+  active: 'active',
+  suspended: 'suspended',
+  ended: 'ended',
+} as const;
+
+export interface LoyaltyProgramInput {
+  /**
+     * @minLength 2
+     * @maxLength 40
+     */
+  programCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  programName: string;
+  /** @maxLength 1000 */
+  description: string;
+  status: LoyaltyProgramInputStatus;
+  /** @nullable */
+  startsAt?: string | null;
+  /** @nullable */
+  endsAt?: string | null;
+}
+
+export type LoyaltyProgram = LoyaltyProgramInput & {
+  id: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ServicePackageInputCoveredVehicleTypesItem = typeof ServicePackageInputCoveredVehicleTypesItem[keyof typeof ServicePackageInputCoveredVehicleTypesItem];
+
+
+export const ServicePackageInputCoveredVehicleTypesItem = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type ServicePackageInputCoveredModesItem = typeof ServicePackageInputCoveredModesItem[keyof typeof ServicePackageInputCoveredModesItem];
+
+
+export const ServicePackageInputCoveredModesItem = {
+  manual: 'manual',
+  self: 'self',
+  automatic: 'automatic',
+} as const;
+
+export type ServicePackageInputStatus = typeof ServicePackageInputStatus[keyof typeof ServicePackageInputStatus];
+
+
+export const ServicePackageInputStatus = {
+  draft: 'draft',
+  active: 'active',
+  suspended: 'suspended',
+  archived: 'archived',
+} as const;
+
+export interface ServicePackageInput {
+  /** @nullable */
+  programId?: number | null;
+  /**
+     * @minLength 2
+     * @maxLength 40
+     */
+  packageCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  packageName: string;
+  /** @maxLength 1000 */
+  description: string;
+  /** @minimum 0 */
+  price: number;
+  /** @minimum 1 */
+  includedUses: number;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  validDays?: number | null;
+  /** @minItems 1 */
+  coveredVehicleTypes: ServicePackageInputCoveredVehicleTypesItem[];
+  /** @minItems 1 */
+  coveredModes: ServicePackageInputCoveredModesItem[];
+  /** Empty means all active network locations. */
+  branchIds: number[];
+  status: ServicePackageInputStatus;
+}
+
+export type ServicePackage = ServicePackageInput & {
+  id: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type CustomerPackageStatus = typeof CustomerPackageStatus[keyof typeof CustomerPackageStatus];
+
+
+export const CustomerPackageStatus = {
+  active: 'active',
+  exhausted: 'exhausted',
+  expired: 'expired',
+  suspended: 'suspended',
+} as const;
+
+export type CustomerPackageCoveredVehicleTypesItem = typeof CustomerPackageCoveredVehicleTypesItem[keyof typeof CustomerPackageCoveredVehicleTypesItem];
+
+
+export const CustomerPackageCoveredVehicleTypesItem = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type CustomerPackageCoveredModesItem = typeof CustomerPackageCoveredModesItem[keyof typeof CustomerPackageCoveredModesItem];
+
+
+export const CustomerPackageCoveredModesItem = {
+  manual: 'manual',
+  self: 'self',
+  automatic: 'automatic',
+} as const;
+
+export interface CustomerPackage {
+  id: number;
+  customerId: number;
+  packageId: number;
+  packageCode: string;
+  packageName: string;
+  status: CustomerPackageStatus;
+  totalUses: number;
+  remainingUses: number;
+  reservedUses: number;
+  issuedAt: string;
+  validFrom: string;
+  /** @nullable */
+  expiresAt: string | null;
+  branchIds: number[];
+  coveredVehicleTypes: CustomerPackageCoveredVehicleTypesItem[];
+  coveredModes: CustomerPackageCoveredModesItem[];
+  /** @nullable */
+  voucherCode?: string | null;
+}
+
+export interface IssueCustomerPackageInput {
+  /** @minimum 1 */
+  packageId: number;
+  /** @nullable */
+  expiresAt?: string | null;
+  /**
+     * @minLength 8
+     * @maxLength 120
+     */
+  idempotencyKey: string;
+  /** @maxLength 300 */
+  reason?: string;
+}
+
+export type PackageAdjustmentInputAction = typeof PackageAdjustmentInputAction[keyof typeof PackageAdjustmentInputAction];
+
+
+export const PackageAdjustmentInputAction = {
+  refund: 'refund',
+  adjustment: 'adjustment',
+} as const;
+
+export interface PackageAdjustmentInput {
+  delta: number;
+  action: PackageAdjustmentInputAction;
+  /**
+     * @minLength 3
+     * @maxLength 300
+     */
+  reason: string;
+  /**
+     * @minLength 8
+     * @maxLength 120
+     */
+  idempotencyKey: string;
+}
+
+export type PackageLedgerEntryAction = typeof PackageLedgerEntryAction[keyof typeof PackageLedgerEntryAction];
+
+
+export const PackageLedgerEntryAction = {
+  issue: 'issue',
+  reserve: 'reserve',
+  redeem: 'redeem',
+  release: 'release',
+  refund: 'refund',
+  adjustment: 'adjustment',
+} as const;
+
+export interface PackageLedgerEntry {
+  id: number;
+  entitlementId: number;
+  action: PackageLedgerEntryAction;
+  remainingDelta: number;
+  reservedDelta: number;
+  remainingAfter: number;
+  reservedAfter: number;
+  /** @nullable */
+  visitId: number | null;
+  /** @nullable */
+  branchId: number | null;
+  idempotencyKey: string;
+  /** @nullable */
+  actorId: string | null;
+  reason: string;
+  createdAt: string;
+}
+
+export type PackageVoucherInputStatus = typeof PackageVoucherInputStatus[keyof typeof PackageVoucherInputStatus];
+
+
+export const PackageVoucherInputStatus = {
+  active: 'active',
+  paused: 'paused',
+  expired: 'expired',
+} as const;
+
+export interface PackageVoucherInput {
+  /**
+     * @minLength 3
+     * @maxLength 60
+     */
+  code: string;
+  /** @minimum 1 */
+  packageId: number;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  maxRedemptions: number | null;
+  /** @nullable */
+  startsAt: string | null;
+  /** @nullable */
+  expiresAt: string | null;
+  status: PackageVoucherInputStatus;
+}
+
+export type PackageVoucher = PackageVoucherInput & {
+  id: number;
+  redeemedCount: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export interface RedeemVoucherInput {
+  /** @minimum 1 */
+  customerId: number;
+  /**
+     * @minLength 3
+     * @maxLength 60
+     */
+  code: string;
+  /**
+     * @minLength 8
+     * @maxLength 120
+     */
+  idempotencyKey: string;
+}
+
+export type MembershipBenefitInputTier = typeof MembershipBenefitInputTier[keyof typeof MembershipBenefitInputTier];
+
+
+export const MembershipBenefitInputTier = {
+  bronze: 'bronze',
+  silver: 'silver',
+  gold: 'gold',
+  platinum: 'platinum',
+} as const;
+
+export type MembershipBenefitInputBenefitType = typeof MembershipBenefitInputBenefitType[keyof typeof MembershipBenefitInputBenefitType];
+
+
+export const MembershipBenefitInputBenefitType = {
+  text: 'text',
+  discount_percent: 'discount_percent',
+  wallet_credit: 'wallet_credit',
+  wash_count: 'wash_count',
+} as const;
+
+export type MembershipBenefitInputStatus = typeof MembershipBenefitInputStatus[keyof typeof MembershipBenefitInputStatus];
+
+
+export const MembershipBenefitInputStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export interface MembershipBenefitInput {
+  tier: MembershipBenefitInputTier;
+  /**
+     * @minLength 2
+     * @maxLength 40
+     */
+  benefitCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  benefitName: string;
+  /** @maxLength 500 */
+  description: string;
+  benefitType: MembershipBenefitInputBenefitType;
+  /** @nullable */
+  value?: number | null;
+  status: MembershipBenefitInputStatus;
+}
+
+export type MembershipBenefit = MembershipBenefitInput & {
+  id: number;
+  createdAt: string;
+  updatedAt: string;
+};
 
 export type MembershipInputTier = typeof MembershipInputTier[keyof typeof MembershipInputTier];
 
@@ -1341,6 +1694,14 @@ export interface ChemicalLevel {
   branchName?: string;
 }
 
+export type CustomerListItemCustomerType = typeof CustomerListItemCustomerType[keyof typeof CustomerListItemCustomerType];
+
+
+export const CustomerListItemCustomerType = {
+  individual: 'individual',
+  business: 'business',
+} as const;
+
 export type CustomerListItemMembershipTier = typeof CustomerListItemMembershipTier[keyof typeof CustomerListItemMembershipTier];
 
 
@@ -1353,6 +1714,7 @@ export const CustomerListItemMembershipTier = {
 
 export interface CustomerListItem {
   id: number;
+  customerType?: CustomerListItemCustomerType;
   name: string;
   phone: string;
   /** @nullable */
@@ -1363,6 +1725,104 @@ export interface CustomerListItem {
   vehicleCount: number;
   totalVisits: number;
   createdAt: string;
+  businessNames?: string[];
+}
+
+export type CustomerInputCustomerType = typeof CustomerInputCustomerType[keyof typeof CustomerInputCustomerType];
+
+
+export const CustomerInputCustomerType = {
+  individual: 'individual',
+  business: 'business',
+} as const;
+
+export type CustomerInputBusinessRole = typeof CustomerInputBusinessRole[keyof typeof CustomerInputBusinessRole];
+
+
+export const CustomerInputBusinessRole = {
+  owner: 'owner',
+  administrator: 'administrator',
+  driver: 'driver',
+} as const;
+
+export interface CustomerInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /**
+     * @minLength 8
+     * @maxLength 20
+     */
+  phone: string;
+  /** @nullable */
+  email?: string | null;
+  customerType: CustomerInputCustomerType;
+  /**
+     * @maxLength 160
+     * @nullable
+     */
+  businessName?: string | null;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  taxCode?: string | null;
+  businessRole?: CustomerInputBusinessRole;
+}
+
+export type CustomerUpdateCustomerType = typeof CustomerUpdateCustomerType[keyof typeof CustomerUpdateCustomerType];
+
+
+export const CustomerUpdateCustomerType = {
+  individual: 'individual',
+  business: 'business',
+} as const;
+
+export type CustomerUpdateBusinessRole = typeof CustomerUpdateBusinessRole[keyof typeof CustomerUpdateBusinessRole];
+
+
+export const CustomerUpdateBusinessRole = {
+  owner: 'owner',
+  administrator: 'administrator',
+  driver: 'driver',
+} as const;
+
+export interface CustomerUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name?: string;
+  /**
+     * @minLength 8
+     * @maxLength 20
+     */
+  phone?: string;
+  /** @nullable */
+  email?: string | null;
+  customerType?: CustomerUpdateCustomerType;
+  /**
+     * @maxLength 160
+     * @nullable
+     */
+  businessName?: string | null;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  taxCode?: string | null;
+  businessRole?: CustomerUpdateBusinessRole;
+}
+
+export interface CustomerBusinessLink {
+  businessId: number;
+  legalName: string;
+  /** @nullable */
+  taxCode: string | null;
+  role: string;
+  status: string;
 }
 
 export type BranchCustomerListItemMembershipTier = typeof BranchCustomerListItemMembershipTier[keyof typeof BranchCustomerListItemMembershipTier];
@@ -1443,6 +1903,14 @@ export interface BranchCustomerDetail {
   recentWashSessions: BranchCustomerWashSession[];
 }
 
+export type CustomerDetailCustomerType = typeof CustomerDetailCustomerType[keyof typeof CustomerDetailCustomerType];
+
+
+export const CustomerDetailCustomerType = {
+  individual: 'individual',
+  business: 'business',
+} as const;
+
 export type CustomerDetailMembershipTier = typeof CustomerDetailMembershipTier[keyof typeof CustomerDetailMembershipTier];
 
 
@@ -1462,7 +1930,16 @@ export type CustomerDetailMembership = {
   totalWashes?: number;
   /** @nullable */
   expiryDate?: string | null;
+  benefits?: string[];
 } | null;
+
+export interface VehiclePlateRecord {
+  plateNumber: string;
+  effectiveFrom: string;
+  /** @nullable */
+  effectiveTo: string | null;
+  source: string;
+}
 
 export interface VehicleListItem {
   id: number;
@@ -1481,10 +1958,26 @@ export interface VehicleListItem {
   /** @nullable */
   lastWash?: string | null;
   createdAt: string;
+  plateHistory?: VehiclePlateRecord[];
+}
+
+export interface CustomerWashVisit {
+  id: number;
+  publicId: string;
+  branchName: string;
+  plateNumber: string;
+  vehicleType: string;
+  washMode: string;
+  status: string;
+  totalAmount: number;
+  arrivedAt: string;
+  /** @nullable */
+  exitedAt?: string | null;
 }
 
 export interface CustomerDetail {
   id: number;
+  customerType?: CustomerDetailCustomerType;
   name: string;
   phone: string;
   /** @nullable */
@@ -1498,6 +1991,18 @@ export interface CustomerDetail {
   membership?: CustomerDetailMembership;
   vehicles: VehicleListItem[];
   recentSessions: WashSession[];
+  businessLinks?: CustomerBusinessLink[];
+  packageBalances?: CustomerPackage[];
+  walletTransactions?: Transaction[];
+  recentVisits?: CustomerWashVisit[];
+}
+
+export interface VehicleCustomerRelation {
+  customerId: number;
+  customerName: string;
+  customerPhone: string;
+  relationshipType: string;
+  status: string;
 }
 
 export interface VehicleDetail {
@@ -1518,6 +2023,84 @@ export interface VehicleDetail {
   ownerTier: string;
   createdAt: string;
   recentSessions: WashSession[];
+  plateHistory?: VehiclePlateRecord[];
+  customerRelations?: VehicleCustomerRelation[];
+}
+
+export type VehicleInputVehicleType = typeof VehicleInputVehicleType[keyof typeof VehicleInputVehicleType];
+
+
+export const VehicleInputVehicleType = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type VehicleInputRelationshipType = typeof VehicleInputRelationshipType[keyof typeof VehicleInputRelationshipType];
+
+
+export const VehicleInputRelationshipType = {
+  owner: 'owner',
+  user: 'user',
+  driver: 'driver',
+} as const;
+
+export interface VehicleInput {
+  /**
+     * @minLength 3
+     * @maxLength 20
+     */
+  plateNumber: string;
+  vehicleType: VehicleInputVehicleType;
+  /** @nullable */
+  brand?: string | null;
+  /** @nullable */
+  model?: string | null;
+  /** @nullable */
+  color?: string | null;
+  /** @nullable */
+  notes?: string | null;
+  /** @minimum 1 */
+  customerId: number;
+  relationshipType?: VehicleInputRelationshipType;
+}
+
+export type VehicleUpdateVehicleType = typeof VehicleUpdateVehicleType[keyof typeof VehicleUpdateVehicleType];
+
+
+export const VehicleUpdateVehicleType = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type VehicleUpdateRelationshipType = typeof VehicleUpdateRelationshipType[keyof typeof VehicleUpdateRelationshipType];
+
+
+export const VehicleUpdateRelationshipType = {
+  owner: 'owner',
+  user: 'user',
+  driver: 'driver',
+} as const;
+
+export interface VehicleUpdate {
+  /**
+     * @minLength 3
+     * @maxLength 20
+     */
+  plateNumber?: string;
+  vehicleType?: VehicleUpdateVehicleType;
+  /** @nullable */
+  brand?: string | null;
+  /** @nullable */
+  model?: string | null;
+  /** @nullable */
+  color?: string | null;
+  /** @nullable */
+  notes?: string | null;
+  /** @minimum 1 */
+  customerId?: number;
+  relationshipType?: VehicleUpdateRelationshipType;
 }
 
 export type VehicleRecognitionEventSource = typeof VehicleRecognitionEventSource[keyof typeof VehicleRecognitionEventSource];
@@ -1813,6 +2396,41 @@ customerId: number;
 export type ListDevicesParams = {
 branchId?: number;
 };
+
+export type ListServicePackagesParams = {
+status?: string;
+};
+
+export type ListEligibleCustomerPackagesParams = {
+/**
+ * @minimum 1
+ */
+customerId: number;
+/**
+ * @minimum 1
+ */
+branchId: number;
+vehicleType: ListEligibleCustomerPackagesVehicleType;
+mode: ListEligibleCustomerPackagesMode;
+};
+
+export type ListEligibleCustomerPackagesVehicleType = typeof ListEligibleCustomerPackagesVehicleType[keyof typeof ListEligibleCustomerPackagesVehicleType];
+
+
+export const ListEligibleCustomerPackagesVehicleType = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type ListEligibleCustomerPackagesMode = typeof ListEligibleCustomerPackagesMode[keyof typeof ListEligibleCustomerPackagesMode];
+
+
+export const ListEligibleCustomerPackagesMode = {
+  manual: 'manual',
+  self: 'self',
+  automatic: 'automatic',
+} as const;
 
 export type ListCustomersParams = {
 q?: string;

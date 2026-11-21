@@ -5,7 +5,7 @@ import { z } from "zod/v4";
 export const vehiclesTable = pgTable("vehicles", {
   id: serial("id").primaryKey(),
   customerId: integer("customer_id").notNull(),
-  plateNumber: text("plate_number").notNull().unique(),
+  plateNumber: text("plate_number").notNull(),
   vehicleType: text("vehicle_type").notNull().default("motorcycle"),
   brand: text("brand"),
   model: text("model"),

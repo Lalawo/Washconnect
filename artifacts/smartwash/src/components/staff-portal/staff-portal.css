@@ -213,6 +213,8 @@
 .sw-inline-empty { background: #f1f5f0; color: #82928e; font-size: .7rem; line-height: 1.5; padding: 1rem; }
 .sw-order-payment { align-items: end; display: grid; gap: .7rem; grid-template-columns: 1fr 1fr; margin-top: .9rem; }
 .sw-order-payment p { color: #96a39f; font-size: .59rem; line-height: 1.45; margin: 0 0 .55rem; }
+.sw-customer-package { background: #f1f7f3; border: 1px solid #dbe8df; border-radius: 3px; display: grid; gap: .55rem; margin-top: .65rem; padding: .75rem; }
+.sw-customer-package p { color: #7c9189; font-size: .62rem; line-height: 1.45; margin: 0; }
 .sw-spin { animation: sw-spin .9s linear infinite; }
 @keyframes sw-spin { to { transform: rotate(360deg); } }
 @keyframes sw-fade-in { from { opacity: 0; } to { opacity: 1; } }

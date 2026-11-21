@@ -14,8 +14,10 @@ import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { branchesTable } from "./branches";
+import { customerPackageEntitlementsTable } from "./packages";
 import { membershipsTable } from "./memberships";
 import { usersTable } from "./users";
+import { vehiclesTable } from "./vehicles";
 
 export type WashOrderServiceSnapshot = {
   id: string;
@@ -39,6 +41,7 @@ export const washVisitsTable = pgTable(
     customerName: text("customer_name").notNull(),
     customerKind: text("customer_kind").notNull(),
     customerId: integer("customer_id").references(() => usersTable.id, { onDelete: "set null" }),
+    vehicleId: integer("vehicle_id").references(() => vehiclesTable.id, { onDelete: "set null" }),
     washMode: text("wash_mode").notNull(),
     status: text("status").notNull().default("waiting"),
     handoverConfirmed: boolean("handover_confirmed").notNull().default(false),
@@ -68,6 +71,7 @@ export const washOrdersTable = pgTable(
       .notNull()
       .references(() => washVisitsTable.id),
     membershipId: integer("membership_id").references(() => membershipsTable.id),
+    customerPackageId: integer("customer_package_id").references(() => customerPackageEntitlementsTable.id),
     services: jsonb("services")
       .$type<WashOrderServiceSnapshot[]>()
       .notNull()

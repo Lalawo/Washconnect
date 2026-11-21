@@ -13,4 +13,6 @@ export interface OperationOrderInput {
   paymentMethod: OperationOrderInputPaymentMethod;
   /** @minimum 1 */
   membershipId?: number;
+  /** @minimum 1 */
+  customerPackageId?: number;
 }

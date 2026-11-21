@@ -1,0 +1,712 @@
+import { Router, type IRouter, type Response } from "express";
+import {
+  AdjustCustomerPackageBody,
+  AdjustCustomerPackageParams,
+  AdjustCustomerPackageResponse,
+  CreateLoyaltyProgramBody,
+  CreateMembershipBenefitBody,
+  CreatePackageVoucherBody,
+  CreateServicePackageBody,
+  IssueCustomerPackageBody,
+  IssueCustomerPackageParams,
+  ListCustomerPackageLedgerParams,
+  ListCustomerPackageLedgerResponse,
+  ListCustomerPackagesParams,
+  ListCustomerPackagesResponse,
+  ListEligibleCustomerPackagesQueryParams,
+  ListEligibleCustomerPackagesResponse,
+  ListLoyaltyProgramsResponse,
+  ListMembershipBenefitsResponse,
+  ListPackageVouchersResponse,
+  ListServicePackagesQueryParams,
+  ListServicePackagesResponse,
+  RedeemPackageVoucherBody,
+  UpdateLoyaltyProgramBody,
+  UpdateLoyaltyProgramParams,
+  UpdateMembershipBenefitBody,
+  UpdateMembershipBenefitParams,
+  UpdatePackageVoucherBody,
+  UpdatePackageVoucherParams,
+  UpdateServicePackageBody,
+  UpdateServicePackageParams,
+} from "@workspace/api-zod";
+import {
+  branchesTable,
+  customerPackageEntitlementsTable,
+  db,
+  loyaltyProgramsTable,
+  membershipBenefitsTable,
+  packageLedgerTable,
+  packageVoucherRedemptionsTable,
+  packageVouchersTable,
+  servicePackageBranchesTable,
+  servicePackagesTable,
+  usersTable,
+} from "@workspace/db";
+import { asc, desc, eq, inArray } from "drizzle-orm";
+import { getEntitlementStatus, entitlementFitsVisit, issueCustomerPackage, lockIdempotencyKey } from "../lib/customer-packages";
+import { requirePermission } from "../lib/access-control";
+
+const router: IRouter = Router();
+const readPlatform = requirePermission("customers.read", { platformOnly: true });
+const writePlatform = requirePermission("customers.write", { platformOnly: true });
+
+function actorId(res: Response) {
+  const user = res.locals.appUser as { id?: string } | undefined;
+  return user?.id ?? null;
+}
+
+function isUniqueViolation(error: unknown, depth = 0): boolean {
+  if (!error || typeof error !== "object" || depth > 5) return false;
+  const value = error as { code?: unknown; cause?: unknown };
+  return value.code === "23505" || isUniqueViolation(value.cause, depth + 1);
+}
+
+async function packageView(entitlementId: number) {
+  const [row] = await db
+    .select({ entitlement: customerPackageEntitlementsTable, servicePackage: servicePackagesTable })
+    .from(customerPackageEntitlementsTable)
+    .innerJoin(servicePackagesTable, eq(customerPackageEntitlementsTable.packageId, servicePackagesTable.id))
+    .where(eq(customerPackageEntitlementsTable.id, entitlementId))
+    .limit(1);
+  if (!row) return null;
+  return {
+    id: row.entitlement.id,
+    customerId: row.entitlement.customerId,
+    packageId: row.entitlement.packageId,
+    packageCode: row.servicePackage.packageCode,
+    packageName: row.servicePackage.packageName,
+    status: getEntitlementStatus(row.entitlement),
+    totalUses: row.entitlement.totalUses,
+    remainingUses: row.entitlement.remainingUses,
+    reservedUses: row.entitlement.reservedUses,
+    issuedAt: row.entitlement.issuedAt,
+    validFrom: row.entitlement.validFrom,
+    expiresAt: row.entitlement.expiresAt,
+    branchIds: row.entitlement.branchIds,
+    coveredVehicleTypes: row.entitlement.coveredVehicleTypes,
+    coveredModes: row.entitlement.coveredModes,
+    voucherCode: row.entitlement.voucherCode,
+  };
+}
+
+async function packageViewsForCustomer(customerId: number) {
+  const rows = await db
+    .select({ entitlement: customerPackageEntitlementsTable, servicePackage: servicePackagesTable })
+    .from(customerPackageEntitlementsTable)
+    .innerJoin(servicePackagesTable, eq(customerPackageEntitlementsTable.packageId, servicePackagesTable.id))
+    .where(eq(customerPackageEntitlementsTable.customerId, customerId))
+    .orderBy(desc(customerPackageEntitlementsTable.issuedAt));
+  return rows.map(({ entitlement, servicePackage }) => ({
+    id: entitlement.id,
+    customerId: entitlement.customerId,
+    packageId: entitlement.packageId,
+    packageCode: servicePackage.packageCode,
+    packageName: servicePackage.packageName,
+    status: getEntitlementStatus(entitlement),
+    totalUses: entitlement.totalUses,
+    remainingUses: entitlement.remainingUses,
+    reservedUses: entitlement.reservedUses,
+    issuedAt: entitlement.issuedAt,
+    validFrom: entitlement.validFrom,
+    expiresAt: entitlement.expiresAt,
+    branchIds: entitlement.branchIds,
+    coveredVehicleTypes: entitlement.coveredVehicleTypes,
+    coveredModes: entitlement.coveredModes,
+    voucherCode: entitlement.voucherCode,
+  }));
+}
+
+async function packageCatalogView(packageId: number) {
+  const [servicePackage] = await db
+    .select()
+    .from(servicePackagesTable)
+    .where(eq(servicePackagesTable.id, packageId))
+    .limit(1);
+  if (!servicePackage) return null;
+  const branches = await db
+    .select({ branchId: servicePackageBranchesTable.branchId })
+    .from(servicePackageBranchesTable)
+    .where(eq(servicePackageBranchesTable.packageId, packageId));
+  return {
+    ...servicePackage,
+    price: Number(servicePackage.price),
+    branchIds: branches.map(({ branchId }) => branchId),
+  };
+}
+
+async function validateBranchIds(branchIds: number[]) {
+  if (new Set(branchIds).size !== branchIds.length) return false;
+  if (!branchIds.length) return true;
+  const branches = await db
+    .select({ id: branchesTable.id })
+    .from(branchesTable)
+    .where(inArray(branchesTable.id, branchIds));
+  return branches.length === branchIds.length;
+}
+
+async function programExists(programId: number | null | undefined) {
+  if (programId == null) return true;
+  const [program] = await db.select({ id: loyaltyProgramsTable.id })
+    .from(loyaltyProgramsTable).where(eq(loyaltyProgramsTable.id, programId)).limit(1);
+  return Boolean(program);
+}
+
+async function servicePackageExists(packageId: number) {
+  const [servicePackage] = await db.select({ id: servicePackagesTable.id })
+    .from(servicePackagesTable).where(eq(servicePackagesTable.id, packageId)).limit(1);
+  return Boolean(servicePackage);
+}
+
+router.get("/programs", readPlatform, async (_req, res): Promise<void> => {
+  const rows = await db.select().from(loyaltyProgramsTable).orderBy(asc(loyaltyProgramsTable.programName));
+  res.json(ListLoyaltyProgramsResponse.parse(rows));
+});
+
+router.post("/programs", writePlatform, async (req, res): Promise<void> => {
+  const parsed = CreateLoyaltyProgramBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  try {
+    const [row] = await db.insert(loyaltyProgramsTable).values({
+      ...parsed.data,
+      startsAt: parsed.data.startsAt ?? null,
+      endsAt: parsed.data.endsAt ?? null,
+    }).returning();
+    res.status(201).json(ListLoyaltyProgramsResponse.parse([row])[0]);
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      res.status(409).json({ error: "Mã chương trình đã tồn tại." });
+      return;
+    }
+    throw error;
+  }
+});
+
+router.patch("/programs/:id", writePlatform, async (req, res): Promise<void> => {
+  const params = UpdateLoyaltyProgramParams.safeParse(req.params);
+  const parsed = UpdateLoyaltyProgramBody.safeParse(req.body);
+  if (!params.success || !parsed.success) {
+    res.status(400).json({ error: params.success ? "Dữ liệu chương trình không hợp lệ." : params.error.message });
+    return;
+  }
+  try {
+    const [row] = await db.update(loyaltyProgramsTable).set({
+      ...parsed.data,
+      startsAt: parsed.data.startsAt ?? null,
+      endsAt: parsed.data.endsAt ?? null,
+      updatedAt: new Date(),
+    }).where(eq(loyaltyProgramsTable.id, params.data.id)).returning();
+    if (!row) {
+      res.status(404).json({ error: "Không tìm thấy chương trình." });
+      return;
+    }
+    res.json(ListLoyaltyProgramsResponse.parse([row])[0]);
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      res.status(409).json({ error: "Mã chương trình đã tồn tại." });
+      return;
+    }
+    throw error;
+  }
+});
+
+router.get("/packages", readPlatform, async (req, res): Promise<void> => {
+  const parsed = ListServicePackagesQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const rows = await db
+    .select({ id: servicePackagesTable.id })
+    .from(servicePackagesTable)
+    .where(parsed.data.status ? eq(servicePackagesTable.status, parsed.data.status) : undefined)
+    .orderBy(asc(servicePackagesTable.packageName));
+  const packages = await Promise.all(rows.map(({ id }) => packageCatalogView(id)));
+  res.json(ListServicePackagesResponse.parse(packages.filter(Boolean)));
+});
+
+router.post("/packages", writePlatform, async (req, res): Promise<void> => {
+  const parsed = CreateServicePackageBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  if (!await validateBranchIds(parsed.data.branchIds)) {
+    res.status(400).json({ error: "Một hoặc nhiều cơ sở không hợp lệ." });
+    return;
+  }
+  if (!await programExists(parsed.data.programId)) {
+    res.status(400).json({ error: "Không tìm thấy chương trình." });
+    return;
+  }
+  try {
+    const id = await db.transaction(async (tx) => {
+      const [created] = await tx.insert(servicePackagesTable).values({
+        programId: parsed.data.programId ?? null,
+        packageCode: parsed.data.packageCode,
+        packageName: parsed.data.packageName,
+        description: parsed.data.description,
+        price: parsed.data.price.toString(),
+        includedUses: parsed.data.includedUses,
+        validDays: parsed.data.validDays ?? null,
+        coveredVehicleTypes: parsed.data.coveredVehicleTypes,
+        coveredModes: parsed.data.coveredModes,
+        status: parsed.data.status,
+      }).returning({ id: servicePackagesTable.id });
+      if (parsed.data.branchIds.length) {
+        await tx.insert(servicePackageBranchesTable).values(
+          parsed.data.branchIds.map((branchId) => ({ packageId: created!.id, branchId })),
+        );
+      }
+      return created!.id;
+    });
+    const view = await packageCatalogView(id);
+    res.status(201).json(ListServicePackagesResponse.parse([view])[0]);
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      res.status(409).json({ error: "Mã gói đã tồn tại." });
+      return;
+    }
+    throw error;
+  }
+});
+
+router.patch("/packages/:id", writePlatform, async (req, res): Promise<void> => {
+  const params = UpdateServicePackageParams.safeParse(req.params);
+  const parsed = UpdateServicePackageBody.safeParse(req.body);
+  if (!params.success || !parsed.success) {
+    res.status(400).json({ error: params.success ? "Dữ liệu gói không hợp lệ." : params.error.message });
+    return;
+  }
+  if (!await validateBranchIds(parsed.data.branchIds)) {
+    res.status(400).json({ error: "Một hoặc nhiều cơ sở không hợp lệ." });
+    return;
+  }
+  if (!await programExists(parsed.data.programId)) {
+    res.status(400).json({ error: "Không tìm thấy chương trình." });
+    return;
+  }
+  try {
+    const found = await db.transaction(async (tx) => {
+      const [updated] = await tx.update(servicePackagesTable).set({
+        programId: parsed.data.programId ?? null,
+        packageCode: parsed.data.packageCode,
+        packageName: parsed.data.packageName,
+        description: parsed.data.description,
+        price: parsed.data.price.toString(),
+        includedUses: parsed.data.includedUses,
+        validDays: parsed.data.validDays ?? null,
+        coveredVehicleTypes: parsed.data.coveredVehicleTypes,
+        coveredModes: parsed.data.coveredModes,
+        status: parsed.data.status,
+        updatedAt: new Date(),
+      }).where(eq(servicePackagesTable.id, params.data.id)).returning({ id: servicePackagesTable.id });
+      if (!updated) return false;
+      await tx.delete(servicePackageBranchesTable).where(eq(servicePackageBranchesTable.packageId, updated.id));
+      if (parsed.data.branchIds.length) {
+        await tx.insert(servicePackageBranchesTable).values(
+          parsed.data.branchIds.map((branchId) => ({ packageId: updated.id, branchId })),
+        );
+      }
+      return true;
+    });
+    if (!found) {
+      res.status(404).json({ error: "Không tìm thấy gói dịch vụ." });
+      return;
+    }
+    const view = await packageCatalogView(params.data.id);
+    res.json(ListServicePackagesResponse.parse([view])[0]);
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      res.status(409).json({ error: "Mã gói đã tồn tại." });
+      return;
+    }
+    throw error;
+  }
+});
+
+router.get("/customers/:id/packages", readPlatform, async (req, res): Promise<void> => {
+  const parsed = ListCustomerPackagesParams.safeParse(req.params);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  res.json(ListCustomerPackagesResponse.parse(await packageViewsForCustomer(parsed.data.id)));
+});
+
+router.post("/customers/:id/packages", writePlatform, async (req, res): Promise<void> => {
+  const params = IssueCustomerPackageParams.safeParse(req.params);
+  const parsed = IssueCustomerPackageBody.safeParse(req.body);
+  if (!params.success || !parsed.success) {
+    res.status(400).json({ error: params.success ? "Dữ liệu cấp gói không hợp lệ." : params.error.message });
+    return;
+  }
+  const result = await db.transaction((tx) => issueCustomerPackage(tx, {
+    customerId: params.data.id,
+    packageId: parsed.data.packageId,
+    expiresAt: parsed.data.expiresAt ?? null,
+    idempotencyKey: parsed.data.idempotencyKey,
+    reason: parsed.data.reason ?? "Admin issued package",
+    actorId: actorId(res),
+  }));
+  if ("error" in result) {
+    const message = result.error === "customer"
+      ? "Không tìm thấy khách hàng."
+      : result.error === "package"
+        ? "Gói không hoạt động hoặc không tồn tại."
+        : result.error === "program"
+          ? "Chương trình chưa có hiệu lực."
+          : "Khóa yêu cầu đã được dùng cho một giao dịch khác.";
+    res.status(result.error === "customer" ? 404 : 409).json({ error: message });
+    return;
+  }
+  const view = await packageView(result.entitlementId);
+  if (!view) {
+    res.status(500).json({ error: "Không thể tải lại gói vừa cấp." });
+    return;
+  }
+  res.status(201).json(ListCustomerPackagesResponse.parse([view])[0]);
+});
+
+router.get("/customer-packages", requirePermission("operations.read", { branchDomain: "operations", requireBranch: true }), async (req, res): Promise<void> => {
+  const parsed = ListEligibleCustomerPackagesQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const rows = await db
+    .select({ entitlement: customerPackageEntitlementsTable, servicePackage: servicePackagesTable })
+    .from(customerPackageEntitlementsTable)
+    .innerJoin(servicePackagesTable, eq(customerPackageEntitlementsTable.packageId, servicePackagesTable.id))
+    .where(eq(customerPackageEntitlementsTable.customerId, parsed.data.customerId))
+    .orderBy(asc(customerPackageEntitlementsTable.expiresAt));
+  const eligible = rows
+    .filter(({ entitlement }) => entitlementFitsVisit(entitlement, {
+      customerId: parsed.data.customerId,
+      branchId: parsed.data.branchId,
+      vehicleType: parsed.data.vehicleType,
+      mode: parsed.data.mode,
+    }))
+    .map(({ entitlement, servicePackage }) => ({
+      id: entitlement.id,
+      customerId: entitlement.customerId,
+      packageId: entitlement.packageId,
+      packageCode: servicePackage.packageCode,
+      packageName: servicePackage.packageName,
+      status: getEntitlementStatus(entitlement),
+      totalUses: entitlement.totalUses,
+      remainingUses: entitlement.remainingUses,
+      reservedUses: entitlement.reservedUses,
+      issuedAt: entitlement.issuedAt,
+      validFrom: entitlement.validFrom,
+      expiresAt: entitlement.expiresAt,
+      branchIds: entitlement.branchIds,
+      coveredVehicleTypes: entitlement.coveredVehicleTypes,
+      coveredModes: entitlement.coveredModes,
+      voucherCode: entitlement.voucherCode,
+    }));
+  res.json(ListEligibleCustomerPackagesResponse.parse(eligible));
+});
+
+router.get("/customer-packages/:id/ledger", readPlatform, async (req, res): Promise<void> => {
+  const params = ListCustomerPackageLedgerParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const rows = await db
+    .select()
+    .from(packageLedgerTable)
+    .where(eq(packageLedgerTable.entitlementId, params.data.id))
+    .orderBy(desc(packageLedgerTable.createdAt));
+  res.json(ListCustomerPackageLedgerResponse.parse(rows));
+});
+
+router.post("/customer-packages/:id/adjust", writePlatform, async (req, res): Promise<void> => {
+  const params = AdjustCustomerPackageParams.safeParse(req.params);
+  const parsed = AdjustCustomerPackageBody.safeParse(req.body);
+  if (!params.success || !parsed.success) {
+    res.status(400).json({ error: params.success ? "Dữ liệu điều chỉnh không hợp lệ." : params.error.message });
+    return;
+  }
+  if (!Number.isInteger(parsed.data.delta) || parsed.data.delta === 0 || (parsed.data.action === "refund" && parsed.data.delta < 0)) {
+    res.status(400).json({ error: "Số lượt điều chỉnh phải là số nguyên khác 0; hoàn lượt phải là số dương." });
+    return;
+  }
+  const result = await db.transaction(async (tx) => {
+    await lockIdempotencyKey(tx, `package-adjustment:${parsed.data.idempotencyKey}`);
+    const [previous] = await tx.select().from(packageLedgerTable)
+      .where(eq(packageLedgerTable.idempotencyKey, parsed.data.idempotencyKey)).limit(1);
+    if (previous) {
+      if (
+        previous.entitlementId !== params.data.id ||
+        previous.remainingDelta !== parsed.data.delta ||
+        previous.action !== parsed.data.action
+      ) return { error: "key_conflict" as const };
+      return { ok: true as const };
+    }
+    const [entitlement] = await tx.select().from(customerPackageEntitlementsTable)
+      .where(eq(customerPackageEntitlementsTable.id, params.data.id)).for("update").limit(1);
+    if (!entitlement) return { error: "not_found" as const };
+    const remainingAfter = entitlement.remainingUses + parsed.data.delta;
+    if (remainingAfter < 0) return { error: "low_balance" as const };
+    const reservedAfter = entitlement.reservedUses;
+    const status = getEntitlementStatus({
+      ...entitlement,
+      remainingUses: remainingAfter,
+    });
+    await tx.update(customerPackageEntitlementsTable).set({
+      remainingUses: remainingAfter,
+      status: status === "expired" ? "expired" : status === "suspended" ? "suspended" : status,
+    }).where(eq(customerPackageEntitlementsTable.id, entitlement.id));
+    await tx.insert(packageLedgerTable).values({
+      entitlementId: entitlement.id,
+      action: parsed.data.action,
+      remainingDelta: parsed.data.delta,
+      reservedDelta: 0,
+      remainingAfter,
+      reservedAfter,
+      idempotencyKey: parsed.data.idempotencyKey,
+      actorId: actorId(res),
+      reason: parsed.data.reason,
+    });
+    return { ok: true as const };
+  });
+  if ("error" in result) {
+    const status = result.error === "not_found" ? 404 : 409;
+    res.status(status).json({
+      error: result.error === "not_found" ? "Không tìm thấy số dư gói." :
+        result.error === "low_balance" ? "Số lượt còn lại không đủ để điều chỉnh." :
+          "Khóa yêu cầu đã được dùng cho một giao dịch khác.",
+    });
+    return;
+  }
+  const view = await packageView(params.data.id);
+  if (!view) {
+    res.status(404).json({ error: "Không tìm thấy số dư gói." });
+    return;
+  }
+  res.json(AdjustCustomerPackageResponse.parse(view));
+});
+
+router.get("/vouchers", readPlatform, async (_req, res): Promise<void> => {
+  const rows = await db.select().from(packageVouchersTable).orderBy(desc(packageVouchersTable.createdAt));
+  res.json(ListPackageVouchersResponse.parse(rows));
+});
+
+router.post("/vouchers", writePlatform, async (req, res): Promise<void> => {
+  const parsed = CreatePackageVoucherBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  if (!await servicePackageExists(parsed.data.packageId)) {
+    res.status(400).json({ error: "Không tìm thấy gói dịch vụ." });
+    return;
+  }
+  try {
+    const [row] = await db.insert(packageVouchersTable).values({
+      ...parsed.data,
+      startsAt: parsed.data.startsAt ?? null,
+      expiresAt: parsed.data.expiresAt ?? null,
+    }).returning();
+    res.status(201).json(ListPackageVouchersResponse.parse([row])[0]);
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      res.status(409).json({ error: "Mã voucher đã tồn tại." });
+      return;
+    }
+    throw error;
+  }
+});
+
+router.patch("/vouchers/:id", writePlatform, async (req, res): Promise<void> => {
+  const params = UpdatePackageVoucherParams.safeParse(req.params);
+  const parsed = UpdatePackageVoucherBody.safeParse(req.body);
+  if (!params.success || !parsed.success) {
+    res.status(400).json({ error: params.success ? "Dữ liệu voucher không hợp lệ." : params.error.message });
+    return;
+  }
+  if (!await servicePackageExists(parsed.data.packageId)) {
+    res.status(400).json({ error: "Không tìm thấy gói dịch vụ." });
+    return;
+  }
+  try {
+    const result = await db.transaction(async (tx) => {
+      const [current] = await tx.select().from(packageVouchersTable)
+        .where(eq(packageVouchersTable.id, params.data.id)).for("update").limit(1);
+      if (!current) return { error: "not_found" as const };
+      if (parsed.data.maxRedemptions !== null && parsed.data.maxRedemptions < current.redeemedCount) {
+        return { error: "below_redeemed" as const };
+      }
+      const [row] = await tx.update(packageVouchersTable).set({
+        ...parsed.data,
+        startsAt: parsed.data.startsAt ?? null,
+        expiresAt: parsed.data.expiresAt ?? null,
+        updatedAt: new Date(),
+      }).where(eq(packageVouchersTable.id, params.data.id)).returning();
+      return { row };
+    });
+    if ("error" in result) {
+      if (result.error === "not_found") {
+        res.status(404).json({ error: "Không tìm thấy voucher." });
+        return;
+      }
+      res.status(409).json({ error: "Giới hạn đổi không thể thấp hơn số lần đã sử dụng." });
+      return;
+    }
+    if (!result.row) {
+      res.status(404).json({ error: "Không tìm thấy voucher." });
+      return;
+    }
+    res.json(ListPackageVouchersResponse.parse([result.row])[0]);
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      res.status(409).json({ error: "Mã voucher đã tồn tại." });
+      return;
+    }
+    throw error;
+  }
+});
+
+router.post("/vouchers/redeem", writePlatform, async (req, res): Promise<void> => {
+  const parsed = RedeemPackageVoucherBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  try {
+    const result = await db.transaction(async (tx) => {
+      await lockIdempotencyKey(tx, `voucher-redemption:${parsed.data.idempotencyKey}`);
+      const [prior] = await tx.select().from(packageVoucherRedemptionsTable)
+        .where(eq(packageVoucherRedemptionsTable.idempotencyKey, parsed.data.idempotencyKey)).limit(1);
+      if (prior) {
+        return prior.customerId === parsed.data.customerId
+          ? { entitlementId: prior.entitlementId }
+          : { error: "key_conflict" as const };
+      }
+      const [voucher] = await tx.select().from(packageVouchersTable)
+        .where(eq(packageVouchersTable.code, parsed.data.code.trim().toUpperCase())).for("update").limit(1);
+      const now = new Date();
+      if (
+        !voucher ||
+        voucher.status !== "active" ||
+        (voucher.startsAt && voucher.startsAt > now) ||
+        (voucher.expiresAt && voucher.expiresAt <= now) ||
+        (voucher.maxRedemptions !== null && voucher.redeemedCount >= voucher.maxRedemptions)
+      ) return { error: "voucher" as const };
+      const issued = await issueCustomerPackage(tx, {
+        customerId: parsed.data.customerId,
+        packageId: voucher.packageId,
+        idempotencyKey: `voucher:${parsed.data.idempotencyKey}`,
+        voucherCode: voucher.code,
+        actorId: actorId(res),
+        reason: `Voucher ${voucher.code} redeemed`,
+      });
+      if ("error" in issued) return { error: issued.error };
+      await tx.update(packageVouchersTable)
+        .set({ redeemedCount: voucher.redeemedCount + 1, updatedAt: now })
+        .where(eq(packageVouchersTable.id, voucher.id));
+      await tx.insert(packageVoucherRedemptionsTable).values({
+        voucherId: voucher.id,
+        customerId: parsed.data.customerId,
+        entitlementId: issued.entitlementId,
+        idempotencyKey: parsed.data.idempotencyKey,
+      });
+      return issued;
+    });
+    if ("error" in result) {
+      const message = result.error === "voucher"
+        ? "Voucher không còn hiệu lực hoặc đã hết lượt."
+        : result.error === "customer"
+          ? "Không tìm thấy khách hàng."
+          : result.error === "program"
+            ? "Chương trình chưa có hiệu lực."
+            : result.error === "package"
+              ? "Gói trong voucher không hoạt động."
+              : "Khóa yêu cầu đã được dùng cho một giao dịch khác.";
+      res.status(result.error === "customer" ? 404 : 409).json({ error: message });
+      return;
+    }
+    const view = await packageView(result.entitlementId);
+    if (!view) {
+      res.status(500).json({ error: "Không thể tải lại gói vừa cấp." });
+      return;
+    }
+    res.status(201).json(ListCustomerPackagesResponse.parse([view])[0]);
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      res.status(409).json({ error: "Voucher này đã được khách hàng sử dụng." });
+      return;
+    }
+    throw error;
+  }
+});
+
+router.get("/membership-benefits", readPlatform, async (_req, res): Promise<void> => {
+  const rows = await db.select().from(membershipBenefitsTable)
+    .orderBy(asc(membershipBenefitsTable.tier), asc(membershipBenefitsTable.benefitName));
+  res.json(ListMembershipBenefitsResponse.parse(rows.map((row) => ({
+    ...row,
+    value: row.value === null ? null : Number(row.value),
+  }))));
+});
+
+router.post("/membership-benefits", writePlatform, async (req, res): Promise<void> => {
+  const parsed = CreateMembershipBenefitBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  try {
+    const [row] = await db.insert(membershipBenefitsTable).values({
+      ...parsed.data,
+      value: parsed.data.value == null ? null : parsed.data.value.toString(),
+    }).returning();
+    res.status(201).json(ListMembershipBenefitsResponse.parse([{
+      ...row!,
+      value: row!.value === null ? null : Number(row!.value),
+    }])[0]);
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      res.status(409).json({ error: "Mã quyền lợi đã tồn tại trong hạng này." });
+      return;
+    }
+    throw error;
+  }
+});
+
+router.patch("/membership-benefits/:id", writePlatform, async (req, res): Promise<void> => {
+  const params = UpdateMembershipBenefitParams.safeParse(req.params);
+  const parsed = UpdateMembershipBenefitBody.safeParse(req.body);
+  if (!params.success || !parsed.success) {
+    res.status(400).json({ error: params.success ? "Dữ liệu quyền lợi không hợp lệ." : params.error.message });
+    return;
+  }
+  try {
+    const [row] = await db.update(membershipBenefitsTable).set({
+      ...parsed.data,
+      value: parsed.data.value == null ? null : parsed.data.value.toString(),
+      updatedAt: new Date(),
+    }).where(eq(membershipBenefitsTable.id, params.data.id)).returning();
+    if (!row) {
+      res.status(404).json({ error: "Không tìm thấy quyền lợi." });
+      return;
+    }
+    res.json(ListMembershipBenefitsResponse.parse([{
+      ...row,
+      value: row.value === null ? null : Number(row.value),
+    }])[0]);
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      res.status(409).json({ error: "Mã quyền lợi đã tồn tại trong hạng này." });
+      return;
+    }
+    throw error;
+  }
+});
+
+export default router;

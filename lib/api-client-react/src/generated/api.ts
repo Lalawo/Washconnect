@@ -32,7 +32,10 @@ import type {
   BrandUpdateInput,
   ChemicalLevel,
   CustomerDetail,
+  CustomerInput,
   CustomerListItem,
+  CustomerPackage,
+  CustomerUpdate,
   DashboardStats,
   Device,
   DeviceHealthSummary,
@@ -41,19 +44,26 @@ import type {
   GetVehicleRecognitionMetricsParams,
   GetVehicleRecognitionSettingsParams,
   HealthStatus,
+  IssueCustomerPackageInput,
   ListBranchCustomersParams,
   ListCustomersParams,
   ListDevicesParams,
+  ListEligibleCustomerPackagesParams,
   ListOperationServicesParams,
   ListOperationVisitsParams,
   ListProvincesParams,
   ListRecognitionCompatibleServicesParams,
+  ListServicePackagesParams,
   ListVehicleRecognitionEventsParams,
   ListVehiclesParams,
   Location,
   LocationCreateInput,
   LocationUpdateInput,
+  LoyaltyProgram,
+  LoyaltyProgramInput,
   Membership,
+  MembershipBenefit,
+  MembershipBenefitInput,
   MembershipInput,
   MembershipListItem,
   MembershipUpdate,
@@ -69,6 +79,10 @@ import type {
   Organization,
   OrganizationCreateInput,
   OrganizationUpdateInput,
+  PackageAdjustmentInput,
+  PackageLedgerEntry,
+  PackageVoucher,
+  PackageVoucherInput,
   Partner,
   PartnerCreateInput,
   PartnerUpdateInput,
@@ -79,11 +93,14 @@ import type {
   ProvinceUpdateInput,
   QueueEntry,
   RecognitionCompatibleService,
+  RedeemVoucherInput,
   Region,
   RegionCreateInput,
   RegionUpdateInput,
   RevenueEntry,
   RoleAssignmentInput,
+  ServicePackage,
+  ServicePackageInput,
   ServiceStep,
   SessionInput,
   StaffInput,
@@ -95,6 +112,7 @@ import type {
   Transaction,
   UpdateVehicleRecognitionSettingsParams,
   VehicleDetail,
+  VehicleInput,
   VehicleListItem,
   VehicleRecognitionEvent,
   VehicleRecognitionEventInput,
@@ -102,7 +120,9 @@ import type {
   VehicleRecognitionReviewInput,
   VehicleRecognitionSettings,
   VehicleRecognitionSettingsInput,
+  VehicleUpdate,
   Wallet,
+  WalletAdjustmentInput,
   WashBox,
   WashSession
 } from './api.schemas';
@@ -3794,6 +3814,78 @@ export function useListTransactions<TData = Awaited<ReturnType<typeof listTransa
 
 
 
+export const getAdjustCustomerWalletUrl = (id: number,) => {
+
+
+
+
+  return `/api/customers/${id}/wallet`
+}
+
+/**
+ * @summary Apply an audited wallet adjustment
+ */
+export const adjustCustomerWallet = async (id: number,
+    walletAdjustmentInput: WalletAdjustmentInput, options?: RequestInit): Promise<Wallet> => {
+
+  return customFetch<Wallet>(getAdjustCustomerWalletUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      walletAdjustmentInput,)
+  }
+);}
+
+
+
+
+export const getAdjustCustomerWalletMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adjustCustomerWallet>>, TError,{id: number;data: BodyType<WalletAdjustmentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adjustCustomerWallet>>, TError,{id: number;data: BodyType<WalletAdjustmentInput>}, TContext> => {
+
+const mutationKey = ['adjustCustomerWallet'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adjustCustomerWallet>>, {id: number;data: BodyType<WalletAdjustmentInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adjustCustomerWallet(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdjustCustomerWalletMutationResult = NonNullable<Awaited<ReturnType<typeof adjustCustomerWallet>>>
+    export type AdjustCustomerWalletMutationBody = BodyType<WalletAdjustmentInput>
+    export type AdjustCustomerWalletMutationError = ErrorType<void>
+
+    /**
+ * @summary Apply an audited wallet adjustment
+ */
+export const useAdjustCustomerWallet = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adjustCustomerWallet>>, TError,{id: number;data: BodyType<WalletAdjustmentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adjustCustomerWallet>>,
+        TError,
+        {id: number;data: BodyType<WalletAdjustmentInput>},
+        TContext
+      > => {
+      return useMutation(getAdjustCustomerWalletMutationOptions(options));
+    }
+
 export const getGetMembershipUrl = () => {
 
 
@@ -4083,6 +4175,1346 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
         TContext
       > => {
       return useMutation(getUpdateMembershipCardMutationOptions(options));
+    }
+
+export const getListLoyaltyProgramsUrl = () => {
+
+
+
+
+  return `/api/programs`
+}
+
+/**
+ * @summary List loyalty programs
+ */
+export const listLoyaltyPrograms = async ( options?: RequestInit): Promise<LoyaltyProgram[]> => {
+
+  return customFetch<LoyaltyProgram[]>(getListLoyaltyProgramsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListLoyaltyProgramsQueryKey = () => {
+    return [
+    `/api/programs`
+    ] as const;
+    }
+
+
+export const getListLoyaltyProgramsQueryOptions = <TData = Awaited<ReturnType<typeof listLoyaltyPrograms>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLoyaltyPrograms>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListLoyaltyProgramsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLoyaltyPrograms>>> = ({ signal }) => listLoyaltyPrograms({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLoyaltyPrograms>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListLoyaltyProgramsQueryResult = NonNullable<Awaited<ReturnType<typeof listLoyaltyPrograms>>>
+export type ListLoyaltyProgramsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List loyalty programs
+ */
+
+export function useListLoyaltyPrograms<TData = Awaited<ReturnType<typeof listLoyaltyPrograms>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLoyaltyPrograms>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListLoyaltyProgramsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateLoyaltyProgramUrl = () => {
+
+
+
+
+  return `/api/programs`
+}
+
+/**
+ * @summary Create a loyalty program
+ */
+export const createLoyaltyProgram = async (loyaltyProgramInput: LoyaltyProgramInput, options?: RequestInit): Promise<LoyaltyProgram> => {
+
+  return customFetch<LoyaltyProgram>(getCreateLoyaltyProgramUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      loyaltyProgramInput,)
+  }
+);}
+
+
+
+
+export const getCreateLoyaltyProgramMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLoyaltyProgram>>, TError,{data: BodyType<LoyaltyProgramInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createLoyaltyProgram>>, TError,{data: BodyType<LoyaltyProgramInput>}, TContext> => {
+
+const mutationKey = ['createLoyaltyProgram'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createLoyaltyProgram>>, {data: BodyType<LoyaltyProgramInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createLoyaltyProgram(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateLoyaltyProgramMutationResult = NonNullable<Awaited<ReturnType<typeof createLoyaltyProgram>>>
+    export type CreateLoyaltyProgramMutationBody = BodyType<LoyaltyProgramInput>
+    export type CreateLoyaltyProgramMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a loyalty program
+ */
+export const useCreateLoyaltyProgram = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createLoyaltyProgram>>, TError,{data: BodyType<LoyaltyProgramInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createLoyaltyProgram>>,
+        TError,
+        {data: BodyType<LoyaltyProgramInput>},
+        TContext
+      > => {
+      return useMutation(getCreateLoyaltyProgramMutationOptions(options));
+    }
+
+export const getUpdateLoyaltyProgramUrl = (id: number,) => {
+
+
+
+
+  return `/api/programs/${id}`
+}
+
+/**
+ * @summary Update a loyalty program
+ */
+export const updateLoyaltyProgram = async (id: number,
+    loyaltyProgramInput: LoyaltyProgramInput, options?: RequestInit): Promise<LoyaltyProgram> => {
+
+  return customFetch<LoyaltyProgram>(getUpdateLoyaltyProgramUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      loyaltyProgramInput,)
+  }
+);}
+
+
+
+
+export const getUpdateLoyaltyProgramMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLoyaltyProgram>>, TError,{id: number;data: BodyType<LoyaltyProgramInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateLoyaltyProgram>>, TError,{id: number;data: BodyType<LoyaltyProgramInput>}, TContext> => {
+
+const mutationKey = ['updateLoyaltyProgram'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateLoyaltyProgram>>, {id: number;data: BodyType<LoyaltyProgramInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateLoyaltyProgram(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateLoyaltyProgramMutationResult = NonNullable<Awaited<ReturnType<typeof updateLoyaltyProgram>>>
+    export type UpdateLoyaltyProgramMutationBody = BodyType<LoyaltyProgramInput>
+    export type UpdateLoyaltyProgramMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a loyalty program
+ */
+export const useUpdateLoyaltyProgram = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLoyaltyProgram>>, TError,{id: number;data: BodyType<LoyaltyProgramInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateLoyaltyProgram>>,
+        TError,
+        {id: number;data: BodyType<LoyaltyProgramInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateLoyaltyProgramMutationOptions(options));
+    }
+
+export const getListServicePackagesUrl = (params?: ListServicePackagesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/packages?${stringifiedParams}` : `/api/packages`
+}
+
+/**
+ * @summary List service packages
+ */
+export const listServicePackages = async (params?: ListServicePackagesParams, options?: RequestInit): Promise<ServicePackage[]> => {
+
+  return customFetch<ServicePackage[]>(getListServicePackagesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListServicePackagesQueryKey = (params?: ListServicePackagesParams,) => {
+    return [
+    `/api/packages`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListServicePackagesQueryOptions = <TData = Awaited<ReturnType<typeof listServicePackages>>, TError = ErrorType<unknown>>(params?: ListServicePackagesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listServicePackages>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListServicePackagesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listServicePackages>>> = ({ signal }) => listServicePackages(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listServicePackages>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListServicePackagesQueryResult = NonNullable<Awaited<ReturnType<typeof listServicePackages>>>
+export type ListServicePackagesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List service packages
+ */
+
+export function useListServicePackages<TData = Awaited<ReturnType<typeof listServicePackages>>, TError = ErrorType<unknown>>(
+ params?: ListServicePackagesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listServicePackages>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListServicePackagesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateServicePackageUrl = () => {
+
+
+
+
+  return `/api/packages`
+}
+
+/**
+ * @summary Create a service package
+ */
+export const createServicePackage = async (servicePackageInput: ServicePackageInput, options?: RequestInit): Promise<ServicePackage> => {
+
+  return customFetch<ServicePackage>(getCreateServicePackageUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      servicePackageInput,)
+  }
+);}
+
+
+
+
+export const getCreateServicePackageMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createServicePackage>>, TError,{data: BodyType<ServicePackageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createServicePackage>>, TError,{data: BodyType<ServicePackageInput>}, TContext> => {
+
+const mutationKey = ['createServicePackage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createServicePackage>>, {data: BodyType<ServicePackageInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createServicePackage(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateServicePackageMutationResult = NonNullable<Awaited<ReturnType<typeof createServicePackage>>>
+    export type CreateServicePackageMutationBody = BodyType<ServicePackageInput>
+    export type CreateServicePackageMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a service package
+ */
+export const useCreateServicePackage = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createServicePackage>>, TError,{data: BodyType<ServicePackageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createServicePackage>>,
+        TError,
+        {data: BodyType<ServicePackageInput>},
+        TContext
+      > => {
+      return useMutation(getCreateServicePackageMutationOptions(options));
+    }
+
+export const getUpdateServicePackageUrl = (id: number,) => {
+
+
+
+
+  return `/api/packages/${id}`
+}
+
+/**
+ * @summary Update a service package
+ */
+export const updateServicePackage = async (id: number,
+    servicePackageInput: ServicePackageInput, options?: RequestInit): Promise<ServicePackage> => {
+
+  return customFetch<ServicePackage>(getUpdateServicePackageUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      servicePackageInput,)
+  }
+);}
+
+
+
+
+export const getUpdateServicePackageMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateServicePackage>>, TError,{id: number;data: BodyType<ServicePackageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateServicePackage>>, TError,{id: number;data: BodyType<ServicePackageInput>}, TContext> => {
+
+const mutationKey = ['updateServicePackage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateServicePackage>>, {id: number;data: BodyType<ServicePackageInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateServicePackage(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateServicePackageMutationResult = NonNullable<Awaited<ReturnType<typeof updateServicePackage>>>
+    export type UpdateServicePackageMutationBody = BodyType<ServicePackageInput>
+    export type UpdateServicePackageMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a service package
+ */
+export const useUpdateServicePackage = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateServicePackage>>, TError,{id: number;data: BodyType<ServicePackageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateServicePackage>>,
+        TError,
+        {id: number;data: BodyType<ServicePackageInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateServicePackageMutationOptions(options));
+    }
+
+export const getListCustomerPackagesUrl = (id: number,) => {
+
+
+
+
+  return `/api/customers/${id}/packages`
+}
+
+/**
+ * @summary List a customer's package balances
+ */
+export const listCustomerPackages = async (id: number, options?: RequestInit): Promise<CustomerPackage[]> => {
+
+  return customFetch<CustomerPackage[]>(getListCustomerPackagesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCustomerPackagesQueryKey = (id: number,) => {
+    return [
+    `/api/customers/${id}/packages`
+    ] as const;
+    }
+
+
+export const getListCustomerPackagesQueryOptions = <TData = Awaited<ReturnType<typeof listCustomerPackages>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCustomerPackages>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCustomerPackagesQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCustomerPackages>>> = ({ signal }) => listCustomerPackages(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCustomerPackages>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCustomerPackagesQueryResult = NonNullable<Awaited<ReturnType<typeof listCustomerPackages>>>
+export type ListCustomerPackagesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List a customer's package balances
+ */
+
+export function useListCustomerPackages<TData = Awaited<ReturnType<typeof listCustomerPackages>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCustomerPackages>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCustomerPackagesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getIssueCustomerPackageUrl = (id: number,) => {
+
+
+
+
+  return `/api/customers/${id}/packages`
+}
+
+/**
+ * @summary Issue a package to a customer
+ */
+export const issueCustomerPackage = async (id: number,
+    issueCustomerPackageInput: IssueCustomerPackageInput, options?: RequestInit): Promise<CustomerPackage> => {
+
+  return customFetch<CustomerPackage>(getIssueCustomerPackageUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      issueCustomerPackageInput,)
+  }
+);}
+
+
+
+
+export const getIssueCustomerPackageMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof issueCustomerPackage>>, TError,{id: number;data: BodyType<IssueCustomerPackageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof issueCustomerPackage>>, TError,{id: number;data: BodyType<IssueCustomerPackageInput>}, TContext> => {
+
+const mutationKey = ['issueCustomerPackage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof issueCustomerPackage>>, {id: number;data: BodyType<IssueCustomerPackageInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  issueCustomerPackage(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type IssueCustomerPackageMutationResult = NonNullable<Awaited<ReturnType<typeof issueCustomerPackage>>>
+    export type IssueCustomerPackageMutationBody = BodyType<IssueCustomerPackageInput>
+    export type IssueCustomerPackageMutationError = ErrorType<void>
+
+    /**
+ * @summary Issue a package to a customer
+ */
+export const useIssueCustomerPackage = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof issueCustomerPackage>>, TError,{id: number;data: BodyType<IssueCustomerPackageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof issueCustomerPackage>>,
+        TError,
+        {id: number;data: BodyType<IssueCustomerPackageInput>},
+        TContext
+      > => {
+      return useMutation(getIssueCustomerPackageMutationOptions(options));
+    }
+
+export const getListEligibleCustomerPackagesUrl = (params: ListEligibleCustomerPackagesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/customer-packages?${stringifiedParams}` : `/api/customer-packages`
+}
+
+/**
+ * @summary List package balances eligible for a branch visit
+ */
+export const listEligibleCustomerPackages = async (params: ListEligibleCustomerPackagesParams, options?: RequestInit): Promise<CustomerPackage[]> => {
+
+  return customFetch<CustomerPackage[]>(getListEligibleCustomerPackagesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListEligibleCustomerPackagesQueryKey = (params?: ListEligibleCustomerPackagesParams,) => {
+    return [
+    `/api/customer-packages`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListEligibleCustomerPackagesQueryOptions = <TData = Awaited<ReturnType<typeof listEligibleCustomerPackages>>, TError = ErrorType<void>>(params: ListEligibleCustomerPackagesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listEligibleCustomerPackages>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListEligibleCustomerPackagesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listEligibleCustomerPackages>>> = ({ signal }) => listEligibleCustomerPackages(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listEligibleCustomerPackages>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListEligibleCustomerPackagesQueryResult = NonNullable<Awaited<ReturnType<typeof listEligibleCustomerPackages>>>
+export type ListEligibleCustomerPackagesQueryError = ErrorType<void>
+
+
+/**
+ * @summary List package balances eligible for a branch visit
+ */
+
+export function useListEligibleCustomerPackages<TData = Awaited<ReturnType<typeof listEligibleCustomerPackages>>, TError = ErrorType<void>>(
+ params: ListEligibleCustomerPackagesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listEligibleCustomerPackages>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListEligibleCustomerPackagesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListCustomerPackageLedgerUrl = (id: number,) => {
+
+
+
+
+  return `/api/customer-packages/${id}/ledger`
+}
+
+/**
+ * @summary List an entitlement's issue and usage history
+ */
+export const listCustomerPackageLedger = async (id: number, options?: RequestInit): Promise<PackageLedgerEntry[]> => {
+
+  return customFetch<PackageLedgerEntry[]>(getListCustomerPackageLedgerUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCustomerPackageLedgerQueryKey = (id: number,) => {
+    return [
+    `/api/customer-packages/${id}/ledger`
+    ] as const;
+    }
+
+
+export const getListCustomerPackageLedgerQueryOptions = <TData = Awaited<ReturnType<typeof listCustomerPackageLedger>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCustomerPackageLedger>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCustomerPackageLedgerQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCustomerPackageLedger>>> = ({ signal }) => listCustomerPackageLedger(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCustomerPackageLedger>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCustomerPackageLedgerQueryResult = NonNullable<Awaited<ReturnType<typeof listCustomerPackageLedger>>>
+export type ListCustomerPackageLedgerQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List an entitlement's issue and usage history
+ */
+
+export function useListCustomerPackageLedger<TData = Awaited<ReturnType<typeof listCustomerPackageLedger>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCustomerPackageLedger>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCustomerPackageLedgerQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getAdjustCustomerPackageUrl = (id: number,) => {
+
+
+
+
+  return `/api/customer-packages/${id}/adjust`
+}
+
+/**
+ * @summary Refund or adjust a package balance
+ */
+export const adjustCustomerPackage = async (id: number,
+    packageAdjustmentInput: PackageAdjustmentInput, options?: RequestInit): Promise<CustomerPackage> => {
+
+  return customFetch<CustomerPackage>(getAdjustCustomerPackageUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      packageAdjustmentInput,)
+  }
+);}
+
+
+
+
+export const getAdjustCustomerPackageMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adjustCustomerPackage>>, TError,{id: number;data: BodyType<PackageAdjustmentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof adjustCustomerPackage>>, TError,{id: number;data: BodyType<PackageAdjustmentInput>}, TContext> => {
+
+const mutationKey = ['adjustCustomerPackage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof adjustCustomerPackage>>, {id: number;data: BodyType<PackageAdjustmentInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  adjustCustomerPackage(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AdjustCustomerPackageMutationResult = NonNullable<Awaited<ReturnType<typeof adjustCustomerPackage>>>
+    export type AdjustCustomerPackageMutationBody = BodyType<PackageAdjustmentInput>
+    export type AdjustCustomerPackageMutationError = ErrorType<void>
+
+    /**
+ * @summary Refund or adjust a package balance
+ */
+export const useAdjustCustomerPackage = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof adjustCustomerPackage>>, TError,{id: number;data: BodyType<PackageAdjustmentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof adjustCustomerPackage>>,
+        TError,
+        {id: number;data: BodyType<PackageAdjustmentInput>},
+        TContext
+      > => {
+      return useMutation(getAdjustCustomerPackageMutationOptions(options));
+    }
+
+export const getListPackageVouchersUrl = () => {
+
+
+
+
+  return `/api/vouchers`
+}
+
+/**
+ * @summary List package vouchers
+ */
+export const listPackageVouchers = async ( options?: RequestInit): Promise<PackageVoucher[]> => {
+
+  return customFetch<PackageVoucher[]>(getListPackageVouchersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPackageVouchersQueryKey = () => {
+    return [
+    `/api/vouchers`
+    ] as const;
+    }
+
+
+export const getListPackageVouchersQueryOptions = <TData = Awaited<ReturnType<typeof listPackageVouchers>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPackageVouchers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPackageVouchersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPackageVouchers>>> = ({ signal }) => listPackageVouchers({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPackageVouchers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPackageVouchersQueryResult = NonNullable<Awaited<ReturnType<typeof listPackageVouchers>>>
+export type ListPackageVouchersQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List package vouchers
+ */
+
+export function useListPackageVouchers<TData = Awaited<ReturnType<typeof listPackageVouchers>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPackageVouchers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPackageVouchersQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreatePackageVoucherUrl = () => {
+
+
+
+
+  return `/api/vouchers`
+}
+
+/**
+ * @summary Create a package voucher
+ */
+export const createPackageVoucher = async (packageVoucherInput: PackageVoucherInput, options?: RequestInit): Promise<PackageVoucher> => {
+
+  return customFetch<PackageVoucher>(getCreatePackageVoucherUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      packageVoucherInput,)
+  }
+);}
+
+
+
+
+export const getCreatePackageVoucherMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPackageVoucher>>, TError,{data: BodyType<PackageVoucherInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPackageVoucher>>, TError,{data: BodyType<PackageVoucherInput>}, TContext> => {
+
+const mutationKey = ['createPackageVoucher'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPackageVoucher>>, {data: BodyType<PackageVoucherInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPackageVoucher(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePackageVoucherMutationResult = NonNullable<Awaited<ReturnType<typeof createPackageVoucher>>>
+    export type CreatePackageVoucherMutationBody = BodyType<PackageVoucherInput>
+    export type CreatePackageVoucherMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a package voucher
+ */
+export const useCreatePackageVoucher = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPackageVoucher>>, TError,{data: BodyType<PackageVoucherInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPackageVoucher>>,
+        TError,
+        {data: BodyType<PackageVoucherInput>},
+        TContext
+      > => {
+      return useMutation(getCreatePackageVoucherMutationOptions(options));
+    }
+
+export const getUpdatePackageVoucherUrl = (id: number,) => {
+
+
+
+
+  return `/api/vouchers/${id}`
+}
+
+/**
+ * @summary Update a package voucher
+ */
+export const updatePackageVoucher = async (id: number,
+    packageVoucherInput: PackageVoucherInput, options?: RequestInit): Promise<PackageVoucher> => {
+
+  return customFetch<PackageVoucher>(getUpdatePackageVoucherUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      packageVoucherInput,)
+  }
+);}
+
+
+
+
+export const getUpdatePackageVoucherMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePackageVoucher>>, TError,{id: number;data: BodyType<PackageVoucherInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePackageVoucher>>, TError,{id: number;data: BodyType<PackageVoucherInput>}, TContext> => {
+
+const mutationKey = ['updatePackageVoucher'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePackageVoucher>>, {id: number;data: BodyType<PackageVoucherInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updatePackageVoucher(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePackageVoucherMutationResult = NonNullable<Awaited<ReturnType<typeof updatePackageVoucher>>>
+    export type UpdatePackageVoucherMutationBody = BodyType<PackageVoucherInput>
+    export type UpdatePackageVoucherMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a package voucher
+ */
+export const useUpdatePackageVoucher = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePackageVoucher>>, TError,{id: number;data: BodyType<PackageVoucherInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePackageVoucher>>,
+        TError,
+        {id: number;data: BodyType<PackageVoucherInput>},
+        TContext
+      > => {
+      return useMutation(getUpdatePackageVoucherMutationOptions(options));
+    }
+
+export const getRedeemPackageVoucherUrl = () => {
+
+
+
+
+  return `/api/vouchers/redeem`
+}
+
+/**
+ * @summary Redeem a voucher into a customer package
+ */
+export const redeemPackageVoucher = async (redeemVoucherInput: RedeemVoucherInput, options?: RequestInit): Promise<CustomerPackage> => {
+
+  return customFetch<CustomerPackage>(getRedeemPackageVoucherUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      redeemVoucherInput,)
+  }
+);}
+
+
+
+
+export const getRedeemPackageVoucherMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof redeemPackageVoucher>>, TError,{data: BodyType<RedeemVoucherInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof redeemPackageVoucher>>, TError,{data: BodyType<RedeemVoucherInput>}, TContext> => {
+
+const mutationKey = ['redeemPackageVoucher'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof redeemPackageVoucher>>, {data: BodyType<RedeemVoucherInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  redeemPackageVoucher(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RedeemPackageVoucherMutationResult = NonNullable<Awaited<ReturnType<typeof redeemPackageVoucher>>>
+    export type RedeemPackageVoucherMutationBody = BodyType<RedeemVoucherInput>
+    export type RedeemPackageVoucherMutationError = ErrorType<void>
+
+    /**
+ * @summary Redeem a voucher into a customer package
+ */
+export const useRedeemPackageVoucher = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof redeemPackageVoucher>>, TError,{data: BodyType<RedeemVoucherInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof redeemPackageVoucher>>,
+        TError,
+        {data: BodyType<RedeemVoucherInput>},
+        TContext
+      > => {
+      return useMutation(getRedeemPackageVoucherMutationOptions(options));
+    }
+
+export const getListMembershipBenefitsUrl = () => {
+
+
+
+
+  return `/api/membership-benefits`
+}
+
+/**
+ * @summary List configured membership benefits
+ */
+export const listMembershipBenefits = async ( options?: RequestInit): Promise<MembershipBenefit[]> => {
+
+  return customFetch<MembershipBenefit[]>(getListMembershipBenefitsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMembershipBenefitsQueryKey = () => {
+    return [
+    `/api/membership-benefits`
+    ] as const;
+    }
+
+
+export const getListMembershipBenefitsQueryOptions = <TData = Awaited<ReturnType<typeof listMembershipBenefits>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMembershipBenefits>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMembershipBenefitsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMembershipBenefits>>> = ({ signal }) => listMembershipBenefits({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMembershipBenefits>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMembershipBenefitsQueryResult = NonNullable<Awaited<ReturnType<typeof listMembershipBenefits>>>
+export type ListMembershipBenefitsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List configured membership benefits
+ */
+
+export function useListMembershipBenefits<TData = Awaited<ReturnType<typeof listMembershipBenefits>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMembershipBenefits>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMembershipBenefitsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateMembershipBenefitUrl = () => {
+
+
+
+
+  return `/api/membership-benefits`
+}
+
+/**
+ * @summary Create a membership benefit
+ */
+export const createMembershipBenefit = async (membershipBenefitInput: MembershipBenefitInput, options?: RequestInit): Promise<MembershipBenefit> => {
+
+  return customFetch<MembershipBenefit>(getCreateMembershipBenefitUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      membershipBenefitInput,)
+  }
+);}
+
+
+
+
+export const getCreateMembershipBenefitMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMembershipBenefit>>, TError,{data: BodyType<MembershipBenefitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createMembershipBenefit>>, TError,{data: BodyType<MembershipBenefitInput>}, TContext> => {
+
+const mutationKey = ['createMembershipBenefit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createMembershipBenefit>>, {data: BodyType<MembershipBenefitInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createMembershipBenefit(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateMembershipBenefitMutationResult = NonNullable<Awaited<ReturnType<typeof createMembershipBenefit>>>
+    export type CreateMembershipBenefitMutationBody = BodyType<MembershipBenefitInput>
+    export type CreateMembershipBenefitMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a membership benefit
+ */
+export const useCreateMembershipBenefit = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMembershipBenefit>>, TError,{data: BodyType<MembershipBenefitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createMembershipBenefit>>,
+        TError,
+        {data: BodyType<MembershipBenefitInput>},
+        TContext
+      > => {
+      return useMutation(getCreateMembershipBenefitMutationOptions(options));
+    }
+
+export const getUpdateMembershipBenefitUrl = (id: number,) => {
+
+
+
+
+  return `/api/membership-benefits/${id}`
+}
+
+/**
+ * @summary Update a membership benefit
+ */
+export const updateMembershipBenefit = async (id: number,
+    membershipBenefitInput: MembershipBenefitInput, options?: RequestInit): Promise<MembershipBenefit> => {
+
+  return customFetch<MembershipBenefit>(getUpdateMembershipBenefitUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      membershipBenefitInput,)
+  }
+);}
+
+
+
+
+export const getUpdateMembershipBenefitMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMembershipBenefit>>, TError,{id: number;data: BodyType<MembershipBenefitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMembershipBenefit>>, TError,{id: number;data: BodyType<MembershipBenefitInput>}, TContext> => {
+
+const mutationKey = ['updateMembershipBenefit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMembershipBenefit>>, {id: number;data: BodyType<MembershipBenefitInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateMembershipBenefit(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMembershipBenefitMutationResult = NonNullable<Awaited<ReturnType<typeof updateMembershipBenefit>>>
+    export type UpdateMembershipBenefitMutationBody = BodyType<MembershipBenefitInput>
+    export type UpdateMembershipBenefitMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a membership benefit
+ */
+export const useUpdateMembershipBenefit = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMembershipBenefit>>, TError,{id: number;data: BodyType<MembershipBenefitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateMembershipBenefit>>,
+        TError,
+        {id: number;data: BodyType<MembershipBenefitInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateMembershipBenefitMutationOptions(options));
     }
 
 export const getListStaffUrl = () => {
@@ -4768,6 +6200,77 @@ export function useListCustomers<TData = Awaited<ReturnType<typeof listCustomers
 
 
 
+export const getCreateCustomerUrl = () => {
+
+
+
+
+  return `/api/customers`
+}
+
+/**
+ * @summary Create a customer profile
+ */
+export const createCustomer = async (customerInput: CustomerInput, options?: RequestInit): Promise<CustomerListItem> => {
+
+  return customFetch<CustomerListItem>(getCreateCustomerUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerInput,)
+  }
+);}
+
+
+
+
+export const getCreateCustomerMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomer>>, TError,{data: BodyType<CustomerInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCustomer>>, TError,{data: BodyType<CustomerInput>}, TContext> => {
+
+const mutationKey = ['createCustomer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCustomer>>, {data: BodyType<CustomerInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createCustomer(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCustomerMutationResult = NonNullable<Awaited<ReturnType<typeof createCustomer>>>
+    export type CreateCustomerMutationBody = BodyType<CustomerInput>
+    export type CreateCustomerMutationError = ErrorType<void>
+
+    /**
+ * @summary Create a customer profile
+ */
+export const useCreateCustomer = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomer>>, TError,{data: BodyType<CustomerInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCustomer>>,
+        TError,
+        {data: BodyType<CustomerInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCustomerMutationOptions(options));
+    }
+
 export const getGetCustomerUrl = (id: number,) => {
 
 
@@ -4844,6 +6347,78 @@ export function useGetCustomer<TData = Awaited<ReturnType<typeof getCustomer>>, 
 
 
 
+
+export const getUpdateCustomerUrl = (id: number,) => {
+
+
+
+
+  return `/api/customers/${id}`
+}
+
+/**
+ * @summary Update a customer profile
+ */
+export const updateCustomer = async (id: number,
+    customerUpdate: CustomerUpdate, options?: RequestInit): Promise<CustomerListItem> => {
+
+  return customFetch<CustomerListItem>(getUpdateCustomerUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateCustomerMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomer>>, TError,{id: number;data: BodyType<CustomerUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCustomer>>, TError,{id: number;data: BodyType<CustomerUpdate>}, TContext> => {
+
+const mutationKey = ['updateCustomer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCustomer>>, {id: number;data: BodyType<CustomerUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateCustomer(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCustomerMutationResult = NonNullable<Awaited<ReturnType<typeof updateCustomer>>>
+    export type UpdateCustomerMutationBody = BodyType<CustomerUpdate>
+    export type UpdateCustomerMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a customer profile
+ */
+export const useUpdateCustomer = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomer>>, TError,{id: number;data: BodyType<CustomerUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCustomer>>,
+        TError,
+        {id: number;data: BodyType<CustomerUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateCustomerMutationOptions(options));
+    }
 
 export const getListVehiclesUrl = (params?: ListVehiclesParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -4929,6 +6504,77 @@ export function useListVehicles<TData = Awaited<ReturnType<typeof listVehicles>>
 
 
 
+export const getCreateVehicleUrl = () => {
+
+
+
+
+  return `/api/vehicles`
+}
+
+/**
+ * @summary Register a vehicle and its first plate record
+ */
+export const createVehicle = async (vehicleInput: VehicleInput, options?: RequestInit): Promise<VehicleDetail> => {
+
+  return customFetch<VehicleDetail>(getCreateVehicleUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      vehicleInput,)
+  }
+);}
+
+
+
+
+export const getCreateVehicleMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVehicle>>, TError,{data: BodyType<VehicleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createVehicle>>, TError,{data: BodyType<VehicleInput>}, TContext> => {
+
+const mutationKey = ['createVehicle'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createVehicle>>, {data: BodyType<VehicleInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createVehicle(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof createVehicle>>>
+    export type CreateVehicleMutationBody = BodyType<VehicleInput>
+    export type CreateVehicleMutationError = ErrorType<void>
+
+    /**
+ * @summary Register a vehicle and its first plate record
+ */
+export const useCreateVehicle = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVehicle>>, TError,{data: BodyType<VehicleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createVehicle>>,
+        TError,
+        {data: BodyType<VehicleInput>},
+        TContext
+      > => {
+      return useMutation(getCreateVehicleMutationOptions(options));
+    }
+
 export const getGetVehicleUrl = (id: number,) => {
 
 
@@ -5005,6 +6651,78 @@ export function useGetVehicle<TData = Awaited<ReturnType<typeof getVehicle>>, TE
 
 
 
+
+export const getUpdateVehicleUrl = (id: number,) => {
+
+
+
+
+  return `/api/vehicles/${id}`
+}
+
+/**
+ * @summary Update a vehicle and preserve plate history
+ */
+export const updateVehicle = async (id: number,
+    vehicleUpdate: VehicleUpdate, options?: RequestInit): Promise<VehicleDetail> => {
+
+  return customFetch<VehicleDetail>(getUpdateVehicleUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      vehicleUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateVehicleMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVehicle>>, TError,{id: number;data: BodyType<VehicleUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateVehicle>>, TError,{id: number;data: BodyType<VehicleUpdate>}, TContext> => {
+
+const mutationKey = ['updateVehicle'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateVehicle>>, {id: number;data: BodyType<VehicleUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateVehicle(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateVehicleMutationResult = NonNullable<Awaited<ReturnType<typeof updateVehicle>>>
+    export type UpdateVehicleMutationBody = BodyType<VehicleUpdate>
+    export type UpdateVehicleMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a vehicle and preserve plate history
+ */
+export const useUpdateVehicle = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVehicle>>, TError,{id: number;data: BodyType<VehicleUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateVehicle>>,
+        TError,
+        {id: number;data: BodyType<VehicleUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateVehicleMutationOptions(options));
+    }
 
 export const getListVehicleRecognitionEventsUrl = (params?: ListVehicleRecognitionEventsParams,) => {
   const normalizedParams = new URLSearchParams();

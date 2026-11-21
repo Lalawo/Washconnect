@@ -991,6 +991,34 @@ paths:
                 items:
                   $ref: "#/components/schemas/Transaction"
 
+  /customers/{id}/wallet:
+    post:
+      operationId: adjustCustomerWallet
+      tags: [wallet]
+      summary: Apply an audited wallet adjustment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WalletAdjustmentInput"
+      responses:
+        "200":
+          description: Updated wallet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Wallet"
+        "409":
+          description: Insufficient balance or duplicate request
+
   # MEMBERSHIP
   /membership:
     get:
@@ -1070,6 +1098,406 @@ paths:
           description: Invalid membership update
         "404":
           description: Membership not found
+
+  /programs:
+    get:
+      operationId: listLoyaltyPrograms
+      tags: [membership]
+      summary: List loyalty programs
+      responses:
+        "200":
+          description: Programs
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/LoyaltyProgram"
+    post:
+      operationId: createLoyaltyProgram
+      tags: [membership]
+      summary: Create a loyalty program
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoyaltyProgramInput"
+      responses:
+        "201":
+          description: Program created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltyProgram"
+  /programs/{id}:
+    patch:
+      operationId: updateLoyaltyProgram
+      tags: [membership]
+      summary: Update a loyalty program
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoyaltyProgramInput"
+      responses:
+        "200":
+          description: Program updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoyaltyProgram"
+        "404":
+          description: Program not found
+
+  /packages:
+    get:
+      operationId: listServicePackages
+      tags: [membership]
+      summary: List service packages
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Packages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ServicePackage"
+    post:
+      operationId: createServicePackage
+      tags: [membership]
+      summary: Create a service package
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServicePackageInput"
+      responses:
+        "201":
+          description: Package created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServicePackage"
+  /packages/{id}:
+    patch:
+      operationId: updateServicePackage
+      tags: [membership]
+      summary: Update a service package
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServicePackageInput"
+      responses:
+        "200":
+          description: Package updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServicePackage"
+        "404":
+          description: Package not found
+
+  /customers/{id}/packages:
+    get:
+      operationId: listCustomerPackages
+      tags: [customers]
+      summary: List a customer's package balances
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Customer package balances
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CustomerPackage"
+    post:
+      operationId: issueCustomerPackage
+      tags: [customers]
+      summary: Issue a package to a customer
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/IssueCustomerPackageInput"
+      responses:
+        "201":
+          description: Package issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPackage"
+        "409":
+          description: Idempotency key conflict or package unavailable
+
+  /customer-packages:
+    get:
+      operationId: listEligibleCustomerPackages
+      tags: [operations]
+      summary: List package balances eligible for a branch visit
+      parameters:
+        - name: customerId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: branchId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: vehicleType
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [motorcycle, car, commercial]
+        - name: mode
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [manual, self, automatic]
+      responses:
+        "200":
+          description: Eligible package balances
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CustomerPackage"
+        "403":
+          description: Branch access denied
+
+  /customer-packages/{id}/ledger:
+    get:
+      operationId: listCustomerPackageLedger
+      tags: [customers]
+      summary: List an entitlement's issue and usage history
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Ledger entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PackageLedgerEntry"
+  /customer-packages/{id}/adjust:
+    post:
+      operationId: adjustCustomerPackage
+      tags: [customers]
+      summary: Refund or adjust a package balance
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackageAdjustmentInput"
+      responses:
+        "200":
+          description: Package balance adjusted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPackage"
+        "409":
+          description: Insufficient balance or duplicate request
+
+  /vouchers:
+    get:
+      operationId: listPackageVouchers
+      tags: [membership]
+      summary: List package vouchers
+      responses:
+        "200":
+          description: Vouchers
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PackageVoucher"
+    post:
+      operationId: createPackageVoucher
+      tags: [membership]
+      summary: Create a package voucher
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackageVoucherInput"
+      responses:
+        "201":
+          description: Voucher created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackageVoucher"
+  /vouchers/{id}:
+    patch:
+      operationId: updatePackageVoucher
+      tags: [membership]
+      summary: Update a package voucher
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PackageVoucherInput"
+      responses:
+        "200":
+          description: Voucher updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PackageVoucher"
+        "404":
+          description: Voucher not found
+  /vouchers/redeem:
+    post:
+      operationId: redeemPackageVoucher
+      tags: [customers]
+      summary: Redeem a voucher into a customer package
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RedeemVoucherInput"
+      responses:
+        "201":
+          description: Voucher redeemed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerPackage"
+        "409":
+          description: Voucher is unavailable or was already redeemed
+
+  /membership-benefits:
+    get:
+      operationId: listMembershipBenefits
+      tags: [membership]
+      summary: List configured membership benefits
+      responses:
+        "200":
+          description: Benefits
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MembershipBenefit"
+    post:
+      operationId: createMembershipBenefit
+      tags: [membership]
+      summary: Create a membership benefit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MembershipBenefitInput"
+      responses:
+        "201":
+          description: Benefit created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembershipBenefit"
+  /membership-benefits/{id}:
+    patch:
+      operationId: updateMembershipBenefit
+      tags: [membership]
+      summary: Update a membership benefit
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MembershipBenefitInput"
+      responses:
+        "200":
+          description: Benefit updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MembershipBenefit"
+        "404":
+          description: Benefit not found
 
   /staff:
     get:
@@ -1233,6 +1661,25 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/CustomerListItem"
+    post:
+      operationId: createCustomer
+      tags: [customers]
+      summary: Create a customer profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerInput"
+      responses:
+        "201":
+          description: Customer created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerListItem"
+        "409":
+          description: Phone number already exists
 
   /customers/{id}:
     get:
@@ -1252,6 +1699,32 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CustomerDetail"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateCustomer
+      tags: [customers]
+      summary: Update a customer profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerUpdate"
+      responses:
+        "200":
+          description: Customer updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerListItem"
         "404":
           description: Not found
 
@@ -1279,6 +1752,25 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/VehicleListItem"
+    post:
+      operationId: createVehicle
+      tags: [vehicles]
+      summary: Register a vehicle and its first plate record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleInput"
+      responses:
+        "201":
+          description: Vehicle created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VehicleDetail"
+        "409":
+          description: Vehicle or relationship conflict
 
   /vehicles/{id}:
     get:
@@ -1294,6 +1786,32 @@ paths:
       responses:
         "200":
           description: Vehicle detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/VehicleDetail"
+        "404":
+          description: Not found
+    patch:
+      operationId: updateVehicle
+      tags: [vehicles]
+      summary: Update a vehicle and preserve plate history
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleUpdate"
+      responses:
+        "200":
+          description: Vehicle updated
           content:
             application/json:
               schema:
@@ -2046,6 +2564,9 @@ components:
         membershipId:
           type: integer
           minimum: 1
+        customerPackageId:
+          type: integer
+          minimum: 1
 
     OperationVisitActionInput:
       type: object
@@ -2701,6 +3222,27 @@ components:
         method:
           type: string
           enum: [momo, zalopay, visa, apple_pay, cash]
+        idempotencyKey:
+          type: string
+          minLength: 8
+          maxLength: 120
+
+    WalletAdjustmentInput:
+      type: object
+      required: [amount, reason, idempotencyKey]
+      properties:
+        amount:
+          type: number
+          not:
+            const: 0
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 300
+        idempotencyKey:
+          type: string
+          minLength: 8
+          maxLength: 120
 
     Transaction:
       type: object
@@ -2710,11 +3252,17 @@ components:
           type: integer
         type:
           type: string
-          enum: [topup, wash, refund]
+          enum: [topup, wash, refund, adjustment]
         amount:
           type: number
         description:
           type: string
+        balanceAfter:
+          type: ["number", "null"]
+        idempotencyKey:
+          type: ["string", "null"]
+        actorId:
+          type: ["string", "null"]
         createdAt:
           type: string
 
@@ -2849,6 +3397,320 @@ components:
         createdAt:
           type: string
           format: date-time
+    LoyaltyProgramInput:
+      type: object
+      required: [programCode, programName, description, status]
+      properties:
+        programCode:
+          type: string
+          minLength: 2
+          maxLength: 40
+        programName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 1000
+        status:
+          type: string
+          enum: [draft, active, suspended, ended]
+        startsAt:
+          type: ["string", "null"]
+          format: date-time
+        endsAt:
+          type: ["string", "null"]
+          format: date-time
+    LoyaltyProgram:
+      allOf:
+        - $ref: "#/components/schemas/LoyaltyProgramInput"
+        - type: object
+          required: [id, createdAt, updatedAt]
+          properties:
+            id:
+              type: integer
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    ServicePackageInput:
+      type: object
+      required: [packageCode, packageName, description, price, includedUses, coveredVehicleTypes, coveredModes, branchIds, status]
+      properties:
+        programId:
+          type: ["integer", "null"]
+        packageCode:
+          type: string
+          minLength: 2
+          maxLength: 40
+        packageName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 1000
+        price:
+          type: number
+          minimum: 0
+        includedUses:
+          type: integer
+          minimum: 1
+        validDays:
+          type: ["integer", "null"]
+          minimum: 1
+        coveredVehicleTypes:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [motorcycle, car, commercial]
+        coveredModes:
+          type: array
+          minItems: 1
+          items:
+            type: string
+            enum: [manual, self, automatic]
+        branchIds:
+          type: array
+          items:
+            type: integer
+            minimum: 1
+          description: Empty means all active network locations.
+        status:
+          type: string
+          enum: [draft, active, suspended, archived]
+    ServicePackage:
+      allOf:
+        - $ref: "#/components/schemas/ServicePackageInput"
+        - type: object
+          required: [id, createdAt, updatedAt]
+          properties:
+            id:
+              type: integer
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+
+    CustomerPackage:
+      type: object
+      required: [id, customerId, packageId, packageCode, packageName, status, totalUses, remainingUses, reservedUses, issuedAt, validFrom, expiresAt, branchIds, coveredVehicleTypes, coveredModes]
+      properties:
+        id:
+          type: integer
+        customerId:
+          type: integer
+        packageId:
+          type: integer
+        packageCode:
+          type: string
+        packageName:
+          type: string
+        status:
+          type: string
+          enum: [active, exhausted, expired, suspended]
+        totalUses:
+          type: integer
+        remainingUses:
+          type: integer
+        reservedUses:
+          type: integer
+        issuedAt:
+          type: string
+          format: date-time
+        validFrom:
+          type: string
+          format: date-time
+        expiresAt:
+          type: ["string", "null"]
+          format: date-time
+        branchIds:
+          type: array
+          items:
+            type: integer
+        coveredVehicleTypes:
+          type: array
+          items:
+            type: string
+            enum: [motorcycle, car, commercial]
+        coveredModes:
+          type: array
+          items:
+            type: string
+            enum: [manual, self, automatic]
+        voucherCode:
+          type: ["string", "null"]
+
+    IssueCustomerPackageInput:
+      type: object
+      required: [packageId, idempotencyKey]
+      properties:
+        packageId:
+          type: integer
+          minimum: 1
+        expiresAt:
+          type: ["string", "null"]
+          format: date-time
+        idempotencyKey:
+          type: string
+          minLength: 8
+          maxLength: 120
+        reason:
+          type: string
+          maxLength: 300
+    PackageAdjustmentInput:
+      type: object
+      required: [delta, action, reason, idempotencyKey]
+      properties:
+        delta:
+          type: integer
+          not:
+            const: 0
+        action:
+          type: string
+          enum: [refund, adjustment]
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 300
+        idempotencyKey:
+          type: string
+          minLength: 8
+          maxLength: 120
+    PackageLedgerEntry:
+      type: object
+      required: [id, entitlementId, action, remainingDelta, reservedDelta, remainingAfter, reservedAfter, visitId, branchId, idempotencyKey, actorId, reason, createdAt]
+      properties:
+        id:
+          type: integer
+        entitlementId:
+          type: integer
+        action:
+          type: string
+          enum: [issue, reserve, redeem, release, refund, adjustment]
+        remainingDelta:
+          type: integer
+        reservedDelta:
+          type: integer
+        remainingAfter:
+          type: integer
+        reservedAfter:
+          type: integer
+        visitId:
+          type: ["integer", "null"]
+        branchId:
+          type: ["integer", "null"]
+        idempotencyKey:
+          type: string
+        actorId:
+          type: ["string", "null"]
+        reason:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    PackageVoucherInput:
+      type: object
+      required: [code, packageId, maxRedemptions, startsAt, expiresAt, status]
+      properties:
+        code:
+          type: string
+          minLength: 3
+          maxLength: 60
+        packageId:
+          type: integer
+          minimum: 1
+        maxRedemptions:
+          type: ["integer", "null"]
+          minimum: 1
+        startsAt:
+          type: ["string", "null"]
+          format: date-time
+        expiresAt:
+          type: ["string", "null"]
+          format: date-time
+        status:
+          type: string
+          enum: [active, paused, expired]
+    PackageVoucher:
+      allOf:
+        - $ref: "#/components/schemas/PackageVoucherInput"
+        - type: object
+          required: [id, redeemedCount, createdAt, updatedAt]
+          properties:
+            id:
+              type: integer
+            redeemedCount:
+              type: integer
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
+    RedeemVoucherInput:
+      type: object
+      required: [customerId, code, idempotencyKey]
+      properties:
+        customerId:
+          type: integer
+          minimum: 1
+        code:
+          type: string
+          minLength: 3
+          maxLength: 60
+        idempotencyKey:
+          type: string
+          minLength: 8
+          maxLength: 120
+
+    MembershipBenefitInput:
+      type: object
+      required: [tier, benefitCode, benefitName, description, benefitType, status]
+      properties:
+        tier:
+          type: string
+          enum: [bronze, silver, gold, platinum]
+        benefitCode:
+          type: string
+          minLength: 2
+          maxLength: 40
+        benefitName:
+          type: string
+          minLength: 2
+          maxLength: 120
+        description:
+          type: string
+          maxLength: 500
+        benefitType:
+          type: string
+          enum: [text, discount_percent, wallet_credit, wash_count]
+        value:
+          type: ["number", "null"]
+        status:
+          type: string
+          enum: [active, inactive]
+    MembershipBenefit:
+      allOf:
+        - $ref: "#/components/schemas/MembershipBenefitInput"
+        - type: object
+          required: [id, createdAt, updatedAt]
+          properties:
+            id:
+              type: integer
+            createdAt:
+              type: string
+              format: date-time
+            updatedAt:
+              type: string
+              format: date-time
 
     MembershipInput:
       type: object
@@ -3021,6 +3883,9 @@ components:
       properties:
         id:
           type: integer
+        customerType:
+          type: string
+          enum: [individual, business]
         name:
           type: string
         phone:
@@ -3039,6 +3904,80 @@ components:
         totalVisits:
           type: integer
         createdAt:
+          type: string
+        businessNames:
+          type: array
+          items:
+            type: string
+
+    CustomerInput:
+      type: object
+      required: [name, phone, customerType]
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 20
+        email:
+          type: ["string", "null"]
+          format: email
+        customerType:
+          type: string
+          enum: [individual, business]
+        businessName:
+          type: ["string", "null"]
+          maxLength: 160
+        taxCode:
+          type: ["string", "null"]
+          maxLength: 30
+        businessRole:
+          type: string
+          enum: [owner, administrator, driver]
+    CustomerUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+        phone:
+          type: string
+          minLength: 8
+          maxLength: 20
+        email:
+          type: ["string", "null"]
+          format: email
+        customerType:
+          type: string
+          enum: [individual, business]
+        businessName:
+          type: ["string", "null"]
+          maxLength: 160
+        taxCode:
+          type: ["string", "null"]
+          maxLength: 30
+        businessRole:
+          type: string
+          enum: [owner, administrator, driver]
+
+    CustomerBusinessLink:
+      type: object
+      required: [businessId, legalName, taxCode, role, status]
+      properties:
+        businessId:
+          type: integer
+        legalName:
+          type: string
+        taxCode:
+          type: ["string", "null"]
+        role:
+          type: string
+        status:
           type: string
 
     BranchCustomerListItem:
@@ -3129,6 +4068,9 @@ components:
       properties:
         id:
           type: integer
+        customerType:
+          type: string
+          enum: [individual, business]
         name:
           type: string
         phone:
@@ -3157,6 +4099,10 @@ components:
               type: integer
             expiryDate:
               type: ["string", "null"]
+            benefits:
+              type: array
+              items:
+                type: string
         vehicles:
           type: array
           items:
@@ -3165,6 +4111,49 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/WashSession"
+        businessLinks:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerBusinessLink"
+        packageBalances:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerPackage"
+        walletTransactions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Transaction"
+        recentVisits:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerWashVisit"
+
+    CustomerWashVisit:
+      type: object
+      required: [id, publicId, branchName, plateNumber, vehicleType, washMode, status, totalAmount, arrivedAt]
+      properties:
+        id:
+          type: integer
+        publicId:
+          type: string
+        branchName:
+          type: string
+        plateNumber:
+          type: string
+        vehicleType:
+          type: string
+        washMode:
+          type: string
+        status:
+          type: string
+        totalAmount:
+          type: number
+        arrivedAt:
+          type: string
+          format: date-time
+        exitedAt:
+          type: ["string", "null"]
+          format: date-time
 
     VehicleListItem:
       type: object
@@ -3194,6 +4183,10 @@ components:
           type: ["string", "null"]
         createdAt:
           type: string
+        plateHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/VehiclePlateRecord"
 
     VehicleDetail:
       type: object
@@ -3227,6 +4220,93 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/WashSession"
+        plateHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/VehiclePlateRecord"
+        customerRelations:
+          type: array
+          items:
+            $ref: "#/components/schemas/VehicleCustomerRelation"
+
+    VehicleInput:
+      type: object
+      required: [plateNumber, vehicleType, customerId]
+      properties:
+        plateNumber:
+          type: string
+          minLength: 3
+          maxLength: 20
+        vehicleType:
+          type: string
+          enum: [motorcycle, car, commercial]
+        brand:
+          type: ["string", "null"]
+        model:
+          type: ["string", "null"]
+        color:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        customerId:
+          type: integer
+          minimum: 1
+        relationshipType:
+          type: string
+          enum: [owner, user, driver]
+    VehicleUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        plateNumber:
+          type: string
+          minLength: 3
+          maxLength: 20
+        vehicleType:
+          type: string
+          enum: [motorcycle, car, commercial]
+        brand:
+          type: ["string", "null"]
+        model:
+          type: ["string", "null"]
+        color:
+          type: ["string", "null"]
+        notes:
+          type: ["string", "null"]
+        customerId:
+          type: integer
+          minimum: 1
+        relationshipType:
+          type: string
+          enum: [owner, user, driver]
+    VehiclePlateRecord:
+      type: object
+      required: [plateNumber, effectiveFrom, effectiveTo, source]
+      properties:
+        plateNumber:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date-time
+        effectiveTo:
+          type: ["string", "null"]
+          format: date-time
+        source:
+          type: string
+    VehicleCustomerRelation:
+      type: object
+      required: [customerId, customerName, customerPhone, relationshipType, status]
+      properties:
+        customerId:
+          type: integer
+        customerName:
+          type: string
+        customerPhone:
+          type: string
+        relationshipType:
+          type: string
+        status:
+          type: string
 
     VehicleRecognitionEvent:
       type: object

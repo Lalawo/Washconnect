@@ -16,6 +16,7 @@ import vehiclesRouter from "./vehicles";
 import operationsRouter from "./operations";
 import serviceCatalogRouter from "./serviceCatalog";
 import staffRouter from "./staff";
+import packagesRouter from "./packages";
 import tenancyRouter from "./tenancy";
 import { requireActivePortalUser, requirePermission } from "../lib/access-control";
 
@@ -49,6 +50,10 @@ router.use("/technician", requirePermission("technician.read", { platformOnly: t
 router.use("/technicians", requirePermission("staff.read", { platformOnly: true }));
 router.use("/customers", requirePermission("customers.read", { platformOnly: true }));
 router.use("/vehicles", requirePermission("vehicles.read", { platformOnly: true }));
+router.use("/programs", requirePermission("customers.read", { platformOnly: true }));
+router.use("/packages", requirePermission("customers.read", { platformOnly: true }));
+router.use("/vouchers", requirePermission("customers.read", { platformOnly: true }));
+router.use("/membership-benefits", requirePermission("customers.read", { platformOnly: true }));
 router.use("/services", requirePermission("operations.write", { platformOnly: true }));
 router.use("/staff", requirePermission("staff.read", { platformOnly: true }));
 router.use(branchesRouter);
@@ -66,5 +71,6 @@ router.use(vehiclesRouter);
 router.use(operationsRouter);
 router.use(serviceCatalogRouter);
 router.use(staffRouter);
+router.use(packagesRouter);
 
 export default router;

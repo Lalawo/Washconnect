@@ -17,6 +17,8 @@ import { PortalDashboard, OrganizationsPage, PartnersPage, PartnerProfilePage, B
 import { clerkAppearance, clerkProxyUrl, basePath, stripBase } from "@/auth/clerk";
 import { getGetMeQueryKey, useBootstrapPlatformAdmin, useGetMe } from "@workspace/api-client-react";
 import Support from "@/pages/support";
+import Customers from "@/pages/customers";
+import PackagesPage from "@/pages/portal/PackagesPage";
 import NotFound from "@/pages/not-found";
 import { ArrowRight, Droplets, LockKeyhole, Network, ShieldCheck } from "lucide-react";
 
@@ -193,6 +195,8 @@ function ClerkProviderWithRoutes() {
             <Route path="/locations"><PortalGate><LocationsPage /></PortalGate></Route>
             <Route path="/access"><PortalGate adminOnly><AccessUsersPage /></PortalGate></Route>
             <Route path="/operations"><PortalGate><PartnerOperationsPage /></PortalGate></Route>
+            <Route path="/customers"><PortalGate adminOnly><Customers /></PortalGate></Route>
+            <Route path="/packages"><PortalGate adminOnly><PackagesPage /></PortalGate></Route>
             <Route path="/support"><PortalGate><Support /></PortalGate></Route>
             <Route><PortalGate><NotFound /></PortalGate></Route>
           </Switch>

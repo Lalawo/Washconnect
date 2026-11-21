@@ -9,6 +9,7 @@ export const usersTable = pgTable("users", {
   email: text("email"),
   passwordHash: text("password_hash").notNull(),
   role: text("role").notNull().default("customer"),
+  customerType: text("customer_type").notNull().default("individual"),
   membershipTier: text("membership_tier").notNull().default("bronze"),
   walletBalance: numeric("wallet_balance", { precision: 15, scale: 2 }).notNull().default("0"),
   points: integer("points").notNull().default(0),

@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, membershipsTable, usersTable } from "@workspace/db";
+import { db, membershipsTable, membershipBenefitsTable, usersTable } from "@workspace/db";
 import { and, desc, eq } from "drizzle-orm";
 import {
   GetMembershipResponse,
@@ -10,13 +10,6 @@ import {
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
-
-const TIER_BENEFITS: Record<string, string[]> = {
-  bronze: ["Tích điểm cơ bản", "Ưu đãi sinh nhật 10%"],
-  silver: ["Tích điểm x1.5", "Giảm 5% mỗi lần rửa", "Ưu đãi sinh nhật 15%"],
-  gold: ["Tích điểm x2", "Giảm 10% mỗi lần rửa", "Ưu đãi sinh nhật 20%", "Ưu tiên đặt chỗ"],
-  platinum: ["Tích điểm x3", "Giảm 15% mỗi lần rửa", "Ưu đãi sinh nhật 30%", "Ưu tiên tuyệt đối", "Dịch vụ detailing miễn phí 2 lần/năm"],
-};
 
 const TIER_NEXT_POINTS: Record<string, number> = {
   bronze: 1000,
@@ -62,15 +55,7 @@ async function getMembershipCard(id: number) {
 router.get("/membership", async (req, res): Promise<void> => {
   const auth = req.headers.authorization;
   if (!auth) {
-    res.json({
-      userId: 0,
-      tier: "bronze",
-      points: 0,
-      totalWashes: 0,
-      nextTierPoints: 1000,
-      benefits: TIER_BENEFITS.bronze,
-      expiryDate: null,
-    });
+    res.status(401).json({ error: "Customer authentication required." });
     return;
   }
   try {
@@ -89,13 +74,22 @@ router.get("/membership", async (req, res): Promise<void> => {
         totalWashes: 0,
       }).returning();
     }
+    const benefits = await db.select({
+      benefitName: membershipBenefitsTable.benefitName,
+      description: membershipBenefitsTable.description,
+    }).from(membershipBenefitsTable).where(and(
+      eq(membershipBenefitsTable.tier, membership.tier),
+      eq(membershipBenefitsTable.status, "active"),
+    ));
     res.json(GetMembershipResponse.parse({
       userId: membership.userId,
       tier: membership.tier,
       points: membership.points,
       totalWashes: membership.totalWashes,
       nextTierPoints: TIER_NEXT_POINTS[membership.tier] ?? 0,
-      benefits: TIER_BENEFITS[membership.tier] ?? [],
+      benefits: benefits.map(({ benefitName, description }) =>
+        description ? `${benefitName}: ${description}` : benefitName,
+      ),
       expiryDate: membership.expiryDate?.toISOString() ?? null,
     }));
   } catch {

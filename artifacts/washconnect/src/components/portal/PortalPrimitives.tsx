@@ -199,7 +199,7 @@ export function textInputClass() {
   return "h-10 w-full rounded-lg border border-[#d5e1de] bg-white px-3 text-sm text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df] placeholder:text-[#9aabaa]";
 }
 
-export function formatDate(value?: string) {
+export function formatDate(value?: string | null) {
   if (!value) return "—";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("vi-VN", { year: "numeric", month: "short", day: "numeric" });

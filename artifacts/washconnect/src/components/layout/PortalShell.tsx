@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   Building2,
+  CreditCard,
   ChevronRight,
   CircleHelp,
   Droplets,
@@ -13,6 +14,7 @@ import {
   Palette,
   ShieldCheck,
   UsersRound,
+  UserRoundSearch,
 } from "lucide-react";
 import type { PortalAuthContext } from "@workspace/api-client-react";
 import { basePath } from "@/auth/clerk";
@@ -24,6 +26,8 @@ const adminNavigation = [
   { label: "Thương hiệu", href: "/brands", icon: Palette },
   { label: "Khu vực", href: "/regions", icon: MapPinned },
   { label: "Địa điểm", href: "/locations", icon: MapPinned },
+  { label: "Khách hàng", href: "/customers", icon: UserRoundSearch },
+  { label: "Gói & quyền lợi", href: "/packages", icon: CreditCard },
   { label: "Tài khoản & quyền", href: "/access", icon: ShieldCheck },
   { label: "Vận hành", href: "/operations", icon: Activity },
 ];

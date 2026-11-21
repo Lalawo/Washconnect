@@ -4,6 +4,7 @@ import {
   getGetMeQueryKey,
   getListBranchCustomersQueryKey,
   getListBranchesQueryKey,
+  getListEligibleCustomerPackagesQueryKey,
   getListOperationServicesQueryKey,
   getListOperationVisitsQueryKey,
   useApplyOperationVisitAction,
@@ -12,6 +13,7 @@ import {
   useGetMe,
   useListBranches,
   useListBranchCustomers,
+  useListEligibleCustomerPackages,
   useListOperationServices,
   useListOperationVisits,
   useUpdateOperationVisit,
@@ -112,6 +114,7 @@ export function StaffWorkbench({ technician = false }: Props) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [selectedServices, setSelectedServices] = useState<string[]>([]);
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "qr" | "package" | "corporate">("cash");
+  const [selectedCustomerPackageId, setSelectedCustomerPackageId] = useState("");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -139,6 +142,19 @@ export function StaffWorkbench({ technician = false }: Props) {
       },
     },
   );
+  const eligiblePackageParams = {
+    customerId: ordering?.customerId ?? 0,
+    branchId: resolvedBranchId ?? 0,
+    vehicleType: ordering?.type ?? "car",
+    mode: ordering?.mode ?? "manual",
+  };
+  const eligiblePackagesQuery = useListEligibleCustomerPackages(eligiblePackageParams, {
+    query: {
+      queryKey: getListEligibleCustomerPackagesQueryKey(eligiblePackageParams),
+      enabled: Boolean(ordering && paymentMethod === "package" && ordering.customerKind === "customer" && ordering.customerId && resolvedBranchId),
+      retry: 1,
+    },
+  });
 
   const allVisits = visitsQuery.data ?? [];
   const visibleVisits = useMemo(() => allVisits.filter((visit) => {
@@ -160,6 +176,7 @@ export function StaffWorkbench({ technician = false }: Props) {
       activeServices.find((service) => service.name === visitService.name)?.code ?? visitService.name
     ));
     setPaymentMethod(visit.paymentMethod);
+    setSelectedCustomerPackageId("");
     setError("");
   };
   const submitIntake = () => {
@@ -196,9 +213,22 @@ export function StaffWorkbench({ technician = false }: Props) {
   };
   const saveOrder = () => {
     if (!ordering || !selectedServices.length) { setError("Vui lòng chọn ít nhất một dịch vụ."); return; }
+    if (paymentMethod === "package" && (!ordering.customerId || !selectedCustomerPackageId)) {
+      setError("Chọn hồ sơ khách hàng và gói còn hiệu lực trước khi xác nhận.");
+      return;
+    }
     setError("");
-    confirmOrder.mutate({ id: ordering.id, data: { services: selectedServices, paymentMethod } }, {
-      onSuccess: () => { setOrdering(null); setNotice("Đã xác nhận dịch vụ cho lượt xe."); refreshVisits(); },
+    confirmOrder.mutate({ id: ordering.id, data: {
+      services: selectedServices,
+      paymentMethod,
+      customerPackageId: paymentMethod === "package" ? Number(selectedCustomerPackageId) : undefined,
+    } }, {
+      onSuccess: () => {
+        setOrdering(null);
+        setNotice("Đã xác nhận dịch vụ cho lượt xe.");
+        refreshVisits();
+        void queryClient.invalidateQueries({ queryKey: getListEligibleCustomerPackagesQueryKey() });
+      },
       onError: (e) => setError(errorText(e)),
     });
   };
@@ -212,6 +242,7 @@ export function StaffWorkbench({ technician = false }: Props) {
           mark_paid: "Đã ghi nhận trạng thái thanh toán.", rework: "Đã chuyển xe sang làm lại.", exit: "Đã hoàn tất lượt xe.",
         };
         setNotice(messages[action]); setBusyId(null); refreshVisits();
+        if (action === "start_wash") void queryClient.invalidateQueries({ queryKey: getListEligibleCustomerPackagesQueryKey() });
       },
       onError: (e) => { setError(errorText(e)); setBusyId(null); },
     });
@@ -349,7 +380,20 @@ export function StaffWorkbench({ technician = false }: Props) {
         const checked = selectedServices.includes(service.code) || ordering.services.some((s) => s.name === service.name && selectedServices.includes(s.name));
         return <label className={`sw-service-choice ${checked ? "selected" : ""}`} key={service.id}><input type="checkbox" checked={checked} onChange={(e) => setSelectedServices(e.target.checked ? [...selectedServices.filter((s) => s !== service.name), service.code] : selectedServices.filter((s) => s !== service.code && s !== service.name))} /><span className="sw-service-check"><Check size={13} /></span><span className="sw-service-copy"><strong>{service.name}</strong><small>{service.description || service.code}</small></span><b>{money(price)}</b></label>;
       })}</div>}
-      <div className="sw-order-payment"><FormField label="Phương thức ghi nhận"><select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as typeof paymentMethod)}>{Object.entries(paymentLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></FormField><p>Chỉ lưu lựa chọn phương thức. Không thực hiện giao dịch thanh toán tại đây.</p></div>
+      <div className="sw-order-payment"><FormField label="Phương thức ghi nhận"><select value={paymentMethod} onChange={(e) => { setPaymentMethod(e.target.value as typeof paymentMethod); setSelectedCustomerPackageId(""); }}>{Object.entries(paymentLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></FormField><p>Chỉ lưu lựa chọn phương thức. Không thực hiện giao dịch thanh toán tại đây.</p></div>
+      {paymentMethod === "package" && <div className="sw-customer-package">
+        <FormField label="Gói khách hàng sử dụng">
+          {!ordering.customerId || ordering.customerKind !== "customer"
+            ? <select disabled><option>Khách chưa gắn hồ sơ</option></select>
+            : <select value={selectedCustomerPackageId} onChange={(e) => setSelectedCustomerPackageId(e.target.value)} disabled={eligiblePackagesQuery.isLoading || eligiblePackagesQuery.isError}>
+              <option value="">{eligiblePackagesQuery.isLoading ? "Đang kiểm tra gói..." : "Chọn gói còn lượt"}</option>
+              {(eligiblePackagesQuery.data ?? []).map((item) => <option value={item.id} key={item.id}>{item.packageName} · còn {item.remainingUses} lượt{item.expiresAt ? ` · hết hạn ${new Date(item.expiresAt).toLocaleDateString("vi-VN")}` : ""}</option>)}
+            </select>}
+        </FormField>
+        {ordering.customerId && ordering.customerKind === "customer" && !eligiblePackagesQuery.isLoading && !eligiblePackagesQuery.isError && !eligiblePackagesQuery.data?.length && <p>Khách hàng chưa có gói phù hợp tại cơ sở này.</p>}
+        {eligiblePackagesQuery.isError && <p role="alert">Không thể kiểm tra gói khách hàng. Tải lại và thử lại.</p>}
+        {!ordering.customerId && <p>Tra cứu và gắn hồ sơ khách hàng tại bước tiếp nhận để dùng gói.</p>}
+      </div>}
       <ModalError error={error} />
       <div className="sw-modal-actions"><button className="sw-text-button" onClick={() => setOrdering(null)}>Để sau</button><button className="sw-primary-button" onClick={saveOrder} disabled={confirmOrder.isPending || servicesQuery.isLoading}>{confirmOrder.isPending ? "Đang xác nhận..." : <><Check size={16} /> Chốt dịch vụ</>}</button></div>
     </Modal>}

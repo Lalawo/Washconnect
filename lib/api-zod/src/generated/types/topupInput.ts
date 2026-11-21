@@ -10,4 +10,9 @@ import type { TopupInputMethod } from './topupInputMethod';
 export interface TopupInput {
   amount: number;
   method: TopupInputMethod;
+  /**
+     * @minLength 8
+     * @maxLength 120
+     */
+  idempotencyKey?: string;
 }

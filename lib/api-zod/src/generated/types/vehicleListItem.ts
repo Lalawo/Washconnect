@@ -5,6 +5,7 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { VehiclePlateRecord } from './vehiclePlateRecord';
 
 export interface VehicleListItem {
   id: number;
@@ -23,4 +24,5 @@ export interface VehicleListItem {
   /** @nullable */
   lastWash?: string | null;
   createdAt: string;
+  plateHistory?: VehiclePlateRecord[];
 }

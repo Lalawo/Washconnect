@@ -12,3 +12,5 @@ export * from "./washVisits";
 export * from "./washServices";
 export * from "./tenancy";
 export * from "./accessControl";
+export * from "./customer360";
+export * from "./packages";

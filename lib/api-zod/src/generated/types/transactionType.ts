@@ -13,4 +13,5 @@ export const TransactionType = {
   topup: 'topup',
   wash: 'wash',
   refund: 'refund',
+  adjustment: 'adjustment',
 } as const;
