@@ -18,6 +18,7 @@ import { clerkAppearance, clerkProxyUrl, basePath, stripBase } from "@/auth/cler
 import { getGetMeQueryKey, useBootstrapPlatformAdmin, useGetMe } from "@workspace/api-client-react";
 import Support from "@/pages/support";
 import Customers from "@/pages/customers";
+import VehiclesPage from "@/pages/vehicles";
 import PackagesPage from "@/pages/portal/PackagesPage";
 import SalesPaymentsPage from "@/pages/portal/SalesPaymentsPage";
 import DeviceInventory from "@/pages/modules/Devices";
@@ -201,6 +202,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/devices"><PortalGate><DeviceInventory /></PortalGate></Route>
             <Route path="/reports"><PortalGate><Reports /></PortalGate></Route>
             <Route path="/customers"><PortalGate adminOnly><Customers /></PortalGate></Route>
+            <Route path="/vehicles"><PortalGate adminOnly><VehiclesPage /></PortalGate></Route>
             <Route path="/packages"><PortalGate adminOnly><PackagesPage /></PortalGate></Route>
             <Route path="/sales"><PortalGate adminOnly><SalesPaymentsPage /></PortalGate></Route>
             <Route path="/support"><PortalGate><Support /></PortalGate></Route>

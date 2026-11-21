@@ -66,6 +66,7 @@ export default function Customers() {
   const cache = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [tierFilter, setTierFilter] = useState("all");
+  const [customerTypeFilter, setCustomerTypeFilter] = useState("all");
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [draft, setDraft] = useState<CustomerInput>(emptyCustomer);
@@ -87,6 +88,9 @@ export default function Customers() {
     },
   });
   const customers = customersQuery.data ?? [];
+  const visibleCustomers = customers.filter((customer) =>
+    customerTypeFilter === "all" || customer.customerType === customerTypeFilter,
+  );
 
   async function submitCustomer(event: FormEvent) {
     event.preventDefault();
@@ -117,7 +121,7 @@ export default function Customers() {
   function exportCustomers() {
     const rows: (string | number)[][] = [
       ["Khách hàng", "Loại", "Điện thoại", "Email", "Hạng", "Điểm", "Số xe", "Số lượt", "Ví (VND)", "Ngày đăng ký"],
-      ...customers.map((customer: CustomerListItem) => [
+      ...visibleCustomers.map((customer: CustomerListItem) => [
         customer.name,
         customer.customerType === "business" ? "Doanh nghiệp" : "Cá nhân",
         customer.phone,
@@ -141,7 +145,7 @@ export default function Customers() {
         description="Hồ sơ cá nhân/doanh nghiệp, xe, lịch sử rửa, gói còn lại và sổ ví từ cùng một nguồn dữ liệu."
         actions={
           <>
-            <Button variant="outline" onClick={exportCustomers} disabled={!customers.length}>
+            <Button variant="outline" onClick={exportCustomers} disabled={!visibleCustomers.length}>
               <Download className="mr-2 h-4 w-4" />Xuất CSV
             </Button>
             <Button onClick={() => { setCreateError(""); setCreateNotice(""); setCreateOpen(true); }}>
@@ -152,9 +156,9 @@ export default function Customers() {
       />
       {createNotice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{createNotice}</p>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <MetricCard label="Khách hàng" value={customers.length} note="Theo bộ lọc hiện tại" />
-        <MetricCard label="Tổng lượt ghé" value={customers.reduce((sum, customer) => sum + customer.totalVisits, 0)} note="Phiên và lượt tại trạm" color="green" />
-        <MetricCard label="Tổng điểm hiện có" value={customers.reduce((sum, customer) => sum + customer.points, 0).toLocaleString("vi-VN")} note="Trong danh sách đang xem" color="amber" />
+        <MetricCard label="Khách hàng" value={visibleCustomers.length} note="Theo bộ lọc hiện tại" />
+        <MetricCard label="Tổng lượt ghé" value={visibleCustomers.reduce((sum, customer) => sum + customer.totalVisits, 0)} note="Phiên và lượt tại trạm" color="green" />
+        <MetricCard label="Tổng điểm hiện có" value={visibleCustomers.reduce((sum, customer) => sum + customer.points, 0).toLocaleString("vi-VN")} note="Trong danh sách đang xem" color="amber" />
       </div>
 
       <Card className="overflow-hidden rounded-xl border-slate-200">
@@ -167,6 +171,11 @@ export default function Customers() {
             <option value="all">Tất cả hạng thành viên</option>
             {tiers.map((tier) => <option key={tier} value={tier}>{tier}</option>)}
           </select>
+          <select value={customerTypeFilter} onChange={(event) => setCustomerTypeFilter(event.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Lọc theo loại khách hàng" data-testid="select-customer-type">
+            <option value="all">Tất cả loại khách</option>
+            <option value="individual">Cá nhân</option>
+            <option value="business">Doanh nghiệp</option>
+          </select>
         </div>
         {customersQuery.isError ? (
           <div role="alert" className="p-6 text-sm text-rose-700">{getApiError(customersQuery.error)}</div>
@@ -177,7 +186,7 @@ export default function Customers() {
             <Table>
               <TableHeader><TableRow><TableHead>Khách hàng</TableHead><TableHead>Điện thoại</TableHead><TableHead>Hạng</TableHead><TableHead className="text-right">Lượt</TableHead><TableHead className="text-right">Điểm</TableHead><TableHead className="text-right">Số dư ví</TableHead><TableHead>Ngày đăng ký</TableHead><TableHead className="w-12" /></TableRow></TableHeader>
               <TableBody>
-                {customers.map((customer) => (
+                {visibleCustomers.map((customer) => (
                   <TableRow key={customer.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setSelectedCustomerId(customer.id)}>
                     <TableCell className="font-semibold">{customer.name}<span className="ml-2 text-[10px] font-normal uppercase text-slate-400">{customer.customerType === "business" ? "Doanh nghiệp" : "Cá nhân"}</span>{customer.businessNames?.[0] && <p className="mt-1 text-xs font-normal text-slate-500">{customer.businessNames.join(", ")}</p>}</TableCell>
                     <TableCell>{customer.phone}</TableCell>
@@ -189,7 +198,7 @@ export default function Customers() {
                     <TableCell><Button variant="ghost" size="icon" aria-label={`Xem ${customer.name}`}><Eye className="h-4 w-4 text-slate-500" /></Button></TableCell>
                   </TableRow>
                 ))}
-                {!customers.length && <TableRow><TableCell colSpan={8} className="h-28 text-center text-slate-500">Không có khách hàng phù hợp với bộ lọc.</TableCell></TableRow>}
+                {!visibleCustomers.length && <TableRow><TableCell colSpan={8} className="h-28 text-center text-slate-500">Không có khách hàng phù hợp với bộ lọc.</TableCell></TableRow>}
               </TableBody>
             </Table>
           </div>
@@ -369,6 +378,7 @@ function CustomerDetailPanel({ detail, onSaved }: { detail: CustomerDetail; onSa
           <Field label="Email"><Input type="email" value={editDraft.email ?? ""} onChange={(e) => setEditDraft({ ...editDraft, email: e.target.value || null })} /></Field>
           <Field label="Loại hồ sơ"><select value={editDraft.customerType ?? "individual"} onChange={(e) => setEditDraft({ ...editDraft, customerType: e.target.value as CustomerUpdate["customerType"] })} className="h-10 w-full rounded-md border border-input bg-white px-3 text-sm"><option value="individual">Cá nhân</option><option value="business">Doanh nghiệp</option></select></Field>
           {editDraft.customerType === "business" && <><Field label="Tên doanh nghiệp"><Input value={editDraft.businessName ?? ""} onChange={(e) => setEditDraft({ ...editDraft, businessName: e.target.value })} /></Field><Field label="Mã số thuế"><Input value={editDraft.taxCode ?? ""} onChange={(e) => setEditDraft({ ...editDraft, taxCode: e.target.value })} /></Field></>}
+          {editDraft.customerType === "business" && <Field label="Vai trò liên hệ"><select value={editDraft.businessRole ?? "owner"} onChange={(e) => setEditDraft({ ...editDraft, businessRole: e.target.value as CustomerUpdate["businessRole"] })} className="h-10 w-full rounded-md border border-input bg-white px-3 text-sm"><option value="owner">Chủ doanh nghiệp</option><option value="administrator">Quản trị</option><option value="driver">Tài xế</option></select></Field>}
           {editError && <p role="alert" className="text-sm text-rose-700 sm:col-span-2">{editError}</p>}
           <div className="sm:col-span-2"><Button type="submit" disabled={updateCustomer.isPending}>{updateCustomer.isPending ? "Đang lưu…" : "Lưu hồ sơ"}</Button></div>
         </form>

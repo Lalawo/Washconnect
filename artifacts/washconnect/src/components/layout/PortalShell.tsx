@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   Building2,
+  CarFront,
   CreditCard,
   ChevronRight,
   CircleHelp,
@@ -29,6 +30,7 @@ const adminNavigation = [
   { label: "Khu vực", href: "/regions", icon: MapPinned },
   { label: "Địa điểm", href: "/locations", icon: MapPinned },
   { label: "Khách hàng", href: "/customers", icon: UserRoundSearch },
+  { label: "Phương tiện", href: "/vehicles", icon: CarFront },
   { label: "Gói & quyền lợi", href: "/packages", icon: CreditCard },
   { label: "Đơn hàng & thanh toán", href: "/sales", icon: ReceiptText },
   { label: "Thiết bị", href: "/devices", icon: Cpu },
