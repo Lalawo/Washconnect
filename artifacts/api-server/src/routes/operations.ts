@@ -5,6 +5,8 @@ import {
   ConfirmOperationOrderBody,
   ConfirmOperationOrderParams,
   CreateOperationVisitBody,
+  GetOperationLocationContextQueryParams,
+  GetOperationLocationContextResponse,
   ListOperationVisitsQueryParams,
   ListOperationVisitsResponse,
   ListOperationVisitsResponseItem,
@@ -14,6 +16,16 @@ import {
 import {
   branchesTable,
   db,
+  districtsTable,
+  locationBaysTable,
+  locationLanesTable,
+  locationOperatingHoursTable,
+  locationWashModelsTable,
+  locationZonesTable,
+  locationsTable,
+  provincesTable,
+  wardsTable,
+  washModelsTable,
   branchTransactionsTable,
   customerPackageEntitlementsTable,
   dailySettlementsTable,
@@ -33,7 +45,7 @@ import {
   type WashServicePricingRule,
   type WashOrderServiceSnapshot,
 } from "@workspace/db";
-import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
 import { membershipEligibilityError } from "../lib/membership-eligibility";
 import { findBranchCustomerAtBranch } from "../lib/branch-customers";
 import { consumeReservedPackageUse, releaseReservedPackageUse, reservePackageUse } from "../lib/customer-packages";
@@ -205,6 +217,185 @@ router.get("/operations/events", (req, res): void => {
     clearInterval(heartbeat);
     removeOperationEventClient(branchId, res);
   });
+});
+
+router.get("/operations/location-context", async (req, res): Promise<void> => {
+  const parsed = GetOperationLocationContextQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+
+  const { branchId } = parsed.data;
+  const [branch] = await db.select({ id: branchesTable.id })
+    .from(branchesTable)
+    .where(eq(branchesTable.id, branchId))
+    .limit(1);
+  if (!branch) {
+    res.status(404).json({ error: "Branch not found." });
+    return;
+  }
+
+  const [location] = await db
+    .select({
+      id: locationsTable.id,
+      locationCode: locationsTable.locationCode,
+      locationName: locationsTable.locationName,
+      address: locationsTable.address,
+      status: locationsTable.status,
+      provinceName: provincesTable.provinceName,
+      districtName: districtsTable.districtName,
+      wardName: wardsTable.wardName,
+    })
+    .from(locationsTable)
+    .leftJoin(provincesTable, eq(locationsTable.provinceId, provincesTable.id))
+    .leftJoin(districtsTable, eq(locationsTable.districtId, districtsTable.id))
+    .leftJoin(wardsTable, eq(locationsTable.wardId, wardsTable.id))
+    .where(eq(locationsTable.legacyBranchId, branchId))
+    .limit(1);
+
+  const base = {
+    branchId,
+    linked: Boolean(location),
+    location: location ?? null,
+    washModels: [] as Array<{
+      modelCode: string;
+      modelName: string;
+      effectiveFrom: string;
+      effectiveTo: string | null;
+    }>,
+    operatingHours: [] as Array<{
+      dayOfWeek: number;
+      opensAt: string | null;
+      closesAt: string | null;
+      isClosed: boolean;
+    }>,
+    zones: [] as Array<{ zoneCode: string; zoneName: string; zoneType: string }>,
+    lanes: [] as Array<{
+      laneCode: string;
+      laneName: string;
+      direction: "entry" | "exit" | "both";
+      status: string;
+    }>,
+    bays: [] as Array<{
+      bayCode: string;
+      bayName: string;
+      bayType: "MANUAL_BAY" | "SELF_SERVICE_BAY" | "AUTOMATIC_BAY" | "WAITING_BAY" | "DETAILING_BAY";
+      zoneCode: string;
+      zoneName: string;
+      washModelName: string | null;
+      machineConfigured: boolean;
+      status: string;
+    }>,
+  };
+  if (!location) {
+    res.json(GetOperationLocationContextResponse.parse(base));
+    return;
+  }
+
+  const now = new Date();
+  const localDate = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(now);
+  const weekday = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    weekday: "short",
+  }).format(now);
+  const dayOfWeek = ({ Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 } as const)[
+    weekday as "Sun" | "Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat"
+  ];
+
+  const [washModels, hours, zones, lanes, bays] = await Promise.all([
+    db.select({
+      modelCode: washModelsTable.modelCode,
+      modelName: washModelsTable.modelName,
+      effectiveFrom: locationWashModelsTable.effectiveFrom,
+      effectiveTo: locationWashModelsTable.effectiveTo,
+    })
+      .from(locationWashModelsTable)
+      .innerJoin(washModelsTable, eq(locationWashModelsTable.washModelId, washModelsTable.id))
+      .where(and(
+        eq(locationWashModelsTable.locationId, location.id),
+        eq(locationWashModelsTable.enabled, true),
+        eq(locationWashModelsTable.status, "active"),
+        eq(washModelsTable.status, "active"),
+        lte(locationWashModelsTable.effectiveFrom, localDate),
+        or(isNull(locationWashModelsTable.effectiveTo), gte(locationWashModelsTable.effectiveTo, localDate)),
+      ))
+      .orderBy(asc(washModelsTable.modelName)),
+    db.select({
+      dayOfWeek: locationOperatingHoursTable.dayOfWeek,
+      opensAt: locationOperatingHoursTable.opensAt,
+      closesAt: locationOperatingHoursTable.closesAt,
+      isClosed: locationOperatingHoursTable.isClosed,
+    })
+      .from(locationOperatingHoursTable)
+      .where(and(
+        eq(locationOperatingHoursTable.locationId, location.id),
+        eq(locationOperatingHoursTable.dayOfWeek, dayOfWeek),
+        eq(locationOperatingHoursTable.status, "active"),
+        lte(locationOperatingHoursTable.effectiveFrom, localDate),
+        or(isNull(locationOperatingHoursTable.effectiveTo), gte(locationOperatingHoursTable.effectiveTo, localDate)),
+      ))
+      .orderBy(desc(locationOperatingHoursTable.effectiveFrom))
+      .limit(1),
+    db.select({
+      zoneCode: locationZonesTable.zoneCode,
+      zoneName: locationZonesTable.zoneName,
+      zoneType: locationZonesTable.zoneType,
+    })
+      .from(locationZonesTable)
+      .where(and(
+        eq(locationZonesTable.locationId, location.id),
+        eq(locationZonesTable.status, "active"),
+      ))
+      .orderBy(asc(locationZonesTable.zoneCode)),
+    db.select({
+      laneCode: locationLanesTable.laneCode,
+      laneName: locationLanesTable.laneName,
+      direction: locationLanesTable.direction,
+      status: locationLanesTable.status,
+    })
+      .from(locationLanesTable)
+      .where(and(
+        eq(locationLanesTable.locationId, location.id),
+        inArray(locationLanesTable.status, ["active", "maintenance"]),
+      ))
+      .orderBy(asc(locationLanesTable.laneCode)),
+    db.select({
+      bayCode: locationBaysTable.bayCode,
+      bayName: locationBaysTable.bayName,
+      bayType: locationBaysTable.bayType,
+      zoneCode: locationZonesTable.zoneCode,
+      zoneName: locationZonesTable.zoneName,
+      washModelName: washModelsTable.modelName,
+      machineId: locationBaysTable.machineId,
+      status: locationBaysTable.status,
+    })
+      .from(locationBaysTable)
+      .innerJoin(locationZonesTable, eq(locationBaysTable.zoneId, locationZonesTable.id))
+      .leftJoin(washModelsTable, eq(locationBaysTable.washModelId, washModelsTable.id))
+      .where(and(
+        eq(locationBaysTable.locationId, location.id),
+        inArray(locationBaysTable.status, ["active", "maintenance"]),
+        eq(locationZonesTable.status, "active"),
+      ))
+      .orderBy(asc(locationZonesTable.zoneCode), asc(locationBaysTable.bayCode)),
+  ]);
+  res.json(GetOperationLocationContextResponse.parse({
+    ...base,
+    washModels,
+    operatingHours: hours,
+    zones,
+    lanes,
+    bays: bays.map(({ machineId, ...bay }) => ({
+      ...bay,
+      machineConfigured: machineId !== null,
+    })),
+  }));
 });
 
 router.get("/operations/visits", async (req, res): Promise<void> => {

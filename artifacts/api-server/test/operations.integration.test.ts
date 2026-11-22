@@ -11,7 +11,14 @@ import {
   branchSettlementTermsTable,
   branchTransactionsTable,
   dailySettlementsTable,
+  locationBaysTable,
+  locationLanesTable,
+  locationOperatingHoursTable,
+  locationWashModelsTable,
+  locationZonesTable,
+  locationsTable,
   membershipsTable,
+  washModelsTable,
   operationShiftsTable,
   pool,
   transactionsTable,
@@ -32,6 +39,8 @@ let otherCustomerId: number | undefined;
 let membershipId: number | undefined;
 let boxId: number | undefined;
 let boxCode = "";
+let testLocationId: string | undefined;
+let testWashModelId: string | undefined;
 let server: ReturnType<typeof app.listen> | undefined;
 let baseUrl: string;
 const testRunId = crypto.randomUUID().replaceAll("-", "");
@@ -125,6 +134,64 @@ before(async () => {
     { boxId, boxCode, userId: customerId, status: "completed", plateNumber: "51C-888.88" },
     { boxId, boxCode, userId: otherCustomerId, status: "completed", plateNumber: "51C-777.77" },
   ]);
+  const [location] = await db.insert(locationsTable).values({
+    legacyBranchId: branchId,
+    locationCode: `OPS-LOCATION-${unique.slice(0, 10)}`,
+    locationName: "Operations station context test",
+    address: "Test-only station address",
+    status: "active",
+  }).returning({ id: locationsTable.id });
+  testLocationId = location.id;
+  const [washModel] = await db.insert(washModelsTable).values({
+    modelCode: `OPS-WASH-${unique.slice(0, 10)}`,
+    modelName: "Operations test wash model",
+  }).returning({ id: washModelsTable.id });
+  testWashModelId = washModel.id;
+  const todayDate = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const weekday = new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    weekday: "short",
+  }).format(new Date());
+  const dayOfWeek = ({ Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 } as const)[
+    weekday as "Sun" | "Mon" | "Tue" | "Wed" | "Thu" | "Fri" | "Sat"
+  ];
+  await db.insert(locationWashModelsTable).values({
+    locationId: testLocationId,
+    washModelId: testWashModelId,
+    effectiveFrom: todayDate,
+  });
+  await db.insert(locationOperatingHoursTable).values({
+    locationId: testLocationId,
+    dayOfWeek,
+    opensAt: "08:00",
+    closesAt: "18:00",
+    effectiveFrom: todayDate,
+  });
+  const [zone] = await db.insert(locationZonesTable).values({
+    locationId: testLocationId,
+    zoneCode: "OPS-WASH",
+    zoneName: "Operations wash zone",
+    zoneType: "washing",
+  }).returning({ id: locationZonesTable.id });
+  await db.insert(locationLanesTable).values({
+    locationId: testLocationId,
+    laneCode: "OPS-ENTRY",
+    laneName: "Operations entry",
+    direction: "entry",
+  });
+  await db.insert(locationBaysTable).values({
+    locationId: testLocationId,
+    zoneId: zone.id,
+    bayCode: "OPS-BAY",
+    bayName: "Operations test bay",
+    bayType: "MANUAL_BAY",
+    washModelId: testWashModelId,
+  });
 
   const app = express();
   app.use(express.json());
@@ -174,6 +241,17 @@ after(async () => {
     }
     if (boxId !== undefined) {
       await db.delete(washBoxesTable).where(eq(washBoxesTable.id, boxId));
+    }
+    if (testLocationId) {
+      await db.delete(locationBaysTable).where(eq(locationBaysTable.locationId, testLocationId));
+      await db.delete(locationLanesTable).where(eq(locationLanesTable.locationId, testLocationId));
+      await db.delete(locationZonesTable).where(eq(locationZonesTable.locationId, testLocationId));
+      await db.delete(locationOperatingHoursTable).where(eq(locationOperatingHoursTable.locationId, testLocationId));
+      await db.delete(locationWashModelsTable).where(eq(locationWashModelsTable.locationId, testLocationId));
+      await db.delete(locationsTable).where(eq(locationsTable.id, testLocationId));
+    }
+    if (testWashModelId) {
+      await db.delete(washModelsTable).where(eq(washModelsTable.id, testWashModelId));
     }
     if (membershipId !== undefined) {
       await db.delete(membershipsTable).where(eq(membershipsTable.id, membershipId));
@@ -647,4 +725,33 @@ test("prices orders by vehicle and wash mode, and honors branch service override
       testCreatedServiceIds.length = 0;
     }
   }
+});
+
+test("staff context resolves the station configuration for its authorized branch", async () => {
+  assert.ok(branchId);
+  const result = await get(`/operations/location-context?branchId=${branchId}`);
+  assert.equal(result.response.status, 200, JSON.stringify(result.body));
+  const context = result.body as {
+    branchId: number;
+    linked: boolean;
+    location: { locationName: string; address: string } | null;
+    washModels: Array<{ modelName: string }>;
+    operatingHours: Array<{ isClosed: boolean; opensAt: string | null; closesAt: string | null }>;
+    zones: Array<{ zoneCode: string }>;
+    lanes: Array<{ laneCode: string }>;
+    bays: Array<{ bayCode: string; zoneName: string; washModelName: string | null; machineConfigured: boolean }>;
+  };
+  assert.equal(context.branchId, branchId);
+  assert.equal(context.linked, true);
+  assert.equal(context.location?.locationName, "Operations station context test");
+  assert.ok(context.location?.address.includes("station"));
+  assert.equal(context.washModels[0]?.modelName, "Operations test wash model");
+  assert.equal(context.operatingHours[0]?.isClosed, false);
+  assert.equal(context.operatingHours[0]?.opensAt?.slice(0, 5), "08:00");
+  assert.equal(context.zones[0]?.zoneCode, "OPS-WASH");
+  assert.equal(context.lanes[0]?.laneCode, "OPS-ENTRY");
+  assert.equal(context.bays[0]?.bayCode, "OPS-BAY");
+  assert.equal(context.bays[0]?.zoneName, "Operations wash zone");
+  assert.equal(context.bays[0]?.washModelName, "Operations test wash model");
+  assert.equal(context.bays[0]?.machineConfigured, false);
 });

@@ -92,6 +92,7 @@ import type {
   GetCustomerPortalBusinessUsageParams,
   GetDailyOperationSettlementParams,
   GetNationwideBiParams,
+  GetOperationLocationContextParams,
   GetOperationShiftParams,
   GetVehicleRecognitionMetricsParams,
   GetVehicleRecognitionSettingsParams,
@@ -139,6 +140,7 @@ import type {
   ModeInput,
   NationwideBi,
   OperationAdjustmentInput,
+  OperationLocationContext,
   OperationOrderInput,
   OperationRefundInput,
   OperationService,
@@ -12723,6 +12725,90 @@ export const useUpdateOperationService = <TError = ErrorType<void>,
       > => {
       return useMutation(getUpdateOperationServiceMutationOptions(options));
     }
+
+export const getGetOperationLocationContextUrl = (params: GetOperationLocationContextParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/operations/location-context?${stringifiedParams}` : `/api/operations/location-context`
+}
+
+/**
+ * @summary Get the station configuration for an authorized branch
+ */
+export const getOperationLocationContext = async (params: GetOperationLocationContextParams, options?: RequestInit): Promise<OperationLocationContext> => {
+
+  return customFetch<OperationLocationContext>(getGetOperationLocationContextUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOperationLocationContextQueryKey = (params?: GetOperationLocationContextParams,) => {
+    return [
+    `/api/operations/location-context`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetOperationLocationContextQueryOptions = <TData = Awaited<ReturnType<typeof getOperationLocationContext>>, TError = ErrorType<void>>(params: GetOperationLocationContextParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOperationLocationContext>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOperationLocationContextQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOperationLocationContext>>> = ({ signal }) => getOperationLocationContext(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOperationLocationContext>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetOperationLocationContextQueryResult = NonNullable<Awaited<ReturnType<typeof getOperationLocationContext>>>
+export type GetOperationLocationContextQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get the station configuration for an authorized branch
+ */
+
+export function useGetOperationLocationContext<TData = Awaited<ReturnType<typeof getOperationLocationContext>>, TError = ErrorType<void>>(
+ params: GetOperationLocationContextParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOperationLocationContext>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetOperationLocationContextQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getListOperationVisitsUrl = (params: ListOperationVisitsParams,) => {
   const normalizedParams = new URLSearchParams();

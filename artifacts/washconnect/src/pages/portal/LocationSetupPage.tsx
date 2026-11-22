@@ -64,6 +64,20 @@ function today() {
   return new Date().toISOString().slice(0, 10);
 }
 
+function dateInput(value: string | null | undefined) {
+  return value ? value.slice(0, 10) : "";
+}
+
+function validDate(value: string | null | undefined) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+function validTime(value: string | null | undefined) {
+  return Boolean(value && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value.slice(0, 5)));
+}
+
 function emptyHours(): LocationOperatingHoursInput[] {
   return days.map(({ value }) => ({
     dayOfWeek: value,
@@ -134,14 +148,20 @@ export function LocationSetupPage({ authContext }: { authContext?: PortalAuthCon
     setModelAssignments(config.washModels.map((item) => ({
       washModelId: item.washModelId,
       enabled: item.enabled,
-      effectiveFrom: item.effectiveFrom,
-      effectiveTo: item.effectiveTo,
+      effectiveFrom: dateInput(item.effectiveFrom),
+      effectiveTo: dateInput(item.effectiveTo),
       status: item.status,
     })));
     const savedHours = new Map(config.operatingHours.map((item) => [item.dayOfWeek, item]));
     setHours(days.map(({ value }) => {
       const saved = savedHours.get(value);
-      return saved ? { ...saved } : {
+      return saved ? {
+        ...saved,
+        opensAt: saved.opensAt?.slice(0, 5) ?? null,
+        closesAt: saved.closesAt?.slice(0, 5) ?? null,
+        effectiveFrom: dateInput(saved.effectiveFrom),
+        effectiveTo: dateInput(saved.effectiveTo),
+      } : {
         dayOfWeek: value,
         opensAt: null,
         closesAt: null,
@@ -162,10 +182,31 @@ export function LocationSetupPage({ authContext }: { authContext?: PortalAuthCon
   const assignedModelIds = useMemo(() => new Set(modelAssignments.map((item) => item.washModelId)), [modelAssignments]);
   const activeZoneCodes = useMemo(() => new Set(zones.filter((zone) => zone.status === "active").map((zone) => zone.zoneCode.trim().toUpperCase())), [zones]);
   const configurationValid = hours.length === 7 &&
-    hours.every((item) => item.isClosed || Boolean(item.opensAt && item.closesAt && item.opensAt !== item.closesAt)) &&
-    zones.every((item) => item.zoneCode.trim() && item.zoneName.trim()) &&
-    lanes.every((item) => item.laneCode.trim() && item.laneName.trim()) &&
-    bays.every((item) => item.bayCode.trim() && item.bayName.trim() && activeZoneCodes.has(item.zoneCode.trim().toUpperCase()));
+    new Set(hours.map((item) => item.dayOfWeek)).size === 7 &&
+    hours.every((item) =>
+      validDate(item.effectiveFrom) &&
+      (!item.effectiveTo || (validDate(item.effectiveTo) && item.effectiveTo >= item.effectiveFrom)) &&
+      (item.isClosed
+        ? !item.opensAt && !item.closesAt
+        : validTime(item.opensAt) && validTime(item.closesAt) && item.opensAt! < item.closesAt!)
+    ) &&
+    modelAssignments.every((item) =>
+      validDate(item.effectiveFrom) &&
+      (!item.effectiveTo || (validDate(item.effectiveTo) && item.effectiveTo >= item.effectiveFrom))
+    ) &&
+    zones.every((item) => item.zoneCode.trim().length >= 2 && item.zoneName.trim().length >= 2) &&
+    new Set(zones.map((item) => item.zoneCode.trim().toUpperCase())).size === zones.length &&
+    lanes.every((item) => item.laneCode.trim() && item.laneName.trim().length >= 2) &&
+    new Set(lanes.map((item) => item.laneCode.trim().toUpperCase())).size === lanes.length &&
+    bays.every((item) =>
+      item.bayCode.trim() &&
+      item.bayName.trim().length >= 2 &&
+      activeZoneCodes.has(item.zoneCode.trim().toUpperCase()) &&
+      (!item.washModelId || modelAssignments.some((assignment) =>
+        assignment.washModelId === item.washModelId && assignment.enabled && assignment.status === "active"
+      ))
+    ) &&
+    new Set(bays.map((item) => item.bayCode.trim().toUpperCase())).size === bays.length;
 
   const setHour = (dayOfWeek: number, patch: Partial<LocationOperatingHoursInput>) =>
     setHours((current) => current.map((item) => item.dayOfWeek === dayOfWeek ? { ...item, ...patch } : item));
@@ -275,11 +316,11 @@ export function LocationSetupPage({ authContext }: { authContext?: PortalAuthCon
                         </nav>
                         <div className="p-4 sm:p-6">
                           {tab === "hours" && <section>
-                            <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><h3 className="font-semibold text-[#30494a]">Mô hình rửa và giờ mở cửa</h3><p className="mt-1 text-xs text-[#82918f]">Ngày trong tuần dùng 0 = Chủ nhật đến 6 = Thứ bảy; mỗi giờ có ngày hiệu lực.</p></div><div className="flex gap-2"><select value={newModelId} onChange={(event) => setNewModelId(event.target.value)} className={`${textInputClass()} min-w-48`} aria-label="Chọn mô hình rửa"><option value="">Chọn mô hình rửa</option>{activeWashModels.filter((model) => !assignedModelIds.has(model.id)).map((model) => <option key={model.id} value={model.id}>{model.modelName} · {model.modelCode}</option>)}</select><input type="date" value={modelEffectiveFrom} onChange={(event) => setModelEffectiveFrom(event.target.value)} className={`${textInputClass()} w-40`} aria-label="Ngày hiệu lực mô hình rửa" /><ActionButton kind="secondary" onClick={addModelAssignment} disabled={!newModelId}><Plus className="h-4 w-4" />Gắn mẫu</ActionButton></div></div>
+                            <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"><div><h3 className="font-semibold text-[#30494a]">Mô hình rửa và giờ mở cửa</h3><p className="mt-1 text-xs text-[#82918f]">Ngày trong tuần dùng 0 = Chủ nhật đến 6 = Thứ bảy; mỗi giờ có ngày hiệu lực.</p></div><div className="flex gap-2"><select value={newModelId} onChange={(event) => setNewModelId(event.target.value)} className={`${textInputClass()} min-w-48`} aria-label="Chọn mô hình rửa"><option value="">Chọn mô hình rửa</option>{activeWashModels.filter((model) => !assignedModelIds.has(model.id)).map((model) => <option key={model.id} value={model.id}>{model.modelName} · {model.modelCode}</option>)}</select><input type="date" value={modelEffectiveFrom} onChange={(event) => setModelEffectiveFrom(event.target.value)} className={`${textInputClass()} w-40`} aria-label="Ngày hiệu lực mô hình rửa" /><ActionButton kind="secondary" onClick={addModelAssignment} disabled={!newModelId || !validDate(modelEffectiveFrom)}><Plus className="h-4 w-4" />Gắn mẫu</ActionButton></div></div>
                             {washModelsQuery.isError && <div className="mb-4"><QueryState loading={false} error={washModelsQuery.error} onRetry={() => void washModelsQuery.refetch()} /></div>}
                             <div className="mb-6 space-y-2">{modelAssignments.length ? modelAssignments.map((item, index) => {
                               const model = washModels.find((entry) => entry.id === item.washModelId);
-                              return <div key={`${item.washModelId}-${item.effectiveFrom}-${index}`} className="grid gap-3 rounded-xl border border-[#e2ebe7] bg-white p-3 sm:grid-cols-[1fr_150px_140px_auto] sm:items-center"><div><p className="text-sm font-semibold text-[#354b4d]">{model?.modelName ?? "Mẫu rửa không khả dụng"}</p><p className="font-mono text-[10px] text-[#8a9a96]">{model?.modelCode ?? item.washModelId}</p></div><label className="flex items-center gap-2 text-xs text-[#617773]"><input type="checkbox" checked={item.enabled} onChange={(event) => setModelAssignments((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, enabled: event.target.checked } : row))} />Bật tại trạm</label><input type="date" value={item.effectiveFrom} onChange={(event) => setModelAssignments((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, effectiveFrom: event.target.value } : row))} className={textInputClass()} aria-label="Ngày hiệu lực mẫu rửa" /><button type="button" onClick={() => setModelAssignments((rows) => rows.filter((_, rowIndex) => rowIndex !== index))} className="rounded-lg p-2 text-[#a45c4e] hover:bg-[#fff3ef]" aria-label="Gỡ mô hình rửa"><Trash2 className="h-4 w-4" /></button></div>;
+                              return <div key={`${item.washModelId}-${item.effectiveFrom}-${index}`} className="grid gap-3 rounded-xl border border-[#e2ebe7] bg-white p-3 sm:grid-cols-[1fr_150px_140px_auto] sm:items-center"><div><p className="text-sm font-semibold text-[#354b4d]">{model?.modelName ?? "Mẫu rửa không khả dụng"}</p><p className="font-mono text-[10px] text-[#8a9a96]">{model?.modelCode ?? item.washModelId}</p></div><label className="flex items-center gap-2 text-xs text-[#617773]"><input type="checkbox" checked={item.enabled} onChange={(event) => setModelAssignments((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, enabled: event.target.checked, status: event.target.checked ? "active" : row.status } : row))} />Bật tại trạm</label><input type="date" value={item.effectiveFrom} onChange={(event) => setModelAssignments((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, effectiveFrom: event.target.value } : row))} className={textInputClass()} aria-label="Ngày hiệu lực mẫu rửa" /><button type="button" onClick={() => setModelAssignments((rows) => rows.filter((_, rowIndex) => rowIndex !== index))} className="rounded-lg p-2 text-[#a45c4e] hover:bg-[#fff3ef]" aria-label="Gỡ mô hình rửa"><Trash2 className="h-4 w-4" /></button></div>;
                             }) : <div className="rounded-lg border border-dashed border-[#d6e4df] p-5 text-center text-xs text-[#82918f]">Chưa gắn mô hình rửa cho trạm.</div>}</div>
                             <div className="mb-3 flex items-center gap-2"><Clock3 className="h-4 w-4 text-[#43827d]" /><h4 className="font-semibold text-[#354b4d]">Lịch mở cửa theo tuần</h4></div>
                             <div className="overflow-x-auto rounded-lg border border-[#e2ebe7]"><table className="w-full min-w-[780px] text-left"><thead><tr className="bg-[#f2f7f5] text-[10px] uppercase tracking-[.12em] text-[#718481]"><th className="px-4 py-3">Ngày</th><th className="px-4 py-3">Mở cửa</th><th className="px-4 py-3">Đóng cửa</th><th className="px-4 py-3">Đóng cả ngày</th><th className="px-4 py-3">Hiệu lực từ</th></tr></thead><tbody className="divide-y divide-[#edf1ef]">{days.map(({ value, label }) => { const item = hours.find((row) => row.dayOfWeek === value); if (!item) return null; return <tr key={value}><td className="px-4 py-3 text-sm font-semibold text-[#405a57]">{label}</td><td className="px-4 py-3"><input type="time" value={item.opensAt ?? ""} disabled={item.isClosed} onChange={(event) => setHour(value, { opensAt: event.target.value || null })} className={`${textInputClass()} max-w-36`} aria-label={`${label} mở cửa`} /></td><td className="px-4 py-3"><input type="time" value={item.closesAt ?? ""} disabled={item.isClosed} onChange={(event) => setHour(value, { closesAt: event.target.value || null })} className={`${textInputClass()} max-w-36`} aria-label={`${label} đóng cửa`} /></td><td className="px-4 py-3"><input type="checkbox" checked={item.isClosed} onChange={(event) => setHour(value, { isClosed: event.target.checked, opensAt: event.target.checked ? null : item.opensAt, closesAt: event.target.checked ? null : item.closesAt })} aria-label={`${label} đóng cả ngày`} /></td><td className="px-4 py-3"><input type="date" value={item.effectiveFrom} onChange={(event) => setHour(value, { effectiveFrom: event.target.value })} className={`${textInputClass()} max-w-44`} aria-label={`${label} ngày hiệu lực`} /></td></tr>; })}</tbody></table></div>

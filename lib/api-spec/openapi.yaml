@@ -3751,6 +3751,27 @@ paths:
           description: Service not found
         "409":
           description: A service with that code already exists in this scope
+  /operations/location-context:
+    get:
+      operationId: getOperationLocationContext
+      tags: [operations]
+      summary: Get the station configuration for an authorized branch
+      parameters:
+        - name: branchId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Station location, wash models, hours, zones, lanes, and bays
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationLocationContext"
+        "404":
+          description: Branch outside the user's assigned scope
   /operations/visits:
     get:
       operationId: listOperationVisits
@@ -8084,7 +8105,137 @@ components:
           type: string
           format: date-time
         customerName:
+          type: string
+
+    OperationLocationContext:
+      type: object
+      required: [branchId, linked, location, washModels, operatingHours, zones, lanes, bays]
+      properties:
+        branchId:
+          type: integer
+        linked:
+          type: boolean
+        location:
+          oneOf:
+            - $ref: "#/components/schemas/OperationStationLocation"
+            - type: "null"
+        washModels:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationStationWashModel"
+        operatingHours:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationStationHours"
+        zones:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationStationZone"
+        lanes:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationStationLane"
+        bays:
+          type: array
+          items:
+            $ref: "#/components/schemas/OperationStationBay"
+
+    OperationStationLocation:
+      type: object
+      required: [id, locationCode, locationName, address, status, provinceName, districtName, wardName]
+      properties:
+        id:
+          type: string
+          format: uuid
+        locationCode:
+          type: string
+        locationName:
+          type: string
+        address:
+          type: string
+        status:
+          type: string
+        provinceName:
           type: ["string", "null"]
+        districtName:
+          type: ["string", "null"]
+        wardName:
+          type: ["string", "null"]
+
+    OperationStationWashModel:
+      type: object
+      required: [modelCode, modelName, effectiveFrom, effectiveTo]
+      properties:
+        modelCode:
+          type: string
+        modelName:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: ["string", "null"]
+          format: date
+
+    OperationStationHours:
+      type: object
+      required: [dayOfWeek, opensAt, closesAt, isClosed]
+      properties:
+        dayOfWeek:
+          type: integer
+        opensAt:
+          type: ["string", "null"]
+        closesAt:
+          type: ["string", "null"]
+        isClosed:
+          type: boolean
+
+    OperationStationZone:
+      type: object
+      required: [zoneCode, zoneName, zoneType]
+      properties:
+        zoneCode:
+          type: string
+        zoneName:
+          type: string
+        zoneType:
+          type: string
+
+    OperationStationLane:
+      type: object
+      required: [laneCode, laneName, direction, status]
+      properties:
+        laneCode:
+          type: string
+        laneName:
+          type: string
+        direction:
+          type: string
+          enum: [entry, exit, both]
+        status:
+          type: string
+
+    OperationStationBay:
+      type: object
+      required: [bayCode, bayName, bayType, zoneCode, zoneName, washModelName, machineConfigured, status]
+      properties:
+        bayCode:
+          type: string
+        bayName:
+          type: string
+        bayType:
+          type: string
+          enum: [MANUAL_BAY, SELF_SERVICE_BAY, AUTOMATIC_BAY, WAITING_BAY, DETAILING_BAY]
+        zoneCode:
+          type: string
+        zoneName:
+          type: string
+        washModelName:
+          type: ["string", "null"]
+        machineConfigured:
+          type: boolean
+        status:
+          type: string
 
     CustomerBusinessUsageReport:
       type: object

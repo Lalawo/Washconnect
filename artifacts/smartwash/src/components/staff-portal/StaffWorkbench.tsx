@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetMeQueryKey,
+  getGetOperationLocationContextQueryKey,
   getListBranchCustomersQueryKey,
   getListBranchesQueryKey,
   getListEligibleCustomerPackagesQueryKey,
@@ -11,6 +12,7 @@ import {
   useConfirmOperationOrder,
   useCreateOperationVisit,
   useGetMe,
+  useGetOperationLocationContext,
   useListBranches,
   useListBranchCustomers,
   useListEligibleCustomerPackages,
@@ -94,6 +96,15 @@ export function StaffWorkbench({ technician = false }: Props) {
   const [branchId, setBranchId] = useState<number | null>(null);
   const activeBranch = branches.find((branch) => branch.id === branchId) ?? branches[0];
   const resolvedBranchId = activeBranch?.id;
+  const stationContextParams = { branchId: resolvedBranchId ?? 0 };
+  const stationContextQuery = useGetOperationLocationContext(stationContextParams, {
+    query: {
+      queryKey: getGetOperationLocationContextQueryKey(stationContextParams),
+      enabled: Boolean(resolvedBranchId),
+      refetchOnWindowFocus: true,
+      refetchInterval: 60_000,
+    },
+  });
   const visitParams = { branchId: resolvedBranchId as number };
   const visitsQuery = useListOperationVisits(visitParams, {
     query: { queryKey: getListOperationVisitsQueryKey(visitParams), enabled: Boolean(resolvedBranchId), retry: 1, refetchInterval: 8000, refetchOnWindowFocus: true },
@@ -287,6 +298,37 @@ export function StaffWorkbench({ technician = false }: Props) {
     {Boolean(resolvedBranchId) && <>
       <section className="sw-overview">
         <div className="sw-branch-strip"><div className="sw-branch-symbol"><Waves size={19} /></div><div><span className="sw-eyebrow">ĐIỂM ĐANG PHỤC VỤ</span><strong>{activeBranch?.name}</strong><span className="sw-address">{[activeBranch?.district, activeBranch?.address].filter(Boolean).join(" · ")}</span></div><span className={`sw-branch-status ${activeBranch?.status || "open"}`}><i />{activeBranch?.status === "closed" ? "Đã đóng" : activeBranch?.status === "maintenance" ? "Bảo trì" : activeBranch?.status === "busy" ? "Đang đông" : "Đang mở"}</span></div>
+        {stationContextQuery.isLoading && <div className="border-b border-[#284348] bg-[#12272a] px-5 py-4 text-xs text-[#91aaa5]">Đang tải cấu hình trạm rửa…</div>}
+        {stationContextQuery.isError && <div className="border-b border-[#284348] bg-[#2b2422] px-5 py-4 text-xs text-[#e9b2a3]">Không tải được cấu hình trạm. <button type="button" className="ml-1 font-bold underline" onClick={() => void stationContextQuery.refetch()}>Thử lại</button></div>}
+        {!stationContextQuery.isLoading && !stationContextQuery.isError && stationContextQuery.data?.linked && <div className="border-b border-[#284348] bg-[#12272a] px-5 py-4">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="min-w-52">
+              <span className="sw-eyebrow">VỊ TRÍ VÀ CẤU HÌNH TRẠM</span>
+              <strong className="mt-1 block text-sm text-[#e4f0ed]">{stationContextQuery.data.location?.locationName}</strong>
+              <span className="mt-1 block text-[11px] text-[#91aaa5]">{[
+                stationContextQuery.data.location?.address,
+                stationContextQuery.data.location?.wardName,
+                stationContextQuery.data.location?.districtName,
+                stationContextQuery.data.location?.provinceName,
+              ].filter(Boolean).join(" · ") || "Chưa có địa chỉ"}</span>
+              <span className="mt-2 block text-[11px] text-[#91aaa5]">Giờ hôm nay: {stationContextQuery.data.operatingHours[0]?.isClosed
+                ? "Nghỉ"
+                : stationContextQuery.data.operatingHours[0]?.opensAt && stationContextQuery.data.operatingHours[0]?.closesAt
+                  ? `${stationContextQuery.data.operatingHours[0].opensAt.slice(0, 5)}–${stationContextQuery.data.operatingHours[0].closesAt.slice(0, 5)}`
+                  : "Chưa cấu hình"}</span>
+            </div>
+            <div className="min-w-52 flex-1 space-y-2">
+              <div><span className="sw-eyebrow">MÔ HÌNH RỬA</span><div className="mt-1 flex flex-wrap gap-1.5">{stationContextQuery.data.washModels.length
+                ? stationContextQuery.data.washModels.map((model) => <span key={`${model.modelCode}-${model.effectiveFrom}`} className="rounded-full border border-[#2d5554] bg-[#173b3a] px-2.5 py-1 text-[10px] font-semibold text-[#a9e6d9]">{model.modelName}</span>)
+                : <span className="text-[11px] text-[#7e9994]">Chưa gắn mô hình</span>}</div></div>
+              <div><span className="sw-eyebrow">KHU VỰC / LÀN</span><div className="mt-1 flex flex-wrap gap-1.5">{stationContextQuery.data.zones.map((zone) => <span key={zone.zoneCode} className="rounded-full border border-[#35505a] bg-[#1b343b] px-2.5 py-1 text-[10px] text-[#bad0cd]">{zone.zoneName}</span>)}{stationContextQuery.data.lanes.map((lane) => <span key={lane.laneCode} className="rounded-full border border-[#35505a] bg-[#1b343b] px-2.5 py-1 text-[10px] text-[#bad0cd]">{lane.laneName} · {lane.direction === "entry" ? "Vào" : lane.direction === "exit" ? "Ra" : "Hai chiều"}</span>)}{!stationContextQuery.data.zones.length && !stationContextQuery.data.lanes.length && <span className="text-[11px] text-[#7e9994]">Chưa cấu hình khu vực hoặc làn</span>}</div></div>
+              <div><span className="sw-eyebrow">KHOANG LÀM VIỆC</span><div className="mt-1 flex flex-wrap gap-1.5">{stationContextQuery.data.bays.length
+                ? stationContextQuery.data.bays.map((bay) => <span key={bay.bayCode} className={`rounded-full border px-2.5 py-1 text-[10px] ${bay.status === "maintenance" ? "border-[#715a3b] bg-[#352a1d] text-[#e8c98b]" : "border-[#2d5554] bg-[#173b3a] text-[#a9e6d9]"}`}>{bay.zoneName} / {bay.bayName}{bay.machineConfigured ? " · Có máy" : ""}</span>)
+                : <span className="text-[11px] text-[#7e9994]">Chưa cấu hình khoang</span>}</div></div>
+            </div>
+          </div>
+        </div>}
+        {!stationContextQuery.isLoading && !stationContextQuery.isError && stationContextQuery.data && !stationContextQuery.data.linked && <div className="border-b border-[#284348] bg-[#12272a] px-5 py-3 text-[11px] text-[#91aaa5]">Chi nhánh này chưa được liên kết với hồ sơ Location; cấu hình trạm chưa khả dụng.</div>}
         <div className="sw-metrics">
           <Metric label="ĐANG TRONG QUY TRÌNH" value={visitsQuery.isLoading ? "—" : String(activeCount).padStart(2, "0")} icon={<CircleDot size={15} />} accent="teal" hint="lượt xe chưa hoàn tất" />
           <Metric label="CHỜ TIẾP NHẬN" value={visitsQuery.isLoading ? "—" : String(waitingCount).padStart(2, "0")} icon={<Clock3 size={15} />} accent="amber" hint="cần chốt dịch vụ" />

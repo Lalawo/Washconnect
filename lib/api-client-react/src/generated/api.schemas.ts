@@ -4462,8 +4462,94 @@ export interface CustomerBusinessUsageRow {
   status: string;
   totalAmount: number;
   arrivedAt: string;
+  customerName: string;
+}
+
+export interface OperationStationLocation {
+  id: string;
+  locationCode: string;
+  locationName: string;
+  address: string;
+  status: string;
   /** @nullable */
-  customerName: string | null;
+  provinceName: string | null;
+  /** @nullable */
+  districtName: string | null;
+  /** @nullable */
+  wardName: string | null;
+}
+
+export interface OperationStationWashModel {
+  modelCode: string;
+  modelName: string;
+  effectiveFrom: string;
+  /** @nullable */
+  effectiveTo: string | null;
+}
+
+export interface OperationStationHours {
+  dayOfWeek: number;
+  /** @nullable */
+  opensAt: string | null;
+  /** @nullable */
+  closesAt: string | null;
+  isClosed: boolean;
+}
+
+export interface OperationStationZone {
+  zoneCode: string;
+  zoneName: string;
+  zoneType: string;
+}
+
+export type OperationStationLaneDirection = typeof OperationStationLaneDirection[keyof typeof OperationStationLaneDirection];
+
+
+export const OperationStationLaneDirection = {
+  entry: 'entry',
+  exit: 'exit',
+  both: 'both',
+} as const;
+
+export interface OperationStationLane {
+  laneCode: string;
+  laneName: string;
+  direction: OperationStationLaneDirection;
+  status: string;
+}
+
+export type OperationStationBayBayType = typeof OperationStationBayBayType[keyof typeof OperationStationBayBayType];
+
+
+export const OperationStationBayBayType = {
+  MANUAL_BAY: 'MANUAL_BAY',
+  SELF_SERVICE_BAY: 'SELF_SERVICE_BAY',
+  AUTOMATIC_BAY: 'AUTOMATIC_BAY',
+  WAITING_BAY: 'WAITING_BAY',
+  DETAILING_BAY: 'DETAILING_BAY',
+} as const;
+
+export interface OperationStationBay {
+  bayCode: string;
+  bayName: string;
+  bayType: OperationStationBayBayType;
+  zoneCode: string;
+  zoneName: string;
+  /** @nullable */
+  washModelName: string | null;
+  machineConfigured: boolean;
+  status: string;
+}
+
+export interface OperationLocationContext {
+  branchId: number;
+  linked: boolean;
+  location: OperationStationLocation | null;
+  washModels: OperationStationWashModel[];
+  operatingHours: OperationStationHours[];
+  zones: OperationStationZone[];
+  lanes: OperationStationLane[];
+  bays: OperationStationBay[];
 }
 
 export interface CustomerBusinessUsageReport {
@@ -5057,6 +5143,13 @@ export type ListOperationServicesParams = {
  * @minimum 1
  */
 branchId?: number;
+};
+
+export type GetOperationLocationContextParams = {
+/**
+ * @minimum 1
+ */
+branchId: number;
 };
 
 export type ListOperationVisitsParams = {

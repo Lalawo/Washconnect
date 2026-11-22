@@ -204,7 +204,7 @@ export async function loadAccessContext(
       const [partner] = await db.select({ id: partnersTable.id })
         .from(partnersTable)
         .where(eq(partnersTable.status, "active"))
-        .orderBy(asc(partnersTable.createdAt))
+        .orderBy(asc(partnersTable.createdAt), asc(partnersTable.id))
         .limit(1);
       const [permissionRows, branchRows] = await Promise.all([
         db

@@ -95,7 +95,7 @@ before(async () => {
   })
     .from(partnersTable)
     .where(eq(partnersTable.status, "active"))
-    .orderBy(asc(partnersTable.createdAt))
+    .orderBy(asc(partnersTable.createdAt), asc(partnersTable.id))
     .limit(1);
   scopedPartnerId = existingPartner?.id ?? await createOrganizationAndPartner(`${runId}-SCOPE`);
   initialScopedContactName = existingPartner?.contactName;
@@ -218,7 +218,7 @@ test("partner access is scoped and only permits profile/location edits", async (
   const forbiddenPartnerStatus = await request("partner", `/v1/tenancy/partners/${scopedPartnerId}`, "PATCH", {
     status: "suspended",
   });
-  assert.equal(forbiddenPartnerStatus.response.status, 403);
+  assert.equal(forbiddenPartnerStatus.response.status, 403, JSON.stringify(forbiddenPartnerStatus.body));
 
   const locationUpdate = await request("partner", `/v1/tenancy/locations/${scopedLocationId}`, "PATCH", {
     locationName: "Updated scoped location",
@@ -382,7 +382,7 @@ test("super admin can create, list, and update regions and provinces", async () 
     "PUT",
     configurationInput,
   );
-  assert.equal(scopedConfigSave.response.status, 200);
+  assert.equal(scopedConfigSave.response.status, 200, JSON.stringify(scopedConfigSave.body));
   const configuration = scopedConfigSave.body as {
     operatingHours: Array<{ dayOfWeek: number }>;
     zones: Array<{ zoneCode: string }>;

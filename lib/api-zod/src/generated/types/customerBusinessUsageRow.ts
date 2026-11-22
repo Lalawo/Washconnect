@@ -14,6 +14,5 @@ export interface CustomerBusinessUsageRow {
   status: string;
   totalAmount: number;
   arrivedAt: Date;
-  /** @nullable */
-  customerName: string | null;
+  customerName: string;
 }

@@ -2848,7 +2848,7 @@ export const GetCustomerPortalBusinessUsageResponse = zod.object({
   "status": zod.string(),
   "totalAmount": zod.number(),
   "arrivedAt": zod.coerce.date(),
-  "customerName": zod.string().nullable()
+  "customerName": zod.string()
 }))
 })
 
@@ -5744,6 +5744,65 @@ export const UpdateOperationServiceResponse = zod.object({
 })),
   "isActive": zod.boolean(),
   "sortOrder": zod.number()
+})
+
+
+/**
+ * @summary Get the station configuration for an authorized branch
+ */
+
+
+
+export const GetOperationLocationContextQueryParams = zod.object({
+  "branchId": zod.coerce.number().min(1)
+})
+
+export const GetOperationLocationContextResponse = zod.object({
+  "branchId": zod.number(),
+  "linked": zod.boolean(),
+  "location": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "locationCode": zod.string(),
+  "locationName": zod.string(),
+  "address": zod.string(),
+  "status": zod.string(),
+  "provinceName": zod.string().nullable(),
+  "districtName": zod.string().nullable(),
+  "wardName": zod.string().nullable()
+}),zod.null()]),
+  "washModels": zod.array(zod.object({
+  "modelCode": zod.string(),
+  "modelName": zod.string(),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullable()
+})),
+  "operatingHours": zod.array(zod.object({
+  "dayOfWeek": zod.number(),
+  "opensAt": zod.string().nullable(),
+  "closesAt": zod.string().nullable(),
+  "isClosed": zod.boolean()
+})),
+  "zones": zod.array(zod.object({
+  "zoneCode": zod.string(),
+  "zoneName": zod.string(),
+  "zoneType": zod.string()
+})),
+  "lanes": zod.array(zod.object({
+  "laneCode": zod.string(),
+  "laneName": zod.string(),
+  "direction": zod.enum(['entry', 'exit', 'both']),
+  "status": zod.string()
+})),
+  "bays": zod.array(zod.object({
+  "bayCode": zod.string(),
+  "bayName": zod.string(),
+  "bayType": zod.enum(['MANUAL_BAY', 'SELF_SERVICE_BAY', 'AUTOMATIC_BAY', 'WAITING_BAY', 'DETAILING_BAY']),
+  "zoneCode": zod.string(),
+  "zoneName": zod.string(),
+  "washModelName": zod.string().nullable(),
+  "machineConfigured": zod.boolean(),
+  "status": zod.string()
+}))
 })
 
 
