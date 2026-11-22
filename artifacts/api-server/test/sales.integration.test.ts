@@ -323,6 +323,18 @@ test("manual installments issue package rights once and refunds revoke unused us
     .where(eq(paymentLedgerTable.orderId, orderId));
   assert.equal(paymentEvents.filter((entry) => entry.action === "payment_verified").length, 2);
   assert.equal(paymentEvents.filter((entry) => entry.action === "refund_processed").length, 1);
+  const ledgerSearch = await request(`/api/sales/ledger?order=${orderId}&paymentMethod=bank_transfer&status=verified&limit=1`);
+  assert.equal(ledgerSearch.response.status, 200, JSON.stringify(ledgerSearch.body));
+  assert.equal(ledgerSearch.body.total, 2);
+  assert.equal(ledgerSearch.body.items.length, 1);
+  assert.equal(ledgerSearch.body.items[0].orderId, orderId);
+  assert.equal(ledgerSearch.body.items[0].status, "verified");
+  assert.ok(ledgerSearch.body.items[0].paymentReceiptPublicId);
+  const nextLedgerPage = await request(`/api/sales/ledger?order=${orderId}&paymentMethod=bank_transfer&status=verified&limit=1&offset=1`);
+  assert.equal(nextLedgerPage.response.status, 200);
+  assert.notEqual(nextLedgerPage.body.items[0].id, ledgerSearch.body.items[0].id);
+  const invalidLedgerRange = await request("/api/sales/ledger?fromDate=2026-12-31&toDate=2026-01-01");
+  assert.equal(invalidLedgerRange.response.status, 400);
 });
 
 test("service sales use catalog prices and enter only verified branch receipts", async () => {
@@ -358,4 +370,9 @@ test("service sales use catalog prices and enter only verified branch receipts",
     .where(eq(branchTransactionsTable.idempotencyKey, `sales-payment:${pending.body.id}`));
   assert.equal(branchEntry?.transactionType, "payment");
   assert.equal(Number(branchEntry?.amount), 2469);
+  const ledgerByBranch = await request(`/api/sales/ledger?branchId=${branchId}&order=${orderId}`);
+  assert.equal(ledgerByBranch.response.status, 200, JSON.stringify(ledgerByBranch.body));
+  assert.equal(ledgerByBranch.body.total, 3);
+  assert.ok(ledgerByBranch.body.items.every((entry: Record<string, any>) => entry.branchId === branchId));
+  assert.ok(ledgerByBranch.body.items.every((entry: Record<string, any>) => entry.branchName === `Sales integration branch ${runId}`));
 });

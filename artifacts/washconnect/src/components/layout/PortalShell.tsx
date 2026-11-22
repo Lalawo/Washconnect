@@ -11,6 +11,7 @@ import {
   Cpu,
   Droplets,
   FileChartColumn,
+  History,
   LayoutDashboard,
   MapPinned,
   Palette,
@@ -49,7 +50,10 @@ const adminNavigation: NavigationSection[] = [
     { label: "Pricing, program & package", href: "/packages", icon: Tags },
   ] },
   { title: "PAYMENT & SETTLEMENT", description: "Đơn hàng, giao dịch thanh toán và đối soát.", items: [
-    { label: "Đơn hàng & thanh toán", href: "/sales", icon: Banknote },
+    { label: "Đơn hàng", href: "/sales/orders", icon: Banknote },
+    { label: "Biên nhận cần xác minh", href: "/sales/receipts", icon: ReceiptText },
+    { label: "Duyệt hoàn tiền", href: "/sales/refunds", icon: CreditCard },
+    { label: "Sổ cái giao dịch", href: "/sales/ledger", icon: History },
   ] },
   { title: "OPERATIONS MANAGEMENT", description: "Wash model, quy trình tại trạm, thiết bị và điều phối.", items: [
     { label: "Wash model & process", href: "/location-setup", icon: Droplets },

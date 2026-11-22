@@ -209,7 +209,11 @@ function ClerkProviderWithRoutes() {
             <Route path="/customers"><PortalGate adminOnly><Customers /></PortalGate></Route>
             <Route path="/vehicles"><PortalGate adminOnly><VehiclesPage /></PortalGate></Route>
             <Route path="/packages"><PortalGate adminOnly><PackagesPage /></PortalGate></Route>
-            <Route path="/sales"><PortalGate adminOnly><SalesPaymentsPage /></PortalGate></Route>
+            <Route path="/sales"><Redirect to="/sales/orders" /></Route>
+            <Route path="/sales/orders"><PortalGate adminOnly><SalesPaymentsPage view="orders" /></PortalGate></Route>
+            <Route path="/sales/receipts"><PortalGate adminOnly><SalesPaymentsPage view="receipts" /></PortalGate></Route>
+            <Route path="/sales/refunds"><PortalGate adminOnly><SalesPaymentsPage view="refunds" /></PortalGate></Route>
+            <Route path="/sales/ledger"><PortalGate adminOnly><SalesPaymentsPage view="ledger" /></PortalGate></Route>
             <Route path="/service-catalog"><PortalGate adminOnly><ServiceCatalogPage /></PortalGate></Route>
             <Route path="/support"><PortalGate><Support /></PortalGate></Route>
             <Route><PortalGate><NotFound /></PortalGate></Route>

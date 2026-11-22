@@ -3723,6 +3723,64 @@ export const CreateSalesOrderBody = zod.object({
 
 
 /**
+ * @summary Search the immutable payment ledger across the network
+ */
+export const listPaymentLedgerQueryFromDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listPaymentLedgerQueryToDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+export const listPaymentLedgerQueryOrderMax = 100;
+
+export const listPaymentLedgerQueryActorMax = 120;
+
+export const listPaymentLedgerQueryLimitDefault = 25;
+export const listPaymentLedgerQueryLimitMax = 100;
+
+export const listPaymentLedgerQueryOffsetDefault = 0;
+export const listPaymentLedgerQueryOffsetMin = 0;
+
+
+
+export const ListPaymentLedgerQueryParams = zod.object({
+  "fromDate": zod.coerce.string().regex(listPaymentLedgerQueryFromDateRegExp).optional(),
+  "toDate": zod.coerce.string().regex(listPaymentLedgerQueryToDateRegExp).optional(),
+  "branchId": zod.coerce.number().min(1).optional(),
+  "order": zod.coerce.string().max(listPaymentLedgerQueryOrderMax).optional(),
+  "paymentMethod": zod.enum(['cash', 'qr', 'bank_transfer']).optional(),
+  "status": zod.enum(['recorded', 'pending_verification', 'verified', 'rejected', 'requested', 'approved', 'processed']).optional(),
+  "actor": zod.coerce.string().max(listPaymentLedgerQueryActorMax).optional(),
+  "limit": zod.coerce.number().min(1).max(listPaymentLedgerQueryLimitMax).default(listPaymentLedgerQueryLimitDefault),
+  "offset": zod.coerce.number().min(listPaymentLedgerQueryOffsetMin).default(listPaymentLedgerQueryOffsetDefault)
+})
+
+export const ListPaymentLedgerResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "orderId": zod.number(),
+  "orderPublicId": zod.string(),
+  "branchId": zod.number().nullable(),
+  "branchName": zod.string().nullable(),
+  "customerName": zod.string(),
+  "currency": zod.string(),
+  "paymentReceiptId": zod.number().nullable(),
+  "paymentReceiptPublicId": zod.string().nullable(),
+  "refundRequestId": zod.number().nullable(),
+  "action": zod.string(),
+  "status": zod.enum(['recorded', 'pending_verification', 'verified', 'rejected', 'requested', 'approved', 'processed']),
+  "amount": zod.number(),
+  "paymentMethod": zod.union([zod.literal('cash'),zod.literal('qr'),zod.literal('bank_transfer'),zod.literal(null)]).nullable(),
+  "idempotencyKey": zod.string(),
+  "actorId": zod.string().nullable(),
+  "actorName": zod.string().nullable(),
+  "details": zod.record(zod.string(), zod.unknown()),
+  "createdAt": zod.coerce.date()
+})),
+  "total": zod.number(),
+  "limit": zod.number(),
+  "offset": zod.number()
+})
+
+
+/**
  * @summary Get order lines, payments, allocations, refunds and ledgers
  */
 

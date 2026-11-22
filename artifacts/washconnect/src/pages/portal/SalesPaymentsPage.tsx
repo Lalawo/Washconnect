@@ -1,8 +1,13 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetSalesOrderQueryKey,
+  getListBranchesQueryKey,
+  getListCustomersQueryKey,
+  getListOperationServicesQueryKey,
+  getListServicePackagesQueryKey,
   getListSalesOrdersQueryKey,
+  getListPaymentLedgerQueryKey,
   useListSalesOrders,
   useCreateSalesOrder,
   useGetSalesOrder,
@@ -17,6 +22,9 @@ import {
   useListOperationServices,
   useListCustomers,
   useListBranches,
+  useListPaymentLedger,
+  type ListPaymentLedgerParams,
+  type PaymentLedgerRow,
   type SalesOrderInput,
   type SalesOrder,
   type SalesOrderSummary,
@@ -47,7 +55,7 @@ import {
   X,
 } from "lucide-react";
 
-type Tab = "orders" | "receipts" | "refunds";
+type SalesView = "orders" | "receipts" | "refunds" | "ledger";
 type ReceiptMethod = PaymentReceiptInput["paymentMethod"];
 
 const inputClass =
@@ -82,6 +90,7 @@ function makeKey() {
 }
 
 const statusLabel: Record<string, string> = {
+  recorded: "Đã ghi sổ",
   pending_payment: "Chờ thanh toán",
   partially_paid: "Đã thanh toán một phần",
   paid: "Đã thanh toán",
@@ -110,6 +119,8 @@ const channelLabels: Record<string, string> = {
   voucher: "Phiếu ưu đãi",
 };
 const ledgerActionLabels: Record<string, string> = {
+  order_created: "Đã tạo đơn hàng",
+  receipt_recorded: "Đã ghi nhận biên nhận",
   receipt_created: "Đã ghi nhận biên nhận",
   payment_receipt_created: "Đã ghi nhận biên nhận",
   payment_verified: "Đã xác minh thanh toán",
@@ -152,11 +163,10 @@ function SkeletonRows() {
 
 type Notice = { kind: "success" | "error"; message: string } | null;
 
-export default function SalesPaymentsPage() {
+export default function SalesPaymentsPage({ view }: { view: SalesView }) {
   const cache = useQueryClient();
-  const [tab, setTab] = useState<Tab>("orders");
-  const [statusFilter, setStatusFilter] = useState("");
-  const [searchText, setSearchText] = useState("");
+  const [statusFilter, setStatusFilter] = useState(() => new URLSearchParams(window.location.search).get("status") ?? "");
+  const [searchText, setSearchText] = useState(() => new URLSearchParams(window.location.search).get("search") ?? "");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
@@ -185,21 +195,45 @@ export default function SalesPaymentsPage() {
   const [refundRejection, setRefundRejection] = useState("");
   const [manualRefundRef, setManualRefundRef] = useState("");
 
-  const orderParams = useMemo(() => statusFilter ? { status: statusFilter } : undefined, [statusFilter]);
-  const ordersQuery = useListSalesOrders(orderParams);
-  const packagesQuery = useListServicePackages(undefined);
+  const orderParams = useMemo(
+    () => view === "orders" && statusFilter ? { status: statusFilter } : undefined,
+    [statusFilter, view],
+  );
+  const ordersQuery = useListSalesOrders(orderParams, {
+    query: { queryKey: getListSalesOrdersQueryKey(orderParams), enabled: view !== "ledger" },
+  });
+  const packagesQuery = useListServicePackages(undefined, {
+    query: {
+      queryKey: getListServicePackagesQueryKey(undefined),
+      enabled: view === "orders" && showCreate && createDraft.orderType === "package",
+    },
+  });
   const serviceParams = useMemo(
     () => createDraft.branchId && createDraft.orderType === "service"
       ? { branchId: Number(createDraft.branchId) }
       : undefined,
     [createDraft.branchId, createDraft.orderType],
   );
-  const servicesQuery = useListOperationServices(serviceParams);
-  const customersQuery = useListCustomers(undefined);
-  const branchesQuery = useListBranches();
+  const servicesQuery = useListOperationServices(serviceParams, {
+    query: {
+      queryKey: getListOperationServicesQueryKey(serviceParams),
+      enabled: view === "orders" && showCreate && createDraft.orderType === "service",
+    },
+  });
+  const customersQuery = useListCustomers(undefined, {
+    query: { queryKey: getListCustomersQueryKey(undefined), enabled: view === "orders" && showCreate },
+  });
+  const branchesQuery = useListBranches({
+    query: { queryKey: getListBranchesQueryKey(), enabled: view === "orders" && showCreate },
+  });
   const detailQuery = useGetSalesOrder(selectedId ?? 0, {
     query: { queryKey: getGetSalesOrderQueryKey(selectedId ?? 0), enabled: selectedId !== null },
   });
+  useEffect(() => {
+    setStatusFilter(new URLSearchParams(window.location.search).get("status") ?? "");
+    setSearchText(new URLSearchParams(window.location.search).get("search") ?? "");
+    setSelectedId(null);
+  }, [view]);
 
   const createOrder = useCreateSalesOrder();
   const createPayment = useCreateOrderPayment();
@@ -213,9 +247,9 @@ export default function SalesPaymentsPage() {
   const orderList = ordersQuery.data ?? [];
   const filteredOrders = useMemo(() => {
     const search = searchText.trim().toLocaleLowerCase();
-    const scoped = tab === "receipts"
+    const scoped = view === "receipts"
       ? orderList.filter((order) => order.hasPendingPayment)
-      : tab === "refunds"
+      : view === "refunds"
         ? orderList.filter((order) => ["refund_pending", "partially_refunded", "refunded"].includes(order.status))
         : orderList;
     if (!search) return scoped;
@@ -223,7 +257,7 @@ export default function SalesPaymentsPage() {
       [order.publicId, order.customerName, order.branchName ?? "", order.packageName ?? "", order.status]
         .some((value) => value.toLocaleLowerCase().includes(search)),
     );
-  }, [orderList, searchText, tab]);
+  }, [orderList, searchText, view]);
 
   const detail = detailQuery.data;
   const isMutating =
@@ -328,6 +362,36 @@ export default function SalesPaymentsPage() {
 
   const pendingReceipts = orderList.filter((order) => order.hasPendingPayment);
   const refundOrders = orderList.filter((order) => ["refund_pending", "partially_refunded", "refunded"].includes(order.status));
+  const pageCopy = {
+    orders: {
+      title: "Đơn hàng",
+      description: "Tạo đơn, theo dõi số dư và xem chi tiết giá đã chốt trên toàn mạng lưới.",
+      heading: "Danh sách đơn hàng",
+    },
+    receipts: {
+      title: "Biên nhận cần xác minh",
+      description: "Mở từng đơn để kiểm tra chứng từ, ghi chú và xác minh hoặc từ chối biên nhận.",
+      heading: "Đơn có biên nhận chờ xác minh",
+    },
+    refunds: {
+      title: "Duyệt hoàn tiền",
+      description: "Xem đơn có yêu cầu hoàn, kiểm tra lý do, duyệt/từ chối và ghi nhận hoàn thủ công.",
+      heading: "Đơn phát sinh hoàn tiền",
+    },
+    ledger: {
+      title: "Sổ cái giao dịch",
+      description: "Tra cứu bút toán bất biến theo thời gian, cơ sở, đơn hàng, phương thức, trạng thái và người thao tác.",
+      heading: "Sổ cái toàn mạng lưới",
+    },
+  }[view];
+
+  const updatePageSearch = (key: string, value: string) => {
+    const params = new URLSearchParams(window.location.search);
+    if (value) params.set(key, value);
+    else params.delete(key);
+    const query = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${query ? `?${query}` : ""}`);
+  };
 
   return (
     <div className="wc-module min-h-[calc(100dvh-8rem)] space-y-5" data-testid="page-sales-payments">
@@ -338,10 +402,10 @@ export default function SalesPaymentsPage() {
             <div className="mb-3 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.18em] text-[#9bcabb]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#77c4a7]" /> Trung tâm điều hành thương mại <span className="text-[#5d9084]">/</span> toàn quốc
             </div>
-            <h1 className="text-3xl font-semibold tracking-[-.045em] sm:text-[2.55rem]">Đơn hàng & thanh toán</h1>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-[#bfd6ce]">Theo dõi đơn hàng có đối soát trên toàn mạng lưới. Quyền lợi gói dịch vụ luôn được phân biệt với tiền thực thu.</p>
+            <h1 className="text-3xl font-semibold tracking-[-.045em] sm:text-[2.55rem]">{pageCopy.title}</h1>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-[#bfd6ce]">{pageCopy.description}</p>
           </div>
-          <button
+          {view === "orders" && <button
             type="button"
             onClick={() => { setShowCreate((open) => !open); setCreateError(""); }}
             className={`${buttonBase} bg-[#9bd9bd] text-[#163b34] hover:bg-[#b3e6ce]`}
@@ -349,14 +413,14 @@ export default function SalesPaymentsPage() {
           >
             {showCreate ? <X size={15} /> : <Plus size={15} />}
             {showCreate ? "Đóng biểu mẫu" : "Tạo đơn hàng"}
-          </button>
+          </button>}
         </div>
-        <div className="relative mt-6 grid grid-cols-2 gap-2 border-t border-white/10 pt-4 sm:grid-cols-4">
+        {view !== "ledger" && <div className="relative mt-6 grid grid-cols-2 gap-2 border-t border-white/10 pt-4 sm:grid-cols-4">
           <Metric label="Đơn hàng trong danh sách" testKey="orders-in-view" value={String(orderList.length)} icon={<FileText size={15} />} />
           <Metric label="Biên nhận chờ xác minh" testKey="pending-receipts" value={String(pendingReceipts.length)} icon={<Clock3 size={15} />} />
           <Metric label="Đơn có hoàn tiền" testKey="orders-with-refunds" value={String(refundOrders.length)} icon={<ArrowDownLeft size={15} />} />
           <Metric label="Kênh thanh toán" testKey="payment-rail" value="Thủ công" icon={<ShieldCheck size={15} />} />
-        </div>
+        </div>}
       </div>
 
       <div className="flex items-start gap-3 rounded-xl border border-[#e8d9b7] bg-[#fff9ed] px-4 py-3.5" role="note" data-testid="notice-manual-payments">
@@ -374,7 +438,7 @@ export default function SalesPaymentsPage() {
         </div>
       )}
 
-      {showCreate && (
+      {showCreate && view === "orders" && (
         <section className="rounded-xl border border-[#dbe6e2] bg-white p-4 shadow-[0_5px_18px_rgba(31,61,58,.04)] sm:p-5" data-testid="panel-create-order">
           <div className="mb-4 flex items-start justify-between gap-3">
             <div><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#43857a]">Ghi nhận giao dịch mới</p><h2 className="mt-1 text-lg font-semibold tracking-tight text-[#284447]">Tạo đơn hàng</h2></div>
@@ -401,28 +465,21 @@ export default function SalesPaymentsPage() {
         </section>
       )}
 
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,.8fr)]">
+      <div className={`grid items-start gap-5 ${view === "ledger" ? "xl:grid-cols-[minmax(0,1.55fr)_minmax(360px,.8fr)]" : "xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,.8fr)]"}`}>
+        {view === "ledger" ? (
+          <PaymentLedgerWorkspace onOrderSelect={setSelectedId} />
+        ) : (
         <section className="min-w-0 overflow-hidden rounded-xl border border-[#dce7e3] bg-white shadow-[0_5px_18px_rgba(31,61,58,.035)]">
           <div className="border-b border-[#e8eeeb] px-4 pt-4 sm:px-5">
             <div className="flex items-center justify-between gap-3">
-              <div><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#43857a]">Sổ giao dịch mạng lưới</p><h2 className="mt-1 text-lg font-semibold tracking-tight text-[#2b4749]">Hoạt động thương mại</h2></div>
+              <div><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#43857a]">Payment / toàn mạng lưới</p><h2 className="mt-1 text-lg font-semibold tracking-tight text-[#2b4749]">{pageCopy.heading}</h2></div>
               <button type="button" onClick={() => void ordersQuery.refetch()} className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#dce7e3] text-[#58736e] hover:bg-[#f4f8f6]" aria-label="Tải lại đơn hàng" data-testid="button-refresh-orders"><RefreshCw size={14} /></button>
             </div>
-            <div className="mt-4 flex gap-5 overflow-x-auto" role="tablist" aria-label="Chế độ xem giao dịch">
-              {([
-                ["orders", "Đơn hàng", orderList.length],
-                ["receipts", "Biên nhận thủ công", pendingReceipts.length],
-                ["refunds", "Xét duyệt hoàn tiền", refundOrders.length],
-              ] as [Tab, string, number][]).map(([id, label, count]) => (
-                <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)} className={`flex shrink-0 items-center gap-2 border-b-2 px-0.5 pb-3 text-xs font-bold transition ${tab === id ? "border-[#287d72] text-[#246e66]" : "border-transparent text-[#859591] hover:text-[#496560]"}`} data-testid={`tab-${id}`}>
-                  {label}<span className={`rounded-full px-1.5 py-0.5 font-mono text-[9px] ${tab === id ? "bg-[#e5f2ed] text-[#39796d]" : "bg-[#f1f5f3] text-[#81908c]"}`}>{count}</span>
-                </button>
-              ))}
-            </div>
+            <p className="mt-2 pb-3 text-[10px] text-[#81918d]">{view === "receipts" ? `${pendingReceipts.length} đơn có biên nhận chờ xác minh trong danh sách gần đây.` : view === "refunds" ? `${refundOrders.length} đơn có phát sinh yêu cầu hoặc khoản hoàn.` : `${orderList.length} đơn hàng trong danh sách gần đây.`}</p>
           </div>
           <div className="flex flex-col gap-2 border-b border-[#edf1ef] p-3 sm:flex-row sm:px-4">
-            <div className="relative min-w-0 flex-1"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#82938f]" /><input className={`${inputClass} pl-9`} placeholder="Tìm mã đơn, khách hàng, cơ sở…" value={searchText} onChange={(e) => setSearchText(e.target.value)} aria-label="Tìm kiếm đơn hàng" data-testid="input-search-orders" /></div>
-            <label className="relative sm:w-48"><SlidersHorizontal size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#82938f]" /><select className={`${inputClass} appearance-none pl-8 pr-8`} value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Lọc trạng thái đơn hàng" data-testid="select-order-status"><option value="">Mọi trạng thái</option><option value="pending_payment">Chờ thanh toán</option><option value="partially_paid">Đã thanh toán một phần</option><option value="paid">Đã thanh toán</option><option value="fulfilled">Đã hoàn tất</option><option value="refund_pending">Chờ hoàn tiền</option><option value="partially_refunded">Hoàn một phần</option><option value="refunded">Đã hoàn tiền</option><option value="cancelled">Đã hủy</option></select><ChevronDown size={13} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#82938f]" /></label>
+            <div className="relative min-w-0 flex-1"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#82938f]" /><input className={`${inputClass} pl-9`} placeholder="Tìm mã đơn, khách hàng, cơ sở…" value={searchText} onChange={(e) => { setSearchText(e.target.value); updatePageSearch("search", e.target.value); }} aria-label="Tìm kiếm đơn hàng" data-testid="input-search-orders" /></div>
+            {view === "orders" && <label className="relative sm:w-48"><SlidersHorizontal size={13} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#82938f]" /><select className={`${inputClass} appearance-none pl-8 pr-8`} value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); updatePageSearch("status", e.target.value); }} aria-label="Lọc trạng thái đơn hàng" data-testid="select-order-status"><option value="">Mọi trạng thái</option><option value="pending_payment">Chờ thanh toán</option><option value="partially_paid">Đã thanh toán một phần</option><option value="paid">Đã thanh toán</option><option value="fulfilled">Đã hoàn tất</option><option value="refund_pending">Chờ hoàn tiền</option><option value="partially_refunded">Hoàn một phần</option><option value="refunded">Đã hoàn tiền</option><option value="cancelled">Đã hủy</option></select><ChevronDown size={13} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-[#82938f]" /></label>}
           </div>
 
           {ordersQuery.isLoading ? <SkeletonRows /> : ordersQuery.isError ? (
@@ -433,8 +490,8 @@ export default function SalesPaymentsPage() {
             <div className="px-5 py-14 text-center" data-testid="empty-orders">
               <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#edf5f1] text-[#4e8b7d]"><Filter size={19} /></span>
               <p className="mt-3 text-sm font-semibold text-[#385457]">{orderList.length ? "Không có đơn hàng phù hợp với bộ lọc" : "Chưa có đơn hàng thương mại"}</p>
-              <p className="mx-auto mt-1 max-w-xs text-xs leading-5 text-[#81918d]">{orderList.length ? tab === "receipts" ? "Hiện không có biên nhận nào cần xác minh." : tab === "refunds" ? "Chế độ xem này chưa có đơn hàng phát sinh hoàn tiền." : "Hãy thử từ khóa tìm kiếm hoặc trạng thái khác." : "Các đơn bán gói dịch vụ và dịch vụ sẽ hiển thị tại đây cùng lịch sử thanh toán."}</p>
-              {orderList.length === 0 && tab === "orders" && <button type="button" onClick={() => setShowCreate(true)} className={`${buttonBase} mt-4 bg-[#176c70] text-white`} data-testid="button-empty-create"><Plus size={14} />Tạo đơn hàng đầu tiên</button>}
+              <p className="mx-auto mt-1 max-w-xs text-xs leading-5 text-[#81918d]">{orderList.length ? view === "receipts" ? "Hiện không có biên nhận nào cần xác minh." : view === "refunds" ? "Chưa có đơn phát sinh yêu cầu hoàn tiền." : "Hãy thử từ khóa tìm kiếm hoặc trạng thái khác." : "Các đơn bán gói dịch vụ và dịch vụ sẽ hiển thị tại đây cùng lịch sử thanh toán."}</p>
+              {orderList.length === 0 && view === "orders" && <button type="button" onClick={() => setShowCreate(true)} className={`${buttonBase} mt-4 bg-[#176c70] text-white`} data-testid="button-empty-create"><Plus size={14} />Tạo đơn hàng đầu tiên</button>}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -453,6 +510,7 @@ export default function SalesPaymentsPage() {
             <span className="inline-flex items-center gap-1.5"><History size={12} />Bút toán sổ cái không thể sửa</span>
           </div>
         </section>
+        )}
 
         <section className="min-w-0" aria-label="Chi tiết đơn hàng đã chọn" data-testid="panel-order-detail">
           {selectedId === null ? (
@@ -466,6 +524,7 @@ export default function SalesPaymentsPage() {
           ) : (
             <OrderDetail
               order={detail}
+              initialSection={view === "receipts" ? "receipts" : view === "refunds" ? "refunds" : view === "ledger" ? "ledger" : "overview"}
               busy={isMutating}
               paymentDraft={paymentDraft}
               setPaymentDraft={setPaymentDraft}
@@ -507,6 +566,153 @@ export default function SalesPaymentsPage() {
   );
 }
 
+type LedgerFilters = {
+  fromDate: string;
+  toDate: string;
+  branchId: string;
+  order: string;
+  paymentMethod: string;
+  status: string;
+  actor: string;
+};
+
+const emptyLedgerFilters: LedgerFilters = {
+  fromDate: "",
+  toDate: "",
+  branchId: "",
+  order: "",
+  paymentMethod: "",
+  status: "",
+  actor: "",
+};
+
+function readLedgerFilters(): LedgerFilters {
+  const params = new URLSearchParams(window.location.search);
+  return {
+    fromDate: params.get("fromDate") ?? "",
+    toDate: params.get("toDate") ?? "",
+    branchId: params.get("branchId") ?? "",
+    order: params.get("order") ?? "",
+    paymentMethod: params.get("paymentMethod") ?? "",
+    status: params.get("status") ?? "",
+    actor: params.get("actor") ?? "",
+  };
+}
+
+function PaymentLedgerWorkspace({ onOrderSelect }: { onOrderSelect: (id: number) => void }) {
+  const [filters, setFilters] = useState<LedgerFilters>(readLedgerFilters);
+  const [offset, setOffset] = useState(() => {
+    const value = Number(new URLSearchParams(window.location.search).get("offset") ?? "0");
+    return Number.isInteger(value) && value > 0 ? value : 0;
+  });
+  const branchesQuery = useListBranches();
+  const queryParams = useMemo<ListPaymentLedgerParams>(() => ({
+    fromDate: filters.fromDate || undefined,
+    toDate: filters.toDate || undefined,
+    branchId: filters.branchId ? Number(filters.branchId) : undefined,
+    order: filters.order.trim() || undefined,
+    paymentMethod: filters.paymentMethod
+      ? filters.paymentMethod as ListPaymentLedgerParams["paymentMethod"]
+      : undefined,
+    status: filters.status ? filters.status as ListPaymentLedgerParams["status"] : undefined,
+    actor: filters.actor.trim() || undefined,
+    limit: 25,
+    offset,
+  }), [filters, offset]);
+  const ledgerQuery = useListPaymentLedger(queryParams, {
+    query: {
+      queryKey: getListPaymentLedgerQueryKey(queryParams),
+      staleTime: 30_000,
+      enabled: !(filters.fromDate && filters.toDate && filters.fromDate > filters.toDate),
+    },
+  });
+  const page = ledgerQuery.data;
+  const totalPages = Math.max(1, Math.ceil((page?.total ?? 0) / (page?.limit ?? 25)));
+  const currentPage = Math.floor(offset / 25) + 1;
+
+  const updateFilters = (patch: Partial<LedgerFilters>) => {
+    const next = { ...filters, ...patch };
+    setFilters(next);
+    setOffset(0);
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(next)) {
+      if (value) params.set(key, value);
+    }
+    window.history.replaceState(null, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`);
+  };
+
+  const setPage = (nextOffset: number) => {
+    const safeOffset = Math.max(0, nextOffset);
+    setOffset(safeOffset);
+    const params = new URLSearchParams(window.location.search);
+    if (safeOffset) params.set("offset", String(safeOffset));
+    else params.delete("offset");
+    window.history.replaceState(null, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`);
+  };
+
+  return (
+    <section className="min-w-0 overflow-hidden rounded-xl border border-[#dce7e3] bg-white shadow-[0_5px_18px_rgba(31,61,58,.035)]" data-testid="workspace-payment-ledger">
+      <div className="border-b border-[#e8eeeb] px-4 py-4 sm:px-5">
+        <div className="flex items-center justify-between gap-3">
+          <div><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#43857a]">Chỉ đọc · không thể sửa</p><h2 className="mt-1 text-lg font-semibold tracking-tight text-[#2b4749]">Bút toán giao dịch</h2></div>
+          <button type="button" onClick={() => void ledgerQuery.refetch()} className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#dce7e3] text-[#58736e] hover:bg-[#f4f8f6]" aria-label="Tải lại sổ cái" data-testid="button-refresh-ledger"><RefreshCw size={14} /></button>
+        </div>
+        <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3" data-testid="filters-payment-ledger">
+          <label><span className={labelClass}>Từ ngày</span><input className={inputClass} type="date" value={filters.fromDate} onChange={(event) => updateFilters({ fromDate: event.target.value })} aria-label="Sổ cái từ ngày" data-testid="filter-ledger-from" /></label>
+          <label><span className={labelClass}>Đến ngày</span><input className={inputClass} type="date" value={filters.toDate} onChange={(event) => updateFilters({ toDate: event.target.value })} aria-label="Sổ cái đến ngày" data-testid="filter-ledger-to" /></label>
+          <label><span className={labelClass}>Cơ sở</span><select className={inputClass} value={filters.branchId} onChange={(event) => updateFilters({ branchId: event.target.value })} aria-label="Lọc sổ cái theo cơ sở" data-testid="filter-ledger-branch"><option value="">Toàn mạng lưới</option>{(branchesQuery.data ?? []).map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
+          <label><span className={labelClass}>Mã đơn / ID đơn</span><input className={inputClass} maxLength={100} placeholder="Ví dụ: SO-… hoặc 123" value={filters.order} onChange={(event) => updateFilters({ order: event.target.value })} data-testid="filter-ledger-order" /></label>
+          <label><span className={labelClass}>Phương thức</span><select className={inputClass} value={filters.paymentMethod} onChange={(event) => updateFilters({ paymentMethod: event.target.value })} data-testid="filter-ledger-method"><option value="">Mọi phương thức</option><option value="cash">Tiền mặt</option><option value="qr">Mã QR</option><option value="bank_transfer">Chuyển khoản</option></select></label>
+          <label><span className={labelClass}>Trạng thái giao dịch</span><select className={inputClass} value={filters.status} onChange={(event) => updateFilters({ status: event.target.value })} data-testid="filter-ledger-status"><option value="">Mọi trạng thái</option><option value="recorded">Đã ghi sổ</option><option value="pending_verification">Chờ xác minh</option><option value="verified">Đã xác minh</option><option value="rejected">Đã từ chối</option><option value="requested">Đã yêu cầu hoàn</option><option value="approved">Đã duyệt hoàn</option><option value="processed">Đã xử lý hoàn</option></select></label>
+          <label className="sm:col-span-2 xl:col-span-3"><span className={labelClass}>Người thao tác</span><input className={inputClass} maxLength={120} placeholder="Tìm theo tên hoặc mã tài khoản" value={filters.actor} onChange={(event) => updateFilters({ actor: event.target.value })} data-testid="filter-ledger-actor" /></label>
+        </div>
+        {filters.fromDate && filters.toDate && filters.fromDate > filters.toDate && <p role="alert" className="mt-2 text-xs text-[#a65345]" data-testid="error-ledger-date-range">Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.</p>}
+      </div>
+
+      {ledgerQuery.isLoading ? <SkeletonRows /> : ledgerQuery.isError ? (
+        <div className="m-4 rounded-xl border border-[#efd3cc] bg-[#fff7f4] p-5 text-center" data-testid="error-payment-ledger">
+          <AlertCircle className="mx-auto text-[#ac6657]" size={20} /><p className="mt-2 text-sm font-semibold text-[#754c45]">Không tải được sổ cái</p><p className="mt-1 text-xs text-[#98736c]">{errText(ledgerQuery.error)}</p><button type="button" onClick={() => void ledgerQuery.refetch()} className={`${buttonBase} mt-3 border border-[#e3c4bd] bg-white text-[#82564d]`}>Thử lại</button>
+        </div>
+      ) : !page?.items.length ? (
+        <div className="px-5 py-14 text-center" data-testid="empty-payment-ledger">
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#edf5f1] text-[#4e8b7d]"><History size={19} /></span>
+          <p className="mt-3 text-sm font-semibold text-[#385457]">Không có bút toán phù hợp</p>
+          <p className="mx-auto mt-1 max-w-xs text-xs leading-5 text-[#81918d]">Thay đổi bộ lọc hoặc chọn khoảng thời gian khác để tra cứu lịch sử giao dịch.</p>
+        </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[980px] text-left">
+            <thead><tr className="text-[9px] uppercase"><th className="px-4 py-3">Thời gian / sự kiện</th><th className="px-3 py-3">Đơn hàng / khách</th><th className="px-3 py-3">Cơ sở</th><th className="px-3 py-3">Phương thức / trạng thái</th><th className="px-3 py-3 text-right">Số tiền</th><th className="px-4 py-3">Người thao tác</th></tr></thead>
+            <tbody>
+              {page.items.map((entry) => <PaymentLedgerTableRow key={entry.id} entry={entry} onOrderSelect={onOrderSelect} />)}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#edf1ef] px-4 py-3 text-[10px] text-[#86948f]" data-testid="pagination-payment-ledger">
+        <span>{page?.total ?? 0} bút toán · Trang {currentPage} / {totalPages}</span>
+        <div className="flex gap-2">
+          <button type="button" disabled={offset <= 0 || ledgerQuery.isFetching} onClick={() => setPage(offset - 25)} className={`${buttonBase} border border-[#dce7e3] bg-white text-[#58736e]`}>Trước</button>
+          <button type="button" disabled={!page || offset + page.limit >= page.total || ledgerQuery.isFetching} onClick={() => setPage(offset + 25)} className={`${buttonBase} border border-[#dce7e3] bg-white text-[#58736e]`}>Tiếp</button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PaymentLedgerTableRow({ entry, onOrderSelect }: { entry: PaymentLedgerRow; onOrderSelect: (id: number) => void }) {
+  return (
+    <tr className="border-t border-[#eef2f0] transition hover:bg-[#f8fbf9]" data-testid={`row-ledger-${entry.id}`}>
+      <td className="px-4 py-3.5"><p className="text-[10px] text-[#697d78]">{dateTime(entry.createdAt)}</p><p className="mt-1 text-xs font-semibold text-[#46625e]">{ledgerActionLabels[entry.action] ?? "Bút toán thanh toán"}</p><p className="mt-1 font-mono text-[9px] text-[#94a09a]">#{entry.id}</p></td>
+      <td className="px-3 py-3.5"><button type="button" onClick={() => onOrderSelect(entry.orderId)} className="text-left" data-testid={`button-ledger-order-${entry.id}`}><p className="font-mono text-[10px] font-bold text-[#2f625d]">{entry.orderPublicId}</p><p className="mt-1 text-xs text-[#526866]">{entry.customerName}</p>{entry.paymentReceiptPublicId && <p className="mt-1 text-[9px] text-[#85938e]">Biên nhận {entry.paymentReceiptPublicId}</p>}</button></td>
+      <td className="px-3 py-3.5 text-xs text-[#526866]">{entry.branchName ?? "Toàn mạng lưới"}</td>
+      <td className="px-3 py-3.5"><p className="text-[10px] text-[#526866]">{entry.paymentMethod ? methodLabels[entry.paymentMethod] ?? entry.paymentMethod : "—"}</p><div className="mt-1"><StatusPill value={entry.status} /></div></td>
+      <td className="px-3 py-3.5 text-right"><span className={`whitespace-nowrap text-xs font-bold tabular-nums ${entry.amount < 0 ? "text-[#a25548]" : "text-[#385052]"}`}>{money(entry.amount, entry.currency)}</span></td>
+      <td className="px-4 py-3.5"><p className="text-xs text-[#526866]">{entry.actorName || "Không rõ"}</p><p className="mt-1 max-w-[150px] truncate font-mono text-[9px] text-[#96a19b]" title={entry.actorId ?? ""}>{entry.actorId ?? "Không có mã tài khoản"}</p></td>
+    </tr>
+  );
+}
+
 function Metric({ label, testKey, value, icon }: { label: string; testKey: string; value: string; icon: React.ReactNode }) {
   return <div className="flex items-center gap-2.5" data-testid={`metric-${testKey}`}><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/10 text-[#9bd3bb]">{icon}</span><span><span className="block text-[9px] font-semibold uppercase tracking-[.1em] text-[#91b6aa]">{label}</span><span className="mt-0.5 block text-xs font-bold text-[#f0f8f4]">{value}</span></span></div>;
 }
@@ -531,6 +737,7 @@ function OrderRow({ order, selected, onClick }: { order: SalesOrderSummary; sele
 
 type OrderDetailProps = {
   order: SalesOrder;
+  initialSection: "overview" | "receipts" | "refunds" | "ledger";
   busy: boolean;
   paymentDraft: { amount: string; paymentMethod: ReceiptMethod; reference: string };
   setPaymentDraft: (draft: { amount: string; paymentMethod: ReceiptMethod; reference: string }) => void;
@@ -558,8 +765,9 @@ type OrderDetailProps = {
 };
 
 function OrderDetail(props: OrderDetailProps) {
-  const { order, busy, paymentDraft, setPaymentDraft, paymentError, onPaymentSubmit, verificationNote, setVerificationNote, rejectionReason, setRejectionReason, refundDraft, setRefundDraft, refundError, onRefundSubmit, refundDecisionNote, setRefundDecisionNote, refundRejection, setRefundRejection, manualRefundRef, setManualRefundRef, onVerify, onRejectReceipt, onApproveRefund, onRejectRefund, onProcessRefund } = props;
-  const [section, setSection] = useState("overview");
+  const { order, initialSection, busy, paymentDraft, setPaymentDraft, paymentError, onPaymentSubmit, verificationNote, setVerificationNote, rejectionReason, setRejectionReason, refundDraft, setRefundDraft, refundError, onRefundSubmit, refundDecisionNote, setRefundDecisionNote, refundRejection, setRefundRejection, manualRefundRef, setManualRefundRef, onVerify, onRejectReceipt, onApproveRefund, onRejectRefund, onProcessRefund } = props;
+  const [section, setSection] = useState(initialSection);
+  useEffect(() => setSection(initialSection), [initialSection, order.id]);
   const tabs = ["overview", "receipts", "refunds", "ledger"] as const;
   const tabLabels: Record<(typeof tabs)[number], string> = {
     overview: "Tổng quan",

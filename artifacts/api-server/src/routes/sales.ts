@@ -10,6 +10,8 @@ import {
   CreateSalesOrderBody,
   GetSalesOrderParams,
   GetSalesOrderResponse,
+  ListPaymentLedgerQueryParams,
+  ListPaymentLedgerResponse,
   ListSalesOrdersQueryParams,
   ListSalesOrdersResponse,
   ProcessRefundRequestBody,
@@ -20,6 +22,7 @@ import {
   RejectOrderPaymentParams,
   VerifyOrderPaymentBody,
   VerifyOrderPaymentParams,
+  type ListPaymentLedgerParams,
 } from "@workspace/api-zod";
 import {
   branchTransactionsTable,
@@ -41,8 +44,10 @@ import {
   usersTable,
   washServicesTable,
   branchesTable,
+  appUsersTable,
 } from "@workspace/db";
-import { and, asc, desc, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { issueCustomerPackage, lockIdempotencyKey, type PackageIssueInput } from "../lib/customer-packages";
 import { requirePermission } from "../lib/access-control";
 import type { DbTransaction } from "../lib/customer-packages";
@@ -93,6 +98,47 @@ function currentBusinessDate() {
     month: "2-digit",
     day: "2-digit",
   }).format(new Date());
+}
+
+const ledgerReceipt = alias(paymentReceiptsTable, "ledger_receipt");
+const refundLedger = alias(refundRequestsTable, "ledger_refund");
+const refundReceipt = alias(paymentReceiptsTable, "ledger_refund_receipt");
+const ledgerActor = alias(appUsersTable, "ledger_actor");
+const ledgerStatus = sql<string>`case
+  when ${paymentLedgerTable.action} = 'receipt_recorded' then 'pending_verification'
+  when ${paymentLedgerTable.action} = 'payment_verified' then 'verified'
+  when ${paymentLedgerTable.action} = 'receipt_rejected' then 'rejected'
+  when ${paymentLedgerTable.action} = 'refund_requested' then 'requested'
+  when ${paymentLedgerTable.action} = 'refund_approved' then 'approved'
+  when ${paymentLedgerTable.action} = 'refund_rejected' then 'rejected'
+  when ${paymentLedgerTable.action} = 'refund_processed' then 'processed'
+  else 'recorded'
+end`;
+const ledgerMethod = sql<string | null>`coalesce(${ledgerReceipt.paymentMethod}, ${refundReceipt.paymentMethod})`;
+const ledgerReceiptPublicId = sql<string | null>`coalesce(${ledgerReceipt.publicId}, ${refundReceipt.publicId})`;
+
+function paymentLedgerQuery(parsed: ListPaymentLedgerParams) {
+  const search = parsed.order?.trim();
+  const actorSearch = parsed.actor?.trim();
+  return [
+    parsed.branchId ? eq(commercialOrdersTable.branchId, parsed.branchId) : undefined,
+    search
+      ? or(
+        ilike(commercialOrdersTable.publicId, `%${search}%`),
+        /^\d+$/.test(search) ? eq(commercialOrdersTable.id, Number(search)) : undefined,
+      )
+      : undefined,
+    parsed.paymentMethod ? eq(ledgerMethod, parsed.paymentMethod) : undefined,
+    parsed.status ? eq(ledgerStatus, parsed.status) : undefined,
+    actorSearch
+      ? or(
+        ilike(ledgerActor.displayName, `%${actorSearch}%`),
+        ilike(paymentLedgerTable.actorId, `%${actorSearch}%`),
+      )
+      : undefined,
+    parsed.fromDate ? gte(paymentLedgerTable.createdAt, new Date(`${parsed.fromDate}T00:00:00+07:00`)) : undefined,
+    parsed.toDate ? lte(paymentLedgerTable.createdAt, new Date(`${parsed.toDate}T23:59:59.999+07:00`)) : undefined,
+  ].filter(Boolean);
 }
 
 async function branchSettlementIsClosed(tx: DbTransaction, branchId: number) {
@@ -252,6 +298,75 @@ router.get("/orders", readPlatform, async (req, res): Promise<void> => {
     updatedAt: order.updatedAt,
   }));
   res.json(ListSalesOrdersResponse.parse(response));
+});
+
+router.get("/ledger", readPlatform, async (req, res): Promise<void> => {
+  const parsed = ListPaymentLedgerQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const validDate = (value?: string) => {
+    if (!value) return true;
+    const date = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  };
+  if (!validDate(parsed.data.fromDate) || !validDate(parsed.data.toDate)) {
+    res.status(400).json({ error: "Dates must be valid calendar dates." });
+    return;
+  }
+  if (parsed.data.fromDate && parsed.data.toDate && parsed.data.fromDate > parsed.data.toDate) {
+    res.status(400).json({ error: "fromDate must be on or before toDate." });
+    return;
+  }
+  const filters = paymentLedgerQuery(parsed.data);
+  const [countRow] = await db.select({ total: count() }).from(paymentLedgerTable)
+    .innerJoin(commercialOrdersTable, eq(paymentLedgerTable.orderId, commercialOrdersTable.id))
+    .innerJoin(usersTable, eq(commercialOrdersTable.customerId, usersTable.id))
+    .leftJoin(branchesTable, eq(commercialOrdersTable.branchId, branchesTable.id))
+    .leftJoin(ledgerReceipt, eq(paymentLedgerTable.paymentReceiptId, ledgerReceipt.id))
+    .leftJoin(refundLedger, eq(paymentLedgerTable.refundRequestId, refundLedger.id))
+    .leftJoin(refundReceipt, eq(refundLedger.paymentReceiptId, refundReceipt.id))
+    .leftJoin(ledgerActor, eq(paymentLedgerTable.actorId, sql<string>`${ledgerActor.id}::text`))
+    .where(filters.length ? and(...filters) : undefined);
+  const rows = await db.select({
+    id: paymentLedgerTable.id,
+    orderId: paymentLedgerTable.orderId,
+    orderPublicId: commercialOrdersTable.publicId,
+    branchId: commercialOrdersTable.branchId,
+    branchName: branchesTable.name,
+    customerName: usersTable.name,
+    currency: commercialOrdersTable.currency,
+    paymentReceiptId: paymentLedgerTable.paymentReceiptId,
+    paymentReceiptPublicId: ledgerReceiptPublicId,
+    refundRequestId: paymentLedgerTable.refundRequestId,
+    action: paymentLedgerTable.action,
+    status: ledgerStatus,
+    amount: paymentLedgerTable.amount,
+    paymentMethod: ledgerMethod,
+    idempotencyKey: paymentLedgerTable.idempotencyKey,
+    actorId: paymentLedgerTable.actorId,
+    actorName: ledgerActor.displayName,
+    details: paymentLedgerTable.details,
+    createdAt: paymentLedgerTable.createdAt,
+  }).from(paymentLedgerTable)
+    .innerJoin(commercialOrdersTable, eq(paymentLedgerTable.orderId, commercialOrdersTable.id))
+    .innerJoin(usersTable, eq(commercialOrdersTable.customerId, usersTable.id))
+    .leftJoin(branchesTable, eq(commercialOrdersTable.branchId, branchesTable.id))
+    .leftJoin(ledgerReceipt, eq(paymentLedgerTable.paymentReceiptId, ledgerReceipt.id))
+    .leftJoin(refundLedger, eq(paymentLedgerTable.refundRequestId, refundLedger.id))
+    .leftJoin(refundReceipt, eq(refundLedger.paymentReceiptId, refundReceipt.id))
+    .leftJoin(ledgerActor, eq(paymentLedgerTable.actorId, sql<string>`${ledgerActor.id}::text`))
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(desc(paymentLedgerTable.createdAt), desc(paymentLedgerTable.id))
+    .limit(parsed.data.limit)
+    .offset(parsed.data.offset);
+  res.json(ListPaymentLedgerResponse.parse({
+    items: rows.map((row) => ({ ...row, amount: positiveAmount(row.amount) })),
+    total: Number(countRow?.total ?? 0),
+    limit: parsed.data.limit,
+    offset: parsed.data.offset,
+  }));
 });
 
 router.post("/orders", writePlatform, async (req, res): Promise<void> => {

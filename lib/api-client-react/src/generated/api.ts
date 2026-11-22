@@ -128,6 +128,7 @@ import type {
   ListOperationServicesParams,
   ListOperationTransactionsParams,
   ListOperationVisitsParams,
+  ListPaymentLedgerParams,
   ListProvincesParams,
   ListRecognitionCompatibleServicesParams,
   ListSalesOrdersParams,
@@ -177,6 +178,7 @@ import type {
   Partner,
   PartnerCreateInput,
   PartnerUpdateInput,
+  PaymentLedgerList,
   PaymentReceipt,
   PaymentReceiptInput,
   PaymentRejectionInput,
@@ -8828,6 +8830,90 @@ export const useCreateSalesOrder = <TError = ErrorType<void>,
       > => {
       return useMutation(getCreateSalesOrderMutationOptions(options));
     }
+
+export const getListPaymentLedgerUrl = (params?: ListPaymentLedgerParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/sales/ledger?${stringifiedParams}` : `/api/sales/ledger`
+}
+
+/**
+ * @summary Search the immutable payment ledger across the network
+ */
+export const listPaymentLedger = async (params?: ListPaymentLedgerParams, options?: RequestInit): Promise<PaymentLedgerList> => {
+
+  return customFetch<PaymentLedgerList>(getListPaymentLedgerUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPaymentLedgerQueryKey = (params?: ListPaymentLedgerParams,) => {
+    return [
+    `/api/sales/ledger`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPaymentLedgerQueryOptions = <TData = Awaited<ReturnType<typeof listPaymentLedger>>, TError = ErrorType<void>>(params?: ListPaymentLedgerParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPaymentLedger>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPaymentLedgerQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPaymentLedger>>> = ({ signal }) => listPaymentLedger(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPaymentLedger>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPaymentLedgerQueryResult = NonNullable<Awaited<ReturnType<typeof listPaymentLedger>>>
+export type ListPaymentLedgerQueryError = ErrorType<void>
+
+
+/**
+ * @summary Search the immutable payment ledger across the network
+ */
+
+export function useListPaymentLedger<TData = Awaited<ReturnType<typeof listPaymentLedger>>, TError = ErrorType<void>>(
+ params?: ListPaymentLedgerParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPaymentLedger>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPaymentLedgerQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getGetSalesOrderUrl = (id: number,) => {
 

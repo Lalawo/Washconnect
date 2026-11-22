@@ -3331,6 +3331,70 @@ export interface PaymentLedgerEntry {
   createdAt: string;
 }
 
+export type PaymentLedgerRowStatus = typeof PaymentLedgerRowStatus[keyof typeof PaymentLedgerRowStatus];
+
+
+export const PaymentLedgerRowStatus = {
+  recorded: 'recorded',
+  pending_verification: 'pending_verification',
+  verified: 'verified',
+  rejected: 'rejected',
+  requested: 'requested',
+  approved: 'approved',
+  processed: 'processed',
+} as const;
+
+/**
+ * @nullable
+ */
+export type PaymentLedgerRowPaymentMethod = typeof PaymentLedgerRowPaymentMethod[keyof typeof PaymentLedgerRowPaymentMethod] | null;
+
+
+export const PaymentLedgerRowPaymentMethod = {
+  cash: 'cash',
+  qr: 'qr',
+  bank_transfer: 'bank_transfer',
+} as const;
+
+export type PaymentLedgerRowDetails = { [key: string]: unknown };
+
+export interface PaymentLedgerRow {
+  id: number;
+  orderId: number;
+  orderPublicId: string;
+  /** @nullable */
+  branchId: number | null;
+  /** @nullable */
+  branchName: string | null;
+  customerName: string;
+  currency: string;
+  /** @nullable */
+  paymentReceiptId: number | null;
+  /** @nullable */
+  paymentReceiptPublicId: string | null;
+  /** @nullable */
+  refundRequestId: number | null;
+  action: string;
+  status: PaymentLedgerRowStatus;
+  amount: number;
+  /** @nullable */
+  paymentMethod: PaymentLedgerRowPaymentMethod;
+  idempotencyKey: string;
+  /** @nullable */
+  actorId: string | null;
+  /** @nullable */
+  actorName: string | null;
+  details: PaymentLedgerRowDetails;
+  createdAt: string;
+}
+
+export interface PaymentLedgerList {
+  items: PaymentLedgerRow[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface RefundRequestInput {
   /** @exclusiveMinimum 0 */
   amount: number;
@@ -5511,6 +5575,62 @@ status?: string;
  */
 customerId?: number;
 };
+
+export type ListPaymentLedgerParams = {
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+fromDate?: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+toDate?: string;
+/**
+ * @minimum 1
+ */
+branchId?: number;
+/**
+ * @maxLength 100
+ */
+order?: string;
+paymentMethod?: ListPaymentLedgerPaymentMethod;
+status?: ListPaymentLedgerStatus;
+/**
+ * @maxLength 120
+ */
+actor?: string;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
+};
+
+export type ListPaymentLedgerPaymentMethod = typeof ListPaymentLedgerPaymentMethod[keyof typeof ListPaymentLedgerPaymentMethod];
+
+
+export const ListPaymentLedgerPaymentMethod = {
+  cash: 'cash',
+  qr: 'qr',
+  bank_transfer: 'bank_transfer',
+} as const;
+
+export type ListPaymentLedgerStatus = typeof ListPaymentLedgerStatus[keyof typeof ListPaymentLedgerStatus];
+
+
+export const ListPaymentLedgerStatus = {
+  recorded: 'recorded',
+  pending_verification: 'pending_verification',
+  verified: 'verified',
+  rejected: 'rejected',
+  requested: 'requested',
+  approved: 'approved',
+  processed: 'processed',
+} as const;
 
 export type ListEligibleCustomerPackagesParams = {
 /**

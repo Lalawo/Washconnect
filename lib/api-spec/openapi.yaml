@@ -2535,6 +2535,49 @@ paths:
         "409":
           description: Idempotency conflict or unavailable product
 
+  /sales/ledger:
+    get:
+      operationId: listPaymentLedger
+      tags: [membership]
+      summary: Search the immutable payment ledger across the network
+      parameters:
+        - name: fromDate
+          in: query
+          schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        - name: toDate
+          in: query
+          schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        - name: branchId
+          in: query
+          schema: { type: integer, minimum: 1 }
+        - name: order
+          in: query
+          schema: { type: string, maxLength: 100 }
+        - name: paymentMethod
+          in: query
+          schema: { type: string, enum: [cash, qr, bank_transfer] }
+        - name: status
+          in: query
+          schema: { type: string, enum: [recorded, pending_verification, verified, rejected, requested, approved, processed] }
+        - name: actor
+          in: query
+          schema: { type: string, maxLength: 120 }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 25 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, default: 0 }
+      responses:
+        "200":
+          description: Filtered, paginated immutable ledger entries
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentLedgerList"
+        "400":
+          description: Invalid search filters
+
   /sales/orders/{id}:
     get:
       operationId: getSalesOrder
@@ -7272,6 +7315,39 @@ components:
         amount: { type: number }
         idempotencyKey: { type: string }
         actorId: { type: ["string", "null"] }
+        details: { type: object, additionalProperties: true }
+        createdAt: { type: string, format: date-time }
+    PaymentLedgerList:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/PaymentLedgerRow" }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+    PaymentLedgerRow:
+      type: object
+      required: [id, orderId, orderPublicId, branchId, branchName, customerName, currency, paymentReceiptId, paymentReceiptPublicId, refundRequestId, action, status, amount, paymentMethod, idempotencyKey, actorId, actorName, details, createdAt]
+      properties:
+        id: { type: integer }
+        orderId: { type: integer }
+        orderPublicId: { type: string }
+        branchId: { type: ["integer", "null"] }
+        branchName: { type: ["string", "null"] }
+        customerName: { type: string }
+        currency: { type: string }
+        paymentReceiptId: { type: ["integer", "null"] }
+        paymentReceiptPublicId: { type: ["string", "null"] }
+        refundRequestId: { type: ["integer", "null"] }
+        action: { type: string }
+        status: { type: string, enum: [recorded, pending_verification, verified, rejected, requested, approved, processed] }
+        amount: { type: number }
+        paymentMethod: { type: ["string", "null"], enum: [cash, qr, bank_transfer, null] }
+        idempotencyKey: { type: string }
+        actorId: { type: ["string", "null"] }
+        actorName: { type: ["string", "null"] }
         details: { type: object, additionalProperties: true }
         createdAt: { type: string, format: date-time }
     RefundRequestInput:
