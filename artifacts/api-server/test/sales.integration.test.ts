@@ -333,6 +333,18 @@ test("manual installments issue package rights once and refunds revoke unused us
   const nextLedgerPage = await request(`/api/sales/ledger?order=${orderId}&paymentMethod=bank_transfer&status=verified&limit=1&offset=1`);
   assert.equal(nextLedgerPage.response.status, 200);
   assert.notEqual(nextLedgerPage.body.items[0].id, ledgerSearch.body.items[0].id);
+  const ledgerCsv = await fetch(`${baseUrl}/api/sales/ledger/export?order=${orderId}&paymentMethod=bank_transfer&status=verified`, {
+    headers: { "x-washconnect-dev-portal": "super_admin" },
+  });
+  assert.equal(ledgerCsv.status, 200);
+  assert.match(ledgerCsv.headers.get("content-type") ?? "", /^text\/csv/);
+  assert.match(ledgerCsv.headers.get("content-disposition") ?? "", /attachment; filename="washconnect-payment-ledger-/);
+  const csvText = Buffer.from(await ledgerCsv.arrayBuffer()).toString("utf8");
+  assert.ok(csvText.startsWith("\uFEFF"));
+  assert.match(csvText, /"Thời gian giao dịch","Đơn hàng","Cơ sở","Hành động","Số tiền","Tiền tệ","Phương thức","Trạng thái","Người thao tác"/);
+  assert.equal(csvText.trim().split(/\r?\n/).length, 3, "export includes all matching rows, not only one page");
+  assert.match(csvText, /"Đã xác minh thanh toán"/);
+  assert.match(csvText, /"Chuyển khoản ngân hàng"/);
   const invalidLedgerRange = await request("/api/sales/ledger?fromDate=2026-12-31&toDate=2026-01-01");
   assert.equal(invalidLedgerRange.response.status, 400);
 });
@@ -375,4 +387,13 @@ test("service sales use catalog prices and enter only verified branch receipts",
   assert.equal(ledgerByBranch.body.total, 3);
   assert.ok(ledgerByBranch.body.items.every((entry: Record<string, any>) => entry.branchId === branchId));
   assert.ok(ledgerByBranch.body.items.every((entry: Record<string, any>) => entry.branchName === `Sales integration branch ${runId}`));
+  const originalBranchName = `Sales integration branch ${runId}`;
+  await db.update(branchesTable).set({ name: '=2+3,"North"' }).where(eq(branchesTable.id, branchId!));
+  const unsafeTextCsvResponse = await fetch(`${baseUrl}/api/sales/ledger/export?order=${orderId}`, {
+    headers: { "x-washconnect-dev-portal": "super_admin" },
+  });
+  assert.equal(unsafeTextCsvResponse.status, 200);
+  const unsafeTextCsv = await unsafeTextCsvResponse.text();
+  assert.ok(unsafeTextCsv.includes(`"'=2+3,""North"""`), "text values should be quoted, escaped, and protected from spreadsheet formulas");
+  await db.update(branchesTable).set({ name: originalBranchName }).where(eq(branchesTable.id, branchId!));
 });

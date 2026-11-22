@@ -8,6 +8,7 @@ import {
   getListServicePackagesQueryKey,
   getListSalesOrdersQueryKey,
   getListPaymentLedgerQueryKey,
+  customFetch,
   useListSalesOrders,
   useCreateSalesOrder,
   useGetSalesOrder,
@@ -42,6 +43,7 @@ import {
   ChevronRight,
   CircleDollarSign,
   Clock3,
+  Download,
   FileText,
   Filter,
   History,
@@ -601,6 +603,8 @@ function readLedgerFilters(): LedgerFilters {
 
 function PaymentLedgerWorkspace({ onOrderSelect }: { onOrderSelect: (id: number) => void }) {
   const [filters, setFilters] = useState<LedgerFilters>(readLedgerFilters);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [offset, setOffset] = useState(() => {
     const value = Number(new URLSearchParams(window.location.search).get("offset") ?? "0");
     return Number.isInteger(value) && value > 0 ? value : 0;
@@ -650,12 +654,43 @@ function PaymentLedgerWorkspace({ onOrderSelect }: { onOrderSelect: (id: number)
     window.history.replaceState(null, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`);
   };
 
+  const exportLedger = async () => {
+    setExporting(true);
+    setExportError("");
+    try {
+      const params = new URLSearchParams();
+      for (const [key, value] of Object.entries(queryParams)) {
+        if (key !== "limit" && key !== "offset" && value !== undefined) {
+          params.set(key, String(value));
+        }
+      }
+      const blob = await customFetch<Blob>(`/api/sales/ledger/export?${params.toString()}`, {
+        responseType: "blob",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `washconnect-payment-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      setExportError(errText(error));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <section className="min-w-0 overflow-hidden rounded-xl border border-[#dce7e3] bg-white shadow-[0_5px_18px_rgba(31,61,58,.035)]" data-testid="workspace-payment-ledger">
       <div className="border-b border-[#e8eeeb] px-4 py-4 sm:px-5">
         <div className="flex items-center justify-between gap-3">
           <div><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#43857a]">Chỉ đọc · không thể sửa</p><h2 className="mt-1 text-lg font-semibold tracking-tight text-[#2b4749]">Bút toán giao dịch</h2></div>
-          <button type="button" onClick={() => void ledgerQuery.refetch()} className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#dce7e3] text-[#58736e] hover:bg-[#f4f8f6]" aria-label="Tải lại sổ cái" data-testid="button-refresh-ledger"><RefreshCw size={14} /></button>
+          <div className="flex gap-2">
+            <button type="button" onClick={() => void exportLedger()} disabled={exporting || Boolean(filters.fromDate && filters.toDate && filters.fromDate > filters.toDate)} className={`${buttonBase} border border-[#cfe1db] bg-[#f3f8f5] text-[#3f746b]`} data-testid="button-export-ledger"><Download size={14} />{exporting ? "Đang xuất…" : "Xuất CSV"}</button>
+            <button type="button" onClick={() => void ledgerQuery.refetch()} className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#dce7e3] text-[#58736e] hover:bg-[#f4f8f6]" aria-label="Tải lại sổ cái" data-testid="button-refresh-ledger"><RefreshCw size={14} /></button>
+          </div>
         </div>
         <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-3" data-testid="filters-payment-ledger">
           <label><span className={labelClass}>Từ ngày</span><input className={inputClass} type="date" value={filters.fromDate} onChange={(event) => updateFilters({ fromDate: event.target.value })} aria-label="Sổ cái từ ngày" data-testid="filter-ledger-from" /></label>
@@ -667,6 +702,7 @@ function PaymentLedgerWorkspace({ onOrderSelect }: { onOrderSelect: (id: number)
           <label className="sm:col-span-2 xl:col-span-3"><span className={labelClass}>Người thao tác</span><input className={inputClass} maxLength={120} placeholder="Tìm theo tên hoặc mã tài khoản" value={filters.actor} onChange={(event) => updateFilters({ actor: event.target.value })} data-testid="filter-ledger-actor" /></label>
         </div>
         {filters.fromDate && filters.toDate && filters.fromDate > filters.toDate && <p role="alert" className="mt-2 text-xs text-[#a65345]" data-testid="error-ledger-date-range">Ngày bắt đầu phải trước hoặc bằng ngày kết thúc.</p>}
+        {exportError && <p role="alert" className="mt-2 text-xs text-[#a65345]" data-testid="error-payment-ledger-export">{exportError}</p>}
       </div>
 
       {ledgerQuery.isLoading ? <SkeletonRows /> : ledgerQuery.isError ? (

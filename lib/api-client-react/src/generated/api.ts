@@ -98,6 +98,7 @@ import type {
   DistrictCreateInput,
   DistrictUpdateInput,
   ExportCustomersParams,
+  ExportPaymentLedgerCsvParams,
   ExtendInput,
   GetBranchCustomerDetailParams,
   GetBranchSettlementTermsParams,
@@ -8903,6 +8904,90 @@ export function useListPaymentLedger<TData = Awaited<ReturnType<typeof listPayme
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListPaymentLedgerQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getExportPaymentLedgerCsvUrl = (params?: ExportPaymentLedgerCsvParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/sales/ledger/export?${stringifiedParams}` : `/api/sales/ledger/export`
+}
+
+/**
+ * @summary Export all matching immutable payment ledger entries as CSV
+ */
+export const exportPaymentLedgerCsv = async (params?: ExportPaymentLedgerCsvParams, options?: RequestInit): Promise<Blob> => {
+
+  return customFetch<Blob>(getExportPaymentLedgerCsvUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportPaymentLedgerCsvQueryKey = (params?: ExportPaymentLedgerCsvParams,) => {
+    return [
+    `/api/sales/ledger/export`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getExportPaymentLedgerCsvQueryOptions = <TData = Awaited<ReturnType<typeof exportPaymentLedgerCsv>>, TError = ErrorType<void>>(params?: ExportPaymentLedgerCsvParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportPaymentLedgerCsv>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportPaymentLedgerCsvQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportPaymentLedgerCsv>>> = ({ signal }) => exportPaymentLedgerCsv(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportPaymentLedgerCsv>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ExportPaymentLedgerCsvQueryResult = NonNullable<Awaited<ReturnType<typeof exportPaymentLedgerCsv>>>
+export type ExportPaymentLedgerCsvQueryError = ErrorType<void>
+
+
+/**
+ * @summary Export all matching immutable payment ledger entries as CSV
+ */
+
+export function useExportPaymentLedgerCsv<TData = Awaited<ReturnType<typeof exportPaymentLedgerCsv>>, TError = ErrorType<void>>(
+ params?: ExportPaymentLedgerCsvParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportPaymentLedgerCsv>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getExportPaymentLedgerCsvQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

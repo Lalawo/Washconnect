@@ -5632,6 +5632,53 @@ export const ListPaymentLedgerStatus = {
   processed: 'processed',
 } as const;
 
+export type ExportPaymentLedgerCsvParams = {
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+fromDate?: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+toDate?: string;
+/**
+ * @minimum 1
+ */
+branchId?: number;
+/**
+ * @maxLength 100
+ */
+order?: string;
+paymentMethod?: ExportPaymentLedgerCsvPaymentMethod;
+status?: ExportPaymentLedgerCsvStatus;
+/**
+ * @maxLength 120
+ */
+actor?: string;
+};
+
+export type ExportPaymentLedgerCsvPaymentMethod = typeof ExportPaymentLedgerCsvPaymentMethod[keyof typeof ExportPaymentLedgerCsvPaymentMethod];
+
+
+export const ExportPaymentLedgerCsvPaymentMethod = {
+  cash: 'cash',
+  qr: 'qr',
+  bank_transfer: 'bank_transfer',
+} as const;
+
+export type ExportPaymentLedgerCsvStatus = typeof ExportPaymentLedgerCsvStatus[keyof typeof ExportPaymentLedgerCsvStatus];
+
+
+export const ExportPaymentLedgerCsvStatus = {
+  recorded: 'recorded',
+  pending_verification: 'pending_verification',
+  verified: 'verified',
+  rejected: 'rejected',
+  requested: 'requested',
+  approved: 'approved',
+  processed: 'processed',
+} as const;
+
 export type ListEligibleCustomerPackagesParams = {
 /**
  * @minimum 1

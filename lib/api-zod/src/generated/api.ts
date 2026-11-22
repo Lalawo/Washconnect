@@ -3781,6 +3781,29 @@ export const ListPaymentLedgerResponse = zod.object({
 
 
 /**
+ * @summary Export all matching immutable payment ledger entries as CSV
+ */
+export const exportPaymentLedgerCsvQueryFromDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const exportPaymentLedgerCsvQueryToDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+export const exportPaymentLedgerCsvQueryOrderMax = 100;
+
+export const exportPaymentLedgerCsvQueryActorMax = 120;
+
+
+
+export const ExportPaymentLedgerCsvQueryParams = zod.object({
+  "fromDate": zod.coerce.string().regex(exportPaymentLedgerCsvQueryFromDateRegExp).optional(),
+  "toDate": zod.coerce.string().regex(exportPaymentLedgerCsvQueryToDateRegExp).optional(),
+  "branchId": zod.coerce.number().min(1).optional(),
+  "order": zod.coerce.string().max(exportPaymentLedgerCsvQueryOrderMax).optional(),
+  "paymentMethod": zod.enum(['cash', 'qr', 'bank_transfer']).optional(),
+  "status": zod.enum(['recorded', 'pending_verification', 'verified', 'rejected', 'requested', 'approved', 'processed']).optional(),
+  "actor": zod.coerce.string().max(exportPaymentLedgerCsvQueryActorMax).optional()
+})
+
+
+/**
  * @summary Get order lines, payments, allocations, refunds and ledgers
  */
 

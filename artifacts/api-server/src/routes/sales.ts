@@ -8,6 +8,7 @@ import {
   CreateRefundRequestBody,
   CreateRefundRequestParams,
   CreateSalesOrderBody,
+  ExportPaymentLedgerCsvQueryParams,
   GetSalesOrderParams,
   GetSalesOrderResponse,
   ListPaymentLedgerQueryParams,
@@ -116,8 +117,40 @@ const ledgerStatus = sql<string>`case
 end`;
 const ledgerMethod = sql<string | null>`coalesce(${ledgerReceipt.paymentMethod}, ${refundReceipt.paymentMethod})`;
 const ledgerReceiptPublicId = sql<string | null>`coalesce(${ledgerReceipt.publicId}, ${refundReceipt.publicId})`;
+const ledgerActionLabels: Record<string, string> = {
+  order_created: "Đã tạo đơn hàng",
+  receipt_recorded: "Đã ghi nhận biên nhận",
+  receipt_created: "Đã ghi nhận biên nhận",
+  payment_receipt_created: "Đã ghi nhận biên nhận",
+  payment_verified: "Đã xác minh thanh toán",
+  receipt_verified: "Đã xác minh biên nhận",
+  receipt_rejected: "Đã từ chối biên nhận",
+  refund_requested: "Đã yêu cầu hoàn tiền",
+  refund_approved: "Đã duyệt hoàn tiền",
+  refund_rejected: "Đã từ chối hoàn tiền",
+  refund_processed: "Đã xử lý hoàn tiền",
+};
+const ledgerStatusLabels: Record<string, string> = {
+  recorded: "Đã ghi sổ",
+  pending_verification: "Chờ xác minh",
+  verified: "Đã xác minh",
+  rejected: "Bị từ chối",
+  requested: "Đã yêu cầu",
+  approved: "Đã duyệt",
+  processed: "Đã xử lý",
+};
+const ledgerMethodLabels: Record<string, string> = {
+  cash: "Tiền mặt",
+  qr: "Chuyển khoản qua mã QR",
+  bank_transfer: "Chuyển khoản ngân hàng",
+};
 
-function paymentLedgerQuery(parsed: ListPaymentLedgerParams) {
+type PaymentLedgerFilters = Pick<
+  ListPaymentLedgerParams,
+  "fromDate" | "toDate" | "branchId" | "order" | "paymentMethod" | "status" | "actor"
+>;
+
+function paymentLedgerQuery(parsed: PaymentLedgerFilters) {
   const search = parsed.order?.trim();
   const actorSearch = parsed.actor?.trim();
   return [
@@ -139,6 +172,60 @@ function paymentLedgerQuery(parsed: ListPaymentLedgerParams) {
     parsed.fromDate ? gte(paymentLedgerTable.createdAt, new Date(`${parsed.fromDate}T00:00:00+07:00`)) : undefined,
     parsed.toDate ? lte(paymentLedgerTable.createdAt, new Date(`${parsed.toDate}T23:59:59.999+07:00`)) : undefined,
   ].filter(Boolean);
+}
+
+function paymentLedgerRows(filters: ReturnType<typeof paymentLedgerQuery>) {
+  return db.select({
+    id: paymentLedgerTable.id,
+    orderId: paymentLedgerTable.orderId,
+    orderPublicId: commercialOrdersTable.publicId,
+    branchId: commercialOrdersTable.branchId,
+    branchName: branchesTable.name,
+    customerName: usersTable.name,
+    currency: commercialOrdersTable.currency,
+    paymentReceiptId: paymentLedgerTable.paymentReceiptId,
+    paymentReceiptPublicId: ledgerReceiptPublicId,
+    refundRequestId: paymentLedgerTable.refundRequestId,
+    action: paymentLedgerTable.action,
+    status: ledgerStatus,
+    amount: paymentLedgerTable.amount,
+    paymentMethod: ledgerMethod,
+    idempotencyKey: paymentLedgerTable.idempotencyKey,
+    actorId: paymentLedgerTable.actorId,
+    actorName: ledgerActor.displayName,
+    details: paymentLedgerTable.details,
+    createdAt: paymentLedgerTable.createdAt,
+  }).from(paymentLedgerTable)
+    .innerJoin(commercialOrdersTable, eq(paymentLedgerTable.orderId, commercialOrdersTable.id))
+    .innerJoin(usersTable, eq(commercialOrdersTable.customerId, usersTable.id))
+    .leftJoin(branchesTable, eq(commercialOrdersTable.branchId, branchesTable.id))
+    .leftJoin(ledgerReceipt, eq(paymentLedgerTable.paymentReceiptId, ledgerReceipt.id))
+    .leftJoin(refundLedger, eq(paymentLedgerTable.refundRequestId, refundLedger.id))
+    .leftJoin(refundReceipt, eq(refundLedger.paymentReceiptId, refundReceipt.id))
+    .leftJoin(ledgerActor, eq(paymentLedgerTable.actorId, sql<string>`${ledgerActor.id}::text`))
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(desc(paymentLedgerTable.createdAt), desc(paymentLedgerTable.id));
+}
+
+function isValidLedgerDateRange(fromDate?: string, toDate?: string) {
+  const validDate = (value?: string) => {
+    if (!value) return true;
+    const date = new Date(`${value}T00:00:00.000Z`);
+    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+  };
+  return validDate(fromDate) && validDate(toDate) && (!fromDate || !toDate || fromDate <= toDate);
+}
+
+function csvCell(value: string | number | null | undefined, protectSpreadsheetFormula = true) {
+  let text = value == null ? "" : String(value);
+  if (protectSpreadsheetFormula && /^[\s\u0000-\u001f]*[=+\-@]/u.test(text)) {
+    text = `'${text}`;
+  }
+  return `"${text.replaceAll('"', '""')}"`;
+}
+
+function paymentLedgerCsvCell(value: string | number | null | undefined) {
+  return csvCell(value);
 }
 
 async function branchSettlementIsClosed(tx: DbTransaction, branchId: number) {
@@ -306,12 +393,7 @@ router.get("/ledger", readPlatform, async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  const validDate = (value?: string) => {
-    if (!value) return true;
-    const date = new Date(`${value}T00:00:00.000Z`);
-    return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
-  };
-  if (!validDate(parsed.data.fromDate) || !validDate(parsed.data.toDate)) {
+  if (!isValidLedgerDateRange(parsed.data.fromDate, parsed.data.toDate)) {
     res.status(400).json({ error: "Dates must be valid calendar dates." });
     return;
   }
@@ -329,44 +411,63 @@ router.get("/ledger", readPlatform, async (req, res): Promise<void> => {
     .leftJoin(refundReceipt, eq(refundLedger.paymentReceiptId, refundReceipt.id))
     .leftJoin(ledgerActor, eq(paymentLedgerTable.actorId, sql<string>`${ledgerActor.id}::text`))
     .where(filters.length ? and(...filters) : undefined);
-  const rows = await db.select({
-    id: paymentLedgerTable.id,
-    orderId: paymentLedgerTable.orderId,
-    orderPublicId: commercialOrdersTable.publicId,
-    branchId: commercialOrdersTable.branchId,
-    branchName: branchesTable.name,
-    customerName: usersTable.name,
-    currency: commercialOrdersTable.currency,
-    paymentReceiptId: paymentLedgerTable.paymentReceiptId,
-    paymentReceiptPublicId: ledgerReceiptPublicId,
-    refundRequestId: paymentLedgerTable.refundRequestId,
-    action: paymentLedgerTable.action,
-    status: ledgerStatus,
-    amount: paymentLedgerTable.amount,
-    paymentMethod: ledgerMethod,
-    idempotencyKey: paymentLedgerTable.idempotencyKey,
-    actorId: paymentLedgerTable.actorId,
-    actorName: ledgerActor.displayName,
-    details: paymentLedgerTable.details,
-    createdAt: paymentLedgerTable.createdAt,
-  }).from(paymentLedgerTable)
-    .innerJoin(commercialOrdersTable, eq(paymentLedgerTable.orderId, commercialOrdersTable.id))
-    .innerJoin(usersTable, eq(commercialOrdersTable.customerId, usersTable.id))
-    .leftJoin(branchesTable, eq(commercialOrdersTable.branchId, branchesTable.id))
-    .leftJoin(ledgerReceipt, eq(paymentLedgerTable.paymentReceiptId, ledgerReceipt.id))
-    .leftJoin(refundLedger, eq(paymentLedgerTable.refundRequestId, refundLedger.id))
-    .leftJoin(refundReceipt, eq(refundLedger.paymentReceiptId, refundReceipt.id))
-    .leftJoin(ledgerActor, eq(paymentLedgerTable.actorId, sql<string>`${ledgerActor.id}::text`))
-    .where(filters.length ? and(...filters) : undefined)
-    .orderBy(desc(paymentLedgerTable.createdAt), desc(paymentLedgerTable.id))
-    .limit(parsed.data.limit)
-    .offset(parsed.data.offset);
+  const rows = await paymentLedgerRows(filters).limit(parsed.data.limit).offset(parsed.data.offset);
   res.json(ListPaymentLedgerResponse.parse({
     items: rows.map((row) => ({ ...row, amount: positiveAmount(row.amount) })),
     total: Number(countRow?.total ?? 0),
     limit: parsed.data.limit,
     offset: parsed.data.offset,
   }));
+});
+
+router.get("/ledger/export", readPlatform, async (req, res): Promise<void> => {
+  const parsed = ExportPaymentLedgerCsvQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  if (!isValidLedgerDateRange(parsed.data.fromDate, parsed.data.toDate)) {
+    res.status(400).json({ error: "Dates must be valid and fromDate must be on or before toDate." });
+    return;
+  }
+
+  const rows = await paymentLedgerRows(paymentLedgerQuery(parsed.data));
+  const header = [
+    "Thời gian giao dịch",
+    "Đơn hàng",
+    "Cơ sở",
+    "Hành động",
+    "Số tiền",
+    "Tiền tệ",
+    "Phương thức",
+    "Trạng thái",
+    "Người thao tác",
+  ];
+  const records = rows.map((row) => [
+    row.createdAt.toISOString(),
+    row.orderPublicId,
+    row.branchName ?? "Toàn mạng lưới",
+    ledgerActionLabels[row.action] ?? row.action,
+    positiveAmount(row.amount).toFixed(2),
+    row.currency,
+    row.paymentMethod ? ledgerMethodLabels[row.paymentMethod] ?? row.paymentMethod : "",
+    ledgerStatusLabels[row.status] ?? row.status,
+    row.actorName && row.actorId
+      ? `${row.actorName} (${row.actorId})`
+      : row.actorName ?? row.actorId ?? "Không rõ",
+  ]);
+  const csv = [header, ...records]
+    .map((record) => record.map((value) => paymentLedgerCsvCell(value)).join(","))
+    .join("\r\n");
+  const filename = `washconnect-payment-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
+  res
+    .status(200)
+    .set({
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+      "Cache-Control": "no-store",
+    })
+    .send(`\uFEFF${csv}`);
 });
 
 router.post("/orders", writePlatform, async (req, res): Promise<void> => {
