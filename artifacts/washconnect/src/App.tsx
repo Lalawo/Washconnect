@@ -13,7 +13,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { PortalShell } from "@/components/layout/PortalShell";
 import { HeaderProvider } from "@/contexts/HeaderContext";
-import { PortalDashboard, OrganizationsPage, PartnersPage, Partner360Page, PartnerProfilePage, BrandsPage, LocationsPage, RegionsPage, GeographyMasterPage, LocationSetupPage, AccessUsersPage, PartnerOperationsPage, CustomerMasterPrototype, VehicleMasterPrototype } from "@/pages/portal";
+import { PortalDashboard, OrganizationsPage, PartnersPage, Partner360Page, PartnerProfilePage, BrandsPage, LocationsPage, RegionsPage, GeographyMasterPage, LocationSetupPage, AccessUsersPage, PartnerOperationsPage } from "@/pages/portal";
 import { clerkAppearance, clerkProxyUrl, basePath, stripBase } from "@/auth/clerk";
 import { getGetMeQueryKey, useBootstrapPlatformAdmin, useGetMe } from "@workspace/api-client-react";
 import Support from "@/pages/support";
@@ -27,6 +27,8 @@ import AdminPreviewPage from "@/pages/portal/AdminPreviewPage";
 import { WashModelConfigurationPage, WashModelProfilePage, WashModelsCatalogPage } from "@/pages/portal/WashModelsPage";
 import NotFound from "@/pages/not-found";
 import { ArrowRight, Droplets, LockKeyhole, Network, ShieldCheck } from "lucide-react";
+import Customers from "@/pages/customers";
+import VehiclesPage from "@/pages/vehicles";
 
 const queryClient = new QueryClient();
 const clerkPubKey = publishableKeyFromHost(
@@ -207,8 +209,8 @@ function ClerkProviderWithRoutes() {
             <Route path="/incidents"><PortalGate><IncidentsPage /></PortalGate></Route>
             <Route path="/devices"><PortalGate><DeviceInventory /></PortalGate></Route>
             <Route path="/reports"><PortalGate><Reports /></PortalGate></Route>
-            <Route path="/customers"><PortalGate adminOnly><CustomerMasterPrototype /></PortalGate></Route>
-            <Route path="/vehicles"><PortalGate adminOnly><VehicleMasterPrototype /></PortalGate></Route>
+            <Route path="/customers"><PortalGate adminOnly><Customers /></PortalGate></Route>
+            <Route path="/vehicles"><PortalGate adminOnly><VehiclesPage /></PortalGate></Route>
             <Route path="/packages"><PortalGate adminOnly><PackagesPage /></PortalGate></Route>
             <Route path="/sales"><Redirect to="/sales/orders" /></Route>
             <Route path="/sales/orders"><PortalGate adminOnly><SalesPaymentsPage view="orders" /></PortalGate></Route>

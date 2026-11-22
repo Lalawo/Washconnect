@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
@@ -76,6 +77,16 @@ const blankVehicle: VehicleFormValues = {
   customerId: 0,
   relationshipType: "owner",
 };
+
+function readVehicleProfileContext() {
+  const params = new URLSearchParams(window.location.search);
+  const requestedId = Number(params.get("vehicleId"));
+  const returnTo = params.get("returnTo");
+  return {
+    vehicleId: Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : null,
+    returnTo: returnTo?.startsWith("/partners/") ? returnTo : null,
+  };
+}
 
 function vehicleTypeLabel(type: string) {
   return type === "motorcycle" ? "Xe máy" : type === "commercial" ? "Xe thương mại" : "Ô tô";
@@ -158,10 +169,14 @@ function CustomerLookup({
 }
 
 export default function VehiclesPage() {
+  const [profileContext] = useState(readVehicleProfileContext);
   const cache = useQueryClient();
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
-  const [selectedVehicle, setSelectedVehicle] = useState<VehicleListItem | null>(null);
+  const [selectedVehicle, setSelectedVehicle] = useState<Pick<
+    VehicleListItem,
+    "id" | "plateNumber" | "vehicleType" | "brand" | "model" | "color" | "customerId"
+  > | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [importOpen, setImportOpen] = useState(false);
@@ -172,6 +187,16 @@ export default function VehiclesPage() {
     query: { queryKey: getListVehiclesQueryKey(params), refetchInterval: 30000 },
   });
   const vehicles = vehiclesQuery.data ?? [];
+  const profileVehicleQuery = useGetVehicle(profileContext.vehicleId ?? 0, {
+    query: {
+      queryKey: getGetVehicleQueryKey(profileContext.vehicleId ?? 0),
+      enabled: profileContext.vehicleId !== null,
+    },
+  });
+
+  useEffect(() => {
+    if (profileVehicleQuery.data) setSelectedVehicle(profileVehicleQuery.data);
+  }, [profileVehicleQuery.data]);
 
   const exportVehicles = () => {
     const rows: (string | number)[][] = [
@@ -216,6 +241,15 @@ export default function VehiclesPage() {
           </>
         }
       />
+      {profileContext.returnTo && selectedVehicle === null && (
+        <Link
+          href={profileContext.returnTo}
+          className="inline-flex items-center gap-2 rounded-lg border border-[#cbdad7] bg-white px-3 py-2 text-sm font-semibold text-[#31575a] hover:bg-[#eff7f4]"
+          data-testid="link-return-to-partner-history"
+        >
+          Quay lại lịch sử dịch vụ tại trạm
+        </Link>
+      )}
       {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" data-testid="status-vehicle-update">{notice}</p>}
 
       <div className="grid gap-4 sm:grid-cols-3">
@@ -285,6 +319,18 @@ export default function VehiclesPage() {
       <Dialog open={selectedVehicle !== null} onOpenChange={(open) => { if (!open) setSelectedVehicle(null); }}>
         <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-4xl">
           <DialogHeader><DialogTitle>Hồ sơ phương tiện</DialogTitle><DialogDescription>Thông tin phương tiện, quan hệ khách hàng, biển số và các lượt rửa gần đây.</DialogDescription></DialogHeader>
+          {profileContext.returnTo && (
+            <Link
+              href={profileContext.returnTo}
+              className="inline-flex w-fit items-center gap-2 rounded-lg border border-[#cbdad7] px-3 py-2 text-sm font-semibold text-[#31575a] hover:bg-[#eff7f4]"
+              data-testid="link-return-to-partner-history-dialog"
+            >
+              Quay lại lịch sử dịch vụ tại trạm
+            </Link>
+          )}
+          {profileVehicleQuery.isError && !selectedVehicle && (
+            <p role="alert" className="text-sm text-rose-700">{getApiError(profileVehicleQuery.error)}</p>
+          )}
           {selectedVehicle && <VehicleDetailPanel vehicle={selectedVehicle} onSaved={invalidateVehicles} />}
         </DialogContent>
       </Dialog>
@@ -383,7 +429,10 @@ function VehicleDetailPanel({
   vehicle,
   onSaved,
 }: {
-  vehicle: VehicleListItem;
+  vehicle: Pick<
+    VehicleListItem,
+    "id" | "plateNumber" | "vehicleType" | "brand" | "model" | "color" | "customerId"
+  >;
   onSaved: (id?: number) => Promise<void>;
 }) {
   const updateVehicle = useUpdateVehicle();

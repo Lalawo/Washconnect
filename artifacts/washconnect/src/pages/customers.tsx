@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { Link } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetCustomerQueryKey,
@@ -105,12 +106,23 @@ function requestKey() {
   return globalThis.crypto?.randomUUID?.() ?? `req-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
+function readCustomerProfileContext() {
+  const params = new URLSearchParams(window.location.search);
+  const requestedId = Number(params.get("customerId"));
+  const returnTo = params.get("returnTo");
+  return {
+    customerId: Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : null,
+    returnTo: returnTo?.startsWith("/partners/") ? returnTo : null,
+  };
+}
+
 export default function Customers() {
+  const [profileContext] = useState(readCustomerProfileContext);
   const cache = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [tierFilter, setTierFilter] = useState("all");
   const [customerTypeFilter, setCustomerTypeFilter] = useState("all");
-  const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(profileContext.customerId);
   const [createOpen, setCreateOpen] = useState(false);
   const [draft, setDraft] = useState<CustomerInput>(emptyCustomer);
   const [createError, setCreateError] = useState("");
@@ -228,6 +240,15 @@ export default function Customers() {
           </>
         }
       />
+      {profileContext.returnTo && selectedCustomerId === null && (
+        <Link
+          href={profileContext.returnTo}
+          className="inline-flex items-center gap-2 rounded-lg border border-[#cbdad7] bg-white px-3 py-2 text-sm font-semibold text-[#31575a] hover:bg-[#eff7f4]"
+          data-testid="link-return-to-partner-history"
+        >
+          Quay lại lịch sử dịch vụ tại trạm
+        </Link>
+      )}
       {exportError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{exportError}</p>}
       <MasterDataImportDialog
         kind="customers"
@@ -316,6 +337,15 @@ export default function Customers() {
       <Dialog open={selectedCustomerId !== null} onOpenChange={(open) => { if (!open) setSelectedCustomerId(null); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
           <DialogHeader><DialogTitle>Customer 360</DialogTitle><DialogDescription>Hồ sơ, phương tiện, quyền lợi và lịch sử giao dịch của khách hàng.</DialogDescription></DialogHeader>
+          {profileContext.returnTo && (
+            <Link
+              href={profileContext.returnTo}
+              className="inline-flex w-fit items-center gap-2 rounded-lg border border-[#cbdad7] px-3 py-2 text-sm font-semibold text-[#31575a] hover:bg-[#eff7f4]"
+              data-testid="link-return-to-partner-history-dialog"
+            >
+              Quay lại lịch sử dịch vụ tại trạm
+            </Link>
+          )}
           {detailQuery.isLoading ? <p className="py-8 text-center text-sm text-slate-500">Đang tải hồ sơ…</p>
             : detailQuery.isError ? <p role="alert" className="py-4 text-sm text-rose-700">{getApiError(detailQuery.error)}</p>
               : detailQuery.data ? <CustomerDetailPanel detail={detailQuery.data} onSaved={() => {
