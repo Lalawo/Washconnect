@@ -1,6 +1,6 @@
 # WashConnect — kiến trúc và thiết kế dữ liệu toàn nền tảng
 
-**Trạng thái:** Bản thiết kế để xem xét; chưa phải lệnh triển khai.
+**Trạng thái:** Đã duyệt làm cơ sở triển khai nền migration có phiên bản; các quyết định còn mở và thay đổi production vẫn cần duyệt riêng.
 **Phạm vi:** Nền tảng quản lý rửa xe đa tổ chức, đối tác và địa điểm tại Việt Nam.
 **Nguyên tắc:** Một modular monolith, một PostgreSQL dùng chung, API dùng chung, phân quyền và lọc dữ liệu ở backend. Không tạo database hay backend độc lập theo portal.
 
@@ -797,6 +797,8 @@ Server trả `201 { reservationId, quantity, expiresAt, remainingAvailable }`; h
 2. CI chạy migration trên database rỗng và bản snapshot upgrade; `drizzle-kit push` chỉ giữ phát triển local và không thay migration.
 3. Mỗi migration có `precondition`, `postcondition`, lock/timeout expectation, estimated row count và rollback/forward-fix notes.
 4. Backup + restore rehearsal; migration production theo expand → backfill → switch reads/writes → contract, tuyệt đối không DROP column/table cùng đợt cutover.
+
+Quy trình baseline, kiểm tra trạng thái, giới hạn lệnh development/test, CI và backup/restore rehearsal được mô tả tại [`docs/database-migrations.md`](../database-migrations.md). Tài liệu này không cấp phép chạy migration production.
 
 ### Kế hoạch tương thích PK và branch
 

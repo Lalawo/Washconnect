@@ -8,7 +8,13 @@ _Replace the heading above with the project's name, and this line with one sente
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
+- Database schema changes use reviewed, versioned files in `lib/db/drizzle/`.
+  Local-only `push` requires `DB_MIGRATION_TARGET=development` and
+  `MIGRATION_DATABASE_URL`; never point it at production.
+- Existing databases must pass `migration:status` and match the baseline before
+  the one-time `migration:baseline -- --confirm-current-schema` adoption step.
+- `migration:run` is permitted only for explicitly labeled development/test
+  databases. Production migrations are not run by this project script.
 - Required env: `DATABASE_URL` — Postgres connection string
 
 ## Stack

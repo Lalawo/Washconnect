@@ -8,8 +8,13 @@
     "./schema": "./src/schema/index.ts"
   },
   "scripts": {
-    "push": "drizzle-kit push --config ./drizzle.config.ts",
-    "push-force": "drizzle-kit push --force --config ./drizzle.config.ts"
+    "generate": "drizzle-kit generate --config ./drizzle.config.ts",
+    "check:migrations": "node ./scripts/check-migrations.mjs",
+    "migration:status": "node ./scripts/migrations.mjs status",
+    "migration:run": "node ./scripts/migrations.mjs migrate",
+    "migration:baseline": "node ./scripts/migrations.mjs baseline",
+    "push": "node ./scripts/migrations.mjs push",
+    "verify:migrations": "node ./scripts/verify-migrations.mjs"
   },
   "dependencies": {
     "drizzle-orm": "catalog:",
