@@ -31,6 +31,7 @@ import {
 } from "lucide-react";
 import { configurationMenuGroups, getConfigurationItemByPath } from "@/lib/configurationMenu";
 import { ActionButton, Dialog, Feedback, FormField, Module, PageHeading, Panel, QueryState, SubmitLabel, errorText, textInputClass } from "@/components/portal/PortalPrimitives";
+import { ProcessStepsMasterPage } from "./ProcessStepsMasterPage";
 
 type ModelTab = "overview" | "services" | "workflow" | "requirements" | "pricing" | "sites" | "performance" | "history";
 const modelTabs: { id: ModelTab; label: string }[] = [
@@ -221,6 +222,9 @@ export function WashModel360Page({ modelCode }: { modelCode: string }) {
 }
 
 export function ConfigurationModulePage({ category, slug }: { category: string; slug: string }) {
+  if (category === "operations-configuration" && slug === "process-steps") {
+    return <ProcessStepsMasterPage />;
+  }
   const item = getConfigurationItemByPath(category, slug);
   const [search, setSearch] = useState("");
   if (!item) {

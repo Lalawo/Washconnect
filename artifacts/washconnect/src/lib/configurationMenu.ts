@@ -79,7 +79,7 @@ export const configurationMenuGroups: ConfigurationMenuGroup[] = [
     label: "Operations Configuration",
     items: [
       entry("Workflow Templates", "/configuration/operations-configuration/workflow-templates", "Mẫu quy trình có thể tái sử dụng giữa các mô hình và trạm.", ["Quy trình rửa thủ công", "Quy trình rửa tự động", "Quy trình chăm sóc chi tiết"]),
-      entry("Process Steps", "/configuration/operations-configuration/process-steps", "Thư viện công đoạn, thời lượng và hướng dẫn thực hiện.", ["Tiếp nhận", "Rửa thân xe", "Làm khô", "Kiểm tra cuối"]),
+      entry("Process Steps", "/configuration/operations-configuration/process-steps", "Danh mục công đoạn thật: tên, mã danh mục, mã thiết bị, giá theo phút và thứ tự vận hành."),
       entry("Checklist Templates", "/configuration/operations-configuration/checklist-templates", "Mẫu checklist vận hành và kiểm tra chất lượng.", ["Checklist trước rửa", "Checklist kiểm tra chất lượng", "Checklist bàn giao"]),
       entry("Queue Rules", "/configuration/operations-configuration/queue-rules", "Quy tắc xếp hàng, ưu tiên và điều phối lượt xe.", ["Theo thời điểm đến", "Ưu tiên lịch hẹn", "Ưu tiên khách thành viên"]),
       entry("Bay Configuration", "/configuration/operations-configuration/bay-configuration", "Danh mục loại khoang và yêu cầu tương thích.", ["Khoang thủ công", "Khoang tự phục vụ", "Khoang tự động", "Khoang chăm sóc chi tiết"]),

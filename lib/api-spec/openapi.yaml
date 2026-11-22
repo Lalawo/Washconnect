@@ -4844,6 +4844,13 @@ paths:
 
 components:
   schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: string
+
     AuditLogItem:
       type: object
       required: [id, userId, actorName, portalType, action, module, entityType, entityId, beforeData, afterData, createdAt]
