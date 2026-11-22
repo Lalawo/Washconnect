@@ -5,16 +5,8 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
-import type { ListCustomersCustomerType } from './listCustomersCustomerType';
 
 export type ListCustomersParams = {
 q?: string;
 tier?: string;
-customerType?: ListCustomersCustomerType;
-partnerId?: string;
-provinceId?: string;
-/**
- * @minimum 1
- */
-branchId?: number;
 };

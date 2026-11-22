@@ -17,10 +17,6 @@ export type NationwideBiBranchesItem = {
   regionId?: string | null;
   /** @nullable */
   regionName?: string | null;
-  /** @nullable */
-  provinceId?: string | null;
-  /** @nullable */
-  provinceName?: string | null;
   revenue: number;
   washes: number;
   uniqueCustomers: number;

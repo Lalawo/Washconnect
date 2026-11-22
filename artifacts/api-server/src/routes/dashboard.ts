@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Response } from "express";
-import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import {
   alertsTable,
   branchesTable,
@@ -12,8 +12,6 @@ import {
   partnersTable,
   provincesTable,
   regionsTable,
-  usersTable,
-  vehiclesTable,
   washBoxesTable,
   washSessionsTable,
 } from "@workspace/db";
@@ -37,10 +35,6 @@ type ReportQuery = {
   regionId?: string;
   partnerId?: string;
   branchId?: number;
-  provinceId?: string;
-  model?: string;
-  vehicleType?: string;
-  customerType?: string;
 };
 
 type BranchMetadata = {
@@ -50,8 +44,6 @@ type BranchMetadata = {
   partnerName: string | null;
   regionId: string | null;
   regionName: string | null;
-  provinceId: string | null;
-  provinceName: string | null;
 };
 
 function accessContext(res: Response) {
@@ -89,10 +81,6 @@ function toReportQuery(input: Record<string, unknown>) {
       regionId: query.data.regionId,
       partnerId: query.data.partnerId,
       branchId: query.data.branchId,
-      provinceId: query.data.provinceId,
-      model: query.data.model,
-      vehicleType: query.data.vehicleType,
-      customerType: query.data.customerType,
     },
   } as const;
 }
@@ -105,8 +93,6 @@ async function visibleBranches(context: AccessContext): Promise<BranchMetadata[]
     partnerName: partnersTable.partnerName,
     regionId: regionsTable.id,
     regionName: regionsTable.regionName,
-    provinceId: provincesTable.id,
-    provinceName: provincesTable.provinceName,
   })
     .from(branchesTable)
     .leftJoin(locationsTable, eq(locationsTable.legacyBranchId, branchesTable.id))
@@ -122,7 +108,6 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
   const branches = allBranches.filter((branch) =>
     (!range.regionId || branch.regionId === range.regionId) &&
     (!range.partnerId || branch.partnerId === range.partnerId) &&
-    (!range.provinceId || branch.provinceId === range.provinceId) &&
     (range.branchId == null || branch.branchId === range.branchId),
   );
   const branchIds = branches.map(({ branchId }) => branchId);
@@ -131,14 +116,12 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
       from: range.from,
       to: range.to,
       summary: {
-        revenue: 0, completedWashes: 0, uniqueCustomers: 0, uniqueVehicles: 0, repeatCustomers: 0,
+        revenue: 0, completedWashes: 0, uniqueCustomers: 0, repeatCustomers: 0,
         repeatCustomerRate: 0, packageRedemptions: 0, activeDevices: 0,
         totalDevices: 0, deviceUptimePercent: 0, payoutDue: 0,
       },
       trend: [],
       byMode: [],
-      byVehicleType: [],
-      byCustomerType: [],
       branches: [],
     });
   }
@@ -147,51 +130,17 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
     lt(washSessionsTable.startTime, range.endExclusive),
     eq(washSessionsTable.status, "completed"),
     inArray(washBoxesTable.branchId, branchIds),
-    ...(range.model
-      ? [range.model === "unclassified"
-        ? or(isNull(washSessionsTable.currentMode), eq(washSessionsTable.currentMode, ""))
-        : eq(washSessionsTable.currentMode, range.model)]
-      : []),
   ];
-  const completedRows = await db.select({
+  const completed = await db.select({
     branchId: washBoxesTable.branchId,
     startTime: washSessionsTable.startTime,
     revenue: washSessionsTable.totalAmount,
     userId: washSessionsTable.userId,
     mode: washSessionsTable.currentMode,
-    plateNumber: washSessionsTable.plateNumber,
   })
     .from(washSessionsTable)
     .innerJoin(washBoxesTable, eq(washBoxesTable.id, washSessionsTable.boxId))
     .where(and(...dateConditions));
-  const customerIds = [...new Set(completedRows.map((row) => row.userId).filter((id): id is number => id != null))];
-  const [customers, vehicles] = customerIds.length
-    ? await Promise.all([
-      db.select({ id: usersTable.id, customerType: usersTable.customerType })
-        .from(usersTable).where(inArray(usersTable.id, customerIds)),
-      db.select({
-        customerId: vehiclesTable.customerId,
-        plateNumber: vehiclesTable.plateNumber,
-        vehicleType: vehiclesTable.vehicleType,
-      }).from(vehiclesTable).where(inArray(vehiclesTable.customerId, customerIds)),
-    ])
-    : [[], []];
-  const customerTypeById = new Map(customers.map((customer) => [customer.id, customer.customerType]));
-  const vehicleTypeByKey = new Map<string, string>();
-  for (const vehicle of vehicles) {
-    const key = `${vehicle.customerId}:${normalizePlate(vehicle.plateNumber)}`;
-    if (!vehicleTypeByKey.has(key)) vehicleTypeByKey.set(key, vehicle.vehicleType);
-  }
-  const completed = completedRows.map((row) => ({
-    ...row,
-    customerType: row.userId == null ? "unclassified" : customerTypeById.get(row.userId) ?? "unclassified",
-    vehicleType: row.userId == null || !row.plateNumber
-      ? "unclassified"
-      : vehicleTypeByKey.get(`${row.userId}:${normalizePlate(row.plateNumber)}`) ?? "unclassified",
-  })).filter((row) =>
-    (!range.vehicleType || row.vehicleType === range.vehicleType) &&
-    (!range.customerType || row.customerType === range.customerType),
-  );
 
   const activeRows = await db.select({
     branchId: washBoxesTable.branchId,
@@ -250,8 +199,6 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
   }>();
   const daily = new Map<string, { revenue: number; washes: number }>();
   const totalsByMode = new Map<string, { revenue: number; washes: number }>();
-  const totalsByVehicleType = new Map<string, { revenue: number; washes: number; vehicles: Set<string> }>();
-  const totalsByCustomerType = new Map<string, { revenue: number; washes: number; customers: Set<number> }>();
   const customerWashCounts = new Map<number, number>();
   for (const session of completed) {
     const day = dateString(session.startTime);
@@ -265,19 +212,6 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
     modeTotal.revenue += Number(session.revenue);
     modeTotal.washes += 1;
     totalsByMode.set(mode, modeTotal);
-
-    const vehicleType = totalsByVehicleType.get(session.vehicleType) ?? { revenue: 0, washes: 0, vehicles: new Set<string>() };
-    vehicleType.revenue += Number(session.revenue);
-    vehicleType.washes += 1;
-    const plate = normalizePlate(session.plateNumber);
-    if (plate && session.userId != null) vehicleType.vehicles.add(`${session.userId}:${plate}`);
-    totalsByVehicleType.set(session.vehicleType, vehicleType);
-
-    const customerType = totalsByCustomerType.get(session.customerType) ?? { revenue: 0, washes: 0, customers: new Set<number>() };
-    customerType.revenue += Number(session.revenue);
-    customerType.washes += 1;
-    if (session.userId != null) customerType.customers.add(session.userId);
-    totalsByCustomerType.set(session.customerType, customerType);
 
     const total = totalsByBranch.get(session.branchId) ?? { revenue: 0, washes: 0, customers: new Set<number>() };
     total.revenue += Number(session.revenue);
@@ -311,10 +245,6 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
     };
   });
   const uniqueCustomers = customerWashCounts.size;
-  const uniqueVehicles = new Set(completed.flatMap((session) => {
-    const plate = normalizePlate(session.plateNumber);
-    return plate && session.userId != null ? [`${session.userId}:${plate}`] : [];
-  })).size;
   const repeatCustomers = [...customerWashCounts.values()].filter((count) => count > 1).length;
   const activeDevices = devices.filter((device) => device.status === "online").length;
   const totalDevices = devices.length;
@@ -325,7 +255,6 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
       revenue: Math.round(completed.reduce((sum, session) => sum + Number(session.revenue), 0) * 100) / 100,
       completedWashes: completed.length,
       uniqueCustomers,
-      uniqueVehicles,
       repeatCustomers,
       repeatCustomerRate: uniqueCustomers ? Math.round((repeatCustomers / uniqueCustomers) * 1000) / 10 : 0,
       packageRedemptions: redemptions.reduce((sum, item) => sum + item.count, 0),
@@ -342,29 +271,9 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
         washes: total.washes,
       }))
       .sort((a, b) => b.revenue - a.revenue),
-    byVehicleType: [...totalsByVehicleType.entries()]
-      .map(([type, total]) => ({
-        type,
-        revenue: Math.round(total.revenue * 100) / 100,
-        washes: total.washes,
-        uniqueVehicles: total.vehicles.size,
-      }))
-      .sort((a, b) => b.revenue - a.revenue),
-    byCustomerType: [...totalsByCustomerType.entries()]
-      .map(([type, total]) => ({
-        type,
-        revenue: Math.round(total.revenue * 100) / 100,
-        washes: total.washes,
-        uniqueCustomers: total.customers.size,
-      }))
-      .sort((a, b) => b.revenue - a.revenue),
     branches: branchReport.sort((a, b) => b.revenue - a.revenue),
   };
   return GetNationwideBiResponse.parse(report);
-}
-
-function normalizePlate(value: string | null) {
-  return value?.replace(/[^a-z0-9]/gi, "").toUpperCase() ?? "";
 }
 
 function previousDate(daysAgo: number) {

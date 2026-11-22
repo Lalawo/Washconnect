@@ -10,7 +10,6 @@ export type NationwideBiSummary = {
   revenue: number;
   completedWashes: number;
   uniqueCustomers: number;
-  uniqueVehicles: number;
   repeatCustomers: number;
   repeatCustomerRate: number;
   packageRedemptions: number;

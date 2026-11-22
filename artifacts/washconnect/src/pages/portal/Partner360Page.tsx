@@ -112,9 +112,7 @@ export function Partner360Page() {
       enabled: Boolean(partnerId && admin),
     },
   });
-  const [selectedLocation, setSelectedLocation] = useState(
-    () => new URLSearchParams(window.location.search).get("locationId") ?? "",
-  );
+  const [selectedLocation, setSelectedLocation] = useState("");
   const [search, setSearch] = useState("");
   const [offset, setOffset] = useState(0);
 
@@ -442,44 +440,15 @@ export function Partner360Page() {
                                 {formatDateTime(item.completedAt)}
                               </td>
                               <td className="px-4 py-3.5">
-                                {item.customerId !== null ? (
-                                  <Link
-                                    href={`/customers?customerId=${item.customerId}&returnTo=${encodeURIComponent(`/partners/${partnerId}?locationId=${activeLocationId}`)}`}
-                                    className="inline-flex flex-col rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#79b9b4]"
-                                    data-testid={`link-history-customer-${item.visitId}`}
-                                  >
-                                    <span className="text-sm font-semibold text-[#2e4648] hover:text-[#176c70]" data-testid={`history-customer-${item.visitId}`}>{item.customerName}</span>
-                                    <span className="mt-1 font-mono text-[10px] text-[#849492]" data-testid={`history-customer-id-${item.visitId}`}>KH-{item.customerId} · Mở hồ sơ</span>
-                                  </Link>
-                                ) : (
-                                  <>
-                                    <p className="text-sm font-semibold text-[#2e4648]" data-testid={`history-customer-${item.visitId}`}>{item.customerName}</p>
-                                    <p className="mt-1 font-mono text-[10px] text-[#849492]" data-testid={`history-customer-id-${item.visitId}`}>Không có mã khách hàng</p>
-                                  </>
-                                )}
+                                <p className="text-sm font-semibold text-[#2e4648]" data-testid={`history-customer-${item.visitId}`}>{item.customerName}</p>
+                                <p className="mt-1 font-mono text-[10px] text-[#849492]" data-testid={`history-customer-id-${item.visitId}`}>{item.customerId === null ? "Không có mã khách hàng" : `KH-${item.customerId}`}</p>
                               </td>
                               <td className="px-4 py-3.5">
-                                {item.vehicleId !== null ? (
-                                  <Link
-                                    href={`/vehicles?vehicleId=${item.vehicleId}&returnTo=${encodeURIComponent(`/partners/${partnerId}?locationId=${activeLocationId}`)}`}
-                                    className="inline-flex flex-col rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#79b9b4]"
-                                    data-testid={`link-history-vehicle-${item.visitId}`}
-                                  >
-                                    <span className="font-mono text-xs font-semibold tracking-wide text-[#31575a] hover:text-[#176c70]" data-testid={`history-plate-${item.visitId}`}>{item.plateNumber}</span>
-                                    <span className="mt-1 text-[11px] text-[#718481]" data-testid={`history-vehicle-${item.visitId}`}>
-                                      {[item.vehicleBrand, item.vehicleModel].filter(Boolean).join(" ") || "Chưa có nhãn hiệu / mẫu xe"}
-                                      <span className="text-[#a0aeab]"> · {vehicleTypeLabel(item.vehicleType)} · Mở hồ sơ</span>
-                                    </span>
-                                  </Link>
-                                ) : (
-                                  <>
-                                    <p className="font-mono text-xs font-semibold tracking-wide text-[#31575a]" data-testid={`history-plate-${item.visitId}`}>{item.plateNumber}</p>
-                                    <p className="mt-1 text-[11px] text-[#718481]" data-testid={`history-vehicle-${item.visitId}`}>
-                                      {[item.vehicleBrand, item.vehicleModel].filter(Boolean).join(" ") || "Chưa có nhãn hiệu / mẫu xe"}
-                                      <span className="text-[#a0aeab]"> · {vehicleTypeLabel(item.vehicleType)}</span>
-                                    </p>
-                                  </>
-                                )}
+                                <p className="font-mono text-xs font-semibold tracking-wide text-[#31575a]" data-testid={`history-plate-${item.visitId}`}>{item.plateNumber}</p>
+                                <p className="mt-1 text-[11px] text-[#718481]" data-testid={`history-vehicle-${item.visitId}`}>
+                                  {[item.vehicleBrand, item.vehicleModel].filter(Boolean).join(" ") || "Chưa có nhãn hiệu / mẫu xe"}
+                                  <span className="text-[#a0aeab]"> · {vehicleTypeLabel(item.vehicleType)}</span>
+                                </p>
                               </td>
                               <td className="px-4 py-3.5 text-xs text-[#526c6b]" data-testid={`history-wash-mode-${item.visitId}`}>
                                 {modeLabel(item.washMode)}

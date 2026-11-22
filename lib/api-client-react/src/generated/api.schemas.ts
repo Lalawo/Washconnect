@@ -2686,7 +2686,6 @@ export type NationwideBiSummary = {
   revenue: number;
   completedWashes: number;
   uniqueCustomers: number;
-  uniqueVehicles: number;
   repeatCustomers: number;
   repeatCustomerRate: number;
   packageRedemptions: number;
@@ -2708,20 +2707,6 @@ export type NationwideBiByModeItem = {
   washes: number;
 };
 
-export type NationwideBiByVehicleTypeItem = {
-  type: string;
-  revenue: number;
-  washes: number;
-  uniqueVehicles: number;
-};
-
-export type NationwideBiByCustomerTypeItem = {
-  type: string;
-  revenue: number;
-  washes: number;
-  uniqueCustomers: number;
-};
-
 export type NationwideBiBranchesItem = {
   branchId: number;
   branchName: string;
@@ -2733,10 +2718,6 @@ export type NationwideBiBranchesItem = {
   regionId?: string | null;
   /** @nullable */
   regionName?: string | null;
-  /** @nullable */
-  provinceId?: string | null;
-  /** @nullable */
-  provinceName?: string | null;
   revenue: number;
   washes: number;
   uniqueCustomers: number;
@@ -2753,44 +2734,7 @@ export interface NationwideBi {
   summary: NationwideBiSummary;
   trend: NationwideBiTrendItem[];
   byMode: NationwideBiByModeItem[];
-  byVehicleType: NationwideBiByVehicleTypeItem[];
-  byCustomerType: NationwideBiByCustomerTypeItem[];
   branches: NationwideBiBranchesItem[];
-}
-
-/**
- * @nullable
- */
-export type AdminAuditLogBeforeData = { [key: string]: unknown } | null;
-
-/**
- * @nullable
- */
-export type AdminAuditLogAfterData = { [key: string]: unknown } | null;
-
-export interface AdminAuditLog {
-  id: string;
-  /** @nullable */
-  actorName: string | null;
-  /** @nullable */
-  actorEmail: string | null;
-  portalType: string;
-  action: string;
-  module: string;
-  entityType: string;
-  entityId: string;
-  /** @nullable */
-  beforeData: AdminAuditLogBeforeData;
-  /** @nullable */
-  afterData: AdminAuditLogAfterData;
-  createdAt: string;
-}
-
-export interface AdminAuditLogPage {
-  items: AdminAuditLog[];
-  total: number;
-  page: number;
-  pageSize: number;
 }
 
 export type MembershipListItemTier = typeof MembershipListItemTier[keyof typeof MembershipListItemTier];
@@ -3327,24 +3271,6 @@ export const PaymentReceiptStatus = {
   rejected: 'rejected',
 } as const;
 
-export type PaymentReceiptAttachmentContentType = typeof PaymentReceiptAttachmentContentType[keyof typeof PaymentReceiptAttachmentContentType];
-
-
-export const PaymentReceiptAttachmentContentType = {
-  'image/jpeg': 'image/jpeg',
-  'image/png': 'image/png',
-  'image/webp': 'image/webp',
-  'application/pdf': 'application/pdf',
-} as const;
-
-export interface PaymentReceiptAttachment {
-  id: number;
-  name: string;
-  contentType: PaymentReceiptAttachmentContentType;
-  size: number;
-  downloadUrl: string;
-}
-
 export interface PaymentReceipt {
   id: number;
   publicId: string;
@@ -3364,7 +3290,6 @@ export interface PaymentReceipt {
   /** @nullable */
   verifiedAt: string | null;
   createdAt: string;
-  attachments: PaymentReceiptAttachment[];
 }
 
 export type SalesReceiptReviewRow = PaymentReceipt & ({
@@ -3376,32 +3301,6 @@ export type SalesReceiptReviewRow = PaymentReceipt & ({
   customerName: string;
   currency: string;
 });
-
-export type SalesReviewAlertKind = typeof SalesReviewAlertKind[keyof typeof SalesReviewAlertKind];
-
-
-export const SalesReviewAlertKind = {
-  receipt: 'receipt',
-  refund: 'refund',
-} as const;
-
-export interface SalesReviewAlert {
-  kind: SalesReviewAlertKind;
-  recordId: number;
-  publicId: string;
-  orderId: number;
-  orderPublicId: string;
-  customerName: string;
-  amount: number;
-  currency: string;
-  createdAt: string;
-}
-
-export interface SalesReviewAlerts {
-  receiptCount: number;
-  refundCount: number;
-  items: SalesReviewAlert[];
-}
 
 export interface SalesReceiptQueue {
   items: SalesReceiptReviewRow[];
@@ -3500,16 +3399,6 @@ export const PaymentReceiptInputPaymentMethod = {
   bank_transfer: 'bank_transfer',
 } as const;
 
-export interface PaymentReceiptAttachmentInput {
-  /** @pattern ^/objects/uploads/[0-9a-fA-F-]{36}$ */
-  objectPath: string;
-  /**
-     * @minLength 1
-     * @maxLength 200
-     */
-  name: string;
-}
-
 export interface PaymentReceiptInput {
   /** @exclusiveMinimum 0 */
   amount: number;
@@ -3521,38 +3410,6 @@ export interface PaymentReceiptInput {
      * @maxLength 120
      */
   idempotencyKey: string;
-  /** @maxItems 3 */
-  attachments?: PaymentReceiptAttachmentInput[];
-}
-
-export type PaymentAttachmentUploadInputContentType = typeof PaymentAttachmentUploadInputContentType[keyof typeof PaymentAttachmentUploadInputContentType];
-
-
-export const PaymentAttachmentUploadInputContentType = {
-  'image/jpeg': 'image/jpeg',
-  'image/png': 'image/png',
-  'image/webp': 'image/webp',
-  'application/pdf': 'application/pdf',
-} as const;
-
-export interface PaymentAttachmentUploadInput {
-  /**
-     * @minLength 1
-     * @maxLength 200
-     */
-  name: string;
-  /**
-     * @minimum 1
-     * @maximum 10485760
-     */
-  size: number;
-  contentType: PaymentAttachmentUploadInputContentType;
-}
-
-export interface PaymentAttachmentUploadUrl {
-  uploadURL: string;
-  /** @pattern ^/objects/uploads/[0-9a-fA-F-]{36}$ */
-  objectPath: string;
 }
 
 export interface PaymentVerificationInput {
@@ -3658,18 +3515,6 @@ export interface PaymentLedgerList {
   total: number;
   limit: number;
   offset: number;
-}
-
-export type PaymentLedgerExportActivityFilters = { [key: string]: unknown };
-
-export interface PaymentLedgerExportActivity {
-  id: string;
-  /** @nullable */
-  actorId: string | null;
-  /** @nullable */
-  actorName: string | null;
-  filters: PaymentLedgerExportActivityFilters;
-  createdAt: string;
 }
 
 export interface RefundRequestInput {
@@ -4151,14 +3996,6 @@ export const CustomerListItemMembershipTier = {
   platinum: 'platinum',
 } as const;
 
-export type CustomerListItemStatus = typeof CustomerListItemStatus[keyof typeof CustomerListItemStatus];
-
-
-export const CustomerListItemStatus = {
-  active: 'active',
-  inactive: 'inactive',
-} as const;
-
 export interface CustomerListItem {
   id: number;
   customerType?: CustomerListItemCustomerType;
@@ -4171,14 +4008,6 @@ export interface CustomerListItem {
   points: number;
   vehicleCount: number;
   totalVisits: number;
-  totalSpend?: number;
-  /** @nullable */
-  lastVisit?: string | null;
-  /** @nullable */
-  preferredSite?: string | null;
-  /** @nullable */
-  partnerName?: string | null;
-  status?: CustomerListItemStatus;
   createdAt: string;
   businessNames?: string[];
 }
@@ -4644,27 +4473,9 @@ export interface VehicleListItem {
   totalVisits: number;
   /** @nullable */
   lastWash?: string | null;
-  /** @nullable */
-  preferredSite?: string | null;
-  /** @nullable */
-  partnerId?: string | null;
-  /** @nullable */
-  partnerName?: string | null;
-  /** @nullable */
-  provinceId?: string | null;
-  /** @nullable */
-  provinceName?: string | null;
-  /** @nullable */
-  branchId?: number | null;
   createdAt: string;
   plateHistory?: VehiclePlateRecord[];
 }
-
-export type CustomerWashVisitServicesItem = {
-  id: string;
-  name: string;
-  price: number;
-};
 
 export interface CustomerWashVisit {
   id: number;
@@ -4678,13 +4489,6 @@ export interface CustomerWashVisit {
   arrivedAt: string;
   /** @nullable */
   exitedAt?: string | null;
-  /** @nullable */
-  orderPublicId?: string | null;
-  /** @nullable */
-  paymentMethod?: string | null;
-  /** @nullable */
-  paymentStatus?: string | null;
-  services?: CustomerWashVisitServicesItem[];
 }
 
 export interface CustomerDetail {
@@ -5383,34 +5187,6 @@ export interface CustomerBusinessUsageReport {
   rows: CustomerBusinessUsageRow[];
 }
 
-export interface VehicleSiteSummary {
-  branchId: number;
-  siteName: string;
-  /** @nullable */
-  partnerName?: string | null;
-  /** @nullable */
-  provinceName?: string | null;
-  totalVisits: number;
-  /** @nullable */
-  lastVisit: string | null;
-}
-
-export interface VehicleAnprRecord {
-  eventId: string;
-  plateNumber: string;
-  source: string;
-  capturedAt: string;
-  /** @nullable */
-  locationName?: string | null;
-  processingStatus: string;
-  /** @nullable */
-  confidence?: number | null;
-  /** @nullable */
-  reviewDecision?: string | null;
-  /** @nullable */
-  acceptedPlate?: string | null;
-}
-
 export interface VehicleCustomerRelation {
   customerId: number;
   customerName: string;
@@ -5440,12 +5216,6 @@ export interface VehicleDetail {
   ownerTier: string;
   createdAt: string;
   recentSessions: WashSession[];
-  totalVisits?: number;
-  totalSpend?: number;
-  recentVisits?: CustomerWashVisit[];
-  sitesVisited?: VehicleSiteSummary[];
-  packageBalances?: CustomerPackage[];
-  anprHistory?: VehicleAnprRecord[];
   plateHistory?: VehiclePlateRecord[];
   customerRelations?: VehicleCustomerRelation[];
 }
@@ -6116,97 +5886,22 @@ to?: string;
 regionId?: string;
 partnerId?: string;
 branchId?: number;
-provinceId?: string;
-model?: string;
-vehicleType?: string;
-customerType?: string;
-};
-
-export type GetAdminAuditLogsParams = {
-/**
- * @maxLength 120
- */
-q?: string;
-/**
- * @maxLength 80
- */
-module?: string;
-/**
- * @maxLength 80
- */
-action?: string;
-from?: string;
-to?: string;
-/**
- * @minimum 1
- */
-page?: number;
-/**
- * @minimum 1
- * @maximum 100
- */
-pageSize?: number;
 };
 
 export type ListCustomersParams = {
 q?: string;
 tier?: string;
-customerType?: ListCustomersCustomerType;
-partnerId?: string;
-provinceId?: string;
-/**
- * @minimum 1
- */
-branchId?: number;
 };
-
-export type ListCustomersCustomerType = typeof ListCustomersCustomerType[keyof typeof ListCustomersCustomerType];
-
-
-export const ListCustomersCustomerType = {
-  individual: 'individual',
-  business: 'business',
-} as const;
 
 export type ExportCustomersParams = {
 q?: string;
 tier?: string;
-customerType?: ExportCustomersCustomerType;
-partnerId?: string;
-provinceId?: string;
-/**
- * @minimum 1
- */
-branchId?: number;
 };
-
-export type ExportCustomersCustomerType = typeof ExportCustomersCustomerType[keyof typeof ExportCustomersCustomerType];
-
-
-export const ExportCustomersCustomerType = {
-  individual: 'individual',
-  business: 'business',
-} as const;
 
 export type ListVehiclesParams = {
 q?: string;
-type?: ListVehiclesType;
-partnerId?: string;
-provinceId?: string;
-/**
- * @minimum 1
- */
-branchId?: number;
+type?: string;
 };
-
-export type ListVehiclesType = typeof ListVehiclesType[keyof typeof ListVehiclesType];
-
-
-export const ListVehiclesType = {
-  motorcycle: 'motorcycle',
-  car: 'car',
-  commercial: 'commercial',
-} as const;
 
 export type ListVehicleRecognitionEventsParams = {
 status?: ListVehicleRecognitionEventsStatus;

@@ -6,9 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { NationwideBiBranchesItem } from './nationwideBiBranchesItem';
-import type { NationwideBiByCustomerTypeItem } from './nationwideBiByCustomerTypeItem';
 import type { NationwideBiByModeItem } from './nationwideBiByModeItem';
-import type { NationwideBiByVehicleTypeItem } from './nationwideBiByVehicleTypeItem';
 import type { NationwideBiSummary } from './nationwideBiSummary';
 import type { NationwideBiTrendItem } from './nationwideBiTrendItem';
 
@@ -18,7 +16,5 @@ export interface NationwideBi {
   summary: NationwideBiSummary;
   trend: NationwideBiTrendItem[];
   byMode: NationwideBiByModeItem[];
-  byVehicleType: NationwideBiByVehicleTypeItem[];
-  byCustomerType: NationwideBiByCustomerTypeItem[];
   branches: NationwideBiBranchesItem[];
 }

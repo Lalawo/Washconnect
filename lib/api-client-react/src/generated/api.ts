@@ -21,7 +21,6 @@ import type {
 
 import type {
   AccessUser,
-  AdminAuditLogPage,
   Alert,
   AnprEvent,
   AnprEventInput,
@@ -101,7 +100,6 @@ import type {
   ExportCustomersParams,
   ExportPaymentLedgerCsvParams,
   ExtendInput,
-  GetAdminAuditLogsParams,
   GetBranchCustomerDetailParams,
   GetBranchSettlementTermsParams,
   GetCustomerPortalBusinessUsageParams,
@@ -186,9 +184,6 @@ import type {
   PartnerCreateInput,
   PartnerServiceHistoryPage,
   PartnerUpdateInput,
-  PaymentAttachmentUploadInput,
-  PaymentAttachmentUploadUrl,
-  PaymentLedgerExportActivity,
   PaymentLedgerList,
   PaymentReceipt,
   PaymentReceiptInput,
@@ -218,7 +213,6 @@ import type {
   SalesOrderSummary,
   SalesReceiptQueue,
   SalesRefundQueue,
-  SalesReviewAlerts,
   ServicePackage,
   ServicePackageInput,
   ServiceStep,
@@ -9006,83 +9000,6 @@ export const useCreateSalesOrder = <TError = ErrorType<void>,
       return useMutation(getCreateSalesOrderMutationOptions(options));
     }
 
-export const getListSalesReviewAlertsUrl = () => {
-
-
-
-
-  return `/api/sales/review-alerts`
-}
-
-/**
- * @summary List pending receipt and refund review alerts
- */
-export const listSalesReviewAlerts = async ( options?: RequestInit): Promise<SalesReviewAlerts> => {
-
-  return customFetch<SalesReviewAlerts>(getListSalesReviewAlertsUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getListSalesReviewAlertsQueryKey = () => {
-    return [
-    `/api/sales/review-alerts`
-    ] as const;
-    }
-
-
-export const getListSalesReviewAlertsQueryOptions = <TData = Awaited<ReturnType<typeof listSalesReviewAlerts>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSalesReviewAlerts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getListSalesReviewAlertsQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSalesReviewAlerts>>> = ({ signal }) => listSalesReviewAlerts({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSalesReviewAlerts>>, TError, TData> & { queryKey: QueryKey }
-}
-
-export type ListSalesReviewAlertsQueryResult = NonNullable<Awaited<ReturnType<typeof listSalesReviewAlerts>>>
-export type ListSalesReviewAlertsQueryError = ErrorType<unknown>
-
-
-/**
- * @summary List pending receipt and refund review alerts
- */
-
-export function useListSalesReviewAlerts<TData = Awaited<ReturnType<typeof listSalesReviewAlerts>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSalesReviewAlerts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-
-  const queryOptions = getListSalesReviewAlertsQueryOptions(options)
-
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
-
-  return { ...query, queryKey: queryOptions.queryKey };
-}
-
-
-
-
-
-
-
 export const getListSalesReceiptsUrl = (params?: ListSalesReceiptsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -9335,83 +9252,6 @@ export function useListPaymentLedger<TData = Awaited<ReturnType<typeof listPayme
 
 
 
-export const getListPaymentLedgerExportsUrl = () => {
-
-
-
-
-  return `/api/sales/ledger/exports`
-}
-
-/**
- * @summary Review recent payment ledger exports
- */
-export const listPaymentLedgerExports = async ( options?: RequestInit): Promise<PaymentLedgerExportActivity[]> => {
-
-  return customFetch<PaymentLedgerExportActivity[]>(getListPaymentLedgerExportsUrl(),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getListPaymentLedgerExportsQueryKey = () => {
-    return [
-    `/api/sales/ledger/exports`
-    ] as const;
-    }
-
-
-export const getListPaymentLedgerExportsQueryOptions = <TData = Awaited<ReturnType<typeof listPaymentLedgerExports>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPaymentLedgerExports>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getListPaymentLedgerExportsQueryKey();
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPaymentLedgerExports>>> = ({ signal }) => listPaymentLedgerExports({ signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPaymentLedgerExports>>, TError, TData> & { queryKey: QueryKey }
-}
-
-export type ListPaymentLedgerExportsQueryResult = NonNullable<Awaited<ReturnType<typeof listPaymentLedgerExports>>>
-export type ListPaymentLedgerExportsQueryError = ErrorType<unknown>
-
-
-/**
- * @summary Review recent payment ledger exports
- */
-
-export function useListPaymentLedgerExports<TData = Awaited<ReturnType<typeof listPaymentLedgerExports>>, TError = ErrorType<unknown>>(
-  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPaymentLedgerExports>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-
-  const queryOptions = getListPaymentLedgerExportsQueryOptions(options)
-
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
-
-  return { ...query, queryKey: queryOptions.queryKey };
-}
-
-
-
-
-
-
-
 export const getExportPaymentLedgerCsvUrl = (params?: ExportPaymentLedgerCsvParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -9644,159 +9484,6 @@ export const useCreateOrderPayment = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getCreateOrderPaymentMutationOptions(options));
     }
-
-export const getRequestPaymentAttachmentUploadUrlUrl = () => {
-
-
-
-
-  return `/api/sales/payment-attachments/upload-url`
-}
-
-/**
- * @summary Request a private upload URL for payment receipt evidence
- */
-export const requestPaymentAttachmentUploadUrl = async (paymentAttachmentUploadInput: PaymentAttachmentUploadInput, options?: RequestInit): Promise<PaymentAttachmentUploadUrl> => {
-
-  return customFetch<PaymentAttachmentUploadUrl>(getRequestPaymentAttachmentUploadUrlUrl(),
-  {
-    ...options,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...options?.headers },
-    body: JSON.stringify(
-      paymentAttachmentUploadInput,)
-  }
-);}
-
-
-
-
-export const getRequestPaymentAttachmentUploadUrlMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestPaymentAttachmentUploadUrl>>, TError,{data: BodyType<PaymentAttachmentUploadInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof requestPaymentAttachmentUploadUrl>>, TError,{data: BodyType<PaymentAttachmentUploadInput>}, TContext> => {
-
-const mutationKey = ['requestPaymentAttachmentUploadUrl'];
-const {mutation: mutationOptions, request: requestOptions} = options ?
-      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
-      options
-      : {...options, mutation: {...options.mutation, mutationKey}}
-      : {mutation: { mutationKey, }, request: undefined};
-
-
-
-
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestPaymentAttachmentUploadUrl>>, {data: BodyType<PaymentAttachmentUploadInput>}> = (props) => {
-          const {data} = props ?? {};
-
-          return  requestPaymentAttachmentUploadUrl(data,requestOptions)
-        }
-
-
-
-
-
-
-  return  { mutationFn, ...mutationOptions }}
-
-    export type RequestPaymentAttachmentUploadUrlMutationResult = NonNullable<Awaited<ReturnType<typeof requestPaymentAttachmentUploadUrl>>>
-    export type RequestPaymentAttachmentUploadUrlMutationBody = BodyType<PaymentAttachmentUploadInput>
-    export type RequestPaymentAttachmentUploadUrlMutationError = ErrorType<void>
-
-    /**
- * @summary Request a private upload URL for payment receipt evidence
- */
-export const useRequestPaymentAttachmentUploadUrl = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestPaymentAttachmentUploadUrl>>, TError,{data: BodyType<PaymentAttachmentUploadInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
- ): UseMutationResult<
-        Awaited<ReturnType<typeof requestPaymentAttachmentUploadUrl>>,
-        TError,
-        {data: BodyType<PaymentAttachmentUploadInput>},
-        TContext
-      > => {
-      return useMutation(getRequestPaymentAttachmentUploadUrlMutationOptions(options));
-    }
-
-export const getDownloadPaymentReceiptAttachmentUrl = (id: number,
-    attachmentId: number,) => {
-
-
-
-
-  return `/api/sales/payments/${id}/attachments/${attachmentId}`
-}
-
-/**
- * @summary Download evidence attached to a payment receipt
- */
-export const downloadPaymentReceiptAttachment = async (id: number,
-    attachmentId: number, options?: RequestInit): Promise<Blob> => {
-
-  return customFetch<Blob>(getDownloadPaymentReceiptAttachmentUrl(id,attachmentId),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getDownloadPaymentReceiptAttachmentQueryKey = (id: number,
-    attachmentId: number,) => {
-    return [
-    `/api/sales/payments/${id}/attachments/${attachmentId}`
-    ] as const;
-    }
-
-
-export const getDownloadPaymentReceiptAttachmentQueryOptions = <TData = Awaited<ReturnType<typeof downloadPaymentReceiptAttachment>>, TError = ErrorType<void>>(id: number,
-    attachmentId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadPaymentReceiptAttachment>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getDownloadPaymentReceiptAttachmentQueryKey(id,attachmentId);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadPaymentReceiptAttachment>>> = ({ signal }) => downloadPaymentReceiptAttachment(id,attachmentId, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, enabled: !!(id && attachmentId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadPaymentReceiptAttachment>>, TError, TData> & { queryKey: QueryKey }
-}
-
-export type DownloadPaymentReceiptAttachmentQueryResult = NonNullable<Awaited<ReturnType<typeof downloadPaymentReceiptAttachment>>>
-export type DownloadPaymentReceiptAttachmentQueryError = ErrorType<void>
-
-
-/**
- * @summary Download evidence attached to a payment receipt
- */
-
-export function useDownloadPaymentReceiptAttachment<TData = Awaited<ReturnType<typeof downloadPaymentReceiptAttachment>>, TError = ErrorType<void>>(
- id: number,
-    attachmentId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadPaymentReceiptAttachment>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-
-  const queryOptions = getDownloadPaymentReceiptAttachmentQueryOptions(id,attachmentId,options)
-
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
-
-  return { ...query, queryKey: queryOptions.queryKey };
-}
-
-
-
-
-
-
 
 export const getVerifyOrderPaymentUrl = (id: number,) => {
 
@@ -11794,90 +11481,6 @@ export function useGetNationwideBi<TData = Awaited<ReturnType<typeof getNationwi
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetNationwideBiQueryOptions(params,options)
-
-  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
-
-  return { ...query, queryKey: queryOptions.queryKey };
-}
-
-
-
-
-
-
-
-export const getGetAdminAuditLogsUrl = (params?: GetAdminAuditLogsParams,) => {
-  const normalizedParams = new URLSearchParams();
-
-  Object.entries(params || {}).forEach(([key, value]) => {
-
-    if (value !== undefined) {
-      normalizedParams.append(key, value === null ? 'null' : value.toString())
-    }
-  });
-
-  const stringifiedParams = normalizedParams.toString();
-
-  return stringifiedParams.length > 0 ? `/api/admin/audit-logs?${stringifiedParams}` : `/api/admin/audit-logs`
-}
-
-/**
- * @summary Search platform audit history
- */
-export const getAdminAuditLogs = async (params?: GetAdminAuditLogsParams, options?: RequestInit): Promise<AdminAuditLogPage> => {
-
-  return customFetch<AdminAuditLogPage>(getGetAdminAuditLogsUrl(params),
-  {
-    ...options,
-    method: 'GET'
-
-
-  }
-);}
-
-
-
-
-
-export const getGetAdminAuditLogsQueryKey = (params?: GetAdminAuditLogsParams,) => {
-    return [
-    `/api/admin/audit-logs`, ...(params ? [params] : [])
-    ] as const;
-    }
-
-
-export const getGetAdminAuditLogsQueryOptions = <TData = Awaited<ReturnType<typeof getAdminAuditLogs>>, TError = ErrorType<void>>(params?: GetAdminAuditLogsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminAuditLogs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-) => {
-
-const {query: queryOptions, request: requestOptions} = options ?? {};
-
-  const queryKey =  queryOptions?.queryKey ?? getGetAdminAuditLogsQueryKey(params);
-
-
-
-    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminAuditLogs>>> = ({ signal }) => getAdminAuditLogs(params, { signal, ...requestOptions });
-
-
-
-
-
-   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminAuditLogs>>, TError, TData> & { queryKey: QueryKey }
-}
-
-export type GetAdminAuditLogsQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminAuditLogs>>>
-export type GetAdminAuditLogsQueryError = ErrorType<void>
-
-
-/**
- * @summary Search platform audit history
- */
-
-export function useGetAdminAuditLogs<TData = Awaited<ReturnType<typeof getAdminAuditLogs>>, TError = ErrorType<void>>(
- params?: GetAdminAuditLogsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getAdminAuditLogs>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
-
- ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
-
-  const queryOptions = getGetAdminAuditLogsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

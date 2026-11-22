@@ -1,14 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetCustomerQueryKey,
   getGetVehicleQueryKey,
   getGetMeQueryKey,
   getListCustomersQueryKey,
-  getListLocationsQueryKey,
-  getListPartnersQueryKey,
-  getListProvincesQueryKey,
   getListServicePackagesQueryKey,
   useAdjustCustomerPackage,
   useAdjustCustomerWallet,
@@ -23,9 +19,6 @@ import {
   useIssueCustomerPackage,
   useGetMe,
   useListCustomers,
-  useListLocations,
-  useListPartners,
-  useListProvinces,
   useListServicePackages,
   useUpdateCustomer,
   useUpdateCustomerAddress,
@@ -112,29 +105,12 @@ function requestKey() {
   return globalThis.crypto?.randomUUID?.() ?? `req-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
 
-function readCustomerProfileContext(currentLocation: string) {
-  const query = currentLocation.includes("?") ? currentLocation.slice(currentLocation.indexOf("?") + 1) : "";
-  const params = new URLSearchParams(query);
-  const requestedId = Number(params.get("customerId"));
-  const returnTo = params.get("returnTo");
-  return {
-    customerId: Number.isSafeInteger(requestedId) && requestedId > 0 ? requestedId : null,
-    returnTo: returnTo?.startsWith("/partners/") ? returnTo : null,
-    view: params.get("view") === "360" ? "360" as const : "list" as const,
-  };
-}
-
 export default function Customers() {
-  const [location, setLocation] = useLocation();
-  const profileContext = readCustomerProfileContext(location);
   const cache = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [tierFilter, setTierFilter] = useState("all");
   const [customerTypeFilter, setCustomerTypeFilter] = useState("all");
-  const [partnerFilter, setPartnerFilter] = useState("");
-  const [provinceFilter, setProvinceFilter] = useState("");
-  const [branchFilter, setBranchFilter] = useState("");
-  const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(profileContext.customerId);
+  const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [draft, setDraft] = useState<CustomerInput>(emptyCustomer);
   const [createError, setCreateError] = useState("");
@@ -145,17 +121,10 @@ export default function Customers() {
   const createCustomer = useCreateCustomer();
   const accessQuery = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
   const isSuperAdmin = accessQuery.data?.roles.some((role) => role.portalType === "super_admin") ?? false;
-  const partnersQuery = useListPartners({ query: { queryKey: getListPartnersQueryKey(), enabled: isSuperAdmin } });
-  const provincesQuery = useListProvinces(undefined, { query: { queryKey: getListProvincesQueryKey(), enabled: isSuperAdmin } });
-  const locationsQuery = useListLocations({ query: { queryKey: getListLocationsQueryKey(), enabled: isSuperAdmin } });
 
   const params = {
     q: searchQuery.trim() || undefined,
     tier: tierFilter === "all" ? undefined : tierFilter,
-    customerType: customerTypeFilter === "all" ? undefined : customerTypeFilter as "individual" | "business",
-    partnerId: partnerFilter || undefined,
-    provinceId: provinceFilter || undefined,
-    branchId: branchFilter ? Number(branchFilter) : undefined,
   };
   const customersQuery = useListCustomers(params, {
     query: { queryKey: getListCustomersQueryKey(params), refetchInterval: 30000 },
@@ -167,22 +136,9 @@ export default function Customers() {
     },
   });
   const customers = customersQuery.data ?? [];
-  const visibleCustomers = customers;
-  const availableLocations = (locationsQuery.data ?? []).filter((item) =>
-    (!partnerFilter || item.partnerId === partnerFilter)
-    && (!provinceFilter || item.provinceId === provinceFilter)
-    && item.legacyBranchId != null,
+  const visibleCustomers = customers.filter((customer) =>
+    customerTypeFilter === "all" || customer.customerType === customerTypeFilter,
   );
-
-  useEffect(() => {
-    setSelectedCustomerId(profileContext.customerId);
-  }, [profileContext.customerId, location]);
-
-  function openCustomer(customerId: number) {
-    setSelectedCustomerId(customerId);
-    const mode = profileContext.view === "360" ? "&view=360" : "";
-    setLocation(`/customers?customerId=${customerId}${mode}`);
-  }
 
   async function submitCustomer(event: FormEvent) {
     event.preventDefault();
@@ -217,12 +173,10 @@ export default function Customers() {
       const exported = await fetchCustomerExport({
         q: params.q,
         tier: params.tier,
-        customerType: params.customerType,
-        partnerId: params.partnerId,
-        provinceId: params.provinceId,
-        branchId: params.branchId,
       });
-      const scoped = exported;
+      const scoped = exported.filter((customer) =>
+        customerTypeFilter === "all" || customer.customerType === customerTypeFilter,
+      );
       const rows: (string | number)[][] = [
         ["Khách hàng", "Loại", "Điện thoại", "Email", "Hạng", "Điểm", "Số xe", "Số lượt", "Ví (VND)", "Ngày đăng ký", "Địa chỉ", "Lịch sử đồng ý"],
         ...scoped.map((customer) => [
@@ -257,36 +211,25 @@ export default function Customers() {
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       <ModuleHeader
-        eyebrow={profileContext.view === "360" ? "Customer 360 · hồ sơ toàn mạng lưới" : "Master data · Customer"}
-        title={profileContext.view === "360" ? "Tra cứu hồ sơ khách hàng" : "Danh sách khách hàng"}
-        description={profileContext.view === "360"
-          ? "Tìm khách hàng để mở hồ sơ 360 gồm phương tiện, lịch sử dịch vụ, gói, ví và giao dịch."
-          : "Tra cứu hồ sơ khách hàng toàn mạng lưới theo đối tác, tỉnh thành và trạm đã phục vụ."}
+        eyebrow="Khách hàng · Customer 360"
+        title="Quản lý khách hàng"
+        description="Hồ sơ cá nhân/doanh nghiệp, xe, lịch sử rửa, gói còn lại và sổ ví từ cùng một nguồn dữ liệu."
         actions={
           <>
-            {profileContext.view !== "360" && <Button variant="outline" onClick={() => void exportCustomers()} disabled={!visibleCustomers.length || exporting}>
+            <Button variant="outline" onClick={() => void exportCustomers()} disabled={!visibleCustomers.length || exporting}>
               <Download className="mr-2 h-4 w-4" />{exporting ? "Đang xuất…" : "Xuất CSV"}
-            </Button>}
-            {profileContext.view !== "360" && isSuperAdmin && <Button variant="outline" onClick={() => setImportOpen(true)}>
+            </Button>
+            {isSuperAdmin && <Button variant="outline" onClick={() => setImportOpen(true)}>
               <Upload className="mr-2 h-4 w-4" />Nhập CSV
             </Button>}
-            {profileContext.view !== "360" && <Button onClick={() => { setCreateError(""); setCreateNotice(""); setCreateOpen(true); }}>
+            <Button onClick={() => { setCreateError(""); setCreateNotice(""); setCreateOpen(true); }}>
               <Plus className="mr-2 h-4 w-4" />Thêm khách hàng
-            </Button>}
+            </Button>
           </>
         }
       />
-      {profileContext.returnTo && selectedCustomerId === null && (
-        <Link
-          href={profileContext.returnTo}
-          className="inline-flex items-center gap-2 rounded-lg border border-[#cbdad7] bg-white px-3 py-2 text-sm font-semibold text-[#31575a] hover:bg-[#eff7f4]"
-          data-testid="link-return-to-partner-history"
-        >
-          Quay lại lịch sử dịch vụ tại trạm
-        </Link>
-      )}
       {exportError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{exportError}</p>}
-      {profileContext.view !== "360" && <MasterDataImportDialog
+      <MasterDataImportDialog
         kind="customers"
         open={importOpen}
         onOpenChange={setImportOpen}
@@ -294,7 +237,7 @@ export default function Customers() {
           void cache.invalidateQueries({ queryKey: getListCustomersQueryKey() });
           setCreateNotice("Đã hoàn tất nhập danh sách khách hàng; vui lòng xem số dòng hợp lệ và lỗi trong kết quả.");
         }}
-      />}
+      />
       {createNotice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{createNotice}</p>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
         <MetricCard label="Khách hàng" value={visibleCustomers.length} note="Theo bộ lọc hiện tại" />
@@ -317,18 +260,6 @@ export default function Customers() {
             <option value="individual">Cá nhân</option>
             <option value="business">Doanh nghiệp</option>
           </select>
-          <select value={partnerFilter} onChange={(event) => { setPartnerFilter(event.target.value); setBranchFilter(""); }} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Lọc theo đối tác">
-            <option value="">Tất cả đối tác</option>
-            {(partnersQuery.data ?? []).map((partner) => <option key={partner.id} value={partner.id}>{partner.partnerName}</option>)}
-          </select>
-          <select value={provinceFilter} onChange={(event) => { setProvinceFilter(event.target.value); setBranchFilter(""); }} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Lọc theo tỉnh thành">
-            <option value="">Tất cả tỉnh/thành</option>
-            {(provincesQuery.data ?? []).map((province) => <option key={province.id} value={province.id}>{province.provinceName}</option>)}
-          </select>
-          <select value={branchFilter} onChange={(event) => setBranchFilter(event.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Lọc theo trạm">
-            <option value="">Tất cả trạm</option>
-            {availableLocations.map((site) => <option key={site.id} value={site.legacyBranchId!}>{site.locationName}</option>)}
-          </select>
         </div>
         {customersQuery.isError ? (
           <div role="alert" className="p-6 text-sm text-rose-700">{getApiError(customersQuery.error)}</div>
@@ -337,31 +268,28 @@ export default function Customers() {
         ) : (
           <div className="overflow-x-auto">
             <Table>
-              <TableHeader><TableRow><TableHead>Mã / Khách hàng</TableHead><TableHead>Điện thoại</TableHead><TableHead>Loại / Hạng</TableHead><TableHead className="text-right">Xe</TableHead><TableHead className="text-right">Lượt</TableHead><TableHead className="text-right">Chi tiêu</TableHead><TableHead>Lần ghé gần nhất</TableHead><TableHead>Trạm ưu tiên</TableHead><TableHead>Đối tác</TableHead><TableHead>Trạng thái</TableHead><TableHead className="w-12" /></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Khách hàng</TableHead><TableHead>Điện thoại</TableHead><TableHead>Hạng</TableHead><TableHead className="text-right">Lượt</TableHead><TableHead className="text-right">Điểm</TableHead><TableHead className="text-right">Số dư ví</TableHead><TableHead>Ngày đăng ký</TableHead><TableHead className="w-12" /></TableRow></TableHeader>
               <TableBody>
                 {visibleCustomers.map((customer) => (
-                  <TableRow key={customer.id} className="cursor-pointer hover:bg-slate-50" onClick={() => openCustomer(customer.id)}>
-                    <TableCell className="font-semibold"><span className="mr-2 font-mono text-xs text-slate-400">CUS-{customer.id}</span>{customer.name}{customer.businessNames?.[0] && <p className="mt-1 text-xs font-normal text-slate-500">{customer.businessNames.join(", ")}</p>}</TableCell>
+                  <TableRow key={customer.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setSelectedCustomerId(customer.id)}>
+                    <TableCell className="font-semibold">{customer.name}<span className="ml-2 text-[10px] font-normal uppercase text-slate-400">{customer.customerType === "business" ? "Doanh nghiệp" : "Cá nhân"}</span>{customer.businessNames?.[0] && <p className="mt-1 text-xs font-normal text-slate-500">{customer.businessNames.join(", ")}</p>}</TableCell>
                     <TableCell>{customer.phone}</TableCell>
-                    <TableCell><span className="block text-xs">{customer.customerType === "business" ? "Doanh nghiệp" : "Cá nhân"}</span><Badge variant="outline" className={`mt-1 capitalize ${tierClass(customer.membershipTier)}`}>{customer.membershipTier}</Badge></TableCell>
-                    <TableCell className="text-right">{customer.vehicleCount}</TableCell>
+                    <TableCell><Badge variant="outline" className={`capitalize ${tierClass(customer.membershipTier)}`}>{customer.membershipTier}</Badge></TableCell>
                     <TableCell className="text-right">{customer.totalVisits}</TableCell>
-                    <TableCell className="text-right font-medium">{formatMoney(customer.totalSpend ?? 0)}</TableCell>
-                    <TableCell className="text-slate-500">{customer.lastVisit ? formatDateTime(customer.lastVisit) : "Chưa có lượt rửa"}</TableCell>
-                    <TableCell>{customer.preferredSite || "—"}</TableCell>
-                    <TableCell>{customer.partnerName || "—"}</TableCell>
-                    <TableCell><Badge variant="outline" className="border-emerald-200 bg-emerald-50 text-emerald-700">{customer.status === "inactive" ? "Ngưng hoạt động" : "Đang hoạt động"}</Badge></TableCell>
+                    <TableCell className="text-right">{customer.points.toLocaleString("vi-VN")}</TableCell>
+                    <TableCell className="text-right font-medium">{formatMoney(customer.walletBalance)}</TableCell>
+                    <TableCell className="text-slate-500">{new Date(customer.createdAt).toLocaleDateString("vi-VN")}</TableCell>
                     <TableCell><Button variant="ghost" size="icon" aria-label={`Xem ${customer.name}`}><Eye className="h-4 w-4 text-slate-500" /></Button></TableCell>
                   </TableRow>
                 ))}
-                {!visibleCustomers.length && <TableRow><TableCell colSpan={11} className="h-28 text-center text-slate-500">Không có khách hàng phù hợp với bộ lọc.</TableCell></TableRow>}
+                {!visibleCustomers.length && <TableRow><TableCell colSpan={8} className="h-28 text-center text-slate-500">Không có khách hàng phù hợp với bộ lọc.</TableCell></TableRow>}
               </TableBody>
             </Table>
           </div>
         )}
       </Card>
 
-      <Dialog open={profileContext.view !== "360" && createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) setDraft(emptyCustomer()); }}>
+      <Dialog open={createOpen} onOpenChange={(open) => { setCreateOpen(open); if (!open) setDraft(emptyCustomer()); }}>
         <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-xl">
           <DialogHeader><DialogTitle>Tạo hồ sơ khách hàng</DialogTitle><DialogDescription>Hồ sơ có mã riêng; biển số không được dùng làm định danh khách hàng hoặc xe.</DialogDescription></DialogHeader>
           <form onSubmit={submitCustomer} className="space-y-3">
@@ -385,18 +313,9 @@ export default function Customers() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={selectedCustomerId !== null} onOpenChange={(open) => { if (!open) { setSelectedCustomerId(null); setLocation(profileContext.view === "360" ? "/customers?view=360" : "/customers"); } }}>
+      <Dialog open={selectedCustomerId !== null} onOpenChange={(open) => { if (!open) setSelectedCustomerId(null); }}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-5xl">
           <DialogHeader><DialogTitle>Customer 360</DialogTitle><DialogDescription>Hồ sơ, phương tiện, quyền lợi và lịch sử giao dịch của khách hàng.</DialogDescription></DialogHeader>
-          {profileContext.returnTo && (
-            <Link
-              href={profileContext.returnTo}
-              className="inline-flex w-fit items-center gap-2 rounded-lg border border-[#cbdad7] px-3 py-2 text-sm font-semibold text-[#31575a] hover:bg-[#eff7f4]"
-              data-testid="link-return-to-partner-history-dialog"
-            >
-              Quay lại lịch sử dịch vụ tại trạm
-            </Link>
-          )}
           {detailQuery.isLoading ? <p className="py-8 text-center text-sm text-slate-500">Đang tải hồ sơ…</p>
             : detailQuery.isError ? <p role="alert" className="py-4 text-sm text-rose-700">{getApiError(detailQuery.error)}</p>
               : detailQuery.data ? <CustomerDetailPanel detail={detailQuery.data} onSaved={() => {
@@ -411,7 +330,6 @@ export default function Customers() {
 
 function CustomerDetailPanel({ detail, onSaved }: { detail: CustomerDetail; onSaved: () => void }) {
   const cache = useQueryClient();
-  const [activeTab, setActiveTab] = useState("overview");
   const [editing, setEditing] = useState(false);
   const [editError, setEditError] = useState("");
   const [editDraft, setEditDraft] = useState<CustomerUpdate>({});
@@ -649,31 +567,6 @@ function CustomerDetailPanel({ detail, onSaved }: { detail: CustomerDetail; onSa
           <div className="sm:col-span-2"><Button type="submit" disabled={updateCustomer.isPending}>{updateCustomer.isPending ? "Đang lưu…" : "Lưu hồ sơ"}</Button></div>
         </form>
       )}
-      <nav className="flex gap-2 overflow-x-auto border-b pb-2" aria-label="Customer 360 sections">
-        {[
-          ["overview", "Tổng quan"],
-          ["vehicles", "Phương tiện"],
-          ["history", "Lịch sử dịch vụ"],
-          ["orders", "Đơn rửa"],
-          ["booking", "Đặt lịch"],
-          ["programs", "Gói & chương trình"],
-          ["wallet", "Ví"],
-          ["transactions", "Giao dịch"],
-          ["favorites", "Trạm yêu thích"],
-          ["activity", "Hoạt động"],
-        ].map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            onClick={() => setActiveTab(key)}
-            aria-current={activeTab === key ? "page" : undefined}
-            className={`shrink-0 rounded-md px-3 py-2 text-sm font-medium ${activeTab === key ? "bg-[#0f766e] text-white" : "bg-slate-100 text-slate-600 hover:bg-slate-200"}`}
-          >
-            {label}
-          </button>
-        ))}
-      </nav>
-      {activeTab === "overview" && <>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="Số dư ví" value={formatMoney(detail.walletBalance)} note="VND" />
         <MetricCard label="Điểm tích lũy" value={detail.points.toLocaleString("vi-VN")} note="Điểm thành viên" color="amber" />
@@ -682,9 +575,7 @@ function CustomerDetailPanel({ detail, onSaved }: { detail: CustomerDetail; onSa
       </div>
       {(detail.businessLinks?.length ?? 0) > 0 && <section className="rounded-lg border p-4"><h4 className="mb-2 text-sm font-semibold text-slate-800">Doanh nghiệp liên kết</h4><div className="flex flex-wrap gap-2">{detail.businessLinks?.map((business) => <div key={`${business.businessId}-${business.role}`} className="rounded-md bg-slate-50 px-3 py-2 text-sm"><span className="font-medium">{business.legalName}</span><span className="ml-2 text-xs text-slate-500">{business.taxCode || "Chưa có MST"} · {business.role}</span></div>)}</div></section>}
       {detail.membership && <section className="rounded-lg border p-4"><h4 className="text-sm font-semibold text-slate-800">Hội viên · {detail.membership.tier}</h4><p className="mt-1 text-xs text-slate-500">{detail.membership.points ?? detail.points} điểm · {detail.membership.totalWashes ?? 0} lượt đã dùng{detail.membership.expiryDate ? ` · hết hạn ${new Date(detail.membership.expiryDate).toLocaleDateString("vi-VN")}` : ""}</p><div className="mt-2 flex flex-wrap gap-2">{(detail.membership.benefits ?? []).map((benefit) => <Badge key={benefit} variant="secondary">{benefit}</Badge>)}</div></section>}
-      </>}
 
-      {activeTab === "activity" && <>
       <section className="space-y-3 rounded-lg border p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><h4 className="text-sm font-semibold text-slate-800">Địa chỉ ({detail.addresses?.length ?? 0})</h4><p className="mt-1 text-xs text-slate-500">Mỗi loại địa chỉ có thể có một địa chỉ mặc định.</p></div>
@@ -778,18 +669,7 @@ function CustomerDetailPanel({ detail, onSaved }: { detail: CustomerDetail; onSa
           </div>
         </details>
       </section>
-      <section className="space-y-2 rounded-lg border p-4">
-        <h4 className="text-sm font-semibold text-slate-800">Hoạt động khách hàng gần đây</h4>
-        <div className="divide-y">
-          {(detail.recentVisits ?? []).slice(0, 10).map((visit) => <div key={`activity-visit-${visit.id}`} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><span>Đã sử dụng dịch vụ tại {visit.branchName} · {visit.plateNumber}</span><span className="text-xs text-slate-500">{formatDateTime(visit.arrivedAt)}</span></div>)}
-          {(detail.walletTransactions ?? []).slice(0, 10).map((transaction) => <div key={`activity-wallet-${transaction.id}`} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><span>Giao dịch ví · {transaction.description || transaction.type} · {formatMoney(transaction.amount)}</span><span className="text-xs text-slate-500">{formatDateTime(transaction.createdAt)}</span></div>)}
-          {(detail.consentHistory ?? []).slice(0, 10).map((consent) => <div key={`activity-consent-${consent.id}`} className="flex flex-wrap justify-between gap-2 py-2 text-sm"><span>Quyền riêng tư · {consent.purpose} · {consentDecisionLabel(consent.decision)}</span><span className="text-xs text-slate-500">{formatDateTime(consent.occurredAt)}</span></div>)}
-          {!detail.recentVisits?.length && !detail.walletTransactions?.length && !detail.consentHistory?.length && <p className="py-2 text-sm text-slate-500">Chưa có hoạt động được ghi nhận.</p>}
-        </div>
-      </section>
-      </>}
 
-      {activeTab === "vehicles" && <>
       <section>
         <div className="mb-2 flex items-center justify-between gap-2"><h4 className="text-sm font-semibold text-slate-800">Xe và lịch sử biển số ({detail.vehicles.length})</h4><Button type="button" size="sm" variant="outline" onClick={() => { setVehicleOpen((open) => !open); setVehicleError(""); }}><Plus className="mr-1.5 h-3.5 w-3.5" />Thêm xe</Button></div>
         {vehicleOpen && <form onSubmit={createCustomerVehicle} className="mb-3 grid gap-2 rounded-lg border border-blue-100 bg-blue-50/40 p-3 sm:grid-cols-3">
@@ -811,10 +691,7 @@ function CustomerDetailPanel({ detail, onSaved }: { detail: CustomerDetail; onSa
           {!detail.vehicles.length && <p className="p-3 text-sm text-slate-500">Chưa có xe đăng ký.</p>}
         </div>
       </section>
-      </>}
 
-      {activeTab === "programs" && <>
-      {detail.membership && <section className="rounded-lg border p-4"><h4 className="text-sm font-semibold text-slate-800">Hội viên · {detail.membership.tier}</h4><p className="mt-1 text-xs text-slate-500">{detail.membership.points ?? detail.points} điểm · {detail.membership.totalWashes ?? 0} lượt đã dùng{detail.membership.expiryDate ? ` · hết hạn ${new Date(detail.membership.expiryDate).toLocaleDateString("vi-VN")}` : ""}</p><div className="mt-2 flex flex-wrap gap-2">{(detail.membership.benefits ?? []).map((benefit) => <Badge key={benefit} variant="secondary">{benefit}</Badge>)}</div></section>}
       <section className="space-y-3">
         <div><h4 className="text-sm font-semibold text-slate-800">Gói dịch vụ và số dư lượt</h4><p className="mt-1 text-xs text-slate-500">Lượt được giữ khi xác nhận đơn; ghi nhận sử dụng khi bắt đầu rửa.</p></div>
         <form onSubmit={issueCustomerPackage} className="grid gap-2 rounded-lg border border-blue-100 bg-blue-50/50 p-3 sm:grid-cols-[1fr_1fr_auto]">
@@ -829,9 +706,7 @@ function CustomerDetailPanel({ detail, onSaved }: { detail: CustomerDetail; onSa
           {!detail.packageBalances?.length && <p className="rounded-lg border border-dashed p-4 text-sm text-slate-500">Khách hàng chưa có gói đã cấp.</p>}
         </div>
       </section>
-      </>}
 
-      {activeTab === "wallet" && <>
       <section className="rounded-lg border p-4">
         <div className="flex items-center gap-2"><Wallet className="h-4 w-4 text-slate-500" /><h4 className="text-sm font-semibold text-slate-800">Điều chỉnh ví</h4></div>
         <form onSubmit={saveWallet} className="mt-3 grid gap-2 sm:grid-cols-[.7fr_1.3fr_auto]">
@@ -846,9 +721,7 @@ function CustomerDetailPanel({ detail, onSaved }: { detail: CustomerDetail; onSa
           {!detail.walletTransactions?.length && <p className="p-3 text-xs text-slate-500">Chưa có giao dịch ví.</p>}
         </div>
       </section>
-      </>}
 
-      {activeTab === "history" && <>
       <section>
         <h4 className="mb-2 text-sm font-semibold text-slate-800">Lịch sử rửa tại trạm</h4>
         <div className="divide-y rounded-lg border">
@@ -857,43 +730,6 @@ function CustomerDetailPanel({ detail, onSaved }: { detail: CustomerDetail; onSa
           {detail.recentSessions.map((session) => <div key={`session-${session.id}`} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm"><div><p className="font-medium">{session.plateNumber || "Không có biển số"} · {session.boxCode || "Buồng tự phục vụ"}</p><p className="text-xs text-slate-500">{formatDateTime(session.startTime)} · {session.status}</p></div><span className="font-mono font-semibold">{formatMoney(session.totalAmount)}</span></div>)}
         </div>
       </section>
-      </>}
-      {activeTab === "orders" && <section className="space-y-3 rounded-lg border p-4">
-        <div><h4 className="text-sm font-semibold text-slate-800">Đơn rửa tại toàn mạng lưới</h4><p className="mt-1 text-xs text-slate-500">Dữ liệu lấy từ đơn dịch vụ đã ghi nhận tại các trạm.</p></div>
-        <div className="divide-y rounded-lg border">
-          {(detail.recentVisits ?? []).filter((visit) => visit.orderPublicId).map((visit) => <div key={visit.id} className="flex flex-wrap items-start justify-between gap-3 p-3 text-sm">
-            <div><p className="font-medium">{visit.orderPublicId} · {visit.branchName}</p><p className="text-xs text-slate-500">{visit.plateNumber} · {formatDateTime(visit.arrivedAt)} · {visit.paymentStatus || "Chưa có trạng thái thanh toán"}</p><p className="mt-1 text-xs text-slate-600">{(visit.services ?? []).map((service) => service.name).join(", ") || visit.washMode}</p></div>
-            <div className="text-right"><p className="font-mono font-semibold">{formatMoney(visit.totalAmount)}</p><p className="text-xs text-slate-500">{visit.paymentMethod || "—"}</p></div>
-          </div>)}
-          {!(detail.recentVisits ?? []).some((visit) => visit.orderPublicId) && <p className="p-3 text-sm text-slate-500">Chưa có đơn rửa được liên kết với hồ sơ này.</p>}
-        </div>
-      </section>}
-      {activeTab === "booking" && <section className="rounded-lg border border-dashed p-6">
-        <h4 className="font-semibold text-slate-800">Đặt lịch</h4>
-        <p className="mt-1 text-sm text-slate-500">API hiện tại chưa có nguồn dữ liệu đặt lịch cho khách hàng; mục này sẽ hiển thị khi hệ thống đặt lịch được kết nối.</p>
-      </section>}
-      {activeTab === "favorites" && <section className="space-y-3 rounded-lg border p-4">
-        <div><h4 className="text-sm font-semibold text-slate-800">Trạm được ghé nhiều nhất</h4><p className="mt-1 text-xs text-slate-500">Xếp hạng suy ra từ lịch sử rửa; chưa có thiết lập yêu thích riêng.</p></div>
-        {(() => {
-          const sites = new Map<string, { visits: number; lastVisit: string }>();
-          for (const visit of detail.recentVisits ?? []) {
-            const current = sites.get(visit.branchName) ?? { visits: 0, lastVisit: visit.arrivedAt };
-            current.visits += 1;
-            if (new Date(visit.arrivedAt) > new Date(current.lastVisit)) current.lastVisit = visit.arrivedAt;
-            sites.set(visit.branchName, current);
-          }
-          const sorted = [...sites.entries()].sort((a, b) => b[1].visits - a[1].visits);
-          return sorted.length ? <div className="divide-y rounded-lg border">{sorted.map(([name, site]) => <div key={name} className="flex justify-between gap-3 p-3 text-sm"><span className="font-medium">{name}<span className="ml-2 text-xs font-normal text-slate-500">· {site.visits} lượt</span></span><span className="text-xs text-slate-500">{formatDateTime(site.lastVisit)}</span></div>)}</div> : <p className="rounded-lg border border-dashed p-4 text-sm text-slate-500">Chưa có lịch sử để suy ra trạm thường ghé.</p>;
-        })()}
-      </section>}
-      {activeTab === "transactions" && <section className="space-y-3 rounded-lg border p-4">
-        <div><h4 className="text-sm font-semibold text-slate-800">Giao dịch khách hàng</h4><p className="mt-1 text-xs text-slate-500">Gồm biến động ví và thanh toán đơn rửa hiện có trong dữ liệu.</p></div>
-        <div className="divide-y rounded-lg border">
-          {(detail.walletTransactions ?? []).map((transaction) => <div key={`wallet-${transaction.id}`} className="flex flex-wrap justify-between gap-2 p-3 text-sm"><div><p className="font-medium">{transaction.description || transaction.type}</p><p className="text-xs text-slate-500">{formatDateTime(transaction.createdAt)} · Ví · {transaction.type}</p></div><span className="font-mono font-semibold">{formatMoney(transaction.amount)}</span></div>)}
-          {(detail.recentVisits ?? []).filter((visit) => visit.orderPublicId).map((visit) => <div key={`order-${visit.id}`} className="flex flex-wrap justify-between gap-2 p-3 text-sm"><div><p className="font-medium">{visit.orderPublicId} · {visit.branchName}</p><p className="text-xs text-slate-500">{formatDateTime(visit.arrivedAt)} · {visit.paymentMethod || "Thanh toán chưa xác định"} · {visit.paymentStatus}</p></div><span className="font-mono font-semibold">{formatMoney(visit.totalAmount)}</span></div>)}
-          {!(detail.walletTransactions?.length || (detail.recentVisits ?? []).some((visit) => visit.orderPublicId)) && <p className="p-3 text-sm text-slate-500">Chưa có giao dịch.</p>}
-        </div>
-      </section>}
     </div>
   );
 }

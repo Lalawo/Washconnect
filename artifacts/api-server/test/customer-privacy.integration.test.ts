@@ -187,26 +187,6 @@ test("customer data requires scoped permissions and consent withdrawal preserves
   assert.deepEqual(detailBody.addresses.map(({ id }) => id).sort(), createdAddressIds.sort());
   assert.deepEqual(detailBody.consentHistory.map(({ decision }) => decision), ["withdrawn", "granted"]);
 
-  const [customer] = await db.select({ name: usersTable.name }).from(usersTable).where(eq(usersTable.id, customerId));
-  const directory = await request(
-    "super_admin",
-    `/customers?q=${encodeURIComponent(customer!.name)}&customerType=individual`,
-  );
-  assert.equal(directory.response.status, 200);
-  const directoryItem = (directory.body as Array<Record<string, unknown>>).find((item) => item.id === customerId);
-  assert.ok(directoryItem);
-  assert.equal(directoryItem.status, "active");
-  assert.equal(directoryItem.totalSpend, 0);
-  assert.equal(directoryItem.lastVisit, null);
-  assert.equal(directoryItem.preferredSite, null);
-
-  const noVisitsAtBranch = await request(
-    "super_admin",
-    `/customers?q=${encodeURIComponent(customer!.name)}&branchId=2147483647`,
-  );
-  assert.equal(noVisitsAtBranch.response.status, 200);
-  assert.deepEqual(noVisitsAtBranch.body, []);
-
   const exported = await request("super_admin", "/customers/export");
   assert.equal(exported.response.status, 200);
   const exportedCustomer = (exported.body as Array<{ id: number; addresses: unknown[]; consentHistory: unknown[] }>)

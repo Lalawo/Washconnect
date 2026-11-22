@@ -6,9 +6,8 @@ import {
   UpdateOperationServiceBody,
   UpdateOperationServiceParams,
 } from "@workspace/api-zod";
-import { auditLogsTable, branchesTable, db, washServicesTable } from "@workspace/db";
+import { branchesTable, db, washServicesTable } from "@workspace/db";
 import { asc, eq, isNull, or } from "drizzle-orm";
-import { requirePermission } from "../lib/access-control";
 
 const router: IRouter = Router();
 
@@ -35,7 +34,7 @@ async function branchExists(branchId: number | null): Promise<boolean> {
   return Boolean(branch);
 }
 
-router.get("/operations/services", requirePermission("operations.read"), async (req, res): Promise<void> => {
+router.get("/operations/services", async (req, res): Promise<void> => {
   const parsed = ListOperationServicesQueryParams.safeParse(req.query);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -51,7 +50,7 @@ router.get("/operations/services", requirePermission("operations.read"), async (
   res.json(services.map(toApiService));
 });
 
-router.post("/operations/services", requirePermission("operations.write", { platformOnly: true }), async (req, res): Promise<void> => {
+router.post("/operations/services", async (req, res): Promise<void> => {
   const parsed = CreateOperationServiceBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
@@ -62,23 +61,9 @@ router.post("/operations/services", requirePermission("operations.write", { plat
     return;
   }
   try {
-    const service = await db.transaction(async (tx) => {
-      const [created] = await tx.insert(washServicesTable)
-        .values({ ...parsed.data, price: String(parsed.data.price) })
-        .returning();
-      const userId = (res.locals.appUser as { id?: string } | undefined)?.id ?? null;
-      await tx.insert(auditLogsTable).values({
-        userId,
-        portalType: "super_admin",
-        action: "created",
-        module: "service_catalog",
-        entityType: "wash_service",
-        entityId: String(created!.id),
-        beforeData: null,
-        afterData: toApiService(created!),
-      });
-      return created!;
-    });
+    const [service] = await db.insert(washServicesTable)
+      .values({ ...parsed.data, price: String(parsed.data.price) })
+      .returning();
     res.status(201).json(toApiService(service));
   } catch (error) {
     if (isUniqueViolation(error)) {
@@ -89,7 +74,7 @@ router.post("/operations/services", requirePermission("operations.write", { plat
   }
 });
 
-router.patch("/operations/services/:id", requirePermission("operations.write", { platformOnly: true }), async (req, res): Promise<void> => {
+router.patch("/operations/services/:id", async (req, res): Promise<void> => {
   const params = UpdateOperationServiceParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -115,28 +100,10 @@ router.patch("/operations/services/:id", requirePermission("operations.write", {
       ...(price !== undefined ? { price: String(price) } : {}),
       updatedAt: new Date(),
     };
-    const service = await db.transaction(async (tx) => {
-      const [before] = await tx.select().from(washServicesTable)
-        .where(eq(washServicesTable.id, params.data.id)).for("update").limit(1);
-      if (!before) return null;
-      const [updatedService] = await tx.update(washServicesTable)
-        .set(update)
-        .where(eq(washServicesTable.id, params.data.id))
-        .returning();
-      if (!updatedService) return null;
-      const userId = (res.locals.appUser as { id?: string } | undefined)?.id ?? null;
-      await tx.insert(auditLogsTable).values({
-        userId,
-        portalType: "super_admin",
-        action: "updated",
-        module: "service_catalog",
-        entityType: "wash_service",
-        entityId: String(updatedService.id),
-        beforeData: toApiService(before),
-        afterData: toApiService(updatedService),
-      });
-      return updatedService;
-    });
+    const [service] = await db.update(washServicesTable)
+      .set(update)
+      .where(eq(washServicesTable.id, params.data.id))
+      .returning();
     if (!service) {
       res.status(404).json({ error: "Không tìm thấy dịch vụ." });
       return;

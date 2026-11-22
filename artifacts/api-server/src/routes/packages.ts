@@ -44,7 +44,6 @@ import {
 } from "@workspace/api-zod";
 import {
   branchesTable,
-  auditLogsTable,
   customerPackageEntitlementsTable,
   db,
   loyaltyProgramEventsTable,
@@ -227,7 +226,6 @@ async function addProgramEvent(
   eventType: string,
   actorId: string | null,
   note: string,
-  beforeData: Record<string, unknown> | null = null,
 ) {
   await tx.insert(loyaltyProgramEventsTable).values({
     programId: row.id,
@@ -235,37 +233,6 @@ async function addProgramEvent(
     eventType,
     actorId,
     note,
-  });
-  await tx.insert(auditLogsTable).values({
-    userId: actorId,
-    portalType: "super_admin",
-    action: eventType,
-    module: "programs",
-    entityType: "loyalty_program",
-    entityId: String(row.id),
-    beforeData,
-    afterData: programSnapshot(row),
-  });
-}
-
-async function recordPackageAudit(
-  tx: DbTransaction,
-  actor: string | null,
-  action: string,
-  entityType: string,
-  entityId: number,
-  beforeData: Record<string, unknown> | null,
-  afterData: Record<string, unknown>,
-) {
-  await tx.insert(auditLogsTable).values({
-    userId: actor,
-    portalType: "super_admin",
-    action,
-    module: "packages",
-    entityType,
-    entityId: String(entityId),
-    beforeData,
-    afterData,
   });
 }
 
@@ -302,7 +269,7 @@ async function transitionProgram(
       ...(eventType === "published" ? { publishedAt: now } : {}),
       updatedAt: now,
     }).where(eq(loyaltyProgramsTable.id, id)).returning();
-    await addProgramEvent(tx, row!, eventType, actor, note, programSnapshot(current));
+    await addProgramEvent(tx, row!, eventType, actor, note);
     return { row: row! };
   });
 }
@@ -381,7 +348,7 @@ router.patch("/programs/:id", writePlatform, async (req, res): Promise<void> => 
         updatedAt: new Date(),
       }).where(eq(loyaltyProgramsTable.id, params.data.id)).returning();
       await addProgramVersion(tx, row!, actorId(res));
-      await addProgramEvent(tx, row!, "updated", actorId(res), "", programSnapshot(current));
+      await addProgramEvent(tx, row!, "updated", actorId(res), "");
       return { row: row! };
     });
     if ("error" in result) {
@@ -515,31 +482,12 @@ router.post("/packages", writePlatform, async (req, res): Promise<void> => {
         salesChannels: parsed.data.salesChannels,
         benefits: parsed.data.benefits,
         status: parsed.data.status,
-      }).returning();
+      }).returning({ id: servicePackagesTable.id });
       if (parsed.data.branchIds.length) {
         await tx.insert(servicePackageBranchesTable).values(
           parsed.data.branchIds.map((branchId) => ({ packageId: created!.id, branchId })),
         );
       }
-      await recordPackageAudit(
-        tx,
-        actorId(res),
-        "created",
-        "service_package",
-        created!.id,
-        null,
-        {
-          packageCode: created!.packageCode,
-          packageName: created!.packageName,
-          price: created!.price,
-          includedUses: created!.includedUses,
-          coveredVehicleTypes: created!.coveredVehicleTypes,
-          coveredModes: created!.coveredModes,
-          targetAudience: created!.targetAudience,
-          branchIds: parsed.data.branchIds,
-          status: created!.status,
-        },
-      );
       return created!.id;
     });
     const view = await packageCatalogView(id);
@@ -570,12 +518,6 @@ router.patch("/packages/:id", writePlatform, async (req, res): Promise<void> => 
   }
   try {
     const found = await db.transaction(async (tx) => {
-      const [before] = await tx.select().from(servicePackagesTable)
-        .where(eq(servicePackagesTable.id, params.data.id)).for("update").limit(1);
-      if (!before) return false;
-      const beforeBranches = await tx.select({ branchId: servicePackageBranchesTable.branchId })
-        .from(servicePackageBranchesTable)
-        .where(eq(servicePackageBranchesTable.packageId, before.id));
       const [updated] = await tx.update(servicePackagesTable).set({
         programId: parsed.data.programId ?? null,
         packageCode: parsed.data.packageCode,
@@ -592,7 +534,7 @@ router.patch("/packages/:id", writePlatform, async (req, res): Promise<void> => 
         benefits: parsed.data.benefits,
         status: parsed.data.status,
         updatedAt: new Date(),
-      }).where(eq(servicePackagesTable.id, params.data.id)).returning();
+      }).where(eq(servicePackagesTable.id, params.data.id)).returning({ id: servicePackagesTable.id });
       if (!updated) return false;
       await tx.delete(servicePackageBranchesTable).where(eq(servicePackageBranchesTable.packageId, updated.id));
       if (parsed.data.branchIds.length) {
@@ -600,35 +542,6 @@ router.patch("/packages/:id", writePlatform, async (req, res): Promise<void> => 
           parsed.data.branchIds.map((branchId) => ({ packageId: updated.id, branchId })),
         );
       }
-      await recordPackageAudit(
-        tx,
-        actorId(res),
-        "updated",
-        "service_package",
-        updated.id,
-        {
-          packageCode: before.packageCode,
-          packageName: before.packageName,
-          price: before.price,
-          includedUses: before.includedUses,
-          coveredVehicleTypes: before.coveredVehicleTypes,
-          coveredModes: before.coveredModes,
-          targetAudience: before.targetAudience,
-          branchIds: beforeBranches.map((branch) => branch.branchId),
-          status: before.status,
-        },
-        {
-          packageCode: updated.packageCode,
-          packageName: updated.packageName,
-          price: updated.price,
-          includedUses: updated.includedUses,
-          coveredVehicleTypes: updated.coveredVehicleTypes,
-          coveredModes: updated.coveredModes,
-          targetAudience: updated.targetAudience,
-          branchIds: parsed.data.branchIds,
-          status: updated.status,
-        },
-      );
       return true;
     });
     if (!found) {

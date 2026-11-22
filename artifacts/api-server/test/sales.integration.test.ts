@@ -6,7 +6,6 @@ import { after, before, test } from "node:test";
 import express from "express";
 import { eq, inArray } from "drizzle-orm";
 import {
-  auditLogsTable,
   appUsersTable,
   branchTransactionsTable,
   branchesTable,
@@ -42,12 +41,10 @@ let branchId: number | undefined;
 let packageId: number | undefined;
 let serviceId: number | undefined;
 let programId: number | undefined;
-let ledgerExportBatchGate: { reached: () => void; resume?: () => void } | undefined;
 const orderIds: number[] = [];
 const paymentIds: number[] = [];
 const refundIds: number[] = [];
 const entitlementIds: number[] = [];
-const exportAuditIds: string[] = [];
 const runId = randomUUID().replaceAll("-", "").slice(0, 12);
 
 async function request(
@@ -143,35 +140,6 @@ before(async () => {
     if (req.header("x-sales-reviewer") === "true" && reviewer) res.locals.appUser = reviewer;
     next();
   });
-  app.use((req, res, next) => {
-    const gate = ledgerExportBatchGate;
-    if (
-      gate &&
-      req.path === "/api/sales/ledger/export" &&
-      req.header("x-test-pause-export-after-first-batch") === "true"
-    ) {
-      const originalWrite = res.write.bind(res);
-      let writes = 0;
-      let pausedArgs: unknown[] | undefined;
-      (res as any).write = (...args: unknown[]) => {
-        writes += 1;
-        if (writes === 501) {
-          pausedArgs = args;
-          gate.reached();
-          return false;
-        }
-        return (originalWrite as (...writeArgs: unknown[]) => boolean)(...args);
-      };
-      gate.resume = () => {
-        (res as any).write = originalWrite;
-        if (!pausedArgs) return;
-        (originalWrite as (...writeArgs: unknown[]) => boolean)(...pausedArgs);
-        pausedArgs = undefined;
-        setImmediate(() => res.emit("drain"));
-      };
-    }
-    next();
-  });
   app.use("/api", packagesRouter);
   app.use("/api/sales", salesRouter);
   server = app.listen(0, "127.0.0.1");
@@ -191,9 +159,6 @@ after(async () => {
     await db.delete(paymentReceiptsTable).where(inArray(paymentReceiptsTable.orderId, orderIds));
     await db.delete(commercialOrderLinesTable).where(inArray(commercialOrderLinesTable.orderId, orderIds));
     await db.delete(commercialOrdersTable).where(inArray(commercialOrdersTable.id, orderIds));
-  }
-  if (exportAuditIds.length) {
-    await db.delete(auditLogsTable).where(inArray(auditLogsTable.id, exportAuditIds));
   }
   if (entitlementIds.length) {
     await db.delete(packageLedgerTable).where(inArray(packageLedgerTable.entitlementId, entitlementIds));
@@ -264,73 +229,6 @@ test("programs require a second administrator and preserve version history", asy
     history.body.events.map((event: Record<string, unknown>) => event.eventType).sort(),
     ["approved", "created", "published", "submitted"],
   );
-});
-
-test("payment evidence upload rejects unsupported file types before signing", async () => {
-  const unsupported = await request("/api/sales/payment-attachments/upload-url", "POST", {
-    name: "transfer.txt",
-    size: 32,
-    contentType: "text/plain",
-  });
-  assert.equal(unsupported.response.status, 400);
-});
-
-test("review alerts surface only pending receipts and undecided refunds to platform reviewers", async () => {
-  const [order] = await db.insert(commercialOrdersTable).values({
-    publicId: `ALERT-${runId}`,
-    orderType: "service",
-    customerId: customerId!,
-    branchId: branchId!,
-    subtotal: "2000.00",
-    totalAmount: "2000.00",
-    dueAmount: "2000.00",
-    termsSnapshot: {},
-    idempotencyKey: `review-alert-order-${runId}`,
-  }).returning({ id: commercialOrdersTable.id });
-  orderIds.push(order.id);
-  const [receipt] = await db.insert(paymentReceiptsTable).values({
-    publicId: `ALERT-PMT-${runId}`,
-    orderId: order.id,
-    amount: "1000.00",
-    paymentMethod: "bank_transfer",
-    status: "pending_verification",
-    idempotencyKey: `review-alert-receipt-${runId}`,
-  }).returning({ id: paymentReceiptsTable.id });
-  paymentIds.push(receipt.id);
-  const [refund] = await db.insert(refundRequestsTable).values({
-    publicId: `ALERT-RF-${runId}`,
-    orderId: order.id,
-    paymentReceiptId: receipt.id,
-    amount: "500.00",
-    status: "requested",
-    reason: "Review alert integration check",
-    idempotencyKey: `review-alert-refund-${runId}`,
-  }).returning({ id: refundRequestsTable.id });
-  refundIds.push(refund.id);
-
-  const alerts = await request("/api/sales/review-alerts");
-  assert.equal(alerts.response.status, 200, JSON.stringify(alerts.body));
-  assert.ok(alerts.body.receiptCount >= 1);
-  assert.ok(alerts.body.refundCount >= 1);
-  assert.ok(alerts.body.items.some((item: Record<string, any>) =>
-    item.kind === "receipt" && item.recordId === receipt.id && item.orderId === order.id,
-  ));
-  assert.ok(alerts.body.items.some((item: Record<string, any>) =>
-    item.kind === "refund" && item.recordId === refund.id && item.orderId === order.id,
-  ));
-  const partnerResponse = await fetch(`${baseUrl}/api/sales/review-alerts`, {
-    headers: { "x-washconnect-dev-portal": "partner" },
-  });
-  assert.equal(partnerResponse.status, 403);
-
-  await db.update(paymentReceiptsTable).set({ status: "verified" })
-    .where(eq(paymentReceiptsTable.id, receipt.id));
-  await db.update(refundRequestsTable).set({ status: "rejected" })
-    .where(eq(refundRequestsTable.id, refund.id));
-  const clearedAlerts = await request("/api/sales/review-alerts");
-  assert.ok(!clearedAlerts.body.items.some((item: Record<string, any>) =>
-    item.recordId === receipt.id || item.recordId === refund.id,
-  ));
 });
 
 test("manual installments issue package rights once and refunds revoke unused uses", async () => {
@@ -428,17 +326,8 @@ test("manual installments issue package rights once and refunds revoke unused us
   assert.equal(requestedRefunds.body.items[0].id, refundRequest.body.id);
   assert.equal(requestedRefunds.body.items[0].reason, "One unused wash is being returned");
   assert.equal(requestedRefunds.body.items[0].orderPublicId, orderResult.body.publicId);
-  const refundAlerts = await request("/api/sales/review-alerts");
-  assert.ok(refundAlerts.body.refundCount >= 1);
-  assert.ok(refundAlerts.body.items.some((item: Record<string, any>) =>
-    item.kind === "refund" && item.recordId === refundRequest.body.id && item.orderId === orderId,
-  ));
   const approved = await request(`/api/sales/refunds/${refundRequest.body.id}/approve`, "POST", { note: "Verified unused right" }, "reviewer");
   assert.equal(approved.response.status, 200, JSON.stringify(approved.body));
-  const alertsAfterDecision = await request("/api/sales/review-alerts");
-  assert.ok(!alertsAfterDecision.body.items.some((item: Record<string, any>) =>
-    item.kind === "refund" && item.recordId === refundRequest.body.id,
-  ), "refund requests should leave the decision alert feed once decided");
   const processed = await request(`/api/sales/refunds/${refundRequest.body.id}/process`, "POST", {
     manualReference: "MANUAL-REFUND-1",
   });
@@ -481,117 +370,33 @@ test("manual installments issue package rights once and refunds revoke unused us
   assert.equal(csvText.trim().split(/\r?\n/).length, 3, "export includes all matching rows, not only one page");
   assert.match(csvText, /"Đã xác minh thanh toán"/);
   assert.match(csvText, /"Chuyển khoản ngân hàng"/);
-  const exportHistory = await request("/api/sales/ledger/exports");
-  assert.equal(exportHistory.response.status, 200, JSON.stringify(exportHistory.body));
-  const matchingExport = exportHistory.body.find((entry: Record<string, any>) => entry.filters?.order === String(orderId));
-  assert.ok(matchingExport, "the export should be recorded with its applied filters");
-  exportAuditIds.push(matchingExport.id);
-  const [exportAdmin] = await db.select({ id: appUsersTable.id, displayName: appUsersTable.displayName }).from(appUsersTable)
-    .where(eq(appUsersTable.clerkUserId, "dev:smartwash-portal:super_admin")).limit(1);
-  assert.ok(exportAdmin);
-  assert.equal(matchingExport.actorId, exportAdmin.id);
-  assert.equal(matchingExport.actorName, exportAdmin.displayName);
-  assert.equal(matchingExport.filters.paymentMethod, "bank_transfer");
-  assert.equal(matchingExport.filters.status, "verified");
-  assert.deepEqual(
-    Object.keys(matchingExport).sort(),
-    ["actorId", "actorName", "createdAt", "filters", "id"],
-    "the activity response must not expose exported payment records",
-  );
-  await db.update(auditLogsTable).set({ userId: null }).where(eq(auditLogsTable.id, matchingExport.id));
-  const activityAfterAccountRemoval = await request("/api/sales/ledger/exports");
-  const preservedExport = activityAfterAccountRemoval.body.find((entry: Record<string, any>) => entry.id === matchingExport.id);
-  assert.equal(preservedExport.actorId, exportAdmin.id, "the actor ID should remain after the audit user link is cleared");
-  assert.equal(preservedExport.actorName, exportAdmin.displayName, "the actor name should remain after the audit user link is cleared");
-  const unauthorizedExportHistory = await fetch(`${baseUrl}/api/sales/ledger/exports`, {
-    headers: { "x-washconnect-dev-portal": "partner" },
-  });
-  assert.equal(unauthorizedExportHistory.status, 403);
-
-  const invalidLedgerRange = await request("/api/sales/ledger?fromDate=2026-12-31&toDate=2026-01-01");
-  assert.equal(invalidLedgerRange.response.status, 400);
-});
-
-test("ledger CSV export keeps one point-in-time snapshot across batches", async () => {
-  const orderResult = await request("/api/sales/orders", "POST", {
-    orderType: "package",
-    customerId,
-    branchId: null,
-    packageId,
-    serviceLines: [],
-    discountAmount: 0,
-    discountReason: "",
-    channel: "admin",
-    idempotencyKey: `sales-export-snapshot-order-${runId}`,
-  });
-  assert.equal(orderResult.response.status, 201, JSON.stringify(orderResult.body));
-  const orderId = orderResult.body.id as number;
-  orderIds.push(orderId);
 
   const largeExportRowCount = 1205;
   const priorLedgerRows = await db.select({ id: paymentLedgerTable.id }).from(paymentLedgerTable)
     .where(eq(paymentLedgerTable.orderId, orderId));
-  const mutableSnapshotProbeKey = `sales-export-snapshot-probe-${runId}`;
   await db.insert(paymentLedgerTable).values(Array.from({ length: largeExportRowCount }, (_, index) => ({
     orderId,
-    action: index === 600 ? '=2+3,"Late batch"' : index === 650 ? "snapshot_probe_before_change" : "export_batch_probe",
+    action: "export_batch_probe",
     amount: "1.00",
-    idempotencyKey: index === 650 ? mutableSnapshotProbeKey : `sales-export-batch-${runId}-${index}`,
+    idempotencyKey: `sales-export-batch-${runId}-${index}`,
     createdAt: new Date(Date.UTC(2027, 0, 1) + index * 1000),
   })));
-
-  let signalFirstBatch!: () => void;
-  const firstBatchReady = new Promise<void>((resolve) => {
-    signalFirstBatch = resolve;
+  const largeLedgerCsv = await fetch(`${baseUrl}/api/sales/ledger/export?order=${orderId}`, {
+    headers: { "x-washconnect-dev-portal": "super_admin" },
   });
-  ledgerExportBatchGate = { reached: signalFirstBatch };
-  const largeLedgerCsvPromise = fetch(`${baseUrl}/api/sales/ledger/export?order=${orderId}`, {
-    headers: {
-      "x-washconnect-dev-portal": "super_admin",
-      "x-test-pause-export-after-first-batch": "true",
-    },
-  });
-  try {
-    await firstBatchReady;
-    await db.update(paymentLedgerTable).set({ action: "snapshot_probe_after_change" })
-      .where(eq(paymentLedgerTable.idempotencyKey, mutableSnapshotProbeKey));
-    await db.insert(paymentLedgerTable).values({
-      orderId,
-      action: "inserted_during_export",
-      amount: "2.00",
-      idempotencyKey: `sales-export-snapshot-insert-${runId}`,
-      createdAt: new Date(Date.UTC(2027, 0, 1, 0, 10, 50, 500)),
-    });
-  } finally {
-    ledgerExportBatchGate?.resume?.();
-    ledgerExportBatchGate = undefined;
-  }
-
-  const largeLedgerCsv = await largeLedgerCsvPromise;
   assert.equal(largeLedgerCsv.status, 200);
   const largeCsvText = await largeLedgerCsv.text();
   const largeCsvLines = largeCsvText.split("\r\n");
   assert.equal(largeCsvLines.length, priorLedgerRows.length + largeExportRowCount + 1);
-  assert.ok(largeCsvText.includes('"snapshot_probe_before_change"'), "later batches retain values from the export snapshot");
-  assert.ok(!largeCsvText.includes('"snapshot_probe_after_change"'), "updates after the snapshot do not rewrite later batches");
-  assert.ok(!largeCsvText.includes('"inserted_during_export"'), "rows inserted after the snapshot do not appear in later batches");
   assert.ok(
     largeCsvLines[1]?.startsWith('"2027-01-01T00:20:04.000Z"'),
     "the first streamed record should retain descending timestamp order",
   );
   assert.ok(largeCsvText.includes('"2027-01-01T00:00:00.000Z"'));
   assert.equal(largeCsvLines[largeExportRowCount]?.split(",")[3], '"export_batch_probe"');
-  const lateFormulaLineIndex = largeCsvLines.findIndex((line) => line.startsWith('"2027-01-01T00:10:00.000Z"'));
-  assert.ok(lateFormulaLineIndex > 500, "the formula-like value should appear after the first streamed batch");
-  assert.ok(
-    largeCsvLines[lateFormulaLineIndex]?.includes(`"'=2+3,""Late batch"""`),
-    "late-batch formula-like text should remain quoted, quote-escaped, and prefixed",
-  );
 
-  const exportHistory = await request("/api/sales/ledger/exports");
-  const exportRecord = exportHistory.body.find((entry: Record<string, any>) => entry.filters?.order === String(orderId));
-  assert.ok(exportRecord, "the point-in-time export should be recorded");
-  exportAuditIds.push(exportRecord.id);
+  const invalidLedgerRange = await request("/api/sales/ledger?fromDate=2026-12-31&toDate=2026-01-01");
+  assert.equal(invalidLedgerRange.response.status, 400);
 });
 
 test("service sales use catalog prices and enter only verified branch receipts", async () => {
@@ -620,24 +425,9 @@ test("service sales use catalog prices and enter only verified branch receipts",
   assert.equal(pending.response.status, 201, JSON.stringify(pending.body));
   paymentIds.push(pending.body.id);
   assert.equal(pending.body.status, "pending_verification");
-  const reviewerAlerts = await request("/api/sales/review-alerts");
-  assert.equal(reviewerAlerts.response.status, 200, JSON.stringify(reviewerAlerts.body));
-  assert.ok(reviewerAlerts.body.receiptCount >= 1);
-  assert.ok(reviewerAlerts.body.items.some((item: Record<string, any>) =>
-    item.kind === "receipt" && item.recordId === pending.body.id && item.orderId === orderId,
-  ));
-  const partnerAlerts = await fetch(`${baseUrl}/api/sales/review-alerts`, {
-    headers: { "x-washconnect-dev-portal": "partner" },
-  });
-  assert.equal(partnerAlerts.status, 403, "partner accounts cannot read platform review alerts");
-  assert.deepEqual(pending.body.attachments, []);
   const verified = await request(`/api/sales/payments/${pending.body.id}/verify`, "POST");
   assert.equal(verified.response.status, 200, JSON.stringify(verified.body));
   assert.equal(verified.body.paidAmount, 2469);
-  const alertsAfterVerification = await request("/api/sales/review-alerts");
-  assert.ok(!alertsAfterVerification.body.items.some((item: Record<string, any>) =>
-    item.kind === "receipt" && item.recordId === pending.body.id,
-  ), "verified receipts should leave the action alert feed");
   const [branchEntry] = await db.select().from(branchTransactionsTable)
     .where(eq(branchTransactionsTable.idempotencyKey, `sales-payment:${pending.body.id}`));
   assert.equal(branchEntry?.transactionType, "payment");
@@ -652,7 +442,6 @@ test("service sales use catalog prices and enter only verified branch receipts",
   assert.equal(receiptsByBranch.body.total, 1);
   assert.equal(receiptsByBranch.body.items[0].branchId, branchId);
   assert.equal(receiptsByBranch.body.items[0].branchName, `Sales integration branch ${runId}`);
-  assert.deepEqual(receiptsByBranch.body.items[0].attachments, []);
   const originalBranchName = `Sales integration branch ${runId}`;
   await db.update(branchesTable).set({ name: '=2+3,"North"' }).where(eq(branchesTable.id, branchId!));
   const unsafeTextCsvResponse = await fetch(`${baseUrl}/api/sales/ledger/export?order=${orderId}`, {
@@ -661,10 +450,6 @@ test("service sales use catalog prices and enter only verified branch receipts",
   assert.equal(unsafeTextCsvResponse.status, 200);
   const unsafeTextCsv = await unsafeTextCsvResponse.text();
   assert.ok(unsafeTextCsv.includes(`"'=2+3,""North"""`), "text values should be quoted, escaped, and protected from spreadsheet formulas");
-  const completedExportHistory = await request("/api/sales/ledger/exports");
-  for (const entry of completedExportHistory.body.filter((item: Record<string, any>) => item.filters?.order === String(orderId))) {
-    exportAuditIds.push(entry.id);
-  }
   await db.update(branchesTable).set({ name: originalBranchName }).where(eq(branchesTable.id, branchId!));
   const branchRefund = await request(`/api/sales/orders/${orderId}/refund-requests`, "POST", {
     amount: 1000,

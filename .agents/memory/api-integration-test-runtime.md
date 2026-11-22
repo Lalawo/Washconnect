@@ -7,4 +7,4 @@ Integration tests import workspace packages whose exports point directly to Type
 
 **Why:** Direct Node execution failed on a workspace source directory import, while bundling the test as CommonJS resolved it and kept package dependencies resolvable from the API artifact.
 
-**How to apply:** When executing these TypeScript integration tests, bundle workspace imports first, keep package dependencies resolvable from the API artifact, and run with test concurrency set to 1 because the tests share database fixtures. Do not rely on Node's native type stripping alone.
+**How to apply:** When executing these TypeScript integration tests, use a runner that bundles workspace imports first or add a dedicated TypeScript test runner; do not rely on Node's native type stripping alone.

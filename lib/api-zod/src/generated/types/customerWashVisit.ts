@@ -5,7 +5,6 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
-import type { CustomerWashVisitServicesItem } from './customerWashVisitServicesItem';
 
 export interface CustomerWashVisit {
   id: number;
@@ -19,11 +18,4 @@ export interface CustomerWashVisit {
   arrivedAt: Date;
   /** @nullable */
   exitedAt?: Date | null;
-  /** @nullable */
-  orderPublicId?: string | null;
-  /** @nullable */
-  paymentMethod?: string | null;
-  /** @nullable */
-  paymentStatus?: string | null;
-  services?: CustomerWashVisitServicesItem[];
 }

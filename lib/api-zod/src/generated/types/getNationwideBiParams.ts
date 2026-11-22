@@ -12,8 +12,4 @@ to?: Date;
 regionId?: string;
 partnerId?: string;
 branchId?: number;
-provinceId?: string;
-model?: string;
-vehicleType?: string;
-customerType?: string;
 };

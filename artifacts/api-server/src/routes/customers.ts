@@ -7,11 +7,8 @@ import {
   customerConsentsTable,
   customerPackageEntitlementsTable,
   db,
-  locationsTable,
   membershipBenefitsTable,
   membershipsTable,
-  partnersTable,
-  provincesTable,
   servicePackagesTable,
   transactionsTable,
   usersTable,
@@ -19,7 +16,6 @@ import {
   vehiclePlateHistoryTable,
   vehiclesTable,
   washOrdersTable,
-  washBoxesTable,
   washSessionsTable,
   washVisitsTable,
   branchesTable,
@@ -37,7 +33,6 @@ import {
   GetCustomerResponse,
   ListBranchCustomersQueryParams,
   ListBranchCustomersResponse,
-  ListCustomersQueryParams,
   ListCustomerAddressesParams,
   ListCustomerAddressesResponse,
   ListCustomerConsentsParams,
@@ -64,42 +59,6 @@ type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 const readCustomerData = requirePermission("customers.read", { platformOnly: true });
 const writeCustomerData = requirePermission("customers.write", { platformOnly: true });
 const exportCustomerData = requirePermission("customers.export", { platformOnly: true });
-
-async function filterCustomerIdsToNetwork(
-  customerIds: number[],
-  filters: { partnerId?: string; provinceId?: string; branchId?: number },
-) {
-  if (!filters.partnerId && !filters.provinceId && filters.branchId == null) return null;
-  if (!customerIds.length) return new Set<number>();
-  const [visitRows, sessionRows] = await Promise.all([
-    db.select({ customerId: washVisitsTable.customerId })
-      .from(washVisitsTable)
-      .leftJoin(locationsTable, or(
-        eq(locationsTable.id, washVisitsTable.locationId),
-        eq(locationsTable.legacyBranchId, washVisitsTable.branchId),
-      ))
-      .where(and(
-        inArray(washVisitsTable.customerId, customerIds),
-        filters.branchId == null ? undefined : eq(washVisitsTable.branchId, filters.branchId),
-        filters.partnerId ? eq(locationsTable.partnerId, filters.partnerId) : undefined,
-        filters.provinceId ? eq(locationsTable.provinceId, filters.provinceId) : undefined,
-      )),
-    db.select({ customerId: washSessionsTable.userId })
-      .from(washSessionsTable)
-      .innerJoin(washBoxesTable, eq(washBoxesTable.id, washSessionsTable.boxId))
-      .leftJoin(locationsTable, eq(locationsTable.legacyBranchId, washBoxesTable.branchId))
-      .where(and(
-        inArray(washSessionsTable.userId, customerIds),
-        filters.branchId == null ? undefined : eq(washBoxesTable.branchId, filters.branchId),
-        filters.partnerId ? eq(locationsTable.partnerId, filters.partnerId) : undefined,
-        filters.provinceId ? eq(locationsTable.provinceId, filters.provinceId) : undefined,
-      )),
-  ]);
-  return new Set<number>([
-    ...visitRows.map((row) => row.customerId).filter((id): id is number => id != null),
-    ...sessionRows.map((row) => row.customerId).filter((id): id is number => id != null),
-  ]);
-}
 
 async function upsertCustomerBusinessLink(
   tx: DbTransaction,
@@ -188,14 +147,10 @@ router.get(
 );
 
 router.get("/customers", readCustomerData, async (req, res): Promise<void> => {
-  const parsed = ListCustomersQueryParams.safeParse(req.query);
-  if (!parsed.success) {
-    res.status(400).json({ error: "Bộ lọc khách hàng không hợp lệ." });
-    return;
-  }
-  const { q, tier, customerType, partnerId, provinceId, branchId } = parsed.data;
+  const q = typeof req.query.q === "string" ? req.query.q : undefined;
+  const tier = typeof req.query.tier === "string" ? req.query.tier : undefined;
 
-  const allCustomers = await db
+  const customers = await db
     .select({
       id: usersTable.id,
       customerType: usersTable.customerType,
@@ -213,80 +168,20 @@ router.get("/customers", readCustomerData, async (req, res): Promise<void> => {
         eq(usersTable.role, "customer"),
         q ? or(ilike(usersTable.name, `%${q}%`), ilike(usersTable.phone, `%${q}%`)) : undefined,
         tier ? eq(usersTable.membershipTier, tier) : undefined,
-        customerType ? eq(usersTable.customerType, customerType) : undefined,
       ),
     )
     .orderBy(desc(usersTable.createdAt));
-  const matchingIds = await filterCustomerIdsToNetwork(
-    allCustomers.map(({ id }) => id),
-    { partnerId, provinceId, branchId },
-  );
-  const customers = matchingIds
-    ? allCustomers.filter(({ id }) => matchingIds.has(id))
-    : allCustomers;
 
   const sessionCounts = await db
     .select({ userId: washSessionsTable.userId, cnt: count() })
     .from(washSessionsTable)
-    .where(and(
-      eq(washSessionsTable.status, "completed"),
-      allCustomers.length ? inArray(washSessionsTable.userId, allCustomers.map(({ id }) => id)) : undefined,
-    ))
+    .where(eq(washSessionsTable.status, "completed"))
     .groupBy(washSessionsTable.userId);
   const visitCounts = await db
     .select({ customerId: washVisitsTable.customerId, cnt: count() })
     .from(washVisitsTable)
-    .where(and(
-      eq(washVisitsTable.status, "exited"),
-      allCustomers.length ? inArray(washVisitsTable.customerId, allCustomers.map(({ id }) => id)) : undefined,
-    ))
+    .where(and(eq(washVisitsTable.status, "exited"), inArray(washVisitsTable.customerId, customers.map(({ id }) => id))))
     .groupBy(washVisitsTable.customerId);
-  const ids = allCustomers.map(({ id }) => id);
-  const [visitActivity, sessionActivity] = ids.length
-    ? await Promise.all([
-        db.select({
-          customerId: washVisitsTable.customerId,
-          branchId: washVisitsTable.branchId,
-          branchName: branchesTable.name,
-          siteName: locationsTable.locationName,
-          partnerId: locationsTable.partnerId,
-          partnerName: partnersTable.partnerName,
-          provinceId: locationsTable.provinceId,
-          provinceName: provincesTable.provinceName,
-          occurredAt: washVisitsTable.exitedAt,
-          status: washVisitsTable.status,
-          amount: washOrdersTable.totalAmount,
-        }).from(washVisitsTable)
-          .innerJoin(branchesTable, eq(branchesTable.id, washVisitsTable.branchId))
-          .leftJoin(locationsTable, or(
-            eq(locationsTable.id, washVisitsTable.locationId),
-            eq(locationsTable.legacyBranchId, washVisitsTable.branchId),
-          ))
-          .leftJoin(partnersTable, eq(partnersTable.id, locationsTable.partnerId))
-          .leftJoin(provincesTable, eq(provincesTable.id, locationsTable.provinceId))
-          .leftJoin(washOrdersTable, eq(washOrdersTable.visitId, washVisitsTable.id))
-          .where(inArray(washVisitsTable.customerId, ids)),
-        db.select({
-          customerId: washSessionsTable.userId,
-          branchId: washBoxesTable.branchId,
-          branchName: branchesTable.name,
-          siteName: locationsTable.locationName,
-          partnerId: locationsTable.partnerId,
-          partnerName: partnersTable.partnerName,
-          provinceId: locationsTable.provinceId,
-          provinceName: provincesTable.provinceName,
-          occurredAt: washSessionsTable.startTime,
-          status: washSessionsTable.status,
-          amount: washSessionsTable.totalAmount,
-        }).from(washSessionsTable)
-          .innerJoin(washBoxesTable, eq(washBoxesTable.id, washSessionsTable.boxId))
-          .innerJoin(branchesTable, eq(branchesTable.id, washBoxesTable.branchId))
-          .leftJoin(locationsTable, eq(locationsTable.legacyBranchId, washBoxesTable.branchId))
-          .leftJoin(partnersTable, eq(partnersTable.id, locationsTable.partnerId))
-          .leftJoin(provincesTable, eq(provincesTable.id, locationsTable.provinceId))
-          .where(inArray(washSessionsTable.userId, ids)),
-      ])
-    : [[], []];
 
   const vehicleLinks = await db
     .select({ customerId: vehicleCustomerLinksTable.customerId, vehicleId: vehicleCustomerLinksTable.vehicleId })
@@ -323,78 +218,16 @@ router.get("/customers", readCustomerData, async (req, res): Promise<void> => {
     names.push(business.legalName);
     namesByCustomer.set(business.customerId, names);
   }
-  const activityByCustomer = new Map<number, Array<{
-    branchId: number;
-    branchName: string;
-    siteName: string | null;
-    partnerId: string | null;
-    partnerName: string | null;
-    provinceId: string | null;
-    provinceName: string | null;
-    occurredAt: Date | null;
-    status: string;
-    amount: string | null;
-  }>>();
-  for (const activity of [...visitActivity, ...sessionActivity]) {
-    if (activity.customerId == null) continue;
-    const list = activityByCustomer.get(activity.customerId) ?? [];
-    list.push(activity);
-    activityByCustomer.set(activity.customerId, list);
-  }
 
   const response = customers.map((c) => ({
       ...c,
       walletBalance: parseFloat(c.walletBalance),
       vehicleCount: vcMap[c.id]?.size ?? 0,
       totalVisits: (scMap[c.id] ?? 0) + (visitMap[c.id] ?? 0),
-      totalSpend: (activityByCustomer.get(c.id) ?? [])
-        .filter((activity) => activity.status === "completed" || activity.status === "exited")
-        .reduce((total, activity) => total + Number(activity.amount ?? 0), 0),
-      lastVisit: (activityByCustomer.get(c.id) ?? [])
-        .map(({ occurredAt }) => occurredAt?.getTime() ?? 0)
-        .reduce((latest, time) => Math.max(latest, time), 0) || null,
-      preferredSite: (() => {
-        const visitsByBranch = new Map<number, { count: number; label: string }>();
-        for (const activity of activityByCustomer.get(c.id) ?? []) {
-          if (activity.status !== "completed" && activity.status !== "exited") continue;
-          const current = visitsByBranch.get(activity.branchId) ?? {
-            count: 0,
-            label: activity.siteName || activity.branchName,
-          };
-          current.count += 1;
-          visitsByBranch.set(activity.branchId, current);
-        }
-        return [...visitsByBranch.values()].sort((a, b) => b.count - a.count)[0]?.label ?? null;
-      })(),
-      partnerName: (() => {
-        const visitsByPartner = new Map<string, { count: number; label: string }>();
-        for (const activity of activityByCustomer.get(c.id) ?? []) {
-          if (!activity.partnerId || !activity.partnerName) continue;
-          const current = visitsByPartner.get(activity.partnerId) ?? { count: 0, label: activity.partnerName };
-          current.count += 1;
-          visitsByPartner.set(activity.partnerId, current);
-        }
-        return [...visitsByPartner.values()].sort((a, b) => b.count - a.count)[0]?.label ?? null;
-      })(),
-      status: "active" as const,
       createdAt: c.createdAt.toISOString(),
       businessNames: namesByCustomer.get(c.id) ?? [],
     }));
-  const filteredResponse = response.filter((customer) => {
-    if (partnerId || provinceId || branchId != null) {
-      const activity = activityByCustomer.get(customer.id) ?? [];
-      return activity.some((row) =>
-        (!partnerId || row.partnerId === partnerId)
-        && (!provinceId || row.provinceId === provinceId)
-        && (branchId == null || row.branchId === branchId)
-        && (row.status === "completed" || row.status === "exited"));
-    }
-    return true;
-  });
-  res.json(ListCustomersResponse.parse(filteredResponse.map((customer) => ({
-    ...customer,
-    lastVisit: customer.lastVisit ? new Date(customer.lastVisit).toISOString() : null,
-  }))));
+  res.json(ListCustomersResponse.parse(response));
 });
 
 router.post(
@@ -451,7 +284,7 @@ router.get("/customers/export", exportCustomerData, async (req, res): Promise<vo
     res.status(400).json({ error: "Tham số xuất dữ liệu khách hàng không hợp lệ." });
     return;
   }
-  const allCustomers = await db.select({
+  const customers = await db.select({
     id: usersTable.id,
     name: usersTable.name,
     phone: usersTable.phone,
@@ -465,19 +298,7 @@ router.get("/customers/export", exportCustomerData, async (req, res): Promise<vo
     eq(usersTable.role, "customer"),
     parsed.data.q ? or(ilike(usersTable.name, `%${parsed.data.q}%`), ilike(usersTable.phone, `%${parsed.data.q}%`)) : undefined,
     parsed.data.tier ? eq(usersTable.membershipTier, parsed.data.tier) : undefined,
-    parsed.data.customerType ? eq(usersTable.customerType, parsed.data.customerType) : undefined,
   )).orderBy(desc(usersTable.createdAt));
-  const matchingIds = await filterCustomerIdsToNetwork(
-    allCustomers.map(({ id }) => id),
-    {
-      partnerId: parsed.data.partnerId,
-      provinceId: parsed.data.provinceId,
-      branchId: parsed.data.branchId,
-    },
-  );
-  const customers = matchingIds
-    ? allCustomers.filter(({ id }) => matchingIds.has(id))
-    : allCustomers;
 
   const ids = customers.map(({ id }) => id);
   const [addresses, consentHistory, sessionCounts, visitCounts, ownedVehicles, vehicleLinks] = ids.length
@@ -696,10 +517,6 @@ router.get("/customers/:id", readCustomerData, async (req, res): Promise<void> =
       washMode: visit.washMode,
       status: visit.status,
       totalAmount: order ? Number(order.totalAmount) : 0,
-      orderPublicId: order?.publicId ?? null,
-      paymentMethod: order?.paymentMethod ?? null,
-      paymentStatus: order?.paymentStatus ?? null,
-      services: order?.services ?? [],
       arrivedAt: visit.arrivedAt,
       exitedAt: visit.exitedAt,
     })),
