@@ -1421,6 +1421,72 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/ServiceStep"
+    post:
+      operationId: createServiceStep
+      tags: [sessions]
+      summary: Add a service step to the shared wash-step catalog
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceStepInput"
+      responses:
+        "201":
+          description: Service step created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceStep"
+        "400":
+          description: Invalid service step
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The service step code is already in use
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+  /service-steps/{id}:
+    patch:
+      operationId: updateServiceStep
+      tags: [sessions]
+      summary: Update a service step while preserving its stable code
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceStepUpdate"
+      responses:
+        "200":
+          description: Service step updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceStep"
+        "400":
+          description: Invalid service step
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Service step not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   # DEVICES
   /devices:
@@ -6722,7 +6788,7 @@ components:
 
     ServiceStep:
       type: object
-      required: [id, name, code, deviceCode, pricePerMinute, sequence]
+      required: [id, name, nameVi, code, deviceCode, pricePerMinute, sequence]
       properties:
         id:
           type: integer
@@ -6739,9 +6805,78 @@ components:
         sequence:
           type: integer
         icon:
-          type: string
+          type: ["string", "null"]
         description:
+          type: ["string", "null"]
+
+    ServiceStepInput:
+      type: object
+      required: [name, nameVi, code, deviceCode, pricePerMinute, sequence]
+      properties:
+        name:
           type: string
+          minLength: 2
+          maxLength: 100
+        nameVi:
+          type: string
+          minLength: 2
+          maxLength: 100
+        code:
+          type: string
+          minLength: 2
+          maxLength: 50
+          pattern: "^[a-z0-9_]+$"
+        deviceCode:
+          type: string
+          minLength: 2
+          maxLength: 80
+          pattern: "^[A-Za-z0-9_-]+$"
+        pricePerMinute:
+          type: number
+          minimum: 0
+          maximum: 99999999
+        sequence:
+          type: integer
+          minimum: 1
+          maximum: 9999
+        icon:
+          type: ["string", "null"]
+          maxLength: 80
+        description:
+          type: ["string", "null"]
+          maxLength: 1000
+
+    ServiceStepUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 100
+        nameVi:
+          type: string
+          minLength: 2
+          maxLength: 100
+        deviceCode:
+          type: string
+          minLength: 2
+          maxLength: 80
+          pattern: "^[A-Za-z0-9_-]+$"
+        pricePerMinute:
+          type: number
+          minimum: 0
+          maximum: 99999999
+        sequence:
+          type: integer
+          minimum: 1
+          maximum: 9999
+        icon:
+          type: ["string", "null"]
+          maxLength: 80
+        description:
+          type: ["string", "null"]
+          maxLength: 1000
 
     Device:
       type: object
