@@ -7,6 +7,7 @@
  */
 import type { CustomerListItemCustomerType } from './customerListItemCustomerType';
 import type { CustomerListItemMembershipTier } from './customerListItemMembershipTier';
+import type { CustomerListItemStatus } from './customerListItemStatus';
 
 export interface CustomerListItem {
   id: number;
@@ -20,6 +21,14 @@ export interface CustomerListItem {
   points: number;
   vehicleCount: number;
   totalVisits: number;
+  totalSpend?: number;
+  /** @nullable */
+  lastVisit?: string | null;
+  /** @nullable */
+  preferredSite?: string | null;
+  /** @nullable */
+  partnerName?: string | null;
+  status?: CustomerListItemStatus;
   createdAt: string;
   businessNames?: string[];
 }

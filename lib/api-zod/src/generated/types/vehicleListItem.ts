@@ -23,6 +23,18 @@ export interface VehicleListItem {
   totalVisits: number;
   /** @nullable */
   lastWash?: string | null;
+  /** @nullable */
+  preferredSite?: string | null;
+  /** @nullable */
+  partnerId?: string | null;
+  /** @nullable */
+  partnerName?: string | null;
+  /** @nullable */
+  provinceId?: string | null;
+  /** @nullable */
+  provinceName?: string | null;
+  /** @nullable */
+  branchId?: number | null;
   createdAt: string;
   plateHistory?: VehiclePlateRecord[];
 }

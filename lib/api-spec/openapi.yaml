@@ -3582,6 +3582,26 @@ paths:
           in: query
           schema:
             type: string
+        - name: customerType
+          in: query
+          schema:
+            type: string
+            enum: [individual, business]
+        - name: partnerId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: provinceId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: branchId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
       responses:
         "200":
           description: Customer list
@@ -3625,6 +3645,26 @@ paths:
           in: query
           schema:
             type: string
+        - name: customerType
+          in: query
+          schema:
+            type: string
+            enum: [individual, business]
+        - name: partnerId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: provinceId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: branchId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
       responses:
         "200":
           description: Customer data permitted for export
@@ -3932,6 +3972,22 @@ paths:
           in: query
           schema:
             type: string
+            enum: [motorcycle, car, commercial]
+        - name: partnerId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: provinceId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: branchId
+          in: query
+          schema:
+            type: integer
+            minimum: 1
       responses:
         "200":
           description: Vehicle list
@@ -8428,6 +8484,17 @@ components:
           type: integer
         totalVisits:
           type: integer
+        totalSpend:
+          type: number
+        lastVisit:
+          type: ["string", "null"]
+        preferredSite:
+          type: ["string", "null"]
+        partnerName:
+          type: ["string", "null"]
+        status:
+          type: string
+          enum: [active, inactive]
         createdAt:
           type: string
         businessNames:
@@ -9740,6 +9807,24 @@ components:
         exitedAt:
           type: ["string", "null"]
           format: date-time
+        orderPublicId:
+          type: ["string", "null"]
+        paymentMethod:
+          type: ["string", "null"]
+        paymentStatus:
+          type: ["string", "null"]
+        services:
+          type: array
+          items:
+            type: object
+            required: [id, name, price]
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              price:
+                type: number
 
     VehicleListItem:
       type: object
@@ -9767,6 +9852,18 @@ components:
           type: integer
         lastWash:
           type: ["string", "null"]
+        preferredSite:
+          type: ["string", "null"]
+        partnerId:
+          type: ["string", "null"]
+        partnerName:
+          type: ["string", "null"]
+        provinceId:
+          type: ["string", "null"]
+        provinceName:
+          type: ["string", "null"]
+        branchId:
+          type: ["integer", "null"]
         createdAt:
           type: string
         plateHistory:
@@ -9806,6 +9903,26 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/WashSession"
+        totalVisits:
+          type: integer
+        totalSpend:
+          type: number
+        recentVisits:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerWashVisit"
+        sitesVisited:
+          type: array
+          items:
+            $ref: "#/components/schemas/VehicleSiteSummary"
+        packageBalances:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerPackage"
+        anprHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/VehicleAnprRecord"
         plateHistory:
           type: array
           items:
@@ -9814,6 +9931,48 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/VehicleCustomerRelation"
+
+    VehicleSiteSummary:
+      type: object
+      required: [branchId, siteName, totalVisits, lastVisit]
+      properties:
+        branchId:
+          type: integer
+        siteName:
+          type: string
+        partnerName:
+          type: ["string", "null"]
+        provinceName:
+          type: ["string", "null"]
+        totalVisits:
+          type: integer
+        lastVisit:
+          type: ["string", "null"]
+
+    VehicleAnprRecord:
+      type: object
+      required: [eventId, plateNumber, source, capturedAt, processingStatus]
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        plateNumber:
+          type: string
+        source:
+          type: string
+        capturedAt:
+          type: string
+          format: date-time
+        locationName:
+          type: ["string", "null"]
+        processingStatus:
+          type: string
+        confidence:
+          type: ["integer", "null"]
+        reviewDecision:
+          type: ["string", "null"]
+        acceptedPlate:
+          type: ["string", "null"]
 
     VehicleInput:
       type: object

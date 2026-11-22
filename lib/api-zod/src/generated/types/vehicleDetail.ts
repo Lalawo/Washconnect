@@ -5,8 +5,12 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { CustomerPackage } from './customerPackage';
+import type { CustomerWashVisit } from './customerWashVisit';
+import type { VehicleAnprRecord } from './vehicleAnprRecord';
 import type { VehicleCustomerRelation } from './vehicleCustomerRelation';
 import type { VehiclePlateRecord } from './vehiclePlateRecord';
+import type { VehicleSiteSummary } from './vehicleSiteSummary';
 import type { WashSession } from './washSession';
 
 export interface VehicleDetail {
@@ -27,6 +31,12 @@ export interface VehicleDetail {
   ownerTier: string;
   createdAt: string;
   recentSessions: WashSession[];
+  totalVisits?: number;
+  totalSpend?: number;
+  recentVisits?: CustomerWashVisit[];
+  sitesVisited?: VehicleSiteSummary[];
+  packageBalances?: CustomerPackage[];
+  anprHistory?: VehicleAnprRecord[];
   plateHistory?: VehiclePlateRecord[];
   customerRelations?: VehicleCustomerRelation[];
 }

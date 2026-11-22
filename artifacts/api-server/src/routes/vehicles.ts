@@ -2,20 +2,31 @@ import { Router, type IRouter } from "express";
 import {
   CreateVehicleBody,
   GetVehicleResponse,
+  ListVehiclesQueryParams,
   ListVehiclesResponse,
   UpdateVehicleBody,
   UpdateVehicleParams,
 } from "@workspace/api-zod";
 import {
   db,
+  anprEventsTable,
+  anprReviewDecisionsTable,
+  branchesTable,
+  customerPackageEntitlementsTable,
+  locationsTable,
+  partnersTable,
+  provincesTable,
+  servicePackagesTable,
   usersTable,
   vehicleCustomerLinksTable,
   vehiclePlateHistoryTable,
   vehiclesTable,
+  vehicleRecognitionResultsTable,
+  washOrdersTable,
   washSessionsTable,
   washVisitsTable,
 } from "@workspace/db";
-import { and, desc, eq, ilike, inArray, isNull, or } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, isNull, or, sum } from "drizzle-orm";
 import { requirePermission } from "../lib/access-control";
 
 const router: IRouter = Router();
@@ -117,6 +128,106 @@ async function getVehicleDetail(id: number) {
         .orderBy(desc(washSessionsTable.startTime))
         .limit(20)
     : [];
+  const visitRows = await db.select({
+    visit: washVisitsTable,
+    order: washOrdersTable,
+    branchName: branchesTable.name,
+    siteName: locationsTable.locationName,
+    partnerName: partnersTable.partnerName,
+    provinceName: provincesTable.provinceName,
+  }).from(washVisitsTable)
+    .innerJoin(branchesTable, eq(branchesTable.id, washVisitsTable.branchId))
+    .leftJoin(locationsTable, or(
+      eq(locationsTable.id, washVisitsTable.locationId),
+      eq(locationsTable.legacyBranchId, washVisitsTable.branchId),
+    ))
+    .leftJoin(partnersTable, eq(partnersTable.id, locationsTable.partnerId))
+    .leftJoin(provincesTable, eq(provincesTable.id, locationsTable.provinceId))
+    .leftJoin(washOrdersTable, eq(washOrdersTable.visitId, washVisitsTable.id))
+    .where(and(
+      or(
+        eq(washVisitsTable.vehicleId, id),
+        inArray(washVisitsTable.plateNumber, activePlates),
+      ),
+      eq(washVisitsTable.status, "exited"),
+    ))
+    .orderBy(desc(washVisitsTable.arrivedAt));
+  const sessionAggregate = activePlates.length && relationIds.length
+    ? await db.select({
+        total: count(),
+        amount: sum(washSessionsTable.totalAmount),
+      }).from(washSessionsTable)
+        .where(and(
+          eq(washSessionsTable.status, "completed"),
+          inArray(washSessionsTable.plateNumber, activePlates),
+          inArray(washSessionsTable.userId, relationIds),
+        ))
+    : [{ total: 0, amount: null }];
+  const packageRows = relationIds.length
+    ? await db.select({
+        entitlement: customerPackageEntitlementsTable,
+        servicePackage: servicePackagesTable,
+      }).from(customerPackageEntitlementsTable)
+        .innerJoin(servicePackagesTable, eq(servicePackagesTable.id, customerPackageEntitlementsTable.packageId))
+        .where(or(
+          eq(customerPackageEntitlementsTable.vehicleId, id),
+          and(
+            inArray(customerPackageEntitlementsTable.customerId, relationIds),
+            isNull(customerPackageEntitlementsTable.vehicleId),
+          ),
+        ))
+        .orderBy(desc(customerPackageEntitlementsTable.issuedAt))
+    : [];
+  const normalizedPlates = [...new Set(activePlates.map(plateKey))];
+  const anprHistory = normalizedPlates.length
+    ? await db.select({
+        eventId: anprEventsTable.id,
+        plateNumber: vehicleRecognitionResultsTable.recognizedPlate,
+        eventPlate: anprEventsTable.rawPlate,
+        source: anprEventsTable.source,
+        capturedAt: anprEventsTable.capturedAt,
+        locationName: locationsTable.locationName,
+        processingStatus: anprEventsTable.processingStatus,
+        confidence: vehicleRecognitionResultsTable.confidence,
+        reviewDecision: anprReviewDecisionsTable.decision,
+        acceptedPlate: anprReviewDecisionsTable.acceptedPlate,
+      }).from(anprEventsTable)
+        .leftJoin(locationsTable, eq(locationsTable.id, anprEventsTable.locationId))
+        .leftJoin(vehicleRecognitionResultsTable, and(
+          eq(vehicleRecognitionResultsTable.eventId, anprEventsTable.id),
+          eq(vehicleRecognitionResultsTable.locationId, anprEventsTable.locationId),
+        ))
+        .leftJoin(anprReviewDecisionsTable, eq(anprReviewDecisionsTable.eventId, anprEventsTable.id))
+        .where(or(
+          inArray(anprEventsTable.normalizedPlate, normalizedPlates),
+          eq(vehicleRecognitionResultsTable.candidateVehicleId, id),
+        ))
+        .orderBy(desc(anprEventsTable.capturedAt))
+        .limit(50)
+    : [];
+  const visitSpend = visitRows.reduce((total, { order }) => total + Number(order?.totalAmount ?? 0), 0);
+  const sessionSpend = Number(sessionAggregate[0]?.amount ?? 0);
+  const sitesByBranch = new Map<number, {
+    branchId: number;
+    siteName: string;
+    partnerName: string | null;
+    provinceName: string | null;
+    totalVisits: number;
+    lastVisit: string | null;
+  }>();
+  for (const { visit, branchName, siteName, partnerName, provinceName } of visitRows) {
+    const current = sitesByBranch.get(visit.branchId) ?? {
+      branchId: visit.branchId,
+      siteName: siteName || branchName,
+      partnerName,
+      provinceName,
+      totalVisits: 0,
+      lastVisit: null,
+    };
+    current.totalVisits += 1;
+    current.lastVisit ??= visit.exitedAt?.toISOString() ?? visit.arrivedAt.toISOString();
+    sitesByBranch.set(visit.branchId, current);
+  }
   return GetVehicleResponse.parse({
     ...row,
     createdAt: row.createdAt.toISOString(),
@@ -126,6 +237,63 @@ async function getVehicleDetail(id: number) {
       remainingBalance: Number(session.remainingBalance),
       startTime: session.startTime.toISOString(),
       endTime: session.endTime?.toISOString() ?? null,
+    })),
+    totalVisits: visitRows.length + Number(sessionAggregate[0]?.total ?? 0),
+    totalSpend: visitSpend + sessionSpend,
+    recentVisits: visitRows.slice(0, 50).map(({ visit, order, branchName }) => ({
+      id: visit.id,
+      publicId: visit.publicId,
+      branchName,
+      plateNumber: visit.plateNumber,
+      vehicleType: visit.vehicleType,
+      washMode: visit.washMode,
+      status: visit.status,
+      totalAmount: Number(order?.totalAmount ?? 0),
+      orderPublicId: order?.publicId ?? null,
+      paymentMethod: order?.paymentMethod ?? null,
+      paymentStatus: order?.paymentStatus ?? null,
+      services: order?.services ?? [],
+      arrivedAt: visit.arrivedAt,
+      exitedAt: visit.exitedAt,
+    })),
+    sitesVisited: [...sitesByBranch.values()].sort((a, b) => b.totalVisits - a.totalVisits),
+    packageBalances: packageRows.map(({ entitlement, servicePackage }) => ({
+      id: entitlement.id,
+      customerId: entitlement.customerId,
+      businessId: entitlement.businessId,
+      vehicleId: entitlement.vehicleId,
+      businessLocationId: entitlement.businessLocationId,
+      packageId: entitlement.packageId,
+      packageCode: servicePackage.packageCode,
+      packageName: servicePackage.packageName,
+      status: entitlement.status === "suspended"
+        ? "suspended"
+        : entitlement.expiresAt && entitlement.expiresAt <= new Date()
+          ? "expired"
+          : entitlement.remainingUses === 0 && entitlement.reservedUses === 0
+            ? "exhausted"
+            : "active",
+      totalUses: entitlement.totalUses,
+      remainingUses: entitlement.remainingUses,
+      reservedUses: entitlement.reservedUses,
+      issuedAt: entitlement.issuedAt.toISOString(),
+      validFrom: entitlement.validFrom.toISOString(),
+      expiresAt: entitlement.expiresAt?.toISOString() ?? null,
+      branchIds: entitlement.branchIds,
+      coveredVehicleTypes: entitlement.coveredVehicleTypes,
+      coveredModes: entitlement.coveredModes,
+      voucherCode: entitlement.voucherCode,
+    })),
+    anprHistory: anprHistory.map((event) => ({
+      eventId: event.eventId,
+      plateNumber: event.plateNumber || event.eventPlate,
+      source: event.source,
+      capturedAt: event.capturedAt.toISOString(),
+      locationName: event.locationName,
+      processingStatus: event.processingStatus,
+      confidence: event.confidence,
+      reviewDecision: event.reviewDecision,
+      acceptedPlate: event.acceptedPlate,
     })),
     plateHistory: plateHistory.map((plate) => ({
       plateNumber: plate.plateNumber,
@@ -141,10 +309,14 @@ async function getVehicleDetail(id: number) {
   });
 }
 
-router.get("/vehicles", async (req, res): Promise<void> => {
-  const q = typeof req.query.q === "string" ? req.query.q.trim() : undefined;
-  const type = typeof req.query.type === "string" ? req.query.type : undefined;
-  const rows = await db.select({
+router.get("/vehicles", requirePermission("vehicles.read", { platformOnly: true }), async (req, res): Promise<void> => {
+  const parsed = ListVehiclesQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Bộ lọc phương tiện không hợp lệ." });
+    return;
+  }
+  const { q, type, partnerId, provinceId, branchId } = parsed.data;
+  const allRows = await db.select({
     id: vehiclesTable.id,
     plateNumber: vehiclesTable.plateNumber,
     vehicleType: vehiclesTable.vehicleType,
@@ -167,18 +339,49 @@ router.get("/vehicles", async (req, res): Promise<void> => {
     ))
     .orderBy(desc(vehiclesTable.createdAt));
 
-  const ids = rows.map(({ id }) => id);
+  const ids = allRows.map(({ id }) => id);
   const [history, relations, visitRows] = ids.length
     ? await Promise.all([
         db.select().from(vehiclePlateHistoryTable).where(inArray(vehiclePlateHistoryTable.vehicleId, ids)),
         db.select().from(vehicleCustomerLinksTable)
           .where(and(inArray(vehicleCustomerLinksTable.vehicleId, ids), eq(vehicleCustomerLinksTable.status, "active"))),
-        db.select({ id: washVisitsTable.id, vehicleId: washVisitsTable.vehicleId, arrivedAt: washVisitsTable.arrivedAt })
-          .from(washVisitsTable)
+        db.select({
+          id: washVisitsTable.id,
+          vehicleId: washVisitsTable.vehicleId,
+          branchId: washVisitsTable.branchId,
+          branchName: branchesTable.name,
+          siteName: locationsTable.locationName,
+          partnerId: locationsTable.partnerId,
+          partnerName: partnersTable.partnerName,
+          provinceId: locationsTable.provinceId,
+          provinceName: provincesTable.provinceName,
+          arrivedAt: washVisitsTable.arrivedAt,
+          amount: washOrdersTable.totalAmount,
+          status: washVisitsTable.status,
+        }).from(washVisitsTable)
+          .innerJoin(branchesTable, eq(branchesTable.id, washVisitsTable.branchId))
+          .leftJoin(locationsTable, or(
+            eq(locationsTable.id, washVisitsTable.locationId),
+            eq(locationsTable.legacyBranchId, washVisitsTable.branchId),
+          ))
+          .leftJoin(partnersTable, eq(partnersTable.id, locationsTable.partnerId))
+          .leftJoin(provincesTable, eq(provincesTable.id, locationsTable.provinceId))
+          .leftJoin(washOrdersTable, eq(washOrdersTable.visitId, washVisitsTable.id))
           .where(and(inArray(washVisitsTable.vehicleId, ids), eq(washVisitsTable.status, "exited")))
           .orderBy(desc(washVisitsTable.arrivedAt)),
       ])
     : [[], [], []];
+  const matchingVehicleIds = partnerId || provinceId || branchId != null
+    ? new Set(visitRows.filter((visit) =>
+        visit.vehicleId !== null
+        && (!partnerId || visit.partnerId === partnerId)
+        && (!provinceId || visit.provinceId === provinceId)
+        && (branchId == null || visit.branchId === branchId),
+      ).map((visit) => visit.vehicleId as number))
+    : null;
+  const rows = matchingVehicleIds
+    ? allRows.filter(({ id }) => matchingVehicleIds.has(id))
+    : allRows;
   const sessionPlates = [...new Set([...rows.map(({ plateNumber }) => plateNumber), ...history.map(({ plateNumber }) => plateNumber)])];
   const relationIds = [...new Set([...rows.map(({ customerId }) => customerId), ...relations.map(({ customerId }) => customerId)])];
   const legacySessions = sessionPlates.length && relationIds.length
@@ -238,6 +441,21 @@ router.get("/vehicles", async (req, res): Promise<void> => {
     createdAt: vehicle.createdAt.toISOString(),
     totalVisits: (visitCounts.get(vehicle.id) ?? 0) + (sessionCountByVehicle.get(vehicle.id) ?? 0),
     lastWash: lastWash.get(vehicle.id) ?? null,
+    preferredSite: (() => {
+      const grouped = new Map<number, { count: number; label: string }>();
+      for (const visit of visitRows) {
+        if (visit.vehicleId !== vehicle.id) continue;
+        const current = grouped.get(visit.branchId) ?? { count: 0, label: visit.siteName || visit.branchName };
+        current.count += 1;
+        grouped.set(visit.branchId, current);
+      }
+      return [...grouped.values()].sort((a, b) => b.count - a.count)[0]?.label ?? null;
+    })(),
+    partnerId: (() => visitRows.find((visit) => visit.vehicleId === vehicle.id)?.partnerId ?? null)(),
+    partnerName: (() => visitRows.find((visit) => visit.vehicleId === vehicle.id)?.partnerName ?? null)(),
+    provinceId: (() => visitRows.find((visit) => visit.vehicleId === vehicle.id)?.provinceId ?? null)(),
+    provinceName: (() => visitRows.find((visit) => visit.vehicleId === vehicle.id)?.provinceName ?? null)(),
+    branchId: (() => visitRows.find((visit) => visit.vehicleId === vehicle.id)?.branchId ?? null)(),
     plateHistory: (historyByVehicle.get(vehicle.id) ?? []).map((plate) => ({
       plateNumber: plate.plateNumber,
       effectiveFrom: plate.effectiveFrom,
@@ -302,7 +520,7 @@ router.post(
   },
 );
 
-router.get("/vehicles/:id", async (req, res): Promise<void> => {
+router.get("/vehicles/:id", requirePermission("vehicles.read", { platformOnly: true }), async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id <= 0) {
     res.status(400).json({ error: "Mã phương tiện không hợp lệ." });

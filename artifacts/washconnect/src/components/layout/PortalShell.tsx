@@ -77,9 +77,11 @@ const adminNavigation: NavigationSection[] = [
     { label: "Partner Service History", href: "/admin-preview/partner-service-history", icon: History },
     { label: "Partner Revenue", href: "/admin-preview/partner-revenue", icon: Banknote },
   ] },
-  { title: "Customer & Vehicle", description: "Hồ sơ mẫu đã được duyệt", items: [
-    { label: "Customer List / 360", href: "/customers", icon: UserRoundSearch },
-    { label: "Vehicle List / 360", href: "/vehicles", icon: CarFront },
+  { title: "Customer & Vehicle", description: "Master data và hồ sơ 360 toàn mạng lưới", items: [
+    { label: "Customer List", href: "/customers", icon: UserRoundSearch },
+    { label: "Customer 360", href: "/customers?view=360", icon: UserRoundSearch },
+    { label: "Vehicle List", href: "/vehicles", icon: CarFront },
+    { label: "Vehicle 360", href: "/vehicles?view=360", icon: CarFront },
   ] },
   { title: "Wash Site Management", description: "Danh mục, cấu hình và hiệu suất trạm", items: [
     { label: "Wash Site List", href: "/locations", icon: MapPinned },
