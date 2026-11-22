@@ -6,9 +6,25 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { OperationVisitActionInputAction } from './operationVisitActionInputAction';
+import type { OperationVisitActionInputChecklistItem } from './operationVisitActionInputChecklistItem';
 
 export interface OperationVisitActionInput {
   action: OperationVisitActionInputAction;
+  /** @maxLength 500 */
+  reason?: string;
+  checklist?: OperationVisitActionInputChecklistItem[];
+  /** @maxLength 1000 */
+  notes?: string;
+  /** @maxLength 160 */
+  recipientName?: string;
+  /** @maxLength 60 */
+  relationship?: string;
   /** @maxLength 300 */
   exitOverrideReason?: string;
+  /**
+     * @minLength 2
+     * @maxLength 20
+     */
+  exitPlate?: string;
+  keysReturned?: boolean;
 }

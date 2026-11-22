@@ -3772,6 +3772,88 @@ paths:
                 $ref: "#/components/schemas/OperationLocationContext"
         "404":
           description: Branch outside the user's assigned scope
+  /operations/anpr/events:
+    get:
+      operationId: listAnprEvents
+      tags: [operations]
+      summary: List recognition events for an authorized branch
+      parameters:
+        - name: branchId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [review_required, accepted, rejected]
+      responses:
+        "200":
+          description: Recognition events, latest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AnprEvent"
+    post:
+      operationId: createAnprEvent
+      tags: [operations]
+      summary: Record a manual or clearly labeled demo recognition event
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnprEventInput"
+      responses:
+        "201":
+          description: New recognition event recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnprEvent"
+        "200":
+          description: Idempotent retry returned the existing event
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnprEvent"
+        "404":
+          description: Branch, location, or lane outside the assigned scope
+  /operations/anpr/events/{id}/review:
+    post:
+      operationId: reviewAnprEvent
+      tags: [operations]
+      summary: Accept or reject a recognition result and optionally create a visit
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AnprReviewInput"
+      responses:
+        "200":
+          description: Human review saved; accepted events are linked to a visit
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AnprReviewResult"
+        "403":
+          description: Permission required to update the verified vehicle master
+        "404":
+          description: Event outside the supplied branch scope
+        "409":
+          description: Conflicting decision or invalid workflow state
   /operations/visits:
     get:
       operationId: listOperationVisits
@@ -3899,6 +3981,27 @@ paths:
           description: Visit not found
         "409":
           description: Action is not allowed for the current visit state
+  /operations/visits/{id}/workflow:
+    get:
+      operationId: getOperationVisitWorkflow
+      tags: [operations]
+      summary: Get the visit's audited status, QC, rework, handover, and exit records
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Persisted visit workflow details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationVisitWorkflow"
+        "404":
+          description: Visit outside the assigned scope
   /operations/shifts:
     get:
       operationId: getOperationShift
@@ -4719,6 +4822,228 @@ components:
           type: number
           minimum: 0
 
+    AnprEventInput:
+      type: object
+      required: [branchId, laneCode, externalEventId, rawPlate, confidence, source]
+      properties:
+        branchId:
+          type: integer
+          minimum: 1
+        laneCode:
+          type: string
+          minLength: 1
+          maxLength: 50
+        externalEventId:
+          type: string
+          minLength: 1
+          maxLength: 120
+        rawPlate:
+          type: string
+          minLength: 2
+          maxLength: 20
+        confidence:
+          type: integer
+          minimum: 0
+          maximum: 100
+        source:
+          type: string
+          enum: [demo, manual]
+
+    AnprReviewInput:
+      type: object
+      required: [branchId, decision]
+      properties:
+        branchId:
+          type: integer
+          minimum: 1
+        decision:
+          type: string
+          enum: [accepted, rejected]
+        acceptedPlate:
+          type: string
+          minLength: 2
+          maxLength: 20
+        reason:
+          type: string
+          maxLength: 500
+        vehicleType:
+          type: string
+          enum: [motorcycle, car, commercial]
+        mode:
+          type: string
+          enum: [manual, self, automatic]
+        customer:
+          type: string
+          maxLength: 160
+        customerKind:
+          type: string
+          enum: [customer, walkin]
+        customerId:
+          type: integer
+          minimum: 1
+        updateVehicleMaster:
+          type: boolean
+          default: false
+        masterVehicleId:
+          type: integer
+          minimum: 1
+        masterUpdateReason:
+          type: string
+          maxLength: 500
+
+    AnprEvent:
+      type: object
+      required: [id, branchId, locationId, laneCode, source, externalEventId, rawPlate, normalizedPlate, capturedAt, processingStatus, receivedAt, providerLabel, demoOnly, confidence, recognizedPlate, candidateVehicleId, decision, acceptedPlate, reviewReason, reviewedBy, reviewedAt, visitId]
+      properties:
+        id:
+          type: string
+          format: uuid
+        branchId:
+          type: integer
+        locationId:
+          type: string
+          format: uuid
+        laneCode:
+          type: string
+        source:
+          type: string
+          enum: [demo, manual, provider]
+        externalEventId:
+          type: string
+        rawPlate:
+          type: string
+        normalizedPlate:
+          type: string
+        capturedAt:
+          type: string
+          format: date-time
+        processingStatus:
+          type: string
+          enum: [review_required, accepted, rejected]
+        receivedAt:
+          type: string
+          format: date-time
+        providerLabel:
+          type: string
+        demoOnly:
+          type: boolean
+        confidence:
+          type: integer
+          minimum: 0
+          maximum: 100
+        recognizedPlate:
+          type: string
+        candidateVehicleId:
+          type: ["integer", "null"]
+        decision:
+          type: ["string", "null"]
+          enum: [accepted, rejected, null]
+        acceptedPlate:
+          type: ["string", "null"]
+        reviewReason:
+          type: ["string", "null"]
+        reviewedBy:
+          type: ["string", "null"]
+          format: uuid
+        reviewedAt:
+          type: ["string", "null"]
+          format: date-time
+        visitId:
+          type: ["integer", "null"]
+
+    AnprReviewResult:
+      type: object
+      required: [event, visit]
+      properties:
+        event:
+          $ref: "#/components/schemas/AnprEvent"
+        visit:
+          anyOf:
+            - $ref: "#/components/schemas/OperationVisit"
+            - type: "null"
+
+    OperationVisitWorkflow:
+      type: object
+      required: [visitId, statusHistory, qualityChecks, reworks, handover, exitValidation]
+      properties:
+        visitId:
+          type: integer
+        statusHistory:
+          type: array
+          items:
+            type: object
+            required: [id, previousStatus, nextStatus, action, reason, actorId, createdAt]
+            properties:
+              id: { type: string, format: uuid }
+              previousStatus: { type: ["string", "null"] }
+              nextStatus: { type: string }
+              action: { type: string }
+              reason: { type: string }
+              actorId: { type: ["string", "null"], format: uuid }
+              createdAt: { type: string, format: date-time }
+        qualityChecks:
+          type: array
+          items:
+            type: object
+            required: [id, attemptNumber, result, checklist, notes, reason, actorId, createdAt]
+            properties:
+              id: { type: string, format: uuid }
+              attemptNumber: { type: integer }
+              result: { type: string, enum: [pass, fail] }
+              checklist:
+                type: array
+                items:
+                  type: object
+                  required: [code, label, passed]
+                  properties:
+                    code: { type: string }
+                    label: { type: string }
+                    passed: { type: boolean }
+                    note: { type: string }
+              notes: { type: string }
+              reason: { type: string }
+              actorId: { type: ["string", "null"], format: uuid }
+              createdAt: { type: string, format: date-time }
+        reworks:
+          type: array
+          items:
+            type: object
+            required: [id, reason, status, requestedBy, completedBy, createdAt, completedAt]
+            properties:
+              id: { type: string, format: uuid }
+              reason: { type: string }
+              status: { type: string, enum: [open, in_progress, completed, cancelled] }
+              requestedBy: { type: ["string", "null"], format: uuid }
+              completedBy: { type: ["string", "null"], format: uuid }
+              createdAt: { type: string, format: date-time }
+              completedAt: { type: ["string", "null"], format: date-time }
+        handover:
+          anyOf:
+            - type: object
+              required: [recipientName, relationship, notes, actorId, confirmedAt]
+              properties:
+                recipientName: { type: string }
+                relationship: { type: string }
+                notes: { type: string }
+                actorId: { type: ["string", "null"], format: uuid }
+                confirmedAt: { type: string, format: date-time }
+            - type: "null"
+        exitValidation:
+          anyOf:
+            - type: object
+              required: [result, checkedPlate, keysReturned, blockers, overrideReason, actorId, validatedAt]
+              properties:
+                result: { type: string, enum: [released, overridden] }
+                checkedPlate: { type: string }
+                keysReturned: { type: boolean }
+                blockers:
+                  type: array
+                  items: { type: string }
+                overrideReason: { type: ["string", "null"] }
+                actorId: { type: ["string", "null"], format: uuid }
+                validatedAt: { type: string, format: date-time }
+            - type: "null"
+
     OperationVisit:
       type: object
       required: [id, publicId, branchId, plate, confidence, lane, type, customer, customerKind, customerId, vehicleId, mode, status, services, paymentMethod, paymentStatus, paid, orderConfirmed, packageHeld, handoverConfirmed, reworkCount, notes, totalAmount, arrivedAt]
@@ -4729,6 +5054,12 @@ components:
           type: string
         branchId:
           type: integer
+        locationId:
+          type: ["string", "null"]
+          format: uuid
+        anprEventId:
+          type: ["string", "null"]
+          format: uuid
         plate:
           type: string
         detectedPlate:
@@ -4880,10 +5211,38 @@ components:
       properties:
         action:
           type: string
-          enum: [start_wash, finish_wash, quality_pass, handover, mark_paid, rework, exit]
+          enum: [start_wash, finish_wash, quality_pass, quality_fail, handover, mark_paid, rework, exit]
+        reason:
+          type: string
+          maxLength: 500
+        checklist:
+          type: array
+          items:
+            type: object
+            required: [code, label, passed]
+            properties:
+              code: { type: string }
+              label: { type: string }
+              passed: { type: boolean }
+              note: { type: string, maxLength: 250 }
+        notes:
+          type: string
+          maxLength: 1000
+        recipientName:
+          type: string
+          maxLength: 160
+        relationship:
+          type: string
+          maxLength: 60
         exitOverrideReason:
           type: string
           maxLength: 300
+        exitPlate:
+          type: string
+          minLength: 2
+          maxLength: 20
+        keysReturned:
+          type: boolean
 
     HealthStatus:
       type: object

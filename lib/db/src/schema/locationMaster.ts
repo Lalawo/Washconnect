@@ -135,6 +135,7 @@ export const locationLanesTable = pgTable(
   },
   (table) => [
     uniqueIndex("location_lanes_location_code_unique").on(table.locationId, table.laneCode),
+    uniqueIndex("location_lanes_id_location_unique").on(table.id, table.locationId),
     index("location_lanes_location_status_idx").on(table.locationId, table.status),
     check("location_lanes_direction_check", sql`${table.direction} in ('entry', 'exit', 'both')`),
     check("location_lanes_status_check", sql`${table.status} in ('active', 'suspended', 'maintenance')`),

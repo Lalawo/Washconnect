@@ -13,6 +13,7 @@ export const OperationVisitActionInputAction = {
   start_wash: 'start_wash',
   finish_wash: 'finish_wash',
   quality_pass: 'quality_pass',
+  quality_fail: 'quality_fail',
   handover: 'handover',
   mark_paid: 'mark_paid',
   rework: 'rework',

@@ -21,6 +21,7 @@ import Customers from "@/pages/customers";
 import VehiclesPage from "@/pages/vehicles";
 import PackagesPage from "@/pages/portal/PackagesPage";
 import SalesPaymentsPage from "@/pages/portal/SalesPaymentsPage";
+import ServiceCatalogPage from "@/pages/service-catalog";
 import DeviceInventory from "@/pages/modules/Devices";
 import Reports from "@/pages/reports";
 import IncidentsPage from "@/pages/portal/IncidentsPage";
@@ -209,6 +210,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/vehicles"><PortalGate adminOnly><VehiclesPage /></PortalGate></Route>
             <Route path="/packages"><PortalGate adminOnly><PackagesPage /></PortalGate></Route>
             <Route path="/sales"><PortalGate adminOnly><SalesPaymentsPage /></PortalGate></Route>
+            <Route path="/service-catalog"><PortalGate adminOnly><ServiceCatalogPage /></PortalGate></Route>
             <Route path="/support"><PortalGate><Support /></PortalGate></Route>
             <Route><PortalGate><NotFound /></PortalGate></Route>
           </Switch>

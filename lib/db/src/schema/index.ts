@@ -10,6 +10,8 @@ export * from "./alerts";
 export * from "./incidents";
 export * from "./vehicles";
 export * from "./washVisits";
+export * from "./vehicleRecognition";
+export * from "./visitWorkflow";
 export * from "./washServices";
 export * from "./tenancy";
 export * from "./locationMaster";

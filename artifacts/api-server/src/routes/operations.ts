@@ -5,6 +5,8 @@ import {
   ConfirmOperationOrderBody,
   ConfirmOperationOrderParams,
   CreateOperationVisitBody,
+  GetOperationVisitWorkflowParams,
+  GetOperationVisitWorkflowResponse,
   GetOperationLocationContextQueryParams,
   GetOperationLocationContextResponse,
   ListOperationVisitsQueryParams,
@@ -36,7 +38,12 @@ import {
   washSessionsTable,
   usersTable,
   washVisitEventsTable,
+  washVisitStatusHistoriesTable,
   washVisitsTable,
+  visitExitValidationsTable,
+  visitHandoversTable,
+  visitQualityChecksTable,
+  visitReworksTable,
   operationShiftsTable,
   transactionsTable,
   vehicleCustomerLinksTable,
@@ -44,11 +51,13 @@ import {
   vehiclesTable,
   type WashServicePricingRule,
   type WashOrderServiceSnapshot,
+  type QualityChecklistItem,
 } from "@workspace/db";
-import { and, asc, desc, eq, gte, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, max, or, sql } from "drizzle-orm";
 import { membershipEligibilityError } from "../lib/membership-eligibility";
 import { findBranchCustomerAtBranch } from "../lib/branch-customers";
 import { consumeReservedPackageUse, releaseReservedPackageUse, reservePackageUse } from "../lib/customer-packages";
+import type { AccessContext } from "../lib/access-control";
 
 const router: IRouter = Router();
 const operationEventClients = new Map<number, Set<Response>>();
@@ -88,6 +97,7 @@ type VisitAction =
   | "start_wash"
   | "finish_wash"
   | "quality_pass"
+  | "quality_fail"
   | "handover"
   | "mark_paid"
   | "rework"
@@ -139,7 +149,7 @@ function servicePricingRules(
       );
 }
 
-async function getVisitView(id: number) {
+export async function getOperationVisitView(id: number) {
   const [row] = await db
     .select({ visit: washVisitsTable, order: washOrdersTable })
     .from(washVisitsTable)
@@ -158,6 +168,8 @@ async function getVisitView(id: number) {
     id: row.visit.id,
     publicId: row.visit.publicId,
     branchId: row.visit.branchId,
+    locationId: row.visit.locationId,
+    anprEventId: row.visit.anprEventId,
     plate: row.visit.plateNumber,
     detectedPlate: row.visit.detectedPlate,
     confidence: row.visit.confidence,
@@ -432,6 +444,8 @@ router.get("/operations/visits", async (req, res): Promise<void> => {
       id: visit.id,
       publicId: visit.publicId,
       branchId: visit.branchId,
+      locationId: visit.locationId,
+      anprEventId: visit.anprEventId,
       plate: visit.plateNumber,
       detectedPlate: visit.detectedPlate,
       confidence: visit.confidence,
@@ -477,6 +491,11 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Không tìm thấy cơ sở." });
     return;
   }
+  const [location] = await db
+    .select({ id: locationsTable.id })
+    .from(locationsTable)
+    .where(eq(locationsTable.legacyBranchId, parsed.data.branchId))
+    .limit(1);
   let customerId: number | null = null;
   let customerName = parsed.data.customer;
   if (parsed.data.customerKind === "customer") {
@@ -533,6 +552,7 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
         .values({
           publicId,
           branchId: parsed.data.branchId,
+          locationId: location?.id ?? null,
           plateNumber: plate,
           detectedPlate: plate,
           confidence: parsed.data.confidence,
@@ -552,9 +572,20 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
         message: "Lượt xe vào được ghi nhận.",
         actorId: currentActorId(res),
       });
+      if (created.locationId) {
+        await tx.insert(washVisitStatusHistoriesTable).values({
+          visitId: created.id,
+          locationId: created.locationId,
+          previousStatus: null,
+          nextStatus: "waiting",
+          action: "manual_arrival",
+          reason: "",
+          actorId: currentActorId(res),
+        });
+      }
       return created;
     });
-    const response = await getVisitView(visit.id);
+    const response = await getOperationVisitView(visit.id);
     if (!response) {
       res.status(500).json({ error: "Không thể đọc lại lượt xe vừa tạo." });
       return;
@@ -695,7 +726,7 @@ router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
       res.status(statusCode).json({ error: message });
       return;
     }
-    const response = await getVisitView(updatedId.id);
+    const response = await getOperationVisitView(updatedId.id);
     if (response) publishOperationVisitChange(response.branchId, response.id);
     res.json(response);
   } catch (error) {
@@ -747,7 +778,7 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
       .where(eq(washOrdersTable.visitId, visit.id))
       .limit(1);
     if (existingOrder || visit.status !== "waiting") return { error: "already_confirmed" as const };
-    if (visit.confidence < 80) return { error: "low_confidence" as const };
+    if (visit.confidence < 80 && !visit.anprEventId) return { error: "low_confidence" as const };
     if (new Set(parsed.data.services).size !== parsed.data.services.length) {
       return { error: "duplicate_services" as const };
     }
@@ -937,6 +968,17 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
       .update(washVisitsTable)
       .set({ status: "assigned", updatedAt: new Date() })
       .where(eq(washVisitsTable.id, visit.id));
+    if (visit.locationId) {
+      await tx.insert(washVisitStatusHistoriesTable).values({
+        visitId: visit.id,
+        locationId: visit.locationId,
+        previousStatus: visit.status,
+        nextStatus: "assigned",
+        action: "order_confirmed",
+        reason: "",
+        actorId: currentActorId(res),
+      });
+    }
     await tx.insert(washVisitEventsTable).values({
       visitId: visit.id,
       eventType: "order_confirmed",
@@ -968,7 +1010,7 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
     res.status(result.error === "not_found" ? 404 : 409).json({ error: messages[result.error] });
     return;
   }
-  const response = await getVisitView(result.id);
+  const response = await getOperationVisitView(result.id);
   if (response) publishOperationVisitChange(response.branchId, response.id);
   res.json(response);
 });
@@ -982,6 +1024,20 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
   const parsed = ApplyOperationVisitActionBody.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  if (
+    (parsed.data.action === "quality_fail" || parsed.data.action === "rework") &&
+    !parsed.data.reason?.trim()
+  ) {
+    res.status(400).json({ error: "Cần ghi rõ lý do kiểm tra không đạt hoặc yêu cầu làm lại." });
+    return;
+  }
+  if (
+    parsed.data.action === "quality_pass" &&
+    parsed.data.checklist?.some((item) => !item.passed)
+  ) {
+    res.status(400).json({ error: "Không thể đánh dấu QC đạt khi checklist còn mục chưa đạt." });
     return;
   }
 
@@ -999,7 +1055,9 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
     | "membership_inactive"
     | "membership_customer_mismatch"
     | "incompatible_membership"
-    | "customer_package_reservation_failed";
+    | "customer_package_reservation_failed"
+    | "permission_denied"
+    | "recipient_required";
   const result: { id: number } | { error: VisitActionError } = await db.transaction(async (tx) => {
     const [visit] = await tx
       .select()
@@ -1062,16 +1120,73 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
       orderPatch = { paymentStatus: "paid" };
       message = `Đã ghi nhận khoản thu ${order.totalAmount} qua ${order.paymentMethod === "cash" ? "tiền mặt" : "QR"} trong ca ${shift.id}.`;
     } else if (action === "exit") {
-      const complete = !!order && isPaymentCleared(order.paymentStatus) && visit.handoverConfirmed && visit.status === "handed";
       const reason = parsed.data.exitOverrideReason?.trim();
-      if (!complete && !reason) return { error: "exit_blocked" as const };
       if (visit.status === "exited") return { error: "invalid_transition" as const };
+      const blockers: string[] = [];
+      if (!order) blockers.push("Chưa có đơn rửa.");
+      if (order && !isPaymentCleared(order.paymentStatus)) blockers.push("Đơn chưa được thanh toán hoặc ghi nhận công nợ.");
+      if (!visit.handoverConfirmed || visit.status !== "handed") blockers.push("Chưa xác nhận bàn giao xe.");
+      if (visit.locationId) {
+        const [latestQualityCheck] = await tx
+          .select({ result: visitQualityChecksTable.result })
+          .from(visitQualityChecksTable)
+          .where(eq(visitQualityChecksTable.visitId, visit.id))
+          .orderBy(desc(visitQualityChecksTable.createdAt))
+          .limit(1);
+        if (latestQualityCheck?.result !== "pass") blockers.push("Chưa có lần kiểm tra QC đạt gần nhất.");
+        const [handover] = await tx
+          .select({ id: visitHandoversTable.id })
+          .from(visitHandoversTable)
+          .where(eq(visitHandoversTable.visitId, visit.id))
+          .limit(1);
+        if (!handover) blockers.push("Chưa lưu thông tin người nhận xe.");
+        const [openRework] = await tx
+          .select({ id: visitReworksTable.id })
+          .from(visitReworksTable)
+          .where(and(
+            eq(visitReworksTable.visitId, visit.id),
+            inArray(visitReworksTable.status, ["open", "in_progress"]),
+          ))
+          .limit(1);
+        if (openRework) blockers.push("Còn yêu cầu làm lại chưa hoàn tất.");
+        const submittedPlate = parsed.data.exitPlate?.trim();
+        if (!submittedPlate) blockers.push("Chưa nhập biển số để đối chiếu khi xe ra.");
+        else if (plateKey(submittedPlate) !== plateKey(visit.plateNumber)) {
+          blockers.push("Biển số đối chiếu không khớp với lượt xe.");
+        }
+        if (parsed.data.keysReturned !== true) blockers.push("Chưa xác nhận trả chìa khóa.");
+      }
+      const overrideRequested = Boolean(reason);
+      if (overrideRequested) {
+        const context = res.locals.accessContext as AccessContext | undefined;
+        const canOverride = !!context && (
+          context.isPlatformAdmin ||
+          (
+            context.permissions.includes("operations.exit_override") &&
+            ["MANAGE", "ADMIN"].includes(context.allowedBranchAccessLevels.get(visit.branchId) ?? "")
+          )
+        );
+        if (!canOverride) return { error: "permission_denied" as const };
+      }
+      if (blockers.length > 0 && !overrideRequested) return { error: "exit_blocked" as const };
       patch.status = "exited";
       patch.exitedAt = new Date();
-      eventType = complete ? "exit" : "exit_override";
-      message = complete
-        ? "Xe rời trạm sau khi hoàn tất thanh toán và bàn giao."
+      eventType = blockers.length === 0 && !overrideRequested ? "exit" : "exit_override";
+      message = eventType === "exit"
+        ? "Xe rời trạm sau khi hoàn tất QC, đối chiếu biển số, thanh toán và bàn giao."
         : `Xe rời trạm theo ngoại lệ: ${reason}`;
+      if (visit.locationId) {
+        await tx.insert(visitExitValidationsTable).values({
+          visitId: visit.id,
+          locationId: visit.locationId,
+          result: eventType === "exit" ? "released" : "overridden",
+          checkedPlate: parsed.data.exitPlate?.trim() || visit.plateNumber,
+          keysReturned: parsed.data.keysReturned === true,
+          blockers,
+          overrideReason: eventType === "exit" ? null : reason!,
+          validatedBy: currentActorId(res),
+        });
+      }
       if (order?.packageHeld && order.customerPackageId) {
         const actor = res.locals.appUser as { id?: string } | undefined;
         const released = await releaseReservedPackageUse(tx, {
@@ -1160,30 +1275,109 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
           if (visit.status !== "washing") return { error: "invalid_transition" as const };
           patch.status = "quality";
           message = "Hoàn tất rửa, chuyển sang kiểm tra chất lượng.";
+          if (visit.locationId) {
+            await tx.update(visitReworksTable)
+              .set({
+                status: "completed",
+                completedBy: currentActorId(res),
+                completedAt: new Date(),
+              })
+              .where(and(
+                eq(visitReworksTable.visitId, visit.id),
+                inArray(visitReworksTable.status, ["open", "in_progress"]),
+              ));
+          }
           break;
         case "quality_pass":
           if (visit.status !== "quality") return { error: "invalid_transition" as const };
+          if (visit.locationId) {
+            const [latestAttempt] = await tx
+              .select({ attempt: max(visitQualityChecksTable.attemptNumber) })
+              .from(visitQualityChecksTable)
+              .where(eq(visitQualityChecksTable.visitId, visit.id));
+            const checklist = (parsed.data.checklist ?? []) as QualityChecklistItem[];
+            await tx.insert(visitQualityChecksTable).values({
+              visitId: visit.id,
+              locationId: visit.locationId,
+              attemptNumber: (latestAttempt?.attempt ?? 0) + 1,
+              result: "pass",
+              checklist,
+              notes: parsed.data.notes?.trim() ?? "",
+              reason: "",
+              actorId: currentActorId(res),
+            });
+          }
           patch.status = "ready";
           message = "Đạt kiểm tra chất lượng, sẵn sàng bàn giao.";
+          break;
+        case "quality_fail":
+        case "rework":
+          if (visit.status !== "quality") return { error: "invalid_transition" as const };
+          if (visit.locationId) {
+            const [latestAttempt] = await tx
+              .select({ attempt: max(visitQualityChecksTable.attemptNumber) })
+              .from(visitQualityChecksTable)
+              .where(eq(visitQualityChecksTable.visitId, visit.id));
+            const checklist = (parsed.data.checklist ?? []) as QualityChecklistItem[];
+            const [qualityCheck] = await tx.insert(visitQualityChecksTable).values({
+              visitId: visit.id,
+              locationId: visit.locationId,
+              attemptNumber: (latestAttempt?.attempt ?? 0) + 1,
+              result: "fail",
+              checklist,
+              notes: parsed.data.notes?.trim() ?? "",
+              reason: parsed.data.reason!.trim(),
+              actorId: currentActorId(res),
+            }).returning({ id: visitQualityChecksTable.id });
+            if (!qualityCheck) return { error: "invalid_transition" as const };
+            await tx.insert(visitReworksTable).values({
+              visitId: visit.id,
+              locationId: visit.locationId,
+              qualityCheckId: qualityCheck.id,
+              reason: parsed.data.reason!.trim(),
+              status: "open",
+              requestedBy: currentActorId(res),
+            });
+          }
+          patch.status = "washing";
+          patch.reworkCount = visit.reworkCount + 1;
+          message = "QC không đạt; đã ghi lý do và yêu cầu làm lại, không tạo đơn hoặc phí mới.";
           break;
         case "handover":
           if (visit.status !== "ready") return { error: "invalid_transition" as const };
           if (!isPaymentCleared(order.paymentStatus)) return { error: "payment_required" as const };
+          const recipientName = parsed.data.recipientName?.trim() || visit.customerName.trim() || "Khách hàng";
+          if (!recipientName) return { error: "recipient_required" as const };
+          if (visit.locationId) {
+            await tx.insert(visitHandoversTable).values({
+              visitId: visit.id,
+              locationId: visit.locationId,
+              recipientName,
+              relationship: parsed.data.relationship?.trim() || "customer",
+              notes: parsed.data.notes?.trim() ?? "",
+              confirmedBy: currentActorId(res),
+            });
+          }
           patch.status = "handed";
           patch.handoverConfirmed = true;
           message = "Đã xác nhận bàn giao xe.";
-          break;
-        case "rework":
-          if (visit.status !== "quality") return { error: "invalid_transition" as const };
-          patch.status = "washing";
-          patch.reworkCount = visit.reworkCount + 1;
-          message = "Yêu cầu làm lại; không tạo đơn hoặc phí mới.";
           break;
       }
     }
 
     if (Object.keys(patch).length > 1) {
       await tx.update(washVisitsTable).set(patch).where(eq(washVisitsTable.id, visit.id));
+    }
+    if (visit.locationId && patch.status && patch.status !== visit.status) {
+      await tx.insert(washVisitStatusHistoriesTable).values({
+        visitId: visit.id,
+        locationId: visit.locationId,
+        previousStatus: visit.status,
+        nextStatus: patch.status,
+        action: eventType,
+        reason: parsed.data.reason?.trim() ?? parsed.data.exitOverrideReason?.trim() ?? "",
+        actorId: currentActorId(res),
+      });
     }
     if (orderPatch) {
       await tx.update(washOrdersTable).set(orderPatch).where(eq(washOrdersTable.id, order.id));
@@ -1213,13 +1407,124 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
       membership_customer_mismatch: "Gói thành viên không thuộc khách hàng của lượt xe.",
       incompatible_membership: "Gói thành viên không áp dụng cho loại xe hoặc hình thức rửa này.",
       customer_package_reservation_failed: "Không thể hoàn tất lượt gói đã giữ. Vui lòng kiểm tra sổ giao dịch.",
+      permission_denied: "Bạn không có quyền bỏ qua điều kiện rời trạm.",
+      recipient_required: "Cần xác nhận người nhận xe.",
     };
-    res.status(result.error === "not_found" ? 404 : 409).json({ error: messages[result.error] });
+    const statusCode = result.error === "not_found"
+      ? 404
+      : result.error === "permission_denied"
+        ? 403
+        : result.error === "recipient_required"
+          ? 400
+          : 409;
+    res.status(statusCode).json({ error: messages[result.error] });
     return;
   }
-  const response = await getVisitView(result.id);
+  const response = await getOperationVisitView(result.id);
   if (response) publishOperationVisitChange(response.branchId, response.id);
   res.json(response);
+});
+
+router.get("/operations/visits/:id/workflow", async (req, res): Promise<void> => {
+  const params = GetOperationVisitWorkflowParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const [visit] = await db
+    .select({ id: washVisitsTable.id, locationId: washVisitsTable.locationId })
+    .from(washVisitsTable)
+    .where(eq(washVisitsTable.id, params.data.id))
+    .limit(1);
+  if (!visit) {
+    res.status(404).json({ error: "Không tìm thấy lượt xe." });
+    return;
+  }
+  if (!visit.locationId) {
+    res.json(GetOperationVisitWorkflowResponse.parse({
+      visitId: visit.id,
+      statusHistory: [],
+      qualityChecks: [],
+      reworks: [],
+      handover: null,
+      exitValidation: null,
+    }));
+    return;
+  }
+
+  const [statusHistory, qualityChecks, reworks, handovers, exitValidations] = await Promise.all([
+    db.select()
+      .from(washVisitStatusHistoriesTable)
+      .where(eq(washVisitStatusHistoriesTable.visitId, visit.id))
+      .orderBy(asc(washVisitStatusHistoriesTable.createdAt)),
+    db.select()
+      .from(visitQualityChecksTable)
+      .where(eq(visitQualityChecksTable.visitId, visit.id))
+      .orderBy(asc(visitQualityChecksTable.createdAt)),
+    db.select()
+      .from(visitReworksTable)
+      .where(eq(visitReworksTable.visitId, visit.id))
+      .orderBy(asc(visitReworksTable.createdAt)),
+    db.select()
+      .from(visitHandoversTable)
+      .where(eq(visitHandoversTable.visitId, visit.id))
+      .limit(1),
+    db.select()
+      .from(visitExitValidationsTable)
+      .where(eq(visitExitValidationsTable.visitId, visit.id))
+      .limit(1),
+  ]);
+  res.json(GetOperationVisitWorkflowResponse.parse({
+    visitId: visit.id,
+    statusHistory: statusHistory.map((entry) => ({
+      id: entry.id,
+      previousStatus: entry.previousStatus,
+      nextStatus: entry.nextStatus,
+      action: entry.action,
+      reason: entry.reason,
+      actorId: entry.actorId,
+      createdAt: entry.createdAt,
+    })),
+    qualityChecks: qualityChecks.map((entry) => ({
+      id: entry.id,
+      attemptNumber: entry.attemptNumber,
+      result: entry.result,
+      checklist: entry.checklist,
+      notes: entry.notes,
+      reason: entry.reason,
+      actorId: entry.actorId,
+      createdAt: entry.createdAt,
+    })),
+    reworks: reworks.map((entry) => ({
+      id: entry.id,
+      reason: entry.reason,
+      status: entry.status,
+      requestedBy: entry.requestedBy,
+      completedBy: entry.completedBy,
+      createdAt: entry.createdAt,
+      completedAt: entry.completedAt,
+    })),
+    handover: handovers[0]
+      ? {
+          recipientName: handovers[0].recipientName,
+          relationship: handovers[0].relationship,
+          notes: handovers[0].notes,
+          actorId: handovers[0].confirmedBy,
+          confirmedAt: handovers[0].confirmedAt,
+        }
+      : null,
+    exitValidation: exitValidations[0]
+      ? {
+          result: exitValidations[0].result,
+          checkedPlate: exitValidations[0].checkedPlate,
+          keysReturned: exitValidations[0].keysReturned,
+          blockers: exitValidations[0].blockers,
+          overrideReason: exitValidations[0].overrideReason,
+          actorId: exitValidations[0].validatedBy,
+          validatedAt: exitValidations[0].validatedAt,
+        }
+      : null,
+  }));
 });
 
 export default router;

@@ -2,25 +2,31 @@ import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetMeQueryKey,
+  getGetOperationVisitWorkflowQueryKey,
   getGetOperationLocationContextQueryKey,
   getListBranchCustomersQueryKey,
   getListBranchesQueryKey,
   getListEligibleCustomerPackagesQueryKey,
   getListOperationServicesQueryKey,
   getListOperationVisitsQueryKey,
+  getListAnprEventsQueryKey,
   useApplyOperationVisitAction,
   useConfirmOperationOrder,
+  useCreateAnprEvent,
   useCreateOperationVisit,
   useGetMe,
+  useGetOperationVisitWorkflow,
   useGetOperationLocationContext,
   useListBranches,
   useListBranchCustomers,
   useListEligibleCustomerPackages,
   useListOperationServices,
   useListOperationVisits,
+  useListAnprEvents,
+  useReviewAnprEvent,
   useUpdateOperationVisit,
 } from "@workspace/api-client-react";
-import type { OperationVisit } from "@workspace/api-client-react";
+import type { AnprEvent, OperationVisit, OperationVisitActionInput } from "@workspace/api-client-react";
 import {
   AlertTriangle, ArrowDownRight, ArrowUpRight, Check, CheckCircle2, ChevronDown, CircleDot,
   ClipboardCheck, Clock3, Droplets, Gauge, Plus, RefreshCw, Search, ShieldCheck, SlidersHorizontal,
@@ -109,6 +115,15 @@ export function StaffWorkbench({ technician = false }: Props) {
   const visitsQuery = useListOperationVisits(visitParams, {
     query: { queryKey: getListOperationVisitsQueryKey(visitParams), enabled: Boolean(resolvedBranchId), retry: 1, refetchInterval: 8000, refetchOnWindowFocus: true },
   });
+  const anprEventsParams = { branchId: resolvedBranchId ?? 0 };
+  const anprEventsQuery = useListAnprEvents(anprEventsParams, {
+    query: {
+      queryKey: getListAnprEventsQueryKey(anprEventsParams),
+      enabled: Boolean(resolvedBranchId),
+      refetchInterval: 12000,
+      refetchOnWindowFocus: true,
+    },
+  });
   const servicesQuery = useListOperationServices(resolvedBranchId ? { branchId: resolvedBranchId } : undefined, {
     query: {
       queryKey: getListOperationServicesQueryKey(resolvedBranchId ? { branchId: resolvedBranchId } : undefined),
@@ -119,7 +134,26 @@ export function StaffWorkbench({ technician = false }: Props) {
   const updateVisit = useUpdateOperationVisit();
   const confirmOrder = useConfirmOperationOrder();
   const applyAction = useApplyOperationVisitAction();
+  const createAnprEvent = useCreateAnprEvent();
+  const reviewAnprEvent = useReviewAnprEvent();
   const [intakeOpen, setIntakeOpen] = useState(false);
+  const [anprOpen, setAnprOpen] = useState(false);
+  const [anprPlate, setAnprPlate] = useState("");
+  const [anprConfidence, setAnprConfidence] = useState(88);
+  const [anprLaneCode, setAnprLaneCode] = useState("");
+  const [reviewingEvent, setReviewingEvent] = useState<AnprEvent | null>(null);
+  const [reviewDecision, setReviewDecision] = useState<"accepted" | "rejected">("accepted");
+  const [reviewPlate, setReviewPlate] = useState("");
+  const [reviewReason, setReviewReason] = useState("");
+  const [reviewVehicleType, setReviewVehicleType] = useState<IntakeValues["type"]>("car");
+  const [reviewWashMode, setReviewWashMode] = useState<IntakeValues["mode"]>("manual");
+  const [workflowVisit, setWorkflowVisit] = useState<OperationVisit | null>(null);
+  const [actionForm, setActionForm] = useState<{ visit: OperationVisit; action: OperationVisitActionInput["action"] } | null>(null);
+  const [actionReason, setActionReason] = useState("");
+  const [recipientName, setRecipientName] = useState("");
+  const [exitPlate, setExitPlate] = useState("");
+  const [keysReturned, setKeysReturned] = useState(false);
+  const [exitOverrideReason, setExitOverrideReason] = useState("");
   const [editing, setEditing] = useState<OperationVisit | null>(null);
   const [ordering, setOrdering] = useState<OperationVisit | null>(null);
   const [search, setSearch] = useState("");
@@ -135,6 +169,12 @@ export function StaffWorkbench({ technician = false }: Props) {
   });
   const [customerSearch, setCustomerSearch] = useState("");
   const [editValues, setEditValues] = useState<IntakeValues | null>(null);
+  const workflowQuery = useGetOperationVisitWorkflow(workflowVisit?.id ?? 0, {
+    query: {
+      queryKey: getGetOperationVisitWorkflowQueryKey(workflowVisit?.id ?? 0),
+      enabled: Boolean(workflowVisit),
+    },
+  });
   const customerSearchQuery = useListBranchCustomers(
     { branchId: resolvedBranchId ?? 0, q: customerSearch.trim() },
     {
@@ -170,6 +210,9 @@ export function StaffWorkbench({ technician = false }: Props) {
   });
 
   const allVisits = visitsQuery.data ?? [];
+  const anprEvents = anprEventsQuery.data ?? [];
+  const pendingAnprEvents = anprEvents.filter((event) => event.processingStatus === "review_required");
+  const activeLanes = (stationContextQuery.data?.lanes ?? []).filter((lane) => lane.status === "active");
   const visibleVisits = useMemo(() => allVisits.filter((visit) => {
     const matchesStatus = statusFilter === "all" || visit.status === statusFilter;
     const needle = search.trim().toLocaleLowerCase("vi");
@@ -180,9 +223,10 @@ export function StaffWorkbench({ technician = false }: Props) {
   const washCount = allVisits.filter((visit) => visit.status === "washing").length;
   const handoverCount = allVisits.filter((visit) => visit.status === "ready").length;
   const activeServices = (servicesQuery.data ?? []).filter((service) => service.isActive);
-  const queryError = branchesQuery.error ? errorText(branchesQuery.error) : visitsQuery.error ? errorText(visitsQuery.error) : servicesQuery.error ? errorText(servicesQuery.error) : "";
+  const queryError = branchesQuery.error ? errorText(branchesQuery.error) : visitsQuery.error ? errorText(visitsQuery.error) : servicesQuery.error ? errorText(servicesQuery.error) : anprEventsQuery.error ? errorText(anprEventsQuery.error) : "";
 
   const refreshVisits = () => queryClient.invalidateQueries({ queryKey: getListOperationVisitsQueryKey(visitParams) });
+  const refreshAnprEvents = () => queryClient.invalidateQueries({ queryKey: getListAnprEventsQueryKey(anprEventsParams) });
   const openOrder = (visit: OperationVisit) => {
     setOrdering(visit);
     setSelectedServices(visit.services.map((visitService) =>
@@ -211,6 +255,73 @@ export function StaffWorkbench({ technician = false }: Props) {
         setIntake({ plate: "", type: "car", customer: "", customerKind: "walkin", customerId: null, mode: "manual", lane: "A", confidence: 100 });
         setCustomerSearch("");
         setNotice("Đã ghi nhận xe đến. Lượt xe đã được thêm vào hàng chờ.");
+        refreshVisits();
+      },
+      onError: (e) => setError(errorText(e)),
+    });
+  };
+  const submitAnprEvent = () => {
+    if (!resolvedBranchId) return;
+    const laneCode = anprLaneCode || activeLanes[0]?.laneCode;
+    if (!laneCode) {
+      setError("Cần cấu hình một làn đang hoạt động cho Location trước khi ghi sự kiện ANPR.");
+      return;
+    }
+    if (anprPlate.trim().length < 2) {
+      setError("Nhập biển số để tạo sự kiện mô phỏng.");
+      return;
+    }
+    setError("");
+    createAnprEvent.mutate({ data: {
+      branchId: resolvedBranchId,
+      laneCode,
+      externalEventId: `demo-${window.crypto.randomUUID()}`,
+      rawPlate: anprPlate.trim().toUpperCase(),
+      confidence: anprConfidence,
+      source: "demo",
+    } }, {
+      onSuccess: () => {
+        setAnprOpen(false);
+        setAnprPlate("");
+        setAnprConfidence(88);
+        setNotice("Đã tạo sự kiện ANPR mô phỏng. Sự kiện đang chờ nhân viên kiểm tra.");
+        refreshAnprEvents();
+      },
+      onError: (e) => setError(errorText(e)),
+    });
+  };
+  const beginAnprReview = (event: AnprEvent, decision: "accepted" | "rejected") => {
+    setError("");
+    setReviewingEvent(event);
+    setReviewDecision(decision);
+    setReviewPlate(event.recognizedPlate);
+    setReviewReason("");
+  };
+  const submitAnprReview = () => {
+    if (!reviewingEvent || !resolvedBranchId) return;
+    if (reviewDecision === "accepted" && reviewPlate.trim().length < 2) {
+      setError("Nhập biển số đã đối chiếu trước khi tiếp nhận.");
+      return;
+    }
+    if (reviewDecision === "rejected" && !reviewReason.trim()) {
+      setError("Ghi lý do từ chối kết quả nhận dạng.");
+      return;
+    }
+    setError("");
+    reviewAnprEvent.mutate({ id: reviewingEvent.id, data: {
+      branchId: resolvedBranchId,
+      decision: reviewDecision,
+      ...(reviewDecision === "accepted" ? {
+        acceptedPlate: reviewPlate.trim().toUpperCase(),
+        vehicleType: reviewVehicleType,
+        mode: reviewWashMode,
+        customerKind: "walkin",
+      } : { reason: reviewReason.trim() }),
+    } }, {
+      onSuccess: () => {
+        setReviewingEvent(null);
+        setNotice(reviewDecision === "accepted" ? "Đã xác nhận biển số và tạo lượt xe." : "Đã từ chối sự kiện nhận dạng, lý do đã được lưu.");
+        refreshAnprEvents();
         refreshVisits();
       },
       onError: (e) => setError(errorText(e)),
@@ -249,20 +360,66 @@ export function StaffWorkbench({ technician = false }: Props) {
       onError: (e) => setError(errorText(e)),
     });
   };
-  const performAction = (visit: OperationVisit, action: "start_wash" | "finish_wash" | "quality_pass" | "handover" | "mark_paid" | "rework" | "exit") => {
+  const dispatchAction = (visit: OperationVisit, data: OperationVisitActionInput) => {
     setError(""); setNotice(""); setBusyId(visit.id);
-    applyAction.mutate({ id: visit.id, data: { action } }, {
+    applyAction.mutate({ id: visit.id, data }, {
       onSuccess: () => {
-        const messages: Record<typeof action, string> = {
-          start_wash: "Đã chuyển xe vào công đoạn rửa.", finish_wash: "Đã kết thúc công đoạn rửa.",
-          quality_pass: "Đã xác nhận kiểm tra đạt.", handover: "Đã xác nhận bàn giao xe.",
-          mark_paid: "Đã ghi nhận trạng thái thanh toán.", rework: "Đã chuyển xe sang làm lại.", exit: "Đã hoàn tất lượt xe.",
+        const messages: Record<OperationVisitActionInput["action"], string> = {
+          start_wash: "Đã chuyển xe vào công đoạn rửa.",
+          finish_wash: "Đã kết thúc công đoạn rửa.",
+          quality_pass: "Đã lưu kết quả QC đạt.",
+          quality_fail: "Đã lưu QC không đạt và tạo yêu cầu làm lại.",
+          handover: "Đã lưu thông tin bàn giao xe.",
+          mark_paid: "Đã ghi nhận trạng thái thanh toán.",
+          rework: "Đã chuyển xe sang làm lại.",
+          exit: "Đã hoàn tất lượt xe.",
         };
-        setNotice(messages[action]); setBusyId(null); refreshVisits();
-        if (action === "start_wash") void queryClient.invalidateQueries({ queryKey: getListEligibleCustomerPackagesQueryKey() });
+        setNotice(messages[data.action]); setBusyId(null); refreshVisits();
+        if (workflowVisit?.id === visit.id) {
+          void queryClient.invalidateQueries({ queryKey: getGetOperationVisitWorkflowQueryKey(visit.id) });
+        }
+        if (data.action === "start_wash") void queryClient.invalidateQueries({ queryKey: getListEligibleCustomerPackagesQueryKey() });
       },
       onError: (e) => { setError(errorText(e)); setBusyId(null); },
     });
+  };
+  const performAction = (visit: OperationVisit, action: OperationVisitActionInput["action"]) => {
+    if (action === "quality_fail" || action === "handover" || action === "exit") {
+      setError("");
+      setActionReason("");
+      setRecipientName(visit.customer || "");
+      setExitPlate(visit.plate);
+      setKeysReturned(false);
+      setExitOverrideReason("");
+      setActionForm({ visit, action });
+      return;
+    }
+    dispatchAction(visit, { action });
+  };
+  const submitActionForm = () => {
+    if (!actionForm) return;
+    const { visit, action } = actionForm;
+    if (action === "quality_fail" && !actionReason.trim()) {
+      setError("Ghi lý do QC không đạt trước khi yêu cầu làm lại.");
+      return;
+    }
+    if (action === "handover" && !recipientName.trim()) {
+      setError("Nhập tên người nhận xe.");
+      return;
+    }
+    const data: OperationVisitActionInput = { action };
+    if (action === "quality_fail") data.reason = actionReason.trim();
+    if (action === "handover") {
+      data.recipientName = recipientName.trim();
+      data.relationship = "customer";
+    }
+    if (action === "exit") {
+      data.exitPlate = exitPlate.trim().toUpperCase();
+      data.keysReturned = keysReturned;
+      if (exitOverrideReason.trim()) data.exitOverrideReason = exitOverrideReason.trim();
+    }
+    setActionForm(null);
+    dispatchAction(visit, data);
   };
   const startEdit = (visit: OperationVisit) => {
     setError("");
@@ -337,6 +494,34 @@ export function StaffWorkbench({ technician = false }: Props) {
         </div>
       </section>
 
+      <section className="mb-6 overflow-hidden rounded-xl border border-[#284348] bg-[#10282b]" aria-labelledby="anpr-review-heading">
+        <div className="flex flex-col gap-3 border-b border-[#284348] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <span className="sw-eyebrow">NHẬN DẠNG / DUYỆT THỦ CÔNG</span>
+            <h2 id="anpr-review-heading" className="mt-1 text-base font-semibold text-[#e4f0ed]">Kiểm tra biển số xe đến</h2>
+            <p className="mt-1 text-xs text-[#91aaa5]">ANPR đang ở chế độ mô phỏng; chưa kết nối camera hoặc AI thật. Kết quả không tự sửa hồ sơ xe.</p>
+          </div>
+          <button className="sw-primary-button" onClick={() => { setError(""); setAnprPlate(""); setAnprLaneCode(activeLanes[0]?.laneCode ?? ""); setAnprOpen(true); }} disabled={!resolvedBranchId || !activeLanes.length} data-testid="button-create-anpr-demo">
+            <Sparkles size={15} /> Tạo sự kiện mô phỏng
+          </button>
+        </div>
+        {anprEventsQuery.isLoading ? <div className="px-5 py-4 text-xs text-[#91aaa5]">Đang tải các sự kiện nhận dạng…</div>
+          : anprEventsQuery.isError ? <div className="px-5 py-4 text-xs text-[#e9b2a3]" role="alert">Không tải được hàng đợi nhận dạng. <button type="button" className="font-bold underline" onClick={() => void anprEventsQuery.refetch()}>Thử lại</button></div>
+            : pendingAnprEvents.length ? <div className="divide-y divide-[#284348]">
+              {pendingAnprEvents.slice(0, 8).map((event) => <article key={event.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between" data-testid={`anpr-event-${event.id}`}>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2"><strong className="font-mono text-lg tracking-wide text-[#e8f4f1]">{event.recognizedPlate}</strong><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${event.confidence < 80 ? "bg-[#4b311f] text-[#edc18c]" : "bg-[#183d39] text-[#9ce0d0]"}`}>{event.confidence}%</span><span className="rounded-full border border-[#35505a] px-2 py-1 text-[10px] text-[#abc3bf]">Chờ xác nhận</span></div>
+                  <p className="mt-1 text-xs text-[#91aaa5]">{event.providerLabel} · Làn {event.laneCode} · {timeLabel(event.capturedAt)}</p>
+                  {event.confidence < 80 && <p className="mt-1 text-xs font-semibold text-[#edc18c]">Độ tin cậy thấp — cần nhập lại biển số đã đối chiếu.</p>}
+                </div>
+                <div className="flex shrink-0 gap-2">
+                  <button className="sw-row-secondary" onClick={() => beginAnprReview(event, "rejected")} data-testid={`button-reject-anpr-${event.id}`}>Từ chối</button>
+                  <button className="sw-row-action" onClick={() => beginAnprReview(event, "accepted")} data-testid={`button-review-anpr-${event.id}`}><Check size={14} /> Kiểm tra & tiếp nhận</button>
+                </div>
+              </article>)}
+            </div> : <div className="px-5 py-4 text-xs text-[#91aaa5]">Không có sự kiện nào đang chờ kiểm tra. Sự kiện đã xử lý vẫn được lưu trong lịch sử.</div>}
+      </section>
+
       <div className="sw-section-heading"><div><span className="sw-eyebrow">HÀNG ĐỢI THEO THỜI GIAN THỰC</span><h2>{technician ? "Xe trong khu rửa" : "Lượt xe tại chi nhánh"}</h2></div><div className="sw-data-note"><span className="sw-live-dot" /> CẬP NHẬT TỪ HỆ THỐNG</div></div>
       {(notice || error || queryError) && <div className={`sw-banner ${error || queryError ? "is-error" : "is-success"}`} role="status"><span>{error || queryError || notice}</span>{(error || queryError) && <button onClick={() => { setError(""); visitsQuery.refetch(); servicesQuery.refetch(); }}><RefreshCw size={13} /> Thử lại</button>}<button aria-label="Đóng thông báo" onClick={() => { setNotice(""); setError(""); }}><X size={15} /></button></div>}
 
@@ -346,13 +531,65 @@ export function StaffWorkbench({ technician = false }: Props) {
           <label className="sw-filter"><SlidersHorizontal size={15} /><select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Lọc theo trạng thái" data-testid="select-status-filter"><option value="all">Tất cả trạng thái</option>{Object.entries(statusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select><ChevronDown size={14} /></label>
           <div className="sw-queue-count">{visibleVisits.length} <span>LƯỢT</span></div>
         </div>
-        {visitsQuery.isLoading ? <SkeletonRows /> : visitsQuery.error ? <div className="sw-empty-state"><div className="sw-empty-icon"><AlertTriangle size={22} /></div><h3>Không thể tải hàng đợi</h3><p>{errorText(visitsQuery.error)}</p><button className="sw-outline-button" onClick={() => visitsQuery.refetch()}><RefreshCw size={14} /> Thử lại</button></div> : visibleVisits.length === 0 ? <div className="sw-empty-state"><div className="sw-empty-icon"><Waves size={22} /></div><h3>{allVisits.length ? "Không tìm thấy lượt xe phù hợp" : "Hàng đợi đang thông thoáng"}</h3><p>{allVisits.length ? "Thử đổi từ khóa hoặc bộ lọc trạng thái." : "Xe mới sẽ xuất hiện tại đây ngay khi được ghi nhận ở quầy."}</p>{!allVisits.length && !technician && <button className="sw-outline-button" onClick={openIntake}><Plus size={14} /> Ghi nhận xe đầu tiên</button>}</div> : <div className="sw-visit-list">{visibleVisits.map((visit) => <VisitRow key={visit.id} visit={visit} busy={busyId === visit.id} onEdit={() => startEdit(visit)} onOrder={() => openOrder(visit)} onAction={performAction} />)}</div>}
+        {visitsQuery.isLoading ? <SkeletonRows /> : visitsQuery.error ? <div className="sw-empty-state"><div className="sw-empty-icon"><AlertTriangle size={22} /></div><h3>Không thể tải hàng đợi</h3><p>{errorText(visitsQuery.error)}</p><button className="sw-outline-button" onClick={() => visitsQuery.refetch()}><RefreshCw size={14} /> Thử lại</button></div> : visibleVisits.length === 0 ? <div className="sw-empty-state"><div className="sw-empty-icon"><Waves size={22} /></div><h3>{allVisits.length ? "Không tìm thấy lượt xe phù hợp" : "Hàng đợi đang thông thoáng"}</h3><p>{allVisits.length ? "Thử đổi từ khóa hoặc bộ lọc trạng thái." : "Xe mới sẽ xuất hiện tại đây ngay khi được ghi nhận ở quầy."}</p>{!allVisits.length && !technician && <button className="sw-outline-button" onClick={openIntake}><Plus size={14} /> Ghi nhận xe đầu tiên</button>}</div> : <div className="sw-visit-list">{visibleVisits.map((visit) => <VisitRow key={visit.id} visit={visit} busy={busyId === visit.id} onEdit={() => startEdit(visit)} onOrder={() => openOrder(visit)} onAction={performAction} onWorkflow={() => setWorkflowVisit(visit)} />)}</div>}
         <footer className="sw-queue-footer"><span><i className="sw-footer-led" /> DỮ LIỆU GIỚI HẠN THEO PHÂN QUYỀN CHI NHÁNH</span><span>SMARTWASH OPS <b>·</b> 01</span></footer>
       </section>
 
       <CashShiftPanel branchId={resolvedBranchId} />
       <section className="sw-capability-note"><div className="sw-capability-mark"><Gauge size={17} /></div><div><strong>Không kết nối cổng thanh toán hoặc máy rửa ngoài</strong><p>Tiền mặt, QR ghi nhận thủ công, ví và quyền lợi gói được lưu vào sổ giao dịch; điều khiển thiết bị chưa được tích hợp.</p></div><span className="sw-unavailable-tag">GHI NHẬN NỘI BỘ</span></section>
     </>}
+
+    {anprOpen && <Modal title="Tạo sự kiện ANPR mô phỏng" eyebrow="DEMO / KHÔNG KẾT NỐI CAMERA" onClose={() => setAnprOpen(false)}>
+      <div className="sw-form-grid">
+        <FormField label="Biển số đầu vào" wide><input autoFocus value={anprPlate} onChange={(event) => setAnprPlate(event.target.value.toUpperCase())} placeholder="Ví dụ: 51K-123.45" data-testid="input-anpr-demo-plate" /></FormField>
+        <FormField label="Làn tiếp nhận"><select value={anprLaneCode} onChange={(event) => setAnprLaneCode(event.target.value)}>{activeLanes.map((lane) => <option key={lane.laneCode} value={lane.laneCode}>{lane.laneName} · {lane.laneCode}</option>)}</select></FormField>
+        <FormField label="Độ tin cậy mô phỏng"><input type="number" min={0} max={100} value={anprConfidence} onChange={(event) => setAnprConfidence(Math.max(0, Math.min(100, Number(event.target.value))))} /></FormField>
+      </div>
+      <div className="sw-form-caption"><ShieldCheck size={14} /> Sự kiện này chỉ mô phỏng dữ liệu nhập tay. Nhân viên phải kiểm tra trước khi tạo lượt xe; hồ sơ Customer & Vehicle không bị thay đổi.</div>
+      <ModalError error={error} />
+      <div className="sw-modal-actions"><button className="sw-text-button" onClick={() => setAnprOpen(false)}>Hủy</button><button className="sw-primary-button" onClick={submitAnprEvent} disabled={createAnprEvent.isPending || !anprPlate.trim() || !activeLanes.length} data-testid="button-save-anpr-demo">{createAnprEvent.isPending ? "Đang ghi sự kiện…" : <><Check size={16} /> Tạo sự kiện chờ duyệt</>}</button></div>
+    </Modal>}
+
+    {reviewingEvent && <Modal title={reviewDecision === "accepted" ? "Xác nhận biển số và tiếp nhận" : "Từ chối kết quả nhận dạng"} eyebrow={`ANPR / ${reviewingEvent.confidence}% · LÀN ${reviewingEvent.laneCode}`} onClose={() => setReviewingEvent(null)}>
+      <div className="mb-4 rounded-lg border border-[#284348] bg-[#12272a] p-3 text-xs text-[#91aaa5]">
+        <p className="font-mono text-base font-bold tracking-wide text-[#e4f0ed]">{reviewingEvent.recognizedPlate}</p>
+        <p className="mt-1">{reviewingEvent.providerLabel}</p>
+        {reviewingEvent.confidence < 80 && <p className="mt-2 font-semibold text-[#edc18c]">Độ tin cậy thấp. Cần nhập lại biển số đúng theo quan sát thực tế.</p>}
+      </div>
+      {reviewDecision === "accepted" ? <div className="sw-form-grid">
+        <FormField label="Biển số đã đối chiếu" wide><input autoFocus value={reviewPlate} onChange={(event) => setReviewPlate(event.target.value.toUpperCase())} data-testid="input-anpr-confirmed-plate" /></FormField>
+        <FormField label="Loại xe"><select value={reviewVehicleType} onChange={(event) => setReviewVehicleType(event.target.value as IntakeValues["type"])}>{Object.entries(vehicleLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></FormField>
+        <FormField label="Hình thức rửa"><select value={reviewWashMode} onChange={(event) => setReviewWashMode(event.target.value as IntakeValues["mode"])}>{Object.entries(modeLabels).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></FormField>
+      </div> : <div className="sw-form-grid"><FormField label="Lý do từ chối" wide><textarea value={reviewReason} onChange={(event) => setReviewReason(event.target.value)} rows={3} maxLength={500} placeholder="Ví dụ: biển số bị che khuất, kết quả không khớp thực tế" data-testid="input-anpr-rejection-reason" /></FormField></div>}
+      <div className="sw-form-caption"><ShieldCheck size={14} /> Chỉ tạo lượt xe sau khi xác nhận. Kết quả mô phỏng không tự ghi đè xe đã xác minh trong master.</div>
+      <ModalError error={error} />
+      <div className="sw-modal-actions"><button className="sw-text-button" onClick={() => setReviewingEvent(null)}>Hủy</button><button className="sw-primary-button" onClick={submitAnprReview} disabled={reviewAnprEvent.isPending} data-testid="button-submit-anpr-review">{reviewAnprEvent.isPending ? "Đang lưu…" : reviewDecision === "accepted" ? <><Check size={16} /> Xác nhận & tạo lượt xe</> : "Lưu từ chối"}</button></div>
+    </Modal>}
+
+    {actionForm && <Modal title={actionForm.action === "quality_fail" ? "Ghi nhận QC không đạt" : actionForm.action === "handover" ? "Xác nhận bàn giao xe" : "Kiểm tra điều kiện xe ra"} eyebrow={`LƯỢT #${actionForm.visit.id} / ${actionForm.visit.plate}`} onClose={() => setActionForm(null)}>
+      {actionForm.action === "quality_fail" && <div className="sw-form-grid"><FormField label="Lý do làm lại" wide><textarea autoFocus value={actionReason} onChange={(event) => setActionReason(event.target.value)} rows={3} maxLength={500} placeholder="Nêu rõ mục QC chưa đạt và việc cần xử lý" data-testid="input-qc-fail-reason" /></FormField></div>}
+      {actionForm.action === "handover" && <div className="sw-form-grid"><FormField label="Người nhận xe" wide><input autoFocus value={recipientName} onChange={(event) => setRecipientName(event.target.value)} placeholder="Tên người nhận" data-testid="input-handover-recipient" /></FormField></div>}
+      {actionForm.action === "exit" && <div className="sw-form-grid">
+        <FormField label="Biển số đối chiếu" wide><input autoFocus value={exitPlate} onChange={(event) => setExitPlate(event.target.value.toUpperCase())} data-testid="input-exit-plate" /></FormField>
+        <label className="sw-field sw-field-wide flex-row items-center gap-2"><input type="checkbox" checked={keysReturned} onChange={(event) => setKeysReturned(event.target.checked)} data-testid="checkbox-keys-returned" /><span>Đã trả chìa khóa cho khách</span></label>
+        {!!me.data?.permissions?.includes("operations.exit_override") && <FormField label="Lý do bỏ qua cảnh báo (Super Admin)" wide><textarea value={exitOverrideReason} onChange={(event) => setExitOverrideReason(event.target.value)} rows={2} maxLength={300} placeholder="Chỉ dùng khi có ngoại lệ đã được phê duyệt" /></FormField>}
+        <p className="sw-field-wide text-xs text-[#82918f]">Hệ thống sẽ kiểm tra QC đạt, thanh toán, bàn giao, biển số và chìa khóa. Nhân viên không thể bỏ qua điều kiện này.</p>
+      </div>}
+      <ModalError error={error} />
+      <div className="sw-modal-actions"><button className="sw-text-button" onClick={() => setActionForm(null)}>Hủy</button><button className="sw-primary-button" onClick={submitActionForm} disabled={applyAction.isPending}>{applyAction.isPending ? "Đang lưu…" : <><Check size={16} /> Xác nhận</>}</button></div>
+    </Modal>}
+
+    {workflowVisit && <Modal title={`Lịch sử lượt xe ${workflowVisit.plate}`} eyebrow={`WORKFLOW / #${workflowVisit.id}`} onClose={() => setWorkflowVisit(null)}>
+      {workflowQuery.isLoading ? <div className="py-6 text-sm text-[#82918f]">Đang tải lịch sử…</div> : workflowQuery.isError ? <div className="py-4 text-sm text-[#a45145]" role="alert">Không tải được lịch sử. <button className="underline" onClick={() => void workflowQuery.refetch()}>Thử lại</button></div> : <div className="max-h-[55vh] space-y-4 overflow-y-auto pr-1">
+        {!workflowQuery.data?.statusHistory.length && <p className="text-xs text-[#82918f]">Lượt xe cũ chưa được gắn Location nên chưa có lịch sử workflow chi tiết.</p>}
+        {!!workflowQuery.data?.statusHistory.length && <div><h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#4e7771]">Trạng thái</h3><ol className="space-y-2">{workflowQuery.data.statusHistory.map((entry) => <li key={entry.id} className="rounded-lg border border-[#e0e9e6] bg-[#f8fbf9] p-3"><p className="text-xs font-semibold text-[#34514e]">{entry.previousStatus ?? "Bắt đầu"} → {entry.nextStatus}</p><p className="mt-1 text-xs text-[#708481]">{entry.action}{entry.reason ? ` · ${entry.reason}` : ""}</p><small className="text-[10px] text-[#91a19e]">{new Date(entry.createdAt).toLocaleString("vi-VN")} · {entry.actorId ?? "Hệ thống"}</small></li>)}</ol></div>}
+        {!!workflowQuery.data?.qualityChecks.length && <div><h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#4e7771]">Kiểm tra QC</h3><ul className="space-y-2">{workflowQuery.data.qualityChecks.map((check) => <li key={check.id} className="rounded-lg border border-[#e0e9e6] p-3"><p className="text-xs font-semibold text-[#34514e]">Lần {check.attemptNumber} · {check.result === "pass" ? "Đạt" : "Không đạt"}</p>{check.reason && <p className="mt-1 text-xs text-[#708481]">{check.reason}</p>}{check.notes && <p className="mt-1 text-xs text-[#708481]">{check.notes}</p>}</li>)}</ul></div>}
+        {!!workflowQuery.data?.reworks.length && <div><h3 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#4e7771]">Làm lại</h3><ul className="space-y-2">{workflowQuery.data.reworks.map((rework) => <li key={rework.id} className="rounded-lg border border-[#e0e9e6] p-3 text-xs text-[#708481]">{rework.reason} · {rework.status}</li>)}</ul></div>}
+        {workflowQuery.data?.handover && <p className="rounded-lg bg-[#f0f8f3] p-3 text-xs text-[#43695f]">Bàn giao cho {workflowQuery.data.handover.recipientName} · {new Date(workflowQuery.data.handover.confirmedAt).toLocaleString("vi-VN")}</p>}
+        {workflowQuery.data?.exitValidation && <p className="rounded-lg bg-[#f0f8f3] p-3 text-xs text-[#43695f]">Xe ra: {workflowQuery.data.exitValidation.result === "released" ? "đủ điều kiện" : "ngoại lệ"} · {workflowQuery.data.exitValidation.blockers.join(" ") || "Không có cảnh báo."}</p>}
+      </div>}
+      <div className="sw-modal-actions"><button className="sw-primary-button" onClick={() => setWorkflowVisit(null)}>Đóng</button></div>
+    </Modal>}
 
     {intakeOpen && <Modal title="Ghi nhận xe đến" eyebrow="TIẾP NHẬN / MỞ LƯỢT XE" onClose={() => setIntakeOpen(false)}>
       <div className="sw-form-grid">
@@ -461,9 +698,10 @@ function ModalError({ error }: { error: string }) {
   return error ? <div className="sw-modal-error" role="alert"><AlertTriangle size={15} />{error}</div> : null;
 }
 
-function VisitRow({ visit, busy, onEdit, onOrder, onAction }: {
+function VisitRow({ visit, busy, onEdit, onOrder, onAction, onWorkflow }: {
   visit: OperationVisit; busy: boolean; onEdit: () => void; onOrder: () => void;
-  onAction: (visit: OperationVisit, action: "start_wash" | "finish_wash" | "quality_pass" | "handover" | "mark_paid" | "rework" | "exit") => void;
+  onAction: (visit: OperationVisit, action: OperationVisitActionInput["action"]) => void;
+  onWorkflow: () => void;
 }) {
   const primaryAction = () => {
     if (visit.status === "waiting" || visit.status === "assigned") return visit.orderConfirmed ? "start_wash" : null;
@@ -483,8 +721,9 @@ function VisitRow({ visit, busy, onEdit, onOrder, onAction }: {
       {(visit.status === "waiting" || visit.status === "assigned") && <button className="sw-row-secondary" onClick={onEdit} disabled={busy}>Sửa</button>}
       {(visit.status === "waiting" || visit.status === "assigned") && <button className="sw-row-secondary" onClick={onOrder} disabled={busy}>{visit.orderConfirmed ? "Sửa dịch vụ" : "Chốt dịch vụ"}</button>}
       {visit.orderConfirmed && visit.paymentStatus === "unpaid" && !["handed", "exited"].includes(visit.status) && <button className="sw-row-secondary" onClick={() => onAction(visit, "mark_paid")} disabled={busy}>{busy ? "Đang ghi nhận" : "Xác nhận đã thu"}</button>}
-      {visit.status === "quality" && <button className="sw-row-secondary" onClick={() => onAction(visit, "rework")} disabled={busy}>Làm lại</button>}
+       {visit.status === "quality" && <button className="sw-row-secondary" onClick={() => onAction(visit, "quality_fail")} disabled={busy}>QC không đạt</button>}
       {action && <button className="sw-row-action" onClick={() => onAction(visit, action)} disabled={busy}>{busy ? <RefreshCw className="sw-spin" size={14} /> : action === "start_wash" ? <ArrowDownRight size={14} /> : action === "exit" ? <ArrowUpRight size={14} /> : <Check size={14} />}{busy ? "Đang xử lý" : actionCopy[action]}</button>}
+       <button className="sw-row-secondary" onClick={onWorkflow} disabled={busy}>Lịch sử</button>
     </div>
   </article>;
 }

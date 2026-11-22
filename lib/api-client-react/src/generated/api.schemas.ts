@@ -618,6 +618,164 @@ export interface OperationServiceUpdate {
   sortOrder?: number;
 }
 
+export type AnprEventInputSource = typeof AnprEventInputSource[keyof typeof AnprEventInputSource];
+
+
+export const AnprEventInputSource = {
+  demo: 'demo',
+  manual: 'manual',
+} as const;
+
+export interface AnprEventInput {
+  /** @minimum 1 */
+  branchId: number;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  laneCode: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  externalEventId: string;
+  /**
+     * @minLength 2
+     * @maxLength 20
+     */
+  rawPlate: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  confidence: number;
+  source: AnprEventInputSource;
+}
+
+export type AnprReviewInputDecision = typeof AnprReviewInputDecision[keyof typeof AnprReviewInputDecision];
+
+
+export const AnprReviewInputDecision = {
+  accepted: 'accepted',
+  rejected: 'rejected',
+} as const;
+
+export type AnprReviewInputVehicleType = typeof AnprReviewInputVehicleType[keyof typeof AnprReviewInputVehicleType];
+
+
+export const AnprReviewInputVehicleType = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type AnprReviewInputMode = typeof AnprReviewInputMode[keyof typeof AnprReviewInputMode];
+
+
+export const AnprReviewInputMode = {
+  manual: 'manual',
+  self: 'self',
+  automatic: 'automatic',
+} as const;
+
+export type AnprReviewInputCustomerKind = typeof AnprReviewInputCustomerKind[keyof typeof AnprReviewInputCustomerKind];
+
+
+export const AnprReviewInputCustomerKind = {
+  customer: 'customer',
+  walkin: 'walkin',
+} as const;
+
+export interface AnprReviewInput {
+  /** @minimum 1 */
+  branchId: number;
+  decision: AnprReviewInputDecision;
+  /**
+     * @minLength 2
+     * @maxLength 20
+     */
+  acceptedPlate?: string;
+  /** @maxLength 500 */
+  reason?: string;
+  vehicleType?: AnprReviewInputVehicleType;
+  mode?: AnprReviewInputMode;
+  /** @maxLength 160 */
+  customer?: string;
+  customerKind?: AnprReviewInputCustomerKind;
+  /** @minimum 1 */
+  customerId?: number;
+  updateVehicleMaster?: boolean;
+  /** @minimum 1 */
+  masterVehicleId?: number;
+  /** @maxLength 500 */
+  masterUpdateReason?: string;
+}
+
+export type AnprEventSource = typeof AnprEventSource[keyof typeof AnprEventSource];
+
+
+export const AnprEventSource = {
+  demo: 'demo',
+  manual: 'manual',
+  provider: 'provider',
+} as const;
+
+export type AnprEventProcessingStatus = typeof AnprEventProcessingStatus[keyof typeof AnprEventProcessingStatus];
+
+
+export const AnprEventProcessingStatus = {
+  review_required: 'review_required',
+  accepted: 'accepted',
+  rejected: 'rejected',
+} as const;
+
+/**
+ * @nullable
+ */
+export type AnprEventDecision = typeof AnprEventDecision[keyof typeof AnprEventDecision] | null;
+
+
+export const AnprEventDecision = {
+  accepted: 'accepted',
+  rejected: 'rejected',
+} as const;
+
+export interface AnprEvent {
+  id: string;
+  branchId: number;
+  locationId: string;
+  laneCode: string;
+  source: AnprEventSource;
+  externalEventId: string;
+  rawPlate: string;
+  normalizedPlate: string;
+  capturedAt: string;
+  processingStatus: AnprEventProcessingStatus;
+  receivedAt: string;
+  providerLabel: string;
+  demoOnly: boolean;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  confidence: number;
+  recognizedPlate: string;
+  /** @nullable */
+  candidateVehicleId: number | null;
+  /** @nullable */
+  decision: AnprEventDecision;
+  /** @nullable */
+  acceptedPlate: string | null;
+  /** @nullable */
+  reviewReason: string | null;
+  /** @nullable */
+  reviewedBy: string | null;
+  /** @nullable */
+  reviewedAt: string | null;
+  /** @nullable */
+  visitId: number | null;
+}
+
 export type OperationVisitType = typeof OperationVisitType[keyof typeof OperationVisitType];
 
 
@@ -684,6 +842,10 @@ export interface OperationVisit {
   id: number;
   publicId: string;
   branchId: number;
+  /** @nullable */
+  locationId?: string | null;
+  /** @nullable */
+  anprEventId?: string | null;
   plate: string;
   /** @nullable */
   detectedPlate?: string | null;
@@ -711,6 +873,103 @@ export interface OperationVisit {
   arrivedAt: string;
   /** @nullable */
   exitedAt?: string | null;
+}
+
+export interface AnprReviewResult {
+  event: AnprEvent;
+  visit: OperationVisit | null;
+}
+
+export type OperationVisitWorkflowStatusHistoryItem = {
+  id: string;
+  /** @nullable */
+  previousStatus: string | null;
+  nextStatus: string;
+  action: string;
+  reason: string;
+  /** @nullable */
+  actorId: string | null;
+  createdAt: string;
+};
+
+export type OperationVisitWorkflowQualityChecksItemResult = typeof OperationVisitWorkflowQualityChecksItemResult[keyof typeof OperationVisitWorkflowQualityChecksItemResult];
+
+
+export const OperationVisitWorkflowQualityChecksItemResult = {
+  pass: 'pass',
+  fail: 'fail',
+} as const;
+
+export type OperationVisitWorkflowQualityChecksItemChecklistItem = {
+  code: string;
+  label: string;
+  passed: boolean;
+  note?: string;
+};
+
+export type OperationVisitWorkflowQualityChecksItem = {
+  id: string;
+  attemptNumber: number;
+  result: OperationVisitWorkflowQualityChecksItemResult;
+  checklist: OperationVisitWorkflowQualityChecksItemChecklistItem[];
+  notes: string;
+  reason: string;
+  /** @nullable */
+  actorId: string | null;
+  createdAt: string;
+};
+
+export type OperationVisitWorkflowReworksItemStatus = typeof OperationVisitWorkflowReworksItemStatus[keyof typeof OperationVisitWorkflowReworksItemStatus];
+
+
+export const OperationVisitWorkflowReworksItemStatus = {
+  open: 'open',
+  in_progress: 'in_progress',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export type OperationVisitWorkflowReworksItem = {
+  id: string;
+  reason: string;
+  status: OperationVisitWorkflowReworksItemStatus;
+  /** @nullable */
+  requestedBy: string | null;
+  /** @nullable */
+  completedBy: string | null;
+  createdAt: string;
+  /** @nullable */
+  completedAt: string | null;
+};
+
+export type OperationVisitWorkflowHandover = {
+  recipientName: string;
+  relationship: string;
+  notes: string;
+  /** @nullable */
+  actorId: string | null;
+  confirmedAt: string;
+} | null;
+
+export type OperationVisitWorkflowExitValidation = {
+  result: 'released' | 'overridden';
+  checkedPlate: string;
+  keysReturned: boolean;
+  blockers: string[];
+  /** @nullable */
+  overrideReason: string | null;
+  /** @nullable */
+  actorId: string | null;
+  validatedAt: string;
+} | null;
+
+export interface OperationVisitWorkflow {
+  visitId: number;
+  statusHistory: OperationVisitWorkflowStatusHistoryItem[];
+  qualityChecks: OperationVisitWorkflowQualityChecksItem[];
+  reworks: OperationVisitWorkflowReworksItem[];
+  handover: OperationVisitWorkflowHandover;
+  exitValidation: OperationVisitWorkflowExitValidation;
 }
 
 export type OperationVisitInputType = typeof OperationVisitInputType[keyof typeof OperationVisitInputType];
@@ -854,16 +1113,40 @@ export const OperationVisitActionInputAction = {
   start_wash: 'start_wash',
   finish_wash: 'finish_wash',
   quality_pass: 'quality_pass',
+  quality_fail: 'quality_fail',
   handover: 'handover',
   mark_paid: 'mark_paid',
   rework: 'rework',
   exit: 'exit',
 } as const;
 
+export type OperationVisitActionInputChecklistItem = {
+  code: string;
+  label: string;
+  passed: boolean;
+  /** @maxLength 250 */
+  note?: string;
+};
+
 export interface OperationVisitActionInput {
   action: OperationVisitActionInputAction;
+  /** @maxLength 500 */
+  reason?: string;
+  checklist?: OperationVisitActionInputChecklistItem[];
+  /** @maxLength 1000 */
+  notes?: string;
+  /** @maxLength 160 */
+  recipientName?: string;
+  /** @maxLength 60 */
+  relationship?: string;
   /** @maxLength 300 */
   exitOverrideReason?: string;
+  /**
+     * @minLength 2
+     * @maxLength 20
+     */
+  exitPlate?: string;
+  keysReturned?: boolean;
 }
 
 export interface HealthStatus {
@@ -5151,6 +5434,23 @@ export type GetOperationLocationContextParams = {
  */
 branchId: number;
 };
+
+export type ListAnprEventsParams = {
+/**
+ * @minimum 1
+ */
+branchId: number;
+status?: ListAnprEventsStatus;
+};
+
+export type ListAnprEventsStatus = typeof ListAnprEventsStatus[keyof typeof ListAnprEventsStatus];
+
+
+export const ListAnprEventsStatus = {
+  review_required: 'review_required',
+  accepted: 'accepted',
+  rejected: 'rejected',
+} as const;
 
 export type ListOperationVisitsParams = {
 /**

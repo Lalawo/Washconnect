@@ -5807,6 +5807,208 @@ export const GetOperationLocationContextResponse = zod.object({
 
 
 /**
+ * @summary List recognition events for an authorized branch
+ */
+
+
+
+export const ListAnprEventsQueryParams = zod.object({
+  "branchId": zod.coerce.number().min(1),
+  "status": zod.enum(['review_required', 'accepted', 'rejected']).optional()
+})
+
+export const listAnprEventsResponseConfidenceMin = 0;
+export const listAnprEventsResponseConfidenceMax = 100;
+
+
+
+export const ListAnprEventsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "branchId": zod.number(),
+  "locationId": zod.string().uuid(),
+  "laneCode": zod.string(),
+  "source": zod.enum(['demo', 'manual', 'provider']),
+  "externalEventId": zod.string(),
+  "rawPlate": zod.string(),
+  "normalizedPlate": zod.string(),
+  "capturedAt": zod.coerce.date(),
+  "processingStatus": zod.enum(['review_required', 'accepted', 'rejected']),
+  "receivedAt": zod.coerce.date(),
+  "providerLabel": zod.string(),
+  "demoOnly": zod.boolean(),
+  "confidence": zod.number().min(listAnprEventsResponseConfidenceMin).max(listAnprEventsResponseConfidenceMax),
+  "recognizedPlate": zod.string(),
+  "candidateVehicleId": zod.number().nullable(),
+  "decision": zod.union([zod.literal('accepted'),zod.literal('rejected'),zod.literal(null)]).nullable(),
+  "acceptedPlate": zod.string().nullable(),
+  "reviewReason": zod.string().nullable(),
+  "reviewedBy": zod.string().uuid().nullable(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "visitId": zod.number().nullable()
+})
+export const ListAnprEventsResponse = zod.array(ListAnprEventsResponseItem)
+
+
+/**
+ * @summary Record a manual or clearly labeled demo recognition event
+ */
+
+export const createAnprEventBodyLaneCodeMax = 50;
+
+export const createAnprEventBodyExternalEventIdMax = 120;
+
+export const createAnprEventBodyRawPlateMin = 2;
+export const createAnprEventBodyRawPlateMax = 20;
+
+export const createAnprEventBodyConfidenceMin = 0;
+export const createAnprEventBodyConfidenceMax = 100;
+
+
+
+export const CreateAnprEventBody = zod.object({
+  "branchId": zod.number().min(1),
+  "laneCode": zod.string().min(1).max(createAnprEventBodyLaneCodeMax),
+  "externalEventId": zod.string().min(1).max(createAnprEventBodyExternalEventIdMax),
+  "rawPlate": zod.string().min(createAnprEventBodyRawPlateMin).max(createAnprEventBodyRawPlateMax),
+  "confidence": zod.number().min(createAnprEventBodyConfidenceMin).max(createAnprEventBodyConfidenceMax),
+  "source": zod.enum(['demo', 'manual'])
+})
+
+export const createAnprEventResponseConfidenceMin = 0;
+export const createAnprEventResponseConfidenceMax = 100;
+
+
+
+export const CreateAnprEventResponse = zod.object({
+  "id": zod.string().uuid(),
+  "branchId": zod.number(),
+  "locationId": zod.string().uuid(),
+  "laneCode": zod.string(),
+  "source": zod.enum(['demo', 'manual', 'provider']),
+  "externalEventId": zod.string(),
+  "rawPlate": zod.string(),
+  "normalizedPlate": zod.string(),
+  "capturedAt": zod.coerce.date(),
+  "processingStatus": zod.enum(['review_required', 'accepted', 'rejected']),
+  "receivedAt": zod.coerce.date(),
+  "providerLabel": zod.string(),
+  "demoOnly": zod.boolean(),
+  "confidence": zod.number().min(createAnprEventResponseConfidenceMin).max(createAnprEventResponseConfidenceMax),
+  "recognizedPlate": zod.string(),
+  "candidateVehicleId": zod.number().nullable(),
+  "decision": zod.union([zod.literal('accepted'),zod.literal('rejected'),zod.literal(null)]).nullable(),
+  "acceptedPlate": zod.string().nullable(),
+  "reviewReason": zod.string().nullable(),
+  "reviewedBy": zod.string().uuid().nullable(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "visitId": zod.number().nullable()
+})
+
+
+/**
+ * @summary Accept or reject a recognition result and optionally create a visit
+ */
+export const ReviewAnprEventParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+
+export const reviewAnprEventBodyAcceptedPlateMin = 2;
+export const reviewAnprEventBodyAcceptedPlateMax = 20;
+
+export const reviewAnprEventBodyReasonMax = 500;
+
+export const reviewAnprEventBodyCustomerMax = 160;
+
+
+export const reviewAnprEventBodyUpdateVehicleMasterDefault = false;
+export const reviewAnprEventBodyMasterUpdateReasonMax = 500;
+
+
+
+export const ReviewAnprEventBody = zod.object({
+  "branchId": zod.number().min(1),
+  "decision": zod.enum(['accepted', 'rejected']),
+  "acceptedPlate": zod.string().min(reviewAnprEventBodyAcceptedPlateMin).max(reviewAnprEventBodyAcceptedPlateMax).optional(),
+  "reason": zod.string().max(reviewAnprEventBodyReasonMax).optional(),
+  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']).optional(),
+  "mode": zod.enum(['manual', 'self', 'automatic']).optional(),
+  "customer": zod.string().max(reviewAnprEventBodyCustomerMax).optional(),
+  "customerKind": zod.enum(['customer', 'walkin']).optional(),
+  "customerId": zod.number().min(1).optional(),
+  "updateVehicleMaster": zod.boolean().default(reviewAnprEventBodyUpdateVehicleMasterDefault),
+  "masterVehicleId": zod.number().min(1).optional(),
+  "masterUpdateReason": zod.string().max(reviewAnprEventBodyMasterUpdateReasonMax).optional()
+})
+
+export const reviewAnprEventResponseEventConfidenceMin = 0;
+export const reviewAnprEventResponseEventConfidenceMax = 100;
+
+
+
+export const ReviewAnprEventResponse = zod.object({
+  "event": zod.object({
+  "id": zod.string().uuid(),
+  "branchId": zod.number(),
+  "locationId": zod.string().uuid(),
+  "laneCode": zod.string(),
+  "source": zod.enum(['demo', 'manual', 'provider']),
+  "externalEventId": zod.string(),
+  "rawPlate": zod.string(),
+  "normalizedPlate": zod.string(),
+  "capturedAt": zod.coerce.date(),
+  "processingStatus": zod.enum(['review_required', 'accepted', 'rejected']),
+  "receivedAt": zod.coerce.date(),
+  "providerLabel": zod.string(),
+  "demoOnly": zod.boolean(),
+  "confidence": zod.number().min(reviewAnprEventResponseEventConfidenceMin).max(reviewAnprEventResponseEventConfidenceMax),
+  "recognizedPlate": zod.string(),
+  "candidateVehicleId": zod.number().nullable(),
+  "decision": zod.union([zod.literal('accepted'),zod.literal('rejected'),zod.literal(null)]).nullable(),
+  "acceptedPlate": zod.string().nullable(),
+  "reviewReason": zod.string().nullable(),
+  "reviewedBy": zod.string().uuid().nullable(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "visitId": zod.number().nullable()
+}),
+  "visit": zod.union([zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "branchId": zod.number(),
+  "locationId": zod.string().uuid().nullish(),
+  "anprEventId": zod.string().uuid().nullish(),
+  "plate": zod.string(),
+  "detectedPlate": zod.string().nullish(),
+  "confidence": zod.number(),
+  "lane": zod.string(),
+  "type": zod.enum(['motorcycle', 'car', 'commercial']),
+  "customer": zod.string(),
+  "customerKind": zod.enum(['customer', 'walkin']),
+  "customerId": zod.number().nullable(),
+  "vehicleId": zod.number().nullable(),
+  "mode": zod.enum(['manual', 'self', 'automatic']),
+  "status": zod.enum(['waiting', 'assigned', 'washing', 'quality', 'ready', 'handed', 'exited']),
+  "services": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "price": zod.number()
+})),
+  "paymentMethod": zod.enum(['cash', 'qr', 'wallet', 'package', 'corporate']),
+  "paymentStatus": zod.enum(['unpaid', 'paid', 'partially_refunded', 'refunded', 'package_covered', 'corporate_credit']),
+  "paid": zod.boolean(),
+  "orderConfirmed": zod.boolean(),
+  "packageHeld": zod.boolean(),
+  "handoverConfirmed": zod.boolean(),
+  "reworkCount": zod.number(),
+  "notes": zod.array(zod.string()),
+  "totalAmount": zod.number(),
+  "arrivedAt": zod.string(),
+  "exitedAt": zod.string().nullish()
+}),zod.null()])
+})
+
+
+/**
  * @summary List vehicle visits for a branch
  */
 
@@ -5820,6 +6022,8 @@ export const ListOperationVisitsResponseItem = zod.object({
   "id": zod.number(),
   "publicId": zod.string(),
   "branchId": zod.number(),
+  "locationId": zod.string().uuid().nullish(),
+  "anprEventId": zod.string().uuid().nullish(),
   "plate": zod.string(),
   "detectedPlate": zod.string().nullish(),
   "confidence": zod.number(),
@@ -5919,6 +6123,8 @@ export const UpdateOperationVisitResponse = zod.object({
   "id": zod.number(),
   "publicId": zod.string(),
   "branchId": zod.number(),
+  "locationId": zod.string().uuid().nullish(),
+  "anprEventId": zod.string().uuid().nullish(),
   "plate": zod.string(),
   "detectedPlate": zod.string().nullish(),
   "confidence": zod.number(),
@@ -5975,6 +6181,8 @@ export const ConfirmOperationOrderResponse = zod.object({
   "id": zod.number(),
   "publicId": zod.string(),
   "branchId": zod.number(),
+  "locationId": zod.string().uuid().nullish(),
+  "anprEventId": zod.string().uuid().nullish(),
   "plate": zod.string(),
   "detectedPlate": zod.string().nullish(),
   "confidence": zod.number(),
@@ -6015,19 +6223,46 @@ export const ApplyOperationVisitActionParams = zod.object({
   "id": zod.coerce.number().min(1)
 })
 
+export const applyOperationVisitActionBodyReasonMax = 500;
+
+export const applyOperationVisitActionBodyChecklistItemNoteMax = 250;
+
+export const applyOperationVisitActionBodyNotesMax = 1000;
+
+export const applyOperationVisitActionBodyRecipientNameMax = 160;
+
+export const applyOperationVisitActionBodyRelationshipMax = 60;
+
 export const applyOperationVisitActionBodyExitOverrideReasonMax = 300;
+
+export const applyOperationVisitActionBodyExitPlateMin = 2;
+export const applyOperationVisitActionBodyExitPlateMax = 20;
 
 
 
 export const ApplyOperationVisitActionBody = zod.object({
-  "action": zod.enum(['start_wash', 'finish_wash', 'quality_pass', 'handover', 'mark_paid', 'rework', 'exit']),
-  "exitOverrideReason": zod.string().max(applyOperationVisitActionBodyExitOverrideReasonMax).optional()
+  "action": zod.enum(['start_wash', 'finish_wash', 'quality_pass', 'quality_fail', 'handover', 'mark_paid', 'rework', 'exit']),
+  "reason": zod.string().max(applyOperationVisitActionBodyReasonMax).optional(),
+  "checklist": zod.array(zod.object({
+  "code": zod.string(),
+  "label": zod.string(),
+  "passed": zod.boolean(),
+  "note": zod.string().max(applyOperationVisitActionBodyChecklistItemNoteMax).optional()
+})).optional(),
+  "notes": zod.string().max(applyOperationVisitActionBodyNotesMax).optional(),
+  "recipientName": zod.string().max(applyOperationVisitActionBodyRecipientNameMax).optional(),
+  "relationship": zod.string().max(applyOperationVisitActionBodyRelationshipMax).optional(),
+  "exitOverrideReason": zod.string().max(applyOperationVisitActionBodyExitOverrideReasonMax).optional(),
+  "exitPlate": zod.string().min(applyOperationVisitActionBodyExitPlateMin).max(applyOperationVisitActionBodyExitPlateMax).optional(),
+  "keysReturned": zod.boolean().optional()
 })
 
 export const ApplyOperationVisitActionResponse = zod.object({
   "id": zod.number(),
   "publicId": zod.string(),
   "branchId": zod.number(),
+  "locationId": zod.string().uuid().nullish(),
+  "anprEventId": zod.string().uuid().nullish(),
   "plate": zod.string(),
   "detectedPlate": zod.string().nullish(),
   "confidence": zod.number(),
@@ -6055,6 +6290,70 @@ export const ApplyOperationVisitActionResponse = zod.object({
   "totalAmount": zod.number(),
   "arrivedAt": zod.string(),
   "exitedAt": zod.string().nullish()
+})
+
+
+/**
+ * @summary Get the visit's audited status, QC, rework, handover, and exit records
+ */
+
+
+
+export const GetOperationVisitWorkflowParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const GetOperationVisitWorkflowResponse = zod.object({
+  "visitId": zod.number(),
+  "statusHistory": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "previousStatus": zod.string().nullable(),
+  "nextStatus": zod.string(),
+  "action": zod.string(),
+  "reason": zod.string(),
+  "actorId": zod.string().uuid().nullable(),
+  "createdAt": zod.coerce.date()
+})),
+  "qualityChecks": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "attemptNumber": zod.number(),
+  "result": zod.enum(['pass', 'fail']),
+  "checklist": zod.array(zod.object({
+  "code": zod.string(),
+  "label": zod.string(),
+  "passed": zod.boolean(),
+  "note": zod.string().optional()
+})),
+  "notes": zod.string(),
+  "reason": zod.string(),
+  "actorId": zod.string().uuid().nullable(),
+  "createdAt": zod.coerce.date()
+})),
+  "reworks": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "reason": zod.string(),
+  "status": zod.enum(['open', 'in_progress', 'completed', 'cancelled']),
+  "requestedBy": zod.string().uuid().nullable(),
+  "completedBy": zod.string().uuid().nullable(),
+  "createdAt": zod.coerce.date(),
+  "completedAt": zod.coerce.date().nullable()
+})),
+  "handover": zod.union([zod.object({
+  "recipientName": zod.string(),
+  "relationship": zod.string(),
+  "notes": zod.string(),
+  "actorId": zod.string().uuid().nullable(),
+  "confirmedAt": zod.coerce.date()
+}),zod.null()]),
+  "exitValidation": zod.union([zod.object({
+  "result": zod.enum(['released', 'overridden']),
+  "checkedPlate": zod.string(),
+  "keysReturned": zod.boolean(),
+  "blockers": zod.array(zod.string()),
+  "overrideReason": zod.string().nullable(),
+  "actorId": zod.string().uuid().nullable(),
+  "validatedAt": zod.coerce.date()
+}),zod.null()])
 })
 
 

@@ -5,9 +5,28 @@ import { after, before, test } from "node:test";
 import express from "express";
 import operationsRouter from "../src/routes/operations";
 import operationFinanceRouter from "../src/routes/operationFinance";
+import anprRouter from "../src/routes/anpr";
+import { requirePermission } from "../src/lib/access-control";
 import {
+  anprEventsTable,
+  anprReviewDecisionsTable,
+  appUsersTable,
+  auditLogsTable,
   branchesTable,
   db,
+  organizationsTable,
+  partnersTable,
+  rolesTable,
+  userDataScopesTable,
+  userRoleAssignmentsTable,
+  vehiclePlateHistoryTable,
+  vehiclesTable,
+  vehicleRecognitionResultsTable,
+  visitExitValidationsTable,
+  visitHandoversTable,
+  visitQualityChecksTable,
+  visitReworksTable,
+  washVisitStatusHistoriesTable,
   branchSettlementTermsTable,
   branchTransactionsTable,
   dailySettlementsTable,
@@ -41,6 +60,11 @@ let boxId: number | undefined;
 let boxCode = "";
 let testLocationId: string | undefined;
 let testWashModelId: string | undefined;
+let testOrganizationId: string | undefined;
+let testPartnerId: string | undefined;
+let staffActor: typeof appUsersTable.$inferSelect | undefined;
+let adminActor: typeof appUsersTable.$inferSelect | undefined;
+let testVehicleId: number | undefined;
 let server: ReturnType<typeof app.listen> | undefined;
 let baseUrl: string;
 const testRunId = crypto.randomUUID().replaceAll("-", "");
@@ -50,17 +74,17 @@ function plateKey(value: string): string {
   return value.toUpperCase().replace(/[^A-Z0-9]/g, "");
 }
 
-async function post(path: string, body: unknown) {
+async function post(path: string, body: unknown, actor: "staff" | "admin" = "staff") {
   const response = await fetch(`${baseUrl}${path}`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", "x-test-actor": actor },
     body: JSON.stringify(body),
   });
   return { response, body: await response.json() as Record<string, unknown> };
 }
 
-async function get(path: string) {
-  const response = await fetch(`${baseUrl}${path}`);
+async function get(path: string, actor: "staff" | "admin" = "staff") {
+  const response = await fetch(`${baseUrl}${path}`, { headers: { "x-test-actor": actor } });
   return { response, body: await response.json() as unknown };
 }
 
@@ -92,13 +116,57 @@ async function confirmOrder(
 }
 
 before(async () => {
+  const unique = crypto.randomUUID().replaceAll("-", "");
+  const [organization] = await db.insert(organizationsTable).values({
+    organizationCode: `OPS-ORG-${unique.slice(0, 12)}`,
+    organizationName: "Operations integration test partner",
+  }).returning({ id: organizationsTable.id });
+  testOrganizationId = organization.id;
+  const [partner] = await db.insert(partnersTable).values({
+    organizationId: testOrganizationId,
+    partnerCode: `OPS-PARTNER-${unique.slice(0, 12)}`,
+    partnerName: "Operations integration test partner",
+  }).returning({ id: partnersTable.id });
+  testPartnerId = partner.id;
+
+  const users = await db.insert(appUsersTable).values([
+    {
+      clerkUserId: `ops-integration-staff:${unique}`,
+      email: `ops-integration-staff-${unique}@example.test`,
+      displayName: "Operations integration partner",
+      status: "active",
+    },
+    {
+      clerkUserId: `ops-integration-admin:${unique}`,
+      email: `ops-integration-admin-${unique}@example.test`,
+      displayName: "Operations integration Super Admin",
+      status: "active",
+    },
+  ]).returning();
+  staffActor = users[0]!;
+  adminActor = users[1]!;
+  const roleRows = await db.select().from(rolesTable).where(inArray(
+    rolesTable.roleCode,
+    ["partner_admin", "platform_super_admin"],
+  ));
+  const partnerRole = roleRows.find((role) => role.roleCode === "partner_admin");
+  const platformRole = roleRows.find((role) => role.roleCode === "platform_super_admin");
+  assert.ok(partnerRole && platformRole, "access-control seed roles must exist");
+  await db.insert(userRoleAssignmentsTable).values([
+    { userId: staffActor.id, roleId: partnerRole.id },
+    { userId: adminActor.id, roleId: platformRole.id },
+  ]);
+  await db.insert(userDataScopesTable).values([
+    { userId: staffActor.id, scopeType: "PARTNER", scopeId: testPartnerId, accessLevel: "MANAGE" },
+    { userId: adminActor.id, scopeType: "PLATFORM", scopeId: null, accessLevel: "ADMIN" },
+  ]);
+
   const [branch] = await db
     .insert(branchesTable)
     .values({ name: "Operations test branch", address: "Test-only address" })
     .returning({ id: branchesTable.id });
   branchId = branch.id;
 
-  const unique = crypto.randomUUID().replaceAll("-", "");
   const customers = await db
     .insert(usersTable)
     .values([
@@ -118,6 +186,12 @@ before(async () => {
     .returning({ id: usersTable.id });
   customerId = customers[0]!.id;
   otherCustomerId = customers[1]!.id;
+  const [masterVehicle] = await db.insert(vehiclesTable).values({
+    customerId,
+    plateNumber: `OLD-${unique.slice(0, 6)}`,
+    vehicleType: "car",
+  }).returning({ id: vehiclesTable.id });
+  testVehicleId = masterVehicle.id;
   const [membership] = await db
     .insert(membershipsTable)
     .values({ userId: customerId, cardNumber: `OPS-${unique.slice(0, 8)}` })
@@ -135,6 +209,7 @@ before(async () => {
     { boxId, boxCode, userId: otherCustomerId, status: "completed", plateNumber: "51C-777.77" },
   ]);
   const [location] = await db.insert(locationsTable).values({
+    partnerId: testPartnerId,
     legacyBranchId: branchId,
     locationCode: `OPS-LOCATION-${unique.slice(0, 10)}`,
     locationName: "Operations station context test",
@@ -195,12 +270,16 @@ before(async () => {
 
   const app = express();
   app.use(express.json());
-  app.use((_req, res, next) => {
-    res.locals.appUser = { id: "operations-integration-staff" };
-    res.locals.accessContext = { isPlatformAdmin: true };
+  app.use((req, res, next) => {
+    res.locals.appUser = req.header("x-test-actor") === "admin" ? adminActor : staffActor;
     next();
   });
+  app.use("/api/operations/anpr", (req, res, next) => {
+    const permission = req.method === "GET" ? "operations.read" : "operations.write";
+    return requirePermission(permission, { branchDomain: "operations", requireBranch: true })(req, res, next);
+  });
   app.use("/api", operationsRouter);
+  app.use("/api", anprRouter);
   app.use("/api", operationFinanceRouter);
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -232,10 +311,26 @@ after(async () => {
       .where(eq(washVisitsTable.branchId, branchId));
     const visitIds = visits.map(({ id }) => id);
     if (visitIds.length > 0) {
+        await db.delete(washVisitStatusHistoriesTable).where(inArray(washVisitStatusHistoriesTable.visitId, visitIds));
+        await db.delete(visitReworksTable).where(inArray(visitReworksTable.visitId, visitIds));
+        await db.delete(visitQualityChecksTable).where(inArray(visitQualityChecksTable.visitId, visitIds));
+        await db.delete(visitHandoversTable).where(inArray(visitHandoversTable.visitId, visitIds));
+        await db.delete(visitExitValidationsTable).where(inArray(visitExitValidationsTable.visitId, visitIds));
       await db.delete(washVisitEventsTable).where(inArray(washVisitEventsTable.visitId, visitIds));
       await db.delete(washOrdersTable).where(inArray(washOrdersTable.visitId, visitIds));
       await db.delete(washVisitsTable).where(eq(washVisitsTable.branchId, branchId));
     }
+      if (testLocationId) {
+        const events = await db.select({ id: anprEventsTable.id }).from(anprEventsTable)
+          .where(eq(anprEventsTable.locationId, testLocationId));
+        const eventIds = events.map(({ id }) => id);
+        if (eventIds.length) {
+          await db.delete(anprReviewDecisionsTable).where(inArray(anprReviewDecisionsTable.eventId, eventIds));
+          await db.delete(vehicleRecognitionResultsTable).where(inArray(vehicleRecognitionResultsTable.eventId, eventIds));
+          await db.delete(anprEventsTable).where(inArray(anprEventsTable.id, eventIds));
+        }
+        await db.delete(auditLogsTable).where(eq(auditLogsTable.locationId, testLocationId));
+      }
     if (customerId !== undefined && otherCustomerId !== undefined) {
       await db.delete(washSessionsTable).where(inArray(washSessionsTable.userId, [customerId, otherCustomerId]));
     }
@@ -259,6 +354,15 @@ after(async () => {
     if (customerId !== undefined && otherCustomerId !== undefined) {
       await db.delete(usersTable).where(inArray(usersTable.id, [customerId, otherCustomerId]));
     }
+    if (testVehicleId !== undefined) {
+      await db.delete(vehiclePlateHistoryTable).where(eq(vehiclePlateHistoryTable.vehicleId, testVehicleId));
+      await db.delete(vehiclesTable).where(eq(vehiclesTable.id, testVehicleId));
+    }
+    if (staffActor && adminActor) {
+      await db.delete(appUsersTable).where(inArray(appUsersTable.id, [staffActor.id, adminActor.id]));
+    }
+    if (testPartnerId) await db.delete(partnersTable).where(eq(partnersTable.id, testPartnerId));
+    if (testOrganizationId) await db.delete(organizationsTable).where(eq(organizationsTable.id, testOrganizationId));
     await db.delete(branchesTable).where(eq(branchesTable.id, branchId));
   }
   await pool.end();
@@ -350,7 +454,11 @@ test("rejects concurrent duplicate plates, validates transitions, and releases p
 
   const finish = await post(`/operations/visits/${visitId}/actions`, { action: "finish_wash" });
   assert.equal(finish.body.status, "quality");
-  const rework = await post(`/operations/visits/${visitId}/actions`, { action: "rework" });
+  const rework = await post(`/operations/visits/${visitId}/actions`, {
+    action: "quality_fail",
+    reason: "Còn vết bẩn ở kính trước.",
+    checklist: [{ code: "windshield", label: "Kính trước sạch", passed: false, note: "Còn vết bẩn" }],
+  });
   assert.equal(rework.body.status, "washing");
   assert.equal(rework.body.reworkCount, 1);
   const finishAfterRework = await post(`/operations/visits/${visitId}/actions`, {
@@ -359,6 +467,7 @@ test("rejects concurrent duplicate plates, validates transitions, and releases p
   assert.equal(finishAfterRework.body.status, "quality");
   const qualityPass = await post(`/operations/visits/${visitId}/actions`, {
     action: "quality_pass",
+    checklist: [{ code: "windshield", label: "Kính trước sạch", passed: true }],
   });
   assert.equal(qualityPass.body.status, "ready");
 
@@ -373,12 +482,37 @@ test("rejects concurrent duplicate plates, validates transitions, and releases p
   assert.equal(paid.body.paymentStatus, "paid");
   const handover = await post(`/operations/visits/${visitId}/actions`, {
     action: "handover",
+    recipientName: "Integration test customer",
   });
   assert.equal(handover.body.status, "handed");
   assert.equal(handover.body.handoverConfirmed, true);
-  const exit = await post(`/operations/visits/${visitId}/actions`, { action: "exit" });
+  const blockedExit = await post(`/operations/visits/${visitId}/actions`, {
+    action: "exit",
+    exitPlate: "WRONG-PLATE",
+    keysReturned: false,
+  });
+  assert.equal(blockedExit.response.status, 409, "exit requires a matching plate and returned keys");
+  const exit = await post(`/operations/visits/${visitId}/actions`, {
+    action: "exit",
+    exitPlate: visit.plate,
+    keysReturned: true,
+  });
   assert.equal(exit.body.status, "exited");
   assert.equal(typeof exit.body.exitedAt, "string");
+  const workflow = await get(`/operations/visits/${visitId}/workflow`);
+  const workflowBody = workflow.body as {
+    qualityChecks: Array<{ result: string }>;
+    reworks: Array<{ status: string }>;
+    handover: { recipientName: string } | null;
+    exitValidation: { result: string; keysReturned: boolean } | null;
+  };
+  assert.deepEqual(workflowBody.qualityChecks.map(({ result }) => result), ["pass", "fail"]);
+  assert.equal(workflowBody.reworks[0]?.status, "completed");
+  assert.equal(workflowBody.handover?.recipientName, "Integration test customer");
+  assert.deepEqual(
+    { result: workflowBody.exitValidation?.result, keysReturned: workflowBody.exitValidation?.keysReturned },
+    { result: "released", keysReturned: true },
+  );
 
   const reentry = await post("/operations/visits", visitPayload("test.123 xyz"));
   assert.equal(reentry.response.status, 201, "an exited visit must release its normalized plate");
@@ -389,6 +523,119 @@ test("rejects concurrent duplicate plates, validates transitions, and releases p
     countedCash: openShift.totals.expectedCash,
   });
   assert.equal(closeShiftResult.response.status, 200);
+});
+
+test("records idempotent ANPR events, scopes reviews, and requires explicit admin master updates", async () => {
+  assert.ok(branchId && testLocationId && testVehicleId);
+  const externalEventId = `ANPR-${testRunId}`;
+  const eventInput = {
+    branchId,
+    laneCode: "OPS-ENTRY",
+    externalEventId,
+    rawPlate: "51C-123.45",
+    confidence: 62,
+    source: "demo",
+  };
+  const created = await post("/operations/anpr/events", eventInput);
+  assert.equal(created.response.status, 201);
+  assert.equal(created.body.demoOnly, true);
+  assert.equal(created.body.processingStatus, "review_required");
+  const eventId = created.body.id as string;
+  const duplicate = await post("/operations/anpr/events", eventInput);
+  assert.equal(duplicate.response.status, 200, "a retried provider event must not duplicate records");
+  assert.equal(duplicate.body.id, eventId);
+
+  const deniedBranch = await get(`/operations/anpr/events?branchId=${branchId + 1_000_000}`);
+  assert.equal(deniedBranch.response.status, 404, "partner staff cannot read an unassigned branch");
+  const deniedCapture = await post("/operations/anpr/events", {
+    ...eventInput,
+    branchId: branchId + 1_000_000,
+    externalEventId: `${externalEventId}-other-branch`,
+  });
+  assert.equal(deniedCapture.response.status, 404, "partner staff cannot create an event for another branch");
+
+  const pending = await get(`/operations/anpr/events?branchId=${branchId}&status=review_required`);
+  assert.ok(Array.isArray(pending.body));
+  assert.equal((pending.body as Array<{ id: string }>).filter(({ id }) => id === eventId).length, 1);
+
+  const lowConfidenceWithoutCorrection = await post(`/operations/anpr/events/${eventId}/review`, {
+    branchId,
+    decision: "accepted",
+    customerKind: "walkin",
+  });
+  assert.equal(lowConfidenceWithoutCorrection.response.status, 400);
+  const partnerMasterUpdate = await post(`/operations/anpr/events/${eventId}/review`, {
+    branchId,
+    decision: "accepted",
+    acceptedPlate: "51C-123.45",
+    customerKind: "walkin",
+    updateVehicleMaster: true,
+    masterVehicleId: testVehicleId,
+    masterUpdateReason: "Nhân viên xác minh tại cổng.",
+  });
+  assert.equal(partnerMasterUpdate.response.status, 403);
+
+  const beforeAdminReview = await db.select({ plateNumber: vehiclesTable.plateNumber })
+    .from(vehiclesTable).where(eq(vehiclesTable.id, testVehicleId));
+  assert.match(beforeAdminReview[0]!.plateNumber, /^OLD-/);
+  const accepted = await post(`/operations/anpr/events/${eventId}/review`, {
+    branchId,
+    decision: "accepted",
+    acceptedPlate: "51C-123.45",
+    customerKind: "walkin",
+    updateVehicleMaster: true,
+    masterVehicleId: testVehicleId,
+    masterUpdateReason: "Super Admin đã đối chiếu biển số thực tế.",
+  }, "admin");
+  assert.equal(accepted.response.status, 200);
+  const acceptedBody = accepted.body as {
+    event: { decision: string; demoOnly: boolean; visitId: number | null };
+    visit: { id: number; locationId: string | null; anprEventId: string | null; vehicleId: number | null } | null;
+  };
+  assert.equal(acceptedBody.event.decision, "accepted");
+  assert.equal(acceptedBody.event.demoOnly, true);
+  assert.ok(acceptedBody.event.visitId);
+  assert.equal(acceptedBody.visit?.locationId, testLocationId);
+  assert.equal(acceptedBody.visit?.anprEventId, eventId);
+  assert.equal(acceptedBody.visit?.vehicleId, testVehicleId);
+  const retriedReview = await post(`/operations/anpr/events/${eventId}/review`, {
+    branchId,
+    decision: "accepted",
+    acceptedPlate: "51C-123.45",
+    customerKind: "walkin",
+  });
+  assert.equal(retriedReview.response.status, 200);
+  assert.equal((retriedReview.body as { visit: { id: number } }).visit.id, acceptedBody.visit!.id);
+
+  const updatedVehicle = await db.select({ plateNumber: vehiclesTable.plateNumber })
+    .from(vehiclesTable).where(eq(vehiclesTable.id, testVehicleId));
+  assert.equal(updatedVehicle[0]?.plateNumber, "51C-123.45");
+  const plateHistory = await db.select({ source: vehiclePlateHistoryTable.source })
+    .from(vehiclePlateHistoryTable).where(eq(vehiclePlateHistoryTable.vehicleId, testVehicleId));
+  assert.equal(plateHistory.at(-1)?.source, "anpr_review");
+  const auditEntry = await db.select({ action: auditLogsTable.action })
+    .from(auditLogsTable).where(eq(auditLogsTable.locationId, testLocationId));
+  assert.ok(auditEntry.some(({ action }) => action === "anpr_review_master_update"));
+
+  const rejectedEvent = await post("/operations/anpr/events", {
+    ...eventInput,
+    externalEventId: `${externalEventId}-reject`,
+    rawPlate: "51C-543.21",
+    confidence: 95,
+  });
+  assert.equal(rejectedEvent.response.status, 201);
+  const rejectedWithoutReason = await post(`/operations/anpr/events/${rejectedEvent.body.id}/review`, {
+    branchId,
+    decision: "rejected",
+  });
+  assert.equal(rejectedWithoutReason.response.status, 400);
+  const rejected = await post(`/operations/anpr/events/${rejectedEvent.body.id}/review`, {
+    branchId,
+    decision: "rejected",
+    reason: "Biển số không khớp hình ảnh kiểm tra thủ công.",
+  });
+  assert.equal(rejected.response.status, 200);
+  assert.equal((rejected.body as { visit: unknown }).visit, null);
 });
 
 test("prices orders by vehicle and wash mode, and honors branch service overrides", async () => {
@@ -602,7 +849,7 @@ test("prices orders by vehicle and wash mode, and honors branch service override
     const branchRows = transactionList.body as Array<Record<string, unknown>>;
     const cashPayment = branchRows.find((row) => row.visitId === cashVisit.body.id && row.transactionType === "payment");
     assert.ok(cashPayment, "the cash payment must be present in the branch ledger");
-    assert.equal(cashPayment.actorId, "operations-integration-staff");
+    assert.equal(cashPayment.actorId, staffActor?.id);
 
     const refundInput = {
       branchId,

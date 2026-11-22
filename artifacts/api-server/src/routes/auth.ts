@@ -52,6 +52,7 @@ const permissionSeeds = [
   ["branches.read", "branches", "read", "View assigned locations"],
   ["operations.read", "operations", "read", "View wash visits and orders"],
   ["operations.write", "operations", "write", "Update wash visits and orders"],
+  ["operations.exit_override", "operations", "exit_override", "Override visit exit blockers with a recorded reason"],
   ["incidents.read", "incidents", "read", "View incidents in assigned scopes"],
   ["incidents.write", "incidents", "write", "Create incidents and add comments in assigned scopes"],
   ["incidents.manage", "incidents", "manage", "Assign, reprioritize, transition, and resolve incidents"],

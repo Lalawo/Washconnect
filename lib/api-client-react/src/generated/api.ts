@@ -22,6 +22,10 @@ import type {
 import type {
   AccessUser,
   Alert,
+  AnprEvent,
+  AnprEventInput,
+  AnprReviewInput,
+  AnprReviewResult,
   BoxUpdate,
   Branch,
   BranchCustomerDetail,
@@ -104,6 +108,7 @@ import type {
   IncidentCreateInput,
   IncidentUpdateInput,
   IssueCustomerPackageInput,
+  ListAnprEventsParams,
   ListBranchCustomersParams,
   ListCustomersParams,
   ListDeviceMaintenanceParams,
@@ -153,6 +158,7 @@ import type {
   OperationVisitActionInput,
   OperationVisitInput,
   OperationVisitUpdate,
+  OperationVisitWorkflow,
   Organization,
   OrganizationCreateInput,
   OrganizationUpdateInput,
@@ -12810,6 +12816,233 @@ export function useGetOperationLocationContext<TData = Awaited<ReturnType<typeof
 
 
 
+export const getListAnprEventsUrl = (params: ListAnprEventsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/operations/anpr/events?${stringifiedParams}` : `/api/operations/anpr/events`
+}
+
+/**
+ * @summary List recognition events for an authorized branch
+ */
+export const listAnprEvents = async (params: ListAnprEventsParams, options?: RequestInit): Promise<AnprEvent[]> => {
+
+  return customFetch<AnprEvent[]>(getListAnprEventsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAnprEventsQueryKey = (params?: ListAnprEventsParams,) => {
+    return [
+    `/api/operations/anpr/events`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListAnprEventsQueryOptions = <TData = Awaited<ReturnType<typeof listAnprEvents>>, TError = ErrorType<unknown>>(params: ListAnprEventsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAnprEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAnprEventsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAnprEvents>>> = ({ signal }) => listAnprEvents(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAnprEvents>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAnprEventsQueryResult = NonNullable<Awaited<ReturnType<typeof listAnprEvents>>>
+export type ListAnprEventsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List recognition events for an authorized branch
+ */
+
+export function useListAnprEvents<TData = Awaited<ReturnType<typeof listAnprEvents>>, TError = ErrorType<unknown>>(
+ params: ListAnprEventsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAnprEvents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAnprEventsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateAnprEventUrl = () => {
+
+
+
+
+  return `/api/operations/anpr/events`
+}
+
+/**
+ * @summary Record a manual or clearly labeled demo recognition event
+ */
+export const createAnprEvent = async (anprEventInput: AnprEventInput, options?: RequestInit): Promise<AnprEvent> => {
+
+  return customFetch<AnprEvent>(getCreateAnprEventUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      anprEventInput,)
+  }
+);}
+
+
+
+
+export const getCreateAnprEventMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAnprEvent>>, TError,{data: BodyType<AnprEventInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAnprEvent>>, TError,{data: BodyType<AnprEventInput>}, TContext> => {
+
+const mutationKey = ['createAnprEvent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAnprEvent>>, {data: BodyType<AnprEventInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAnprEvent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAnprEventMutationResult = NonNullable<Awaited<ReturnType<typeof createAnprEvent>>>
+    export type CreateAnprEventMutationBody = BodyType<AnprEventInput>
+    export type CreateAnprEventMutationError = ErrorType<void>
+
+    /**
+ * @summary Record a manual or clearly labeled demo recognition event
+ */
+export const useCreateAnprEvent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAnprEvent>>, TError,{data: BodyType<AnprEventInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createAnprEvent>>,
+        TError,
+        {data: BodyType<AnprEventInput>},
+        TContext
+      > => {
+      return useMutation(getCreateAnprEventMutationOptions(options));
+    }
+
+export const getReviewAnprEventUrl = (id: string,) => {
+
+
+
+
+  return `/api/operations/anpr/events/${id}/review`
+}
+
+/**
+ * @summary Accept or reject a recognition result and optionally create a visit
+ */
+export const reviewAnprEvent = async (id: string,
+    anprReviewInput: AnprReviewInput, options?: RequestInit): Promise<AnprReviewResult> => {
+
+  return customFetch<AnprReviewResult>(getReviewAnprEventUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      anprReviewInput,)
+  }
+);}
+
+
+
+
+export const getReviewAnprEventMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewAnprEvent>>, TError,{id: string;data: BodyType<AnprReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewAnprEvent>>, TError,{id: string;data: BodyType<AnprReviewInput>}, TContext> => {
+
+const mutationKey = ['reviewAnprEvent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewAnprEvent>>, {id: string;data: BodyType<AnprReviewInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  reviewAnprEvent(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewAnprEventMutationResult = NonNullable<Awaited<ReturnType<typeof reviewAnprEvent>>>
+    export type ReviewAnprEventMutationBody = BodyType<AnprReviewInput>
+    export type ReviewAnprEventMutationError = ErrorType<void>
+
+    /**
+ * @summary Accept or reject a recognition result and optionally create a visit
+ */
+export const useReviewAnprEvent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewAnprEvent>>, TError,{id: string;data: BodyType<AnprReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reviewAnprEvent>>,
+        TError,
+        {id: string;data: BodyType<AnprReviewInput>},
+        TContext
+      > => {
+      return useMutation(getReviewAnprEventMutationOptions(options));
+    }
+
 export const getListOperationVisitsUrl = (params: ListOperationVisitsParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -13180,6 +13413,83 @@ export const useApplyOperationVisitAction = <TError = ErrorType<void>,
       > => {
       return useMutation(getApplyOperationVisitActionMutationOptions(options));
     }
+
+export const getGetOperationVisitWorkflowUrl = (id: number,) => {
+
+
+
+
+  return `/api/operations/visits/${id}/workflow`
+}
+
+/**
+ * @summary Get the visit's audited status, QC, rework, handover, and exit records
+ */
+export const getOperationVisitWorkflow = async (id: number, options?: RequestInit): Promise<OperationVisitWorkflow> => {
+
+  return customFetch<OperationVisitWorkflow>(getGetOperationVisitWorkflowUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOperationVisitWorkflowQueryKey = (id: number,) => {
+    return [
+    `/api/operations/visits/${id}/workflow`
+    ] as const;
+    }
+
+
+export const getGetOperationVisitWorkflowQueryOptions = <TData = Awaited<ReturnType<typeof getOperationVisitWorkflow>>, TError = ErrorType<void>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOperationVisitWorkflow>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOperationVisitWorkflowQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOperationVisitWorkflow>>> = ({ signal }) => getOperationVisitWorkflow(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOperationVisitWorkflow>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetOperationVisitWorkflowQueryResult = NonNullable<Awaited<ReturnType<typeof getOperationVisitWorkflow>>>
+export type GetOperationVisitWorkflowQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get the visit's audited status, QC, rework, handover, and exit records
+ */
+
+export function useGetOperationVisitWorkflow<TData = Awaited<ReturnType<typeof getOperationVisitWorkflow>>, TError = ErrorType<void>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOperationVisitWorkflow>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetOperationVisitWorkflowQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getGetOperationShiftUrl = (params: GetOperationShiftParams,) => {
   const normalizedParams = new URLSearchParams();

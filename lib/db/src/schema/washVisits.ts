@@ -1,5 +1,7 @@
 import {
   boolean,
+  check,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -9,6 +11,7 @@ import {
   text,
   timestamp,
   uniqueIndex,
+  uuid,
 } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
@@ -18,6 +21,8 @@ import { customerPackageEntitlementsTable } from "./packages";
 import { membershipsTable } from "./memberships";
 import { usersTable } from "./users";
 import { vehiclesTable } from "./vehicles";
+import { locationsTable } from "./tenancy";
+import { anprEventsTable } from "./vehicleRecognition";
 
 export type WashOrderServiceSnapshot = {
   id: string;
@@ -33,6 +38,8 @@ export const washVisitsTable = pgTable(
     branchId: integer("branch_id")
       .notNull()
       .references(() => branchesTable.id),
+    locationId: uuid("location_id").references(() => locationsTable.id, { onDelete: "restrict" }),
+    anprEventId: uuid("anpr_event_id"),
     plateNumber: text("plate_number").notNull(),
     detectedPlate: text("detected_plate"),
     confidence: integer("confidence").notNull().default(100),
@@ -56,6 +63,17 @@ export const washVisitsTable = pgTable(
   },
   (table) => [
     index("wash_visits_branch_status_idx").on(table.branchId, table.status),
+    uniqueIndex("wash_visits_id_location_unique").on(table.id, table.locationId),
+    uniqueIndex("wash_visits_anpr_event_unique").on(table.anprEventId).where(sql`${table.anprEventId} is not null`),
+    foreignKey({
+      columns: [table.anprEventId, table.locationId],
+      foreignColumns: [anprEventsTable.id, anprEventsTable.locationId],
+      name: "wash_visits_anpr_event_location_fk",
+    }).onDelete("restrict"),
+    check(
+      "wash_visits_anpr_event_location_check",
+      sql`${table.anprEventId} is null or ${table.locationId} is not null`,
+    ),
     uniqueIndex("wash_visits_open_plate_unique")
       .on(sql`regexp_replace(upper(${table.plateNumber}), '[^A-Z0-9]', '', 'g')`)
       .where(sql`${table.exitedAt} IS NULL`),

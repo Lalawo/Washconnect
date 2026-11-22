@@ -29,6 +29,13 @@
       "when": 1795309371293,
       "tag": "0003_location-status-and-address-checks",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795311412051,
+      "tag": "0004_vehicle-recognition-and-qc",
+      "breakpoints": true
     }
   ]
 }

@@ -17,6 +17,10 @@ export interface OperationVisit {
   id: number;
   publicId: string;
   branchId: number;
+  /** @nullable */
+  locationId?: string | null;
+  /** @nullable */
+  anprEventId?: string | null;
   plate: string;
   /** @nullable */
   detectedPlate?: string | null;
