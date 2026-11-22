@@ -143,13 +143,24 @@ export function PortalShell({
   const activeConfigGroup = navigation.flatMap((section) => section.groups ?? []).find((group) =>
     group.items.some((item) => isNavigationItemActive(item.href, location)),
   )?.title;
+  const activeNavigationSectionKey = navigation.find((section) =>
+    [...section.items, ...(section.groups?.flatMap((group) => group.items) ?? [])]
+      .some((item) => isNavigationItemActive(item.href, location)),
+  )?.title || "overview";
   const [expandedAdminGroup, setExpandedAdminGroup] = useState<string | undefined>(activeConfigGroup);
   const [mobileAdminGroup, setMobileAdminGroup] = useState<string>(activeConfigGroup ?? configurationNavigation[0]?.title ?? "");
+  const [expandedNavigationSection, setExpandedNavigationSection] = useState(activeNavigationSectionKey);
+  const [mobileSection, setMobileSection] = useState(activeNavigationSectionKey);
   const currentNavigationItem = allNavigationItems.find((item) => item.href === location) ??
     allNavigationItems.find((item) => isNavigationItemActive(item.href, location));
+  const selectedMobileSection = navigation.find((section) => (section.title || "overview") === mobileSection) ?? navigation[0];
   useEffect(() => {
     if (activeConfigGroup) setMobileAdminGroup(activeConfigGroup);
   }, [activeConfigGroup]);
+  useEffect(() => {
+    setExpandedNavigationSection(activeNavigationSectionKey);
+    setMobileSection(activeNavigationSectionKey);
+  }, [activeNavigationSectionKey]);
   const roleLabel = isAdmin ? "SUPER ADMIN" : "PARTNER WORKSPACE";
   const devPortal = import.meta.env.DEV ? sessionStorage.getItem("washconnect-dev-portal") : null;
   const isDevelopmentPortal =
@@ -166,69 +177,89 @@ export function PortalShell({
 
   return (
     <div className="wc-shell min-h-screen bg-[#f3f7f5] text-[#21393d]">
-      <aside className="wc-sidebar fixed inset-y-0 left-0 z-30 hidden w-[252px] flex-col border-r border-[#203b3d] bg-[#102326] text-white lg:flex">
-        <Link href="/dashboard" className="flex h-[76px] items-center gap-3 border-b border-white/10 px-5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#176c70] shadow-[0_6px_20px_rgba(23,108,112,.35)]"><Droplets size={19} /></span>
-          <span className="min-w-0"><span className="block text-[11px] font-bold uppercase tracking-[.2em] text-[#9ec7bd]">Network control</span><span className="block text-lg font-bold tracking-tight">WashConnect</span></span>
+      <aside className="wc-sidebar fixed inset-y-0 left-0 z-30 hidden w-[224px] flex-col border-r border-[#203b3d] bg-[#102326] text-white lg:flex">
+        <Link href="/dashboard" className="flex h-[62px] items-center gap-2.5 border-b border-white/10 px-4">
+          <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#176c70]"><Droplets size={16} /></span>
+          <span className="min-w-0"><span className="block text-[9px] font-bold uppercase tracking-[.16em] text-[#9ec7bd]">Network control</span><span className="block text-base font-bold tracking-tight">WashConnect</span></span>
         </Link>
-        <div className="px-5 pb-3 pt-5"><span className="rounded-full border border-[#315457] bg-[#1b3639] px-2.5 py-1 font-mono text-[9px] font-semibold tracking-[.14em] text-[#b9d8d1]">{roleLabel}</span></div>
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-4" aria-label="Main navigation">
-          {navigation.map((section) => <section key={section.title || "overview"} className="mb-3">
-            {section.title && <><p className="px-3 pb-1 pt-3 text-[9px] font-bold tracking-[.12em] text-[#8eaaa4]">{section.title}</p>{section.description && <p className="px-3 pb-1 text-[9px] leading-4 text-[#718f89]">{section.description}</p>}</>}
-            <div className="space-y-1">{section.items.map(({ label, href, icon: Icon }) => {
-              const active = isNavigationItemActive(href, location);
-              return <Link key={href} href={href} className={`group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-all ${active ? "bg-[#1c4547] text-white shadow-[inset_2px_0_0_#56ba9e]" : "text-[#a8bfbb] hover:bg-white/5 hover:text-white"}`} data-testid={`portal-nav-${href.slice(1)}`}><Icon size={16} className={active ? "text-[#76d0b5]" : "text-[#7f9c98]"} /><span className="flex-1">{label}</span>{active && <ChevronRight size={14} className="text-[#76d0b5]" />}</Link>;
-            })}</div>
-            {section.groups?.map((group) => {
-              const GroupIcon = group.icon;
-              const groupActive = group.items.some((item) => isNavigationItemActive(item.href, location));
-              const expanded = expandedAdminGroup === group.title || groupActive;
-              return <div key={group.title} className="mt-1">
-                <button type="button" aria-expanded={expanded} onClick={() => setExpandedAdminGroup(expanded ? undefined : group.title)} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[11px] font-semibold transition ${groupActive ? "text-[#d8eee5]" : "text-[#a8bfbb] hover:bg-white/5 hover:text-white"}`} data-testid={`portal-config-group-${group.title.toLowerCase().replaceAll(" ", "-")}`}>
-                  <GroupIcon size={14} className={groupActive ? "text-[#76d0b5]" : "text-[#7f9c98]"} /><span className="flex-1">{group.title}</span><ChevronDown size={13} className={`transition-transform ${expanded ? "rotate-180" : ""}`} />
-                </button>
-                {expanded && <div className="ml-[18px] space-y-0.5 border-l border-white/10 pl-2">
-                  {group.items.map(({ label, href, icon: Icon }) => {
-                    const active = isNavigationItemActive(href, location);
-                    return <Link key={href} href={href} className={`group flex items-center gap-2 rounded-md px-2 py-2 text-[11px] font-medium transition ${active ? "bg-[#1c4547] text-white" : "text-[#92aaa5] hover:bg-white/5 hover:text-white"}`} data-testid={`portal-nav-${href.split("?")[0].slice(1).replaceAll("/", "-")}`}>
-                      <Icon size={13} className={active ? "text-[#76d0b5]" : "text-[#7f9c98]"} /><span className="flex-1">{label}</span>{active && <ChevronRight size={12} className="text-[#76d0b5]" />}
-                    </Link>;
-                  })}
-                </div>}
-              </div>;
-            })}
-          </section>)}
+        <div className="px-4 pb-2 pt-3"><span className="rounded-full border border-[#315457] bg-[#1b3639] px-2 py-1 font-mono text-[8px] font-semibold tracking-[.12em] text-[#b9d8d1]">{roleLabel}</span></div>
+        <nav className="flex-1 space-y-1 overflow-y-auto px-2 pb-3" aria-label="Main navigation">
+          {navigation.map((section) => {
+            const sectionKey = section.title || "overview";
+            const sectionActive = [...section.items, ...(section.groups?.flatMap((group) => group.items) ?? [])]
+              .some((item) => isNavigationItemActive(item.href, location));
+            const expanded = expandedNavigationSection === sectionKey;
+            const SectionIcon = section.items[0]?.icon ?? section.groups?.[0]?.icon ?? LayoutDashboard;
+            const sectionLabel = section.title.replace(/^\d+\s*[·.]\s*/, "") || "Overview";
+            return <section key={sectionKey} className="mb-1">
+              {section.title ? <button type="button" aria-expanded={expanded} onClick={() => setExpandedNavigationSection(expanded ? "" : sectionKey)} className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left transition ${sectionActive ? "bg-white/[.06] text-[#d8eee5]" : "text-[#91aaa5] hover:bg-white/5 hover:text-white"}`} data-testid={`portal-section-${sectionKey.toLowerCase().replaceAll(" ", "-")}`}>
+                <SectionIcon size={14} className={sectionActive ? "text-[#76d0b5]" : "text-[#7f9c98]"} />
+                <span className="flex-1 truncate text-[10px] font-bold tracking-[.05em]">{sectionLabel}</span>
+                {sectionActive && <span className="h-1.5 w-1.5 rounded-full bg-[#70d0b0]" />}
+                <ChevronDown size={12} className={`shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`} />
+              </button> : null}
+              {expanded && <>
+                {section.description && <p className="px-3 pb-1 pt-1 text-[9px] leading-3.5 text-[#718f89]">{section.description}</p>}
+                <div className="space-y-0.5">{section.items.map(({ label, href, icon: Icon }) => {
+                  const active = isNavigationItemActive(href, location);
+                  return <Link key={href} href={href} className={`group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[11px] font-medium transition-all ${active ? "bg-[#1c4547] text-white shadow-[inset_2px_0_0_#56ba9e]" : "text-[#a8bfbb] hover:bg-white/5 hover:text-white"}`} data-testid={`portal-nav-${href.split("?")[0].slice(1).replaceAll("/", "-")}`}><Icon size={14} className={active ? "text-[#76d0b5]" : "text-[#7f9c98]"} /><span className="flex-1 truncate">{label}</span>{active && <ChevronRight size={12} className="text-[#76d0b5]" />}</Link>;
+                })}</div>
+                {section.groups?.map((group) => {
+                  const GroupIcon = group.icon;
+                  const groupActive = group.items.some((item) => isNavigationItemActive(item.href, location));
+                  const groupExpanded = expandedAdminGroup === group.title || groupActive;
+                  return <div key={group.title} className="mt-0.5">
+                    <button type="button" aria-expanded={groupExpanded} onClick={() => setExpandedAdminGroup(groupExpanded ? undefined : group.title)} className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[10px] font-semibold transition ${groupActive ? "text-[#d8eee5]" : "text-[#a8bfbb] hover:bg-white/5 hover:text-white"}`} data-testid={`portal-config-group-${group.title.toLowerCase().replaceAll(" ", "-")}`}>
+                      <GroupIcon size={13} className={groupActive ? "text-[#76d0b5]" : "text-[#7f9c98]"} /><span className="flex-1 truncate">{group.title}</span><ChevronDown size={11} className={`transition-transform ${groupExpanded ? "rotate-180" : ""}`} />
+                    </button>
+                    {groupExpanded && <div className="ml-4 space-y-0.5 border-l border-white/10 pl-1.5">
+                      {group.items.map(({ label, href, icon: Icon }) => {
+                        const active = isNavigationItemActive(href, location);
+                        return <Link key={href} href={href} className={`group flex items-center gap-1.5 rounded-md px-1.5 py-1.5 text-[10px] font-medium transition ${active ? "bg-[#1c4547] text-white" : "text-[#92aaa5] hover:bg-white/5 hover:text-white"}`} data-testid={`portal-nav-${href.split("?")[0].slice(1).replaceAll("/", "-")}`}>
+                          <Icon size={12} className={active ? "text-[#76d0b5]" : "text-[#7f9c98]"} /><span className="flex-1 truncate">{label}</span>{active && <ChevronRight size={11} className="text-[#76d0b5]" />}
+                        </Link>;
+                      })}
+                    </div>}
+                  </div>;
+                })}
+              </>}
+            </section>;
+          })}
         </nav>
-        <div className="border-t border-white/10 p-4">
-          <div className="mb-3 flex items-center gap-3 rounded-lg bg-white/[.04] p-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#214547] text-[#9fe0c8]">{isAdmin ? <ShieldCheck size={17} /> : <UsersRound size={17} />}</span>
-            <span className="min-w-0"><span className="block truncate text-xs font-semibold">{auth.name}</span><span className="block truncate text-[10px] text-[#91aaa5]">{auth.email}</span></span>
+        <div className="border-t border-white/10 p-3">
+          <div className="mb-2 flex items-center gap-2.5 rounded-lg bg-white/[.04] p-2">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#214547] text-[#9fe0c8]">{isAdmin ? <ShieldCheck size={15} /> : <UsersRound size={15} />}</span>
+            <span className="min-w-0"><span className="block truncate text-[11px] font-semibold">{auth.name}</span><span className="block truncate text-[9px] text-[#91aaa5]">{auth.email}</span></span>
           </div>
-          <button type="button" onClick={exitPortal} className="w-full rounded-lg px-3 py-2 text-left text-xs font-medium text-[#9fb6b2] transition hover:bg-white/5 hover:text-white" data-testid={isDevelopmentPortal ? "button-change-portal" : "button-sign-out"}>{isDevelopmentPortal ? "Chọn portal khác" : "Sign out"}</button>
+          <button type="button" onClick={exitPortal} className="w-full rounded-lg px-2.5 py-1.5 text-left text-[10px] font-medium text-[#9fb6b2] transition hover:bg-white/5 hover:text-white" data-testid={isDevelopmentPortal ? "button-change-portal" : "button-sign-out"}>{isDevelopmentPortal ? "Chọn portal khác" : "Đăng xuất"}</button>
         </div>
       </aside>
 
-      <div className="min-h-screen lg:pl-[252px]">
-        <header className="sticky top-0 z-20 flex h-[66px] items-center justify-between border-b border-[#dde8e4] bg-[#f9fcfa]/95 px-4 backdrop-blur-md sm:px-7">
-          <div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#e2f1ec] text-[#257c73] lg:hidden"><Droplets size={18} /></span><div><p className="text-[9px] font-bold uppercase tracking-[.17em] text-[#65817b]">WashConnect / {isAdmin ? "Platform" : "Partner"}</p><p className="text-sm font-semibold text-[#294447]">{location.startsWith("/configuration/wash-models/") ? "Wash Model 360" : currentNavigationItem?.label ?? "Network workspace"}</p></div></div>
+      <div className="min-h-screen lg:pl-[224px]">
+        <header className="sticky top-0 z-20 flex h-[56px] items-center justify-between border-b border-[#dde8e4] bg-[#f9fcfa]/95 px-4 backdrop-blur-md sm:px-6">
+          <div className="flex items-center gap-2.5"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#e2f1ec] text-[#257c73] lg:hidden"><Droplets size={16} /></span><div><p className="text-[8px] font-bold uppercase tracking-[.15em] text-[#65817b]">WashConnect / {isAdmin ? "Platform" : "Partner"}</p><p className="text-[13px] font-semibold text-[#294447]">{location.startsWith("/configuration/wash-models/") ? "Wash Model 360" : currentNavigationItem?.label ?? "Network workspace"}</p></div></div>
           <div className="flex items-center gap-2">{isDevelopmentPortal ? <><span className="hidden items-center gap-2 rounded-full border border-[#d8e7e1] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#55736e] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#38a985]" /> Development · quyền thử nghiệm</span><button type="button" onClick={exitPortal} className="rounded-lg border border-[#d8e7e1] bg-white px-3 py-2 text-[10px] font-semibold text-[#55736e] hover:text-[#176c70]" data-testid="button-change-portal-header">Chọn portal</button></> : <span className="hidden items-center gap-2 rounded-full border border-[#d8e7e1] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#55736e] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#38a985]" /> Access scope active</span>}<Link href="/support" className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d9e5e1] bg-white text-[#718984] hover:text-[#176c70]" aria-label="Help"><CircleHelp size={16} /></Link></div>
         </header>
-        <div className="border-b border-[#e1eae6] bg-white px-4 py-2.5 lg:hidden">
-          <nav className="space-y-2" aria-label="Mobile navigation">{navigation.map((section) => <div key={section.title || "overview"}>
-            {section.title && <span className="mb-1 block px-1 text-[9px] font-bold uppercase tracking-[.1em] text-[#829793]">{section.title}</span>}
-            {section.items.length > 0 && <div className="flex gap-1 overflow-x-auto">{section.items.map(({ label, href, icon: Icon }) => <Link key={href} href={href} className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${isNavigationItemActive(href, location) ? "bg-[#e7f3ee] text-[#176c70]" : "text-[#6c817c] hover:bg-[#f1f6f3]"}`}><Icon size={14} />{label}</Link>)}</div>}
-            {section.groups?.length ? <>
-              <select value={mobileAdminGroup} onChange={(event) => setMobileAdminGroup(event.target.value)} className="mb-2 h-9 max-w-full rounded-lg border border-[#dce7e3] bg-[#fbfdfb] px-3 text-xs font-semibold text-[#405c58]" aria-label="Configuration category">
-                {section.groups.map((group) => <option key={group.title} value={group.title}>{group.title}</option>)}
+        <div className="border-b border-[#e1eae6] bg-white px-3 py-2 lg:hidden">
+          <nav className="space-y-2" aria-label="Mobile navigation">
+            <select value={mobileSection} onChange={(event) => setMobileSection(event.target.value)} className="h-8 w-full rounded-lg border border-[#dce7e3] bg-[#fbfdfb] px-2.5 text-[11px] font-semibold text-[#405c58]" aria-label="Chọn nhóm menu">
+              {navigation.map((section) => <option key={section.title || "overview"} value={section.title || "overview"}>{section.title.replace(/^\d+\s*[·.]\s*/, "") || "Overview"}</option>)}
+            </select>
+            {selectedMobileSection?.items.length ? <div className="flex gap-1 overflow-x-auto pb-0.5">
+              {selectedMobileSection.items.map(({ label, href, icon: Icon }) => <Link key={href} href={href} className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[10px] font-semibold ${isNavigationItemActive(href, location) ? "bg-[#e7f3ee] text-[#176c70]" : "text-[#6c817c] hover:bg-[#f1f6f3]"}`}><Icon size={12} />{label}</Link>)}
+            </div> : null}
+            {selectedMobileSection?.groups?.length ? <>
+              <select value={mobileAdminGroup} onChange={(event) => setMobileAdminGroup(event.target.value)} className="h-8 w-full rounded-lg border border-[#dce7e3] bg-[#fbfdfb] px-2.5 text-[10px] font-semibold text-[#405c58]" aria-label="Chọn nhóm cấu hình">
+                {selectedMobileSection.groups.map((group) => <option key={group.title} value={group.title}>{group.title}</option>)}
               </select>
-              {section.groups.find((group) => group.title === mobileAdminGroup) && <div className="flex gap-1 overflow-x-auto">
-                {section.groups.find((group) => group.title === mobileAdminGroup)!.items.map(({ label, href, icon: Icon }) => <Link key={href} href={href} className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${isNavigationItemActive(href, location) ? "bg-[#e7f3ee] text-[#176c70]" : "text-[#6c817c] hover:bg-[#f1f6f3]"}`}><Icon size={14} />{label}</Link>)}
+              {selectedMobileSection.groups.find((group) => group.title === mobileAdminGroup) && <div className="flex gap-1 overflow-x-auto pb-0.5">
+                {selectedMobileSection.groups.find((group) => group.title === mobileAdminGroup)!.items.map(({ label, href, icon: Icon }) => <Link key={href} href={href} className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[10px] font-semibold ${isNavigationItemActive(href, location) ? "bg-[#e7f3ee] text-[#176c70]" : "text-[#6c817c] hover:bg-[#f1f6f3]"}`}><Icon size={12} />{label}</Link>)}
               </div>}
             </> : null}
-          </div>)}</nav>
+          </nav>
         </div>
-        <main className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-7 lg:py-8">{children}</main>
-        <footer className="flex items-center justify-between border-t border-[#e0e9e5] px-4 py-4 text-[10px] text-[#8a9b96] sm:px-7"><span>WashConnect · Tenant-scoped management</span><span className="hidden items-center gap-1.5 sm:flex"><FileChartColumn size={12} /> Activity is limited to assigned scope</span></footer>
+        <main className="mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-5 lg:py-5">{children}</main>
+        <footer className="flex items-center justify-between border-t border-[#e0e9e5] px-3 py-3 text-[9px] text-[#8a9b96] sm:px-5"><span>WashConnect · Tenant-scoped management</span><span className="hidden items-center gap-1.5 sm:flex"><FileChartColumn size={11} /> Activity is limited to assigned scope</span></footer>
       </div>
     </div>
   );

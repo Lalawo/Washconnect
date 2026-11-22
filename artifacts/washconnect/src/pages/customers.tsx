@@ -232,7 +232,7 @@ export default function Customers() {
   }
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <div className="wc-module space-y-4 animate-in fade-in duration-300">
       <ModuleHeader
         eyebrow="Khách hàng · Customer 360"
         title="Quản lý khách hàng"
@@ -262,36 +262,36 @@ export default function Customers() {
         }}
       />
       {createNotice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{createNotice}</p>}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3">
         <MetricCard label="Khách hàng" value={visibleCustomers.length} note="Theo bộ lọc hiện tại" />
         <MetricCard label="Tổng lượt ghé" value={visibleCustomers.reduce((sum, customer) => sum + customer.totalVisits, 0)} note="Phiên và lượt tại trạm" color="green" />
-        <MetricCard label="Tổng điểm hiện có" value={visibleCustomers.reduce((sum, customer) => sum + customer.points, 0).toLocaleString("vi-VN")} note="Trong danh sách đang xem" color="amber" />
+        <MetricCard label="Tổng chi tiêu" value={formatMoney(visibleCustomers.reduce((sum, customer) => sum + customer.totalSpend, 0))} note="Theo bộ lọc hiện tại" color="amber" />
       </div>
 
       <Card className="overflow-hidden rounded-xl border-slate-200">
-        <div className="flex flex-col gap-3 border-b bg-white p-4 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <Input placeholder="Tìm theo tên hoặc số điện thoại..." value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} className="pl-9" aria-label="Tìm khách hàng" />
+        <div className="flex flex-wrap items-center gap-2 border-b bg-white p-3">
+          <div className="relative min-w-[220px] flex-[1_1_240px]">
+            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+            <Input placeholder="Tìm tên hoặc số điện thoại…" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} className="h-9 pl-9 text-xs" aria-label="Tìm khách hàng" />
           </div>
-          <select value={tierFilter} onChange={(event) => setTierFilter(event.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Lọc theo hạng thành viên">
+          <select value={tierFilter} onChange={(event) => setTierFilter(event.target.value)} className="h-9 min-w-[135px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc theo hạng thành viên">
             <option value="all">Tất cả hạng thành viên</option>
             {tiers.map((tier) => <option key={tier} value={tier}>{tier}</option>)}
           </select>
-          <select value={customerTypeFilter} onChange={(event) => setCustomerTypeFilter(event.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Lọc theo loại khách hàng" data-testid="select-customer-type">
+          <select value={customerTypeFilter} onChange={(event) => setCustomerTypeFilter(event.target.value)} className="h-9 min-w-[125px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc theo loại khách hàng" data-testid="select-customer-type">
             <option value="all">Tất cả loại khách</option>
             <option value="individual">Cá nhân</option>
             <option value="business">Doanh nghiệp</option>
           </select>
-          <select value={partnerFilter} onChange={(event) => { setPartnerFilter(event.target.value); setLocationFilter(""); }} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Lọc theo đối tác" data-testid="select-customer-partner">
+          <select value={partnerFilter} onChange={(event) => { setPartnerFilter(event.target.value); setLocationFilter(""); }} className="h-9 min-w-[150px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc theo đối tác" data-testid="select-customer-partner">
             <option value="">Tất cả đối tác</option>
             {(partnersQuery.data ?? []).map((partner) => <option key={partner.id} value={partner.id}>{partner.partnerName}</option>)}
           </select>
-          <select value={provinceFilter} onChange={(event) => { setProvinceFilter(event.target.value); setLocationFilter(""); }} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Lọc theo tỉnh thành" data-testid="select-customer-province">
+          <select value={provinceFilter} onChange={(event) => { setProvinceFilter(event.target.value); setLocationFilter(""); }} className="h-9 min-w-[150px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc theo tỉnh thành" data-testid="select-customer-province">
             <option value="">Tất cả tỉnh / thành</option>
             {(provincesQuery.data ?? []).map((province) => <option key={province.id} value={province.id}>{province.provinceName}</option>)}
           </select>
-          <select value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Lọc theo trạm" data-testid="select-customer-location">
+          <select value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)} className="h-9 min-w-[150px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc theo trạm" data-testid="select-customer-location">
             <option value="">Tất cả trạm</option>
             {filteredLocations.map((location) => <option key={location.id} value={location.id}>{location.locationName}</option>)}
           </select>
@@ -303,24 +303,21 @@ export default function Customers() {
         ) : (
           <div className="overflow-x-auto">
             <Table>
-              <TableHeader><TableRow><TableHead>Mã / khách hàng</TableHead><TableHead>Điện thoại</TableHead><TableHead>Loại</TableHead><TableHead className="text-right">Số xe</TableHead><TableHead className="text-right">Lượt</TableHead><TableHead className="text-right">Tổng chi tiêu</TableHead><TableHead>Lần ghé gần nhất</TableHead><TableHead>Trạm thường dùng</TableHead><TableHead>Partner</TableHead><TableHead>Hạng</TableHead><TableHead className="w-12" /></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Khách hàng</TableHead><TableHead>Liên hệ</TableHead><TableHead>Phương tiện & lượt</TableHead><TableHead>Chi tiêu</TableHead><TableHead>Lần ghé / trạm thường dùng</TableHead><TableHead>Partner / tỉnh thành</TableHead><TableHead>Hạng</TableHead><TableHead className="w-10" /></TableRow></TableHeader>
               <TableBody>
                 {visibleCustomers.map((customer) => (
                   <TableRow key={customer.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setSelectedCustomerId(customer.id)}>
-                    <TableCell className="font-semibold"><span className="font-mono text-[10px] text-slate-400">KH-{String(customer.id).padStart(6, "0")}</span><p>{customer.name}</p>{customer.businessNames?.[0] && <p className="mt-1 text-xs font-normal text-slate-500">{customer.businessNames.join(", ")}</p>}</TableCell>
-                    <TableCell>{customer.phone}</TableCell>
-                    <TableCell>{customer.customerType === "business" ? "Doanh nghiệp" : "Cá nhân"}</TableCell>
-                    <TableCell className="text-right">{customer.vehicleCount}</TableCell>
-                    <TableCell className="text-right">{customer.totalVisits}</TableCell>
-                    <TableCell className="text-right font-medium">{formatMoney(customer.totalSpend)}</TableCell>
-                    <TableCell className="text-slate-500">{customer.lastVisit ? new Date(customer.lastVisit).toLocaleDateString("vi-VN") : "Chưa có lượt ghé"}</TableCell>
-                    <TableCell>{customer.preferredSite || "Chưa có dữ liệu"}</TableCell>
-                    <TableCell>{customer.partnerName || "—"}</TableCell>
+                    <TableCell><span className="font-mono text-[9px] text-slate-400">KH-{String(customer.id).padStart(6, "0")}</span><p className="font-semibold">{customer.name}</p>{customer.businessNames?.[0] && <p className="mt-0.5 text-[10px] text-slate-500">{customer.businessNames.join(", ")}</p>}</TableCell>
+                    <TableCell><p>{customer.phone}</p><p className="text-[10px] text-slate-500">{customer.customerType === "business" ? "Doanh nghiệp" : "Cá nhân"}</p></TableCell>
+                    <TableCell><p>{customer.vehicleCount} xe</p><p className="text-[10px] text-slate-500">{customer.totalVisits} lượt</p></TableCell>
+                    <TableCell><p className="font-semibold">{formatMoney(customer.totalSpend)}</p><p className="text-[10px] text-slate-500">{customer.points.toLocaleString("vi-VN")} điểm</p></TableCell>
+                    <TableCell><p>{customer.lastVisit ? new Date(customer.lastVisit).toLocaleDateString("vi-VN") : "Chưa ghé"}</p><p className="max-w-[180px] truncate text-[10px] text-slate-500">{customer.preferredSite || "Chưa có trạm thường dùng"}</p></TableCell>
+                    <TableCell><p>{customer.partnerName || "—"}</p><p className="text-[10px] text-slate-500">{customer.provinceName || "Chưa rõ tỉnh thành"}</p></TableCell>
                     <TableCell><Badge variant="outline" className={`capitalize ${tierClass(customer.membershipTier)}`}>{customer.membershipTier}</Badge></TableCell>
-                    <TableCell><Button variant="ghost" size="icon" aria-label={`Xem ${customer.name}`}><Eye className="h-4 w-4 text-slate-500" /></Button></TableCell>
+                    <TableCell><Button variant="ghost" size="icon" aria-label={`Xem ${customer.name}`} className="h-8 w-8"><Eye className="h-3.5 w-3.5 text-slate-500" /></Button></TableCell>
                   </TableRow>
                 ))}
-                {!visibleCustomers.length && <TableRow><TableCell colSpan={11} className="h-28 text-center text-slate-500">Không có khách hàng phù hợp với bộ lọc.</TableCell></TableRow>}
+                {!visibleCustomers.length && <TableRow><TableCell colSpan={8} className="h-24 text-center text-slate-500">Không có khách hàng phù hợp với bộ lọc.</TableCell></TableRow>}
               </TableBody>
             </Table>
           </div>
@@ -383,25 +380,24 @@ export function Customer360Page() {
   const customers = customersQuery.data ?? [];
 
   return (
-    <div className="space-y-5">
+      <div className="wc-module space-y-4">
       <ModuleHeader
         eyebrow="Customer & Vehicle · Master Data"
         title="Customer 360"
         description="Hồ sơ khách hàng tập trung, tổng hợp xe, hoạt động dịch vụ, giao dịch và quyền lợi từ các đối tác, trạm đã ghi nhận."
         actions={<Link href="/customers" className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent">Customer List</Link>}
       />
-      <div className="grid gap-4 xl:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid gap-3 xl:grid-cols-[280px_minmax(0,1fr)]">
         <Card className="overflow-hidden rounded-xl border-slate-200">
-          <div className="border-b p-4">
-            <p className="text-sm font-semibold">Tra cứu khách hàng</p>
-            <p className="mt-1 text-xs text-slate-500">Tìm theo tên hoặc số điện thoại.</p>
-            <Input value={search} onChange={(event) => setSearch(event.target.value)} className="mt-3" placeholder="Nhập tên hoặc số điện thoại…" aria-label="Tìm hồ sơ Customer 360" data-testid="input-customer-360-search" />
+          <div className="border-b p-3">
+            <p className="text-xs font-semibold">Tra cứu khách hàng</p>
+            <Input value={search} onChange={(event) => setSearch(event.target.value)} className="mt-2 h-9 text-xs" placeholder="Tên hoặc số điện thoại…" aria-label="Tìm hồ sơ Customer 360" data-testid="input-customer-360-search" />
           </div>
           <div className="max-h-[70vh] divide-y overflow-y-auto">
             {customersQuery.isLoading ? <p className="p-5 text-sm text-slate-500">Đang tải danh sách…</p>
               : customersQuery.isError ? <p role="alert" className="p-5 text-sm text-rose-700">{getApiError(customersQuery.error)}</p>
                 : customers.map((customer: CustomerListItem) => (
-                  <button key={customer.id} type="button" onClick={() => setSelectedId(customer.id)} className={`w-full p-4 text-left transition hover:bg-slate-50 ${selectedId === customer.id ? "bg-emerald-50" : ""}`} data-testid={`button-customer-360-${customer.id}`}>
+                  <button key={customer.id} type="button" onClick={() => setSelectedId(customer.id)} className={`w-full p-3 text-left transition hover:bg-slate-50 ${selectedId === customer.id ? "bg-emerald-50" : ""}`} data-testid={`button-customer-360-${customer.id}`}>
                     <span className="font-mono text-[10px] text-slate-400">KH-{String(customer.id).padStart(6, "0")}</span>
                     <span className="mt-1 block text-sm font-semibold text-slate-800">{customer.name}</span>
                     <span className="mt-1 block text-xs text-slate-500">{customer.phone} · {customer.totalVisits} lượt · {formatMoney(customer.totalSpend)}</span>
@@ -410,8 +406,8 @@ export function Customer360Page() {
             {!customersQuery.isLoading && !customersQuery.isError && !customers.length && <p className="p-5 text-sm text-slate-500">Không tìm thấy hồ sơ phù hợp.</p>}
           </div>
         </Card>
-        <Card className="min-h-[500px] rounded-xl border-slate-200 p-4 sm:p-6">
-          {selectedId === null ? <div className="flex min-h-[420px] items-center justify-center text-center"><div><UsersRound className="mx-auto h-9 w-9 text-slate-300" /><p className="mt-3 text-sm font-semibold text-slate-700">Chọn một khách hàng</p><p className="mt-1 text-xs text-slate-500">Hồ sơ 360 sẽ hiển thị tại đây.</p></div></div>
+        <Card className="min-h-[440px] rounded-xl border-slate-200 p-3 sm:p-4">
+          {selectedId === null ? <div className="flex min-h-[380px] items-center justify-center text-center"><div><UsersRound className="mx-auto h-8 w-8 text-slate-300" /><p className="mt-2 text-xs font-semibold text-slate-700">Chọn một khách hàng</p><p className="mt-1 text-[10px] text-slate-500">Hồ sơ 360 sẽ hiển thị tại đây.</p></div></div>
             : detailQuery.isLoading ? <p className="py-12 text-center text-sm text-slate-500">Đang tải hồ sơ…</p>
               : detailQuery.isError ? <p role="alert" className="py-8 text-sm text-rose-700">{getApiError(detailQuery.error)}</p>
                 : detailQuery.data ? <CustomerDetailPanel detail={detailQuery.data} onSaved={() => {
@@ -647,7 +643,7 @@ function CustomerDetailPanel({ detail, onSaved }: { detail: CustomerDetail; onSa
   }
 
   return (
-    <div className="space-y-5">
+    <div className="wc-module space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h3 className="text-xl font-bold text-slate-900">{detail.name}</h3><p className="text-sm text-slate-500">{detail.phone}{detail.email ? ` · ${detail.email}` : ""}</p><p className="mt-1 text-xs uppercase tracking-wide text-slate-400">{detail.customerType === "business" ? "Tài khoản doanh nghiệp" : "Khách hàng cá nhân"}</p></div>
         <div className="flex items-center gap-2"><Badge variant="outline" className={`capitalize ${tierClass(detail.membershipTier)}`}>{detail.membershipTier}</Badge><Button size="sm" variant="outline" onClick={() => setEditing((current) => !current)}><Edit3 className="mr-1.5 h-3.5 w-3.5" />{editing ? "Đóng sửa" : "Sửa hồ sơ"}</Button></div>

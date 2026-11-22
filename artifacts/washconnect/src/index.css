@@ -255,6 +255,14 @@
 .wc-module .wc-eyebrow { color: var(--wc-teal); }
 .wc-module .wc-header-actions { width: 100%; }
 .wc-module .wc-header-actions > :is(select, button) { max-width: 100%; }
+.wc-module .module-heading { border-color: #e2eae8; box-shadow: 0 1px 2px rgb(34 57 62 / 3%); }
+.wc-module .module-heading h1 { letter-spacing: -0.035em; }
+.wc-shell main .module-heading { border-color: #e2eae8; box-shadow: 0 1px 2px rgb(34 57 62 / 3%); }
+.wc-shell main table thead th { padding: .6rem .75rem; font-size: 9px; white-space: nowrap; }
+.wc-shell main table tbody td { padding: .65rem .75rem; font-size: 12px; }
+.wc-shell main .wc-header-actions button { min-height: 2.25rem; }
+.wc-shell main :is(input, select):not([type="checkbox"]):not([type="radio"]) { min-height: 2.25rem; }
+.wc-shell .wc-sidebar { box-shadow: 8px 0 24px rgb(9 30 32 / 8%); }
 @media (min-width: 640px) {
   .wc-module .wc-header-actions { width: auto; }
 }

@@ -226,7 +226,7 @@ export default function VehiclesPage() {
   };
 
   return (
-    <div className="space-y-6 animate-in fade-in duration-300">
+    <div className="wc-module space-y-4 animate-in fade-in duration-300">
       <ModuleHeader
         eyebrow="Danh mục · Vehicle master"
         title="Quản lý phương tiện"
@@ -248,33 +248,33 @@ export default function VehiclesPage() {
       />
       {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" data-testid="status-vehicle-update">{notice}</p>}
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-3">
         <MetricCard label="Phương tiện" value={vehicles.length} note="Theo kết quả tra cứu" />
         <MetricCard label="Tổng lượt rửa" value={vehicles.reduce((sum, vehicle) => sum + vehicle.totalVisits, 0).toLocaleString("vi-VN")} note="Lịch sử đã ghi nhận" color="green" />
         <MetricCard label="Ô tô & xe thương mại" value={vehicles.filter((vehicle) => vehicle.vehicleType !== "motorcycle").length} note="Trong danh sách đang xem" color="blue" />
       </div>
 
       <Card className="overflow-hidden rounded-xl border-slate-200">
-        <div className="flex flex-col gap-3 border-b bg-white p-4 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm biển số, tên hoặc số điện thoại chủ xe…" className="pl-9" aria-label="Tìm phương tiện" data-testid="input-search-vehicles" />
+        <div className="flex flex-wrap items-center gap-2 border-b bg-white p-3">
+          <div className="relative min-w-[220px] flex-[1_1_240px]">
+            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+            <Input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm biển số, tên hoặc điện thoại…" className="h-9 pl-9 text-xs" aria-label="Tìm phương tiện" data-testid="input-search-vehicles" />
           </div>
-          <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Lọc loại phương tiện" data-testid="select-vehicle-type">
+          <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)} className="h-9 min-w-[130px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc loại phương tiện" data-testid="select-vehicle-type">
             <option value="all">Tất cả loại xe</option>
             <option value="car">Ô tô</option>
             <option value="motorcycle">Xe máy</option>
             <option value="commercial">Xe thương mại</option>
           </select>
-          <select value={partnerFilter} onChange={(event) => { setPartnerFilter(event.target.value); setLocationFilter(""); }} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Lọc xe theo đối tác" data-testid="select-vehicle-partner">
+          <select value={partnerFilter} onChange={(event) => { setPartnerFilter(event.target.value); setLocationFilter(""); }} className="h-9 min-w-[150px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc xe theo đối tác" data-testid="select-vehicle-partner">
             <option value="">Tất cả đối tác</option>
             {(partnersQuery.data ?? []).map((partner) => <option key={partner.id} value={partner.id}>{partner.partnerName}</option>)}
           </select>
-          <select value={provinceFilter} onChange={(event) => { setProvinceFilter(event.target.value); setLocationFilter(""); }} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Lọc xe theo tỉnh thành" data-testid="select-vehicle-province">
+          <select value={provinceFilter} onChange={(event) => { setProvinceFilter(event.target.value); setLocationFilter(""); }} className="h-9 min-w-[150px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc xe theo tỉnh thành" data-testid="select-vehicle-province">
             <option value="">Tất cả tỉnh / thành</option>
             {(provincesQuery.data ?? []).map((province) => <option key={province.id} value={province.id}>{province.provinceName}</option>)}
           </select>
-          <select value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Lọc xe theo trạm" data-testid="select-vehicle-location">
+          <select value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)} className="h-9 min-w-[150px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc xe theo trạm" data-testid="select-vehicle-location">
             <option value="">Tất cả trạm</option>
             {filteredLocations.map((location) => <option key={location.id} value={location.id}>{location.locationName}</option>)}
           </select>
@@ -286,7 +286,7 @@ export default function VehiclesPage() {
         ) : (
           <div className="overflow-x-auto">
             <Table>
-              <TableHeader><TableRow><TableHead>Mã / phương tiện</TableHead><TableHead>Chủ sở hữu</TableHead><TableHead>Tỉnh / thành</TableHead><TableHead>Partner / trạm gần nhất</TableHead><TableHead>Lịch sử</TableHead><TableHead>Chi tiêu</TableHead><TableHead>Lần rửa gần nhất</TableHead><TableHead className="w-12" /></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Phương tiện</TableHead><TableHead>Chủ sở hữu</TableHead><TableHead>Địa bàn / trạm</TableHead><TableHead>Lịch sử</TableHead><TableHead>Chi tiêu</TableHead><TableHead>Lần rửa gần nhất</TableHead><TableHead className="w-10" /></TableRow></TableHeader>
               <TableBody>
                 {vehicles.map((vehicle) => (
                   <TableRow key={vehicle.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setSelectedVehicle(vehicle)} data-testid={`row-vehicle-${vehicle.id}`}>
@@ -295,15 +295,14 @@ export default function VehiclesPage() {
                       <p className="mt-1 text-xs text-slate-500">{[vehicle.brand, vehicle.model, vehicle.color, vehicleTypeLabel(vehicle.vehicleType)].filter(Boolean).join(" · ")}</p>
                     </TableCell>
                     <TableCell><p className="font-medium">{vehicle.ownerName}</p><p className="text-xs text-slate-500">{vehicle.ownerPhone}</p></TableCell>
-                    <TableCell>{vehicle.provinceName || "—"}</TableCell>
-                    <TableCell><p>{vehicle.partnerName || "—"}</p><p className="text-xs text-slate-500">{vehicle.lastSite || "Chưa ghi nhận trạm"}</p></TableCell>
+                    <TableCell><p>{vehicle.provinceName || "Chưa rõ tỉnh thành"}</p><p className="max-w-[170px] truncate text-[10px] text-slate-500">{vehicle.partnerName || "Chưa gắn partner"} · {vehicle.lastSite || "Chưa ghi nhận trạm"}</p></TableCell>
                     <TableCell><Badge variant="secondary">{vehicle.totalVisits} lượt rửa</Badge><p className="mt-1 text-[11px] text-slate-500">{vehicle.plateHistory?.length ?? 0} biển số đã ghi nhận</p></TableCell>
                     <TableCell className="font-medium">{formatMoney(vehicle.totalSpend)}</TableCell>
                     <TableCell className="text-sm text-slate-600">{vehicle.lastWash ? formatDateTime(vehicle.lastWash) : "Chưa có dữ liệu"}</TableCell>
                     <TableCell><Button type="button" variant="ghost" size="icon" aria-label={`Mở ${vehicle.plateNumber}`} onClick={(event) => { event.stopPropagation(); setSelectedVehicle(vehicle); }} data-testid={`button-view-vehicle-${vehicle.id}`}><Eye className="h-4 w-4 text-slate-500" /></Button></TableCell>
                   </TableRow>
                 ))}
-                {!vehicles.length && <TableRow><TableCell colSpan={8} className="h-28 text-center text-slate-500">Không tìm thấy phương tiện phù hợp.</TableCell></TableRow>}
+                {!vehicles.length && <TableRow><TableCell colSpan={7} className="h-24 text-center text-slate-500">Không tìm thấy phương tiện phù hợp.</TableCell></TableRow>}
               </TableBody>
             </Table>
           </div>
@@ -357,23 +356,23 @@ export function Vehicle360Page() {
   };
 
   return (
-    <div className="space-y-5">
+    <div className="wc-module space-y-4">
       <ModuleHeader
         eyebrow="Customer & Vehicle · Master Data"
         title="Vehicle 360"
         description="Tra cứu hồ sơ xe trên toàn mạng lưới: chủ xe, biển số cũ, lượt rửa, giao dịch, trạm và sự kiện ANPR được ghi nhận."
         actions={<Link href="/vehicles" className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent">Vehicle List</Link>}
       />
-      <div className="grid gap-4 xl:grid-cols-[340px_minmax(0,1fr)]">
+      <div className="grid gap-3 xl:grid-cols-[280px_minmax(0,1fr)]">
         <Card className="overflow-hidden rounded-xl border-slate-200">
-          <div className="border-b p-4">
-            <p className="text-sm font-semibold">Tra cứu phương tiện</p>
-            <Input value={search} onChange={(event) => setSearch(event.target.value)} className="mt-3" placeholder="Biển số, tên hoặc điện thoại chủ xe…" aria-label="Tìm hồ sơ Vehicle 360" data-testid="input-vehicle-360-search" />
+          <div className="border-b p-3">
+            <p className="text-xs font-semibold">Tra cứu phương tiện</p>
+            <Input value={search} onChange={(event) => setSearch(event.target.value)} className="mt-2 h-9 text-xs" placeholder="Biển số, tên hoặc điện thoại…" aria-label="Tìm hồ sơ Vehicle 360" data-testid="input-vehicle-360-search" />
           </div>
           <div className="max-h-[70vh] divide-y overflow-y-auto">
             {vehiclesQuery.isLoading ? <p className="p-5 text-sm text-slate-500">Đang tải phương tiện…</p>
               : vehiclesQuery.isError ? <p role="alert" className="p-5 text-sm text-rose-700">{getApiError(vehiclesQuery.error)}</p>
-                : vehicles.map((vehicle) => <button key={vehicle.id} type="button" onClick={() => setSelected(vehicle)} className={`w-full p-4 text-left transition hover:bg-slate-50 ${selected?.id === vehicle.id ? "bg-emerald-50" : ""}`} data-testid={`button-vehicle-360-${vehicle.id}`}>
+                : vehicles.map((vehicle) => <button key={vehicle.id} type="button" onClick={() => setSelected(vehicle)} className={`w-full p-3 text-left transition hover:bg-slate-50 ${selected?.id === vehicle.id ? "bg-emerald-50" : ""}`} data-testid={`button-vehicle-360-${vehicle.id}`}>
                   <span className="font-mono text-[10px] text-slate-400">XE-{String(vehicle.id).padStart(6, "0")}</span>
                   <span className="mt-1 block font-mono text-sm font-bold">{vehicle.plateNumber}</span>
                   <span className="mt-1 block text-xs text-slate-500">{vehicle.ownerName} · {vehicle.totalVisits} lượt · {formatMoney(vehicle.totalSpend)}</span>
@@ -381,7 +380,7 @@ export function Vehicle360Page() {
             {!vehiclesQuery.isLoading && !vehiclesQuery.isError && !vehicles.length && <p className="p-5 text-sm text-slate-500">Không tìm thấy phương tiện phù hợp.</p>}
           </div>
         </Card>
-        <Card className="min-h-[500px] rounded-xl border-slate-200 p-4 sm:p-6">
+        <Card className="min-h-[440px] rounded-xl border-slate-200 p-3 sm:p-4">
           {selected ? <VehicleDetailPanel vehicle={selected} onSaved={refresh} />
             : <div className="flex min-h-[420px] items-center justify-center text-center"><div><UsersRound className="mx-auto h-9 w-9 text-slate-300" /><p className="mt-3 text-sm font-semibold text-slate-700">Chọn một phương tiện</p><p className="mt-1 text-xs text-slate-500">Hồ sơ 360 sẽ hiển thị tại đây.</p></div></div>}
         </Card>
@@ -595,7 +594,7 @@ function VehicleDetailPanel({
   ].sort((a, b) => b.at.localeCompare(a.at));
 
   return (
-    <div className="space-y-5">
+    <div className="wc-module space-y-4">
       <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border bg-slate-50 p-4">
         <div><p className="font-mono text-xl font-bold tracking-wide">{detail.plateNumber}</p><p className="mt-1 text-sm text-slate-600">{vehicleTypeLabel(detail.vehicleType)} · {detail.brand || "Chưa rõ hãng"} {detail.model ?? ""}</p></div>
         <Badge variant="outline" className="capitalize">{detail.ownerTier}</Badge>

@@ -15,13 +15,13 @@ export function ModuleHeader({ eyebrow, title, description, actions }: {
     setBreadcrumb(`${eyebrow} > ${title}`);
   }, [eyebrow, setBreadcrumb, title]);
   return (
-    <div className="module-heading flex flex-col gap-4 rounded-xl border border-[#dce6e7] bg-[#f8fbfa] p-4 sm:flex-row sm:items-end sm:justify-between sm:p-5">
+    <div className="module-heading flex flex-col gap-3 rounded-xl border border-[#dce6e7] bg-white p-3.5 sm:flex-row sm:items-center sm:justify-between sm:p-4">
       <div>
-        <p className="wc-eyebrow text-[10px] font-bold uppercase tracking-[.16em]">{eyebrow}</p>
-        <h1 className="mt-1 text-[1.75rem] font-bold leading-tight text-[#21313a] sm:text-3xl">{title}</h1>
-        <p className="mt-1 max-w-2xl text-[13px] leading-relaxed text-[#697b83]">{description}</p>
+        <p className="wc-eyebrow text-[9px] font-bold uppercase tracking-[.14em]">{eyebrow}</p>
+        <h1 className="mt-0.5 text-2xl font-bold leading-tight text-[#21313a] sm:text-[1.65rem]">{title}</h1>
+        <p className="mt-1 max-w-2xl text-xs leading-relaxed text-[#697b83]">{description}</p>
       </div>
-      {actions && <div className="wc-header-actions shrink-0">{actions}</div>}
+      {actions && <div className="wc-header-actions flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -40,11 +40,11 @@ export function MetricCard({ label, value, note, color = "blue" }: {
   };
   return (
     <Card className="rounded-xl border-slate-200 bg-[#fbfdfc] shadow-sm">
-      <CardContent className="relative overflow-hidden p-4 sm:p-5">
+      <CardContent className="relative overflow-hidden p-3 sm:p-3.5">
         <span className="absolute bottom-0 left-0 top-0 w-1 bg-[#8fbfba]" />
-        <p className="text-[11px] font-semibold uppercase tracking-[.08em] text-[#697b83]">{label}</p>
-        <p className="mt-1.5 text-2xl font-bold tracking-tight text-[#21313a]">{value}</p>
-        <Badge variant="secondary" className={`mt-2 border-0 text-[10px] ${colors[color]}`}>{note}</Badge>
+        <p className="text-[10px] font-semibold uppercase tracking-[.07em] text-[#697b83]">{label}</p>
+        <p className="mt-1 text-xl font-bold tracking-tight text-[#21313a]">{value}</p>
+        <Badge variant="secondary" className={`mt-1.5 max-w-full border-0 text-[9px] ${colors[color]}`}>{note}</Badge>
       </CardContent>
     </Card>
   );
