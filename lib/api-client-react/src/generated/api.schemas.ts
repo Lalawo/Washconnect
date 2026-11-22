@@ -2686,6 +2686,7 @@ export type NationwideBiSummary = {
   revenue: number;
   completedWashes: number;
   uniqueCustomers: number;
+  uniqueVehicles: number;
   repeatCustomers: number;
   repeatCustomerRate: number;
   packageRedemptions: number;
@@ -2707,6 +2708,20 @@ export type NationwideBiByModeItem = {
   washes: number;
 };
 
+export type NationwideBiByVehicleTypeItem = {
+  type: string;
+  revenue: number;
+  washes: number;
+  uniqueVehicles: number;
+};
+
+export type NationwideBiByCustomerTypeItem = {
+  type: string;
+  revenue: number;
+  washes: number;
+  uniqueCustomers: number;
+};
+
 export type NationwideBiBranchesItem = {
   branchId: number;
   branchName: string;
@@ -2718,6 +2733,10 @@ export type NationwideBiBranchesItem = {
   regionId?: string | null;
   /** @nullable */
   regionName?: string | null;
+  /** @nullable */
+  provinceId?: string | null;
+  /** @nullable */
+  provinceName?: string | null;
   revenue: number;
   washes: number;
   uniqueCustomers: number;
@@ -2734,7 +2753,44 @@ export interface NationwideBi {
   summary: NationwideBiSummary;
   trend: NationwideBiTrendItem[];
   byMode: NationwideBiByModeItem[];
+  byVehicleType: NationwideBiByVehicleTypeItem[];
+  byCustomerType: NationwideBiByCustomerTypeItem[];
   branches: NationwideBiBranchesItem[];
+}
+
+/**
+ * @nullable
+ */
+export type AdminAuditLogBeforeData = { [key: string]: unknown } | null;
+
+/**
+ * @nullable
+ */
+export type AdminAuditLogAfterData = { [key: string]: unknown } | null;
+
+export interface AdminAuditLog {
+  id: string;
+  /** @nullable */
+  actorName: string | null;
+  /** @nullable */
+  actorEmail: string | null;
+  portalType: string;
+  action: string;
+  module: string;
+  entityType: string;
+  entityId: string;
+  /** @nullable */
+  beforeData: AdminAuditLogBeforeData;
+  /** @nullable */
+  afterData: AdminAuditLogAfterData;
+  createdAt: string;
+}
+
+export interface AdminAuditLogPage {
+  items: AdminAuditLog[];
+  total: number;
+  page: number;
+  pageSize: number;
 }
 
 export type MembershipListItemTier = typeof MembershipListItemTier[keyof typeof MembershipListItemTier];
@@ -5985,6 +6041,36 @@ to?: string;
 regionId?: string;
 partnerId?: string;
 branchId?: number;
+provinceId?: string;
+model?: string;
+vehicleType?: string;
+customerType?: string;
+};
+
+export type GetAdminAuditLogsParams = {
+/**
+ * @maxLength 120
+ */
+q?: string;
+/**
+ * @maxLength 80
+ */
+module?: string;
+/**
+ * @maxLength 80
+ */
+action?: string;
+from?: string;
+to?: string;
+/**
+ * @minimum 1
+ */
+page?: number;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+pageSize?: number;
 };
 
 export type ListCustomersParams = {

@@ -5150,7 +5150,11 @@ export const GetNationwideBiQueryParams = zod.object({
   "to": zod.date().optional(),
   "regionId": zod.coerce.string().uuid().optional(),
   "partnerId": zod.coerce.string().uuid().optional(),
-  "branchId": zod.coerce.number().optional()
+  "branchId": zod.coerce.number().optional(),
+  "provinceId": zod.coerce.string().uuid().optional(),
+  "model": zod.coerce.string().optional(),
+  "vehicleType": zod.coerce.string().optional(),
+  "customerType": zod.coerce.string().optional()
 })
 
 export const GetNationwideBiResponse = zod.object({
@@ -5160,6 +5164,7 @@ export const GetNationwideBiResponse = zod.object({
   "revenue": zod.number(),
   "completedWashes": zod.number(),
   "uniqueCustomers": zod.number(),
+  "uniqueVehicles": zod.number(),
   "repeatCustomers": zod.number(),
   "repeatCustomerRate": zod.number(),
   "packageRedemptions": zod.number(),
@@ -5178,6 +5183,18 @@ export const GetNationwideBiResponse = zod.object({
   "revenue": zod.number(),
   "washes": zod.number()
 })),
+  "byVehicleType": zod.array(zod.object({
+  "type": zod.string(),
+  "revenue": zod.number(),
+  "washes": zod.number(),
+  "uniqueVehicles": zod.number()
+})),
+  "byCustomerType": zod.array(zod.object({
+  "type": zod.string(),
+  "revenue": zod.number(),
+  "washes": zod.number(),
+  "uniqueCustomers": zod.number()
+})),
   "branches": zod.array(zod.object({
   "branchId": zod.number(),
   "branchName": zod.string(),
@@ -5185,6 +5202,8 @@ export const GetNationwideBiResponse = zod.object({
   "partnerName": zod.string().nullish(),
   "regionId": zod.string().nullish(),
   "regionName": zod.string().nullish(),
+  "provinceId": zod.string().nullish(),
+  "provinceName": zod.string().nullish(),
   "revenue": zod.number(),
   "washes": zod.number(),
   "uniqueCustomers": zod.number(),
@@ -5194,6 +5213,52 @@ export const GetNationwideBiResponse = zod.object({
   "totalDevices": zod.number(),
   "uptimePercent": zod.number()
 }))
+})
+
+
+/**
+ * @summary Search platform audit history
+ */
+export const getAdminAuditLogsQueryQMax = 120;
+
+export const getAdminAuditLogsQueryModuleMax = 80;
+
+export const getAdminAuditLogsQueryActionMax = 80;
+
+export const getAdminAuditLogsQueryPageDefault = 1;
+
+export const getAdminAuditLogsQueryPageSizeDefault = 25;
+export const getAdminAuditLogsQueryPageSizeMax = 100;
+
+
+
+export const GetAdminAuditLogsQueryParams = zod.object({
+  "q": zod.coerce.string().max(getAdminAuditLogsQueryQMax).optional(),
+  "module": zod.coerce.string().max(getAdminAuditLogsQueryModuleMax).optional(),
+  "action": zod.coerce.string().max(getAdminAuditLogsQueryActionMax).optional(),
+  "from": zod.date().optional(),
+  "to": zod.date().optional(),
+  "page": zod.coerce.number().min(1).default(getAdminAuditLogsQueryPageDefault),
+  "pageSize": zod.coerce.number().min(1).max(getAdminAuditLogsQueryPageSizeMax).default(getAdminAuditLogsQueryPageSizeDefault)
+})
+
+export const GetAdminAuditLogsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "actorName": zod.string().nullable(),
+  "actorEmail": zod.string().nullable(),
+  "portalType": zod.string(),
+  "action": zod.string(),
+  "module": zod.string(),
+  "entityType": zod.string(),
+  "entityId": zod.string(),
+  "beforeData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "afterData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "createdAt": zod.coerce.date()
+})),
+  "total": zod.number(),
+  "page": zod.number(),
+  "pageSize": zod.number()
 })
 
 

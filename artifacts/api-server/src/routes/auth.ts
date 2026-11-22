@@ -330,6 +330,7 @@ router.post(
         res.status(400).json({ error: "A scope ID is required for this role." });
         return;
       }
+      const beforeAccess = await loadAccessContext(targetUser);
 
       await db.transaction(async (tx) => {
         const [existingAssignment] = await tx
@@ -387,7 +388,13 @@ router.post(
           module: "access",
           entityType: "app_user",
           entityId: targetUser.id,
+          beforeData: {
+            status: targetUser.status,
+            roles: beforeAccess.roles,
+            scopes: beforeAccess.scopes,
+          },
           afterData: {
+            status: "active",
             roleCode: body.data.roleCode,
             scopeType: body.data.scopeType,
             scopeId: body.data.scopeId ?? null,

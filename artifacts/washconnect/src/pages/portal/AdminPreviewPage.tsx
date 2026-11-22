@@ -6,18 +6,19 @@ import {
 } from "lucide-react";
 import { Module, Panel } from "@/components/portal/PortalPrimitives";
 import {
-  DashboardAnalyticsPreview,
   PartnerPerformancePreview,
   Province360Preview,
   WashSite360Preview,
 } from "@/pages/portal/AdminModuleScreens";
+import { AdminAuditLogPage } from "@/pages/portal/AdminAuditLogPage";
+import { PlatformAnalyticsPage } from "@/pages/portal/PlatformAnalyticsPage";
 
 type PreviewRow = { id: string; name: string; area: string; status: string; value: string; note: string };
 type PreviewConfig = { title: string; group: string; intro: string; focus: string; metrics: [string, string, string, string] };
 
 const modules: Record<string, PreviewConfig> = {
   "platform-kpi": { title: "Platform KPI", group: "Dashboard", intro: "KPI framework and a focused platform snapshot.", focus: "KPI definition", metrics: ["Partners", "Wash sites", "Orders", "Revenue"] },
-  "dashboard-analytics": { title: "Platform Analytics Preview", group: "Dashboard", intro: "All platform KPIs and analytics in a local-only sample dashboard.", focus: "Platform analytics", metrics: ["Partners", "Wash sites", "Orders", "Revenue"] },
+  "dashboard-analytics": { title: "Platform Analytics", group: "Dashboard", intro: "Live network metrics, trends, and filters backed by completed wash sessions.", focus: "Platform analytics", metrics: ["Partners", "Wash sites", "Orders", "Revenue"] },
   "partner-ranking": { title: "Partner Ranking", group: "Dashboard", intro: "Compare partner performance using the same local sample window.", focus: "Partner ranking", metrics: ["Ranked partners", "Sites represented", "Service volume", "Average ticket"] },
   "site-ranking": { title: "Site Ranking", group: "Dashboard", intro: "Compare sites by volume, operating readiness, and sample revenue.", focus: "Site ranking", metrics: ["Sites in view", "Active sites", "Wash orders", "Average ticket"] },
   "revenue-analytics": { title: "Revenue Analytics", group: "Dashboard", intro: "Explore revenue trend and mix concepts with a local-only sample.", focus: "Revenue trend", metrics: ["Sample revenue", "Period change", "Sites represented", "Service mix"] },
@@ -71,9 +72,9 @@ const modules: Record<string, PreviewConfig> = {
   "staff-users": { title: "Staff Users", group: "User & Permission Management", intro: "Connected access administration remains in the existing user workflow.", focus: "Staff access", metrics: ["Staff roles", "Sites", "Scope types", "Review items"] },
   "roles": { title: "Roles", group: "User & Permission Management", intro: "Local role matrix preview. Role assignments are not changed here.", focus: "Role catalog", metrics: ["Role templates", "Modules", "Actions", "Scope levels"] },
   "permissions": { title: "Permissions", group: "User & Permission Management", intro: "Preview a permission matrix for view, create, edit, approve, and export actions.", focus: "Permission matrix", metrics: ["Modules", "Actions", "Scopes", "Rules"] },
-  "system-activity": { title: "System Activity", group: "Audit Log", intro: "Fictional activity records demonstrate audit search and drill-down.", focus: "System activity", metrics: ["Events in sample", "Modules", "Results", "Users"] },
-  "configuration-changes": { title: "Configuration Changes", group: "Audit Log", intro: "Example configuration-change events with old and new value fields.", focus: "Configuration events", metrics: ["Changes in sample", "Categories", "Approved", "Needs review"] },
-  "user-activity": { title: "User Activity", group: "Audit Log", intro: "Illustrative account events, scope changes, and login history.", focus: "User activity", metrics: ["Events in sample", "Users", "Scope changes", "Results"] },
+  "system-activity": { title: "System Activity", group: "Audit Log", intro: "Search real platform audit events and inspect recorded changes.", focus: "System activity", metrics: ["Events", "Modules", "Actions", "Users"] },
+  "configuration-changes": { title: "Configuration Changes", group: "Audit Log", intro: "Review configuration events with safe before-and-after snapshots.", focus: "Configuration events", metrics: ["Changes", "Categories", "Actions", "Results"] },
+  "user-activity": { title: "User Activity", group: "Audit Log", intro: "Review real account access assignments and administrator activity.", focus: "User activity", metrics: ["Events", "Users", "Scope changes", "Results"] },
 };
 
 const sampleRows: PreviewRow[] = [
@@ -195,7 +196,10 @@ export function AdminPreviewPage() {
   const hasMap = slug.includes("map") || slug.includes("province-360") || slug.includes("wash-site-360") || slug.includes("site-information");
   const statuses = [...new Set(baseRows.map((row) => row.status))];
 
-  if (slug === "dashboard-analytics") return <DashboardAnalyticsPreview />;
+  if (slug === "dashboard-analytics") return <PlatformAnalyticsPage />;
+  if (slug === "system-activity" || slug === "configuration-changes" || slug === "user-activity") {
+    return <AdminAuditLogPage view={slug} />;
+  }
   if (slug === "province-360") return <Province360Preview />;
   if (slug === "partner-performance") return <PartnerPerformancePreview />;
   if (slug === "wash-site-360") return <WashSite360Preview />;

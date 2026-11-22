@@ -6,6 +6,7 @@ import { after, before, test } from "node:test";
 import express from "express";
 import { eq, inArray } from "drizzle-orm";
 import {
+  auditLogsTable,
   branchesTable,
   customerPackageEntitlementsTable,
   dailySettlementsTable,
@@ -21,9 +22,11 @@ import {
   usersTable,
   washBoxesTable,
   washSessionsTable,
+  vehiclesTable,
 } from "@workspace/db";
 import dashboardRouter from "../src/routes/dashboard";
 import devicesRouter from "../src/routes/devices";
+import adminAuditRouter from "../src/routes/adminAudit";
 import { syncBuiltInAccessControl } from "../src/routes/auth";
 
 let server: ReturnType<ReturnType<typeof express>["listen"]> | undefined;
@@ -45,6 +48,8 @@ let testUserIds: number[] = [];
 let testEntitlementIds: number[] = [];
 let testPackageId: number | undefined;
 let testSettlementBranchIds: number[] = [];
+let testVehicleIds: number[] = [];
+let testAuditId: string | undefined;
 const runId = randomUUID().replaceAll("-", "").slice(0, 12);
 
 async function request(
@@ -107,15 +112,22 @@ async function seedBiFacts() {
   outsideBoxId = outsideBox.id;
 
   const users = await db.insert(usersTable).values([
-    { name: `BI repeat ${runId}`, phone: `+843${runId.slice(0, 9)}`, passwordHash: "integration-test" },
-    { name: `BI outside ${runId}`, phone: `+844${runId.slice(0, 9)}`, passwordHash: "integration-test" },
+    { name: `BI repeat ${runId}`, phone: `+843${runId.slice(0, 9)}`, passwordHash: "integration-test", customerType: "individual" },
+    { name: `BI outside ${runId}`, phone: `+844${runId.slice(0, 9)}`, passwordHash: "integration-test", customerType: "business" },
   ]).returning({ id: usersTable.id });
   testUserIds = users.map((user) => user.id);
+  const [vehicle] = await db.insert(vehiclesTable).values({
+    customerId: users[0]!.id,
+    plateNumber: `BI-${runId}`,
+    vehicleType: "car",
+    model: "Test sedan",
+  }).returning({ id: vehiclesTable.id });
+  testVehicleIds = [vehicle.id];
 
   const startedAt = new Date(Date.now() - 60 * 60 * 1000);
   await db.insert(washSessionsTable).values([
-    { boxId: scopedBox.id, boxCode: `BI-S-${runId}`, userId: users[0]!.id, status: "completed", currentMode: "foam", startTime: startedAt, endTime: new Date(startedAt.getTime() + 20 * 60 * 1000), durationSeconds: 1200, totalAmount: "1200.00" },
-    { boxId: scopedBox.id, boxCode: `BI-S-${runId}`, userId: users[0]!.id, status: "completed", currentMode: "high_pressure", startTime: new Date(startedAt.getTime() + 25 * 60 * 1000), endTime: new Date(startedAt.getTime() + 45 * 60 * 1000), durationSeconds: 1200, totalAmount: "2300.00" },
+    { boxId: scopedBox.id, boxCode: `BI-S-${runId}`, userId: users[0]!.id, plateNumber: `BI-${runId}`, status: "completed", currentMode: "foam", startTime: startedAt, endTime: new Date(startedAt.getTime() + 20 * 60 * 1000), durationSeconds: 1200, totalAmount: "1200.00" },
+    { boxId: scopedBox.id, boxCode: `BI-S-${runId}`, userId: users[0]!.id, plateNumber: `BI-${runId}`, status: "completed", currentMode: "high_pressure", startTime: new Date(startedAt.getTime() + 25 * 60 * 1000), endTime: new Date(startedAt.getTime() + 45 * 60 * 1000), durationSeconds: 1200, totalAmount: "2300.00" },
     { boxId: outsideBox.id, boxCode: `BI-O-${runId}`, userId: users[1]!.id, status: "completed", currentMode: "automatic", startTime: startedAt, endTime: new Date(startedAt.getTime() + 30 * 60 * 1000), durationSeconds: 1800, totalAmount: "99999.00" },
     { boxId: scopedBox.id, boxCode: `BI-S-${runId}`, status: "active", currentMode: "foam", startTime: new Date(), durationSeconds: 60, totalAmount: "0.00" },
   ]);
@@ -255,6 +267,7 @@ before(async () => {
   app.use(express.json());
   app.use("/api", devicesRouter);
   app.use("/api", dashboardRouter);
+  app.use("/api", adminAuditRouter);
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -274,6 +287,7 @@ after(async () => {
   if (testSettlementBranchIds.length) {
     await db.delete(dailySettlementsTable).where(inArray(dailySettlementsTable.branchId, testSettlementBranchIds));
   }
+  if (testAuditId) await db.delete(auditLogsTable).where(eq(auditLogsTable.id, testAuditId));
   if (testEntitlementIds.length) {
     await db.delete(packageLedgerTable).where(inArray(packageLedgerTable.entitlementId, testEntitlementIds));
     await db.delete(customerPackageEntitlementsTable).where(inArray(customerPackageEntitlementsTable.id, testEntitlementIds));
@@ -291,6 +305,7 @@ after(async () => {
   if (branchIds.length) {
     await db.delete(branchesTable).where(inArray(branchesTable.id, branchIds));
   }
+  if (testVehicleIds.length) await db.delete(vehiclesTable).where(inArray(vehiclesTable.id, testVehicleIds));
   if (testUserIds.length) await db.delete(usersTable).where(inArray(usersTable.id, testUserIds));
   if (createdPartnerId) await db.delete(partnersTable).where(eq(partnersTable.id, createdPartnerId));
   if (createdOrganizationId) await db.delete(organizationsTable).where(eq(organizationsTable.id, createdOrganizationId));
@@ -338,6 +353,7 @@ test("device inventory, BI, commands, and maintenance remain in the assigned bra
       revenue: number;
       completedWashes: number;
       uniqueCustomers: number;
+      uniqueVehicles: number;
       repeatCustomers: number;
       packageRedemptions: number;
       payoutDue: number;
@@ -348,6 +364,7 @@ test("device inventory, BI, commands, and maintenance remain in the assigned bra
   assert.equal(scopedBi.summary.revenue, 3500);
   assert.equal(scopedBi.summary.completedWashes, 2);
   assert.equal(scopedBi.summary.uniqueCustomers, 1);
+  assert.equal(scopedBi.summary.uniqueVehicles, 1);
   assert.equal(scopedBi.summary.repeatCustomers, 1);
   assert.equal(scopedBi.summary.packageRedemptions, 1);
   assert.equal(scopedBi.summary.payoutDue, 900);
@@ -356,6 +373,38 @@ test("device inventory, BI, commands, and maintenance remain in the assigned bra
   const invisibleBranchReport = await request("partner", `/api/dashboard/bi?branchId=${outsideBranchId}`);
   assert.equal(invisibleBranchReport.response.status, 200);
   assert.equal((invisibleBranchReport.body as { summary: { revenue: number } }).summary.revenue, 0);
+
+  const filteredReport = await request("partner", `/api/dashboard/bi?branchId=${scopedBranchId}&model=foam&vehicleType=car&customerType=individual`);
+  assert.equal(filteredReport.response.status, 200);
+  const filteredBody = filteredReport.body as {
+    summary: { completedWashes: number; uniqueVehicles: number };
+    byVehicleType: Array<{ vehicleType: string; washes: number }>;
+    byCustomerType: Array<{ customerType: string; washes: number }>;
+  };
+  assert.equal(filteredBody.summary.completedWashes, 1);
+  assert.equal(filteredBody.summary.uniqueVehicles, 1);
+  assert.deepEqual(filteredBody.byVehicleType, [{ vehicleType: "car", washes: 1 }]);
+  assert.deepEqual(filteredBody.byCustomerType, [{ customerType: "individual", washes: 1 }]);
+
+  const auditFixture = await db.insert(auditLogsTable).values({
+    userId: null,
+    portalType: "super_admin",
+    action: `redaction_test_${runId}`,
+    module: `audit_test_${runId}`,
+    entityType: "test_entity",
+    entityId: `entity-${runId}`,
+    beforeData: { apiKey: "must-not-be-returned", label: "before" },
+    afterData: { accessToken: "must-not-be-returned", label: "after" },
+  }).returning({ id: auditLogsTable.id });
+  testAuditId = auditFixture[0]!.id;
+  const auditRead = await request("super_admin", `/api/admin/audit-logs?module=audit_test_${runId}&action=redaction_test_${runId}`);
+  assert.equal(auditRead.response.status, 200, JSON.stringify(auditRead.body));
+  const auditItem = (auditRead.body as { items: Array<{ beforeData: Record<string, unknown>; afterData: Record<string, unknown> }> }).items[0]!;
+  assert.equal(auditItem.beforeData.apiKey, "[REDACTED]");
+  assert.equal(auditItem.beforeData.label, "before");
+  assert.equal(auditItem.afterData.accessToken, "[REDACTED]");
+  const partnerAuditRead = await request("partner", "/api/admin/audit-logs");
+  assert.equal(partnerAuditRead.response.status, 403);
 
   const scopedMaintenance = await scheduleMaintenance(scopedDevice.id, "scoped");
   scopedMaintenanceId = scopedMaintenance.id;

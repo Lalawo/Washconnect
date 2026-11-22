@@ -26,6 +26,7 @@ import geographyRouter from "./geography";
 import locationConfigurationRouter from "./locationConfiguration";
 import customerPortalRouter from "./customerPortal";
 import incidentsRouter from "./incidents";
+import adminAuditRouter from "./adminAudit";
 import { requireActivePortalUser, requirePermission } from "../lib/access-control";
 
 const router: IRouter = Router();
@@ -35,6 +36,7 @@ router.use(authRouter);
 router.use(customerPortalRouter);
 router.use(requireActivePortalUser);
 router.use(masterDataImportRouter);
+router.use(adminAuditRouter);
 router.use(tenancyRouter);
 router.use(geographyRouter);
 router.use(locationConfigurationRouter);

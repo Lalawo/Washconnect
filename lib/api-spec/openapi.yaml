@@ -3484,6 +3484,23 @@ paths:
           in: query
           schema:
             type: integer
+        - name: provinceId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: model
+          in: query
+          schema:
+            type: string
+        - name: vehicleType
+          in: query
+          schema:
+            type: string
+        - name: customerType
+          in: query
+          schema:
+            type: string
       responses:
         "200":
           description: Network BI summary and trend
@@ -3493,6 +3510,62 @@ paths:
                 $ref: "#/components/schemas/NationwideBi"
         "400":
           description: Invalid reporting period or filter
+
+  /admin/audit-logs:
+    get:
+      operationId: getAdminAuditLogs
+      tags: [admin]
+      summary: Search platform audit history
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 120
+        - name: module
+          in: query
+          schema:
+            type: string
+            maxLength: 80
+        - name: action
+          in: query
+          schema:
+            type: string
+            maxLength: 80
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: pageSize
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+      responses:
+        "200":
+          description: Filtered audit history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminAuditLogPage"
+        "400":
+          description: Invalid audit filters
+        "403":
+          description: Super Admin access required
 
   # CUSTOMERS (admin)
   /customers:
@@ -7157,7 +7230,7 @@ components:
 
     NationwideBi:
       type: object
-      required: [from, to, summary, trend, byMode, branches]
+      required: [from, to, summary, trend, byMode, byVehicleType, byCustomerType, branches]
       properties:
         from:
           type: string
@@ -7167,13 +7240,15 @@ components:
           format: date
         summary:
           type: object
-          required: [revenue, completedWashes, uniqueCustomers, repeatCustomers, repeatCustomerRate, packageRedemptions, activeDevices, totalDevices, deviceUptimePercent, payoutDue]
+          required: [revenue, completedWashes, uniqueCustomers, uniqueVehicles, repeatCustomers, repeatCustomerRate, packageRedemptions, activeDevices, totalDevices, deviceUptimePercent, payoutDue]
           properties:
             revenue:
               type: number
             completedWashes:
               type: integer
             uniqueCustomers:
+              type: integer
+            uniqueVehicles:
               type: integer
             repeatCustomers:
               type: integer
@@ -7214,6 +7289,34 @@ components:
                 type: number
               washes:
                 type: integer
+        byVehicleType:
+          type: array
+          items:
+            type: object
+            required: [type, revenue, washes, uniqueVehicles]
+            properties:
+              type:
+                type: string
+              revenue:
+                type: number
+              washes:
+                type: integer
+              uniqueVehicles:
+                type: integer
+        byCustomerType:
+          type: array
+          items:
+            type: object
+            required: [type, revenue, washes, uniqueCustomers]
+            properties:
+              type:
+                type: string
+              revenue:
+                type: number
+              washes:
+                type: integer
+              uniqueCustomers:
+                type: integer
         branches:
           type: array
           items:
@@ -7232,6 +7335,10 @@ components:
                 type: ["string", "null"]
               regionName:
                 type: ["string", "null"]
+              provinceId:
+                type: ["string", "null"]
+              provinceName:
+                type: ["string", "null"]
               revenue:
                 type: number
               washes:
@@ -7248,6 +7355,52 @@ components:
                 type: integer
               uptimePercent:
                 type: number
+
+    AdminAuditLog:
+      type: object
+      required: [id, actorName, actorEmail, portalType, action, module, entityType, entityId, beforeData, afterData, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        actorName:
+          type: ["string", "null"]
+        actorEmail:
+          type: ["string", "null"]
+        portalType:
+          type: string
+        action:
+          type: string
+        module:
+          type: string
+        entityType:
+          type: string
+        entityId:
+          type: string
+        beforeData:
+          type: ["object", "null"]
+          additionalProperties: true
+        afterData:
+          type: ["object", "null"]
+          additionalProperties: true
+        createdAt:
+          type: string
+          format: date-time
+
+    AdminAuditLogPage:
+      type: object
+      required: [items, total, page, pageSize]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/AdminAuditLog"
+        total:
+          type: integer
+        page:
+          type: integer
+        pageSize:
+          type: integer
 
     MembershipListItem:
       type: object
