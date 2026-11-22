@@ -1,0 +1,500 @@
+import { useMemo, useState, type ReactNode } from "react";
+import { Link, useParams } from "wouter";
+import {
+  ArrowLeft,
+  Building2,
+  CarFront,
+  ChevronLeft,
+  ChevronRight,
+  MapPin,
+  Search,
+  ShieldCheck,
+  UsersRound,
+  WashingMachine,
+} from "lucide-react";
+import {
+  getGetPartner360QueryKey,
+  getListPartnerServiceHistoryQueryKey,
+  useGetPartner360,
+  useListPartnerServiceHistory,
+} from "@workspace/api-client-react";
+import {
+  formatDate,
+  LoadingRows,
+  Module,
+  Panel,
+  QueryState,
+  StatusTag,
+  usePortalAuth,
+  isSuperAdmin,
+} from "@/components/portal/PortalPrimitives";
+
+const PAGE_SIZE = 15;
+
+function formatNumber(value: number) {
+  return new Intl.NumberFormat("vi-VN").format(value);
+}
+
+function formatDateTime(value: string) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleString("vi-VN", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+      });
+}
+
+function modeLabel(value: string) {
+  const labels: Record<string, string> = {
+    manual: "Nhân viên vận hành",
+    self: "Tự phục vụ",
+    automatic: "Tự động",
+  };
+  return labels[value.toLowerCase()] ?? value;
+}
+
+function vehicleTypeLabel(value: string) {
+  const labels: Record<string, string> = {
+    motorcycle: "Xe máy",
+    car: "Ô tô",
+    commercial: "Xe thương mại",
+  };
+  return labels[value.toLowerCase()] ?? value;
+}
+
+function Metric({
+  label,
+  value,
+  icon,
+  testId,
+  accent = false,
+}: {
+  label: string;
+  value: number;
+  icon: ReactNode;
+  testId: string;
+  accent?: boolean;
+}) {
+  return (
+    <div
+      className={`rounded-xl border px-4 py-4 ${
+        accent
+          ? "border-[#b8dcd2] bg-[#e9f5f0]"
+          : "border-[#dce7e5] bg-[#fffefa]"
+      }`}
+      data-testid={testId}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-[10px] font-bold uppercase tracking-[.13em] text-[#718481]">
+          {label}
+        </span>
+        <span className="text-[#388379]">{icon}</span>
+      </div>
+      <p className="mt-3 font-mono text-2xl font-semibold tracking-[-.04em] text-[#213b3e]">
+        {formatNumber(value)}
+      </p>
+    </div>
+  );
+}
+
+export function Partner360Page() {
+  const params = useParams<{ id: string }>();
+  const partnerId = params.id ?? "";
+  const { auth, query: authQuery } = usePortalAuth();
+  const admin = isSuperAdmin(auth);
+  const partnerQuery = useGetPartner360(partnerId, {
+    query: {
+      queryKey: getGetPartner360QueryKey(partnerId),
+      enabled: Boolean(partnerId && admin),
+    },
+  });
+  const [selectedLocation, setSelectedLocation] = useState("");
+  const [search, setSearch] = useState("");
+  const [offset, setOffset] = useState(0);
+
+  const partner360 = partnerQuery.data;
+  const activeLocationId =
+    partner360?.locations.find((location) => location.id === selectedLocation)?.id ??
+    partner360?.locations[0]?.id ??
+    "";
+  const activeLocation = partner360?.locations.find(
+    (location) => location.id === activeLocationId,
+  );
+  const historyParams = useMemo(
+    () => ({
+      partnerId,
+      locationId: activeLocationId,
+      ...(search.trim() ? { q: search.trim() } : {}),
+      limit: PAGE_SIZE,
+      offset,
+    }),
+    [partnerId, activeLocationId, search, offset],
+  );
+  const historyQuery = useListPartnerServiceHistory(historyParams, {
+    query: {
+      queryKey: getListPartnerServiceHistoryQueryKey(historyParams),
+      enabled: Boolean(partnerId && admin && activeLocationId),
+    },
+  });
+  const history = historyQuery.data;
+  const pageCount = history
+    ? Math.max(1, Math.ceil(history.total / PAGE_SIZE))
+    : 1;
+  const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
+
+  if (authQuery.isLoading) {
+    return (
+      <Module>
+        <Panel>
+          <LoadingRows rows={6} />
+        </Panel>
+      </Module>
+    );
+  }
+
+  if (!admin) {
+    return (
+      <Module>
+        <Panel className="p-8 text-center" data-testid="partner360-access-denied">
+          <ShieldCheck className="mx-auto h-8 w-8 text-[#8aa6a0]" />
+          <h1 className="mt-4 text-lg font-semibold text-[#30484a]">
+            Chỉ Super Admin mới được mở hồ sơ 360
+          </h1>
+          <p className="mt-2 text-sm text-[#718481]">
+            Dữ liệu đối tác và lịch sử dịch vụ nằm trong phạm vi quản trị nền tảng.
+          </p>
+          <Link
+            href="/partners"
+            className="mt-5 inline-flex items-center gap-2 rounded-lg border border-[#cbdad7] px-4 py-2.5 text-sm font-semibold text-[#31575a] hover:bg-[#eff7f4]"
+            data-testid="link-back-partners-access"
+          >
+            <ArrowLeft className="h-4 w-4" /> Danh sách đối tác
+          </Link>
+        </Panel>
+      </Module>
+    );
+  }
+
+  return (
+    <Module>
+      <Link
+        href="/partners"
+        className="mb-5 inline-flex items-center gap-2 text-xs font-semibold text-[#527571] transition-colors hover:text-[#176c70]"
+        data-testid="link-back-partners"
+      >
+        <ArrowLeft className="h-3.5 w-3.5" /> Danh sách đối tác
+      </Link>
+
+      {partnerQuery.isLoading ? (
+        <Panel>
+          <LoadingRows rows={5} />
+        </Panel>
+      ) : partnerQuery.isError ? (
+        <Panel>
+          <QueryState
+            loading={false}
+            error={partnerQuery.error}
+            onRetry={() => void partnerQuery.refetch()}
+          />
+        </Panel>
+      ) : !partner360 ? (
+        <Panel className="p-8 text-center" data-testid="partner360-empty">
+          <Building2 className="mx-auto h-8 w-8 text-[#8aa6a0]" />
+          <p className="mt-3 font-semibold text-[#344b4d]">Không tìm thấy hồ sơ đối tác</p>
+          <p className="mt-1 text-xs text-[#7a8b8a]">
+            Kiểm tra lại mã đối tác hoặc quay về danh sách.
+          </p>
+        </Panel>
+      ) : (
+        <>
+          <header className="relative mb-6 overflow-hidden rounded-2xl border border-[#cfe0dc] bg-[#eaf3ef] px-5 py-6 sm:px-7 sm:py-7">
+            <div className="pointer-events-none absolute -right-8 -top-20 h-64 w-64 rounded-full border border-[#c1d9d1] before:absolute before:inset-7 before:rounded-full before:border before:border-[#c1d9d1] after:absolute after:inset-14 after:rounded-full after:border after:border-[#c1d9d1]" />
+            <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
+              <div className="flex min-w-0 gap-4">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#176c70] text-white shadow-sm">
+                  <Building2 className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-[10px] font-bold uppercase tracking-[.17em] text-[#47847b]">
+                      Partner 360 · {partner360.organizationName}
+                    </p>
+                    <span data-testid="status-partner360">
+                      <StatusTag value={partner360.partner.status} />
+                    </span>
+                  </div>
+                  <h1
+                    className="mt-2 break-words text-[clamp(1.7rem,3vw,2.45rem)] font-semibold leading-tight tracking-[-.045em] text-[#1b3035]"
+                    data-testid="text-partner360-name"
+                  >
+                    {partner360.partner.partnerName}
+                  </h1>
+                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#607774]">
+                    <span
+                      className="font-mono font-semibold tracking-wide"
+                      data-testid="text-partner360-code"
+                    >
+                      {partner360.partner.partnerCode}
+                    </span>
+                    <span data-testid="text-partner360-contact">
+                      {partner360.partner.contactName || "Chưa có đầu mối liên hệ"}
+                    </span>
+                    {partner360.partner.contactEmail && (
+                      <span data-testid="text-partner360-email">
+                        {partner360.partner.contactEmail}
+                      </span>
+                    )}
+                    {partner360.partner.contactPhone && (
+                      <span data-testid="text-partner360-phone">
+                        {partner360.partner.contactPhone}
+                      </span>
+                    )}
+                    <span data-testid="text-partner360-created-at">
+                      Tạo ngày {formatDate(partner360.partner.createdAt)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className="relative shrink-0 rounded-lg border border-[#c9ddd5] bg-[#f6faf7]/80 px-3.5 py-2.5">
+                <p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#718481]">
+                  Mã tổ chức
+                </p>
+                <p
+                  className="mt-1 font-mono text-xs font-semibold text-[#31575a]"
+                  data-testid="text-partner360-organization"
+                >
+                  {partner360.partner.organizationId}
+                </p>
+              </div>
+            </div>
+          </header>
+
+          <section
+            className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5"
+            aria-label="Tóm tắt đối tác"
+            data-testid="partner360-summary"
+          >
+            <Metric label="Địa điểm" value={partner360.summary.locationCount} icon={<MapPin className="h-4 w-4" />} testId="metric-location-count" />
+            <Metric label="Đang hoạt động" value={partner360.summary.activeLocationCount} icon={<ShieldCheck className="h-4 w-4" />} testId="metric-active-location-count" />
+            <Metric label="Dịch vụ hoàn tất" value={partner360.summary.completedServices} icon={<WashingMachine className="h-4 w-4" />} testId="metric-completed-services" accent />
+            <Metric label="Khách hàng" value={partner360.summary.uniqueCustomers} icon={<UsersRound className="h-4 w-4" />} testId="metric-unique-customers" />
+            <Metric label="Phương tiện" value={partner360.summary.uniqueVehicles} icon={<CarFront className="h-4 w-4" />} testId="metric-unique-vehicles" />
+          </section>
+
+          <div className="grid gap-5 xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
+            <section aria-labelledby="station-heading">
+              <div className="mb-3 flex items-end justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#47847b]">
+                    Phạm vi vận hành
+                  </p>
+                  <h2 id="station-heading" className="mt-1 text-lg font-semibold text-[#263f41]">
+                    Địa điểm
+                  </h2>
+                </div>
+                <span className="font-mono text-xs text-[#718481]" data-testid="text-station-total">
+                  {formatNumber(partner360.locations.length)}
+                </span>
+              </div>
+              {partner360.locations.length ? (
+                <div className="space-y-2" data-testid="partner360-location-list">
+                  {partner360.locations.map((location) => {
+                    const selected = location.id === activeLocationId;
+                    return (
+                      <button
+                        key={location.id}
+                        type="button"
+                        onClick={() => {
+                          setSelectedLocation(location.id);
+                          setOffset(0);
+                        }}
+                        className={`w-full rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#79b9b4] ${
+                          selected
+                            ? "border-[#74aaa1] bg-[#eaf5f0] shadow-[inset_3px_0_0_#287c76]"
+                            : "border-[#dce7e5] bg-[#fffefa] hover:border-[#b5d0c9] hover:bg-[#f8fbf9]"
+                        }`}
+                        data-testid={`button-select-location-${location.id}`}
+                        aria-pressed={selected}
+                      >
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-semibold text-[#2e4648]" data-testid={`text-location-name-${location.id}`}>
+                              {location.locationName}
+                            </p>
+                            <p className="mt-1 font-mono text-[10px] tracking-wide text-[#718481]" data-testid={`text-location-code-${location.id}`}>
+                              {location.locationCode}
+                            </p>
+                          </div>
+                          <span data-testid={`status-location-${location.id}`}>
+                            <StatusTag value={location.status} />
+                          </span>
+                        </div>
+                        <p className="mt-3 flex items-start gap-1.5 text-xs leading-5 text-[#718481]" data-testid={`text-location-address-${location.id}`}>
+                          <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#6c9991]" />
+                          <span>{[location.address, location.provinceName].filter(Boolean).join(", ") || "Chưa có địa chỉ"}</span>
+                        </p>
+                        <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[#dce9e4] pt-3">
+                          <div><p className="font-mono text-xs font-semibold text-[#31575a]" data-testid={`text-location-services-${location.id}`}>{formatNumber(location.completedServices)}</p><p className="mt-0.5 text-[9px] text-[#82918f]">dịch vụ</p></div>
+                          <div><p className="font-mono text-xs font-semibold text-[#31575a]" data-testid={`text-location-customers-${location.id}`}>{formatNumber(location.uniqueCustomers)}</p><p className="mt-0.5 text-[9px] text-[#82918f]">khách</p></div>
+                          <div><p className="font-mono text-xs font-semibold text-[#31575a]" data-testid={`text-location-vehicles-${location.id}`}>{formatNumber(location.uniqueVehicles)}</p><p className="mt-0.5 text-[9px] text-[#82918f]">xe</p></div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <Panel className="p-6 text-center" data-testid="partner360-no-locations">
+                  <MapPin className="mx-auto h-6 w-6 text-[#8aa6a0]" />
+                  <p className="mt-3 text-sm font-semibold text-[#405a5b]">Chưa có địa điểm</p>
+                  <p className="mt-1 text-xs leading-5 text-[#82918f]">
+                    Lịch sử dịch vụ sẽ hiển thị khi đối tác có địa điểm được phân công.
+                  </p>
+                </Panel>
+              )}
+            </section>
+
+            <section className="min-w-0" aria-labelledby="history-heading">
+              <Panel className="overflow-hidden">
+                <div className="border-b border-[#e4ece9] px-4 py-4 sm:px-5">
+                  <div className="flex flex-col justify-between gap-3 md:flex-row md:items-end">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#47847b]">
+                        Chỉ gồm lượt hoàn tất
+                      </p>
+                      <h2 id="history-heading" className="mt-1 text-lg font-semibold text-[#263f41]">
+                        Lịch sử dịch vụ
+                      </h2>
+                      {activeLocation && (
+                        <p className="mt-1 truncate text-xs text-[#718481]" data-testid="text-selected-location">
+                          {activeLocation.locationName} <span className="font-mono">· {activeLocation.locationCode}</span>
+                        </p>
+                      )}
+                    </div>
+                    <label className="relative w-full md:max-w-[290px]">
+                      <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#8ba09d]" />
+                      <input
+                        value={search}
+                        onChange={(event) => {
+                          setSearch(event.target.value);
+                          setOffset(0);
+                        }}
+                        className="h-10 w-full rounded-lg border border-[#d5e1de] bg-white pl-9 pr-3 text-sm text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df] placeholder:text-[#9aabaa]"
+                        placeholder="Tìm khách, biển số, mã lượt"
+                        aria-label="Tìm lịch sử dịch vụ"
+                        data-testid="input-search-service-history"
+                      />
+                    </label>
+                  </div>
+                </div>
+
+                {!activeLocationId ? (
+                  <div className="px-5 py-12 text-center" data-testid="history-select-location">
+                    <MapPin className="mx-auto h-7 w-7 text-[#8aa6a0]" />
+                    <p className="mt-3 text-sm font-semibold text-[#405a5b]">
+                      Chọn địa điểm để xem lịch sử
+                    </p>
+                  </div>
+                ) : historyQuery.isLoading ? (
+                  <LoadingRows rows={6} />
+                ) : historyQuery.isError ? (
+                  <div data-testid="history-error">
+                    <QueryState
+                      loading={false}
+                      error={historyQuery.error}
+                      onRetry={() => void historyQuery.refetch()}
+                    />
+                  </div>
+                ) : !history || history.items.length === 0 ? (
+                  <div className="px-5 py-12 text-center" data-testid="history-empty">
+                    <WashingMachine className="mx-auto h-7 w-7 text-[#8aa6a0]" />
+                    <p className="mt-3 text-sm font-semibold text-[#405a5b]">
+                      {search.trim() ? "Không tìm thấy lượt phù hợp" : "Chưa có dịch vụ hoàn tất"}
+                    </p>
+                    <p className="mt-1 text-xs text-[#82918f]">
+                      {search.trim()
+                        ? "Thử tìm bằng tên khách hàng, biển số hoặc mã lượt."
+                        : "Các lượt dịch vụ đã hoàn tất tại địa điểm này sẽ xuất hiện tại đây."}
+                    </p>
+                  </div>
+                ) : (
+                  <>
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[780px] text-left">
+                        <thead>
+                          <tr className="bg-[#f2f7f5] text-[9px] uppercase tracking-[.13em] text-[#718481]">
+                            <th className="px-4 py-3 font-bold sm:px-5">Hoàn tất</th>
+                            <th className="px-4 py-3 font-bold">Khách hàng</th>
+                            <th className="px-4 py-3 font-bold">Phương tiện</th>
+                            <th className="px-4 py-3 font-bold">Kiểu rửa</th>
+                            <th className="px-4 py-3 font-bold">Mã lượt</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-[#edf1ef]">
+                          {history.items.map((item) => (
+                            <tr key={item.visitId} data-testid={`history-row-${item.visitId}`}>
+                              <td className="whitespace-nowrap px-4 py-3.5 text-xs text-[#526c6b] sm:px-5" data-testid={`history-completed-at-${item.visitId}`}>
+                                {formatDateTime(item.completedAt)}
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <p className="text-sm font-semibold text-[#2e4648]" data-testid={`history-customer-${item.visitId}`}>{item.customerName}</p>
+                                <p className="mt-1 font-mono text-[10px] text-[#849492]" data-testid={`history-customer-id-${item.visitId}`}>{item.customerId === null ? "Không có mã khách hàng" : `KH-${item.customerId}`}</p>
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <p className="font-mono text-xs font-semibold tracking-wide text-[#31575a]" data-testid={`history-plate-${item.visitId}`}>{item.plateNumber}</p>
+                                <p className="mt-1 text-[11px] text-[#718481]" data-testid={`history-vehicle-${item.visitId}`}>
+                                  {[item.vehicleBrand, item.vehicleModel].filter(Boolean).join(" ") || "Chưa có nhãn hiệu / mẫu xe"}
+                                  <span className="text-[#a0aeab]"> · {vehicleTypeLabel(item.vehicleType)}</span>
+                                </p>
+                              </td>
+                              <td className="px-4 py-3.5 text-xs text-[#526c6b]" data-testid={`history-wash-mode-${item.visitId}`}>
+                                {modeLabel(item.washMode)}
+                              </td>
+                              <td className="px-4 py-3.5">
+                                <span className="font-mono text-[10px] text-[#718481]" data-testid={`history-public-id-${item.visitId}`}>{item.publicId}</span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    <footer className="flex flex-col gap-3 border-t border-[#e4ece9] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+                      <p className="text-xs text-[#718481]" data-testid="history-pagination-summary">
+                        {formatNumber(history.total)} lượt · Trang {formatNumber(currentPage)} / {formatNumber(pageCount)}
+                      </p>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+                          disabled={offset === 0 || historyQuery.isFetching}
+                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#d5e1de] px-3 text-xs font-semibold text-[#496765] transition hover:bg-[#f2f7f5] disabled:cursor-not-allowed disabled:opacity-45"
+                          data-testid="button-history-previous"
+                        >
+                          <ChevronLeft className="h-4 w-4" /> Trước
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setOffset(offset + PAGE_SIZE)}
+                          disabled={offset + PAGE_SIZE >= history.total || historyQuery.isFetching}
+                          className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-[#d5e1de] px-3 text-xs font-semibold text-[#496765] transition hover:bg-[#f2f7f5] disabled:cursor-not-allowed disabled:opacity-45"
+                          data-testid="button-history-next"
+                        >
+                          Tiếp <ChevronRight className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </footer>
+                  </>
+                )}
+              </Panel>
+            </section>
+          </div>
+        </>
+      )}
+    </Module>
+  );
+}
+
+export default Partner360Page;

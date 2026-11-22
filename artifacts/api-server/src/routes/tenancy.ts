@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, asc, eq, inArray, isNotNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import {
   CreateBrandBody,
   CreateLocationBody,
@@ -11,6 +11,10 @@ import {
   ListLocationsResponse,
   ListOrganizationsResponse,
   ListPartnersResponse,
+  GetPartner360Params,
+  GetPartner360Response,
+  ListPartnerServiceHistoryQueryParams,
+  ListPartnerServiceHistoryResponse,
   ListProvincesQueryParams,
   ListProvincesResponse,
   ListRegionsResponse,
@@ -48,6 +52,9 @@ import {
   partnersTable,
   provincesTable,
   regionsTable,
+  usersTable,
+  vehiclesTable,
+  washVisitsTable,
   wardsTable,
 } from "@workspace/db";
 import { requirePermission, type AccessContext } from "../lib/access-control";
@@ -476,6 +483,177 @@ router.patch(
         },
       );
       res.json(UpdatePartnerResponse.parse(partner));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  "/v1/tenancy/partners/:id/360",
+  requirePermission("tenancy.read", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    try {
+      const params = GetPartner360Params.safeParse(req.params);
+      if (!params.success) {
+        res.status(400).json({ error: params.error.message });
+        return;
+      }
+
+      const [partnerRow] = await db.select({
+        partner: partnersTable,
+        organizationName: organizationsTable.organizationName,
+      })
+        .from(partnersTable)
+        .innerJoin(organizationsTable, eq(partnersTable.organizationId, organizationsTable.id))
+        .where(eq(partnersTable.id, params.data.id))
+        .limit(1);
+      if (!partnerRow) {
+        res.status(404).json({ error: "Partner not found." });
+        return;
+      }
+
+      const locations = await db.select({
+        id: locationsTable.id,
+        locationCode: locationsTable.locationCode,
+        locationName: locationsTable.locationName,
+        address: locationsTable.address,
+        status: locationsTable.status,
+        provinceName: provincesTable.provinceName,
+      })
+        .from(locationsTable)
+        .leftJoin(provincesTable, eq(locationsTable.provinceId, provincesTable.id))
+        .where(eq(locationsTable.partnerId, params.data.id))
+        .orderBy(asc(locationsTable.locationName), asc(locationsTable.locationCode));
+
+      const visitLocationJoin = or(
+        eq(washVisitsTable.locationId, locationsTable.id),
+        and(isNull(washVisitsTable.locationId), eq(washVisitsTable.branchId, locationsTable.legacyBranchId)),
+      );
+      const visitCustomerKey = sql<string>`coalesce(${washVisitsTable.customerId}::text, nullif(lower(trim(${washVisitsTable.customerName})), ''))`;
+      const visitVehicleKey = sql<string>`coalesce(${washVisitsTable.vehicleId}::text, nullif(regexp_replace(upper(${washVisitsTable.plateNumber}), '[^A-Z0-9]', '', 'g'), ''))`;
+      const [networkStats] = await db.select({
+        completedServices: sql<number>`count(${washVisitsTable.id})::int`,
+        uniqueCustomers: sql<number>`count(distinct ${visitCustomerKey})::int`,
+        uniqueVehicles: sql<number>`count(distinct ${visitVehicleKey})::int`,
+      })
+        .from(locationsTable)
+        .innerJoin(washVisitsTable, and(eq(washVisitsTable.status, "exited"), visitLocationJoin))
+        .where(eq(locationsTable.partnerId, params.data.id));
+
+      const locationStats = locations.length
+        ? await db.select({
+            locationId: locationsTable.id,
+            completedServices: sql<number>`count(${washVisitsTable.id})::int`,
+            uniqueCustomers: sql<number>`count(distinct ${visitCustomerKey})::int`,
+            uniqueVehicles: sql<number>`count(distinct ${visitVehicleKey})::int`,
+          })
+            .from(locationsTable)
+            .leftJoin(washVisitsTable, and(eq(washVisitsTable.status, "exited"), visitLocationJoin))
+            .where(eq(locationsTable.partnerId, params.data.id))
+            .groupBy(locationsTable.id)
+        : [];
+      const statsByLocation = new Map(locationStats.map((stats) => [stats.locationId, stats]));
+      const response = {
+        partner: partnerRow.partner,
+        organizationName: partnerRow.organizationName,
+        summary: {
+          locationCount: locations.length,
+          activeLocationCount: locations.filter((location) => location.status === "active").length,
+          completedServices: networkStats?.completedServices ?? 0,
+          uniqueCustomers: networkStats?.uniqueCustomers ?? 0,
+          uniqueVehicles: networkStats?.uniqueVehicles ?? 0,
+        },
+        locations: locations.map((location) => {
+          const stats = statsByLocation.get(location.id);
+          return {
+            ...location,
+            completedServices: stats?.completedServices ?? 0,
+            uniqueCustomers: stats?.uniqueCustomers ?? 0,
+            uniqueVehicles: stats?.uniqueVehicles ?? 0,
+          };
+        }),
+      };
+      res.json(GetPartner360Response.parse(response));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  "/v1/tenancy/partner-service-history",
+  requirePermission("tenancy.read", { platformOnly: true }),
+  requirePermission("customers.read", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    try {
+      const parsed = ListPartnerServiceHistoryQueryParams.safeParse(req.query);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.message });
+        return;
+      }
+      const { partnerId, locationId, q, limit, offset } = parsed.data;
+      const [location] = await db.select({
+        id: locationsTable.id,
+        legacyBranchId: locationsTable.legacyBranchId,
+      })
+        .from(locationsTable)
+        .where(and(eq(locationsTable.id, locationId), eq(locationsTable.partnerId, partnerId)))
+        .limit(1);
+      if (!location) {
+        res.status(404).json({ error: "Station not found for this partner." });
+        return;
+      }
+
+      const stationVisitMatch = location.legacyBranchId === null
+        ? eq(washVisitsTable.locationId, location.id)
+        : or(
+            eq(washVisitsTable.locationId, location.id),
+            and(isNull(washVisitsTable.locationId), eq(washVisitsTable.branchId, location.legacyBranchId)),
+          );
+      const conditions = [eq(washVisitsTable.status, "exited"), stationVisitMatch];
+      const normalizedSearch = q?.trim();
+      if (normalizedSearch) {
+        const pattern = `%${normalizedSearch}%`;
+        conditions.push(or(
+          ilike(washVisitsTable.plateNumber, pattern),
+          ilike(washVisitsTable.publicId, pattern),
+          ilike(washVisitsTable.customerName, pattern),
+          ilike(usersTable.name, pattern),
+          ilike(vehiclesTable.brand, pattern),
+          ilike(vehiclesTable.model, pattern),
+        )!);
+      }
+
+      const fromVisits = () => db.select({ visitId: washVisitsTable.id })
+        .from(washVisitsTable)
+        .leftJoin(usersTable, eq(washVisitsTable.customerId, usersTable.id))
+        .leftJoin(vehiclesTable, eq(washVisitsTable.vehicleId, vehiclesTable.id))
+        .where(and(...conditions));
+      const [{ total }] = await db.select({ total: sql<number>`count(*)::int` })
+        .from(fromVisits().as("partner_service_history"));
+      const rows = await db.select({
+        visitId: washVisitsTable.id,
+        publicId: washVisitsTable.publicId,
+        customerId: washVisitsTable.customerId,
+        customerName: sql<string>`coalesce(nullif(${washVisitsTable.customerName}, ''), nullif(${usersTable.name}, ''), 'Khách vãng lai')`,
+        vehicleId: washVisitsTable.vehicleId,
+        plateNumber: sql<string>`coalesce(nullif(${washVisitsTable.plateNumber}, ''), ${vehiclesTable.plateNumber}, 'Chưa có biển số')`,
+        vehicleType: sql<string>`coalesce(${vehiclesTable.vehicleType}, ${washVisitsTable.vehicleType})`,
+        vehicleBrand: vehiclesTable.brand,
+        vehicleModel: vehiclesTable.model,
+        washMode: washVisitsTable.washMode,
+        completedAt: sql<Date>`coalesce(${washVisitsTable.exitedAt}, ${washVisitsTable.updatedAt}, ${washVisitsTable.arrivedAt})`,
+      })
+        .from(washVisitsTable)
+        .leftJoin(usersTable, eq(washVisitsTable.customerId, usersTable.id))
+        .leftJoin(vehiclesTable, eq(washVisitsTable.vehicleId, vehiclesTable.id))
+        .where(and(...conditions))
+        .orderBy(desc(sql`coalesce(${washVisitsTable.exitedAt}, ${washVisitsTable.updatedAt}, ${washVisitsTable.arrivedAt})`), desc(washVisitsTable.id))
+        .limit(limit)
+        .offset(offset);
+
+      res.json(ListPartnerServiceHistoryResponse.parse({ items: rows, total, limit, offset }));
     } catch (error) {
       next(error);
     }

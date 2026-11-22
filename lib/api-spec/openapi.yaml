@@ -374,6 +374,78 @@ paths:
         "404":
           description: Partner not found
 
+  /v1/tenancy/partners/{id}/360:
+    get:
+      operationId: getPartner360
+      tags: [tenancy]
+      summary: Get a Super Admin partner overview with station service counts
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Partner master data, assigned stations and completed service counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Partner360"
+        "403":
+          description: Super Admin access is required
+        "404":
+          description: Partner not found
+
+  /v1/tenancy/partner-service-history:
+    get:
+      operationId: listPartnerServiceHistory
+      tags: [tenancy]
+      summary: List completed customer and vehicle service visits for one partner station
+      parameters:
+        - name: partnerId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: locationId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 120
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: A page of completed customer and vehicle visits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerServiceHistoryPage"
+        "403":
+          description: Super Admin access is required
+        "404":
+          description: Partner or station not found
+
   /v1/tenancy/brands:
     get:
       operationId: listBrands
@@ -5729,6 +5801,100 @@ components:
         status:
           type: string
         createdAt:
+          type: string
+          format: date-time
+
+    Partner360:
+      type: object
+      required: [partner, organizationName, summary, locations]
+      properties:
+        partner:
+          $ref: "#/components/schemas/Partner"
+        organizationName:
+          type: string
+        summary:
+          type: object
+          required: [locationCount, activeLocationCount, completedServices, uniqueCustomers, uniqueVehicles]
+          properties:
+            locationCount:
+              type: integer
+            activeLocationCount:
+              type: integer
+            completedServices:
+              type: integer
+            uniqueCustomers:
+              type: integer
+            uniqueVehicles:
+              type: integer
+        locations:
+          type: array
+          items:
+            $ref: "#/components/schemas/Partner360Location"
+
+    Partner360Location:
+      type: object
+      required: [id, locationCode, locationName, address, status, provinceName, completedServices, uniqueCustomers, uniqueVehicles]
+      properties:
+        id:
+          type: string
+          format: uuid
+        locationCode:
+          type: string
+        locationName:
+          type: string
+        address:
+          type: string
+        status:
+          type: string
+        provinceName:
+          type: ["string", "null"]
+        completedServices:
+          type: integer
+        uniqueCustomers:
+          type: integer
+        uniqueVehicles:
+          type: integer
+
+    PartnerServiceHistoryPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PartnerServiceHistoryItem"
+        total:
+          type: integer
+        limit:
+          type: integer
+        offset:
+          type: integer
+
+    PartnerServiceHistoryItem:
+      type: object
+      required: [visitId, publicId, customerId, customerName, vehicleId, plateNumber, vehicleType, vehicleBrand, vehicleModel, washMode, completedAt]
+      properties:
+        visitId:
+          type: integer
+        publicId:
+          type: string
+        customerId:
+          type: ["integer", "null"]
+        customerName:
+          type: string
+        vehicleId:
+          type: ["integer", "null"]
+        plateNumber:
+          type: string
+        vehicleType:
+          type: string
+        vehicleBrand:
+          type: ["string", "null"]
+        vehicleModel:
+          type: ["string", "null"]
+        washMode:
+          type: string
+        completedAt:
           type: string
           format: date-time
 

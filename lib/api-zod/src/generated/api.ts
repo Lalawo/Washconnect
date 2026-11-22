@@ -469,6 +469,88 @@ export const UpdatePartnerResponse = zod.object({
 
 
 /**
+ * @summary Get a Super Admin partner overview with station service counts
+ */
+export const GetPartner360Params = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const GetPartner360Response = zod.object({
+  "partner": zod.object({
+  "id": zod.string().uuid(),
+  "organizationId": zod.string().uuid(),
+  "partnerCode": zod.string(),
+  "partnerName": zod.string(),
+  "contactName": zod.string(),
+  "contactEmail": zod.string(),
+  "contactPhone": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date().optional()
+}),
+  "organizationName": zod.string(),
+  "summary": zod.object({
+  "locationCount": zod.number(),
+  "activeLocationCount": zod.number(),
+  "completedServices": zod.number(),
+  "uniqueCustomers": zod.number(),
+  "uniqueVehicles": zod.number()
+}),
+  "locations": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "locationCode": zod.string(),
+  "locationName": zod.string(),
+  "address": zod.string(),
+  "status": zod.string(),
+  "provinceName": zod.string().nullable(),
+  "completedServices": zod.number(),
+  "uniqueCustomers": zod.number(),
+  "uniqueVehicles": zod.number()
+}))
+})
+
+
+/**
+ * @summary List completed customer and vehicle service visits for one partner station
+ */
+export const listPartnerServiceHistoryQueryQMax = 120;
+
+export const listPartnerServiceHistoryQueryLimitDefault = 25;
+export const listPartnerServiceHistoryQueryLimitMax = 100;
+
+export const listPartnerServiceHistoryQueryOffsetDefault = 0;
+export const listPartnerServiceHistoryQueryOffsetMin = 0;
+
+
+
+export const ListPartnerServiceHistoryQueryParams = zod.object({
+  "partnerId": zod.coerce.string().uuid(),
+  "locationId": zod.coerce.string().uuid(),
+  "q": zod.coerce.string().max(listPartnerServiceHistoryQueryQMax).optional(),
+  "limit": zod.coerce.number().min(1).max(listPartnerServiceHistoryQueryLimitMax).default(listPartnerServiceHistoryQueryLimitDefault),
+  "offset": zod.coerce.number().min(listPartnerServiceHistoryQueryOffsetMin).default(listPartnerServiceHistoryQueryOffsetDefault)
+})
+
+export const ListPartnerServiceHistoryResponse = zod.object({
+  "items": zod.array(zod.object({
+  "visitId": zod.number(),
+  "publicId": zod.string(),
+  "customerId": zod.number().nullable(),
+  "customerName": zod.string(),
+  "vehicleId": zod.number().nullable(),
+  "plateNumber": zod.string(),
+  "vehicleType": zod.string(),
+  "vehicleBrand": zod.string().nullable(),
+  "vehicleModel": zod.string().nullable(),
+  "washMode": zod.string(),
+  "completedAt": zod.coerce.date()
+})),
+  "total": zod.number(),
+  "limit": zod.number(),
+  "offset": zod.number()
+})
+
+
+/**
  * @summary List brands visible to the current user
  */
 export const ListBrandsResponseItem = zod.object({

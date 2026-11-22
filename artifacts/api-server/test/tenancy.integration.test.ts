@@ -6,6 +6,7 @@ import express from "express";
 import { asc, eq, inArray } from "drizzle-orm";
 import {
   auditLogsTable,
+  branchesTable,
   brandsTable,
   countriesTable,
   db,
@@ -21,7 +22,10 @@ import {
   partnersTable,
   provincesTable,
   regionsTable,
+  usersTable,
+  vehiclesTable,
   washModelsTable,
+  washVisitsTable,
   wardsTable,
 } from "@workspace/db";
 import tenancyRouter from "../src/routes/tenancy";
@@ -46,6 +50,10 @@ let testLocationIds: string[] = [];
 let testWashModelIds: string[] = [];
 let testBrandIds: string[] = [];
 let initialScopedContactName: string | undefined;
+let testBranchId: number | undefined;
+let testCustomerId: number | undefined;
+let testVehicleId: number | undefined;
+let testVisitId: number | undefined;
 const runId = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
 
 async function request(
@@ -118,6 +126,50 @@ before(async () => {
   }).returning({ id: locationsTable.id });
   outsideLocationId = outsideLocation.id;
 
+  const [branch] = await db.insert(branchesTable).values({
+    name: `Partner 360 test branch ${runId}`,
+    address: "Partner 360 integration fixture",
+  }).returning({ id: branchesTable.id });
+  testBranchId = branch.id;
+  await db.update(locationsTable).set({ legacyBranchId: branch.id }).where(eq(locationsTable.id, scopedLocation.id));
+  const [customer] = await db.insert(usersTable).values({
+    name: `Partner 360 customer ${runId}`,
+    phone: `360-${runId}`,
+    passwordHash: "integration-test-only",
+    role: "customer",
+  }).returning({
+    id: usersTable.id,
+    name: usersTable.name,
+  });
+  testCustomerId = customer.id;
+  const [vehicle] = await db.insert(vehiclesTable).values({
+    customerId: customer.id,
+    plateNumber: `360-${runId.slice(0, 6)}`,
+    vehicleType: "car",
+    brand: "Test brand",
+    model: "Test model",
+  }).returning({
+    id: vehiclesTable.id,
+    plateNumber: vehiclesTable.plateNumber,
+  });
+  testVehicleId = vehicle.id;
+  const [visit] = await db.insert(washVisitsTable).values({
+    publicId: `P360-${runId}`,
+    branchId: branch.id,
+    locationId: scopedLocation.id,
+    plateNumber: vehicle.plateNumber,
+    lane: "test-entry",
+    vehicleType: "car",
+    customerName: customer.name,
+    customerKind: "customer",
+    customerId: customer.id,
+    vehicleId: vehicle.id,
+    washMode: "manual",
+    status: "exited",
+    exitedAt: new Date(),
+  }).returning({ id: washVisitsTable.id });
+  testVisitId = visit.id;
+
   const app = express();
   app.use(express.json());
   app.use("/api", tenancyRouter);
@@ -147,6 +199,9 @@ after(async () => {
   if (auditEntityIds.length) {
     await db.delete(auditLogsTable).where(inArray(auditLogsTable.entityId, auditEntityIds));
   }
+  if (testVisitId !== undefined) {
+    await db.delete(washVisitsTable).where(eq(washVisitsTable.id, testVisitId));
+  }
   const locationIds = [scopedLocationId, outsideLocationId, ...testLocationIds].filter((id): id is string => Boolean(id));
   if (locationIds.length) {
     await db.delete(locationBaysTable).where(inArray(locationBaysTable.locationId, locationIds));
@@ -158,6 +213,15 @@ after(async () => {
   }
   if (locationIds.length) {
     await db.delete(locationsTable).where(inArray(locationsTable.id, locationIds));
+  }
+  if (testVehicleId !== undefined) {
+    await db.delete(vehiclesTable).where(eq(vehiclesTable.id, testVehicleId));
+  }
+  if (testCustomerId !== undefined) {
+    await db.delete(usersTable).where(eq(usersTable.id, testCustomerId));
+  }
+  if (testBranchId !== undefined) {
+    await db.delete(branchesTable).where(eq(branchesTable.id, testBranchId));
   }
   if (testWashModelIds.length) {
     await db.delete(washModelsTable).where(inArray(washModelsTable.id, testWashModelIds));
@@ -235,6 +299,52 @@ test("partner access is scoped and only permits profile/location edits", async (
     partnerId: outsidePartnerId,
   });
   assert.equal(forbiddenReassignment.response.status, 403);
+});
+
+test("Super Admin can inspect a partner's stations and completed customer/vehicle visits", async () => {
+  assert.ok(scopedPartnerId);
+  assert.ok(outsidePartnerId);
+  assert.ok(scopedLocationId);
+  assert.ok(testVisitId);
+
+  const overview = await request("super_admin", `/v1/tenancy/partners/${scopedPartnerId}/360`);
+  assert.equal(overview.response.status, 200, JSON.stringify(overview.body));
+  const data = overview.body as {
+    partner: { id: string };
+    summary: { completedServices: number; uniqueCustomers: number; uniqueVehicles: number };
+    locations: Array<{ id: string; completedServices: number; uniqueCustomers: number; uniqueVehicles: number }>;
+  };
+  assert.equal(data.partner.id, scopedPartnerId);
+  const location = data.locations.find(({ id }) => id === scopedLocationId);
+  assert.ok(location);
+  assert.equal(location.completedServices, 1);
+  assert.equal(location.uniqueCustomers, 1);
+  assert.equal(location.uniqueVehicles, 1);
+  assert.ok(data.summary.completedServices >= 1);
+  assert.ok(data.summary.uniqueCustomers >= 1);
+  assert.ok(data.summary.uniqueVehicles >= 1);
+
+  const history = await request(
+    "super_admin",
+    `/v1/tenancy/partner-service-history?partnerId=${scopedPartnerId}&locationId=${scopedLocationId}&q=${encodeURIComponent(`Partner 360 customer ${runId}`)}&limit=10&offset=0`,
+  );
+  assert.equal(history.response.status, 200, JSON.stringify(history.body));
+  const page = history.body as { items: Array<{ customerName: string; plateNumber: string; vehicleBrand: string | null }>; total: number };
+  assert.equal(page.total, 1);
+  assert.equal(page.items[0]?.customerName, `Partner 360 customer ${runId}`);
+  assert.equal(page.items[0]?.plateNumber, `360-${runId.slice(0, 6)}`);
+  assert.equal(page.items[0]?.vehicleBrand, "Test brand");
+
+  const forbidden = await request(
+    "partner",
+    `/v1/tenancy/partner-service-history?partnerId=${scopedPartnerId}&locationId=${scopedLocationId}`,
+  );
+  assert.equal(forbidden.response.status, 403);
+  const mismatchedStation = await request(
+    "super_admin",
+    `/v1/tenancy/partner-service-history?partnerId=${outsidePartnerId}&locationId=${scopedLocationId}`,
+  );
+  assert.equal(mismatchedStation.response.status, 404);
 });
 
 test("super admin can create, list, and update regions and provinces", async () => {

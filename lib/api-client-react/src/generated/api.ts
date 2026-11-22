@@ -129,6 +129,7 @@ import type {
   ListOperationServicesParams,
   ListOperationTransactionsParams,
   ListOperationVisitsParams,
+  ListPartnerServiceHistoryParams,
   ListPaymentLedgerParams,
   ListProvincesParams,
   ListRecognitionCompatibleServicesParams,
@@ -179,7 +180,9 @@ import type {
   PackageVoucher,
   PackageVoucherInput,
   Partner,
+  Partner360,
   PartnerCreateInput,
+  PartnerServiceHistoryPage,
   PartnerUpdateInput,
   PaymentLedgerList,
   PaymentReceipt,
@@ -1380,6 +1383,167 @@ export const useUpdatePartner = <TError = ErrorType<void>,
       > => {
       return useMutation(getUpdatePartnerMutationOptions(options));
     }
+
+export const getGetPartner360Url = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/partners/${id}/360`
+}
+
+/**
+ * @summary Get a Super Admin partner overview with station service counts
+ */
+export const getPartner360 = async (id: string, options?: RequestInit): Promise<Partner360> => {
+
+  return customFetch<Partner360>(getGetPartner360Url(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPartner360QueryKey = (id: string,) => {
+    return [
+    `/api/v1/tenancy/partners/${id}/360`
+    ] as const;
+    }
+
+
+export const getGetPartner360QueryOptions = <TData = Awaited<ReturnType<typeof getPartner360>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPartner360>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPartner360QueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPartner360>>> = ({ signal }) => getPartner360(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPartner360>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPartner360QueryResult = NonNullable<Awaited<ReturnType<typeof getPartner360>>>
+export type GetPartner360QueryError = ErrorType<void>
+
+
+/**
+ * @summary Get a Super Admin partner overview with station service counts
+ */
+
+export function useGetPartner360<TData = Awaited<ReturnType<typeof getPartner360>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPartner360>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPartner360QueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListPartnerServiceHistoryUrl = (params: ListPartnerServiceHistoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/tenancy/partner-service-history?${stringifiedParams}` : `/api/v1/tenancy/partner-service-history`
+}
+
+/**
+ * @summary List completed customer and vehicle service visits for one partner station
+ */
+export const listPartnerServiceHistory = async (params: ListPartnerServiceHistoryParams, options?: RequestInit): Promise<PartnerServiceHistoryPage> => {
+
+  return customFetch<PartnerServiceHistoryPage>(getListPartnerServiceHistoryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPartnerServiceHistoryQueryKey = (params?: ListPartnerServiceHistoryParams,) => {
+    return [
+    `/api/v1/tenancy/partner-service-history`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPartnerServiceHistoryQueryOptions = <TData = Awaited<ReturnType<typeof listPartnerServiceHistory>>, TError = ErrorType<void>>(params: ListPartnerServiceHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPartnerServiceHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPartnerServiceHistoryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPartnerServiceHistory>>> = ({ signal }) => listPartnerServiceHistory(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPartnerServiceHistory>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPartnerServiceHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof listPartnerServiceHistory>>>
+export type ListPartnerServiceHistoryQueryError = ErrorType<void>
+
+
+/**
+ * @summary List completed customer and vehicle service visits for one partner station
+ */
+
+export function useListPartnerServiceHistory<TData = Awaited<ReturnType<typeof listPartnerServiceHistory>>, TError = ErrorType<void>>(
+ params: ListPartnerServiceHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPartnerServiceHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPartnerServiceHistoryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getListBrandsUrl = () => {
 

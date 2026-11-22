@@ -1246,6 +1246,59 @@ export interface Partner {
   createdAt?: string;
 }
 
+export type Partner360Summary = {
+  locationCount: number;
+  activeLocationCount: number;
+  completedServices: number;
+  uniqueCustomers: number;
+  uniqueVehicles: number;
+};
+
+export interface Partner360Location {
+  id: string;
+  locationCode: string;
+  locationName: string;
+  address: string;
+  status: string;
+  /** @nullable */
+  provinceName: string | null;
+  completedServices: number;
+  uniqueCustomers: number;
+  uniqueVehicles: number;
+}
+
+export interface Partner360 {
+  partner: Partner;
+  organizationName: string;
+  summary: Partner360Summary;
+  locations: Partner360Location[];
+}
+
+export interface PartnerServiceHistoryItem {
+  visitId: number;
+  publicId: string;
+  /** @nullable */
+  customerId: number | null;
+  customerName: string;
+  /** @nullable */
+  vehicleId: number | null;
+  plateNumber: string;
+  vehicleType: string;
+  /** @nullable */
+  vehicleBrand: string | null;
+  /** @nullable */
+  vehicleModel: string | null;
+  washMode: string;
+  completedAt: string;
+}
+
+export interface PartnerServiceHistoryPage {
+  items: PartnerServiceHistoryItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface PartnerCreateInput {
   organizationId: string;
   /**
@@ -5530,6 +5583,24 @@ export type ListIncidentAssigneesParams = {
  * @minimum 1
  */
 incidentId: number;
+};
+
+export type ListPartnerServiceHistoryParams = {
+partnerId: string;
+locationId: string;
+/**
+ * @maxLength 120
+ */
+q?: string;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
 };
 
 export type ListDistrictsParams = {
