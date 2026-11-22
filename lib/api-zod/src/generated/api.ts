@@ -3723,6 +3723,108 @@ export const CreateSalesOrderBody = zod.object({
 
 
 /**
+ * @summary List payment receipts for administration
+ */
+
+export const listSalesReceiptsQueryOrderMax = 100;
+
+export const listSalesReceiptsQueryLimitDefault = 25;
+export const listSalesReceiptsQueryLimitMax = 100;
+
+export const listSalesReceiptsQueryOffsetDefault = 0;
+export const listSalesReceiptsQueryOffsetMin = 0;
+
+
+
+export const ListSalesReceiptsQueryParams = zod.object({
+  "status": zod.enum(['pending_verification', 'verified', 'rejected']).optional(),
+  "branchId": zod.coerce.number().min(1).optional(),
+  "order": zod.coerce.string().max(listSalesReceiptsQueryOrderMax).optional(),
+  "limit": zod.coerce.number().min(1).max(listSalesReceiptsQueryLimitMax).default(listSalesReceiptsQueryLimitDefault),
+  "offset": zod.coerce.number().min(listSalesReceiptsQueryOffsetMin).default(listSalesReceiptsQueryOffsetDefault)
+})
+
+export const ListSalesReceiptsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "orderId": zod.number(),
+  "amount": zod.number(),
+  "paymentMethod": zod.enum(['cash', 'qr', 'bank_transfer']),
+  "status": zod.enum(['pending_verification', 'verified', 'rejected']),
+  "reference": zod.string().nullable(),
+  "verificationNote": zod.string().nullable(),
+  "idempotencyKey": zod.string(),
+  "createdBy": zod.string().nullable(),
+  "verifiedBy": zod.string().nullable(),
+  "verifiedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+}).and(zod.object({
+  "orderPublicId": zod.string(),
+  "branchId": zod.number().nullable(),
+  "branchName": zod.string().nullable(),
+  "customerName": zod.string(),
+  "currency": zod.string()
+}))),
+  "total": zod.number(),
+  "limit": zod.number(),
+  "offset": zod.number()
+})
+
+
+/**
+ * @summary List refund requests for administration
+ */
+
+export const listSalesRefundsQueryOrderMax = 100;
+
+export const listSalesRefundsQueryLimitDefault = 25;
+export const listSalesRefundsQueryLimitMax = 100;
+
+export const listSalesRefundsQueryOffsetDefault = 0;
+export const listSalesRefundsQueryOffsetMin = 0;
+
+
+
+export const ListSalesRefundsQueryParams = zod.object({
+  "status": zod.enum(['requested', 'approved', 'rejected', 'processed']).optional(),
+  "branchId": zod.coerce.number().min(1).optional(),
+  "order": zod.coerce.string().max(listSalesRefundsQueryOrderMax).optional(),
+  "limit": zod.coerce.number().min(1).max(listSalesRefundsQueryLimitMax).default(listSalesRefundsQueryLimitDefault),
+  "offset": zod.coerce.number().min(listSalesRefundsQueryOffsetMin).default(listSalesRefundsQueryOffsetDefault)
+})
+
+export const ListSalesRefundsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "orderId": zod.number(),
+  "paymentReceiptId": zod.number().nullable(),
+  "amount": zod.number(),
+  "status": zod.enum(['requested', 'approved', 'rejected', 'processed']),
+  "reason": zod.string(),
+  "decisionNote": zod.string().nullable(),
+  "idempotencyKey": zod.string(),
+  "requestedBy": zod.string().nullable(),
+  "approvedBy": zod.string().nullable(),
+  "processedBy": zod.string().nullable(),
+  "requestedAt": zod.coerce.date(),
+  "approvedAt": zod.coerce.date().nullable(),
+  "processedAt": zod.coerce.date().nullable()
+}).and(zod.object({
+  "orderPublicId": zod.string(),
+  "branchId": zod.number().nullable(),
+  "branchName": zod.string().nullable(),
+  "customerName": zod.string(),
+  "currency": zod.string()
+}))),
+  "total": zod.number(),
+  "limit": zod.number(),
+  "offset": zod.number()
+})
+
+
+/**
  * @summary Search the immutable payment ledger across the network
  */
 export const listPaymentLedgerQueryFromDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');

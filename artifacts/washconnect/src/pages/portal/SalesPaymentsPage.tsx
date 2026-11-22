@@ -8,8 +8,12 @@ import {
   getListServicePackagesQueryKey,
   getListSalesOrdersQueryKey,
   getListPaymentLedgerQueryKey,
+  getListSalesReceiptsQueryKey,
+  getListSalesRefundsQueryKey,
   customFetch,
   useListSalesOrders,
+  useListSalesReceipts,
+  useListSalesRefunds,
   useCreateSalesOrder,
   useGetSalesOrder,
   useCreateOrderPayment,
@@ -25,7 +29,11 @@ import {
   useListBranches,
   useListPaymentLedger,
   type ListPaymentLedgerParams,
+  type ListSalesReceiptsParams,
+  type ListSalesRefundsParams,
   type PaymentLedgerRow,
+  type SalesReceiptReviewRow,
+  type SalesRefundReviewRow,
   type SalesOrderInput,
   type SalesOrder,
   type SalesOrderSummary,
@@ -170,6 +178,7 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
   const [statusFilter, setStatusFilter] = useState(() => new URLSearchParams(window.location.search).get("status") ?? "");
   const [searchText, setSearchText] = useState(() => new URLSearchParams(window.location.search).get("search") ?? "");
   const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [focusedRecord, setFocusedRecord] = useState<{ kind: "receipts" | "refunds"; id: number } | null>(null);
   const [showCreate, setShowCreate] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [createError, setCreateError] = useState("");
@@ -202,7 +211,7 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
     [statusFilter, view],
   );
   const ordersQuery = useListSalesOrders(orderParams, {
-    query: { queryKey: getListSalesOrdersQueryKey(orderParams), enabled: view !== "ledger" },
+    query: { queryKey: getListSalesOrdersQueryKey(orderParams), enabled: view === "orders" },
   });
   const packagesQuery = useListServicePackages(undefined, {
     query: {
@@ -235,6 +244,7 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
     setStatusFilter(new URLSearchParams(window.location.search).get("status") ?? "");
     setSearchText(new URLSearchParams(window.location.search).get("search") ?? "");
     setSelectedId(null);
+    setFocusedRecord(null);
   }, [view]);
 
   const createOrder = useCreateSalesOrder();
@@ -249,17 +259,12 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
   const orderList = ordersQuery.data ?? [];
   const filteredOrders = useMemo(() => {
     const search = searchText.trim().toLocaleLowerCase();
-    const scoped = view === "receipts"
-      ? orderList.filter((order) => order.hasPendingPayment)
-      : view === "refunds"
-        ? orderList.filter((order) => ["refund_pending", "partially_refunded", "refunded"].includes(order.status))
-        : orderList;
-    if (!search) return scoped;
-    return scoped.filter((order) =>
+    if (!search) return orderList;
+    return orderList.filter((order) =>
       [order.publicId, order.customerName, order.branchName ?? "", order.packageName ?? "", order.status]
         .some((value) => value.toLocaleLowerCase().includes(search)),
     );
-  }, [orderList, searchText, view]);
+  }, [orderList, searchText]);
 
   const detail = detailQuery.data;
   const isMutating =
@@ -267,7 +272,11 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
     createRefund.isPending || approveRefund.isPending || rejectRefund.isPending || processRefund.isPending;
 
   const invalidateSales = async (orderId?: number) => {
-    await cache.invalidateQueries({ queryKey: getListSalesOrdersQueryKey() });
+    await Promise.all([
+      cache.invalidateQueries({ queryKey: getListSalesOrdersQueryKey() }),
+      cache.invalidateQueries({ queryKey: getListSalesReceiptsQueryKey() }),
+      cache.invalidateQueries({ queryKey: getListSalesRefundsQueryKey() }),
+    ]);
     if (orderId) await cache.invalidateQueries({ queryKey: getGetSalesOrderQueryKey(orderId) });
   };
 
@@ -362,8 +371,6 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
     }
   };
 
-  const pendingReceipts = orderList.filter((order) => order.hasPendingPayment);
-  const refundOrders = orderList.filter((order) => ["refund_pending", "partially_refunded", "refunded"].includes(order.status));
   const pageCopy = {
     orders: {
       title: "Đơn hàng",
@@ -372,13 +379,13 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
     },
     receipts: {
       title: "Biên nhận cần xác minh",
-      description: "Mở từng đơn để kiểm tra chứng từ, ghi chú và xác minh hoặc từ chối biên nhận.",
-      heading: "Đơn có biên nhận chờ xác minh",
+      description: "Tra cứu từng biên nhận, lọc theo trạng thái và cơ sở, rồi mở chứng từ cần xét duyệt.",
+      heading: "Danh sách biên nhận",
     },
     refunds: {
       title: "Duyệt hoàn tiền",
-      description: "Xem đơn có yêu cầu hoàn, kiểm tra lý do, duyệt/từ chối và ghi nhận hoàn thủ công.",
-      heading: "Đơn phát sinh hoàn tiền",
+      description: "Tra cứu từng yêu cầu hoàn tiền, lọc theo trạng thái và cơ sở, rồi mở đúng yêu cầu.",
+      heading: "Danh sách yêu cầu hoàn tiền",
     },
     ledger: {
       title: "Sổ cái giao dịch",
@@ -417,10 +424,10 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
             {showCreate ? "Đóng biểu mẫu" : "Tạo đơn hàng"}
           </button>}
         </div>
-        {view !== "ledger" && <div className="relative mt-6 grid grid-cols-2 gap-2 border-t border-white/10 pt-4 sm:grid-cols-4">
+        {view === "orders" && <div className="relative mt-6 grid grid-cols-2 gap-2 border-t border-white/10 pt-4 sm:grid-cols-4">
           <Metric label="Đơn hàng trong danh sách" testKey="orders-in-view" value={String(orderList.length)} icon={<FileText size={15} />} />
-          <Metric label="Biên nhận chờ xác minh" testKey="pending-receipts" value={String(pendingReceipts.length)} icon={<Clock3 size={15} />} />
-          <Metric label="Đơn có hoàn tiền" testKey="orders-with-refunds" value={String(refundOrders.length)} icon={<ArrowDownLeft size={15} />} />
+          <Metric label="Đã thu trong đơn" testKey="orders-collected" value={String(orderList.filter((order) => order.paidAmount > 0).length)} icon={<Clock3 size={15} />} />
+          <Metric label="Đơn còn nợ" testKey="orders-due" value={String(orderList.filter((order) => order.dueAmount > 0).length)} icon={<ArrowDownLeft size={15} />} />
           <Metric label="Kênh thanh toán" testKey="payment-rail" value="Thủ công" icon={<ShieldCheck size={15} />} />
         </div>}
       </div>
@@ -469,7 +476,17 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
 
       <div className={`grid items-start gap-5 ${view === "ledger" ? "xl:grid-cols-[minmax(0,1.55fr)_minmax(360px,.8fr)]" : "xl:grid-cols-[minmax(0,1.45fr)_minmax(360px,.8fr)]"}`}>
         {view === "ledger" ? (
-          <PaymentLedgerWorkspace onOrderSelect={setSelectedId} />
+          <PaymentLedgerWorkspace onOrderSelect={(id) => { setSelectedId(id); setFocusedRecord(null); }} />
+        ) : view === "receipts" || view === "refunds" ? (
+          <ReviewQueueWorkspace
+            kind={view}
+            selectedOrderId={selectedId}
+            focusedRecordId={focusedRecord?.kind === view ? focusedRecord.id : null}
+            onSelect={(orderId, recordId) => {
+              setSelectedId(orderId);
+              setFocusedRecord({ kind: view, id: recordId });
+            }}
+          />
         ) : (
         <section className="min-w-0 overflow-hidden rounded-xl border border-[#dce7e3] bg-white shadow-[0_5px_18px_rgba(31,61,58,.035)]">
           <div className="border-b border-[#e8eeeb] px-4 pt-4 sm:px-5">
@@ -477,7 +494,7 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
               <div><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#43857a]">Payment / toàn mạng lưới</p><h2 className="mt-1 text-lg font-semibold tracking-tight text-[#2b4749]">{pageCopy.heading}</h2></div>
               <button type="button" onClick={() => void ordersQuery.refetch()} className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#dce7e3] text-[#58736e] hover:bg-[#f4f8f6]" aria-label="Tải lại đơn hàng" data-testid="button-refresh-orders"><RefreshCw size={14} /></button>
             </div>
-            <p className="mt-2 pb-3 text-[10px] text-[#81918d]">{view === "receipts" ? `${pendingReceipts.length} đơn có biên nhận chờ xác minh trong danh sách gần đây.` : view === "refunds" ? `${refundOrders.length} đơn có phát sinh yêu cầu hoặc khoản hoàn.` : `${orderList.length} đơn hàng trong danh sách gần đây.`}</p>
+            <p className="mt-2 pb-3 text-[10px] text-[#81918d]">{`${orderList.length} đơn hàng trong danh sách gần đây.`}</p>
           </div>
           <div className="flex flex-col gap-2 border-b border-[#edf1ef] p-3 sm:flex-row sm:px-4">
             <div className="relative min-w-0 flex-1"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#82938f]" /><input className={`${inputClass} pl-9`} placeholder="Tìm mã đơn, khách hàng, cơ sở…" value={searchText} onChange={(e) => { setSearchText(e.target.value); updatePageSearch("search", e.target.value); }} aria-label="Tìm kiếm đơn hàng" data-testid="input-search-orders" /></div>
@@ -492,8 +509,8 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
             <div className="px-5 py-14 text-center" data-testid="empty-orders">
               <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#edf5f1] text-[#4e8b7d]"><Filter size={19} /></span>
               <p className="mt-3 text-sm font-semibold text-[#385457]">{orderList.length ? "Không có đơn hàng phù hợp với bộ lọc" : "Chưa có đơn hàng thương mại"}</p>
-              <p className="mx-auto mt-1 max-w-xs text-xs leading-5 text-[#81918d]">{orderList.length ? view === "receipts" ? "Hiện không có biên nhận nào cần xác minh." : view === "refunds" ? "Chưa có đơn phát sinh yêu cầu hoàn tiền." : "Hãy thử từ khóa tìm kiếm hoặc trạng thái khác." : "Các đơn bán gói dịch vụ và dịch vụ sẽ hiển thị tại đây cùng lịch sử thanh toán."}</p>
-              {orderList.length === 0 && view === "orders" && <button type="button" onClick={() => setShowCreate(true)} className={`${buttonBase} mt-4 bg-[#176c70] text-white`} data-testid="button-empty-create"><Plus size={14} />Tạo đơn hàng đầu tiên</button>}
+              <p className="mx-auto mt-1 max-w-xs text-xs leading-5 text-[#81918d]">{orderList.length ? "Hãy thử từ khóa tìm kiếm hoặc trạng thái khác." : "Các đơn bán gói dịch vụ và dịch vụ sẽ hiển thị tại đây cùng lịch sử thanh toán."}</p>
+              {orderList.length === 0 && <button type="button" onClick={() => setShowCreate(true)} className={`${buttonBase} mt-4 bg-[#176c70] text-white`} data-testid="button-empty-create"><Plus size={14} />Tạo đơn hàng đầu tiên</button>}
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -501,7 +518,7 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
                 <thead><tr className="text-[9px] uppercase"><th className="px-4 py-3">Đơn hàng / khách hàng</th><th className="px-3 py-3">Cơ sở / mặt hàng</th><th className="px-3 py-3">Trạng thái</th><th className="px-3 py-3 text-right">Tổng / còn nợ</th><th className="px-4 py-3 text-right">Ngày tạo</th></tr></thead>
                 <tbody>
                   {filteredOrders.map((order) => (
-                    <OrderRow key={order.id} order={order} selected={selectedId === order.id} onClick={() => setSelectedId(order.id)} />
+                    <OrderRow key={order.id} order={order} selected={selectedId === order.id} onClick={() => { setSelectedId(order.id); setFocusedRecord(null); }} />
                   ))}
                 </tbody>
               </table>
@@ -527,6 +544,7 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
             <OrderDetail
               order={detail}
               initialSection={view === "receipts" ? "receipts" : view === "refunds" ? "refunds" : view === "ledger" ? "ledger" : "overview"}
+              focusRecordId={focusedRecord?.kind === view ? focusedRecord.id : null}
               busy={isMutating}
               paymentDraft={paymentDraft}
               setPaymentDraft={setPaymentDraft}
@@ -565,6 +583,183 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
         </section>
       </div>
     </div>
+  );
+}
+
+type ReviewQueueFilters = {
+  status: string;
+  branchId: string;
+  order: string;
+};
+
+function readReviewQueueFilters(kind: "receipts" | "refunds"): ReviewQueueFilters {
+  const params = new URLSearchParams(window.location.search);
+  const status = params.get("status") ?? "";
+  const receiptStates = ["pending_verification", "verified", "rejected"];
+  const refundStates = ["requested", "approved", "rejected", "processed"];
+  return {
+    status: (kind === "receipts" ? receiptStates : refundStates).includes(status) ? status : "",
+    branchId: params.get("branchId") ?? "",
+    order: params.get("order") ?? "",
+  };
+}
+
+function ReviewQueueWorkspace({
+  kind,
+  selectedOrderId,
+  focusedRecordId,
+  onSelect,
+}: {
+  kind: "receipts" | "refunds";
+  selectedOrderId: number | null;
+  focusedRecordId: number | null;
+  onSelect: (orderId: number, recordId: number) => void;
+}) {
+  const [filters, setFilters] = useState<ReviewQueueFilters>(() => readReviewQueueFilters(kind));
+  const [offset, setOffset] = useState(() => {
+    const value = Number(new URLSearchParams(window.location.search).get("offset") ?? "0");
+    return Number.isInteger(value) && value > 0 ? value : 0;
+  });
+  const branchesQuery = useListBranches();
+  const receiptParams = useMemo<ListSalesReceiptsParams>(() => ({
+    status: filters.status ? filters.status as ListSalesReceiptsParams["status"] : undefined,
+    branchId: filters.branchId ? Number(filters.branchId) : undefined,
+    order: filters.order.trim() || undefined,
+    limit: 25,
+    offset,
+  }), [filters, offset]);
+  const refundParams = useMemo<ListSalesRefundsParams>(() => ({
+    status: filters.status ? filters.status as ListSalesRefundsParams["status"] : undefined,
+    branchId: filters.branchId ? Number(filters.branchId) : undefined,
+    order: filters.order.trim() || undefined,
+    limit: 25,
+    offset,
+  }), [filters, offset]);
+  const receiptsQuery = useListSalesReceipts(receiptParams, {
+    query: {
+      queryKey: getListSalesReceiptsQueryKey(receiptParams),
+      staleTime: 30_000,
+      enabled: kind === "receipts",
+    },
+  });
+  const refundsQuery = useListSalesRefunds(refundParams, {
+    query: {
+      queryKey: getListSalesRefundsQueryKey(refundParams),
+      staleTime: 30_000,
+      enabled: kind === "refunds",
+    },
+  });
+  const activeQuery = kind === "receipts" ? receiptsQuery : refundsQuery;
+  const page = kind === "receipts" ? receiptsQuery.data : refundsQuery.data;
+  const items = page?.items ?? [];
+  const total = page?.total ?? 0;
+  const pageLimit = page?.limit ?? 25;
+  const totalPages = Math.max(1, Math.ceil(total / pageLimit));
+  const currentPage = Math.floor(offset / pageLimit) + 1;
+  const noun = kind === "receipts" ? "biên nhận" : "yêu cầu hoàn tiền";
+
+  const updateFilters = (patch: Partial<ReviewQueueFilters>) => {
+    const next = { ...filters, ...patch };
+    setFilters(next);
+    setOffset(0);
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(next)) {
+      if (value) params.set(key, value);
+    }
+    window.history.replaceState(null, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`);
+  };
+
+  const setPage = (nextOffset: number) => {
+    const safeOffset = Math.max(0, nextOffset);
+    setOffset(safeOffset);
+    const params = new URLSearchParams(window.location.search);
+    if (safeOffset) params.set("offset", String(safeOffset));
+    else params.delete("offset");
+    window.history.replaceState(null, "", `${window.location.pathname}${params.size ? `?${params}` : ""}`);
+  };
+
+  const statusOptions = kind === "receipts"
+    ? [
+      ["pending_verification", "Chờ xác minh"],
+      ["verified", "Đã xác minh"],
+      ["rejected", "Bị từ chối"],
+    ]
+    : [
+      ["requested", "Chờ duyệt"],
+      ["approved", "Đã duyệt, chờ xử lý"],
+      ["rejected", "Bị từ chối"],
+      ["processed", "Đã xử lý"],
+    ];
+
+  return (
+    <section className="min-w-0 overflow-hidden rounded-xl border border-[#dce7e3] bg-white shadow-[0_5px_18px_rgba(31,61,58,.035)]" data-testid={`workspace-sales-${kind}`}>
+      <div className="border-b border-[#e8eeeb] px-4 py-4 sm:px-5">
+        <div className="flex items-center justify-between gap-3">
+          <div><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#43857a]">Payment / toàn mạng lưới</p><h2 className="mt-1 text-lg font-semibold tracking-tight text-[#2b4749]">{kind === "receipts" ? "Biên nhận" : "Yêu cầu hoàn tiền"}</h2></div>
+          <button type="button" onClick={() => void activeQuery.refetch()} className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#dce7e3] text-[#58736e] hover:bg-[#f4f8f6]" aria-label={`Tải lại ${noun}`} data-testid={`button-refresh-${kind}`}><RefreshCw size={14} /></button>
+        </div>
+        <p className="mt-2 text-[10px] text-[#81918d]">{total} {noun} · dữ liệu phân trang trực tiếp theo từng hồ sơ</p>
+        <div className="mt-4 grid gap-2 sm:grid-cols-3" data-testid={`filters-sales-${kind}`}>
+          <label><span className={labelClass}>Trạng thái</span><select className={inputClass} value={filters.status} onChange={(event) => updateFilters({ status: event.target.value })} aria-label={`Lọc ${noun} theo trạng thái`} data-testid={`filter-${kind}-status`}><option value="">Mọi trạng thái</option>{statusOptions.map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
+          <label><span className={labelClass}>Cơ sở</span><select className={inputClass} value={filters.branchId} onChange={(event) => updateFilters({ branchId: event.target.value })} aria-label={`Lọc ${noun} theo cơ sở`} data-testid={`filter-${kind}-branch`}><option value="">Toàn mạng lưới</option>{(branchesQuery.data ?? []).map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
+          <label><span className={labelClass}>Mã đơn / ID đơn</span><input className={inputClass} maxLength={100} placeholder="Ví dụ: SO-… hoặc 123" value={filters.order} onChange={(event) => updateFilters({ order: event.target.value })} aria-label={`Tìm ${noun} theo đơn hàng`} data-testid={`filter-${kind}-order`} /></label>
+        </div>
+      </div>
+
+      {activeQuery.isLoading ? <SkeletonRows /> : activeQuery.isError ? (
+        <div className="m-4 rounded-xl border border-[#efd3cc] bg-[#fff7f4] p-5 text-center" data-testid={`error-sales-${kind}`}>
+          <AlertCircle className="mx-auto text-[#ac6657]" size={20} /><p className="mt-2 text-sm font-semibold text-[#754c45]">Không tải được danh sách {noun}</p><p className="mt-1 text-xs text-[#98736c]">{errText(activeQuery.error)}</p><button type="button" onClick={() => void activeQuery.refetch()} className={`${buttonBase} mt-3 border border-[#e3c4bd] bg-white text-[#82564d]`} data-testid={`button-retry-${kind}`}>Thử lại</button>
+        </div>
+      ) : !items.length ? (
+        <div className="px-5 py-14 text-center" data-testid={`empty-sales-${kind}`}>
+          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#edf5f1] text-[#4e8b7d]"><Filter size={19} /></span>
+          <p className="mt-3 text-sm font-semibold text-[#385457]">Không có {noun} phù hợp</p>
+          <p className="mx-auto mt-1 max-w-xs text-xs leading-5 text-[#81918d]">Thay đổi bộ lọc trạng thái, cơ sở hoặc mã đơn để tìm hồ sơ.</p>
+        </div>
+      ) : (
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-left">
+            <thead><tr className="text-[9px] uppercase"><th className="px-4 py-3">Thời gian / hồ sơ</th><th className="px-3 py-3">Đơn hàng / khách</th><th className="px-3 py-3">Cơ sở</th><th className="px-3 py-3">Trạng thái</th><th className="px-4 py-3 text-right">Số tiền</th></tr></thead>
+            <tbody>
+              {kind === "receipts"
+                ? (items as SalesReceiptReviewRow[]).map((receipt) => <ReceiptQueueRow key={receipt.id} receipt={receipt} selected={selectedOrderId === receipt.orderId && focusedRecordId === receipt.id} onClick={() => onSelect(receipt.orderId, receipt.id)} />)
+                : (items as SalesRefundReviewRow[]).map((refund) => <RefundQueueRow key={refund.id} refund={refund} selected={selectedOrderId === refund.orderId && focusedRecordId === refund.id} onClick={() => onSelect(refund.orderId, refund.id)} />)}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#edf1ef] px-4 py-3 text-[10px] text-[#86948f]" data-testid={`pagination-sales-${kind}`}>
+        <span>{total} {noun} · Trang {currentPage} / {totalPages}</span>
+        <div className="flex gap-2">
+          <button type="button" disabled={offset <= 0 || activeQuery.isFetching} onClick={() => setPage(offset - pageLimit)} className={`${buttonBase} border border-[#dce7e3] bg-white text-[#58736e]`} data-testid={`button-prev-${kind}`}>Trước</button>
+          <button type="button" disabled={!page || offset + pageLimit >= total || activeQuery.isFetching} onClick={() => setPage(offset + pageLimit)} className={`${buttonBase} border border-[#dce7e3] bg-white text-[#58736e]`} data-testid={`button-next-${kind}`}>Tiếp</button>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function ReceiptQueueRow({ receipt, selected, onClick }: { receipt: SalesReceiptReviewRow; selected: boolean; onClick: () => void }) {
+  return (
+    <tr onClick={onClick} tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onClick(); } }} className={`cursor-pointer border-t border-[#eef2f0] outline-none transition ${selected ? "bg-[#f0f7f4]" : "hover:bg-[#f8fbf9]"} focus-visible:bg-[#f0f7f4]`} data-testid={`row-sales-receipt-${receipt.id}`}>
+      <td className="px-4 py-3.5"><p className="font-mono text-[10px] font-bold text-[#2f625d]">{receipt.publicId}</p><p className="mt-1 text-[9px] text-[#899690]">{dateTime(receipt.createdAt)} · {receipt.reference || "Không có mã tham chiếu"}</p></td>
+      <td className="px-3 py-3.5"><p className="font-mono text-[10px] font-bold text-[#2f625d]">{receipt.orderPublicId}</p><p className="mt-1 text-xs text-[#526866]">{receipt.customerName}</p></td>
+      <td className="px-3 py-3.5 text-xs text-[#526866]">{receipt.branchName ?? "Toàn mạng lưới"}</td>
+      <td className="px-3 py-3.5"><p className="mb-1 text-[10px] text-[#526866]">{methodLabels[receipt.paymentMethod] ?? receipt.paymentMethod}</p><StatusPill value={receipt.status} /></td>
+      <td className="px-4 py-3.5 text-right"><span className="whitespace-nowrap text-xs font-bold tabular-nums text-[#385052]">{money(receipt.amount, receipt.currency)}</span></td>
+    </tr>
+  );
+}
+
+function RefundQueueRow({ refund, selected, onClick }: { refund: SalesRefundReviewRow; selected: boolean; onClick: () => void }) {
+  return (
+    <tr onClick={onClick} tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onClick(); } }} className={`cursor-pointer border-t border-[#eef2f0] outline-none transition ${selected ? "bg-[#f0f7f4]" : "hover:bg-[#f8fbf9]"} focus-visible:bg-[#f0f7f4]`} data-testid={`row-sales-refund-${refund.id}`}>
+      <td className="px-4 py-3.5"><p className="font-mono text-[10px] font-bold text-[#2f625d]">{refund.publicId}</p><p className="mt-1 max-w-[220px] truncate text-[9px] text-[#899690]" title={refund.reason}>{dateTime(refund.requestedAt)} · {refund.reason}</p></td>
+      <td className="px-3 py-3.5"><p className="font-mono text-[10px] font-bold text-[#2f625d]">{refund.orderPublicId}</p><p className="mt-1 text-xs text-[#526866]">{refund.customerName}</p></td>
+      <td className="px-3 py-3.5 text-xs text-[#526866]">{refund.branchName ?? "Toàn mạng lưới"}</td>
+      <td className="px-3 py-3.5"><StatusPill value={refund.status} /></td>
+      <td className="px-4 py-3.5 text-right"><span className="whitespace-nowrap text-xs font-bold tabular-nums text-[#385052]">{money(refund.amount, refund.currency)}</span></td>
+    </tr>
   );
 }
 
@@ -774,6 +969,7 @@ function OrderRow({ order, selected, onClick }: { order: SalesOrderSummary; sele
 type OrderDetailProps = {
   order: SalesOrder;
   initialSection: "overview" | "receipts" | "refunds" | "ledger";
+  focusRecordId: number | null;
   busy: boolean;
   paymentDraft: { amount: string; paymentMethod: ReceiptMethod; reference: string };
   setPaymentDraft: (draft: { amount: string; paymentMethod: ReceiptMethod; reference: string }) => void;
@@ -801,9 +997,15 @@ type OrderDetailProps = {
 };
 
 function OrderDetail(props: OrderDetailProps) {
-  const { order, initialSection, busy, paymentDraft, setPaymentDraft, paymentError, onPaymentSubmit, verificationNote, setVerificationNote, rejectionReason, setRejectionReason, refundDraft, setRefundDraft, refundError, onRefundSubmit, refundDecisionNote, setRefundDecisionNote, refundRejection, setRefundRejection, manualRefundRef, setManualRefundRef, onVerify, onRejectReceipt, onApproveRefund, onRejectRefund, onProcessRefund } = props;
+  const { order, initialSection, focusRecordId, busy, paymentDraft, setPaymentDraft, paymentError, onPaymentSubmit, verificationNote, setVerificationNote, rejectionReason, setRejectionReason, refundDraft, setRefundDraft, refundError, onRefundSubmit, refundDecisionNote, setRefundDecisionNote, refundRejection, setRefundRejection, manualRefundRef, setManualRefundRef, onVerify, onRejectReceipt, onApproveRefund, onRejectRefund, onProcessRefund } = props;
   const [section, setSection] = useState(initialSection);
   useEffect(() => setSection(initialSection), [initialSection, order.id]);
+  useEffect(() => {
+    if (focusRecordId === null) return;
+    const recordType = initialSection === "receipts" ? "receipt" : initialSection === "refunds" ? "refund" : null;
+    if (!recordType) return;
+    document.getElementById(`${recordType}-detail-${focusRecordId}`)?.scrollIntoView({ block: "center", behavior: "smooth" });
+  }, [focusRecordId, initialSection, order.id]);
   const tabs = ["overview", "receipts", "refunds", "ledger"] as const;
   const tabLabels: Record<(typeof tabs)[number], string> = {
     overview: "Tổng quan",
@@ -855,7 +1057,7 @@ function OrderDetail(props: OrderDetailProps) {
         </div>}
         {section === "receipts" && <div className="space-y-3 p-4 sm:p-5">
           {order.payments.length === 0 ? <EmptySection icon={<Banknote size={16} />} title="Chưa có biên nhận" detail="Biên nhận thủ công của đơn hàng sẽ được hiển thị tại đây." testId="empty-receipts" /> : order.payments.map((receipt) => (
-            <div key={receipt.id} className="rounded-lg border border-[#e5ece9] p-3" data-testid={`card-receipt-${receipt.id}`}>
+            <div key={receipt.id} id={`receipt-detail-${receipt.id}`} className={`rounded-lg border p-3 ${focusRecordId === receipt.id ? "border-[#73a99a] bg-[#f3faf6] ring-2 ring-[#73a99a]/20" : "border-[#e5ece9]"}`} data-testid={`card-receipt-${receipt.id}`} data-focused={focusRecordId === receipt.id}>
               <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-mono text-[10px] font-bold text-[#466d66]">{receipt.publicId}</p><p className="mt-1 text-xs font-bold text-[#40595a]">{money(receipt.amount, order.currency)} · {methodLabels[receipt.paymentMethod] ?? "Phương thức khác"}</p><p className="mt-1 text-[10px] text-[#86948f]">{receipt.reference || "Không có mã tham chiếu"} · {dateTime(receipt.createdAt)}</p></div><StatusPill value={receipt.status} /></div>
               {receipt.verificationNote && <p className="mt-2 text-[10px] text-[#6d807a]">{receipt.verificationNote}</p>}
               {receipt.status === "pending_verification" && <div className="mt-3 space-y-2 border-t border-[#edf1ef] pt-3">
@@ -869,7 +1071,7 @@ function OrderDetail(props: OrderDetailProps) {
         </div>}
         {section === "refunds" && <div className="space-y-3 p-4 sm:p-5">
           {order.refunds.length === 0 ? <EmptySection icon={<ArrowDownLeft size={16} />} title="Chưa có yêu cầu hoàn tiền" detail="Yêu cầu hoàn tiền và lịch sử xét duyệt sẽ hiển thị tại đây." testId="empty-refunds" /> : order.refunds.map((refund) => (
-            <div key={refund.id} className="rounded-lg border border-[#e5ece9] p-3" data-testid={`card-refund-${refund.id}`}>
+            <div key={refund.id} id={`refund-detail-${refund.id}`} className={`rounded-lg border p-3 ${focusRecordId === refund.id ? "border-[#73a99a] bg-[#f3faf6] ring-2 ring-[#73a99a]/20" : "border-[#e5ece9]"}`} data-testid={`card-refund-${refund.id}`} data-focused={focusRecordId === refund.id}>
               <div className="flex items-start justify-between gap-2"><div><p className="font-mono text-[10px] font-bold text-[#466d66]">{refund.publicId}</p><p className="mt-1 text-xs font-bold text-[#40595a]">{money(refund.amount, order.currency)}</p><p className="mt-1 text-[10px] leading-4 text-[#788984]">{refund.reason}</p><p className="mt-1 text-[9px] text-[#929e99]">Yêu cầu lúc {dateTime(refund.requestedAt)}</p></div><StatusPill value={refund.status} /></div>
               {refund.decisionNote && <p className="mt-2 rounded-md bg-[#f6f8f6] p-2 text-[10px] text-[#71827c]">Ghi chú xét duyệt: {refund.decisionNote}</p>}
               {refund.status === "requested" && <div className="mt-3 space-y-2 border-t border-[#edf1ef] pt-3"><label className="block"><span className={labelClass}>Ghi chú duyệt</span><input className={inputClass} maxLength={500} placeholder="Ghi chú xét duyệt (không bắt buộc)" value={refundDecisionNote} onChange={(e) => setRefundDecisionNote(e.target.value)} data-testid={`input-refund-approval-note-${refund.id}`} /></label><label className="block"><span className={labelClass}>Lý do từ chối</span><input className={inputClass} minLength={3} maxLength={500} placeholder="Chỉ cần nhập khi từ chối" value={refundRejection} onChange={(e) => setRefundRejection(e.target.value)} data-testid={`input-refund-rejection-${refund.id}`} /></label><div className="flex gap-2"><button type="button" disabled={busy} onClick={() => onApproveRefund(refund.id)} className={`${buttonBase} flex-1 bg-[#e8f4ec] text-[#347350] hover:bg-[#d9ecdf]`} data-testid={`button-approve-refund-${refund.id}`}><Check size={13} />Duyệt</button><button type="button" disabled={busy} onClick={() => onRejectRefund(refund.id)} className={`${buttonBase} border border-[#efd5ce] text-[#a25548]`} data-testid={`button-reject-refund-${refund.id}`}><X size={13} />Từ chối</button></div></div>}

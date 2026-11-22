@@ -3200,6 +3200,114 @@ export interface SalesOrderSummary {
   updatedAt: string;
 }
 
+export type PaymentReceiptPaymentMethod = typeof PaymentReceiptPaymentMethod[keyof typeof PaymentReceiptPaymentMethod];
+
+
+export const PaymentReceiptPaymentMethod = {
+  cash: 'cash',
+  qr: 'qr',
+  bank_transfer: 'bank_transfer',
+} as const;
+
+export type PaymentReceiptStatus = typeof PaymentReceiptStatus[keyof typeof PaymentReceiptStatus];
+
+
+export const PaymentReceiptStatus = {
+  pending_verification: 'pending_verification',
+  verified: 'verified',
+  rejected: 'rejected',
+} as const;
+
+export interface PaymentReceipt {
+  id: number;
+  publicId: string;
+  orderId: number;
+  amount: number;
+  paymentMethod: PaymentReceiptPaymentMethod;
+  status: PaymentReceiptStatus;
+  /** @nullable */
+  reference: string | null;
+  /** @nullable */
+  verificationNote: string | null;
+  idempotencyKey: string;
+  /** @nullable */
+  createdBy: string | null;
+  /** @nullable */
+  verifiedBy: string | null;
+  /** @nullable */
+  verifiedAt: string | null;
+  createdAt: string;
+}
+
+export type SalesReceiptReviewRow = PaymentReceipt & ({
+  orderPublicId: string;
+  /** @nullable */
+  branchId: number | null;
+  /** @nullable */
+  branchName: string | null;
+  customerName: string;
+  currency: string;
+});
+
+export interface SalesReceiptQueue {
+  items: SalesReceiptReviewRow[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export type RefundRequestStatus = typeof RefundRequestStatus[keyof typeof RefundRequestStatus];
+
+
+export const RefundRequestStatus = {
+  requested: 'requested',
+  approved: 'approved',
+  rejected: 'rejected',
+  processed: 'processed',
+} as const;
+
+export interface RefundRequest {
+  id: number;
+  publicId: string;
+  orderId: number;
+  /** @nullable */
+  paymentReceiptId: number | null;
+  amount: number;
+  status: RefundRequestStatus;
+  reason: string;
+  /** @nullable */
+  decisionNote: string | null;
+  idempotencyKey: string;
+  /** @nullable */
+  requestedBy: string | null;
+  /** @nullable */
+  approvedBy: string | null;
+  /** @nullable */
+  processedBy: string | null;
+  requestedAt: string;
+  /** @nullable */
+  approvedAt: string | null;
+  /** @nullable */
+  processedAt: string | null;
+}
+
+export type SalesRefundReviewRow = RefundRequest & ({
+  orderPublicId: string;
+  /** @nullable */
+  branchId: number | null;
+  /** @nullable */
+  branchName: string | null;
+  customerName: string;
+  currency: string;
+});
+
+export interface SalesRefundQueue {
+  items: SalesRefundReviewRow[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export type SalesOrderLineLineType = typeof SalesOrderLineLineType[keyof typeof SalesOrderLineLineType];
 
 
@@ -3249,45 +3357,6 @@ export interface PaymentReceiptInput {
      * @maxLength 120
      */
   idempotencyKey: string;
-}
-
-export type PaymentReceiptPaymentMethod = typeof PaymentReceiptPaymentMethod[keyof typeof PaymentReceiptPaymentMethod];
-
-
-export const PaymentReceiptPaymentMethod = {
-  cash: 'cash',
-  qr: 'qr',
-  bank_transfer: 'bank_transfer',
-} as const;
-
-export type PaymentReceiptStatus = typeof PaymentReceiptStatus[keyof typeof PaymentReceiptStatus];
-
-
-export const PaymentReceiptStatus = {
-  pending_verification: 'pending_verification',
-  verified: 'verified',
-  rejected: 'rejected',
-} as const;
-
-export interface PaymentReceipt {
-  id: number;
-  publicId: string;
-  orderId: number;
-  amount: number;
-  paymentMethod: PaymentReceiptPaymentMethod;
-  status: PaymentReceiptStatus;
-  /** @nullable */
-  reference: string | null;
-  /** @nullable */
-  verificationNote: string | null;
-  idempotencyKey: string;
-  /** @nullable */
-  createdBy: string | null;
-  /** @nullable */
-  verifiedBy: string | null;
-  /** @nullable */
-  verifiedAt: string | null;
-  createdAt: string;
 }
 
 export interface PaymentVerificationInput {
@@ -3429,41 +3498,6 @@ export interface RefundRejectionInput {
      * @maxLength 500
      */
   reason: string;
-}
-
-export type RefundRequestStatus = typeof RefundRequestStatus[keyof typeof RefundRequestStatus];
-
-
-export const RefundRequestStatus = {
-  requested: 'requested',
-  approved: 'approved',
-  rejected: 'rejected',
-  processed: 'processed',
-} as const;
-
-export interface RefundRequest {
-  id: number;
-  publicId: string;
-  orderId: number;
-  /** @nullable */
-  paymentReceiptId: number | null;
-  amount: number;
-  status: RefundRequestStatus;
-  reason: string;
-  /** @nullable */
-  decisionNote: string | null;
-  idempotencyKey: string;
-  /** @nullable */
-  requestedBy: string | null;
-  /** @nullable */
-  approvedBy: string | null;
-  /** @nullable */
-  processedBy: string | null;
-  requestedAt: string;
-  /** @nullable */
-  approvedAt: string | null;
-  /** @nullable */
-  processedAt: string | null;
 }
 
 export type SalesOrderTermsSnapshot = { [key: string]: unknown };
@@ -5575,6 +5609,67 @@ status?: string;
  */
 customerId?: number;
 };
+
+export type ListSalesReceiptsParams = {
+status?: ListSalesReceiptsStatus;
+/**
+ * @minimum 1
+ */
+branchId?: number;
+/**
+ * @maxLength 100
+ */
+order?: string;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
+};
+
+export type ListSalesReceiptsStatus = typeof ListSalesReceiptsStatus[keyof typeof ListSalesReceiptsStatus];
+
+
+export const ListSalesReceiptsStatus = {
+  pending_verification: 'pending_verification',
+  verified: 'verified',
+  rejected: 'rejected',
+} as const;
+
+export type ListSalesRefundsParams = {
+status?: ListSalesRefundsStatus;
+/**
+ * @minimum 1
+ */
+branchId?: number;
+/**
+ * @maxLength 100
+ */
+order?: string;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
+};
+
+export type ListSalesRefundsStatus = typeof ListSalesRefundsStatus[keyof typeof ListSalesRefundsStatus];
+
+
+export const ListSalesRefundsStatus = {
+  requested: 'requested',
+  approved: 'approved',
+  rejected: 'rejected',
+  processed: 'processed',
+} as const;
 
 export type ListPaymentLedgerParams = {
 /**

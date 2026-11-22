@@ -13,6 +13,10 @@ import {
   GetSalesOrderResponse,
   ListPaymentLedgerQueryParams,
   ListPaymentLedgerResponse,
+  ListSalesReceiptsQueryParams,
+  ListSalesReceiptsResponse,
+  ListSalesRefundsQueryParams,
+  ListSalesRefundsResponse,
   ListSalesOrdersQueryParams,
   ListSalesOrdersResponse,
   ProcessRefundRequestBody,
@@ -385,6 +389,118 @@ router.get("/orders", readPlatform, async (req, res): Promise<void> => {
     updatedAt: order.updatedAt,
   }));
   res.json(ListSalesOrdersResponse.parse(response));
+});
+
+router.get("/receipts", readPlatform, async (req, res): Promise<void> => {
+  const parsed = ListSalesReceiptsQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const orderSearch = parsed.data.order?.trim();
+  const filters = [
+    parsed.data.status ? eq(paymentReceiptsTable.status, parsed.data.status) : undefined,
+    parsed.data.branchId ? eq(commercialOrdersTable.branchId, parsed.data.branchId) : undefined,
+    orderSearch
+      ? or(
+        ilike(commercialOrdersTable.publicId, `%${orderSearch}%`),
+        /^\d+$/.test(orderSearch) ? eq(commercialOrdersTable.id, Number(orderSearch)) : undefined,
+      )
+      : undefined,
+  ].filter(Boolean);
+  const [countRow] = await db.select({ total: count() }).from(paymentReceiptsTable)
+    .innerJoin(commercialOrdersTable, eq(paymentReceiptsTable.orderId, commercialOrdersTable.id))
+    .where(filters.length ? and(...filters) : undefined);
+  const rows = await db.select({
+    id: paymentReceiptsTable.id,
+    publicId: paymentReceiptsTable.publicId,
+    orderId: paymentReceiptsTable.orderId,
+    amount: paymentReceiptsTable.amount,
+    paymentMethod: paymentReceiptsTable.paymentMethod,
+    status: paymentReceiptsTable.status,
+    reference: paymentReceiptsTable.reference,
+    verificationNote: paymentReceiptsTable.verificationNote,
+    idempotencyKey: paymentReceiptsTable.idempotencyKey,
+    createdBy: paymentReceiptsTable.createdBy,
+    verifiedBy: paymentReceiptsTable.verifiedBy,
+    verifiedAt: paymentReceiptsTable.verifiedAt,
+    createdAt: paymentReceiptsTable.createdAt,
+    orderPublicId: commercialOrdersTable.publicId,
+    branchId: commercialOrdersTable.branchId,
+    branchName: branchesTable.name,
+    customerName: usersTable.name,
+    currency: commercialOrdersTable.currency,
+  }).from(paymentReceiptsTable)
+    .innerJoin(commercialOrdersTable, eq(paymentReceiptsTable.orderId, commercialOrdersTable.id))
+    .innerJoin(usersTable, eq(commercialOrdersTable.customerId, usersTable.id))
+    .leftJoin(branchesTable, eq(commercialOrdersTable.branchId, branchesTable.id))
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(desc(paymentReceiptsTable.createdAt), desc(paymentReceiptsTable.id))
+    .limit(parsed.data.limit)
+    .offset(parsed.data.offset);
+  res.json(ListSalesReceiptsResponse.parse({
+    items: rows.map((row) => ({ ...row, amount: positiveAmount(row.amount) })),
+    total: Number(countRow?.total ?? 0),
+    limit: parsed.data.limit,
+    offset: parsed.data.offset,
+  }));
+});
+
+router.get("/refunds", readPlatform, async (req, res): Promise<void> => {
+  const parsed = ListSalesRefundsQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const orderSearch = parsed.data.order?.trim();
+  const filters = [
+    parsed.data.status ? eq(refundRequestsTable.status, parsed.data.status) : undefined,
+    parsed.data.branchId ? eq(commercialOrdersTable.branchId, parsed.data.branchId) : undefined,
+    orderSearch
+      ? or(
+        ilike(commercialOrdersTable.publicId, `%${orderSearch}%`),
+        /^\d+$/.test(orderSearch) ? eq(commercialOrdersTable.id, Number(orderSearch)) : undefined,
+      )
+      : undefined,
+  ].filter(Boolean);
+  const [countRow] = await db.select({ total: count() }).from(refundRequestsTable)
+    .innerJoin(commercialOrdersTable, eq(refundRequestsTable.orderId, commercialOrdersTable.id))
+    .where(filters.length ? and(...filters) : undefined);
+  const rows = await db.select({
+    id: refundRequestsTable.id,
+    publicId: refundRequestsTable.publicId,
+    orderId: refundRequestsTable.orderId,
+    paymentReceiptId: refundRequestsTable.paymentReceiptId,
+    amount: refundRequestsTable.amount,
+    status: refundRequestsTable.status,
+    reason: refundRequestsTable.reason,
+    decisionNote: refundRequestsTable.decisionNote,
+    idempotencyKey: refundRequestsTable.idempotencyKey,
+    requestedBy: refundRequestsTable.requestedBy,
+    approvedBy: refundRequestsTable.approvedBy,
+    processedBy: refundRequestsTable.processedBy,
+    requestedAt: refundRequestsTable.requestedAt,
+    approvedAt: refundRequestsTable.approvedAt,
+    processedAt: refundRequestsTable.processedAt,
+    orderPublicId: commercialOrdersTable.publicId,
+    branchId: commercialOrdersTable.branchId,
+    branchName: branchesTable.name,
+    customerName: usersTable.name,
+    currency: commercialOrdersTable.currency,
+  }).from(refundRequestsTable)
+    .innerJoin(commercialOrdersTable, eq(refundRequestsTable.orderId, commercialOrdersTable.id))
+    .innerJoin(usersTable, eq(commercialOrdersTable.customerId, usersTable.id))
+    .leftJoin(branchesTable, eq(commercialOrdersTable.branchId, branchesTable.id))
+    .where(filters.length ? and(...filters) : undefined)
+    .orderBy(desc(refundRequestsTable.requestedAt), desc(refundRequestsTable.id))
+    .limit(parsed.data.limit)
+    .offset(parsed.data.offset);
+  res.json(ListSalesRefundsResponse.parse({
+    items: rows.map((row) => ({ ...row, amount: positiveAmount(row.amount) })),
+    total: Number(countRow?.total ?? 0),
+    limit: parsed.data.limit,
+    offset: parsed.data.offset,
+  }));
 });
 
 router.get("/ledger", readPlatform, async (req, res): Promise<void> => {

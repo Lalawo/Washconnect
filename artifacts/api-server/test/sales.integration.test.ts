@@ -298,6 +298,21 @@ test("manual installments issue package rights once and refunds revoke unused us
   assert.equal(verifyRetry.response.status, 200);
   assert.equal(verifyRetry.body.packageEntitlementId, entitlementId);
 
+  const receiptPageOne = await request(`/api/sales/receipts?order=${orderId}&status=verified&limit=1`);
+  assert.equal(receiptPageOne.response.status, 200, JSON.stringify(receiptPageOne.body));
+  assert.equal(receiptPageOne.body.total, 2);
+  assert.equal(receiptPageOne.body.items.length, 1);
+  assert.equal(receiptPageOne.body.items[0].orderId, orderId);
+  assert.equal(receiptPageOne.body.items[0].orderPublicId, orderResult.body.publicId);
+  assert.equal(receiptPageOne.body.items[0].status, "verified");
+  const receiptPageTwo = await request(`/api/sales/receipts?order=${orderId}&status=verified&limit=1&offset=1`);
+  assert.equal(receiptPageTwo.response.status, 200, JSON.stringify(receiptPageTwo.body));
+  assert.equal(receiptPageTwo.body.total, 2);
+  assert.notEqual(receiptPageTwo.body.items[0].id, receiptPageOne.body.items[0].id);
+  const noPendingReceipts = await request(`/api/sales/receipts?order=${orderId}&status=pending_verification`);
+  assert.equal(noPendingReceipts.response.status, 200);
+  assert.equal(noPendingReceipts.body.total, 0);
+
   const refundRequest = await request(`/api/sales/orders/${orderId}/refund-requests`, "POST", {
     amount: 5000,
     reason: "One unused wash is being returned",
@@ -305,6 +320,12 @@ test("manual installments issue package rights once and refunds revoke unused us
   });
   assert.equal(refundRequest.response.status, 201, JSON.stringify(refundRequest.body));
   refundIds.push(refundRequest.body.id);
+  const requestedRefunds = await request(`/api/sales/refunds?order=${orderId}&status=requested`);
+  assert.equal(requestedRefunds.response.status, 200, JSON.stringify(requestedRefunds.body));
+  assert.equal(requestedRefunds.body.total, 1);
+  assert.equal(requestedRefunds.body.items[0].id, refundRequest.body.id);
+  assert.equal(requestedRefunds.body.items[0].reason, "One unused wash is being returned");
+  assert.equal(requestedRefunds.body.items[0].orderPublicId, orderResult.body.publicId);
   const approved = await request(`/api/sales/refunds/${refundRequest.body.id}/approve`, "POST", { note: "Verified unused right" }, "reviewer");
   assert.equal(approved.response.status, 200, JSON.stringify(approved.body));
   const processed = await request(`/api/sales/refunds/${refundRequest.body.id}/process`, "POST", {
@@ -312,6 +333,10 @@ test("manual installments issue package rights once and refunds revoke unused us
   });
   assert.equal(processed.response.status, 200, JSON.stringify(processed.body));
   assert.equal(processed.body.status, "partially_refunded");
+  const processedRefunds = await request(`/api/sales/refunds?order=${orderId}&status=processed`);
+  assert.equal(processedRefunds.response.status, 200, JSON.stringify(processedRefunds.body));
+  assert.equal(processedRefunds.body.total, 1);
+  assert.equal(processedRefunds.body.items[0].id, refundRequest.body.id);
   const [entitlement] = await db.select().from(customerPackageEntitlementsTable)
     .where(eq(customerPackageEntitlementsTable.id, entitlementId));
   assert.equal(entitlement?.remainingUses, 1);
@@ -387,6 +412,11 @@ test("service sales use catalog prices and enter only verified branch receipts",
   assert.equal(ledgerByBranch.body.total, 3);
   assert.ok(ledgerByBranch.body.items.every((entry: Record<string, any>) => entry.branchId === branchId));
   assert.ok(ledgerByBranch.body.items.every((entry: Record<string, any>) => entry.branchName === `Sales integration branch ${runId}`));
+  const receiptsByBranch = await request(`/api/sales/receipts?branchId=${branchId}&order=${orderId}`);
+  assert.equal(receiptsByBranch.response.status, 200, JSON.stringify(receiptsByBranch.body));
+  assert.equal(receiptsByBranch.body.total, 1);
+  assert.equal(receiptsByBranch.body.items[0].branchId, branchId);
+  assert.equal(receiptsByBranch.body.items[0].branchName, `Sales integration branch ${runId}`);
   const originalBranchName = `Sales integration branch ${runId}`;
   await db.update(branchesTable).set({ name: '=2+3,"North"' }).where(eq(branchesTable.id, branchId!));
   const unsafeTextCsvResponse = await fetch(`${baseUrl}/api/sales/ledger/export?order=${orderId}`, {
@@ -396,4 +426,16 @@ test("service sales use catalog prices and enter only verified branch receipts",
   const unsafeTextCsv = await unsafeTextCsvResponse.text();
   assert.ok(unsafeTextCsv.includes(`"'=2+3,""North"""`), "text values should be quoted, escaped, and protected from spreadsheet formulas");
   await db.update(branchesTable).set({ name: originalBranchName }).where(eq(branchesTable.id, branchId!));
+  const branchRefund = await request(`/api/sales/orders/${orderId}/refund-requests`, "POST", {
+    amount: 1000,
+    reason: "Branch queue filter test",
+    idempotencyKey: `service-refund-${runId}`,
+  });
+  assert.equal(branchRefund.response.status, 201, JSON.stringify(branchRefund.body));
+  refundIds.push(branchRefund.body.id);
+  const refundsByBranch = await request(`/api/sales/refunds?branchId=${branchId}&order=${orderId}`);
+  assert.equal(refundsByBranch.response.status, 200, JSON.stringify(refundsByBranch.body));
+  assert.equal(refundsByBranch.body.total, 1);
+  assert.equal(refundsByBranch.body.items[0].branchId, branchId);
+  assert.equal(refundsByBranch.body.items[0].branchName, originalBranchName);
 });

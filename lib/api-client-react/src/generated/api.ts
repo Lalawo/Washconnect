@@ -133,6 +133,8 @@ import type {
   ListProvincesParams,
   ListRecognitionCompatibleServicesParams,
   ListSalesOrdersParams,
+  ListSalesReceiptsParams,
+  ListSalesRefundsParams,
   ListServicePackagesParams,
   ListVehicleRecognitionEventsParams,
   ListVehiclesParams,
@@ -206,6 +208,8 @@ import type {
   SalesOrder,
   SalesOrderInput,
   SalesOrderSummary,
+  SalesReceiptQueue,
+  SalesRefundQueue,
   ServicePackage,
   ServicePackageInput,
   ServiceStep,
@@ -8831,6 +8835,174 @@ export const useCreateSalesOrder = <TError = ErrorType<void>,
       > => {
       return useMutation(getCreateSalesOrderMutationOptions(options));
     }
+
+export const getListSalesReceiptsUrl = (params?: ListSalesReceiptsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/sales/receipts?${stringifiedParams}` : `/api/sales/receipts`
+}
+
+/**
+ * @summary List payment receipts for administration
+ */
+export const listSalesReceipts = async (params?: ListSalesReceiptsParams, options?: RequestInit): Promise<SalesReceiptQueue> => {
+
+  return customFetch<SalesReceiptQueue>(getListSalesReceiptsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSalesReceiptsQueryKey = (params?: ListSalesReceiptsParams,) => {
+    return [
+    `/api/sales/receipts`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListSalesReceiptsQueryOptions = <TData = Awaited<ReturnType<typeof listSalesReceipts>>, TError = ErrorType<void>>(params?: ListSalesReceiptsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSalesReceipts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSalesReceiptsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSalesReceipts>>> = ({ signal }) => listSalesReceipts(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSalesReceipts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSalesReceiptsQueryResult = NonNullable<Awaited<ReturnType<typeof listSalesReceipts>>>
+export type ListSalesReceiptsQueryError = ErrorType<void>
+
+
+/**
+ * @summary List payment receipts for administration
+ */
+
+export function useListSalesReceipts<TData = Awaited<ReturnType<typeof listSalesReceipts>>, TError = ErrorType<void>>(
+ params?: ListSalesReceiptsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSalesReceipts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSalesReceiptsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListSalesRefundsUrl = (params?: ListSalesRefundsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/sales/refunds?${stringifiedParams}` : `/api/sales/refunds`
+}
+
+/**
+ * @summary List refund requests for administration
+ */
+export const listSalesRefunds = async (params?: ListSalesRefundsParams, options?: RequestInit): Promise<SalesRefundQueue> => {
+
+  return customFetch<SalesRefundQueue>(getListSalesRefundsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSalesRefundsQueryKey = (params?: ListSalesRefundsParams,) => {
+    return [
+    `/api/sales/refunds`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListSalesRefundsQueryOptions = <TData = Awaited<ReturnType<typeof listSalesRefunds>>, TError = ErrorType<void>>(params?: ListSalesRefundsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSalesRefunds>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSalesRefundsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSalesRefunds>>> = ({ signal }) => listSalesRefunds(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSalesRefunds>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSalesRefundsQueryResult = NonNullable<Awaited<ReturnType<typeof listSalesRefunds>>>
+export type ListSalesRefundsQueryError = ErrorType<void>
+
+
+/**
+ * @summary List refund requests for administration
+ */
+
+export function useListSalesRefunds<TData = Awaited<ReturnType<typeof listSalesRefunds>>, TError = ErrorType<void>>(
+ params?: ListSalesRefundsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSalesRefunds>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSalesRefundsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getListPaymentLedgerUrl = (params?: ListPaymentLedgerParams,) => {
   const normalizedParams = new URLSearchParams();
