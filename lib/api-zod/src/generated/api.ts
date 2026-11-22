@@ -4870,6 +4870,58 @@ export const CreateCustomerBody = zod.object({
 
 
 /**
+ * @summary Export customer data
+ */
+export const ExportCustomersQueryParams = zod.object({
+  "q": zod.coerce.string().optional(),
+  "tier": zod.coerce.string().optional()
+})
+
+export const ExportCustomersResponseItem = zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "phone": zod.string(),
+  "email": zod.string().nullish(),
+  "customerType": zod.enum(['individual', 'business']),
+  "membershipTier": zod.string(),
+  "walletBalance": zod.number(),
+  "points": zod.number(),
+  "vehicleCount": zod.number(),
+  "totalVisits": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "addresses": zod.array(zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "addressType": zod.enum(['home', 'billing', 'work', 'other']),
+  "label": zod.string(),
+  "recipientName": zod.string(),
+  "recipientPhone": zod.string(),
+  "addressLine": zod.string(),
+  "ward": zod.string(),
+  "district": zod.string(),
+  "province": zod.string(),
+  "postalCode": zod.string(),
+  "country": zod.string(),
+  "isDefault": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "consentHistory": zod.array(zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "purpose": zod.string(),
+  "policyVersion": zod.string(),
+  "decision": zod.enum(['granted', 'denied', 'withdrawn']),
+  "source": zod.string(),
+  "actorId": zod.string(),
+  "previousConsentId": zod.number().nullish(),
+  "occurredAt": zod.coerce.date()
+}))
+})
+export const ExportCustomersResponse = zod.array(ExportCustomersResponseItem)
+
+
+/**
  * @summary Get customer detail
  */
 export const GetCustomerParams = zod.object({
@@ -4981,7 +5033,35 @@ export const GetCustomerResponse = zod.object({
   "totalAmount": zod.number(),
   "arrivedAt": zod.coerce.date(),
   "exitedAt": zod.coerce.date().nullish()
-})).optional()
+})).optional(),
+  "addresses": zod.array(zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "addressType": zod.enum(['home', 'billing', 'work', 'other']),
+  "label": zod.string(),
+  "recipientName": zod.string(),
+  "recipientPhone": zod.string(),
+  "addressLine": zod.string(),
+  "ward": zod.string(),
+  "district": zod.string(),
+  "province": zod.string(),
+  "postalCode": zod.string(),
+  "country": zod.string(),
+  "isDefault": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "consentHistory": zod.array(zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "purpose": zod.string(),
+  "policyVersion": zod.string(),
+  "decision": zod.enum(['granted', 'denied', 'withdrawn']),
+  "source": zod.string(),
+  "actorId": zod.string(),
+  "previousConsentId": zod.number().nullish(),
+  "occurredAt": zod.coerce.date()
+}))
 })
 
 
@@ -5030,6 +5110,226 @@ export const UpdateCustomerResponse = zod.object({
   "totalVisits": zod.number(),
   "createdAt": zod.string(),
   "businessNames": zod.array(zod.string()).optional()
+})
+
+
+/**
+ * @summary Add an address to a customer profile
+ */
+
+
+
+export const CreateCustomerAddressParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const createCustomerAddressBodyLabelMax = 100;
+
+export const createCustomerAddressBodyRecipientNameMax = 120;
+
+export const createCustomerAddressBodyRecipientPhoneMax = 30;
+
+export const createCustomerAddressBodyAddressLineMin = 3;
+export const createCustomerAddressBodyAddressLineMax = 300;
+
+export const createCustomerAddressBodyWardMax = 120;
+
+export const createCustomerAddressBodyDistrictMax = 120;
+
+export const createCustomerAddressBodyProvinceMax = 120;
+
+export const createCustomerAddressBodyPostalCodeMax = 20;
+
+export const createCustomerAddressBodyCountryMax = 100;
+
+
+
+export const CreateCustomerAddressBody = zod.object({
+  "addressType": zod.enum(['home', 'billing', 'work', 'other']),
+  "label": zod.string().max(createCustomerAddressBodyLabelMax).optional(),
+  "recipientName": zod.string().max(createCustomerAddressBodyRecipientNameMax).optional(),
+  "recipientPhone": zod.string().max(createCustomerAddressBodyRecipientPhoneMax).optional(),
+  "addressLine": zod.string().min(createCustomerAddressBodyAddressLineMin).max(createCustomerAddressBodyAddressLineMax),
+  "ward": zod.string().max(createCustomerAddressBodyWardMax).optional(),
+  "district": zod.string().max(createCustomerAddressBodyDistrictMax).optional(),
+  "province": zod.string().max(createCustomerAddressBodyProvinceMax).optional(),
+  "postalCode": zod.string().max(createCustomerAddressBodyPostalCodeMax).optional(),
+  "country": zod.string().max(createCustomerAddressBodyCountryMax).optional(),
+  "isDefault": zod.boolean().optional()
+})
+
+
+/**
+ * @summary List a customer's addresses
+ */
+
+
+
+export const ListCustomerAddressesParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const ListCustomerAddressesResponseItem = zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "addressType": zod.enum(['home', 'billing', 'work', 'other']),
+  "label": zod.string(),
+  "recipientName": zod.string(),
+  "recipientPhone": zod.string(),
+  "addressLine": zod.string(),
+  "ward": zod.string(),
+  "district": zod.string(),
+  "province": zod.string(),
+  "postalCode": zod.string(),
+  "country": zod.string(),
+  "isDefault": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListCustomerAddressesResponse = zod.array(ListCustomerAddressesResponseItem)
+
+
+/**
+ * @summary Update an address on a customer profile
+ */
+
+
+
+
+export const UpdateCustomerAddressParams = zod.object({
+  "id": zod.coerce.number().min(1),
+  "addressId": zod.coerce.number().min(1)
+})
+
+export const updateCustomerAddressBodyLabelMax = 100;
+
+export const updateCustomerAddressBodyRecipientNameMax = 120;
+
+export const updateCustomerAddressBodyRecipientPhoneMax = 30;
+
+export const updateCustomerAddressBodyAddressLineMin = 3;
+export const updateCustomerAddressBodyAddressLineMax = 300;
+
+export const updateCustomerAddressBodyWardMax = 120;
+
+export const updateCustomerAddressBodyDistrictMax = 120;
+
+export const updateCustomerAddressBodyProvinceMax = 120;
+
+export const updateCustomerAddressBodyPostalCodeMax = 20;
+
+export const updateCustomerAddressBodyCountryMax = 100;
+
+
+
+export const UpdateCustomerAddressBody = zod.object({
+  "addressType": zod.enum(['home', 'billing', 'work', 'other']).optional(),
+  "label": zod.string().max(updateCustomerAddressBodyLabelMax).optional(),
+  "recipientName": zod.string().max(updateCustomerAddressBodyRecipientNameMax).optional(),
+  "recipientPhone": zod.string().max(updateCustomerAddressBodyRecipientPhoneMax).optional(),
+  "addressLine": zod.string().min(updateCustomerAddressBodyAddressLineMin).max(updateCustomerAddressBodyAddressLineMax).optional(),
+  "ward": zod.string().max(updateCustomerAddressBodyWardMax).optional(),
+  "district": zod.string().max(updateCustomerAddressBodyDistrictMax).optional(),
+  "province": zod.string().max(updateCustomerAddressBodyProvinceMax).optional(),
+  "postalCode": zod.string().max(updateCustomerAddressBodyPostalCodeMax).optional(),
+  "country": zod.string().max(updateCustomerAddressBodyCountryMax).optional(),
+  "isDefault": zod.boolean().optional()
+})
+
+export const UpdateCustomerAddressResponse = zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "addressType": zod.enum(['home', 'billing', 'work', 'other']),
+  "label": zod.string(),
+  "recipientName": zod.string(),
+  "recipientPhone": zod.string(),
+  "addressLine": zod.string(),
+  "ward": zod.string(),
+  "district": zod.string(),
+  "province": zod.string(),
+  "postalCode": zod.string(),
+  "country": zod.string(),
+  "isDefault": zod.boolean(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Remove an address from a customer profile
+ */
+
+
+
+
+export const DeleteCustomerAddressParams = zod.object({
+  "id": zod.coerce.number().min(1),
+  "addressId": zod.coerce.number().min(1)
+})
+
+
+/**
+ * @summary List a customer's consent history
+ */
+
+
+
+export const ListCustomerConsentsParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const ListCustomerConsentsResponseItem = zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "purpose": zod.string(),
+  "policyVersion": zod.string(),
+  "decision": zod.enum(['granted', 'denied', 'withdrawn']),
+  "source": zod.string(),
+  "actorId": zod.string(),
+  "previousConsentId": zod.number().nullish(),
+  "occurredAt": zod.coerce.date()
+})
+export const ListCustomerConsentsResponse = zod.array(ListCustomerConsentsResponseItem)
+
+
+/**
+ * @summary Record a customer consent decision
+ */
+
+
+
+export const RecordCustomerConsentParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const recordCustomerConsentBodyPurposeMax = 80;
+
+export const recordCustomerConsentBodyPolicyVersionMax = 80;
+
+
+
+export const RecordCustomerConsentBody = zod.object({
+  "purpose": zod.string().min(1).max(recordCustomerConsentBodyPurposeMax),
+  "policyVersion": zod.string().min(1).max(recordCustomerConsentBodyPolicyVersionMax),
+  "decision": zod.enum(['granted', 'denied']),
+  "source": zod.enum(['staff', 'paper', 'import'])
+})
+
+
+/**
+ * @summary Withdraw an active customer consent
+ */
+
+
+
+
+export const WithdrawCustomerConsentParams = zod.object({
+  "id": zod.coerce.number().min(1),
+  "consentId": zod.coerce.number().min(1)
+})
+
+export const WithdrawCustomerConsentBody = zod.object({
+  "source": zod.enum(['staff', 'paper'])
 })
 
 

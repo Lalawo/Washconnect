@@ -3248,6 +3248,32 @@ paths:
         "409":
           description: Phone number already exists
 
+  /customers/export:
+    get:
+      operationId: exportCustomers
+      tags: [customers]
+      summary: Export customer data
+      parameters:
+        - name: q
+          in: query
+          schema:
+            type: string
+        - name: tier
+          in: query
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Customer data permitted for export
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CustomerExportItem"
+        "403":
+          description: Export permission denied
+
   /customers/{id}:
     get:
       operationId: getCustomer
@@ -3294,6 +3320,194 @@ paths:
                 $ref: "#/components/schemas/CustomerListItem"
         "404":
           description: Not found
+
+  /customers/{id}/addresses:
+    post:
+      operationId: createCustomerAddress
+      tags: [customers]
+      summary: Add an address to a customer profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerAddressInput"
+      responses:
+        "201":
+          description: Address created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerAddress"
+        "404":
+          description: Customer not found
+    get:
+      operationId: listCustomerAddresses
+      tags: [customers]
+      summary: List a customer's addresses
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Customer addresses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CustomerAddress"
+
+  /customers/{id}/addresses/{addressId}:
+    patch:
+      operationId: updateCustomerAddress
+      tags: [customers]
+      summary: Update an address on a customer profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: addressId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerAddressUpdate"
+      responses:
+        "200":
+          description: Address updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerAddress"
+        "404":
+          description: Customer address not found
+    delete:
+      operationId: deleteCustomerAddress
+      tags: [customers]
+      summary: Remove an address from a customer profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: addressId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "204":
+          description: Address removed
+        "404":
+          description: Customer address not found
+
+  /customers/{id}/consents:
+    get:
+      operationId: listCustomerConsents
+      tags: [customers]
+      summary: List a customer's consent history
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Append-only consent history
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CustomerConsent"
+    post:
+      operationId: recordCustomerConsent
+      tags: [customers]
+      summary: Record a customer consent decision
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerConsentInput"
+      responses:
+        "201":
+          description: Consent decision recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerConsent"
+        "404":
+          description: Customer not found
+
+  /customers/{id}/consents/{consentId}/withdraw:
+    post:
+      operationId: withdrawCustomerConsent
+      tags: [customers]
+      summary: Withdraw an active customer consent
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: consentId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerConsentWithdrawalInput"
+      responses:
+        "201":
+          description: Withdrawal added to consent history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerConsent"
+        "404":
+          description: Active consent not found
+        "409":
+          description: Consent is not active
 
   /customers/import/preview:
     post:
@@ -7595,6 +7809,203 @@ components:
         businessRole:
           type: string
           enum: [owner, administrator, driver]
+    CustomerAddress:
+      type: object
+      required: [id, customerId, addressType, label, recipientName, recipientPhone, addressLine, ward, district, province, postalCode, country, isDefault, createdAt, updatedAt]
+      properties:
+        id:
+          type: integer
+        customerId:
+          type: integer
+        addressType:
+          type: string
+          enum: [home, billing, work, other]
+        label:
+          type: string
+        recipientName:
+          type: string
+        recipientPhone:
+          type: string
+        addressLine:
+          type: string
+        ward:
+          type: string
+        district:
+          type: string
+        province:
+          type: string
+        postalCode:
+          type: string
+        country:
+          type: string
+        isDefault:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CustomerAddressInput:
+      type: object
+      required: [addressType, addressLine]
+      properties:
+        addressType:
+          type: string
+          enum: [home, billing, work, other]
+        label:
+          type: string
+          maxLength: 100
+        recipientName:
+          type: string
+          maxLength: 120
+        recipientPhone:
+          type: string
+          maxLength: 30
+        addressLine:
+          type: string
+          minLength: 3
+          maxLength: 300
+        ward:
+          type: string
+          maxLength: 120
+        district:
+          type: string
+          maxLength: 120
+        province:
+          type: string
+          maxLength: 120
+        postalCode:
+          type: string
+          maxLength: 20
+        country:
+          type: string
+          maxLength: 100
+        isDefault:
+          type: boolean
+    CustomerAddressUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        addressType:
+          type: string
+          enum: [home, billing, work, other]
+        label:
+          type: string
+          maxLength: 100
+        recipientName:
+          type: string
+          maxLength: 120
+        recipientPhone:
+          type: string
+          maxLength: 30
+        addressLine:
+          type: string
+          minLength: 3
+          maxLength: 300
+        ward:
+          type: string
+          maxLength: 120
+        district:
+          type: string
+          maxLength: 120
+        province:
+          type: string
+          maxLength: 120
+        postalCode:
+          type: string
+          maxLength: 20
+        country:
+          type: string
+          maxLength: 100
+        isDefault:
+          type: boolean
+    CustomerConsent:
+      type: object
+      required: [id, customerId, purpose, policyVersion, decision, source, actorId, occurredAt]
+      properties:
+        id:
+          type: integer
+        customerId:
+          type: integer
+        purpose:
+          type: string
+        policyVersion:
+          type: string
+        decision:
+          type: string
+          enum: [granted, denied, withdrawn]
+        source:
+          type: string
+        actorId:
+          type: string
+        previousConsentId:
+          type: ["integer", "null"]
+        occurredAt:
+          type: string
+          format: date-time
+    CustomerConsentInput:
+      type: object
+      required: [purpose, policyVersion, decision, source]
+      properties:
+        purpose:
+          type: string
+          minLength: 1
+          maxLength: 80
+        policyVersion:
+          type: string
+          minLength: 1
+          maxLength: 80
+        decision:
+          type: string
+          enum: [granted, denied]
+        source:
+          type: string
+          enum: [staff, paper, import]
+    CustomerConsentWithdrawalInput:
+      type: object
+      required: [source]
+      properties:
+        source:
+          type: string
+          enum: [staff, paper]
+
+    CustomerExportItem:
+      type: object
+      required: [id, name, phone, customerType, membershipTier, walletBalance, points, vehicleCount, totalVisits, createdAt, addresses, consentHistory]
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        phone:
+          type: string
+        email:
+          type: ["string", "null"]
+        customerType:
+          type: string
+          enum: [individual, business]
+        membershipTier:
+          type: string
+        walletBalance:
+          type: number
+        points:
+          type: integer
+        vehicleCount:
+          type: integer
+        totalVisits:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerAddress"
+        consentHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerConsent"
 
     CustomerImportInput:
       type: object
@@ -7760,7 +8171,7 @@ components:
 
     CustomerDetail:
       type: object
-      required: [id, name, phone, membershipTier, walletBalance, points, createdAt, totalSpend, vehicles, recentSessions]
+      required: [id, name, phone, membershipTier, walletBalance, points, createdAt, totalSpend, vehicles, recentSessions, addresses, consentHistory]
       properties:
         id:
           type: integer
@@ -7823,6 +8234,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CustomerWashVisit"
+        addresses:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerAddress"
+        consentHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerConsent"
 
     CustomerPortalProfile:
       type: object

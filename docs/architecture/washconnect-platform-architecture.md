@@ -376,8 +376,8 @@ Các bảng catalog/type dùng cấu trúc chung `id UUID PK, code TEXT UNIQUE, 
 |---|---|---|
 | `customers` | `customer_no`, `customer_type`, `display_name`, `legal_name NULL`, `email NULL`, `phone NULL`, `status`, `source` | PK UUID; unique customer_no; normalized phone/email index; loại `individual/business`. |
 | `customer_enterprises` | `customer_id UUID`, `tax_code`, `billing_address_id UUID`, `credit_limit NUMERIC(18,2)`, `payment_terms_days INT`, `status` | FK customers; unique customer_id/tax_code; check credit >=0. |
-| `customer_addresses` | `customer_id UUID`, `address_id UUID`, `address_type`, `is_default` | FKs; unique customer/address/type; partial unique một default mỗi loại/customer. |
-| `customer_consents` | `customer_id`, `purpose`, `policy_version`, `decision`, `captured_at`, `withdrawn_at`, `source` | FK customer; append-only decision history; index customer/purpose/time. |
+| `customer_addresses` | Customer/address details, `address_type`, `is_default`, created/updated timestamps | FK to customer; type is home/billing/work/other; partial unique một default mỗi loại/customer. |
+| `customer_consents` | `customer_id`, `purpose`, `policy_version`, `decision`, `source`, `actor_id`, `previous_consent_id`, `occurred_at` | FK customer and prior event; grant/deny/withdraw are append-only events; index customer/purpose/time. |
 | `enterprise_departments` | `enterprise_id UUID`, `code`, `name`, `parent_department_id UUID NULL`, `status` | FKs; unique enterprise/code; disallow self-parent. |
 | `enterprise_employees` | `enterprise_id UUID`, `customer_id UUID NULL`, `app_user_id UUID NULL`, `employee_no`, `department_id UUID`, `status`, `valid_from/to` | FKs; unique enterprise/employee_no; check date; identity is not customer login. |
 | `vehicle_categories` | `code`, `name`, `status` | PK; seed codes motorcycle/car/commercial/bus/special/other/unknown. |
@@ -729,7 +729,7 @@ CREATE INDEX payment_order_status_idx ON payment_transactions (sales_order_id, s
 | Organizations | `GET/POST /v1/organizations`; `GET/PATCH /{id}`; `/contracts`, `/documents`, `/status` | Unique code/tax; status transition; create idempotency | `tenancy.read/write`; organization scope and parent check. |
 | Partners/Brands | CRUD `/v1/partners`, `/brands`; `/partners/{id}/contracts`, `/brands`, `/commission-rules` | Effective windows no overlap; explicit review | Super Admin global, partner admin own tenant only. |
 | Locations/Geography | `/v1/locations`, `/regions`, `/provinces`, `/districts`, `/wards`; configure wash model/hours/zones | FK tree valid; unique code; version boundary data | Location manager assigned scope; global geography read, limited edits. |
-| Customers | `/v1/customers`, `/enterprises`, `/consents`, `/addresses` | Normalize phone/email; consent version; dedupe suggestion not automatic merge | customer scope policy, location lookup minimal data, partner scope where allowed. |
+| Customers | `/v1/customers`, `/enterprises`, `/consents`, `/addresses` | Normalize phone/email; typed addresses with one default per type; consent purpose/version/source/actor and append-only withdrawal history; dedupe suggestion not automatic merge | `customers.read`, `customers.write`, and separate `customers.export` permission; customer scope policy, location lookup minimal data, partner scope where allowed. |
 | Vehicles | `/v1/vehicles`, `/ownerships`, `/plate-histories` | Plate normalization; no overlapping active owner/plate | Role/scope; ownership verification and audit. |
 | ANPR/AI | `/v1/anpr/events`, `/recognition-results`, `/review-tasks/{id}/accept|reject` | Provider event dedupe; confidence range; human confirm | Device/location scope; immutable prediction and review. |
 | Services | `/v1/services`, `/prices`, `/compatibilities`, `/availability`, `/workflows`, `/checklists` | Price overlap/duplicate dimensions rejected; version snapshots | Super Admin or partner manager for own location/catalog scope. |

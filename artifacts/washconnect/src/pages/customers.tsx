@@ -8,8 +8,12 @@ import {
   getListServicePackagesQueryKey,
   useAdjustCustomerPackage,
   useAdjustCustomerWallet,
+  useCreateCustomerAddress,
   useCreateCustomer,
+  useDeleteCustomerAddress,
   useCreateVehicle,
+  useRecordCustomerConsent,
+  useWithdrawCustomerConsent,
   useGetCustomer,
   useGetVehicle,
   useIssueCustomerPackage,
@@ -17,10 +21,16 @@ import {
   useListCustomers,
   useListServicePackages,
   useUpdateCustomer,
+  useUpdateCustomerAddress,
   useUpdateVehicle,
+  exportCustomers as fetchCustomerExport,
+  type CustomerAddress,
+  type CustomerAddressInput,
+  type CustomerAddressUpdate,
+  type CustomerConsent,
+  type CustomerConsentInput,
   type CustomerDetail,
   type CustomerInput,
-  type CustomerListItem,
   type CustomerUpdate,
   type PackageAdjustmentInput,
   type VehicleInput,
@@ -47,6 +57,19 @@ const emptyCustomer = (): CustomerInput => ({
   taxCode: "",
   businessRole: "owner",
 });
+const emptyCustomerAddress = (): CustomerAddressInput => ({
+  addressType: "home",
+  label: "",
+  recipientName: "",
+  recipientPhone: "",
+  addressLine: "",
+  ward: "",
+  district: "",
+  province: "",
+  postalCode: "",
+  country: "Việt Nam",
+  isDefault: false,
+});
 
 function tierClass(tier: string) {
   return {
@@ -55,6 +78,23 @@ function tierClass(tier: string) {
     gold: "bg-amber-100 text-amber-800 border-amber-300",
     platinum: "bg-slate-800 text-white border-slate-700",
   }[tier] ?? "bg-slate-100 text-slate-700";
+}
+
+function addressTypeLabel(type: CustomerAddress["addressType"]) {
+  return {
+    home: "Nhà riêng",
+    billing: "Xuất hóa đơn",
+    work: "Nơi làm việc",
+    other: "Khác",
+  }[type];
+}
+
+function consentDecisionLabel(decision: CustomerConsent["decision"]) {
+  return {
+    granted: "Đồng ý",
+    denied: "Không đồng ý",
+    withdrawn: "Đã rút lại",
+  }[decision];
 }
 
 function errorMessage(error: unknown) {
@@ -75,6 +115,8 @@ export default function Customers() {
   const [draft, setDraft] = useState<CustomerInput>(emptyCustomer);
   const [createError, setCreateError] = useState("");
   const [createNotice, setCreateNotice] = useState("");
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState("");
   const [importOpen, setImportOpen] = useState(false);
   const createCustomer = useCreateCustomer();
   const accessQuery = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
@@ -124,23 +166,46 @@ export default function Customers() {
     }
   }
 
-  function exportCustomers() {
-    const rows: (string | number)[][] = [
-      ["Khách hàng", "Loại", "Điện thoại", "Email", "Hạng", "Điểm", "Số xe", "Số lượt", "Ví (VND)", "Ngày đăng ký"],
-      ...visibleCustomers.map((customer: CustomerListItem) => [
-        customer.name,
-        customer.customerType === "business" ? "Doanh nghiệp" : "Cá nhân",
-        customer.phone,
-        customer.email ?? "",
-        customer.membershipTier,
-        customer.points,
-        customer.vehicleCount,
-        customer.totalVisits,
-        customer.walletBalance,
-        new Date(customer.createdAt).toLocaleDateString("vi-VN"),
-      ]),
-    ];
-    csvDownload("washconnect-khach-hang.csv", rows);
+  async function exportCustomers() {
+    setExportError("");
+    setExporting(true);
+    try {
+      const exported = await fetchCustomerExport({
+        q: params.q,
+        tier: params.tier,
+      });
+      const scoped = exported.filter((customer) =>
+        customerTypeFilter === "all" || customer.customerType === customerTypeFilter,
+      );
+      const rows: (string | number)[][] = [
+        ["Khách hàng", "Loại", "Điện thoại", "Email", "Hạng", "Điểm", "Số xe", "Số lượt", "Ví (VND)", "Ngày đăng ký", "Địa chỉ", "Lịch sử đồng ý"],
+        ...scoped.map((customer) => [
+          customer.name,
+          customer.customerType === "business" ? "Doanh nghiệp" : "Cá nhân",
+          customer.phone,
+          customer.email ?? "",
+          customer.membershipTier,
+          customer.points,
+          customer.vehicleCount,
+          customer.totalVisits,
+          customer.walletBalance,
+          new Date(customer.createdAt).toLocaleDateString("vi-VN"),
+          customer.addresses.map((address) =>
+            `${address.addressType}${address.isDefault ? " (mặc định)" : ""}: ${[
+              address.addressLine, address.ward, address.district, address.province, address.country,
+            ].filter(Boolean).join(", ")}`,
+          ).join(" | "),
+          customer.consentHistory.map((consent) =>
+            `${consent.purpose} · ${consent.policyVersion} · ${consent.decision} · ${consent.source} · ${formatDateTime(consent.occurredAt)}`,
+          ).join(" | "),
+        ]),
+      ];
+      csvDownload("washconnect-khach-hang.csv", rows);
+    } catch (error) {
+      setExportError(errorMessage(error));
+    } finally {
+      setExporting(false);
+    }
   }
 
   return (
@@ -151,8 +216,8 @@ export default function Customers() {
         description="Hồ sơ cá nhân/doanh nghiệp, xe, lịch sử rửa, gói còn lại và sổ ví từ cùng một nguồn dữ liệu."
         actions={
           <>
-            <Button variant="outline" onClick={exportCustomers} disabled={!visibleCustomers.length}>
-              <Download className="mr-2 h-4 w-4" />Xuất CSV
+            <Button variant="outline" onClick={() => void exportCustomers()} disabled={!visibleCustomers.length || exporting}>
+              <Download className="mr-2 h-4 w-4" />{exporting ? "Đang xuất…" : "Xuất CSV"}
             </Button>
             {isSuperAdmin && <Button variant="outline" onClick={() => setImportOpen(true)}>
               <Upload className="mr-2 h-4 w-4" />Nhập CSV
@@ -163,6 +228,7 @@ export default function Customers() {
           </>
         }
       />
+      {exportError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{exportError}</p>}
       <MasterDataImportDialog
         kind="customers"
         open={importOpen}
@@ -287,7 +353,26 @@ function CustomerDetailPanel({ detail, onSaved }: { detail: CustomerDetail; onSa
   });
   const [vehicleError, setVehicleError] = useState("");
   const [vehicleNotice, setVehicleNotice] = useState("");
+  const [addressDraft, setAddressDraft] = useState<CustomerAddressInput>(emptyCustomerAddress);
+  const [addressFormOpen, setAddressFormOpen] = useState(false);
+  const [addressEditingId, setAddressEditingId] = useState<number | null>(null);
+  const [addressEditDraft, setAddressEditDraft] = useState<CustomerAddressUpdate>({});
+  const [addressError, setAddressError] = useState("");
+  const [addressNotice, setAddressNotice] = useState("");
+  const [consentDraft, setConsentDraft] = useState<CustomerConsentInput>({
+    purpose: "service_updates",
+    policyVersion: "1.0",
+    decision: "granted",
+    source: "staff",
+  });
+  const [consentError, setConsentError] = useState("");
+  const [consentNotice, setConsentNotice] = useState("");
   const updateCustomer = useUpdateCustomer();
+  const createAddress = useCreateCustomerAddress();
+  const updateAddress = useUpdateCustomerAddress();
+  const deleteAddress = useDeleteCustomerAddress();
+  const recordConsent = useRecordCustomerConsent();
+  const withdrawConsent = useWithdrawCustomerConsent();
   const createVehicle = useCreateVehicle();
   const adjustWallet = useAdjustCustomerWallet();
   const issuePackage = useIssueCustomerPackage();
@@ -383,6 +468,87 @@ function CustomerDetailPanel({ detail, onSaved }: { detail: CustomerDetail; onSa
     } catch (error) { setVehicleError(errorMessage(error)); }
   };
 
+  const submitAddress = async (event: FormEvent) => {
+    event.preventDefault();
+    setAddressError("");
+    setAddressNotice("");
+    try {
+      await createAddress.mutateAsync({
+        id: detail.id,
+        data: { ...addressDraft, addressLine: addressDraft.addressLine.trim() },
+      });
+      setAddressDraft(emptyCustomerAddress());
+      setAddressFormOpen(false);
+      setAddressNotice("Đã thêm địa chỉ vào hồ sơ.");
+      await cache.invalidateQueries({ queryKey: getGetCustomerQueryKey(detail.id) });
+      onSaved();
+    } catch (error) { setAddressError(errorMessage(error)); }
+  };
+
+  const saveAddress = async (event: FormEvent, addressId: number) => {
+    event.preventDefault();
+    setAddressError("");
+    try {
+      await updateAddress.mutateAsync({
+        id: detail.id,
+        addressId,
+        data: addressEditDraft,
+      });
+      setAddressEditingId(null);
+      setAddressNotice("Đã cập nhật địa chỉ.");
+      await cache.invalidateQueries({ queryKey: getGetCustomerQueryKey(detail.id) });
+      onSaved();
+    } catch (error) { setAddressError(errorMessage(error)); }
+  };
+
+  const removeAddress = async (addressId: number) => {
+    setAddressError("");
+    setAddressNotice("");
+    try {
+      await deleteAddress.mutateAsync({ id: detail.id, addressId });
+      setAddressNotice("Đã xóa địa chỉ.");
+      await cache.invalidateQueries({ queryKey: getGetCustomerQueryKey(detail.id) });
+      onSaved();
+    } catch (error) { setAddressError(errorMessage(error)); }
+  };
+
+  const submitConsent = async (event: FormEvent) => {
+    event.preventDefault();
+    setConsentError("");
+    setConsentNotice("");
+    try {
+      await recordConsent.mutateAsync({
+        id: detail.id,
+        data: consentDraft,
+      });
+      setConsentNotice("Đã ghi nhận quyết định đồng ý vào lịch sử.");
+      await cache.invalidateQueries({ queryKey: getGetCustomerQueryKey(detail.id) });
+      onSaved();
+    } catch (error) { setConsentError(errorMessage(error)); }
+  };
+
+  const retractConsent = async (consent: CustomerConsent) => {
+    setConsentError("");
+    setConsentNotice("");
+    try {
+      await withdrawConsent.mutateAsync({
+        id: detail.id,
+        consentId: consent.id,
+        data: { source: "staff" },
+      });
+      setConsentNotice("Đã rút lại đồng ý và thêm sự kiện mới vào lịch sử.");
+      await cache.invalidateQueries({ queryKey: getGetCustomerQueryKey(detail.id) });
+      onSaved();
+    } catch (error) { setConsentError(errorMessage(error)); }
+  };
+
+  const currentConsentByPurpose = new Map<string, CustomerConsent>();
+  for (const consent of detail.consentHistory ?? []) {
+    if (!currentConsentByPurpose.has(consent.purpose)) {
+      currentConsentByPurpose.set(consent.purpose, consent);
+    }
+  }
+
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -409,6 +575,100 @@ function CustomerDetailPanel({ detail, onSaved }: { detail: CustomerDetail; onSa
       </div>
       {(detail.businessLinks?.length ?? 0) > 0 && <section className="rounded-lg border p-4"><h4 className="mb-2 text-sm font-semibold text-slate-800">Doanh nghiệp liên kết</h4><div className="flex flex-wrap gap-2">{detail.businessLinks?.map((business) => <div key={`${business.businessId}-${business.role}`} className="rounded-md bg-slate-50 px-3 py-2 text-sm"><span className="font-medium">{business.legalName}</span><span className="ml-2 text-xs text-slate-500">{business.taxCode || "Chưa có MST"} · {business.role}</span></div>)}</div></section>}
       {detail.membership && <section className="rounded-lg border p-4"><h4 className="text-sm font-semibold text-slate-800">Hội viên · {detail.membership.tier}</h4><p className="mt-1 text-xs text-slate-500">{detail.membership.points ?? detail.points} điểm · {detail.membership.totalWashes ?? 0} lượt đã dùng{detail.membership.expiryDate ? ` · hết hạn ${new Date(detail.membership.expiryDate).toLocaleDateString("vi-VN")}` : ""}</p><div className="mt-2 flex flex-wrap gap-2">{(detail.membership.benefits ?? []).map((benefit) => <Badge key={benefit} variant="secondary">{benefit}</Badge>)}</div></section>}
+
+      <section className="space-y-3 rounded-lg border p-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h4 className="text-sm font-semibold text-slate-800">Địa chỉ ({detail.addresses?.length ?? 0})</h4><p className="mt-1 text-xs text-slate-500">Mỗi loại địa chỉ có thể có một địa chỉ mặc định.</p></div>
+          <Button type="button" size="sm" variant="outline" onClick={() => { setAddressFormOpen((open) => !open); setAddressError(""); }}>
+            <Plus className="mr-1.5 h-3.5 w-3.5" />Thêm địa chỉ
+          </Button>
+        </div>
+        {addressNotice && <p role="status" className="text-xs text-emerald-700">{addressNotice}</p>}
+        {addressError && <p role="alert" className="text-xs text-rose-700">{addressError}</p>}
+        {addressFormOpen && <form onSubmit={submitAddress} className="grid gap-2 rounded-lg border border-blue-100 bg-blue-50/40 p-3 sm:grid-cols-2">
+          <Field label="Loại địa chỉ"><select value={addressDraft.addressType} onChange={(e) => setAddressDraft({ ...addressDraft, addressType: e.target.value as CustomerAddressInput["addressType"] })} className="h-10 w-full rounded-md border border-input bg-white px-3 text-sm"><option value="home">Nhà riêng</option><option value="billing">Xuất hóa đơn</option><option value="work">Nơi làm việc</option><option value="other">Khác</option></select></Field>
+          <Field label="Tên gợi nhớ"><Input value={addressDraft.label ?? ""} onChange={(e) => setAddressDraft({ ...addressDraft, label: e.target.value })} placeholder="Ví dụ: Nhà" /></Field>
+          <Field label="Người nhận"><Input value={addressDraft.recipientName ?? ""} onChange={(e) => setAddressDraft({ ...addressDraft, recipientName: e.target.value })} /></Field>
+          <Field label="Điện thoại người nhận"><Input value={addressDraft.recipientPhone ?? ""} onChange={(e) => setAddressDraft({ ...addressDraft, recipientPhone: e.target.value })} /></Field>
+          <Field label="Địa chỉ"><Input required minLength={3} value={addressDraft.addressLine} onChange={(e) => setAddressDraft({ ...addressDraft, addressLine: e.target.value })} /></Field>
+          <Field label="Phường / xã"><Input value={addressDraft.ward ?? ""} onChange={(e) => setAddressDraft({ ...addressDraft, ward: e.target.value })} /></Field>
+          <Field label="Quận / huyện"><Input value={addressDraft.district ?? ""} onChange={(e) => setAddressDraft({ ...addressDraft, district: e.target.value })} /></Field>
+          <Field label="Tỉnh / thành phố"><Input value={addressDraft.province ?? ""} onChange={(e) => setAddressDraft({ ...addressDraft, province: e.target.value })} /></Field>
+          <Field label="Mã bưu chính"><Input value={addressDraft.postalCode ?? ""} onChange={(e) => setAddressDraft({ ...addressDraft, postalCode: e.target.value })} /></Field>
+          <Field label="Quốc gia"><Input value={addressDraft.country ?? ""} onChange={(e) => setAddressDraft({ ...addressDraft, country: e.target.value })} /></Field>
+          <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={addressDraft.isDefault ?? false} onChange={(e) => setAddressDraft({ ...addressDraft, isDefault: e.target.checked })} />Đặt làm địa chỉ mặc định</label>
+          <div className="flex gap-2 sm:col-span-2"><Button type="submit" size="sm" disabled={createAddress.isPending}>{createAddress.isPending ? "Đang lưu…" : "Lưu địa chỉ"}</Button><Button type="button" size="sm" variant="ghost" onClick={() => setAddressFormOpen(false)}>Hủy</Button></div>
+        </form>}
+        <div className="space-y-2">
+          {(detail.addresses ?? []).map((address) => addressEditingId === address.id
+            ? <form key={address.id} onSubmit={(event) => void saveAddress(event, address.id)} className="grid gap-2 rounded-lg border bg-slate-50 p-3 sm:grid-cols-2">
+                <Field label="Loại địa chỉ"><select value={addressEditDraft.addressType ?? address.addressType} onChange={(e) => setAddressEditDraft({ ...addressEditDraft, addressType: e.target.value as CustomerAddressUpdate["addressType"] })} className="h-10 w-full rounded-md border border-input bg-white px-3 text-sm"><option value="home">Nhà riêng</option><option value="billing">Xuất hóa đơn</option><option value="work">Nơi làm việc</option><option value="other">Khác</option></select></Field>
+                <Field label="Tên gợi nhớ"><Input value={addressEditDraft.label ?? ""} onChange={(e) => setAddressEditDraft({ ...addressEditDraft, label: e.target.value })} /></Field>
+                <Field label="Người nhận"><Input value={addressEditDraft.recipientName ?? ""} onChange={(e) => setAddressEditDraft({ ...addressEditDraft, recipientName: e.target.value })} /></Field>
+                <Field label="Điện thoại người nhận"><Input value={addressEditDraft.recipientPhone ?? ""} onChange={(e) => setAddressEditDraft({ ...addressEditDraft, recipientPhone: e.target.value })} /></Field>
+                <Field label="Địa chỉ"><Input required minLength={3} value={addressEditDraft.addressLine ?? ""} onChange={(e) => setAddressEditDraft({ ...addressEditDraft, addressLine: e.target.value })} /></Field>
+                <Field label="Phường / xã"><Input value={addressEditDraft.ward ?? ""} onChange={(e) => setAddressEditDraft({ ...addressEditDraft, ward: e.target.value })} /></Field>
+                <Field label="Quận / huyện"><Input value={addressEditDraft.district ?? ""} onChange={(e) => setAddressEditDraft({ ...addressEditDraft, district: e.target.value })} /></Field>
+                <Field label="Tỉnh / thành phố"><Input value={addressEditDraft.province ?? ""} onChange={(e) => setAddressEditDraft({ ...addressEditDraft, province: e.target.value })} /></Field>
+                <Field label="Mã bưu chính"><Input value={addressEditDraft.postalCode ?? ""} onChange={(e) => setAddressEditDraft({ ...addressEditDraft, postalCode: e.target.value })} /></Field>
+                <Field label="Quốc gia"><Input value={addressEditDraft.country ?? ""} onChange={(e) => setAddressEditDraft({ ...addressEditDraft, country: e.target.value })} /></Field>
+                <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={addressEditDraft.isDefault ?? address.isDefault} onChange={(e) => setAddressEditDraft({ ...addressEditDraft, isDefault: e.target.checked })} />Đặt làm địa chỉ mặc định</label>
+                <div className="flex gap-2 sm:col-span-2"><Button type="submit" size="sm" disabled={updateAddress.isPending}>{updateAddress.isPending ? "Đang lưu…" : "Lưu thay đổi"}</Button><Button type="button" size="sm" variant="ghost" onClick={() => setAddressEditingId(null)}>Hủy</Button></div>
+              </form>
+            : <div key={address.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border p-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold">{address.label || addressTypeLabel(address.addressType)}</span><Badge variant="outline">{addressTypeLabel(address.addressType)}</Badge>{address.isDefault && <Badge className="bg-emerald-100 text-emerald-800">Mặc định</Badge>}</div>
+                  <p className="mt-1 text-sm text-slate-700">{[address.addressLine, address.ward, address.district, address.province, address.country].filter(Boolean).join(", ")}</p>
+                  {(address.recipientName || address.recipientPhone) && <p className="mt-1 text-xs text-slate-500">{[address.recipientName, address.recipientPhone].filter(Boolean).join(" · ")}</p>}
+                </div>
+                <div className="flex gap-1"><Button type="button" size="sm" variant="ghost" onClick={() => { setAddressEditingId(address.id); setAddressEditDraft({
+                  addressType: address.addressType,
+                  label: address.label,
+                  recipientName: address.recipientName,
+                  recipientPhone: address.recipientPhone,
+                  addressLine: address.addressLine,
+                  ward: address.ward,
+                  district: address.district,
+                  province: address.province,
+                  postalCode: address.postalCode,
+                  country: address.country,
+                  isDefault: address.isDefault,
+                }); }}>Sửa</Button><Button type="button" size="sm" variant="ghost" onClick={() => void removeAddress(address.id)} disabled={deleteAddress.isPending}>Xóa</Button></div>
+              </div>)}
+          {!detail.addresses?.length && !addressFormOpen && <p className="rounded-lg border border-dashed p-3 text-sm text-slate-500">Chưa lưu địa chỉ khách hàng.</p>}
+        </div>
+      </section>
+
+      <section className="space-y-3 rounded-lg border p-4">
+        <div><h4 className="text-sm font-semibold text-slate-800">Đồng ý về quyền riêng tư</h4><p className="mt-1 text-xs text-slate-500">Mỗi thay đổi tạo một sự kiện mới; bản ghi cũ không bị sửa hoặc xóa.</p></div>
+        {consentNotice && <p role="status" className="text-xs text-emerald-700">{consentNotice}</p>}
+        {consentError && <p role="alert" className="text-xs text-rose-700">{consentError}</p>}
+        <form onSubmit={submitConsent} className="grid gap-2 rounded-lg border border-blue-100 bg-blue-50/40 p-3 sm:grid-cols-2">
+          <Field label="Mục đích"><Input required maxLength={80} value={consentDraft.purpose} onChange={(e) => setConsentDraft({ ...consentDraft, purpose: e.target.value })} placeholder="Ví dụ: service_updates" /></Field>
+          <Field label="Phiên bản nội dung"><Input required maxLength={80} value={consentDraft.policyVersion} onChange={(e) => setConsentDraft({ ...consentDraft, policyVersion: e.target.value })} /></Field>
+          <Field label="Quyết định"><select value={consentDraft.decision} onChange={(e) => setConsentDraft({ ...consentDraft, decision: e.target.value as CustomerConsentInput["decision"] })} className="h-10 w-full rounded-md border border-input bg-white px-3 text-sm"><option value="granted">Đồng ý</option><option value="denied">Không đồng ý</option></select></Field>
+          <Field label="Nguồn ghi nhận"><select value={consentDraft.source} onChange={(e) => setConsentDraft({ ...consentDraft, source: e.target.value as CustomerConsentInput["source"] })} className="h-10 w-full rounded-md border border-input bg-white px-3 text-sm"><option value="staff">Nhân viên</option><option value="paper">Biểu mẫu giấy</option><option value="import">Nhập dữ liệu</option></select></Field>
+          <div className="sm:col-span-2"><Button type="submit" size="sm" disabled={recordConsent.isPending}>{recordConsent.isPending ? "Đang lưu…" : "Ghi nhận quyết định"}</Button></div>
+        </form>
+        <div className="grid gap-2 sm:grid-cols-2">
+          {[...currentConsentByPurpose.values()].map((consent) => <div key={consent.id} className="rounded-lg border bg-slate-50 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-sm font-semibold">{consent.purpose}</span><Badge variant="outline">{consentDecisionLabel(consent.decision)}</Badge></div>
+            <p className="mt-1 text-xs text-slate-500">Phiên bản {consent.policyVersion} · {formatDateTime(consent.occurredAt)}</p>
+            {consent.decision === "granted" && <Button type="button" size="sm" variant="outline" className="mt-2" disabled={withdrawConsent.isPending} onClick={() => void retractConsent(consent)}>Rút lại đồng ý</Button>}
+          </div>)}
+          {!currentConsentByPurpose.size && <p className="text-sm text-slate-500">Chưa ghi nhận quyết định đồng ý nào.</p>}
+        </div>
+        <details className="rounded-lg border p-3">
+          <summary className="cursor-pointer text-sm font-medium">Toàn bộ lịch sử ({detail.consentHistory?.length ?? 0})</summary>
+          <div className="mt-2 divide-y">
+            {(detail.consentHistory ?? []).map((consent) => <div key={consent.id} className="flex flex-wrap justify-between gap-2 py-2 text-xs">
+              <div><p className="font-medium">{consent.purpose} · {consent.policyVersion} · {consentDecisionLabel(consent.decision)}</p><p className="text-slate-500">{consent.source} · Actor {consent.actorId}{consent.previousConsentId ? ` · tham chiếu #${consent.previousConsentId}` : ""}</p></div>
+              <span className="text-slate-500">{formatDateTime(consent.occurredAt)}</span>
+            </div>)}
+            {!detail.consentHistory?.length && <p className="py-2 text-xs text-slate-500">Chưa có lịch sử.</p>}
+          </div>
+        </details>
+      </section>
 
       <section>
         <div className="mb-2 flex items-center justify-between gap-2"><h4 className="text-sm font-semibold text-slate-800">Xe và lịch sử biển số ({detail.vehicles.length})</h4><Button type="button" size="sm" variant="outline" onClick={() => { setVehicleOpen((open) => !open); setVehicleError(""); }}><Plus className="mr-1.5 h-3.5 w-3.5" />Thêm xe</Button></div>

@@ -1,8 +1,10 @@
 import { Router, type IRouter } from "express";
 import { randomBytes } from "node:crypto";
 import {
+  customerAddressesTable,
   customerBusinessesTable,
   customerBusinessMembersTable,
+  customerConsentsTable,
   customerPackageEntitlementsTable,
   db,
   membershipBenefitsTable,
@@ -18,17 +20,33 @@ import {
   washVisitsTable,
   branchesTable,
 } from "@workspace/db";
-import { eq, ilike, or, desc, and, count, inArray } from "drizzle-orm";
+import { eq, ilike, or, desc, and, count, inArray, asc } from "drizzle-orm";
 import {
+  CreateCustomerAddressBody,
+  CreateCustomerAddressParams,
   CreateCustomerBody,
+  ExportCustomersQueryParams,
+  DeleteCustomerAddressParams,
+  ExportCustomersResponse,
   GetBranchCustomerDetailQueryParams,
   GetBranchCustomerDetailResponse,
   GetCustomerResponse,
   ListBranchCustomersQueryParams,
   ListBranchCustomersResponse,
+  ListCustomerAddressesParams,
+  ListCustomerAddressesResponse,
+  ListCustomerConsentsParams,
+  ListCustomerConsentsResponse,
   ListCustomersResponse,
+  RecordCustomerConsentBody,
+  RecordCustomerConsentParams,
+  UpdateCustomerAddressBody,
+  UpdateCustomerAddressParams,
+  UpdateCustomerAddressResponse,
   UpdateCustomerBody,
   UpdateCustomerParams,
+  WithdrawCustomerConsentBody,
+  WithdrawCustomerConsentParams,
 } from "@workspace/api-zod";
 import { requirePermission } from "../lib/access-control";
 import {
@@ -38,6 +56,9 @@ import {
 
 const router: IRouter = Router();
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+const readCustomerData = requirePermission("customers.read", { platformOnly: true });
+const writeCustomerData = requirePermission("customers.write", { platformOnly: true });
+const exportCustomerData = requirePermission("customers.export", { platformOnly: true });
 
 async function upsertCustomerBusinessLink(
   tx: DbTransaction,
@@ -125,7 +146,7 @@ router.get(
   },
 );
 
-router.get("/customers", async (req, res): Promise<void> => {
+router.get("/customers", readCustomerData, async (req, res): Promise<void> => {
   const q = typeof req.query.q === "string" ? req.query.q : undefined;
   const tier = typeof req.query.tier === "string" ? req.query.tier : undefined;
 
@@ -211,7 +232,7 @@ router.get("/customers", async (req, res): Promise<void> => {
 
 router.post(
   "/customers",
-  requirePermission("customers.write", { platformOnly: true }),
+  writeCustomerData,
   async (req, res): Promise<void> => {
     const parsed = CreateCustomerBody.safeParse(req.body);
     if (!parsed.success) {
@@ -257,7 +278,73 @@ router.post(
   },
 );
 
-router.get("/customers/:id", async (req, res): Promise<void> => {
+router.get("/customers/export", exportCustomerData, async (req, res): Promise<void> => {
+  const parsed = ExportCustomersQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Tham số xuất dữ liệu khách hàng không hợp lệ." });
+    return;
+  }
+  const customers = await db.select({
+    id: usersTable.id,
+    name: usersTable.name,
+    phone: usersTable.phone,
+    email: usersTable.email,
+    customerType: usersTable.customerType,
+    membershipTier: usersTable.membershipTier,
+    walletBalance: usersTable.walletBalance,
+    points: usersTable.points,
+    createdAt: usersTable.createdAt,
+  }).from(usersTable).where(and(
+    eq(usersTable.role, "customer"),
+    parsed.data.q ? or(ilike(usersTable.name, `%${parsed.data.q}%`), ilike(usersTable.phone, `%${parsed.data.q}%`)) : undefined,
+    parsed.data.tier ? eq(usersTable.membershipTier, parsed.data.tier) : undefined,
+  )).orderBy(desc(usersTable.createdAt));
+
+  const ids = customers.map(({ id }) => id);
+  const [addresses, consentHistory, sessionCounts, visitCounts, ownedVehicles, vehicleLinks] = ids.length
+    ? await Promise.all([
+        db.select().from(customerAddressesTable).where(inArray(customerAddressesTable.customerId, ids))
+          .orderBy(asc(customerAddressesTable.customerId), asc(customerAddressesTable.addressType), desc(customerAddressesTable.isDefault)),
+        db.select().from(customerConsentsTable).where(inArray(customerConsentsTable.customerId, ids))
+          .orderBy(asc(customerConsentsTable.customerId), desc(customerConsentsTable.occurredAt), desc(customerConsentsTable.id)),
+        db.select({ customerId: washSessionsTable.userId, total: count() }).from(washSessionsTable)
+          .where(and(eq(washSessionsTable.status, "completed"), inArray(washSessionsTable.userId, ids)))
+          .groupBy(washSessionsTable.userId),
+        db.select({ customerId: washVisitsTable.customerId, total: count() }).from(washVisitsTable)
+          .where(and(eq(washVisitsTable.status, "exited"), inArray(washVisitsTable.customerId, ids)))
+          .groupBy(washVisitsTable.customerId),
+        db.select({ customerId: vehiclesTable.customerId, vehicleId: vehiclesTable.id }).from(vehiclesTable)
+          .where(inArray(vehiclesTable.customerId, ids)),
+        db.select({ customerId: vehicleCustomerLinksTable.customerId, vehicleId: vehicleCustomerLinksTable.vehicleId })
+          .from(vehicleCustomerLinksTable).where(and(
+            eq(vehicleCustomerLinksTable.status, "active"),
+            inArray(vehicleCustomerLinksTable.customerId, ids),
+          )),
+      ])
+    : [[], [], [], [], [], []];
+  const addressesByCustomer = groupByCustomer(addresses);
+  const consentsByCustomer = groupByCustomer(consentHistory);
+  const sessionCountByCustomer = new Map(sessionCounts.map((row) => [row.customerId, Number(row.total)]));
+  const visitCountByCustomer = new Map(visitCounts.map((row) => [row.customerId, Number(row.total)]));
+  const vehicleIdsByCustomer = new Map<number, Set<number>>();
+  for (const vehicle of [...ownedVehicles, ...vehicleLinks]) {
+    const customerVehicles = vehicleIdsByCustomer.get(vehicle.customerId) ?? new Set<number>();
+    customerVehicles.add(vehicle.vehicleId);
+    vehicleIdsByCustomer.set(vehicle.customerId, customerVehicles);
+  }
+  res.json(ExportCustomersResponse.parse(customers.map((customer) => ({
+    ...customer,
+    customerType: customer.customerType === "business" ? "business" : "individual",
+    walletBalance: parseFloat(customer.walletBalance),
+    vehicleCount: vehicleIdsByCustomer.get(customer.id)?.size ?? 0,
+    totalVisits: (sessionCountByCustomer.get(customer.id) ?? 0) + (visitCountByCustomer.get(customer.id) ?? 0),
+    createdAt: customer.createdAt.toISOString(),
+    addresses: addressesByCustomer.get(customer.id) ?? [],
+    consentHistory: consentsByCustomer.get(customer.id) ?? [],
+  }))));
+});
+
+router.get("/customers/:id", readCustomerData, async (req, res): Promise<void> => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id <= 0) {
     res.status(400).json({ error: "Mã khách hàng không hợp lệ." });
@@ -307,7 +394,7 @@ router.get("/customers/:id", async (req, res): Promise<void> => {
     .orderBy(desc(washSessionsTable.startTime))
     .limit(20);
   const [membership] = await db.select().from(membershipsTable).where(eq(membershipsTable.userId, id));
-  const [businessLinks, packageRows, walletRows, visits] = await Promise.all([
+  const [businessLinks, packageRows, walletRows, visits, addresses, consentHistory] = await Promise.all([
     db.select({
       businessId: customerBusinessesTable.id,
       legalName: customerBusinessesTable.legalName,
@@ -332,6 +419,10 @@ router.get("/customers/:id", async (req, res): Promise<void> => {
       .where(eq(washVisitsTable.customerId, id))
       .orderBy(desc(washVisitsTable.arrivedAt))
       .limit(20),
+    db.select().from(customerAddressesTable).where(eq(customerAddressesTable.customerId, id))
+      .orderBy(asc(customerAddressesTable.addressType), desc(customerAddressesTable.isDefault), asc(customerAddressesTable.id)),
+    db.select().from(customerConsentsTable).where(eq(customerConsentsTable.customerId, id))
+      .orderBy(desc(customerConsentsTable.occurredAt), desc(customerConsentsTable.id)),
   ]);
   const benefits = membership
     ? await db.select({ benefitName: membershipBenefitsTable.benefitName, description: membershipBenefitsTable.description })
@@ -429,13 +520,15 @@ router.get("/customers/:id", async (req, res): Promise<void> => {
       arrivedAt: visit.arrivedAt,
       exitedAt: visit.exitedAt,
     })),
+    addresses,
+    consentHistory,
   };
   res.json(GetCustomerResponse.parse(response));
 });
 
 router.patch(
   "/customers/:id",
-  requirePermission("customers.write", { platformOnly: true }),
+  writeCustomerData,
   async (req, res): Promise<void> => {
     const params = UpdateCustomerParams.safeParse(req.params);
     const parsed = UpdateCustomerBody.safeParse(req.body);
@@ -517,6 +610,214 @@ router.patch(
   },
 );
 
+router.get("/customers/:id/addresses", readCustomerData, async (req, res): Promise<void> => {
+  const params = ListCustomerAddressesParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Mã khách hàng không hợp lệ." });
+    return;
+  }
+  if (!(await customerExists(params.data.id))) {
+    res.status(404).json({ error: "Không tìm thấy khách hàng." });
+    return;
+  }
+  const addresses = await db.select().from(customerAddressesTable)
+    .where(eq(customerAddressesTable.customerId, params.data.id))
+    .orderBy(asc(customerAddressesTable.addressType), desc(customerAddressesTable.isDefault), asc(customerAddressesTable.id));
+  res.json(ListCustomerAddressesResponse.parse(addresses));
+});
+
+router.post("/customers/:id/addresses", writeCustomerData, async (req, res): Promise<void> => {
+  const params = CreateCustomerAddressParams.safeParse(req.params);
+  const parsed = CreateCustomerAddressBody.safeParse(req.body);
+  if (!params.success || !parsed.success || parsed.data.addressLine.trim().length < 3) {
+    res.status(400).json({ error: "Thông tin địa chỉ không hợp lệ." });
+    return;
+  }
+  const address = await db.transaction(async (tx) => {
+    if (!(await lockCustomer(tx, params.data.id))) return null;
+    const [existingDefault] = await tx.select({ id: customerAddressesTable.id })
+      .from(customerAddressesTable).where(and(
+        eq(customerAddressesTable.customerId, params.data.id),
+        eq(customerAddressesTable.addressType, parsed.data.addressType),
+        eq(customerAddressesTable.isDefault, true),
+      )).limit(1);
+    const isDefault = parsed.data.isDefault ?? !existingDefault;
+    if (isDefault) {
+      await tx.update(customerAddressesTable).set({ isDefault: false, updatedAt: new Date() })
+        .where(and(
+          eq(customerAddressesTable.customerId, params.data.id),
+          eq(customerAddressesTable.addressType, parsed.data.addressType),
+          eq(customerAddressesTable.isDefault, true),
+        ));
+    }
+    const [created] = await tx.insert(customerAddressesTable).values({
+      ...trimAddressStrings(parsed.data),
+      customerId: params.data.id,
+      isDefault,
+    }).returning();
+    return created ?? null;
+  });
+  if (!address) {
+    res.status(404).json({ error: "Không tìm thấy khách hàng." });
+    return;
+  }
+  res.status(201).json(ListCustomerAddressesResponse.element.parse(address));
+});
+
+router.patch("/customers/:id/addresses/:addressId", writeCustomerData, async (req, res): Promise<void> => {
+  const params = UpdateCustomerAddressParams.safeParse(req.params);
+  const parsed = UpdateCustomerAddressBody.safeParse(req.body);
+  if (!params.success || !parsed.success || !Object.keys(parsed.data).length ||
+      (parsed.data.addressLine !== undefined && parsed.data.addressLine.trim().length < 3)) {
+    res.status(400).json({ error: "Thông tin cập nhật địa chỉ không hợp lệ." });
+    return;
+  }
+  const address = await db.transaction(async (tx) => {
+    if (!(await lockCustomer(tx, params.data.id))) return null;
+    const [current] = await tx.select().from(customerAddressesTable).where(and(
+      eq(customerAddressesTable.id, params.data.addressId),
+      eq(customerAddressesTable.customerId, params.data.id),
+    )).for("update").limit(1);
+    if (!current) return null;
+    const addressType = parsed.data.addressType ?? current.addressType;
+    const [existingDefault] = await tx.select({ id: customerAddressesTable.id })
+      .from(customerAddressesTable).where(and(
+        eq(customerAddressesTable.customerId, params.data.id),
+        eq(customerAddressesTable.addressType, addressType),
+        eq(customerAddressesTable.isDefault, true),
+      )).limit(1);
+    const isDefault = parsed.data.isDefault ??
+      (addressType === current.addressType ? current.isDefault : !existingDefault);
+    if (isDefault) {
+      await tx.update(customerAddressesTable).set({ isDefault: false, updatedAt: new Date() })
+        .where(and(
+          eq(customerAddressesTable.customerId, params.data.id),
+          eq(customerAddressesTable.addressType, addressType),
+          eq(customerAddressesTable.isDefault, true),
+        ));
+    }
+    const [updated] = await tx.update(customerAddressesTable).set({
+      ...trimAddressStrings(parsed.data),
+      addressType,
+      isDefault,
+      updatedAt: new Date(),
+    }).where(and(
+      eq(customerAddressesTable.id, params.data.addressId),
+      eq(customerAddressesTable.customerId, params.data.id),
+    )).returning();
+    return updated ?? null;
+  });
+  if (!address) {
+    res.status(404).json({ error: "Không tìm thấy địa chỉ của khách hàng." });
+    return;
+  }
+  res.json(UpdateCustomerAddressResponse.parse(address));
+});
+
+router.delete("/customers/:id/addresses/:addressId", writeCustomerData, async (req, res): Promise<void> => {
+  const params = DeleteCustomerAddressParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Mã địa chỉ không hợp lệ." });
+    return;
+  }
+  const [deleted] = await db.delete(customerAddressesTable).where(and(
+    eq(customerAddressesTable.id, params.data.addressId),
+    eq(customerAddressesTable.customerId, params.data.id),
+  )).returning({ id: customerAddressesTable.id });
+  if (!deleted) {
+    res.status(404).json({ error: "Không tìm thấy địa chỉ của khách hàng." });
+    return;
+  }
+  res.sendStatus(204);
+});
+
+router.get("/customers/:id/consents", readCustomerData, async (req, res): Promise<void> => {
+  const params = ListCustomerConsentsParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: "Mã khách hàng không hợp lệ." });
+    return;
+  }
+  if (!(await customerExists(params.data.id))) {
+    res.status(404).json({ error: "Không tìm thấy khách hàng." });
+    return;
+  }
+  const history = await db.select().from(customerConsentsTable)
+    .where(eq(customerConsentsTable.customerId, params.data.id))
+    .orderBy(desc(customerConsentsTable.occurredAt), desc(customerConsentsTable.id));
+  res.json(ListCustomerConsentsResponse.parse(history));
+});
+
+router.post("/customers/:id/consents", writeCustomerData, async (req, res): Promise<void> => {
+  const params = RecordCustomerConsentParams.safeParse(req.params);
+  const parsed = RecordCustomerConsentBody.safeParse(req.body);
+  if (!params.success || !parsed.success || !parsed.data.purpose.trim() || !parsed.data.policyVersion.trim()) {
+    res.status(400).json({ error: "Thông tin đồng ý không hợp lệ." });
+    return;
+  }
+  const actorId = (res.locals.appUser as { id: string }).id;
+  const consent = await db.transaction(async (tx) => {
+    if (!(await lockCustomer(tx, params.data.id))) return null;
+    const [created] = await tx.insert(customerConsentsTable).values({
+      customerId: params.data.id,
+      purpose: parsed.data.purpose.trim(),
+      policyVersion: parsed.data.policyVersion.trim(),
+      decision: parsed.data.decision,
+      source: parsed.data.source,
+      actorId,
+    }).returning();
+    return created ?? null;
+  });
+  if (!consent) {
+    res.status(404).json({ error: "Không tìm thấy khách hàng." });
+    return;
+  }
+  res.status(201).json(ListCustomerConsentsResponse.element.parse(consent));
+});
+
+router.post("/customers/:id/consents/:consentId/withdraw", writeCustomerData, async (req, res): Promise<void> => {
+  const params = WithdrawCustomerConsentParams.safeParse(req.params);
+  const parsed = WithdrawCustomerConsentBody.safeParse(req.body);
+  if (!params.success || !parsed.success) {
+    res.status(400).json({ error: "Thông tin rút lại đồng ý không hợp lệ." });
+    return;
+  }
+  const actorId = (res.locals.appUser as { id: string }).id;
+  const outcome = await db.transaction(async (tx) => {
+    if (!(await lockCustomer(tx, params.data.id))) return { kind: "missing-customer" as const };
+    const [target] = await tx.select().from(customerConsentsTable).where(and(
+      eq(customerConsentsTable.id, params.data.consentId),
+      eq(customerConsentsTable.customerId, params.data.id),
+    )).limit(1);
+    if (!target) return { kind: "missing-consent" as const };
+    const [latest] = await tx.select().from(customerConsentsTable).where(and(
+      eq(customerConsentsTable.customerId, params.data.id),
+      eq(customerConsentsTable.purpose, target.purpose),
+    )).orderBy(desc(customerConsentsTable.occurredAt), desc(customerConsentsTable.id)).limit(1);
+    if (latest?.id !== target.id || target.decision !== "granted") {
+      return { kind: "inactive" as const };
+    }
+    const [withdrawal] = await tx.insert(customerConsentsTable).values({
+      customerId: params.data.id,
+      purpose: target.purpose,
+      policyVersion: target.policyVersion,
+      decision: "withdrawn",
+      source: parsed.data.source,
+      actorId,
+      previousConsentId: target.id,
+    }).returning();
+    return withdrawal ? { kind: "created" as const, consent: withdrawal } : { kind: "missing-consent" as const };
+  });
+  if (outcome.kind === "missing-customer" || outcome.kind === "missing-consent") {
+    res.status(404).json({ error: "Không tìm thấy đồng ý còn hiệu lực." });
+    return;
+  }
+  if (outcome.kind === "inactive") {
+    res.status(409).json({ error: "Đồng ý này không còn hiệu lực để rút lại." });
+    return;
+  }
+  res.status(201).json(ListCustomerConsentsResponse.element.parse(outcome.consent));
+});
+
 async function loadCustomerListItem(id: number) {
   const [customer] = await db.select().from(usersTable)
     .where(and(eq(usersTable.id, id), eq(usersTable.role, "customer"))).limit(1);
@@ -548,6 +849,37 @@ async function loadCustomerListItem(id: number) {
     createdAt: customer.createdAt.toISOString(),
     businessNames: businesses.map(({ legalName }) => legalName),
   };
+}
+
+async function customerExists(id: number) {
+  const [customer] = await db.select({ id: usersTable.id }).from(usersTable)
+    .where(and(eq(usersTable.id, id), eq(usersTable.role, "customer"))).limit(1);
+  return Boolean(customer);
+}
+
+async function lockCustomer(tx: DbTransaction, id: number) {
+  const [customer] = await tx.select({ id: usersTable.id }).from(usersTable)
+    .where(and(eq(usersTable.id, id), eq(usersTable.role, "customer")))
+    .for("update").limit(1);
+  return customer ?? null;
+}
+
+function groupByCustomer<T extends { customerId: number }>(rows: readonly T[]) {
+  const grouped = new Map<number, T[]>();
+  for (const row of rows) {
+    const customerRows = grouped.get(row.customerId) ?? [];
+    customerRows.push(row);
+    grouped.set(row.customerId, customerRows);
+  }
+  return grouped;
+}
+
+function trimAddressStrings<T extends object>(value: T): T {
+  const trimmed = { ...value };
+  for (const [key, item] of Object.entries(trimmed)) {
+    if (typeof item === "string") (trimmed as Record<string, unknown>)[key] = item.trim();
+  }
+  return trimmed;
 }
 
 function entitlementStatus(entitlement: {

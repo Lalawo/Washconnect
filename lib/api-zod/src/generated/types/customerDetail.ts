@@ -5,7 +5,9 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { CustomerAddress } from './customerAddress';
 import type { CustomerBusinessLink } from './customerBusinessLink';
+import type { CustomerConsent } from './customerConsent';
 import type { CustomerDetailCustomerType } from './customerDetailCustomerType';
 import type { CustomerDetailMembership } from './customerDetailMembership';
 import type { CustomerDetailMembershipTier } from './customerDetailMembershipTier';
@@ -35,4 +37,6 @@ export interface CustomerDetail {
   packageBalances?: CustomerPackage[];
   walletTransactions?: Transaction[];
   recentVisits?: CustomerWashVisit[];
+  addresses: CustomerAddress[];
+  consentHistory: CustomerConsent[];
 }

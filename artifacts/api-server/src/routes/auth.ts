@@ -60,6 +60,7 @@ const permissionSeeds = [
   ["devices.manage", "devices", "manage", "Manage assigned device records and maintenance"],
   ["customers.read", "customers", "read", "View customer records"],
   ["customers.write", "customers", "write", "Create and adjust customer records and benefits"],
+  ["customers.export", "customers", "export", "Export customer personal data"],
   ["vehicles.read", "vehicles", "read", "View vehicle records"],
   ["vehicles.write", "vehicles", "write", "Create and update vehicle records"],
   ["staff.read", "staff", "read", "View staff records"],

@@ -3949,6 +3949,197 @@ export interface CustomerUpdate {
   businessRole?: CustomerUpdateBusinessRole;
 }
 
+export type CustomerAddressAddressType = typeof CustomerAddressAddressType[keyof typeof CustomerAddressAddressType];
+
+
+export const CustomerAddressAddressType = {
+  home: 'home',
+  billing: 'billing',
+  work: 'work',
+  other: 'other',
+} as const;
+
+export interface CustomerAddress {
+  id: number;
+  customerId: number;
+  addressType: CustomerAddressAddressType;
+  label: string;
+  recipientName: string;
+  recipientPhone: string;
+  addressLine: string;
+  ward: string;
+  district: string;
+  province: string;
+  postalCode: string;
+  country: string;
+  isDefault: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type CustomerAddressInputAddressType = typeof CustomerAddressInputAddressType[keyof typeof CustomerAddressInputAddressType];
+
+
+export const CustomerAddressInputAddressType = {
+  home: 'home',
+  billing: 'billing',
+  work: 'work',
+  other: 'other',
+} as const;
+
+export interface CustomerAddressInput {
+  addressType: CustomerAddressInputAddressType;
+  /** @maxLength 100 */
+  label?: string;
+  /** @maxLength 120 */
+  recipientName?: string;
+  /** @maxLength 30 */
+  recipientPhone?: string;
+  /**
+     * @minLength 3
+     * @maxLength 300
+     */
+  addressLine: string;
+  /** @maxLength 120 */
+  ward?: string;
+  /** @maxLength 120 */
+  district?: string;
+  /** @maxLength 120 */
+  province?: string;
+  /** @maxLength 20 */
+  postalCode?: string;
+  /** @maxLength 100 */
+  country?: string;
+  isDefault?: boolean;
+}
+
+export type CustomerAddressUpdateAddressType = typeof CustomerAddressUpdateAddressType[keyof typeof CustomerAddressUpdateAddressType];
+
+
+export const CustomerAddressUpdateAddressType = {
+  home: 'home',
+  billing: 'billing',
+  work: 'work',
+  other: 'other',
+} as const;
+
+export interface CustomerAddressUpdate {
+  addressType?: CustomerAddressUpdateAddressType;
+  /** @maxLength 100 */
+  label?: string;
+  /** @maxLength 120 */
+  recipientName?: string;
+  /** @maxLength 30 */
+  recipientPhone?: string;
+  /**
+     * @minLength 3
+     * @maxLength 300
+     */
+  addressLine?: string;
+  /** @maxLength 120 */
+  ward?: string;
+  /** @maxLength 120 */
+  district?: string;
+  /** @maxLength 120 */
+  province?: string;
+  /** @maxLength 20 */
+  postalCode?: string;
+  /** @maxLength 100 */
+  country?: string;
+  isDefault?: boolean;
+}
+
+export type CustomerConsentDecision = typeof CustomerConsentDecision[keyof typeof CustomerConsentDecision];
+
+
+export const CustomerConsentDecision = {
+  granted: 'granted',
+  denied: 'denied',
+  withdrawn: 'withdrawn',
+} as const;
+
+export interface CustomerConsent {
+  id: number;
+  customerId: number;
+  purpose: string;
+  policyVersion: string;
+  decision: CustomerConsentDecision;
+  source: string;
+  actorId: string;
+  /** @nullable */
+  previousConsentId?: number | null;
+  occurredAt: string;
+}
+
+export type CustomerConsentInputDecision = typeof CustomerConsentInputDecision[keyof typeof CustomerConsentInputDecision];
+
+
+export const CustomerConsentInputDecision = {
+  granted: 'granted',
+  denied: 'denied',
+} as const;
+
+export type CustomerConsentInputSource = typeof CustomerConsentInputSource[keyof typeof CustomerConsentInputSource];
+
+
+export const CustomerConsentInputSource = {
+  staff: 'staff',
+  paper: 'paper',
+  import: 'import',
+} as const;
+
+export interface CustomerConsentInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  purpose: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  policyVersion: string;
+  decision: CustomerConsentInputDecision;
+  source: CustomerConsentInputSource;
+}
+
+export type CustomerConsentWithdrawalInputSource = typeof CustomerConsentWithdrawalInputSource[keyof typeof CustomerConsentWithdrawalInputSource];
+
+
+export const CustomerConsentWithdrawalInputSource = {
+  staff: 'staff',
+  paper: 'paper',
+} as const;
+
+export interface CustomerConsentWithdrawalInput {
+  source: CustomerConsentWithdrawalInputSource;
+}
+
+export type CustomerExportItemCustomerType = typeof CustomerExportItemCustomerType[keyof typeof CustomerExportItemCustomerType];
+
+
+export const CustomerExportItemCustomerType = {
+  individual: 'individual',
+  business: 'business',
+} as const;
+
+export interface CustomerExportItem {
+  id: number;
+  name: string;
+  phone: string;
+  /** @nullable */
+  email?: string | null;
+  customerType: CustomerExportItemCustomerType;
+  membershipTier: string;
+  walletBalance: number;
+  points: number;
+  vehicleCount: number;
+  totalVisits: number;
+  createdAt: string;
+  addresses: CustomerAddress[];
+  consentHistory: CustomerConsent[];
+}
+
 export type MasterDataImportSourceRowValues = {[key: string]: string};
 
 export interface MasterDataImportSourceRow {
@@ -4169,6 +4360,8 @@ export interface CustomerDetail {
   packageBalances?: CustomerPackage[];
   walletTransactions?: Transaction[];
   recentVisits?: CustomerWashVisit[];
+  addresses: CustomerAddress[];
+  consentHistory: CustomerConsent[];
 }
 
 export type CustomerPortalProfileProfileCustomerType = typeof CustomerPortalProfileProfileCustomerType[keyof typeof CustomerPortalProfileProfileCustomerType];
@@ -5363,6 +5556,11 @@ branchId?: number;
 };
 
 export type ListCustomersParams = {
+q?: string;
+tier?: string;
+};
+
+export type ExportCustomersParams = {
 q?: string;
 tier?: string;
 };

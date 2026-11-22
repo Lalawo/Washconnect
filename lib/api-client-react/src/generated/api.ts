@@ -41,6 +41,9 @@ import type {
   Country,
   CountryCreateInput,
   CountryUpdateInput,
+  CustomerAddress,
+  CustomerAddressInput,
+  CustomerAddressUpdate,
   CustomerBusinessBenefitInput,
   CustomerBusinessCreateInput,
   CustomerBusinessDepartment,
@@ -57,7 +60,11 @@ import type {
   CustomerBusinessVehicle,
   CustomerBusinessVehicleInput,
   CustomerBusinessVehicleUpdate,
+  CustomerConsent,
+  CustomerConsentInput,
+  CustomerConsentWithdrawalInput,
   CustomerDetail,
+  CustomerExportItem,
   CustomerImportInput,
   CustomerInput,
   CustomerListItem,
@@ -90,6 +97,7 @@ import type {
   District,
   DistrictCreateInput,
   DistrictUpdateInput,
+  ExportCustomersParams,
   ExtendInput,
   GetBranchCustomerDetailParams,
   GetBranchSettlementTermsParams,
@@ -11133,6 +11141,90 @@ export const useCreateCustomer = <TError = ErrorType<void>,
       return useMutation(getCreateCustomerMutationOptions(options));
     }
 
+export const getExportCustomersUrl = (params?: ExportCustomersParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/customers/export?${stringifiedParams}` : `/api/customers/export`
+}
+
+/**
+ * @summary Export customer data
+ */
+export const exportCustomers = async (params?: ExportCustomersParams, options?: RequestInit): Promise<CustomerExportItem[]> => {
+
+  return customFetch<CustomerExportItem[]>(getExportCustomersUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getExportCustomersQueryKey = (params?: ExportCustomersParams,) => {
+    return [
+    `/api/customers/export`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getExportCustomersQueryOptions = <TData = Awaited<ReturnType<typeof exportCustomers>>, TError = ErrorType<void>>(params?: ExportCustomersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportCustomers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getExportCustomersQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof exportCustomers>>> = ({ signal }) => exportCustomers(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof exportCustomers>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ExportCustomersQueryResult = NonNullable<Awaited<ReturnType<typeof exportCustomers>>>
+export type ExportCustomersQueryError = ErrorType<void>
+
+
+/**
+ * @summary Export customer data
+ */
+
+export function useExportCustomers<TData = Awaited<ReturnType<typeof exportCustomers>>, TError = ErrorType<void>>(
+ params?: ExportCustomersParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof exportCustomers>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getExportCustomersQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
 export const getGetCustomerUrl = (id: number,) => {
 
 
@@ -11280,6 +11372,524 @@ export const useUpdateCustomer = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateCustomerMutationOptions(options));
+    }
+
+export const getCreateCustomerAddressUrl = (id: number,) => {
+
+
+
+
+  return `/api/customers/${id}/addresses`
+}
+
+/**
+ * @summary Add an address to a customer profile
+ */
+export const createCustomerAddress = async (id: number,
+    customerAddressInput: CustomerAddressInput, options?: RequestInit): Promise<CustomerAddress> => {
+
+  return customFetch<CustomerAddress>(getCreateCustomerAddressUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerAddressInput,)
+  }
+);}
+
+
+
+
+export const getCreateCustomerAddressMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerAddress>>, TError,{id: number;data: BodyType<CustomerAddressInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createCustomerAddress>>, TError,{id: number;data: BodyType<CustomerAddressInput>}, TContext> => {
+
+const mutationKey = ['createCustomerAddress'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createCustomerAddress>>, {id: number;data: BodyType<CustomerAddressInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createCustomerAddress(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateCustomerAddressMutationResult = NonNullable<Awaited<ReturnType<typeof createCustomerAddress>>>
+    export type CreateCustomerAddressMutationBody = BodyType<CustomerAddressInput>
+    export type CreateCustomerAddressMutationError = ErrorType<void>
+
+    /**
+ * @summary Add an address to a customer profile
+ */
+export const useCreateCustomerAddress = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createCustomerAddress>>, TError,{id: number;data: BodyType<CustomerAddressInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createCustomerAddress>>,
+        TError,
+        {id: number;data: BodyType<CustomerAddressInput>},
+        TContext
+      > => {
+      return useMutation(getCreateCustomerAddressMutationOptions(options));
+    }
+
+export const getListCustomerAddressesUrl = (id: number,) => {
+
+
+
+
+  return `/api/customers/${id}/addresses`
+}
+
+/**
+ * @summary List a customer's addresses
+ */
+export const listCustomerAddresses = async (id: number, options?: RequestInit): Promise<CustomerAddress[]> => {
+
+  return customFetch<CustomerAddress[]>(getListCustomerAddressesUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCustomerAddressesQueryKey = (id: number,) => {
+    return [
+    `/api/customers/${id}/addresses`
+    ] as const;
+    }
+
+
+export const getListCustomerAddressesQueryOptions = <TData = Awaited<ReturnType<typeof listCustomerAddresses>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCustomerAddresses>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCustomerAddressesQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCustomerAddresses>>> = ({ signal }) => listCustomerAddresses(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCustomerAddresses>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCustomerAddressesQueryResult = NonNullable<Awaited<ReturnType<typeof listCustomerAddresses>>>
+export type ListCustomerAddressesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List a customer's addresses
+ */
+
+export function useListCustomerAddresses<TData = Awaited<ReturnType<typeof listCustomerAddresses>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCustomerAddresses>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCustomerAddressesQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateCustomerAddressUrl = (id: number,
+    addressId: number,) => {
+
+
+
+
+  return `/api/customers/${id}/addresses/${addressId}`
+}
+
+/**
+ * @summary Update an address on a customer profile
+ */
+export const updateCustomerAddress = async (id: number,
+    addressId: number,
+    customerAddressUpdate: CustomerAddressUpdate, options?: RequestInit): Promise<CustomerAddress> => {
+
+  return customFetch<CustomerAddress>(getUpdateCustomerAddressUrl(id,addressId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerAddressUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateCustomerAddressMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomerAddress>>, TError,{id: number;addressId: number;data: BodyType<CustomerAddressUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateCustomerAddress>>, TError,{id: number;addressId: number;data: BodyType<CustomerAddressUpdate>}, TContext> => {
+
+const mutationKey = ['updateCustomerAddress'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateCustomerAddress>>, {id: number;addressId: number;data: BodyType<CustomerAddressUpdate>}> = (props) => {
+          const {id,addressId,data} = props ?? {};
+
+          return  updateCustomerAddress(id,addressId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateCustomerAddressMutationResult = NonNullable<Awaited<ReturnType<typeof updateCustomerAddress>>>
+    export type UpdateCustomerAddressMutationBody = BodyType<CustomerAddressUpdate>
+    export type UpdateCustomerAddressMutationError = ErrorType<void>
+
+    /**
+ * @summary Update an address on a customer profile
+ */
+export const useUpdateCustomerAddress = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateCustomerAddress>>, TError,{id: number;addressId: number;data: BodyType<CustomerAddressUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateCustomerAddress>>,
+        TError,
+        {id: number;addressId: number;data: BodyType<CustomerAddressUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateCustomerAddressMutationOptions(options));
+    }
+
+export const getDeleteCustomerAddressUrl = (id: number,
+    addressId: number,) => {
+
+
+
+
+  return `/api/customers/${id}/addresses/${addressId}`
+}
+
+/**
+ * @summary Remove an address from a customer profile
+ */
+export const deleteCustomerAddress = async (id: number,
+    addressId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteCustomerAddressUrl(id,addressId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteCustomerAddressMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCustomerAddress>>, TError,{id: number;addressId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteCustomerAddress>>, TError,{id: number;addressId: number}, TContext> => {
+
+const mutationKey = ['deleteCustomerAddress'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteCustomerAddress>>, {id: number;addressId: number}> = (props) => {
+          const {id,addressId} = props ?? {};
+
+          return  deleteCustomerAddress(id,addressId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteCustomerAddressMutationResult = NonNullable<Awaited<ReturnType<typeof deleteCustomerAddress>>>
+
+    export type DeleteCustomerAddressMutationError = ErrorType<void>
+
+    /**
+ * @summary Remove an address from a customer profile
+ */
+export const useDeleteCustomerAddress = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteCustomerAddress>>, TError,{id: number;addressId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteCustomerAddress>>,
+        TError,
+        {id: number;addressId: number},
+        TContext
+      > => {
+      return useMutation(getDeleteCustomerAddressMutationOptions(options));
+    }
+
+export const getListCustomerConsentsUrl = (id: number,) => {
+
+
+
+
+  return `/api/customers/${id}/consents`
+}
+
+/**
+ * @summary List a customer's consent history
+ */
+export const listCustomerConsents = async (id: number, options?: RequestInit): Promise<CustomerConsent[]> => {
+
+  return customFetch<CustomerConsent[]>(getListCustomerConsentsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListCustomerConsentsQueryKey = (id: number,) => {
+    return [
+    `/api/customers/${id}/consents`
+    ] as const;
+    }
+
+
+export const getListCustomerConsentsQueryOptions = <TData = Awaited<ReturnType<typeof listCustomerConsents>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCustomerConsents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListCustomerConsentsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listCustomerConsents>>> = ({ signal }) => listCustomerConsents(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listCustomerConsents>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListCustomerConsentsQueryResult = NonNullable<Awaited<ReturnType<typeof listCustomerConsents>>>
+export type ListCustomerConsentsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List a customer's consent history
+ */
+
+export function useListCustomerConsents<TData = Awaited<ReturnType<typeof listCustomerConsents>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listCustomerConsents>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListCustomerConsentsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getRecordCustomerConsentUrl = (id: number,) => {
+
+
+
+
+  return `/api/customers/${id}/consents`
+}
+
+/**
+ * @summary Record a customer consent decision
+ */
+export const recordCustomerConsent = async (id: number,
+    customerConsentInput: CustomerConsentInput, options?: RequestInit): Promise<CustomerConsent> => {
+
+  return customFetch<CustomerConsent>(getRecordCustomerConsentUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerConsentInput,)
+  }
+);}
+
+
+
+
+export const getRecordCustomerConsentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordCustomerConsent>>, TError,{id: number;data: BodyType<CustomerConsentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof recordCustomerConsent>>, TError,{id: number;data: BodyType<CustomerConsentInput>}, TContext> => {
+
+const mutationKey = ['recordCustomerConsent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof recordCustomerConsent>>, {id: number;data: BodyType<CustomerConsentInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  recordCustomerConsent(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RecordCustomerConsentMutationResult = NonNullable<Awaited<ReturnType<typeof recordCustomerConsent>>>
+    export type RecordCustomerConsentMutationBody = BodyType<CustomerConsentInput>
+    export type RecordCustomerConsentMutationError = ErrorType<void>
+
+    /**
+ * @summary Record a customer consent decision
+ */
+export const useRecordCustomerConsent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof recordCustomerConsent>>, TError,{id: number;data: BodyType<CustomerConsentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof recordCustomerConsent>>,
+        TError,
+        {id: number;data: BodyType<CustomerConsentInput>},
+        TContext
+      > => {
+      return useMutation(getRecordCustomerConsentMutationOptions(options));
+    }
+
+export const getWithdrawCustomerConsentUrl = (id: number,
+    consentId: number,) => {
+
+
+
+
+  return `/api/customers/${id}/consents/${consentId}/withdraw`
+}
+
+/**
+ * @summary Withdraw an active customer consent
+ */
+export const withdrawCustomerConsent = async (id: number,
+    consentId: number,
+    customerConsentWithdrawalInput: CustomerConsentWithdrawalInput, options?: RequestInit): Promise<CustomerConsent> => {
+
+  return customFetch<CustomerConsent>(getWithdrawCustomerConsentUrl(id,consentId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerConsentWithdrawalInput,)
+  }
+);}
+
+
+
+
+export const getWithdrawCustomerConsentMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof withdrawCustomerConsent>>, TError,{id: number;consentId: number;data: BodyType<CustomerConsentWithdrawalInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof withdrawCustomerConsent>>, TError,{id: number;consentId: number;data: BodyType<CustomerConsentWithdrawalInput>}, TContext> => {
+
+const mutationKey = ['withdrawCustomerConsent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof withdrawCustomerConsent>>, {id: number;consentId: number;data: BodyType<CustomerConsentWithdrawalInput>}> = (props) => {
+          const {id,consentId,data} = props ?? {};
+
+          return  withdrawCustomerConsent(id,consentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type WithdrawCustomerConsentMutationResult = NonNullable<Awaited<ReturnType<typeof withdrawCustomerConsent>>>
+    export type WithdrawCustomerConsentMutationBody = BodyType<CustomerConsentWithdrawalInput>
+    export type WithdrawCustomerConsentMutationError = ErrorType<void>
+
+    /**
+ * @summary Withdraw an active customer consent
+ */
+export const useWithdrawCustomerConsent = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof withdrawCustomerConsent>>, TError,{id: number;consentId: number;data: BodyType<CustomerConsentWithdrawalInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof withdrawCustomerConsent>>,
+        TError,
+        {id: number;consentId: number;data: BodyType<CustomerConsentWithdrawalInput>},
+        TContext
+      > => {
+      return useMutation(getWithdrawCustomerConsentMutationOptions(options));
     }
 
 export const getPreviewCustomerImportUrl = () => {

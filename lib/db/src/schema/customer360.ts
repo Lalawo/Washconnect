@@ -1,4 +1,7 @@
 import {
+  AnyPgColumn,
+  boolean,
+  check,
   index,
   integer,
   pgTable,
@@ -124,6 +127,55 @@ export const customerBusinessVehiclesTable = pgTable(
       .where(sql`${table.status} = 'active'`),
     index("customer_business_vehicles_business_idx").on(table.businessId, table.status),
     index("customer_business_vehicles_assigned_idx").on(table.assignedCustomerId, table.status),
+  ],
+);
+
+export const customerAddressesTable = pgTable(
+  "customer_addresses",
+  {
+    id: serial("id").primaryKey(),
+    customerId: integer("customer_id").notNull().references(() => usersTable.id, { onDelete: "restrict" }),
+    addressType: text("address_type").notNull(),
+    label: text("label").notNull().default(""),
+    recipientName: text("recipient_name").notNull().default(""),
+    recipientPhone: text("recipient_phone").notNull().default(""),
+    addressLine: text("address_line").notNull(),
+    ward: text("ward").notNull().default(""),
+    district: text("district").notNull().default(""),
+    province: text("province").notNull().default(""),
+    postalCode: text("postal_code").notNull().default(""),
+    country: text("country").notNull().default("Việt Nam"),
+    isDefault: boolean("is_default").notNull().default(false),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+  },
+  (table) => [
+    check("customer_addresses_type_check", sql`${table.addressType} in ('home', 'billing', 'work', 'other')`),
+    index("customer_addresses_customer_idx").on(table.customerId, table.addressType),
+    uniqueIndex("customer_addresses_default_unique")
+      .on(table.customerId, table.addressType)
+      .where(sql`${table.isDefault} = true`),
+  ],
+);
+
+export const customerConsentsTable = pgTable(
+  "customer_consents",
+  {
+    id: serial("id").primaryKey(),
+    customerId: integer("customer_id").notNull().references(() => usersTable.id, { onDelete: "restrict" }),
+    purpose: text("purpose").notNull(),
+    policyVersion: text("policy_version").notNull(),
+    decision: text("decision").notNull(),
+    source: text("source").notNull(),
+    actorId: text("actor_id").notNull(),
+    previousConsentId: integer("previous_consent_id")
+      .references((): AnyPgColumn => customerConsentsTable.id, { onDelete: "restrict" }),
+    occurredAt: timestamp("occurred_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    check("customer_consents_decision_check", sql`${table.decision} in ('granted', 'denied', 'withdrawn')`),
+    index("customer_consents_customer_purpose_time_idx").on(table.customerId, table.purpose, table.occurredAt),
+    index("customer_consents_previous_idx").on(table.previousConsentId),
   ],
 );
 

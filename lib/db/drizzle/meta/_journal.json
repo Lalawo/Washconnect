@@ -36,6 +36,13 @@
       "when": 1795311412051,
       "tag": "0004_vehicle-recognition-and-qc",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795313177913,
+      "tag": "0005_customer_addresses_and_consent_history",
+      "breakpoints": true
     }
   ]
 }
