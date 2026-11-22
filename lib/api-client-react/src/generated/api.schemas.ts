@@ -1050,6 +1050,539 @@ export interface BrandUpdateInput {
   status?: BrandUpdateInputStatus;
 }
 
+export type CountryStatus = typeof CountryStatus[keyof typeof CountryStatus];
+
+
+export const CountryStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface Country {
+  id: string;
+  countryCode: string;
+  countryName: string;
+  status: CountryStatus;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CountryCreateInput {
+  /**
+     * @minLength 2
+     * @maxLength 10
+     */
+  countryCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  countryName: string;
+}
+
+export type CountryUpdateInputStatus = typeof CountryUpdateInputStatus[keyof typeof CountryUpdateInputStatus];
+
+
+export const CountryUpdateInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface CountryUpdateInput {
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  countryName?: string;
+  status?: CountryUpdateInputStatus;
+}
+
+export type DistrictStatus = typeof DistrictStatus[keyof typeof DistrictStatus];
+
+
+export const DistrictStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface District {
+  id: string;
+  provinceId: string;
+  districtCode: string;
+  districtName: string;
+  status: DistrictStatus;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface DistrictCreateInput {
+  provinceId: string;
+  /**
+     * @minLength 1
+     * @maxLength 30
+     */
+  districtCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  districtName: string;
+}
+
+export type DistrictUpdateInputStatus = typeof DistrictUpdateInputStatus[keyof typeof DistrictUpdateInputStatus];
+
+
+export const DistrictUpdateInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface DistrictUpdateInput {
+  provinceId?: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  districtName?: string;
+  status?: DistrictUpdateInputStatus;
+}
+
+export type WardStatus = typeof WardStatus[keyof typeof WardStatus];
+
+
+export const WardStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface Ward {
+  id: string;
+  districtId: string;
+  wardCode: string;
+  wardName: string;
+  status: WardStatus;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface WardCreateInput {
+  districtId: string;
+  /**
+     * @minLength 1
+     * @maxLength 30
+     */
+  wardCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  wardName: string;
+}
+
+export type WardUpdateInputStatus = typeof WardUpdateInputStatus[keyof typeof WardUpdateInputStatus];
+
+
+export const WardUpdateInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface WardUpdateInput {
+  districtId?: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  wardName?: string;
+  status?: WardUpdateInputStatus;
+}
+
+export type WashModelStatus = typeof WashModelStatus[keyof typeof WashModelStatus];
+
+
+export const WashModelStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface WashModel {
+  id: string;
+  modelCode: string;
+  modelName: string;
+  description: string;
+  status: WashModelStatus;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface WashModelCreateInput {
+  /**
+     * @minLength 2
+     * @maxLength 50
+     */
+  modelCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  modelName: string;
+  /** @maxLength 1000 */
+  description?: string;
+}
+
+export type WashModelUpdateInputStatus = typeof WashModelUpdateInputStatus[keyof typeof WashModelUpdateInputStatus];
+
+
+export const WashModelUpdateInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface WashModelUpdateInput {
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  modelName?: string;
+  /** @maxLength 1000 */
+  description?: string;
+  status?: WashModelUpdateInputStatus;
+}
+
+export type LocationWashModelStatus = typeof LocationWashModelStatus[keyof typeof LocationWashModelStatus];
+
+
+export const LocationWashModelStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface LocationWashModel {
+  id: string;
+  washModelId: string;
+  modelCode: string;
+  modelName: string;
+  enabled: boolean;
+  effectiveFrom: string;
+  /** @nullable */
+  effectiveTo: string | null;
+  status: LocationWashModelStatus;
+}
+
+export type LocationWashModelInputStatus = typeof LocationWashModelInputStatus[keyof typeof LocationWashModelInputStatus];
+
+
+export const LocationWashModelInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface LocationWashModelInput {
+  washModelId: string;
+  enabled: boolean;
+  effectiveFrom: string;
+  /** @nullable */
+  effectiveTo?: string | null;
+  status?: LocationWashModelInputStatus;
+}
+
+export type LocationOperatingHoursStatus = typeof LocationOperatingHoursStatus[keyof typeof LocationOperatingHoursStatus];
+
+
+export const LocationOperatingHoursStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface LocationOperatingHours {
+  id: string;
+  /**
+     * @minimum 0
+     * @maximum 6
+     */
+  dayOfWeek: number;
+  /**
+     * @nullable
+     * @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$
+     */
+  opensAt: string | null;
+  /**
+     * @nullable
+     * @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$
+     */
+  closesAt: string | null;
+  isClosed: boolean;
+  effectiveFrom: string;
+  /** @nullable */
+  effectiveTo: string | null;
+  status: LocationOperatingHoursStatus;
+}
+
+export type LocationOperatingHoursInputStatus = typeof LocationOperatingHoursInputStatus[keyof typeof LocationOperatingHoursInputStatus];
+
+
+export const LocationOperatingHoursInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface LocationOperatingHoursInput {
+  id?: string;
+  /**
+     * @minimum 0
+     * @maximum 6
+     */
+  dayOfWeek: number;
+  /**
+     * @nullable
+     * @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$
+     */
+  opensAt?: string | null;
+  /**
+     * @nullable
+     * @pattern ^([01][0-9]|2[0-3]):[0-5][0-9]$
+     */
+  closesAt?: string | null;
+  isClosed: boolean;
+  effectiveFrom: string;
+  /** @nullable */
+  effectiveTo?: string | null;
+  status?: LocationOperatingHoursInputStatus;
+}
+
+export type LocationZoneStatus = typeof LocationZoneStatus[keyof typeof LocationZoneStatus];
+
+
+export const LocationZoneStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface LocationZone {
+  id: string;
+  zoneCode: string;
+  zoneName: string;
+  zoneType: string;
+  status: LocationZoneStatus;
+}
+
+export type LocationZoneInputStatus = typeof LocationZoneInputStatus[keyof typeof LocationZoneInputStatus];
+
+
+export const LocationZoneInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface LocationZoneInput {
+  id?: string;
+  /**
+     * @minLength 1
+     * @maxLength 30
+     */
+  zoneCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  zoneName: string;
+  /**
+     * @minLength 2
+     * @maxLength 40
+     */
+  zoneType: string;
+  status: LocationZoneInputStatus;
+}
+
+export type LocationLaneDirection = typeof LocationLaneDirection[keyof typeof LocationLaneDirection];
+
+
+export const LocationLaneDirection = {
+  entry: 'entry',
+  exit: 'exit',
+  both: 'both',
+} as const;
+
+export type LocationLaneStatus = typeof LocationLaneStatus[keyof typeof LocationLaneStatus];
+
+
+export const LocationLaneStatus = {
+  active: 'active',
+  suspended: 'suspended',
+  maintenance: 'maintenance',
+} as const;
+
+export interface LocationLane {
+  id: string;
+  laneCode: string;
+  laneName: string;
+  direction: LocationLaneDirection;
+  status: LocationLaneStatus;
+}
+
+export type LocationLaneInputDirection = typeof LocationLaneInputDirection[keyof typeof LocationLaneInputDirection];
+
+
+export const LocationLaneInputDirection = {
+  entry: 'entry',
+  exit: 'exit',
+  both: 'both',
+} as const;
+
+export type LocationLaneInputStatus = typeof LocationLaneInputStatus[keyof typeof LocationLaneInputStatus];
+
+
+export const LocationLaneInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+  maintenance: 'maintenance',
+} as const;
+
+export interface LocationLaneInput {
+  id?: string;
+  /**
+     * @minLength 1
+     * @maxLength 30
+     */
+  laneCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  laneName: string;
+  direction: LocationLaneInputDirection;
+  status: LocationLaneInputStatus;
+}
+
+export type LocationBayBayType = typeof LocationBayBayType[keyof typeof LocationBayBayType];
+
+
+export const LocationBayBayType = {
+  MANUAL_BAY: 'MANUAL_BAY',
+  SELF_SERVICE_BAY: 'SELF_SERVICE_BAY',
+  AUTOMATIC_BAY: 'AUTOMATIC_BAY',
+  WAITING_BAY: 'WAITING_BAY',
+  DETAILING_BAY: 'DETAILING_BAY',
+} as const;
+
+export type LocationBayStatus = typeof LocationBayStatus[keyof typeof LocationBayStatus];
+
+
+export const LocationBayStatus = {
+  active: 'active',
+  suspended: 'suspended',
+  maintenance: 'maintenance',
+} as const;
+
+export interface LocationBay {
+  id: string;
+  zoneCode: string;
+  bayCode: string;
+  bayName: string;
+  bayType: LocationBayBayType;
+  /** @nullable */
+  washModelId: string | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  machineId: number | null;
+  status: LocationBayStatus;
+}
+
+export type LocationBayInputBayType = typeof LocationBayInputBayType[keyof typeof LocationBayInputBayType];
+
+
+export const LocationBayInputBayType = {
+  MANUAL_BAY: 'MANUAL_BAY',
+  SELF_SERVICE_BAY: 'SELF_SERVICE_BAY',
+  AUTOMATIC_BAY: 'AUTOMATIC_BAY',
+  WAITING_BAY: 'WAITING_BAY',
+  DETAILING_BAY: 'DETAILING_BAY',
+} as const;
+
+export type LocationBayInputStatus = typeof LocationBayInputStatus[keyof typeof LocationBayInputStatus];
+
+
+export const LocationBayInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+  maintenance: 'maintenance',
+} as const;
+
+export interface LocationBayInput {
+  id?: string;
+  /**
+     * @minLength 1
+     * @maxLength 30
+     */
+  zoneCode: string;
+  /**
+     * @minLength 1
+     * @maxLength 30
+     */
+  bayCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  bayName: string;
+  bayType: LocationBayInputBayType;
+  /** @nullable */
+  washModelId: string | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  machineId: number | null;
+  status: LocationBayInputStatus;
+}
+
+export type LocationStatusHistoryNextStatus = typeof LocationStatusHistoryNextStatus[keyof typeof LocationStatusHistoryNextStatus];
+
+
+export const LocationStatusHistoryNextStatus = {
+  unassigned: 'unassigned',
+  active: 'active',
+  suspended: 'suspended',
+  maintenance: 'maintenance',
+} as const;
+
+export interface LocationStatusHistory {
+  id: string;
+  /** @nullable */
+  previousStatus: string | null;
+  nextStatus: LocationStatusHistoryNextStatus;
+  reason: string;
+  /** @nullable */
+  changedBy: string | null;
+  /** @nullable */
+  changedByName: string | null;
+  createdAt: string;
+}
+
+export interface LocationConfiguration {
+  locationId: string;
+  washModels: LocationWashModel[];
+  operatingHours: LocationOperatingHours[];
+  zones: LocationZone[];
+  lanes: LocationLane[];
+  bays: LocationBay[];
+  statusHistory: LocationStatusHistory[];
+}
+
+export interface LocationConfigurationInput {
+  washModels: LocationWashModelInput[];
+  /**
+     * @minItems 7
+     * @maxItems 7
+     */
+  operatingHours: LocationOperatingHoursInput[];
+  zones: LocationZoneInput[];
+  lanes: LocationLaneInput[];
+  bays: LocationBayInput[];
+}
+
 export interface Region {
   id: string;
   regionCode: string;
@@ -1091,6 +1624,7 @@ export interface RegionUpdateInput {
 
 export interface Province {
   id: string;
+  countryId: string;
   regionId: string;
   provinceCode: string;
   provinceName: string;
@@ -1100,6 +1634,7 @@ export interface Province {
 }
 
 export interface ProvinceCreateInput {
+  countryId?: string;
   regionId: string;
   /**
      * @minLength 2
@@ -1122,6 +1657,7 @@ export const ProvinceUpdateInputStatus = {
 } as const;
 
 export interface ProvinceUpdateInput {
+  countryId?: string;
   regionId?: string;
   /**
      * @minLength 2
@@ -1140,6 +1676,10 @@ export interface Location {
   /** @nullable */
   provinceId?: string | null;
   /** @nullable */
+  districtId?: string | null;
+  /** @nullable */
+  wardId?: string | null;
+  /** @nullable */
   legacyBranchId?: number | null;
   locationCode: string;
   locationName: string;
@@ -1155,6 +1695,10 @@ export interface LocationCreateInput {
   brandId?: string | null;
   /** @nullable */
   provinceId?: string | null;
+  /** @nullable */
+  districtId?: string | null;
+  /** @nullable */
+  wardId?: string | null;
   /**
      * @minLength 2
      * @maxLength 50
@@ -1186,6 +1730,10 @@ export interface LocationUpdateInput {
   brandId?: string | null;
   /** @nullable */
   provinceId?: string | null;
+  /** @nullable */
+  districtId?: string | null;
+  /** @nullable */
+  wardId?: string | null;
   /**
      * @minLength 2
      * @maxLength 200
@@ -1194,6 +1742,8 @@ export interface LocationUpdateInput {
   /** @maxLength 500 */
   address?: string;
   status?: LocationUpdateInputStatus;
+  /** @maxLength 500 */
+  statusReason?: string;
 }
 
 export interface SyncBranchesResult {
@@ -4279,6 +4829,14 @@ export type ListIncidentAssigneesParams = {
  * @minimum 1
  */
 incidentId: number;
+};
+
+export type ListDistrictsParams = {
+provinceId: string;
+};
+
+export type ListWardsParams = {
+districtId: string;
 };
 
 export type ListProvincesParams = {

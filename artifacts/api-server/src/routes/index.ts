@@ -20,6 +20,8 @@ import staffRouter from "./staff";
 import packagesRouter from "./packages";
 import salesRouter from "./sales";
 import tenancyRouter from "./tenancy";
+import geographyRouter from "./geography";
+import locationConfigurationRouter from "./locationConfiguration";
 import customerPortalRouter from "./customerPortal";
 import incidentsRouter from "./incidents";
 import { requireActivePortalUser, requirePermission } from "../lib/access-control";
@@ -31,6 +33,8 @@ router.use(authRouter);
 router.use(customerPortalRouter);
 router.use(requireActivePortalUser);
 router.use(tenancyRouter);
+router.use(geographyRouter);
+router.use(locationConfigurationRouter);
 router.use(incidentsRouter);
 router.use(
   "/branches",

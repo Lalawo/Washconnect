@@ -15,6 +15,10 @@ export interface Location {
   /** @nullable */
   provinceId?: string | null;
   /** @nullable */
+  districtId?: string | null;
+  /** @nullable */
+  wardId?: string | null;
+  /** @nullable */
   legacyBranchId?: number | null;
   locationCode: string;
   locationName: string;

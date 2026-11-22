@@ -4,6 +4,8 @@ import { MapPinned, Pencil, Plus, Search } from "lucide-react";
 import {
   getListProvincesQueryKey,
   getListRegionsQueryKey,
+  getListCountriesQueryKey,
+  useListCountries,
   useCreateProvince,
   useCreateRegion,
   useListProvinces,
@@ -32,6 +34,7 @@ import {
 export function RegionsPage() {
   const client = useQueryClient();
   const regionsQuery = useListRegions({ query: { queryKey: getListRegionsQueryKey() } });
+  const countriesQuery = useListCountries({ query: { queryKey: getListCountriesQueryKey() } });
   const provincesQuery = useListProvinces(undefined, {
     query: { queryKey: getListProvincesQueryKey() },
   });
@@ -48,10 +51,12 @@ export function RegionsPage() {
   const [provinceCode, setProvinceCode] = useState("");
   const [provinceName, setProvinceName] = useState("");
   const [provinceRegionId, setProvinceRegionId] = useState("");
+  const [provinceCountryId, setProvinceCountryId] = useState("");
   const [provinceStatus, setProvinceStatus] = useState("active");
   const [provinceSearch, setProvinceSearch] = useState("");
   const { notice, setNotice } = useNotice();
   const regions = regionsQuery.data ?? [];
+  const countries = countriesQuery.data ?? [];
   const provinces = provincesQuery.data ?? [];
   const regionNameFor = (id: string) =>
     regions.find((region) => region.id === id)?.regionName ?? "Khu vực không khả dụng";
@@ -59,14 +64,16 @@ export function RegionsPage() {
     `${region.regionCode} ${region.regionName}`.toLowerCase().includes(regionSearch.toLowerCase()),
   );
   const filteredProvinces = provinces.filter((province) => {
-    const query = `${province.provinceCode} ${province.provinceName} ${regionNameFor(province.regionId)}`;
+    const query = `${province.provinceCode} ${province.provinceName} ${regionNameFor(province.regionId)} ${countries.find((item) => item.id === province.countryId)?.countryName ?? ""}`;
     return query.toLowerCase().includes(provinceSearch.toLowerCase());
   });
   const activeRegions = regions.filter((region) => region.status === "active");
+  const activeCountries = countries.filter((country) => country.status === "active");
 
   const refresh = () => {
     void client.invalidateQueries({ queryKey: getListRegionsQueryKey() });
     void client.invalidateQueries({ queryKey: getListProvincesQueryKey() });
+    void client.invalidateQueries({ queryKey: getListCountriesQueryKey() });
   };
 
   const openRegion = (region: Region | null = null) => {
@@ -81,6 +88,7 @@ export function RegionsPage() {
     setNotice({ message: "" });
     setProvinceCode(province?.provinceCode ?? "");
     setProvinceName(province?.provinceName ?? "");
+    setProvinceCountryId(province?.countryId ?? activeCountries.find((country) => country.countryCode === "VN")?.id ?? activeCountries[0]?.id ?? "");
     setProvinceRegionId(province?.regionId ?? activeRegions[0]?.id ?? "");
     setProvinceStatus(province?.status ?? "active");
     setProvinceDialog(province ?? "create");
@@ -119,6 +127,7 @@ export function RegionsPage() {
     if (
       cleanName.length < 2 ||
       !provinceRegionId ||
+      !provinceCountryId ||
       (provinceDialog === "create" && provinceCode.trim().length < 2)
     ) {
       setNotice({ message: "Hãy chọn khu vực và nhập mã, tên tỉnh/thành hợp lệ.", error: true });
@@ -136,6 +145,7 @@ export function RegionsPage() {
         {
           data: {
             regionId: provinceRegionId,
+            countryId: provinceCountryId,
             provinceCode: provinceCode.trim(),
             provinceName: cleanName,
           },
@@ -148,6 +158,7 @@ export function RegionsPage() {
           id: provinceDialog.id,
           data: {
             regionId: provinceRegionId,
+            countryId: provinceCountryId,
             provinceName: cleanName,
             status: provinceStatus as "active" | "suspended",
           },
@@ -165,10 +176,10 @@ export function RegionsPage() {
       <PageHeading
         eyebrow="Quản trị mạng lưới / địa lý"
         title="Khu vực và tỉnh thành"
-        description="Quản lý danh mục địa lý dùng chung và gắn mỗi điểm rửa với tỉnh/thành."
+        description="Quản lý vùng, quốc gia và tỉnh/thành; địa giới cấp quận/huyện và phường/xã nằm trong mục Địa giới."
         action={
           <>
-            <ActionButton kind="secondary" onClick={() => openProvince()} disabled={!activeRegions.length} testId="button-create-province">
+            <ActionButton kind="secondary" onClick={() => openProvince()} disabled={!activeRegions.length || !activeCountries.length} testId="button-create-province">
               <Plus className="h-4 w-4" />Thêm tỉnh/thành
             </ActionButton>
             <ActionButton onClick={() => openRegion()} testId="button-create-region">
@@ -210,16 +221,18 @@ export function RegionsPage() {
             <span className="rounded-full bg-[#edf5f2] px-2.5 py-1 font-mono text-xs text-[#52736f]">{provinces.length}</span>
           </div>
           <div className="border-b border-[#edf1ef] px-5 py-3"><label className="relative block max-w-sm"><Search className="absolute left-3 top-2.5 h-4 w-4 text-[#8ba09d]" /><input value={provinceSearch} onChange={(event) => setProvinceSearch(event.target.value)} className={`${textInputClass()} pl-9`} placeholder="Tìm tỉnh/thành" aria-label="Tìm tỉnh/thành" data-testid="input-search-provinces" /></label></div>
-          {provincesQuery.isLoading || regionsQuery.isLoading ? <QueryState loading onRetry={() => { void provincesQuery.refetch(); void regionsQuery.refetch(); }} />
+          {provincesQuery.isLoading || regionsQuery.isLoading || countriesQuery.isLoading ? <QueryState loading onRetry={() => { void provincesQuery.refetch(); void regionsQuery.refetch(); void countriesQuery.refetch(); }} />
             : provincesQuery.isError ? <QueryState loading={false} error={provincesQuery.error} onRetry={() => void provincesQuery.refetch()} />
               : regionsQuery.isError ? <QueryState loading={false} error={regionsQuery.error} onRetry={() => void regionsQuery.refetch()} />
+                : countriesQuery.isError ? <QueryState loading={false} error={countriesQuery.error} onRetry={() => void countriesQuery.refetch()} />
                 : filteredProvinces.length ? (
                   <div className="overflow-x-auto">
-                    <table className="w-full min-w-[620px] text-left">
-                      <thead><tr className="bg-[#f2f7f5] text-[10px] uppercase tracking-[.14em] text-[#718481]"><th className="px-5 py-3 font-bold">Tỉnh / thành</th><th className="px-5 py-3 font-bold">Khu vực</th><th className="px-5 py-3 font-bold">Trạng thái</th><th className="px-5 py-3" /></tr></thead>
+                    <table className="w-full min-w-[720px] text-left">
+                      <thead><tr className="bg-[#f2f7f5] text-[10px] uppercase tracking-[.14em] text-[#718481]"><th className="px-5 py-3 font-bold">Tỉnh / thành</th><th className="px-5 py-3 font-bold">Quốc gia</th><th className="px-5 py-3 font-bold">Khu vực</th><th className="px-5 py-3 font-bold">Trạng thái</th><th className="px-5 py-3" /></tr></thead>
                       <tbody className="divide-y divide-[#edf1ef]">{filteredProvinces.map((province) => (
                         <tr key={province.id} data-testid={`province-row-${province.id}`}>
                           <td className="px-5 py-4"><p className="font-semibold text-[#2e4648]">{province.provinceName}</p><p className="mt-1 font-mono text-[10px] text-[#899a97]">{province.provinceCode}</p></td>
+                          <td className="px-5 py-4 text-sm text-[#607674]">{countries.find((item) => item.id === province.countryId)?.countryName ?? "Quốc gia không khả dụng"}</td>
                           <td className="px-5 py-4 text-sm text-[#607674]">{regionNameFor(province.regionId)}</td>
                           <td className="px-5 py-4"><StatusTag value={province.status} /></td>
                           <td className="px-5 py-4 text-right"><button type="button" onClick={() => openProvince(province)} className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] hover:bg-[#eef6f3]" data-testid={`button-edit-province-${province.id}`}><Pencil className="h-3.5 w-3.5" />Sửa</button></td>
@@ -256,9 +269,10 @@ export function RegionsPage() {
               <FormField label="Mã tỉnh/thành"><input value={provinceCode} onChange={(event) => setProvinceCode(event.target.value)} required minLength={2} maxLength={30} className={`${textInputClass()} font-mono uppercase`} placeholder="HCM" data-testid="input-province-code" /></FormField>
             ) : <div className="rounded-lg bg-[#f2f7f5] px-3 py-2 font-mono text-xs text-[#718481]">{provinceDialog.provinceCode}</div>}
             <FormField label="Tên tỉnh/thành"><input value={provinceName} onChange={(event) => setProvinceName(event.target.value)} required minLength={2} maxLength={200} className={textInputClass()} placeholder="Tên tỉnh hoặc thành phố" data-testid="input-province-name" /></FormField>
+            <FormField label="Quốc gia"><select value={provinceCountryId} onChange={(event) => setProvinceCountryId(event.target.value)} required className={textInputClass()} data-testid="select-province-country"><option value="">Chọn quốc gia</option>{activeCountries.map((country) => <option key={country.id} value={country.id}>{country.countryName} · {country.countryCode}</option>)}</select></FormField>
             <FormField label="Khu vực"><select value={provinceRegionId} onChange={(event) => setProvinceRegionId(event.target.value)} required className={textInputClass()} data-testid="select-province-region"><option value="">Chọn khu vực</option>{activeRegions.map((region) => <option key={region.id} value={region.id}>{region.regionName}</option>)}</select></FormField>
             {provinceDialog !== "create" && <FormField label="Trạng thái"><select value={provinceStatus} onChange={(event) => setProvinceStatus(event.target.value)} className={textInputClass()} data-testid="select-province-status"><option value="active">Đang hoạt động</option><option value="suspended">Tạm ngưng</option></select></FormField>}
-            <div className="flex justify-end gap-2"><ActionButton kind="secondary" onClick={() => setProvinceDialog(null)}>Hủy</ActionButton><ActionButton type="submit" disabled={provincePending || !activeRegions.length} testId="button-submit-province"><SubmitLabel pending={provincePending}>Lưu tỉnh/thành</SubmitLabel></ActionButton></div>
+            <div className="flex justify-end gap-2"><ActionButton kind="secondary" onClick={() => setProvinceDialog(null)}>Hủy</ActionButton><ActionButton type="submit" disabled={provincePending || !activeRegions.length || !activeCountries.length} testId="button-submit-province"><SubmitLabel pending={provincePending}>Lưu tỉnh/thành</SubmitLabel></ActionButton></div>
           </form>
         </Dialog>
       )}

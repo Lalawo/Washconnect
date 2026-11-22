@@ -7,14 +7,26 @@ import { asc, eq, inArray } from "drizzle-orm";
 import {
   auditLogsTable,
   brandsTable,
+  countriesTable,
   db,
+  districtsTable,
+  locationBaysTable,
+  locationLanesTable,
+  locationOperatingHoursTable,
+  locationStatusHistoriesTable,
+  locationWashModelsTable,
+  locationZonesTable,
   locationsTable,
   organizationsTable,
   partnersTable,
   provincesTable,
   regionsTable,
+  washModelsTable,
+  wardsTable,
 } from "@workspace/db";
 import tenancyRouter from "../src/routes/tenancy";
+import geographyRouter from "../src/routes/geography";
+import locationConfigurationRouter from "../src/routes/locationConfiguration";
 import { syncBuiltInAccessControl } from "../src/routes/auth";
 
 let server: ReturnType<typeof app.listen> | undefined;
@@ -28,6 +40,10 @@ let testOrganizationIds: string[] = [];
 let testCreatedPartnerIds: string[] = [];
 let testRegionIds: string[] = [];
 let testProvinceIds: string[] = [];
+let testDistrictIds: string[] = [];
+let testWardIds: string[] = [];
+let testLocationIds: string[] = [];
+let testWashModelIds: string[] = [];
 let testBrandIds: string[] = [];
 let initialScopedContactName: string | undefined;
 const runId = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
@@ -105,6 +121,8 @@ before(async () => {
   const app = express();
   app.use(express.json());
   app.use("/api", tenancyRouter);
+  app.use("/api", geographyRouter);
+  app.use("/api", locationConfigurationRouter);
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
@@ -121,6 +139,7 @@ after(async () => {
     outsidePartnerId,
     scopedLocationId,
     outsideLocationId,
+    ...testLocationIds,
     ...testRegionIds,
     ...testProvinceIds,
     ...testBrandIds,
@@ -128,9 +147,26 @@ after(async () => {
   if (auditEntityIds.length) {
     await db.delete(auditLogsTable).where(inArray(auditLogsTable.entityId, auditEntityIds));
   }
-  const locationIds = [scopedLocationId, outsideLocationId].filter((id): id is string => Boolean(id));
+  const locationIds = [scopedLocationId, outsideLocationId, ...testLocationIds].filter((id): id is string => Boolean(id));
+  if (locationIds.length) {
+    await db.delete(locationBaysTable).where(inArray(locationBaysTable.locationId, locationIds));
+    await db.delete(locationLanesTable).where(inArray(locationLanesTable.locationId, locationIds));
+    await db.delete(locationZonesTable).where(inArray(locationZonesTable.locationId, locationIds));
+    await db.delete(locationOperatingHoursTable).where(inArray(locationOperatingHoursTable.locationId, locationIds));
+    await db.delete(locationWashModelsTable).where(inArray(locationWashModelsTable.locationId, locationIds));
+    await db.delete(locationStatusHistoriesTable).where(inArray(locationStatusHistoriesTable.locationId, locationIds));
+  }
   if (locationIds.length) {
     await db.delete(locationsTable).where(inArray(locationsTable.id, locationIds));
+  }
+  if (testWashModelIds.length) {
+    await db.delete(washModelsTable).where(inArray(washModelsTable.id, testWashModelIds));
+  }
+  if (testWardIds.length) {
+    await db.delete(wardsTable).where(inArray(wardsTable.id, testWardIds));
+  }
+  if (testDistrictIds.length) {
+    await db.delete(districtsTable).where(inArray(districtsTable.id, testDistrictIds));
   }
   if (testProvinceIds.length) {
     await db.delete(provincesTable).where(inArray(provincesTable.id, testProvinceIds));
@@ -258,6 +294,8 @@ test("super admin can create, list, and update regions and provinces", async () 
   testRegionIds.push(region.id);
 
   const provinceResult = await request("super_admin", "/v1/tenancy/provinces", "POST", {
+    countryId: (await db.select({ id: countriesTable.id }).from(countriesTable)
+      .where(eq(countriesTable.countryCode, "VN")).limit(1))[0]?.id,
     regionId: region.id,
     provinceCode: `TEN-${runId}-PROV`,
     provinceName: "Tenancy test province",
@@ -265,6 +303,119 @@ test("super admin can create, list, and update regions and provinces", async () 
   assert.equal(provinceResult.response.status, 201);
   const province = provinceResult.body as { id: string };
   testProvinceIds.push(province.id);
+
+  const countriesResult = await request("super_admin", "/v1/tenancy/countries");
+  assert.equal(countriesResult.response.status, 200);
+  assert.ok((countriesResult.body as Array<{ countryCode: string }>).some(({ countryCode }) => countryCode === "VN"));
+
+  const districtResult = await request("super_admin", "/v1/tenancy/districts", "POST", {
+    provinceId: province.id,
+    districtCode: `TEN-${runId}-DIST`,
+    districtName: "Tenancy test district",
+  });
+  assert.equal(districtResult.response.status, 201);
+  const district = districtResult.body as { id: string };
+  testDistrictIds.push(district.id);
+  const listedDistricts = await request("super_admin", `/v1/tenancy/districts?provinceId=${province.id}`);
+  assert.equal(listedDistricts.response.status, 200);
+  assert.ok((listedDistricts.body as Array<{ id: string }>).some(({ id }) => id === district.id));
+
+  const wardResult = await request("super_admin", "/v1/tenancy/wards", "POST", {
+    districtId: district.id,
+    wardCode: `TEN-${runId}-WARD`,
+    wardName: "Tenancy test ward",
+  });
+  assert.equal(wardResult.response.status, 201);
+  const ward = wardResult.body as { id: string };
+  testWardIds.push(ward.id);
+  const listedWards = await request("super_admin", `/v1/tenancy/wards?districtId=${district.id}`);
+  assert.equal(listedWards.response.status, 200);
+  assert.ok((listedWards.body as Array<{ id: string }>).some(({ id }) => id === ward.id));
+
+  const locationResult = await request("super_admin", "/v1/tenancy/locations", "POST", {
+    partnerId: scopedPartnerId,
+    locationCode: `TEN-${runId}-SETUP`,
+    locationName: "Location setup integration test",
+    provinceId: province.id,
+    districtId: district.id,
+    wardId: ward.id,
+  });
+  assert.equal(locationResult.response.status, 201);
+  const location = locationResult.body as { id: string; districtId: string; wardId: string };
+  testLocationIds.push(location.id);
+  assert.equal(location.districtId, district.id);
+  assert.equal(location.wardId, ward.id);
+
+  const washModelResult = await request("super_admin", "/v1/tenancy/wash-models", "POST", {
+    modelCode: `TEN-${runId}-WASH`,
+    modelName: "Tenancy test wash model",
+    description: "Temporary integration fixture",
+  });
+  assert.equal(washModelResult.response.status, 201);
+  const washModel = washModelResult.body as { id: string };
+  testWashModelIds.push(washModel.id);
+
+  const configurationInput = {
+    washModels: [{ washModelId: washModel.id, enabled: true, effectiveFrom: new Date().toISOString().slice(0, 10) }],
+    operatingHours: Array.from({ length: 7 }, (_, dayOfWeek) => ({
+      dayOfWeek,
+      opensAt: "08:00",
+      closesAt: "18:00",
+      isClosed: false,
+      effectiveFrom: new Date().toISOString().slice(0, 10),
+    })),
+    zones: [{ zoneCode: "WASH", zoneName: "Wash area", zoneType: "washing", status: "active" }],
+    lanes: [{ laneCode: "ENTRY", laneName: "Entry lane", direction: "entry", status: "active" }],
+    bays: [{
+      zoneCode: "WASH",
+      bayCode: "BAY-01",
+      bayName: "Manual bay",
+      bayType: "MANUAL_BAY",
+      washModelId: washModel.id,
+      machineId: null,
+      status: "active",
+    }],
+  };
+  const scopedConfigSave = await request(
+    "partner",
+    `/v1/tenancy/locations/${location.id}/configuration`,
+    "PUT",
+    configurationInput,
+  );
+  assert.equal(scopedConfigSave.response.status, 200);
+  const configuration = scopedConfigSave.body as {
+    operatingHours: Array<{ dayOfWeek: number }>;
+    zones: Array<{ zoneCode: string }>;
+    bays: Array<{ bayCode: string }>;
+    statusHistory: Array<{ nextStatus: string }>;
+  };
+  assert.equal(configuration.operatingHours.length, 7);
+  assert.equal(configuration.zones[0]?.zoneCode, "WASH");
+  assert.equal(configuration.bays[0]?.bayCode, "BAY-01");
+  assert.equal(configuration.statusHistory[0]?.nextStatus, "active");
+
+  const outOfScopeConfig = await request(
+    "partner",
+    `/v1/tenancy/locations/${outsideLocationId}/configuration`,
+  );
+  assert.equal(outOfScopeConfig.response.status, 404);
+  const outOfScopeConfigSave = await request(
+    "partner",
+    `/v1/tenancy/locations/${outsideLocationId}/configuration`,
+    "PUT",
+    configurationInput,
+  );
+  assert.equal(outOfScopeConfigSave.response.status, 404);
+
+  const statusChange = await request("super_admin", `/v1/tenancy/locations/${location.id}`, "PATCH", {
+    status: "maintenance",
+    statusReason: "Temporary integration-test status change",
+  });
+  assert.equal(statusChange.response.status, 200);
+  const updatedConfiguration = await request("super_admin", `/v1/tenancy/locations/${location.id}/configuration`);
+  assert.equal(updatedConfiguration.response.status, 200);
+  const history = (updatedConfiguration.body as { statusHistory: Array<{ nextStatus: string; reason: string }> }).statusHistory;
+  assert.ok(history.some((entry) => entry.nextStatus === "maintenance" && entry.reason === "Temporary integration-test status change"));
 
   const listedProvinces = await request("super_admin", `/v1/tenancy/provinces?regionId=${region.id}`);
   assert.equal(listedProvinces.response.status, 200);

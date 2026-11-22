@@ -1,0 +1,3 @@
+ALTER TABLE "locations" ADD CONSTRAINT "locations_status_check" CHECK ("locations"."status" in ('unassigned', 'active', 'suspended', 'maintenance'));--> statement-breakpoint
+ALTER TABLE "locations" ADD CONSTRAINT "locations_district_requires_province_check" CHECK ("locations"."district_id" is null or "locations"."province_id" is not null);--> statement-breakpoint
+ALTER TABLE "locations" ADD CONSTRAINT "locations_ward_requires_district_check" CHECK ("locations"."ward_id" is null or "locations"."district_id" is not null);

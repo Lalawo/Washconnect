@@ -1,0 +1,4 @@
+CREATE UNIQUE INDEX "districts_id_province_unique" ON "districts" USING btree ("id","province_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "wards_id_district_unique" ON "wards" USING btree ("id","district_id");--> statement-breakpoint
+ALTER TABLE "locations" ADD CONSTRAINT "locations_district_province_fk" FOREIGN KEY ("district_id","province_id") REFERENCES "public"."districts"("id","province_id") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "locations" ADD CONSTRAINT "locations_ward_district_fk" FOREIGN KEY ("ward_id","district_id") REFERENCES "public"."wards"("id","district_id") ON DELETE restrict ON UPDATE no action;

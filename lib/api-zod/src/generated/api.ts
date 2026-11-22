@@ -525,6 +525,481 @@ export const UpdateBrandResponse = zod.object({
 
 
 /**
+ * @summary List countries
+ */
+export const ListCountriesResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "countryCode": zod.string(),
+  "countryName": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+export const ListCountriesResponse = zod.array(ListCountriesResponseItem)
+
+
+/**
+ * @summary Create a country
+ */
+export const createCountryBodyCountryCodeMin = 2;
+export const createCountryBodyCountryCodeMax = 10;
+
+export const createCountryBodyCountryNameMin = 2;
+export const createCountryBodyCountryNameMax = 200;
+
+
+
+export const CreateCountryBody = zod.object({
+  "countryCode": zod.string().min(createCountryBodyCountryCodeMin).max(createCountryBodyCountryCodeMax),
+  "countryName": zod.string().min(createCountryBodyCountryNameMin).max(createCountryBodyCountryNameMax)
+})
+
+
+/**
+ * @summary Update a country
+ */
+export const UpdateCountryParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateCountryBodyCountryNameMin = 2;
+export const updateCountryBodyCountryNameMax = 200;
+
+
+
+export const UpdateCountryBody = zod.object({
+  "countryName": zod.string().min(updateCountryBodyCountryNameMin).max(updateCountryBodyCountryNameMax).optional(),
+  "status": zod.enum(['active', 'suspended']).optional()
+})
+
+export const UpdateCountryResponse = zod.object({
+  "id": zod.string().uuid(),
+  "countryCode": zod.string(),
+  "countryName": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+
+
+/**
+ * @summary List districts in a province
+ */
+export const ListDistrictsQueryParams = zod.object({
+  "provinceId": zod.coerce.string().uuid()
+})
+
+export const ListDistrictsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "provinceId": zod.string().uuid(),
+  "districtCode": zod.string(),
+  "districtName": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+export const ListDistrictsResponse = zod.array(ListDistrictsResponseItem)
+
+
+/**
+ * @summary Create a district
+ */
+export const createDistrictBodyDistrictCodeMax = 30;
+
+export const createDistrictBodyDistrictNameMin = 2;
+export const createDistrictBodyDistrictNameMax = 200;
+
+
+
+export const CreateDistrictBody = zod.object({
+  "provinceId": zod.string().uuid(),
+  "districtCode": zod.string().min(1).max(createDistrictBodyDistrictCodeMax),
+  "districtName": zod.string().min(createDistrictBodyDistrictNameMin).max(createDistrictBodyDistrictNameMax)
+})
+
+
+/**
+ * @summary Update a district
+ */
+export const UpdateDistrictParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateDistrictBodyDistrictNameMin = 2;
+export const updateDistrictBodyDistrictNameMax = 200;
+
+
+
+export const UpdateDistrictBody = zod.object({
+  "provinceId": zod.string().uuid().optional(),
+  "districtName": zod.string().min(updateDistrictBodyDistrictNameMin).max(updateDistrictBodyDistrictNameMax).optional(),
+  "status": zod.enum(['active', 'suspended']).optional()
+})
+
+export const UpdateDistrictResponse = zod.object({
+  "id": zod.string().uuid(),
+  "provinceId": zod.string().uuid(),
+  "districtCode": zod.string(),
+  "districtName": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+
+
+/**
+ * @summary List wards in a district
+ */
+export const ListWardsQueryParams = zod.object({
+  "districtId": zod.coerce.string().uuid()
+})
+
+export const ListWardsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "districtId": zod.string().uuid(),
+  "wardCode": zod.string(),
+  "wardName": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+export const ListWardsResponse = zod.array(ListWardsResponseItem)
+
+
+/**
+ * @summary Create a ward
+ */
+export const createWardBodyWardCodeMax = 30;
+
+export const createWardBodyWardNameMin = 2;
+export const createWardBodyWardNameMax = 200;
+
+
+
+export const CreateWardBody = zod.object({
+  "districtId": zod.string().uuid(),
+  "wardCode": zod.string().min(1).max(createWardBodyWardCodeMax),
+  "wardName": zod.string().min(createWardBodyWardNameMin).max(createWardBodyWardNameMax)
+})
+
+
+/**
+ * @summary Update a ward
+ */
+export const UpdateWardParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateWardBodyWardNameMin = 2;
+export const updateWardBodyWardNameMax = 200;
+
+
+
+export const UpdateWardBody = zod.object({
+  "districtId": zod.string().uuid().optional(),
+  "wardName": zod.string().min(updateWardBodyWardNameMin).max(updateWardBodyWardNameMax).optional(),
+  "status": zod.enum(['active', 'suspended']).optional()
+})
+
+export const UpdateWardResponse = zod.object({
+  "id": zod.string().uuid(),
+  "districtId": zod.string().uuid(),
+  "wardCode": zod.string(),
+  "wardName": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+
+
+/**
+ * @summary List wash models
+ */
+export const ListWashModelsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "modelCode": zod.string(),
+  "modelName": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+export const ListWashModelsResponse = zod.array(ListWashModelsResponseItem)
+
+
+/**
+ * @summary Create a wash model
+ */
+export const createWashModelBodyModelCodeMin = 2;
+export const createWashModelBodyModelCodeMax = 50;
+
+export const createWashModelBodyModelNameMin = 2;
+export const createWashModelBodyModelNameMax = 200;
+
+export const createWashModelBodyDescriptionMax = 1000;
+
+
+
+export const CreateWashModelBody = zod.object({
+  "modelCode": zod.string().min(createWashModelBodyModelCodeMin).max(createWashModelBodyModelCodeMax),
+  "modelName": zod.string().min(createWashModelBodyModelNameMin).max(createWashModelBodyModelNameMax),
+  "description": zod.string().max(createWashModelBodyDescriptionMax).optional()
+})
+
+
+/**
+ * @summary Update a wash model
+ */
+export const UpdateWashModelParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateWashModelBodyModelNameMin = 2;
+export const updateWashModelBodyModelNameMax = 200;
+
+export const updateWashModelBodyDescriptionMax = 1000;
+
+
+
+export const UpdateWashModelBody = zod.object({
+  "modelName": zod.string().min(updateWashModelBodyModelNameMin).max(updateWashModelBodyModelNameMax).optional(),
+  "description": zod.string().max(updateWashModelBodyDescriptionMax).optional(),
+  "status": zod.enum(['active', 'suspended']).optional()
+})
+
+export const UpdateWashModelResponse = zod.object({
+  "id": zod.string().uuid(),
+  "modelCode": zod.string(),
+  "modelName": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.coerce.date().optional(),
+  "updatedAt": zod.coerce.date().optional()
+})
+
+
+/**
+ * @summary Get location operating configuration
+ */
+export const GetLocationConfigurationParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const getLocationConfigurationResponseOperatingHoursItemDayOfWeekMin = 0;
+export const getLocationConfigurationResponseOperatingHoursItemDayOfWeekMax = 6;
+
+export const getLocationConfigurationResponseOperatingHoursItemOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getLocationConfigurationResponseOperatingHoursItemClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+
+
+
+export const GetLocationConfigurationResponse = zod.object({
+  "locationId": zod.string().uuid(),
+  "washModels": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "washModelId": zod.string().uuid(),
+  "modelCode": zod.string(),
+  "modelName": zod.string(),
+  "enabled": zod.boolean(),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullable(),
+  "status": zod.enum(['active', 'suspended'])
+})),
+  "operatingHours": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "dayOfWeek": zod.number().min(getLocationConfigurationResponseOperatingHoursItemDayOfWeekMin).max(getLocationConfigurationResponseOperatingHoursItemDayOfWeekMax),
+  "opensAt": zod.string().regex(getLocationConfigurationResponseOperatingHoursItemOpensAtRegExp).nullable(),
+  "closesAt": zod.string().regex(getLocationConfigurationResponseOperatingHoursItemClosesAtRegExp).nullable(),
+  "isClosed": zod.boolean(),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullable(),
+  "status": zod.enum(['active', 'suspended'])
+})),
+  "zones": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "zoneCode": zod.string(),
+  "zoneName": zod.string(),
+  "zoneType": zod.string(),
+  "status": zod.enum(['active', 'suspended'])
+})),
+  "lanes": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "laneCode": zod.string(),
+  "laneName": zod.string(),
+  "direction": zod.enum(['entry', 'exit', 'both']),
+  "status": zod.enum(['active', 'suspended', 'maintenance'])
+})),
+  "bays": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "zoneCode": zod.string(),
+  "bayCode": zod.string(),
+  "bayName": zod.string(),
+  "bayType": zod.enum(['MANUAL_BAY', 'SELF_SERVICE_BAY', 'AUTOMATIC_BAY', 'WAITING_BAY', 'DETAILING_BAY']),
+  "washModelId": zod.string().uuid().nullable(),
+  "machineId": zod.number().min(1).nullable(),
+  "status": zod.enum(['active', 'suspended', 'maintenance'])
+})),
+  "statusHistory": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "previousStatus": zod.string().nullable(),
+  "nextStatus": zod.enum(['unassigned', 'active', 'suspended', 'maintenance']),
+  "reason": zod.string(),
+  "changedBy": zod.string().uuid().nullable(),
+  "changedByName": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Replace active location configuration without deleting history
+ */
+export const UpdateLocationConfigurationParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const updateLocationConfigurationBodyOperatingHoursItemDayOfWeekMin = 0;
+export const updateLocationConfigurationBodyOperatingHoursItemDayOfWeekMax = 6;
+
+export const updateLocationConfigurationBodyOperatingHoursItemOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateLocationConfigurationBodyOperatingHoursItemClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateLocationConfigurationBodyOperatingHoursMin = 7;
+export const updateLocationConfigurationBodyOperatingHoursMax = 7;
+
+export const updateLocationConfigurationBodyZonesItemZoneCodeMax = 30;
+
+export const updateLocationConfigurationBodyZonesItemZoneNameMin = 2;
+export const updateLocationConfigurationBodyZonesItemZoneNameMax = 200;
+
+export const updateLocationConfigurationBodyZonesItemZoneTypeMin = 2;
+export const updateLocationConfigurationBodyZonesItemZoneTypeMax = 40;
+
+export const updateLocationConfigurationBodyLanesItemLaneCodeMax = 30;
+
+export const updateLocationConfigurationBodyLanesItemLaneNameMin = 2;
+export const updateLocationConfigurationBodyLanesItemLaneNameMax = 200;
+
+export const updateLocationConfigurationBodyBaysItemZoneCodeMax = 30;
+
+export const updateLocationConfigurationBodyBaysItemBayCodeMax = 30;
+
+export const updateLocationConfigurationBodyBaysItemBayNameMin = 2;
+export const updateLocationConfigurationBodyBaysItemBayNameMax = 200;
+
+
+
+
+export const UpdateLocationConfigurationBody = zod.object({
+  "washModels": zod.array(zod.object({
+  "washModelId": zod.string().uuid(),
+  "enabled": zod.boolean(),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullish(),
+  "status": zod.enum(['active', 'suspended']).optional()
+})),
+  "operatingHours": zod.array(zod.object({
+  "id": zod.string().uuid().optional(),
+  "dayOfWeek": zod.number().min(updateLocationConfigurationBodyOperatingHoursItemDayOfWeekMin).max(updateLocationConfigurationBodyOperatingHoursItemDayOfWeekMax),
+  "opensAt": zod.string().regex(updateLocationConfigurationBodyOperatingHoursItemOpensAtRegExp).nullish(),
+  "closesAt": zod.string().regex(updateLocationConfigurationBodyOperatingHoursItemClosesAtRegExp).nullish(),
+  "isClosed": zod.boolean(),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullish(),
+  "status": zod.enum(['active', 'suspended']).optional()
+})).min(updateLocationConfigurationBodyOperatingHoursMin).max(updateLocationConfigurationBodyOperatingHoursMax),
+  "zones": zod.array(zod.object({
+  "id": zod.string().uuid().optional(),
+  "zoneCode": zod.string().min(1).max(updateLocationConfigurationBodyZonesItemZoneCodeMax),
+  "zoneName": zod.string().min(updateLocationConfigurationBodyZonesItemZoneNameMin).max(updateLocationConfigurationBodyZonesItemZoneNameMax),
+  "zoneType": zod.string().min(updateLocationConfigurationBodyZonesItemZoneTypeMin).max(updateLocationConfigurationBodyZonesItemZoneTypeMax),
+  "status": zod.enum(['active', 'suspended'])
+})),
+  "lanes": zod.array(zod.object({
+  "id": zod.string().uuid().optional(),
+  "laneCode": zod.string().min(1).max(updateLocationConfigurationBodyLanesItemLaneCodeMax),
+  "laneName": zod.string().min(updateLocationConfigurationBodyLanesItemLaneNameMin).max(updateLocationConfigurationBodyLanesItemLaneNameMax),
+  "direction": zod.enum(['entry', 'exit', 'both']),
+  "status": zod.enum(['active', 'suspended', 'maintenance'])
+})),
+  "bays": zod.array(zod.object({
+  "id": zod.string().uuid().optional(),
+  "zoneCode": zod.string().min(1).max(updateLocationConfigurationBodyBaysItemZoneCodeMax),
+  "bayCode": zod.string().min(1).max(updateLocationConfigurationBodyBaysItemBayCodeMax),
+  "bayName": zod.string().min(updateLocationConfigurationBodyBaysItemBayNameMin).max(updateLocationConfigurationBodyBaysItemBayNameMax),
+  "bayType": zod.enum(['MANUAL_BAY', 'SELF_SERVICE_BAY', 'AUTOMATIC_BAY', 'WAITING_BAY', 'DETAILING_BAY']),
+  "washModelId": zod.string().uuid().nullable(),
+  "machineId": zod.number().min(1).nullable(),
+  "status": zod.enum(['active', 'suspended', 'maintenance'])
+}))
+})
+
+export const updateLocationConfigurationResponseOperatingHoursItemDayOfWeekMin = 0;
+export const updateLocationConfigurationResponseOperatingHoursItemDayOfWeekMax = 6;
+
+export const updateLocationConfigurationResponseOperatingHoursItemOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateLocationConfigurationResponseOperatingHoursItemClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+
+
+
+export const UpdateLocationConfigurationResponse = zod.object({
+  "locationId": zod.string().uuid(),
+  "washModels": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "washModelId": zod.string().uuid(),
+  "modelCode": zod.string(),
+  "modelName": zod.string(),
+  "enabled": zod.boolean(),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullable(),
+  "status": zod.enum(['active', 'suspended'])
+})),
+  "operatingHours": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "dayOfWeek": zod.number().min(updateLocationConfigurationResponseOperatingHoursItemDayOfWeekMin).max(updateLocationConfigurationResponseOperatingHoursItemDayOfWeekMax),
+  "opensAt": zod.string().regex(updateLocationConfigurationResponseOperatingHoursItemOpensAtRegExp).nullable(),
+  "closesAt": zod.string().regex(updateLocationConfigurationResponseOperatingHoursItemClosesAtRegExp).nullable(),
+  "isClosed": zod.boolean(),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullable(),
+  "status": zod.enum(['active', 'suspended'])
+})),
+  "zones": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "zoneCode": zod.string(),
+  "zoneName": zod.string(),
+  "zoneType": zod.string(),
+  "status": zod.enum(['active', 'suspended'])
+})),
+  "lanes": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "laneCode": zod.string(),
+  "laneName": zod.string(),
+  "direction": zod.enum(['entry', 'exit', 'both']),
+  "status": zod.enum(['active', 'suspended', 'maintenance'])
+})),
+  "bays": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "zoneCode": zod.string(),
+  "bayCode": zod.string(),
+  "bayName": zod.string(),
+  "bayType": zod.enum(['MANUAL_BAY', 'SELF_SERVICE_BAY', 'AUTOMATIC_BAY', 'WAITING_BAY', 'DETAILING_BAY']),
+  "washModelId": zod.string().uuid().nullable(),
+  "machineId": zod.number().min(1).nullable(),
+  "status": zod.enum(['active', 'suspended', 'maintenance'])
+})),
+  "statusHistory": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "previousStatus": zod.string().nullable(),
+  "nextStatus": zod.enum(['unassigned', 'active', 'suspended', 'maintenance']),
+  "reason": zod.string(),
+  "changedBy": zod.string().uuid().nullable(),
+  "changedByName": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
  * @summary List regions visible to the current user
  */
 export const ListRegionsResponseItem = zod.object({
@@ -591,6 +1066,7 @@ export const ListProvincesQueryParams = zod.object({
 
 export const ListProvincesResponseItem = zod.object({
   "id": zod.string().uuid(),
+  "countryId": zod.string().uuid(),
   "regionId": zod.string().uuid(),
   "provinceCode": zod.string(),
   "provinceName": zod.string(),
@@ -613,6 +1089,7 @@ export const createProvinceBodyProvinceNameMax = 200;
 
 
 export const CreateProvinceBody = zod.object({
+  "countryId": zod.string().uuid().optional(),
   "regionId": zod.string().uuid(),
   "provinceCode": zod.string().min(createProvinceBodyProvinceCodeMin).max(createProvinceBodyProvinceCodeMax),
   "provinceName": zod.string().min(createProvinceBodyProvinceNameMin).max(createProvinceBodyProvinceNameMax)
@@ -632,6 +1109,7 @@ export const updateProvinceBodyProvinceNameMax = 200;
 
 
 export const UpdateProvinceBody = zod.object({
+  "countryId": zod.string().uuid().optional(),
   "regionId": zod.string().uuid().optional(),
   "provinceName": zod.string().min(updateProvinceBodyProvinceNameMin).max(updateProvinceBodyProvinceNameMax).optional(),
   "status": zod.enum(['active', 'suspended']).optional()
@@ -639,6 +1117,7 @@ export const UpdateProvinceBody = zod.object({
 
 export const UpdateProvinceResponse = zod.object({
   "id": zod.string().uuid(),
+  "countryId": zod.string().uuid(),
   "regionId": zod.string().uuid(),
   "provinceCode": zod.string(),
   "provinceName": zod.string(),
@@ -656,6 +1135,8 @@ export const ListLocationsResponseItem = zod.object({
   "partnerId": zod.string().uuid().nullish(),
   "brandId": zod.string().uuid().nullish(),
   "provinceId": zod.string().uuid().nullish(),
+  "districtId": zod.string().uuid().nullish(),
+  "wardId": zod.string().uuid().nullish(),
   "legacyBranchId": zod.number().nullish(),
   "locationCode": zod.string(),
   "locationName": zod.string(),
@@ -683,6 +1164,8 @@ export const CreateLocationBody = zod.object({
   "partnerId": zod.string().uuid().nullish(),
   "brandId": zod.string().uuid().nullish(),
   "provinceId": zod.string().uuid().nullish(),
+  "districtId": zod.string().uuid().nullish(),
+  "wardId": zod.string().uuid().nullish(),
   "locationCode": zod.string().min(createLocationBodyLocationCodeMin).max(createLocationBodyLocationCodeMax),
   "locationName": zod.string().min(createLocationBodyLocationNameMin).max(createLocationBodyLocationNameMax),
   "address": zod.string().max(createLocationBodyAddressMax).optional()
@@ -709,15 +1192,20 @@ export const updateLocationBodyLocationNameMax = 200;
 
 export const updateLocationBodyAddressMax = 500;
 
+export const updateLocationBodyStatusReasonMax = 500;
+
 
 
 export const UpdateLocationBody = zod.object({
   "partnerId": zod.string().uuid().nullish(),
   "brandId": zod.string().uuid().nullish(),
   "provinceId": zod.string().uuid().nullish(),
+  "districtId": zod.string().uuid().nullish(),
+  "wardId": zod.string().uuid().nullish(),
   "locationName": zod.string().min(updateLocationBodyLocationNameMin).max(updateLocationBodyLocationNameMax).optional(),
   "address": zod.string().max(updateLocationBodyAddressMax).optional(),
-  "status": zod.enum(['unassigned', 'active', 'suspended', 'maintenance']).optional()
+  "status": zod.enum(['unassigned', 'active', 'suspended', 'maintenance']).optional(),
+  "statusReason": zod.string().max(updateLocationBodyStatusReasonMax).optional()
 })
 
 export const UpdateLocationResponse = zod.object({
@@ -725,6 +1213,8 @@ export const UpdateLocationResponse = zod.object({
   "partnerId": zod.string().uuid().nullish(),
   "brandId": zod.string().uuid().nullish(),
   "provinceId": zod.string().uuid().nullish(),
+  "districtId": zod.string().uuid().nullish(),
+  "wardId": zod.string().uuid().nullish(),
   "legacyBranchId": zod.number().nullish(),
   "locationCode": zod.string(),
   "locationName": zod.string(),

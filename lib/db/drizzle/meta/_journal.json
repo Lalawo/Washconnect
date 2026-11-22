@@ -8,6 +8,27 @@
       "when": 1795305875935,
       "tag": "0000_current_schema_baseline",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795308595527,
+      "tag": "0001_geography-location-master",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795308643306,
+      "tag": "0002_location-hierarchy-constraints",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795309371293,
+      "tag": "0003_location-status-and-address-checks",
+      "breakpoints": true
     }
   ]
 }

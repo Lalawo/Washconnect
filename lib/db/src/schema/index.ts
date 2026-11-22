@@ -12,6 +12,7 @@ export * from "./vehicles";
 export * from "./washVisits";
 export * from "./washServices";
 export * from "./tenancy";
+export * from "./locationMaster";
 export * from "./accessControl";
 export * from "./customer360";
 export * from "./packages";

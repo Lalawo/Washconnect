@@ -8,6 +8,7 @@
 import type { ProvinceUpdateInputStatus } from './provinceUpdateInputStatus';
 
 export interface ProvinceUpdateInput {
+  countryId?: string;
   regionId?: string;
   /**
      * @minLength 2

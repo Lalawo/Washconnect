@@ -14,6 +14,10 @@ export interface LocationUpdateInput {
   brandId?: string | null;
   /** @nullable */
   provinceId?: string | null;
+  /** @nullable */
+  districtId?: string | null;
+  /** @nullable */
+  wardId?: string | null;
   /**
      * @minLength 2
      * @maxLength 200
@@ -22,4 +26,6 @@ export interface LocationUpdateInput {
   /** @maxLength 500 */
   address?: string;
   status?: LocationUpdateInputStatus;
+  /** @maxLength 500 */
+  statusReason?: string;
 }

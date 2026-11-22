@@ -7,6 +7,7 @@
  */
 
 export interface ProvinceCreateInput {
+  countryId?: string;
   regionId: string;
   /**
      * @minLength 2

@@ -37,14 +37,18 @@ import {
 import {
   brandsTable,
   branchesTable,
+  countriesTable,
+  districtsTable,
   db,
   auditLogsTable,
+  locationStatusHistoriesTable,
   locationsTable,
   organizationsTable,
   partnerBrandsTable,
   partnersTable,
   provincesTable,
   regionsTable,
+  wardsTable,
 } from "@workspace/db";
 import { requirePermission, type AccessContext } from "../lib/access-control";
 
@@ -80,7 +84,7 @@ async function scopedPartnerIds(context: AccessContext) {
   return [...ids];
 }
 
-async function visibleLocations(context: AccessContext) {
+export async function visibleLocations(context: AccessContext) {
   if (context.isPlatformAdmin) return db.select().from(locationsTable);
   const conditions = context.scopes.flatMap((scope) => {
     if (!scope.scopeId) return [];
@@ -162,7 +166,7 @@ async function canManagePartnerProfile(context: AccessContext, partnerId: string
     hasWritableScope(context, "ORGANIZATION", partner.organizationId);
 }
 
-async function canManageLocation(context: AccessContext, location: {
+export async function canManageLocation(context: AccessContext, location: {
   id: string;
   partnerId: string | null;
   brandId: string | null;
@@ -181,7 +185,7 @@ async function canManageLocation(context: AccessContext, location: {
     Boolean(location.brandId && hasWritableScope(context, "BRAND", location.brandId));
 }
 
-async function recordTenancyAudit(
+export async function recordTenancyAudit(
   context: AccessContext,
   action: string,
   entityType: string,
@@ -200,6 +204,60 @@ async function recordTenancyAudit(
     beforeData,
     afterData,
   });
+}
+
+async function validateLocationGeography(
+  provinceId: string | null | undefined,
+  districtId: string | null | undefined,
+  wardId: string | null | undefined,
+) {
+  if (!provinceId && (districtId || wardId)) {
+    return "Select a province before assigning a district or ward.";
+  }
+  if (!districtId && wardId) {
+    return "Select a district before assigning a ward.";
+  }
+  if (provinceId) {
+    const [province] = await db.select({ id: provincesTable.id })
+      .from(provincesTable)
+      .innerJoin(regionsTable, eq(provincesTable.regionId, regionsTable.id))
+      .innerJoin(countriesTable, eq(provincesTable.countryId, countriesTable.id))
+      .where(and(
+        eq(provincesTable.id, provinceId),
+        eq(provincesTable.status, "active"),
+        eq(regionsTable.status, "active"),
+        eq(countriesTable.status, "active"),
+      ))
+      .limit(1);
+    if (!province) return "Active country, region, and province were not found.";
+  }
+  if (districtId) {
+    const [district] = await db.select({ id: districtsTable.id })
+      .from(districtsTable)
+      .innerJoin(provincesTable, eq(districtsTable.provinceId, provincesTable.id))
+      .where(and(
+        eq(districtsTable.id, districtId),
+        eq(districtsTable.provinceId, provinceId!),
+        eq(districtsTable.status, "active"),
+        eq(provincesTable.status, "active"),
+      ))
+      .limit(1);
+    if (!district) return "The selected district does not belong to the selected province.";
+  }
+  if (wardId) {
+    const [ward] = await db.select({ id: wardsTable.id })
+      .from(wardsTable)
+      .innerJoin(districtsTable, eq(wardsTable.districtId, districtsTable.id))
+      .where(and(
+        eq(wardsTable.id, wardId),
+        eq(wardsTable.districtId, districtId!),
+        eq(wardsTable.status, "active"),
+        eq(districtsTable.status, "active"),
+      ))
+      .limit(1);
+    if (!ward) return "The selected ward does not belong to the selected district.";
+  }
+  return null;
 }
 
 router.get(
@@ -621,13 +679,29 @@ router.post(
         res.status(404).json({ error: "Active region not found." });
         return;
       }
-      const [province] = await db.insert(provincesTable).values(parsed.data).returning();
+      const [country] = await db.select({ id: countriesTable.id })
+        .from(countriesTable)
+        .where(and(
+          parsed.data.countryId
+            ? eq(countriesTable.id, parsed.data.countryId)
+            : eq(countriesTable.countryCode, "VN"),
+          eq(countriesTable.status, "active"),
+        ))
+        .limit(1);
+      if (!country) {
+        res.status(404).json({ error: "Active country not found. Select a country or configure VN first." });
+        return;
+      }
+      const [province] = await db.insert(provincesTable).values({
+        ...parsed.data,
+        countryId: country.id,
+      }).returning();
       await recordTenancyAudit(
         res.locals.accessContext as AccessContext,
         "create",
         "province",
         province.id,
-        { regionId: province.regionId, provinceCode: province.provinceCode, provinceName: province.provinceName },
+        { countryId: province.countryId, regionId: province.regionId, provinceCode: province.provinceCode, provinceName: province.provinceName },
       );
       res.status(201).json(ListProvincesResponse.element.parse(province));
     } catch (error) {
@@ -657,6 +731,16 @@ router.patch(
           return;
         }
       }
+      if (parsed.data.countryId) {
+        const [country] = await db.select({ id: countriesTable.id })
+          .from(countriesTable)
+          .where(and(eq(countriesTable.id, parsed.data.countryId), eq(countriesTable.status, "active")))
+          .limit(1);
+        if (!country) {
+          res.status(404).json({ error: "Active country not found." });
+          return;
+        }
+      }
       const [before] = await db.select().from(provincesTable)
         .where(eq(provincesTable.id, params.data.id)).limit(1);
       if (!before) {
@@ -676,8 +760,8 @@ router.patch(
         "update",
         "province",
         province.id,
-        { regionId: province.regionId, provinceName: province.provinceName, status: province.status },
-        { regionId: before.regionId, provinceName: before.provinceName, status: before.status },
+        { countryId: province.countryId, regionId: province.regionId, provinceName: province.provinceName, status: province.status },
+        { countryId: before.countryId, regionId: before.regionId, provinceName: before.provinceName, status: before.status },
       );
       res.json(UpdateProvinceResponse.parse(province));
     } catch (error) {
@@ -726,31 +810,38 @@ router.post(
           return;
         }
       }
-      if (parsed.data.provinceId) {
-        const [province] = await db.select({ id: provincesTable.id })
-          .from(provincesTable)
-          .innerJoin(regionsTable, eq(provincesTable.regionId, regionsTable.id))
-          .where(and(
-            eq(provincesTable.id, parsed.data.provinceId),
-            eq(provincesTable.status, "active"),
-            eq(regionsTable.status, "active"),
-          ))
-          .limit(1);
-        if (!province) {
-          res.status(404).json({ error: "Active province and region not found." });
-          return;
-        }
+      const geographyError = await validateLocationGeography(
+        parsed.data.provinceId,
+        parsed.data.districtId,
+        parsed.data.wardId,
+      );
+      if (geographyError) {
+        res.status(400).json({ error: geographyError });
+        return;
       }
-      const [location] = await db.insert(locationsTable).values({
-        ...parsed.data,
-        partnerId: parsed.data.partnerId ?? null,
-        brandId: parsed.data.brandId ?? null,
-        provinceId: parsed.data.provinceId ?? null,
-        address: parsed.data.address ?? "",
-        status: parsed.data.partnerId ? "active" : "unassigned",
-      }).returning();
+      const context = res.locals.accessContext as AccessContext;
+      const [location] = await db.transaction(async (tx) => {
+        const [created] = await tx.insert(locationsTable).values({
+          ...parsed.data,
+          partnerId: parsed.data.partnerId ?? null,
+          brandId: parsed.data.brandId ?? null,
+          provinceId: parsed.data.provinceId ?? null,
+          districtId: parsed.data.districtId ?? null,
+          wardId: parsed.data.wardId ?? null,
+          address: parsed.data.address ?? "",
+          status: parsed.data.partnerId ? "active" : "unassigned",
+        }).returning();
+        await tx.insert(locationStatusHistoriesTable).values({
+          locationId: created.id,
+          previousStatus: null,
+          nextStatus: created.status,
+          reason: "Location created",
+          changedBy: context.user.id,
+        });
+        return [created];
+      });
       await recordTenancyAudit(
-        res.locals.accessContext as AccessContext,
+        context,
         "create",
         "location",
         location.id,
@@ -840,31 +931,67 @@ router.patch(
           res.status(404).json({ error: "Location not found in the current scope.", code: "RESOURCE_NOT_FOUND" });
           return;
         }
-        const editableProfileFields = ["locationName", "address", "provinceId"];
+        const editableProfileFields = ["locationName", "address", "provinceId", "districtId", "wardId"];
         if (Object.keys(parsed.data).some((key) => !editableProfileFields.includes(key))) {
           res.status(403).json({ error: "Partner users can only update location details within their assigned scope.", code: "SCOPE_DENIED" });
           return;
         }
       }
-      if (parsed.data.provinceId) {
-        const [province] = await db.select({ id: provincesTable.id })
-          .from(provincesTable)
-          .innerJoin(regionsTable, eq(provincesTable.regionId, regionsTable.id))
-          .where(and(
-            eq(provincesTable.id, parsed.data.provinceId),
-            eq(provincesTable.status, "active"),
-            eq(regionsTable.status, "active"),
-          ))
-          .limit(1);
-        if (!province) {
-          res.status(404).json({ error: "Active province and region not found." });
-          return;
-        }
+      if (
+        parsed.data.statusReason !== undefined &&
+        (parsed.data.status === undefined || parsed.data.status === before.status)
+      ) {
+        res.status(400).json({ error: "A status-change reason must accompany a new status." });
+        return;
       }
-      const [location] = await db.update(locationsTable)
-        .set({ ...parsed.data, updatedAt: new Date() })
-        .where(eq(locationsTable.id, params.data.id))
-        .returning();
+      if (
+        parsed.data.status !== undefined &&
+        parsed.data.status !== before.status &&
+        !parsed.data.statusReason?.trim()
+      ) {
+        res.status(400).json({ error: "Provide a reason when changing the location status." });
+        return;
+      }
+      const nextProvinceId = parsed.data.provinceId !== undefined ? parsed.data.provinceId : before.provinceId;
+      const nextDistrictId = parsed.data.districtId !== undefined ? parsed.data.districtId : before.districtId;
+      const nextWardId = parsed.data.wardId !== undefined ? parsed.data.wardId : before.wardId;
+      const geographyError = await validateLocationGeography(
+        nextProvinceId,
+        nextDistrictId,
+        nextWardId,
+      );
+      if (geographyError) {
+        res.status(400).json({ error: geographyError });
+        return;
+      }
+      const { statusReason, ...locationUpdate } = parsed.data;
+      const [location] = await db.transaction(async (tx) => {
+        const [current] = await tx.select().from(locationsTable)
+          .where(eq(locationsTable.id, params.data.id))
+          .for("update")
+          .limit(1);
+        if (!current) return [];
+        const [updated] = await tx.update(locationsTable)
+          .set({
+            ...locationUpdate,
+            provinceId: nextProvinceId ?? null,
+            districtId: nextDistrictId ?? null,
+            wardId: nextWardId ?? null,
+            updatedAt: new Date(),
+          })
+          .where(eq(locationsTable.id, params.data.id))
+          .returning();
+        if (updated && current.status !== updated.status) {
+          await tx.insert(locationStatusHistoriesTable).values({
+            locationId: updated.id,
+            previousStatus: current.status,
+            nextStatus: updated.status,
+            reason: statusReason?.trim() ?? "",
+            changedBy: context.user.id,
+          });
+        }
+        return updated ? [updated] : [];
+      });
       if (!location) {
         res.status(404).json({ error: "Location not found." });
         return;
@@ -874,8 +1001,8 @@ router.patch(
         "update",
         "location",
         location.id,
-        { partnerId: location.partnerId, brandId: location.brandId, provinceId: location.provinceId, locationName: location.locationName, address: location.address, status: location.status },
-        { partnerId: before.partnerId, brandId: before.brandId, provinceId: before.provinceId, locationName: before.locationName, address: before.address, status: before.status },
+        { partnerId: location.partnerId, brandId: location.brandId, provinceId: location.provinceId, districtId: location.districtId, wardId: location.wardId, locationName: location.locationName, address: location.address, status: location.status },
+        { partnerId: before.partnerId, brandId: before.brandId, provinceId: before.provinceId, districtId: before.districtId, wardId: before.wardId, locationName: before.locationName, address: before.address, status: before.status },
       );
       res.json(UpdateLocationResponse.parse(location));
     } catch (error) {

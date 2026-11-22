@@ -8,6 +8,7 @@
 
 export interface Province {
   id: string;
+  countryId: string;
   regionId: string;
   provinceCode: string;
   provinceName: string;

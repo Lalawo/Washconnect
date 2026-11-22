@@ -1,4 +1,6 @@
 import {
+  check,
+  foreignKey,
   index,
   integer,
   pgTable,
@@ -7,6 +9,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { branchesTable } from "./branches";
@@ -40,6 +43,21 @@ export const partnersTable = pgTable(
   (table) => [index("partners_organization_idx").on(table.organizationId)],
 );
 
+export const countriesTable = pgTable(
+  "countries",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    countryCode: text("country_code").notNull().unique(),
+    countryName: text("country_name").notNull(),
+    status: text("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+  },
+  (table) => [
+    check("countries_status_check", sql`${table.status} in ('active', 'suspended')`),
+  ],
+);
+
 export const regionsTable = pgTable(
   "regions",
   {
@@ -56,6 +74,7 @@ export const provincesTable = pgTable(
   "provinces",
   {
     id: uuid("id").primaryKey().defaultRandom(),
+    countryId: uuid("country_id").notNull().references(() => countriesTable.id, { onDelete: "restrict" }),
     regionId: uuid("region_id").notNull().references(() => regionsTable.id, { onDelete: "restrict" }),
     provinceCode: text("province_code").notNull().unique(),
     provinceName: text("province_name").notNull(),
@@ -64,6 +83,44 @@ export const provincesTable = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
   },
   (table) => [index("provinces_region_idx").on(table.regionId)],
+);
+
+export const districtsTable = pgTable(
+  "districts",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    provinceId: uuid("province_id").notNull().references(() => provincesTable.id, { onDelete: "restrict" }),
+    districtCode: text("district_code").notNull(),
+    districtName: text("district_name").notNull(),
+    status: text("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("districts_province_code_unique").on(table.provinceId, table.districtCode),
+    uniqueIndex("districts_id_province_unique").on(table.id, table.provinceId),
+    index("districts_province_status_idx").on(table.provinceId, table.status),
+    check("districts_status_check", sql`${table.status} in ('active', 'suspended')`),
+  ],
+);
+
+export const wardsTable = pgTable(
+  "wards",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    districtId: uuid("district_id").notNull().references(() => districtsTable.id, { onDelete: "restrict" }),
+    wardCode: text("ward_code").notNull(),
+    wardName: text("ward_name").notNull(),
+    status: text("status").notNull().default("active"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex("wards_district_code_unique").on(table.districtId, table.wardCode),
+    uniqueIndex("wards_id_district_unique").on(table.id, table.districtId),
+    index("wards_district_status_idx").on(table.districtId, table.status),
+    check("wards_status_check", sql`${table.status} in ('active', 'suspended')`),
+  ],
 );
 
 export const brandsTable = pgTable("brands", {
@@ -97,6 +154,8 @@ export const locationsTable = pgTable(
     partnerId: uuid("partner_id").references(() => partnersTable.id, { onDelete: "restrict" }),
     brandId: uuid("brand_id").references(() => brandsTable.id, { onDelete: "restrict" }),
     provinceId: uuid("province_id").references(() => provincesTable.id, { onDelete: "restrict" }),
+    districtId: uuid("district_id").references(() => districtsTable.id, { onDelete: "restrict" }),
+    wardId: uuid("ward_id").references(() => wardsTable.id, { onDelete: "restrict" }),
     legacyBranchId: integer("legacy_branch_id").references(() => branchesTable.id, { onDelete: "restrict" }),
     locationCode: text("location_code").notNull(),
     locationName: text("location_name").notNull(),
@@ -110,6 +169,28 @@ export const locationsTable = pgTable(
     uniqueIndex("locations_legacy_branch_unique").on(table.legacyBranchId),
     index("locations_partner_status_idx").on(table.partnerId, table.status),
     index("locations_province_idx").on(table.provinceId),
+    check(
+      "locations_status_check",
+      sql`${table.status} in ('unassigned', 'active', 'suspended', 'maintenance')`,
+    ),
+    check(
+      "locations_district_requires_province_check",
+      sql`${table.districtId} is null or ${table.provinceId} is not null`,
+    ),
+    check(
+      "locations_ward_requires_district_check",
+      sql`${table.wardId} is null or ${table.districtId} is not null`,
+    ),
+    foreignKey({
+      columns: [table.districtId, table.provinceId],
+      foreignColumns: [districtsTable.id, districtsTable.provinceId],
+      name: "locations_district_province_fk",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [table.wardId, table.districtId],
+      foreignColumns: [wardsTable.id, wardsTable.districtId],
+      name: "locations_ward_district_fk",
+    }).onDelete("restrict"),
   ],
 );
 
@@ -118,10 +199,31 @@ export const insertOrganizationSchema = createInsertSchema(organizationsTable).o
   createdAt: true,
   updatedAt: true,
 });
+export const insertCountrySchema = createInsertSchema(countriesTable).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export const insertDistrictSchema = createInsertSchema(districtsTable).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+export const insertWardSchema = createInsertSchema(wardsTable).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
 export type InsertOrganization = z.infer<typeof insertOrganizationSchema>;
+export type InsertCountry = z.infer<typeof insertCountrySchema>;
+export type InsertDistrict = z.infer<typeof insertDistrictSchema>;
+export type InsertWard = z.infer<typeof insertWardSchema>;
 export type Organization = typeof organizationsTable.$inferSelect;
 export type Partner = typeof partnersTable.$inferSelect;
 export type Brand = typeof brandsTable.$inferSelect;
 export type Location = typeof locationsTable.$inferSelect;
 export type Region = typeof regionsTable.$inferSelect;
 export type Province = typeof provincesTable.$inferSelect;
+export type Country = typeof countriesTable.$inferSelect;
+export type District = typeof districtsTable.$inferSelect;
+export type Ward = typeof wardsTable.$inferSelect;

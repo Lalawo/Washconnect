@@ -1,4 +1,49 @@
-#!/bin/bash
-set -e
+#!/usr/bin/env bash
+set -euo pipefail
+
 pnpm install --frozen-lockfile
-pnpm --filter db push
+
+if [[ "${DB_MIGRATION_TARGET:-development}" != "development" ]]; then
+  echo "Post-merge setup only supports the development database target." >&2
+  exit 1
+fi
+export DB_MIGRATION_TARGET=development
+
+# In this workspace, DATABASE_URL is the development database. Keep the
+# migration runner's separate URL requirement explicit rather than weakening
+# its production guard or changing the runner's own fallback behavior.
+if [[ -z "${MIGRATION_DATABASE_URL:-}" ]]; then
+  if [[ -z "${DATABASE_URL:-}" ]]; then
+    echo "Skipping database setup: configure a development DATABASE_URL." >&2
+    exit 1
+  fi
+  export MIGRATION_DATABASE_URL="$DATABASE_URL"
+fi
+
+status_output="$(pnpm --filter @workspace/db run migration:status)"
+printf '%s\n' "$status_output"
+schema_state="$(
+  printf '%s\n' "$status_output" | node -e '
+    const fs = require("node:fs");
+    const output = fs.readFileSync(0, "utf8");
+    const start = output.indexOf("{");
+    if (start < 0) process.exit(2);
+    const state = JSON.parse(output.slice(start)).state;
+    if (!state) process.exit(2);
+    process.stdout.write(state);
+  '
+)"
+
+case "$schema_state" in
+  BASELINE_READY)
+    pnpm --filter @workspace/db run migration:baseline -- --confirm-current-schema
+    ;;
+  EMPTY|TRACKED|PENDING)
+    ;;
+  *)
+    echo "Refusing automatic migration for database state: $schema_state" >&2
+    exit 1
+    ;;
+esac
+
+pnpm --filter @workspace/db run migration:run

@@ -13,6 +13,10 @@ export interface LocationCreateInput {
   brandId?: string | null;
   /** @nullable */
   provinceId?: string | null;
+  /** @nullable */
+  districtId?: string | null;
+  /** @nullable */
+  wardId?: string | null;
   /**
      * @minLength 2
      * @maxLength 50
