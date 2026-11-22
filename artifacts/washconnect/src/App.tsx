@@ -23,6 +23,8 @@ import ServiceCatalogPage from "@/pages/service-catalog";
 import DeviceInventory from "@/pages/modules/Devices";
 import Reports from "@/pages/reports";
 import IncidentsPage from "@/pages/portal/IncidentsPage";
+import AdminPreviewPage from "@/pages/portal/AdminPreviewPage";
+import { WashModelConfigurationPage, WashModelProfilePage, WashModelsCatalogPage } from "@/pages/portal/WashModelsPage";
 import NotFound from "@/pages/not-found";
 import { ArrowRight, Droplets, LockKeyhole, Network, ShieldCheck } from "lucide-react";
 
@@ -214,6 +216,14 @@ function ClerkProviderWithRoutes() {
             <Route path="/sales/refunds"><PortalGate adminOnly><SalesPaymentsPage view="refunds" /></PortalGate></Route>
             <Route path="/sales/ledger"><PortalGate adminOnly><SalesPaymentsPage view="ledger" /></PortalGate></Route>
             <Route path="/service-catalog"><PortalGate adminOnly><ServiceCatalogPage /></PortalGate></Route>
+            <Route path="/wash-models"><PortalGate adminOnly><WashModelsCatalogPage /></PortalGate></Route>
+            <Route path="/wash-models/:id"><PortalGate adminOnly><WashModelProfilePage /></PortalGate></Route>
+            <Route path="/wash-model-categories"><PortalGate adminOnly><WashModelConfigurationPage /></PortalGate></Route>
+            <Route path="/wash-model-service-mapping"><PortalGate adminOnly><WashModelConfigurationPage /></PortalGate></Route>
+            <Route path="/wash-model-workflow"><PortalGate adminOnly><WashModelConfigurationPage /></PortalGate></Route>
+            <Route path="/wash-model-requirements"><PortalGate adminOnly><WashModelConfigurationPage /></PortalGate></Route>
+            <Route path="/wash-model-site-assignment"><PortalGate adminOnly><WashModelConfigurationPage /></PortalGate></Route>
+            <Route path="/admin-preview/:slug"><PortalGate adminOnly><AdminPreviewPage /></PortalGate></Route>
             <Route path="/support"><PortalGate><Support /></PortalGate></Route>
             <Route><PortalGate><NotFound /></PortalGate></Route>
           </Switch>
