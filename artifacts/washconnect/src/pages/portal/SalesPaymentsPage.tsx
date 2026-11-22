@@ -8,6 +8,7 @@ import {
   getListServicePackagesQueryKey,
   getListSalesOrdersQueryKey,
   getListPaymentLedgerQueryKey,
+  getListPaymentLedgerExportsQueryKey,
   getListSalesReceiptsQueryKey,
   getListSalesRefundsQueryKey,
   customFetch,
@@ -28,10 +29,12 @@ import {
   useListCustomers,
   useListBranches,
   useListPaymentLedger,
+  useListPaymentLedgerExports,
   type ListPaymentLedgerParams,
   type ListSalesReceiptsParams,
   type ListSalesRefundsParams,
   type PaymentLedgerRow,
+  type PaymentLedgerExportActivity,
   type SalesReceiptReviewRow,
   type SalesRefundReviewRow,
   type SalesOrderInput,
@@ -826,6 +829,13 @@ function PaymentLedgerWorkspace({ onOrderSelect }: { onOrderSelect: (id: number)
     },
   });
   const page = ledgerQuery.data;
+  const exportsQuery = useListPaymentLedgerExports({
+    query: {
+      queryKey: getListPaymentLedgerExportsQueryKey(),
+      enabled: true,
+      staleTime: 30_000,
+    },
+  });
   const totalPages = Math.max(1, Math.ceil((page?.total ?? 0) / (page?.limit ?? 25)));
   const currentPage = Math.floor(offset / 25) + 1;
 
@@ -870,6 +880,7 @@ function PaymentLedgerWorkspace({ onOrderSelect }: { onOrderSelect: (id: number)
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await exportsQuery.refetch();
     } catch (error) {
       setExportError(errText(error));
     } finally {
@@ -927,7 +938,71 @@ function PaymentLedgerWorkspace({ onOrderSelect }: { onOrderSelect: (id: number)
           <button type="button" disabled={!page || offset + page.limit >= page.total || ledgerQuery.isFetching} onClick={() => setPage(offset + 25)} className={`${buttonBase} border border-[#dce7e3] bg-white text-[#58736e]`}>Tiếp</button>
         </div>
       </div>
+      <PaymentLedgerExportHistory query={exportsQuery.data ?? []} loading={exportsQuery.isLoading} error={exportsQuery.isError} onRefresh={() => void exportsQuery.refetch()} />
     </section>
+  );
+}
+
+function PaymentLedgerExportHistory({
+  query,
+  loading,
+  error,
+  onRefresh,
+}: {
+  query: PaymentLedgerExportActivity[];
+  loading: boolean;
+  error: boolean;
+  onRefresh: () => void;
+}) {
+  const filterSummary = (filters: Record<string, unknown>) => {
+    const labels: Record<string, string> = {
+      fromDate: "Từ",
+      toDate: "Đến",
+      branchId: "Cơ sở",
+      order: "Đơn",
+      paymentMethod: "Phương thức",
+      status: "Trạng thái",
+      actor: "Người thao tác",
+    };
+    const entries = Object.entries(filters).filter(([, value]) => value !== null && value !== undefined && value !== "");
+    return entries.length
+      ? entries.map(([key, value]) => `${labels[key] ?? key}: ${String(value)}`).join(" · ")
+      : "Toàn bộ sổ cái";
+  };
+
+  return (
+    <div className="border-t border-[#edf1ef] px-4 py-4 sm:px-5" data-testid="payment-ledger-export-history">
+      <div className="flex items-center justify-between gap-3">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[#43857a]">Nhật ký quản trị</p>
+          <h3 className="mt-1 text-sm font-semibold text-[#385457]">Lần xuất CSV gần đây</h3>
+        </div>
+        <button type="button" onClick={onRefresh} className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#dce7e3] text-[#58736e] hover:bg-[#f4f8f6]" aria-label="Tải lại lịch sử xuất CSV" data-testid="button-refresh-export-history"><RefreshCw size={13} /></button>
+      </div>
+      {loading ? (
+        <p className="mt-3 text-xs text-[#81918d]" data-testid="loading-export-history">Đang tải lịch sử xuất…</p>
+      ) : error ? (
+        <p className="mt-3 text-xs text-[#a65345]" role="alert" data-testid="error-export-history">Không tải được lịch sử xuất. Vui lòng thử tải lại.</p>
+      ) : query.length === 0 ? (
+        <p className="mt-3 text-xs text-[#81918d]" data-testid="empty-export-history">Chưa có lần xuất CSV nào được ghi nhận.</p>
+      ) : (
+        <div className="mt-3 overflow-x-auto">
+          <table className="w-full min-w-[520px] text-left">
+            <thead><tr className="text-[9px] uppercase text-[#81918d]"><th className="pb-2 pr-3">Thời gian</th><th className="pb-2 pr-3">Quản trị viên</th><th className="pb-2">Bộ lọc</th></tr></thead>
+            <tbody>
+              {query.map((entry) => (
+                <tr key={entry.id} className="border-t border-[#eef2f0]" data-testid={`row-export-history-${entry.id}`}>
+                  <td className="py-2.5 pr-3 text-[10px] text-[#697d78]">{dateTime(entry.createdAt)}</td>
+                  <td className="py-2.5 pr-3 text-xs text-[#526866]">{entry.actorName || "Tài khoản không còn tồn tại"}<span className="mt-1 block max-w-[150px] truncate font-mono text-[9px] text-[#96a19b]" title={entry.actorId ?? ""}>{entry.actorId ?? "Không có mã tài khoản"}</span></td>
+                  <td className="py-2.5 text-[10px] leading-5 text-[#526866]">{filterSummary(entry.filters)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="mt-2 text-[9px] text-[#96a19b]">Hiển thị tối đa 50 lần xuất gần nhất. Nội dung thanh toán không được lưu trong nhật ký.</p>
+    </div>
   );
 }
 

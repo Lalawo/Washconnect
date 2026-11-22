@@ -393,6 +393,8 @@ export * from './partnerUpdateInputStatus';
 export * from './paymentAllocation';
 export * from './paymentLedgerEntry';
 export * from './paymentLedgerEntryDetails';
+export * from './paymentLedgerExportActivity';
+export * from './paymentLedgerExportActivityFilters';
 export * from './paymentLedgerList';
 export * from './paymentLedgerRow';
 export * from './paymentLedgerRowDetails';

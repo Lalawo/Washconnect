@@ -2712,6 +2712,21 @@ paths:
         "400":
           description: Invalid search filters
 
+  /sales/ledger/exports:
+    get:
+      operationId: listPaymentLedgerExports
+      tags: [membership]
+      summary: Review recent payment ledger exports
+      responses:
+        "200":
+          description: Recent payment ledger export events
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/PaymentLedgerExportActivity"
+
   /sales/ledger/export:
     get:
       operationId: exportPaymentLedgerCsv
@@ -7636,6 +7651,15 @@ components:
         total: { type: integer }
         limit: { type: integer }
         offset: { type: integer }
+    PaymentLedgerExportActivity:
+      type: object
+      required: [id, actorId, actorName, filters, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        actorId: { type: ["string", "null"], format: uuid }
+        actorName: { type: ["string", "null"] }
+        filters: { type: object, additionalProperties: true }
+        createdAt: { type: string, format: date-time }
     PaymentLedgerRow:
       type: object
       required: [id, orderId, orderPublicId, branchId, branchName, customerName, currency, paymentReceiptId, paymentReceiptPublicId, refundRequestId, action, status, amount, paymentMethod, idempotencyKey, actorId, actorName, details, createdAt]

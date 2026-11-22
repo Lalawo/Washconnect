@@ -6,6 +6,7 @@ import { after, before, test } from "node:test";
 import express from "express";
 import { eq, inArray } from "drizzle-orm";
 import {
+  auditLogsTable,
   appUsersTable,
   branchTransactionsTable,
   branchesTable,
@@ -45,6 +46,7 @@ const orderIds: number[] = [];
 const paymentIds: number[] = [];
 const refundIds: number[] = [];
 const entitlementIds: number[] = [];
+const exportAuditIds: string[] = [];
 const runId = randomUUID().replaceAll("-", "").slice(0, 12);
 
 async function request(
@@ -159,6 +161,9 @@ after(async () => {
     await db.delete(paymentReceiptsTable).where(inArray(paymentReceiptsTable.orderId, orderIds));
     await db.delete(commercialOrderLinesTable).where(inArray(commercialOrderLinesTable.orderId, orderIds));
     await db.delete(commercialOrdersTable).where(inArray(commercialOrdersTable.id, orderIds));
+  }
+  if (exportAuditIds.length) {
+    await db.delete(auditLogsTable).where(inArray(auditLogsTable.id, exportAuditIds));
   }
   if (entitlementIds.length) {
     await db.delete(packageLedgerTable).where(inArray(packageLedgerTable.entitlementId, entitlementIds));
@@ -370,6 +375,32 @@ test("manual installments issue package rights once and refunds revoke unused us
   assert.equal(csvText.trim().split(/\r?\n/).length, 3, "export includes all matching rows, not only one page");
   assert.match(csvText, /"Đã xác minh thanh toán"/);
   assert.match(csvText, /"Chuyển khoản ngân hàng"/);
+  const exportHistory = await request("/api/sales/ledger/exports");
+  assert.equal(exportHistory.response.status, 200, JSON.stringify(exportHistory.body));
+  const matchingExport = exportHistory.body.find((entry: Record<string, any>) => entry.filters?.order === String(orderId));
+  assert.ok(matchingExport, "the export should be recorded with its applied filters");
+  exportAuditIds.push(matchingExport.id);
+  const [exportAdmin] = await db.select({ id: appUsersTable.id, displayName: appUsersTable.displayName }).from(appUsersTable)
+    .where(eq(appUsersTable.clerkUserId, "dev:smartwash-portal:super_admin")).limit(1);
+  assert.ok(exportAdmin);
+  assert.equal(matchingExport.actorId, exportAdmin.id);
+  assert.equal(matchingExport.actorName, exportAdmin.displayName);
+  assert.equal(matchingExport.filters.paymentMethod, "bank_transfer");
+  assert.equal(matchingExport.filters.status, "verified");
+  assert.deepEqual(
+    Object.keys(matchingExport).sort(),
+    ["actorId", "actorName", "createdAt", "filters", "id"],
+    "the activity response must not expose exported payment records",
+  );
+  await db.update(auditLogsTable).set({ userId: null }).where(eq(auditLogsTable.id, matchingExport.id));
+  const activityAfterAccountRemoval = await request("/api/sales/ledger/exports");
+  const preservedExport = activityAfterAccountRemoval.body.find((entry: Record<string, any>) => entry.id === matchingExport.id);
+  assert.equal(preservedExport.actorId, exportAdmin.id, "the actor ID should remain after the audit user link is cleared");
+  assert.equal(preservedExport.actorName, exportAdmin.displayName, "the actor name should remain after the audit user link is cleared");
+  const unauthorizedExportHistory = await fetch(`${baseUrl}/api/sales/ledger/exports`, {
+    headers: { "x-washconnect-dev-portal": "partner" },
+  });
+  assert.equal(unauthorizedExportHistory.status, 403);
 
   const largeExportRowCount = 1205;
   const priorLedgerRows = await db.select({ id: paymentLedgerTable.id }).from(paymentLedgerTable)
@@ -450,6 +481,10 @@ test("service sales use catalog prices and enter only verified branch receipts",
   assert.equal(unsafeTextCsvResponse.status, 200);
   const unsafeTextCsv = await unsafeTextCsvResponse.text();
   assert.ok(unsafeTextCsv.includes(`"'=2+3,""North"""`), "text values should be quoted, escaped, and protected from spreadsheet formulas");
+  const completedExportHistory = await request("/api/sales/ledger/exports");
+  for (const entry of completedExportHistory.body.filter((item: Record<string, any>) => item.filters?.order === String(orderId))) {
+    exportAuditIds.push(entry.id);
+  }
   await db.update(branchesTable).set({ name: originalBranchName }).where(eq(branchesTable.id, branchId!));
   const branchRefund = await request(`/api/sales/orders/${orderId}/refund-requests`, "POST", {
     amount: 1000,

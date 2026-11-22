@@ -3965,6 +3965,19 @@ export const ListPaymentLedgerResponse = zod.object({
 
 
 /**
+ * @summary Review recent payment ledger exports
+ */
+export const ListPaymentLedgerExportsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "actorId": zod.string().uuid().nullable(),
+  "actorName": zod.string().nullable(),
+  "filters": zod.record(zod.string(), zod.unknown()),
+  "createdAt": zod.coerce.date()
+})
+export const ListPaymentLedgerExportsResponse = zod.array(ListPaymentLedgerExportsResponseItem)
+
+
+/**
  * @summary Export all matching immutable payment ledger entries as CSV
  */
 export const exportPaymentLedgerCsvQueryFromDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');

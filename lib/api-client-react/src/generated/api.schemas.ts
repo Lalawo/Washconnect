@@ -3517,6 +3517,18 @@ export interface PaymentLedgerList {
   offset: number;
 }
 
+export type PaymentLedgerExportActivityFilters = { [key: string]: unknown };
+
+export interface PaymentLedgerExportActivity {
+  id: string;
+  /** @nullable */
+  actorId: string | null;
+  /** @nullable */
+  actorName: string | null;
+  filters: PaymentLedgerExportActivityFilters;
+  createdAt: string;
+}
+
 export interface RefundRequestInput {
   /** @exclusiveMinimum 0 */
   amount: number;

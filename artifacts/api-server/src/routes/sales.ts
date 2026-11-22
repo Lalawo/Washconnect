@@ -12,6 +12,7 @@ import {
   GetSalesOrderParams,
   GetSalesOrderResponse,
   ListPaymentLedgerQueryParams,
+  ListPaymentLedgerExportsResponse,
   ListPaymentLedgerResponse,
   ListSalesReceiptsQueryParams,
   ListSalesReceiptsResponse,
@@ -31,6 +32,7 @@ import {
 } from "@workspace/api-zod";
 import {
   branchTransactionsTable,
+  auditLogsTable,
   commercialOrderLinesTable,
   commercialOrdersTable,
   customerPackageEntitlementsTable,
@@ -109,6 +111,7 @@ const ledgerReceipt = alias(paymentReceiptsTable, "ledger_receipt");
 const refundLedger = alias(refundRequestsTable, "ledger_refund");
 const refundReceipt = alias(paymentReceiptsTable, "ledger_refund_receipt");
 const ledgerActor = alias(appUsersTable, "ledger_actor");
+const exportActor = alias(appUsersTable, "payment_export_actor");
 const ledgerStatus = sql<string>`case
   when ${paymentLedgerTable.action} = 'receipt_recorded' then 'pending_verification'
   when ${paymentLedgerTable.action} = 'payment_verified' then 'verified'
@@ -567,6 +570,40 @@ router.get("/ledger", readPlatform, async (req, res): Promise<void> => {
   }));
 });
 
+router.get("/ledger/exports", readPlatform, async (_req, res): Promise<void> => {
+  const rows = await db.select({
+    id: auditLogsTable.id,
+    actorId: auditLogsTable.userId,
+    actorName: exportActor.displayName,
+    filters: auditLogsTable.afterData,
+    createdAt: auditLogsTable.createdAt,
+  }).from(auditLogsTable)
+    .leftJoin(exportActor, eq(auditLogsTable.userId, exportActor.id))
+    .where(and(
+      eq(auditLogsTable.module, "sales"),
+      eq(auditLogsTable.entityType, "payment_ledger_csv"),
+      eq(auditLogsTable.action, "exported"),
+    ))
+    .orderBy(desc(auditLogsTable.createdAt), desc(auditLogsTable.id))
+    .limit(50);
+
+  res.json(ListPaymentLedgerExportsResponse.parse(rows.map((row) => ({
+    id: row.id,
+    actorId: row.filters?.actor && typeof row.filters.actor === "object" &&
+      typeof (row.filters.actor as Record<string, unknown>).id === "string"
+      ? (row.filters.actor as Record<string, string>).id
+      : row.actorId,
+    actorName: row.filters?.actor && typeof row.filters.actor === "object" &&
+      typeof (row.filters.actor as Record<string, unknown>).name === "string"
+      ? (row.filters.actor as Record<string, string>).name
+      : row.actorName,
+    filters: row.filters?.filters && typeof row.filters.filters === "object" && !Array.isArray(row.filters.filters)
+      ? row.filters.filters
+      : {},
+    createdAt: row.createdAt,
+  }))));
+});
+
 router.get("/ledger/export", readPlatform, async (req, res): Promise<void> => {
   const parsed = ExportPaymentLedgerCsvQueryParams.safeParse(req.query);
   if (!parsed.success) {
@@ -577,6 +614,24 @@ router.get("/ledger/export", readPlatform, async (req, res): Promise<void> => {
     res.status(400).json({ error: "Dates must be valid and fromDate must be on or before toDate." });
     return;
   }
+  const requestedBy = actorId(res);
+  if (!requestedBy) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+  const requester = res.locals.appUser as { displayName?: string };
+  await db.insert(auditLogsTable).values({
+    userId: requestedBy,
+    portalType: "super_admin",
+    action: "exported",
+    module: "sales",
+    entityType: "payment_ledger_csv",
+    entityId: randomUUID(),
+    afterData: {
+      filters: parsed.data,
+      actor: { id: requestedBy, name: requester.displayName ?? "" },
+    },
+  });
 
   const header = [
     "Thời gian giao dịch",

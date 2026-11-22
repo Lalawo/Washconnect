@@ -184,6 +184,7 @@ import type {
   PartnerCreateInput,
   PartnerServiceHistoryPage,
   PartnerUpdateInput,
+  PaymentLedgerExportActivity,
   PaymentLedgerList,
   PaymentReceipt,
   PaymentReceiptInput,
@@ -9240,6 +9241,83 @@ export function useListPaymentLedger<TData = Awaited<ReturnType<typeof listPayme
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListPaymentLedgerQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListPaymentLedgerExportsUrl = () => {
+
+
+
+
+  return `/api/sales/ledger/exports`
+}
+
+/**
+ * @summary Review recent payment ledger exports
+ */
+export const listPaymentLedgerExports = async ( options?: RequestInit): Promise<PaymentLedgerExportActivity[]> => {
+
+  return customFetch<PaymentLedgerExportActivity[]>(getListPaymentLedgerExportsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPaymentLedgerExportsQueryKey = () => {
+    return [
+    `/api/sales/ledger/exports`
+    ] as const;
+    }
+
+
+export const getListPaymentLedgerExportsQueryOptions = <TData = Awaited<ReturnType<typeof listPaymentLedgerExports>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPaymentLedgerExports>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPaymentLedgerExportsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPaymentLedgerExports>>> = ({ signal }) => listPaymentLedgerExports({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPaymentLedgerExports>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPaymentLedgerExportsQueryResult = NonNullable<Awaited<ReturnType<typeof listPaymentLedgerExports>>>
+export type ListPaymentLedgerExportsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Review recent payment ledger exports
+ */
+
+export function useListPaymentLedgerExports<TData = Awaited<ReturnType<typeof listPaymentLedgerExports>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPaymentLedgerExports>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPaymentLedgerExportsQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 
