@@ -904,6 +904,8 @@ export interface OperationVisit {
   paid: boolean;
   orderConfirmed: boolean;
   packageHeld: boolean;
+  /** @nullable */
+  customerPackageId: number | null;
   handoverConfirmed: boolean;
   reworkCount: number;
   notes: string[];
@@ -4499,7 +4501,8 @@ export interface BranchCustomerListItem {
   phoneMasked: string;
   membershipTier: BranchCustomerListItemMembershipTier;
   visitsAtBranch: number;
-  lastVisitAtBranch: string;
+  /** @nullable */
+  lastVisitAtBranch: string | null;
 }
 
 export type BranchCustomerDetailMembershipTier = typeof BranchCustomerDetailMembershipTier[keyof typeof BranchCustomerDetailMembershipTier];

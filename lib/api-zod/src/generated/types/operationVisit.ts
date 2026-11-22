@@ -41,6 +41,8 @@ export interface OperationVisit {
   paid: boolean;
   orderConfirmed: boolean;
   packageHeld: boolean;
+  /** @nullable */
+  customerPackageId: number | null;
   handoverConfirmed: boolean;
   reworkCount: number;
   notes: string[];

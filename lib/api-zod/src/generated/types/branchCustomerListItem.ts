@@ -13,5 +13,6 @@ export interface BranchCustomerListItem {
   phoneMasked: string;
   membershipTier: BranchCustomerListItemMembershipTier;
   visitsAtBranch: number;
-  lastVisitAtBranch: string;
+  /** @nullable */
+  lastVisitAtBranch: string | null;
 }

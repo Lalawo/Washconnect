@@ -3946,7 +3946,7 @@ export const getListBranchCustomersUrl = (params: ListBranchCustomersParams,) =>
 }
 
 /**
- * @summary Search customers with wash history at this branch
+ * @summary Search branch customers and customers with an eligible package
  */
 export const listBranchCustomers = async (params: ListBranchCustomersParams, options?: RequestInit): Promise<BranchCustomerListItem[]> => {
 
@@ -3993,7 +3993,7 @@ export type ListBranchCustomersQueryError = ErrorType<void>
 
 
 /**
- * @summary Search customers with wash history at this branch
+ * @summary Search branch customers and customers with an eligible package
  */
 
 export function useListBranchCustomers<TData = Awaited<ReturnType<typeof listBranchCustomers>>, TError = ErrorType<void>>(

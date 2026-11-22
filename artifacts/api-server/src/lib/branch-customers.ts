@@ -1,7 +1,25 @@
-import { and, count, desc, eq, ilike, max, or } from "drizzle-orm";
 import {
+  and,
+  arrayContains,
+  count,
+  desc,
+  eq,
+  exists,
+  gt,
+  ilike,
+  inArray,
+  isNull,
+  lte,
+  max,
+  or,
+} from "drizzle-orm";
+import {
+  customerPackageEntitlementsTable,
   db,
   membershipsTable,
+  vehicleCustomerLinksTable,
+  vehiclePlateHistoryTable,
+  vehiclesTable,
   usersTable,
   washBoxesTable,
   washSessionsTable,
@@ -23,16 +41,48 @@ function toIsoString(value: Date | null) {
 }
 
 export async function findBranchCustomerAtBranch(branchId: number, customerId: number) {
+  const now = new Date();
+  const hasBranchHistory = exists(
+    db
+      .select({ id: washSessionsTable.id })
+      .from(washSessionsTable)
+      .innerJoin(washBoxesTable, eq(washBoxesTable.id, washSessionsTable.boxId))
+      .where(
+        and(
+          eq(washSessionsTable.userId, usersTable.id),
+          eq(washBoxesTable.branchId, branchId),
+        ),
+      ),
+  );
+  const hasEligiblePackage = exists(
+    db
+      .select({ id: customerPackageEntitlementsTable.id })
+      .from(customerPackageEntitlementsTable)
+      .where(
+        and(
+          eq(customerPackageEntitlementsTable.customerId, usersTable.id),
+          eq(customerPackageEntitlementsTable.status, "active"),
+          gt(customerPackageEntitlementsTable.remainingUses, 0),
+          lte(customerPackageEntitlementsTable.validFrom, now),
+          or(
+            isNull(customerPackageEntitlementsTable.expiresAt),
+            gt(customerPackageEntitlementsTable.expiresAt, now),
+          ),
+          or(
+            eq(customerPackageEntitlementsTable.branchIds, []),
+            arrayContains(customerPackageEntitlementsTable.branchIds, [branchId]),
+          ),
+        ),
+      ),
+  );
   const [customer] = await db
     .select({ id: usersTable.id, name: usersTable.name })
     .from(usersTable)
-    .innerJoin(washSessionsTable, eq(washSessionsTable.userId, usersTable.id))
-    .innerJoin(washBoxesTable, eq(washBoxesTable.id, washSessionsTable.boxId))
     .where(
       and(
         eq(usersTable.id, customerId),
         eq(usersTable.role, "customer"),
-        eq(washBoxesTable.branchId, branchId),
+        or(hasBranchHistory, hasEligiblePackage),
       ),
     )
     .limit(1);
@@ -40,48 +90,130 @@ export async function findBranchCustomerAtBranch(branchId: number, customerId: n
 }
 
 export async function listBranchCustomers(branchId: number, search: string) {
-  const searchPattern = `%${escapeLike(search.trim())}%`;
-  const lastVisitAtBranch = max(washSessionsTable.startTime);
+  const trimmedSearch = search.trim();
+  const searchPattern = `%${escapeLike(trimmedSearch)}%`;
+  const normalizedPlateSearch = trimmedSearch.toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const now = new Date();
+  const hasBranchHistory = exists(
+    db
+      .select({ id: washSessionsTable.id })
+      .from(washSessionsTable)
+      .innerJoin(washBoxesTable, eq(washBoxesTable.id, washSessionsTable.boxId))
+      .where(
+        and(
+          eq(washSessionsTable.userId, usersTable.id),
+          eq(washBoxesTable.branchId, branchId),
+        ),
+      ),
+  );
+  const hasEligiblePackage = exists(
+    db
+      .select({ id: customerPackageEntitlementsTable.id })
+      .from(customerPackageEntitlementsTable)
+      .where(
+        and(
+          eq(customerPackageEntitlementsTable.customerId, usersTable.id),
+          eq(customerPackageEntitlementsTable.status, "active"),
+          gt(customerPackageEntitlementsTable.remainingUses, 0),
+          lte(customerPackageEntitlementsTable.validFrom, now),
+          or(
+            isNull(customerPackageEntitlementsTable.expiresAt),
+            gt(customerPackageEntitlementsTable.expiresAt, now),
+          ),
+          or(
+            eq(customerPackageEntitlementsTable.branchIds, []),
+            arrayContains(customerPackageEntitlementsTable.branchIds, [branchId]),
+          ),
+        ),
+      ),
+  );
+  const searchMatches = [
+    ilike(usersTable.name, searchPattern),
+    ilike(usersTable.phone, searchPattern),
+  ];
+  if (normalizedPlateSearch.length >= 3) {
+    searchMatches.push(
+      exists(
+        db
+          .select({ id: vehiclePlateHistoryTable.id })
+          .from(vehiclePlateHistoryTable)
+          .innerJoin(vehiclesTable, eq(vehiclesTable.id, vehiclePlateHistoryTable.vehicleId))
+          .leftJoin(
+            vehicleCustomerLinksTable,
+            and(
+              eq(vehicleCustomerLinksTable.vehicleId, vehiclesTable.id),
+              eq(vehicleCustomerLinksTable.status, "active"),
+            ),
+          )
+          .where(
+            and(
+              isNull(vehiclePlateHistoryTable.effectiveTo),
+              ilike(vehiclePlateHistoryTable.normalizedPlate, `%${escapeLike(normalizedPlateSearch)}%`),
+              or(
+                eq(vehiclesTable.customerId, usersTable.id),
+                eq(vehicleCustomerLinksTable.customerId, usersTable.id),
+              ),
+            ),
+          ),
+      ),
+    );
+  }
 
-  const rows = await db
+  const candidates = await db
     .select({
       id: usersTable.id,
       name: usersTable.name,
       phone: usersTable.phone,
       membershipTier: usersTable.membershipTier,
-      visitsAtBranch: count(washSessionsTable.id),
-      lastVisitAtBranch,
     })
     .from(usersTable)
-    .innerJoin(washSessionsTable, eq(washSessionsTable.userId, usersTable.id))
+    .where(
+      and(
+        eq(usersTable.role, "customer"),
+        or(...searchMatches),
+        or(hasBranchHistory, hasEligiblePackage),
+      ),
+    )
+    .orderBy(usersTable.name)
+    .limit(200);
+  if (!candidates.length) return [];
+
+  const activityRows = await db
+    .select({
+      customerId: washSessionsTable.userId,
+      visitsAtBranch: count(washSessionsTable.id),
+      lastVisitAtBranch: max(washSessionsTable.startTime),
+    })
+    .from(washSessionsTable)
     .innerJoin(washBoxesTable, eq(washBoxesTable.id, washSessionsTable.boxId))
     .where(
       and(
         eq(washBoxesTable.branchId, branchId),
-        eq(usersTable.role, "customer"),
-        or(
-          ilike(usersTable.name, searchPattern),
-          ilike(usersTable.phone, searchPattern),
-        ),
+        inArray(washSessionsTable.userId, candidates.map((customer) => customer.id)),
       ),
     )
-    .groupBy(
-      usersTable.id,
-      usersTable.name,
-      usersTable.phone,
-      usersTable.membershipTier,
-    )
-    .orderBy(desc(lastVisitAtBranch))
-    .limit(30);
+    .groupBy(washSessionsTable.userId);
+  const activityByCustomer = new Map(
+    activityRows.map((row) => [row.customerId, row]),
+  );
 
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    phoneMasked: maskPhone(row.phone),
-    membershipTier: row.membershipTier,
-    visitsAtBranch: row.visitsAtBranch,
-    lastVisitAtBranch: toIsoString(row.lastVisitAtBranch),
-  }));
+  return candidates
+    .map((row) => {
+      const activity = activityByCustomer.get(row.id);
+      return {
+        id: row.id,
+        name: row.name,
+        phoneMasked: maskPhone(row.phone),
+        membershipTier: row.membershipTier,
+        visitsAtBranch: activity?.visitsAtBranch ?? 0,
+        lastVisitAtBranch: activity?.lastVisitAtBranch?.toISOString() ?? null,
+      };
+    })
+    .sort((left, right) =>
+      (right.lastVisitAtBranch ?? "").localeCompare(left.lastVisitAtBranch ?? "") ||
+      left.name.localeCompare(right.name),
+    )
+    .slice(0, 30);
 }
 
 export async function getBranchCustomer(branchId: number, customerId: number) {

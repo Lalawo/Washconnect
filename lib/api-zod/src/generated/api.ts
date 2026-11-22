@@ -1389,7 +1389,7 @@ export const GetBranchResponse = zod.object({
 
 
 /**
- * @summary Search customers with wash history at this branch
+ * @summary Search branch customers and customers with an eligible package
  */
 export const listBranchCustomersQueryQMin = 2;
 export const listBranchCustomersQueryQMax = 80;
@@ -1407,7 +1407,7 @@ export const ListBranchCustomersResponseItem = zod.object({
   "phoneMasked": zod.string(),
   "membershipTier": zod.enum(['bronze', 'silver', 'gold', 'platinum']),
   "visitsAtBranch": zod.number(),
-  "lastVisitAtBranch": zod.string()
+  "lastVisitAtBranch": zod.string().nullable()
 })
 export const ListBranchCustomersResponse = zod.array(ListBranchCustomersResponseItem)
 
@@ -6869,6 +6869,7 @@ export const ReviewAnprEventResponse = zod.object({
   "paid": zod.boolean(),
   "orderConfirmed": zod.boolean(),
   "packageHeld": zod.boolean(),
+  "customerPackageId": zod.number().nullable(),
   "handoverConfirmed": zod.boolean(),
   "reworkCount": zod.number(),
   "notes": zod.array(zod.string()),
@@ -6916,6 +6917,7 @@ export const ListOperationVisitsResponseItem = zod.object({
   "paid": zod.boolean(),
   "orderConfirmed": zod.boolean(),
   "packageHeld": zod.boolean(),
+  "customerPackageId": zod.number().nullable(),
   "handoverConfirmed": zod.boolean(),
   "reworkCount": zod.number(),
   "notes": zod.array(zod.string()),
@@ -7017,6 +7019,7 @@ export const UpdateOperationVisitResponse = zod.object({
   "paid": zod.boolean(),
   "orderConfirmed": zod.boolean(),
   "packageHeld": zod.boolean(),
+  "customerPackageId": zod.number().nullable(),
   "handoverConfirmed": zod.boolean(),
   "reworkCount": zod.number(),
   "notes": zod.array(zod.string()),
@@ -7075,6 +7078,7 @@ export const ConfirmOperationOrderResponse = zod.object({
   "paid": zod.boolean(),
   "orderConfirmed": zod.boolean(),
   "packageHeld": zod.boolean(),
+  "customerPackageId": zod.number().nullable(),
   "handoverConfirmed": zod.boolean(),
   "reworkCount": zod.number(),
   "notes": zod.array(zod.string()),
@@ -7155,6 +7159,7 @@ export const ApplyOperationVisitActionResponse = zod.object({
   "paid": zod.boolean(),
   "orderConfirmed": zod.boolean(),
   "packageHeld": zod.boolean(),
+  "customerPackageId": zod.number().nullable(),
   "handoverConfirmed": zod.boolean(),
   "reworkCount": zod.number(),
   "notes": zod.array(zod.string()),

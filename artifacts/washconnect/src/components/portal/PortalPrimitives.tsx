@@ -39,16 +39,16 @@ export function PageHeading({
   action?: ReactNode;
 }) {
   return (
-    <div className="mb-7 flex flex-col gap-4 border-b border-[#d9e5e3] pb-6 md:flex-row md:items-end md:justify-between">
-      <div>
-        <div className="mb-2 flex items-center gap-2 text-[10px] font-bold uppercase tracking-[.2em] text-[#187276]">
+    <div className="module-heading mb-5 flex flex-col gap-3 rounded-2xl border border-[#d9e5e3] bg-[linear-gradient(115deg,#f0f7f4_0%,#ffffff_72%)] p-4 shadow-[0_2px_8px_rgba(23,54,57,.035)] sm:p-5 md:flex-row md:items-center md:justify-between">
+      <div className="min-w-0">
+        <div className="mb-1.5 inline-flex items-center gap-1.5 rounded-full border border-[#d4e7df] bg-white/80 px-2.5 py-1 text-[9px] font-bold uppercase tracking-[.16em] text-[#187276]">
           <span className="h-1.5 w-1.5 rounded-full bg-[#35a596]" />
           {eyebrow}
         </div>
-        <h1 className="text-[clamp(1.8rem,3vw,2.55rem)] font-semibold leading-tight tracking-[-.045em] text-[#1b3035]">{title}</h1>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#687d81]">{description}</p>
+        <h1 className="text-[clamp(1.55rem,2.4vw,2rem)] font-semibold leading-tight tracking-[-.04em] text-[#1b3035]">{title}</h1>
+        <p className="mt-1.5 max-w-3xl text-xs leading-5 text-[#687d81]">{description}</p>
       </div>
-      {action && <div className="flex shrink-0 items-center gap-2">{action}</div>}
+      {action && <div className="wc-header-actions flex shrink-0 flex-wrap items-center gap-2">{action}</div>}
     </div>
   );
 }
@@ -58,7 +58,7 @@ export function Module({ children }: { children: ReactNode }) {
 }
 
 export function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-xl border border-[#dce7e5] bg-[#fffefa] shadow-[0_2px_8px_rgba(23,54,57,.035)] ${className}`}>{children}</section>;
+  return <section className={`rounded-xl border border-[#dce7e5] bg-white shadow-[0_2px_8px_rgba(23,54,57,.035)] ${className}`}>{children}</section>;
 }
 
 export function StatusTag({ value }: { value: string }) {
@@ -96,20 +96,20 @@ export function StatusTag({ value }: { value: string }) {
     "exited": "Đã rời trạm",
   };
   const tone = ["active", "open", "paid", "recorded"].includes(normalized)
-    ? "border-[#c3e5d8] bg-[#eef8f2] text-[#237152]"
+    ? "border-[#c3e5d8] bg-[#eef8f2] text-[#237152] before:bg-[#3c9a70]"
     : ["suspended", "maintenance", "critical", "error", "refunded"].includes(normalized)
-      ? "border-[#efd5cf] bg-[#fff3ef] text-[#a44e3d]"
+      ? "border-[#efd5cf] bg-[#fff3ef] text-[#a44e3d] before:bg-[#c96b58]"
       : ["unassigned", "pending", "warning", "terms_missing", "receivable", "partially_refunded"].includes(normalized)
-        ? "border-[#eadcb4] bg-[#fff9e9] text-[#876a1f]"
-        : "border-[#dce4e2] bg-[#f2f6f4] text-[#627572]";
-  return <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.08em] ${tone}`}>{labels[normalized] ?? (value || "Không xác định")}</span>;
+        ? "border-[#eadcb4] bg-[#fff9e9] text-[#876a1f] before:bg-[#c39b3c]"
+        : "border-[#dce4e2] bg-[#f2f6f4] text-[#627572] before:bg-[#829590]";
+  return <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-semibold tracking-[.01em] before:h-1.5 before:w-1.5 before:shrink-0 before:rounded-full ${tone}`}>{labels[normalized] ?? (value || "Không xác định")}</span>;
 }
 
 export function LoadingRows({ rows = 5 }: { rows?: number }) {
   return (
-    <div className="space-y-3 p-5" aria-label="Đang tải dữ liệu">
+    <div className="space-y-2.5 p-4" aria-label="Đang tải dữ liệu">
       {Array.from({ length: rows }, (_, index) => (
-        <div className="h-11 animate-pulse rounded-lg bg-[#edf3f1]" key={index} />
+        <div className="h-9 animate-pulse rounded-lg bg-[#edf3f1]" key={index} />
       ))}
     </div>
   );
@@ -162,7 +162,7 @@ export function ActionButton({
     : kind === "secondary"
       ? "border border-[#cbdad7] bg-[#f9fcfa] text-[#31575a] hover:bg-[#eff7f4]"
       : "text-[#597170] hover:bg-[#eff6f3]";
-  return <button type={type} onClick={onClick} disabled={disabled} data-testid={testId} className={`inline-flex min-h-10 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed ${style}`}>{children}</button>;
+  return <button type={type} onClick={onClick} disabled={disabled} data-testid={testId} className={`inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3.5 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7bb9ae] focus-visible:ring-offset-2 disabled:cursor-not-allowed ${style}`}>{children}</button>;
 }
 
 export function Dialog({
@@ -176,12 +176,12 @@ export function Dialog({
 }) {
   return (
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-[#17383a]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section className="max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border border-[#d6e3e0] bg-[#fffefa] shadow-[0_24px_90px_rgba(13,46,48,.22)] sm:max-w-lg sm:rounded-2xl" role="dialog" aria-modal="true" aria-labelledby="wc-dialog-title">
-        <header className="flex items-center justify-between border-b border-[#e4ece9] px-5 py-4">
-          <h2 id="wc-dialog-title" className="text-lg font-semibold tracking-tight text-[#20383a]">{title}</h2>
-          <button onClick={onClose} aria-label="Đóng hộp thoại" className="rounded-md p-2 text-[#738684] hover:bg-[#eef5f2]" data-testid="button-close-dialog"><X className="h-4 w-4" /></button>
+      <section className="max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border border-[#d6e3e0] bg-white shadow-[0_24px_90px_rgba(13,46,48,.22)] sm:max-w-xl sm:rounded-2xl" role="dialog" aria-modal="true" aria-labelledby="wc-dialog-title">
+        <header className="sticky top-0 z-10 flex items-center justify-between border-b border-[#e4ece9] bg-white/95 px-4 py-3 backdrop-blur sm:px-5">
+          <h2 id="wc-dialog-title" className="text-base font-semibold tracking-tight text-[#20383a]">{title}</h2>
+          <button onClick={onClose} aria-label="Đóng hộp thoại" className="rounded-lg p-2 text-[#738684] transition hover:bg-[#eef5f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#79b9b4]" data-testid="button-close-dialog"><X className="h-4 w-4" /></button>
         </header>
-        <div className="p-5">{children}</div>
+        <div className="p-4 sm:p-5">{children}</div>
       </section>
     </div>
   );
@@ -193,7 +193,7 @@ export function Feedback({ message, error = false }: { message: string; error?: 
 }
 
 export function FormField({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
-  return <label className="block space-y-1.5"><span className="text-xs font-semibold text-[#385052]">{label}</span>{children}{hint && <span className="block text-[11px] leading-4 text-[#788987]">{hint}</span>}</label>;
+  return <label className="block space-y-1"><span className="text-[11px] font-semibold text-[#385052]">{label}</span>{children}{hint && <span className="block text-[10px] leading-4 text-[#788987]">{hint}</span>}</label>;
 }
 
 export function SubmitLabel({ pending, children }: { pending: boolean; children: ReactNode }) {
@@ -201,7 +201,7 @@ export function SubmitLabel({ pending, children }: { pending: boolean; children:
 }
 
 export function textInputClass() {
-  return "h-10 w-full rounded-lg border border-[#d5e1de] bg-white px-3 text-sm text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df] placeholder:text-[#9aabaa]";
+  return "min-h-9 w-full rounded-lg border border-[#d5e1de] bg-white px-3 py-2 text-xs text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df] placeholder:text-[#9aabaa]";
 }
 
 export function formatDate(value?: string | null) {

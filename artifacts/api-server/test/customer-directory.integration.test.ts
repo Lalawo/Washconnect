@@ -2,18 +2,23 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import {
   branchesTable,
+  customerPackageEntitlementsTable,
   db,
   membershipsTable,
+  servicePackagesTable,
   permissionsTable,
   pool,
   rolePermissionsTable,
   rolesTable,
+  vehiclePlateHistoryTable,
+  vehiclesTable,
   usersTable,
   washBoxesTable,
   washSessionsTable,
 } from "@workspace/db";
 import { eq, inArray } from "drizzle-orm";
 import {
+  findBranchCustomerAtBranch,
   getBranchCustomer,
   listBranchCustomers,
 } from "../src/lib/branch-customers";
@@ -22,6 +27,8 @@ import { syncBuiltInAccessControl } from "../src/routes/auth";
 let branchIds: number[] = [];
 let boxIds: number[] = [];
 let customerIds: number[] = [];
+let packageId: number | null = null;
+let vehicleId: number | null = null;
 let customerPhone = "";
 
 before(async () => {
@@ -59,6 +66,12 @@ before(async () => {
       {
         name: `Other Branch Customer ${unique.slice(5, 10)}`,
         phone: `091${unique.slice(0, 7)}`,
+        passwordHash: "integration-test-only",
+        role: "customer",
+      },
+      {
+        name: `Package Only Customer ${unique.slice(10, 15)}`,
+        phone: `092${unique.slice(0, 7)}`,
         passwordHash: "integration-test-only",
         role: "customer",
       },
@@ -112,9 +125,52 @@ before(async () => {
       startTime: new Date("2026-04-10T09:00:00.000Z"),
     },
   ]);
+
+  const [servicePackage] = await db
+    .insert(servicePackagesTable)
+    .values({
+      packageCode: `LOOKUP-${unique.slice(0, 8)}`,
+      packageName: "Branch eligible wash package",
+      includedUses: 5,
+      status: "active",
+    })
+    .returning({ id: servicePackagesTable.id });
+  packageId = servicePackage!.id;
+  await db.insert(customerPackageEntitlementsTable).values({
+    customerId: customerIds[2]!,
+    packageId,
+    totalUses: 5,
+    remainingUses: 5,
+    branchIds: [branchIds[1]!],
+    issueKey: `lookup-package-${unique}`,
+  });
+  const [vehicle] = await db
+    .insert(vehiclesTable)
+    .values({
+      customerId: customerIds[2]!,
+      plateNumber: "72Z-999.99",
+      vehicleType: "car",
+    })
+    .returning({ id: vehiclesTable.id });
+  vehicleId = vehicle!.id;
+  await db.insert(vehiclePlateHistoryTable).values({
+    vehicleId,
+    plateNumber: "72Z-999.99",
+    normalizedPlate: "72Z99999",
+  });
 });
 
 after(async () => {
+  if (customerIds.length) {
+    await db.delete(customerPackageEntitlementsTable).where(inArray(customerPackageEntitlementsTable.customerId, customerIds));
+  }
+  if (vehicleId !== null) {
+    await db.delete(vehiclePlateHistoryTable).where(eq(vehiclePlateHistoryTable.vehicleId, vehicleId));
+    await db.delete(vehiclesTable).where(eq(vehiclesTable.id, vehicleId));
+  }
+  if (packageId !== null) {
+    await db.delete(servicePackagesTable).where(eq(servicePackagesTable.id, packageId));
+  }
   if (customerIds.length) {
     await db.delete(washSessionsTable).where(inArray(washSessionsTable.userId, customerIds));
     await db.delete(membershipsTable).where(inArray(membershipsTable.userId, customerIds));
@@ -129,7 +185,7 @@ after(async () => {
   await pool.end();
 });
 
-test("branch customer search only returns customers with a session at that branch", async () => {
+test("branch lookup finds local history, eligible package owners, and known plates", async () => {
   const [branchA, branchB] = branchIds;
   const [linkedCustomer, otherCustomer] = customerIds;
   assert.ok(branchA && branchB && linkedCustomer && otherCustomer);
@@ -145,6 +201,18 @@ test("branch customer search only returns customers with a session at that branc
   const otherBranchResults = await listBranchCustomers(branchB, "Other Branch Customer");
   assert.equal(otherBranchResults.length, 1);
   assert.equal(otherBranchResults[0]!.id, otherCustomer);
+
+  const packageOnlyId = customerIds[2]!;
+  const packageHolderResults = await listBranchCustomers(branchB, "Package Only Customer");
+  assert.equal(packageHolderResults.length, 1);
+  assert.equal(packageHolderResults[0]!.id, packageOnlyId);
+  assert.equal(packageHolderResults[0]!.visitsAtBranch, 0);
+  assert.equal(packageHolderResults[0]!.lastVisitAtBranch, null);
+  assert.equal((await findBranchCustomerAtBranch(branchB, packageOnlyId))?.id, packageOnlyId);
+
+  const plateMatchResults = await listBranchCustomers(branchB, "72Z-999.99");
+  assert.equal(plateMatchResults.length, 1);
+  assert.equal(plateMatchResults[0]!.id, packageOnlyId);
 });
 
 test("customer detail returns only this branch's sessions and no wallet or card secret", async () => {

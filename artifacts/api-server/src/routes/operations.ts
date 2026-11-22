@@ -187,6 +187,7 @@ export async function getOperationVisitView(id: number) {
     paid: row.order ? isPaymentCleared(row.order.paymentStatus) : false,
     orderConfirmed: !!row.order,
     packageHeld: row.order?.packageHeld ?? false,
+    customerPackageId: row.order?.customerPackageId ?? null,
     handoverConfirmed: row.visit.handoverConfirmed,
     reworkCount: row.visit.reworkCount,
     notes: events.map(
@@ -454,6 +455,7 @@ router.get("/operations/visits", async (req, res): Promise<void> => {
       customer: visit.customerName,
       customerKind: visit.customerKind,
       customerId: visit.customerId,
+      vehicleId: visit.vehicleId,
       mode: visit.washMode,
       status: visit.status,
       services: order?.services ?? [],
@@ -462,6 +464,7 @@ router.get("/operations/visits", async (req, res): Promise<void> => {
       paid: order ? isPaymentCleared(order.paymentStatus) : false,
       orderConfirmed: !!order,
       packageHeld: order?.packageHeld ?? false,
+      customerPackageId: order?.customerPackageId ?? null,
       handoverConfirmed: visit.handoverConfirmed,
       reworkCount: visit.reworkCount,
       notes: (eventsByVisit.get(visit.id) ?? []).map(
@@ -633,20 +636,7 @@ router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
       if (existingOrder) return { error: "locked" as const };
 
       const getLinkedCustomer = async (customerId: number) => {
-        const [customer] = await tx
-          .select({ id: usersTable.id, name: usersTable.name })
-          .from(usersTable)
-          .innerJoin(washSessionsTable, eq(washSessionsTable.userId, usersTable.id))
-          .innerJoin(washBoxesTable, eq(washBoxesTable.id, washSessionsTable.boxId))
-          .where(
-            and(
-              eq(usersTable.id, customerId),
-              eq(usersTable.role, "customer"),
-              eq(washBoxesTable.branchId, visit.branchId),
-            ),
-          )
-          .limit(1);
-        return customer ?? null;
+        return findBranchCustomerAtBranch(visit.branchId, customerId);
       };
 
       const patch: Partial<typeof washVisitsTable.$inferInsert> = { updatedAt: new Date() };
@@ -696,6 +686,36 @@ router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
         }
       }
       if (parsed.data.mode !== undefined) patch.washMode = parsed.data.mode;
+      if (patch.customerId !== undefined || parsed.data.plate !== undefined) {
+        const linkedCustomerId =
+          patch.customerId !== undefined ? patch.customerId : visit.customerId;
+        if (!linkedCustomerId) {
+          patch.vehicleId = null;
+        } else {
+          const updatedPlate = normalizePlate(parsed.data.plate ?? visit.plateNumber);
+          const plateMatches = await tx
+            .select({ vehicleId: vehiclePlateHistoryTable.vehicleId })
+            .from(vehiclePlateHistoryTable)
+            .innerJoin(vehiclesTable, eq(vehiclePlateHistoryTable.vehicleId, vehiclesTable.id))
+            .leftJoin(vehicleCustomerLinksTable, and(
+              eq(vehicleCustomerLinksTable.vehicleId, vehiclesTable.id),
+              eq(vehicleCustomerLinksTable.status, "active"),
+            ))
+            .where(and(
+              eq(vehiclePlateHistoryTable.normalizedPlate, plateKey(updatedPlate)),
+              isNull(vehiclePlateHistoryTable.effectiveTo),
+              or(
+                eq(vehiclesTable.customerId, linkedCustomerId),
+                and(
+                  eq(vehicleCustomerLinksTable.customerId, linkedCustomerId),
+                  eq(vehicleCustomerLinksTable.status, "active"),
+                ),
+              ),
+            ));
+          const uniqueVehicleIds = [...new Set(plateMatches.map(({ vehicleId }) => vehicleId))];
+          patch.vehicleId = uniqueVehicleIds.length === 1 ? uniqueVehicleIds[0]! : null;
+        }
+      }
       await tx.update(washVisitsTable).set(patch).where(eq(washVisitsTable.id, visit.id));
       await tx.insert(washVisitEventsTable).values({
         visitId: visit.id,

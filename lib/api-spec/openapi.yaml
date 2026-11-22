@@ -1119,7 +1119,7 @@ paths:
     get:
       operationId: listBranchCustomers
       tags: [customers]
-      summary: Search customers with wash history at this branch
+      summary: Search branch customers and customers with an eligible package
       parameters:
         - name: branchId
           in: query
@@ -5687,7 +5687,7 @@ components:
 
     OperationVisit:
       type: object
-      required: [id, publicId, branchId, plate, confidence, lane, type, customer, customerKind, customerId, vehicleId, mode, status, services, paymentMethod, paymentStatus, paid, orderConfirmed, packageHeld, handoverConfirmed, reworkCount, notes, totalAmount, arrivedAt]
+      required: [id, publicId, branchId, plate, confidence, lane, type, customer, customerKind, customerId, vehicleId, mode, status, services, paymentMethod, paymentStatus, paid, orderConfirmed, packageHeld, customerPackageId, handoverConfirmed, reworkCount, notes, totalAmount, arrivedAt]
       properties:
         id:
           type: integer
@@ -5743,6 +5743,8 @@ components:
           type: boolean
         packageHeld:
           type: boolean
+        customerPackageId:
+          type: ["integer", "null"]
         handoverConfirmed:
           type: boolean
         reworkCount:
@@ -8790,7 +8792,7 @@ components:
         visitsAtBranch:
           type: integer
         lastVisitAtBranch:
-          type: string
+          type: ["string", "null"]
 
     BranchCustomerDetail:
       type: object

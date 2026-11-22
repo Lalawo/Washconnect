@@ -13,6 +13,7 @@ import {
   appUsersTable,
   auditLogsTable,
   branchesTable,
+  customerPackageEntitlementsTable,
   db,
   organizationsTable,
   partnersTable,
@@ -37,6 +38,8 @@ import {
   locationZonesTable,
   locationsTable,
   membershipsTable,
+  packageLedgerTable,
+  servicePackagesTable,
   washModelsTable,
   operationShiftsTable,
   pool,
@@ -56,6 +59,8 @@ let branchId: number | undefined;
 let customerId: number | undefined;
 let otherCustomerId: number | undefined;
 let membershipId: number | undefined;
+let packageEntitlementId: number | undefined;
+let servicePackageId: number | undefined;
 let boxId: number | undefined;
 let boxCode = "";
 let testLocationId: string | undefined;
@@ -197,6 +202,28 @@ before(async () => {
     .values({ userId: customerId, cardNumber: `OPS-${unique.slice(0, 8)}` })
     .returning({ id: membershipsTable.id });
   membershipId = membership.id;
+  const [servicePackage] = await db
+    .insert(servicePackagesTable)
+    .values({
+      packageCode: `OPS-PACKAGE-${unique.slice(0, 8)}`,
+      packageName: "Operations integration package",
+      includedUses: 5,
+      status: "active",
+    })
+    .returning({ id: servicePackagesTable.id });
+  servicePackageId = servicePackage!.id;
+  const [packageEntitlement] = await db
+    .insert(customerPackageEntitlementsTable)
+    .values({
+      customerId,
+      packageId: servicePackageId,
+      totalUses: 5,
+      remainingUses: 5,
+      branchIds: [branchId],
+      issueKey: `ops-package-${unique}`,
+    })
+    .returning({ id: customerPackageEntitlementsTable.id });
+  packageEntitlementId = packageEntitlement!.id;
 
   boxCode = `OPS-TEST-${crypto.randomUUID()}`;
   const [box] = await db
@@ -360,6 +387,13 @@ after(async () => {
     }
     if (membershipId !== undefined) {
       await db.delete(membershipsTable).where(eq(membershipsTable.id, membershipId));
+    }
+    if (packageEntitlementId !== undefined) {
+      await db.delete(packageLedgerTable).where(eq(packageLedgerTable.entitlementId, packageEntitlementId));
+      await db.delete(customerPackageEntitlementsTable).where(eq(customerPackageEntitlementsTable.id, packageEntitlementId));
+    }
+    if (servicePackageId !== undefined) {
+      await db.delete(servicePackagesTable).where(eq(servicePackagesTable.id, servicePackageId));
     }
     if (customerId !== undefined && otherCustomerId !== undefined) {
       await db.delete(usersTable).where(inArray(usersTable.id, [customerId, otherCustomerId]));
@@ -838,6 +872,37 @@ test("prices orders by vehicle and wash mode, and honors branch service override
     );
     assert.equal(otherCustomerOrder.response.status, 409);
     assert.equal(otherCustomerOrder.body.error, "Gói thành viên không thuộc khách hàng của lượt xe.");
+
+    assert.ok(packageEntitlementId);
+    const packageVisit = await post("/operations/visits", {
+      ...visitPayload(`PKG-${testRunId.slice(0, 12)}`),
+      customer: "Name supplied by staff",
+      customerKind: "customer",
+      customerId,
+    });
+    assert.equal(packageVisit.response.status, 201);
+    const customerPackageOrder = await post(`/operations/visits/${packageVisit.body.id}/confirm-order`, {
+      services: [serviceCodes.matrix],
+      paymentMethod: "package",
+      customerPackageId: packageEntitlementId,
+    });
+    assert.equal(customerPackageOrder.response.status, 200, JSON.stringify(customerPackageOrder.body));
+    assert.equal(customerPackageOrder.body.customerPackageId, packageEntitlementId);
+    assert.equal(customerPackageOrder.body.packageHeld, true);
+    const persistedPackageVisit = await get(`/operations/visits?branchId=${branchId}`);
+    assert.ok(Array.isArray(persistedPackageVisit.body));
+    const listedVisit = (persistedPackageVisit.body as Record<string, unknown>[])
+      .find((visit) => visit.id === packageVisit.body.id);
+    assert.equal(listedVisit?.customerPackageId, packageEntitlementId);
+    const [reservedPackage] = await db
+      .select({
+        remainingUses: customerPackageEntitlementsTable.remainingUses,
+        reservedUses: customerPackageEntitlementsTable.reservedUses,
+      })
+      .from(customerPackageEntitlementsTable)
+      .where(eq(customerPackageEntitlementsTable.id, packageEntitlementId));
+    assert.equal(reservedPackage?.remainingUses, 4);
+    assert.equal(reservedPackage?.reservedUses, 1);
 
     const openedShift = await post("/operations/shifts/open", { branchId, openingCash: 1000 });
     assert.equal(openedShift.response.status, 201, JSON.stringify(openedShift.body));

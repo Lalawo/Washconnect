@@ -258,7 +258,7 @@ export function PortalShell({
             </> : null}
           </nav>
         </div>
-        <main className="mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-5 lg:py-5">{children}</main>
+        <main className={`wc-portal-main mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-5 lg:py-5 ${isAdmin ? "wc-superadmin" : ""}`}>{children}</main>
         <footer className="flex items-center justify-between border-t border-[#e0e9e5] px-3 py-3 text-[9px] text-[#8a9b96] sm:px-5"><span>WashConnect · Tenant-scoped management</span><span className="hidden items-center gap-1.5 sm:flex"><FileChartColumn size={11} /> Activity is limited to assigned scope</span></footer>
       </div>
     </div>

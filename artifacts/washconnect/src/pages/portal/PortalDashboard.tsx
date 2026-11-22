@@ -47,27 +47,27 @@ export function PortalDashboard({ authContext }: { authContext?: PortalAuthConte
           ) : (
             <Panel className="px-5 py-6 text-sm text-[#6c807e]">Chưa có dữ liệu báo cáo trong phạm vi này.</Panel>
           )}
-          <div className="mt-5 grid gap-5 xl:grid-cols-[1.45fr_.8fr]">
+          <div className="mt-4 grid gap-4 xl:grid-cols-[1.45fr_.8fr]">
             <Panel className="overflow-hidden">
-              <div className="flex items-start justify-between gap-3 border-b border-[#e2ebe8] px-5 py-4">
+              <div className="flex items-start justify-between gap-3 border-b border-[#e2ebe8] px-4 py-3.5">
                 <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#43827d]">Cần chú ý</p><h2 className="mt-1 text-base font-semibold text-[#263f41]">Cảnh báo mạng lưới</h2></div>
                 <span className="rounded-full bg-[#edf5f2] px-2.5 py-1 font-mono text-xs text-[#52736f]">{alertsQuery.data?.length ?? "—"}</span>
               </div>
               {alertsQuery.isLoading ? <div className="p-5"><div className="h-24 animate-pulse rounded-lg bg-[#edf3f1]" /></div>
                 : alertsQuery.isError ? <QueryState loading={false} error={alertsQuery.error} onRetry={() => void alertsQuery.refetch()} />
-                  : alertsQuery.data?.length ? <div className="divide-y divide-[#edf1ef]">{alertsQuery.data.map((alert) => <div key={alert.id} className="flex gap-3 px-5 py-4" data-testid={`alert-row-${alert.id}`}><span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${alert.level === "critical" || alert.level === "error" ? "bg-[#c96751]" : alert.level === "warning" ? "bg-[#c79c42]" : "bg-[#4f9a8b]"}`} /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="text-sm font-semibold text-[#304649]">{alert.message}</p><StatusTag value={alert.level} /></div><p className="mt-1 text-xs text-[#7b8e8c]">{alert.branchName || "Toàn mạng lưới"}{alert.deviceType ? ` · ${alert.deviceType}` : ""} · {new Date(alert.createdAt).toLocaleString("vi-VN")}</p></div></div>)}</div>
+                  : alertsQuery.data?.length ? <div className="divide-y divide-[#edf1ef]">{alertsQuery.data.map((alert) => <div key={alert.id} className="flex gap-2.5 px-4 py-3" data-testid={`alert-row-${alert.id}`}><span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${alert.level === "critical" || alert.level === "error" ? "bg-[#c96751]" : alert.level === "warning" ? "bg-[#c79c42]" : "bg-[#4f9a8b]"}`} /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-semibold text-[#304649]">{alert.message}</p><StatusTag value={alert.level} /></div><p className="mt-1 text-[10px] text-[#7b8e8c]">{alert.branchName || "Toàn mạng lưới"}{alert.deviceType ? ` · ${alert.deviceType}` : ""} · {new Date(alert.createdAt).toLocaleString("vi-VN")}</p></div></div>)}</div>
                     : <QueryState loading={false} error={undefined} onRetry={() => void alertsQuery.refetch()} empty emptyTitle="Không có cảnh báo" />}
             </Panel>
             <Panel className="flex flex-col justify-between overflow-hidden">
-              <div className="p-5">
+              <div className="p-4">
                 <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-[#e6f2ef] text-[#176c70]"><MapPin className="h-5 w-5" /></div>
                 <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#43827d]">Nền tảng điều hành</p>
-                <h2 className="mt-2 text-xl font-semibold tracking-tight text-[#243d3f]">Quản trị toàn mạng lưới</h2>
-                <p className="mt-2 text-sm leading-6 text-[#718381]">Quản lý tổ chức, đối tác và các địa điểm cũ tạo nên phạm vi vận hành.</p>
+                <h2 className="mt-2 text-lg font-semibold tracking-tight text-[#243d3f]">Quản trị toàn mạng lưới</h2>
+                <p className="mt-1.5 text-xs leading-5 text-[#718381]">Quản lý tổ chức, đối tác và địa điểm trong phạm vi vận hành.</p>
               </div>
-              <div className="flex flex-wrap gap-2 border-t border-[#e7eeeb] bg-[#f7faf8] p-4">
-                <Link href="/organizations" className="inline-flex items-center gap-1.5 rounded-lg bg-[#176c70] px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-[#105b60]">Tổ chức <ArrowUpRight className="h-3.5 w-3.5" /></Link>
-                <Link href="/locations" className="inline-flex items-center gap-1.5 rounded-lg border border-[#cfddda] px-3.5 py-2.5 text-xs font-semibold text-[#3c6263] hover:bg-white">Địa điểm <ArrowUpRight className="h-3.5 w-3.5" /></Link>
+              <div className="flex flex-wrap gap-2 border-t border-[#e7eeeb] bg-[#f7faf8] p-3.5">
+                <Link href="/organizations" className="inline-flex items-center gap-1.5 rounded-lg bg-[#176c70] px-3 py-2 text-[11px] font-semibold text-white hover:bg-[#105b60]">Tổ chức <ArrowUpRight className="h-3.5 w-3.5" /></Link>
+                <Link href="/locations" className="inline-flex items-center gap-1.5 rounded-lg border border-[#cfddda] px-3 py-2 text-[11px] font-semibold text-[#3c6263] hover:bg-white">Địa điểm <ArrowUpRight className="h-3.5 w-3.5" /></Link>
               </div>
             </Panel>
           </div>
@@ -79,13 +79,15 @@ export function PortalDashboard({ authContext }: { authContext?: PortalAuthConte
             {biQuery.isError ? <div className="p-5"><QueryState loading={false} error={biQuery.error} onRetry={() => void biQuery.refetch()} /></div> : biQuery.isLoading ? <div className="grid gap-3 p-4 sm:grid-cols-2"><div className="h-24 animate-pulse rounded-lg bg-[#edf3f1]" /><div className="h-24 animate-pulse rounded-lg bg-[#edf3f1]" /></div> : bi && <div className="grid gap-3 border-b border-[#e2ebe8] p-4 sm:grid-cols-2"><Metric icon={<Activity />} label="Phiên đang hoạt động" value={activeSessions} caption="Tại địa điểm được cấp" /><Metric icon={<Waves />} label="Giá trị phiên 30 ngày" value={money(bi.summary.revenue)} caption="Phiên hoàn tất trong phạm vi" /><Metric icon={<ShieldCheck />} label="Thiết bị đang online" value={`${bi.summary.activeDevices} / ${bi.summary.totalDevices}`} caption={`${bi.summary.deviceUptimePercent}% online hiện tại`} /><Metric icon={<Building2 />} label="Khách quay lại" value={`${bi.summary.repeatCustomers} / ${bi.summary.uniqueCustomers}`} caption={`${bi.summary.repeatCustomerRate}% khách có nhiều phiên`} /></div>}
             {locationsQuery.isLoading ? <div className="p-5"><div className="h-32 animate-pulse rounded-lg bg-[#edf3f1]" /></div> : locationsQuery.isError ? <QueryState loading={false} error={locationsQuery.error} onRetry={() => void locationsQuery.refetch()} /> : locations.length ? <div className="divide-y divide-[#edf1ef]">{locations.map((location) => <div key={location.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-4" data-testid={`location-summary-${location.id}`}><div><p className="font-semibold text-[#304649]">{location.locationName}</p><p className="mt-1 font-mono text-[11px] text-[#7b8e8c]">{location.locationCode} · {location.address || "Chưa có địa chỉ"}</p></div><StatusTag value={location.status} /></div>)}</div> : <QueryState loading={false} onRetry={() => void locationsQuery.refetch()} empty emptyTitle="Chưa có địa điểm được phân công" />}
           </Panel>
-          <Panel className="p-5">
+          <Panel className="p-4">
             <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-[#e6f2ef] text-[#176c70]"><Activity className="h-5 w-5" /></div>
             <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#43827d]">Hàng đợi vận hành</p>
-            <h2 className="mt-2 text-xl font-semibold tracking-tight text-[#243d3f]">Theo dõi hoạt động tại trạm</h2>
-            <p className="mt-2 text-sm leading-6 text-[#718381]">Báo cáo, thiết bị và lượt xe chỉ hiển thị theo địa điểm được phân công; dữ liệu ngoài phạm vi không được trả về.</p>
-            <Link href="/operations" className="mt-5 inline-flex items-center gap-2 rounded-lg bg-[#176c70] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#105b60]">Mở vận hành <ArrowUpRight className="h-4 w-4" /></Link>
-            <Link href="/reports" className="ml-2 mt-5 inline-flex items-center gap-2 rounded-lg border border-[#cfddda] px-4 py-2.5 text-sm font-semibold text-[#3c6263] hover:bg-white">Mở báo cáo <ArrowUpRight className="h-4 w-4" /></Link>
+            <h2 className="mt-2 text-lg font-semibold tracking-tight text-[#243d3f]">Theo dõi hoạt động tại trạm</h2>
+            <p className="mt-1.5 text-xs leading-5 text-[#718381]">Báo cáo, thiết bị và lượt xe chỉ hiển thị theo địa điểm được phân công; dữ liệu ngoài phạm vi không được trả về.</p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Link href="/operations" className="inline-flex items-center gap-2 rounded-lg bg-[#176c70] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#105b60]">Mở vận hành <ArrowUpRight className="h-3.5 w-3.5" /></Link>
+              <Link href="/reports" className="inline-flex items-center gap-2 rounded-lg border border-[#cfddda] px-3.5 py-2 text-xs font-semibold text-[#3c6263] hover:bg-white">Mở báo cáo <ArrowUpRight className="h-3.5 w-3.5" /></Link>
+            </div>
           </Panel>
         </div>
       ) : (
@@ -96,7 +98,7 @@ export function PortalDashboard({ authContext }: { authContext?: PortalAuthConte
 }
 
 function Metric({ icon, label, value, caption }: { icon: import("react").ReactNode; label: string; value: number | string; caption: string }) {
-  return <Panel className="relative overflow-hidden p-4 sm:p-5"><div className="absolute right-0 top-0 h-20 w-20 translate-x-5 -translate-y-7 rounded-full bg-[#edf5f1]" /><div className="relative flex items-start justify-between gap-3"><div><p className="text-xs font-semibold text-[#728381]">{label}</p><p className="mt-3 font-mono text-[1.8rem] font-semibold tracking-[-.06em] text-[#20383b]">{value}</p></div><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#e6f2ee] text-[#267d77]">{icon}</span></div><p className="relative mt-3 text-[10px] text-[#879592]">{caption}</p></Panel>;
+  return <Panel className="relative overflow-hidden p-3.5"><div className="absolute right-0 top-0 h-16 w-16 translate-x-4 -translate-y-6 rounded-full bg-[#edf5f1]" /><div className="relative flex items-start justify-between gap-2.5"><div className="min-w-0"><p className="text-[11px] font-semibold leading-4 text-[#728381]">{label}</p><p className="mt-2 font-mono text-2xl font-semibold tracking-[-.06em] text-[#20383b]">{value}</p></div><span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#e6f2ee] text-[#267d77] [&>svg]:h-4 [&>svg]:w-4">{icon}</span></div><p className="relative mt-2 text-[9px] leading-4 text-[#879592]">{caption}</p></Panel>;
 }
 
 function money(value?: number) {

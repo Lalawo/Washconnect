@@ -2,26 +2,30 @@ import { useEffect, useMemo, useState } from "react";
 import {
   getListOperationVisitsQueryKey,
   getListOperationServicesQueryKey,
-  getListMembershipsQueryKey,
+  getListBranchCustomersQueryKey,
+  getListEligibleCustomerPackagesQueryKey,
+  getListBranchesQueryKey,
   useApplyOperationVisitAction,
   useConfirmOperationOrder,
   useCreateOperationVisit,
+  useListBranchCustomers,
   useListBranches,
-  useListMemberships,
+  useListEligibleCustomerPackages,
   useListOperationServices,
   useListOperationVisits,
   useUpdateOperationVisit,
+  type BranchCustomerListItem,
   type OperationOrderInput,
   type OperationVisit,
   type OperationVisitActionInput,
   type OperationVisitInput,
   type OperationVisitUpdate,
-  type MembershipListItem,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   AlertTriangle,
+  ArrowLeft,
   ArrowRight,
   Check,
   CheckCircle2,
@@ -57,9 +61,16 @@ type ServiceOption = {
 };
 
 type VisitDraft = Pick<OperationVisitInput, "plate" | "confidence" | "lane" | "type" | "customer" | "customerKind" | "mode"> & {
+  customerId: number | null;
   services: string[];
   paymentMethod: PaymentMethod;
-  membershipId: number | null;
+  customerPackageId: number | null;
+};
+type CustomerLookupQuery = {
+  data: BranchCustomerListItem[] | undefined;
+  isError: boolean;
+  isLoading: boolean;
+  error: unknown;
 };
 
 const statusLabels: Record<VisitStatus, string> = {
@@ -85,7 +96,7 @@ const paymentLabels: Record<PaymentMethod, string> = {
   cash: "Tiền mặt",
   qr: "QR (ghi nhận thủ công)",
   wallet: "Ví khách hàng",
-  package: "Gói thành viên",
+  package: "Gói dịch vụ khách hàng",
   corporate: "Công nợ doanh nghiệp",
 };
 const statusTone: Record<VisitStatus, string> = {
@@ -119,10 +130,11 @@ const emptyDraft = (): VisitDraft => ({
   type: "car",
   customer: "Khách vãng lai",
   customerKind: "walkin",
+  customerId: null,
   mode: "manual",
   services: [],
   paymentMethod: "cash",
-  membershipId: null,
+  customerPackageId: null,
 });
 
 const formatMoney = (amount: number) => new Intl.NumberFormat("vi-VN").format(amount) + " ₫";
@@ -136,15 +148,28 @@ const normalizedPlate = (value: string) => value.toUpperCase().replace(/[^A-Z0-9
 const getErrorMessage = (error: unknown) =>
   error instanceof Error ? error.message.replace(/^HTTP \d+ [^:]+:\s*/, "") : "Có lỗi xảy ra. Vui lòng thử lại.";
 
-export default function Operations() {
+type OperationBranchOption = { id: number; name: string; address?: string };
+
+export default function Operations({
+  branchOptions,
+  initialBranchId,
+  onBack,
+}: {
+  branchOptions?: OperationBranchOption[];
+  initialBranchId?: number;
+  onBack?: () => void;
+} = {}) {
   const queryClient = useQueryClient();
-  const branchesQuery = useListBranches();
-  const membershipsQuery = useListMemberships({
-    query: { queryKey: getListMembershipsQueryKey(), refetchInterval: 30000 },
+  const branchesQuery = useListBranches({
+    query: { queryKey: getListBranchesQueryKey(), enabled: !branchOptions },
   });
-  const branches = branchesQuery.data ?? [];
+  const branches = branchOptions ?? branchesQuery.data ?? [];
   const [branchId, setBranchId] = useState<number | null>(null);
-  const activeBranchId = branchId ?? branches[0]?.id ?? 1;
+  const activeBranchId = branches.some((branch) => branch.id === branchId)
+    ? branchId!
+    : branches.some((branch) => branch.id === initialBranchId)
+      ? initialBranchId!
+      : branches[0]?.id ?? 0;
   const serviceQuery = useListOperationServices(
     { branchId: activeBranchId },
     {
@@ -183,12 +208,6 @@ export default function Operations() {
     },
   );
   const visits = visitsQuery.data ?? [];
-  const eligibleMemberships = (membershipsQuery.data ?? []).filter((membership: MembershipListItem) =>
-    membership.status === "active" &&
-    (!membership.expiryDate || new Date(membership.expiryDate).getTime() > Date.now()) &&
-    membership.coveredVehicleTypes.includes(draft.type) &&
-    membership.coveredModes.includes(draft.mode),
-  );
   const createVisitMutation = useCreateOperationVisit();
   const updateVisitMutation = useUpdateOperationVisit();
   const confirmOrderMutation = useConfirmOperationOrder();
@@ -203,9 +222,59 @@ export default function Operations() {
   const [toast, setToast] = useState("");
   const [draft, setDraft] = useState<VisitDraft>(emptyDraft);
   const [arrivalDraft, setArrivalDraft] = useState<VisitDraft>(emptyDraft);
+  const [customerSearch, setCustomerSearch] = useState("");
   const [detailsSaved, setDetailsSaved] = useState(true);
 
   const selected = visits.find((visit) => visit.id === selectedId) ?? visits[0];
+  const lookupDraft = arrivalOpen ? arrivalDraft : draft;
+  const trimmedCustomerSearch = customerSearch.trim();
+  const customerLookupQuery = useListBranchCustomers(
+    {
+      branchId: activeBranchId,
+      q: trimmedCustomerSearch.length >= 2 ? trimmedCustomerSearch : "__",
+    },
+    {
+      query: {
+        queryKey: getListBranchCustomersQueryKey({
+          branchId: activeBranchId,
+          q: trimmedCustomerSearch.length >= 2 ? trimmedCustomerSearch : "__",
+        }),
+        enabled:
+          activeBranchId > 0 &&
+          lookupDraft.customerKind === "customer" &&
+          trimmedCustomerSearch.length >= 2,
+        staleTime: 15000,
+      },
+    },
+  );
+  const eligiblePackagesQuery = useListEligibleCustomerPackages(
+    {
+      customerId: draft.customerId ?? 1,
+      branchId: activeBranchId,
+      vehicleType: draft.type,
+      mode: draft.mode,
+      ...(selected?.vehicleId ? { vehicleId: selected.vehicleId } : {}),
+    },
+    {
+      query: {
+        queryKey: getListEligibleCustomerPackagesQueryKey({
+          customerId: draft.customerId ?? 1,
+          branchId: activeBranchId,
+          vehicleType: draft.type,
+          mode: draft.mode,
+          ...(selected?.vehicleId ? { vehicleId: selected.vehicleId } : {}),
+        }),
+        enabled:
+          !arrivalOpen &&
+          activeBranchId > 0 &&
+          !!draft.customerId &&
+          draft.customerKind === "customer" &&
+          !selected?.orderConfirmed,
+        staleTime: 10000,
+      },
+    },
+  );
+  const eligiblePackages = eligiblePackagesQuery.data ?? [];
   const queryKey = getListOperationVisitsQueryKey({ branchId: activeBranchId });
   const busy =
     createVisitMutation.isPending ||
@@ -214,8 +283,11 @@ export default function Operations() {
     actionMutation.isPending;
 
   useEffect(() => {
-    if (branchId === null && branches.length) setBranchId(branches[0].id);
-  }, [branchId, branches]);
+    if (!branches.some((branch) => branch.id === branchId) && branches.length) {
+      const preferred = branches.find((branch) => branch.id === initialBranchId);
+      setBranchId(preferred?.id ?? branches[0]!.id);
+    }
+  }, [branchId, branches, initialBranchId]);
 
   useEffect(() => {
     if (selected && selected.id !== selectedId) setSelectedId(selected.id);
@@ -230,11 +302,13 @@ export default function Operations() {
       type: selected.type,
       customer: selected.customer,
       customerKind: selected.customerKind,
+      customerId: selected.customerId,
       mode: selected.mode,
       services: selected.services.map((service) => service.id),
       paymentMethod: selected.paymentMethod,
-      membershipId: null,
+      customerPackageId: selected.customerPackageId,
     });
+    setCustomerSearch(selected.customerId ? selected.customer : "");
     setDetailsSaved(true);
   }, [selectedId]); // Refresh the edit draft only when staff choose a different visit.
 
@@ -301,7 +375,9 @@ export default function Operations() {
         type: updated.type,
         customer: updated.customer,
         customerKind: updated.customerKind,
+        customerId: updated.customerId,
         mode: updated.mode,
+        customerPackageId: updated.customerPackageId,
       }));
       setDetailsSaved(true);
       setToast(successMessage);
@@ -317,6 +393,10 @@ export default function Operations() {
       setToast("Vui lòng nhập biển số xe.");
       return;
     }
+    if (arrivalDraft.customerKind === "customer" && !arrivalDraft.customerId) {
+      setToast("Hãy tra cứu và chọn hồ sơ khách hàng trước khi tiếp nhận.");
+      return;
+    }
     const payload: OperationVisitInput = {
       branchId: activeBranchId,
       plate: arrivalDraft.plate.trim().toUpperCase(),
@@ -325,6 +405,9 @@ export default function Operations() {
       type: arrivalDraft.type,
       customer: arrivalDraft.customerKind === "walkin" ? "Khách vãng lai" : arrivalDraft.customer.trim(),
       customerKind: arrivalDraft.customerKind,
+      ...(arrivalDraft.customerKind === "customer" && arrivalDraft.customerId
+        ? { customerId: arrivalDraft.customerId }
+        : {}),
       mode: arrivalDraft.mode,
     };
     try {
@@ -333,6 +416,7 @@ export default function Operations() {
       setSelectedId(created.id);
       setArrivalOpen(false);
       setArrivalDraft(emptyDraft());
+      setCustomerSearch("");
       setToast("Đã lưu lượt xe mới vào hệ thống.");
     } catch (error) {
       setToast(getErrorMessage(error));
@@ -349,6 +433,7 @@ export default function Operations() {
         type: draft.type,
         customer: draft.customerKind === "walkin" ? "Khách vãng lai" : draft.customer.trim(),
         customerKind: draft.customerKind,
+        customerId: draft.customerKind === "customer" ? draft.customerId : null,
         mode: draft.mode,
       },
       "Đã xác nhận biển số và lưu thông tin tiếp nhận.",
@@ -376,8 +461,8 @@ export default function Operations() {
     const payload: OperationOrderInput = {
       services: draft.services,
       paymentMethod: draft.paymentMethod,
-      ...(draft.paymentMethod === "package" && draft.membershipId
-        ? { membershipId: draft.membershipId }
+      ...(draft.paymentMethod === "package" && draft.customerPackageId
+        ? { customerPackageId: draft.customerPackageId }
         : {}),
     };
     try {
@@ -387,6 +472,7 @@ export default function Operations() {
         ...current,
         services: updated.services.map((service) => service.id),
         paymentMethod: updated.paymentMethod,
+        customerPackageId: updated.customerPackageId,
       }));
       setToast(
         updated.packageHeld
@@ -429,6 +515,7 @@ export default function Operations() {
       type: draft.type,
       customer: draft.customerKind === "walkin" ? "Khách vãng lai" : draft.customer.trim(),
       customerKind: draft.customerKind,
+      customerId: draft.customerKind === "customer" ? draft.customerId : null,
       mode: draft.mode,
     });
     if (saved) {
@@ -481,6 +568,7 @@ export default function Operations() {
           <p className="mt-1 text-sm text-slate-500">Theo dõi lượt xe từ cổng vào đến khi rời trạm.</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          {onBack && <Button variant="outline" onClick={onBack} className="h-10 gap-2 rounded-lg border-slate-200"><ArrowLeft className="h-4 w-4" />Quay lại tổng quan</Button>}
           <span className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
             Đồng bộ từ máy chủ · ANPR mô phỏng
@@ -488,6 +576,7 @@ export default function Operations() {
           <Button
             onClick={() => {
               setArrivalDraft(emptyDraft());
+              setCustomerSearch("");
               setArrivalOpen(true);
             }}
             className="h-10 gap-2 rounded-lg bg-slate-900 px-4 text-white hover:bg-slate-800"
@@ -633,20 +722,60 @@ export default function Operations() {
                     </div>
                   </Field>
                   <Field label="Phân loại xe">
-                    <select value={draft.type} disabled={selected.orderConfirmed} onChange={(event) => { setDraft((current) => ({ ...current, type: event.target.value as VehicleType, services: [], membershipId: null })); setDetailsSaved(false); }} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus:ring-2 focus:ring-blue-200" data-testid="select-vehicle-type">
+                    <select value={draft.type} disabled={selected.orderConfirmed} onChange={(event) => { setDraft((current) => ({ ...current, type: event.target.value as VehicleType, services: [], customerPackageId: null })); setDetailsSaved(false); }} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm outline-none focus:ring-2 focus:ring-blue-200" data-testid="select-vehicle-type">
                       {Object.entries(typeLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
                     </select>
                   </Field>
                   <Field label="Khách hàng">
-                    <div className="flex gap-2">
-                      <select value={draft.customerKind} disabled={selected.orderConfirmed} onChange={(event) => { const customerKind = event.target.value as VisitDraft["customerKind"]; setDraft((current) => ({ ...current, customerKind, customer: customerKind === "walkin" ? "Khách vãng lai" : current.customer, membershipId: null })); setDetailsSaved(false); }} className="h-9 rounded-md border border-slate-200 bg-white px-2 text-xs" data-testid="select-customer-kind">
-                        <option value="walkin">Vãng lai</option><option value="customer">Thành viên</option>
+                    <div className="space-y-2">
+                      <select value={draft.customerKind} disabled={selected.orderConfirmed} onChange={(event) => {
+                        const customerKind = event.target.value as VisitDraft["customerKind"];
+                        setDraft((current) => ({
+                          ...current,
+                          customerKind,
+                          customer: customerKind === "walkin" ? "Khách vãng lai" : "",
+                          customerId: null,
+                          customerPackageId: null,
+                        }));
+                        setCustomerSearch("");
+                        setDetailsSaved(false);
+                      }} className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-xs" data-testid="select-customer-kind">
+                        <option value="walkin">Khách vãng lai</option><option value="customer">Khách hàng đã có hồ sơ</option>
                       </select>
-                      {draft.customerKind === "customer" && <Input value={draft.customer} disabled={selected.orderConfirmed} onChange={(event) => { setDraft((current) => ({ ...current, customer: event.target.value, membershipId: null })); setDetailsSaved(false); }} className="h-9 min-w-0" placeholder="Tên khách hàng" data-testid="input-customer-name" />}
+                      {draft.customerKind === "customer" && (
+                        <CustomerSearchInput
+                          customerId={draft.customerId}
+                          customerName={draft.customer}
+                          search={customerSearch}
+                          query={customerLookupQuery}
+                          disabled={selected.orderConfirmed}
+                          testId="input-customer-name"
+                          onSearch={(value) => {
+                            setCustomerSearch(value);
+                            setDraft((current) => ({
+                              ...current,
+                              customer: value,
+                              customerId: null,
+                              customerPackageId: null,
+                            }));
+                            setDetailsSaved(false);
+                          }}
+                          onSelect={(customer) => {
+                            setDraft((current) => ({
+                              ...current,
+                              customerId: customer.id,
+                              customer: customer.name,
+                              customerPackageId: null,
+                            }));
+                            setCustomerSearch(customer.name);
+                            setDetailsSaved(false);
+                          }}
+                        />
+                      )}
                     </div>
                   </Field>
                   <Field label="Hình thức rửa">
-                    <select value={draft.mode} disabled={selected.orderConfirmed} onChange={(event) => { setDraft((current) => ({ ...current, mode: event.target.value as WashMode, services: [], membershipId: null })); setDetailsSaved(false); }} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-wash-mode">
+                    <select value={draft.mode} disabled={selected.orderConfirmed} onChange={(event) => { setDraft((current) => ({ ...current, mode: event.target.value as WashMode, services: [], customerPackageId: null })); setDetailsSaved(false); }} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-wash-mode">
                       {Object.entries(modeLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
                     </select>
                   </Field>
@@ -694,7 +823,11 @@ export default function Operations() {
 
                 <div className="mt-4 grid gap-3 rounded-lg bg-slate-50 p-3 sm:grid-cols-[1fr_auto] sm:items-center">
                   <Field label="Hình thức thanh toán">
-                    <select value={draft.paymentMethod} disabled={selected.orderConfirmed} onChange={(event) => setDraft((current) => ({ ...current, paymentMethod: event.target.value as PaymentMethod, membershipId: event.target.value === "package" ? current.membershipId : null }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-payment-method">
+                    <select value={draft.paymentMethod} disabled={selected.orderConfirmed} onChange={(event) => setDraft((current) => ({
+                      ...current,
+                      paymentMethod: event.target.value as PaymentMethod,
+                      customerPackageId: event.target.value === "package" ? current.customerPackageId : null,
+                    }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-payment-method">
                       {Object.entries(paymentLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
                     </select>
                   </Field>
@@ -702,50 +835,45 @@ export default function Operations() {
                 </div>
                 {!selected.orderConfirmed && draft.paymentMethod === "package" && (
                   <div className="mt-3">
-                    <Field label="Hội viên sử dụng gói">
+                    <Field label="Gói dịch vụ đủ điều kiện tại trạm">
                       <select
-                        value={draft.membershipId ?? ""}
-                        disabled={membershipsQuery.isLoading || membershipsQuery.isError || !eligibleMemberships.length}
-                        onChange={(event) => {
-                          const membership = eligibleMemberships.find((item) => item.id === Number(event.target.value));
-                          if (!membership) {
-                            setDraft((current) => ({ ...current, membershipId: null }));
-                            return;
-                          }
-                          setDraft((current) => ({
-                            ...current,
-                            membershipId: membership.id,
-                            customerKind: "customer",
-                            customer: membership.customerName,
-                          }));
-                          if (draft.customerKind !== "customer" || draft.customer !== membership.customerName) {
-                            setDetailsSaved(false);
-                          }
-                        }}
+                        value={draft.customerPackageId ?? ""}
+                        disabled={
+                          !draft.customerId ||
+                          eligiblePackagesQuery.isLoading ||
+                          eligiblePackagesQuery.isError ||
+                          !eligiblePackages.length
+                        }
+                        onChange={(event) => setDraft((current) => ({
+                          ...current,
+                          customerPackageId: event.target.value ? Number(event.target.value) : null,
+                        }))}
                         className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm"
-                        data-testid="select-package-membership"
+                        data-testid="select-customer-package"
                       >
-                        <option value="">Chọn hội viên...</option>
-                        {eligibleMemberships.map((membership) => (
-                          <option value={membership.id} key={membership.id}>
-                            {membership.customerName} · {`HV-${String(membership.userId).padStart(6, "0")}`} · {membership.tier}
+                        <option value="">Chọn gói còn lượt...</option>
+                        {eligiblePackages.map((customerPackage) => (
+                          <option value={customerPackage.id} key={customerPackage.id}>
+                            {customerPackage.packageName} · {customerPackage.remainingUses} lượt · {customerPackage.packageCode}
+                            {customerPackage.expiresAt ? ` · hết hạn ${new Date(customerPackage.expiresAt).toLocaleDateString("vi-VN")}` : ""}
                           </option>
                         ))}
                       </select>
                     </Field>
-                    {membershipsQuery.isError && <p role="alert" className="mt-1 text-xs text-rose-700">Không tải được danh sách hội viên: {getErrorMessage(membershipsQuery.error)}</p>}
-                    {!membershipsQuery.isLoading && !membershipsQuery.isError && !eligibleMemberships.length && (
-                      <p className="mt-1 text-xs text-amber-700">Không có gói đang hiệu lực cho loại xe và hình thức rửa đã chọn.</p>
+                    {eligiblePackagesQuery.isError && <p role="alert" className="mt-1 text-xs text-rose-700">Không tải được gói đủ điều kiện: {getErrorMessage(eligiblePackagesQuery.error)}</p>}
+                    {!draft.customerId && <p className="mt-1 text-xs text-amber-700">Tra cứu và chọn hồ sơ khách hàng để kiểm tra gói.</p>}
+                    {draft.customerId && !eligiblePackagesQuery.isLoading && !eligiblePackagesQuery.isError && !eligiblePackages.length && (
+                      <p className="mt-1 text-xs text-amber-700">Khách hàng không có gói còn lượt phù hợp với trạm, loại xe và hình thức rửa này.</p>
                     )}
-                    {draft.membershipId && !detailsSaved && (
-                      <p className="mt-1 text-xs text-amber-700">Lưu thông tin khách hàng trước khi xác nhận đơn sử dụng gói.</p>
+                    {draft.customerPackageId && !detailsSaved && (
+                      <p className="mt-1 text-xs text-amber-700">Lưu thông tin tiếp nhận trước khi xác nhận sử dụng gói.</p>
                     )}
                   </div>
                 )}
-                <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-slate-500"><KeyRound className="mt-0.5 h-3 w-3 shrink-0" />Gói được giữ khi xác nhận và trừ lượt khi bắt đầu rửa. QR/tiền mặt chỉ được nhân viên ghi nhận; chưa kết nối cổng thanh toán.</p>
+                <p className="mt-2 flex items-start gap-1.5 text-[10px] leading-relaxed text-slate-500"><KeyRound className="mt-0.5 h-3 w-3 shrink-0" />Chương trình tạo quyền lợi/gói cho khách; chỉ gói đã cấp, còn lượt và áp dụng tại trạm mới dùng được. Gói được giữ khi xác nhận đơn, trừ lượt khi bắt đầu rửa và hoàn lại nếu hủy trước khi rửa. QR/tiền mặt hiện chỉ được nhân viên ghi nhận.</p>
                 {!selected.orderConfirmed && (
                   <div className="mt-4 flex flex-wrap justify-end gap-2">
-                  <Button onClick={confirmOrder} disabled={busy || serviceQuery.isLoading || serviceQuery.isError || !detailsSaved || selected.confidence < 80 || duplicate || !draft.services.length || (draft.paymentMethod === "package" && (!draft.membershipId || membershipsQuery.isLoading || membershipsQuery.isError))} className="h-9 gap-2 rounded-lg bg-blue-700 px-4 text-white hover:bg-blue-800 disabled:opacity-45" data-testid="button-confirm-order"><CheckCircle2 className="h-4 w-4" />Xác nhận đơn & phân công</Button>
+                  <Button onClick={confirmOrder} disabled={busy || serviceQuery.isLoading || serviceQuery.isError || !detailsSaved || selected.confidence < 80 || duplicate || !draft.services.length || (draft.paymentMethod === "package" && (!draft.customerId || !draft.customerPackageId || eligiblePackagesQuery.isLoading || eligiblePackagesQuery.isError))} className="h-9 gap-2 rounded-lg bg-blue-700 px-4 text-white hover:bg-blue-800 disabled:opacity-45" data-testid="button-confirm-order"><CheckCircle2 className="h-4 w-4" />Xác nhận đơn & phân công</Button>
                   </div>
                 )}
               </CardContent>
@@ -787,6 +915,7 @@ export default function Operations() {
                   <div className="mt-4 border-t border-slate-100 pt-3">
                     <div className="flex items-center justify-between text-xs"><span className="text-slate-500">Khách / người nhận</span><span className="font-medium text-slate-800">{selected.customer}</span></div>
                     <div className="mt-2 flex items-center justify-between gap-2 text-xs"><span className="text-slate-500">Thanh toán</span><span className={`text-right font-medium ${selected.paid ? "text-emerald-700" : "text-amber-700"}`}>{paymentLabels[selected.paymentMethod]} · {paymentStatusLabel(selected)}</span></div>
+                    {selected.customerPackageId !== null && <div className="mt-2 flex items-center justify-between gap-2 text-xs"><span className="text-slate-500">Gói đã gắn</span><span className="font-mono font-medium text-violet-700">#{selected.customerPackageId}</span></div>}
                   </div>
                 </CardContent>
               </Card>
@@ -813,12 +942,50 @@ export default function Operations() {
               <Field label="Làn vào"><select value={arrivalDraft.lane} onChange={(event) => setArrivalDraft((current) => ({ ...current, lane: event.target.value }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-lane"><option>Làn 01</option><option>Làn 02</option><option>Làn 03</option></select></Field>
               <Field label="Loại xe"><select value={arrivalDraft.type} onChange={(event) => setArrivalDraft((current) => ({ ...current, type: event.target.value as VehicleType }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-type">{Object.entries(typeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
               <Field label="Hình thức rửa"><select value={arrivalDraft.mode} onChange={(event) => setArrivalDraft((current) => ({ ...current, mode: event.target.value as WashMode }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-mode">{Object.entries(modeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
-              <Field label="Loại khách"><select value={arrivalDraft.customerKind} onChange={(event) => { const customerKind = event.target.value as VisitDraft["customerKind"]; setArrivalDraft((current) => ({ ...current, customerKind, customer: customerKind === "walkin" ? "Khách vãng lai" : "" })); }} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-customer-kind"><option value="walkin">Khách vãng lai</option><option value="customer">Thành viên</option></select></Field>
-              {arrivalDraft.customerKind === "customer" && <Field label="Tên khách"><Input value={arrivalDraft.customer} onChange={(event) => setArrivalDraft((current) => ({ ...current, customer: event.target.value }))} placeholder="Nhập tên khách hàng" data-testid="input-arrival-customer" /></Field>}
+              <Field label="Loại khách"><select value={arrivalDraft.customerKind} onChange={(event) => {
+                const customerKind = event.target.value as VisitDraft["customerKind"];
+                setArrivalDraft((current) => ({
+                  ...current,
+                  customerKind,
+                  customer: customerKind === "walkin" ? "Khách vãng lai" : "",
+                  customerId: null,
+                  customerPackageId: null,
+                }));
+                setCustomerSearch("");
+              }} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-customer-kind"><option value="walkin">Khách vãng lai</option><option value="customer">Khách hàng đã có hồ sơ</option></select></Field>
+              {arrivalDraft.customerKind === "customer" && (
+                <Field label="Tra cứu hồ sơ khách hàng">
+                  <CustomerSearchInput
+                    customerId={arrivalDraft.customerId}
+                    customerName={arrivalDraft.customer}
+                    search={customerSearch}
+                    query={customerLookupQuery}
+                    testId="input-arrival-customer"
+                    onSearch={(value) => {
+                      setCustomerSearch(value);
+                      setArrivalDraft((current) => ({
+                        ...current,
+                        customer: value,
+                        customerId: null,
+                        customerPackageId: null,
+                      }));
+                    }}
+                    onSelect={(customer) => {
+                      setArrivalDraft((current) => ({
+                        ...current,
+                        customerId: customer.id,
+                        customer: customer.name,
+                        customerPackageId: null,
+                      }));
+                      setCustomerSearch(customer.name);
+                    }}
+                  />
+                </Field>
+              )}
             </div>
             <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
               <Button variant="outline" onClick={() => setArrivalOpen(false)} data-testid="button-cancel-arrival">Hủy</Button>
-              <Button disabled={busy || !arrivalDraft.plate.trim() || (arrivalDraft.customerKind === "customer" && !arrivalDraft.customer.trim())} onClick={() => void createArrival()} className="gap-2 bg-blue-700 text-white hover:bg-blue-800" data-testid="button-create-arrival"><Plus className="h-4 w-4" />Thêm vào hàng chờ</Button>
+              <Button disabled={busy || !arrivalDraft.plate.trim() || (arrivalDraft.customerKind === "customer" && !arrivalDraft.customerId)} onClick={() => void createArrival()} className="gap-2 bg-blue-700 text-white hover:bg-blue-800" data-testid="button-create-arrival"><Plus className="h-4 w-4" />Thêm vào hàng chờ</Button>
             </div>
           </div>
         </Modal>
@@ -856,6 +1023,87 @@ function Metric({ icon, label, value, detail, tone }: { icon: React.ReactNode; l
 
 function StatusPill({ status }: { status: VisitStatus }) {
   return <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-1 text-[9px] font-semibold ${statusTone[status]}`} data-testid={`status-${status}`}>{statusLabels[status]}</span>;
+}
+
+function CustomerSearchInput({
+  customerId,
+  customerName,
+  search,
+  query,
+  disabled,
+  testId,
+  onSearch,
+  onSelect,
+}: {
+  customerId: number | null;
+  customerName: string;
+  search: string;
+  query: CustomerLookupQuery;
+  disabled?: boolean;
+  testId: string;
+  onSearch: (value: string) => void;
+  onSelect: (customer: BranchCustomerListItem) => void;
+}) {
+  const normalizedSearch = search.trim();
+  return (
+    <div className="space-y-2">
+      <Input
+        value={search}
+        disabled={disabled}
+        onChange={(event) => onSearch(event.target.value)}
+        className="h-9 min-w-0"
+        placeholder="Tên, số điện thoại hoặc biển số"
+        data-testid={testId}
+      />
+      {customerId && (
+        <p className="text-[11px] text-emerald-700">
+          Đã chọn hồ sơ #{customerId} · {customerName}
+        </p>
+      )}
+      {query.isError && (
+        <p role="alert" className="text-xs text-rose-700">
+          Không tra cứu được hồ sơ khách hàng: {getErrorMessage(query.error)}
+        </p>
+      )}
+      {query.isLoading && normalizedSearch.length >= 2 && (
+        <p className="text-xs text-slate-500">Đang tra cứu khách hàng…</p>
+      )}
+      {normalizedSearch.length >= 2 &&
+        !query.isLoading &&
+        !query.isError &&
+        !customerId &&
+        (query.data?.length ?? 0) > 0 && (
+          <div className="max-h-40 overflow-y-auto rounded-md border border-slate-200 bg-white p-1">
+            {query.data!.map((customer) => (
+              <button
+                key={customer.id}
+                type="button"
+                onClick={() => onSelect(customer)}
+                className="flex w-full items-center justify-between gap-3 rounded px-2.5 py-2 text-left hover:bg-blue-50"
+                data-testid={`button-select-customer-${customer.id}`}
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-xs font-semibold text-slate-800">{customer.name}</span>
+                  <span className="block text-[10px] text-slate-500">{customer.phoneMasked} · {customer.visitsAtBranch} lượt tại trạm</span>
+                </span>
+                <span className="shrink-0 text-[10px] font-medium text-blue-700">
+                  {customer.visitsAtBranch ? "Lịch sử tại trạm" : "Có gói áp dụng"}
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      {normalizedSearch.length >= 2 &&
+        !query.isLoading &&
+        !query.isError &&
+        !customerId &&
+        !query.data?.length && (
+          <p className="text-xs text-amber-700">
+            Không tìm thấy khách có lịch sử tại trạm hoặc gói đủ điều kiện ở đây.
+          </p>
+        )}
+    </div>
+  );
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {

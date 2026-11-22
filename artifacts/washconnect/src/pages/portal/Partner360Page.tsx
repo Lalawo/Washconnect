@@ -81,7 +81,7 @@ function Metric({
 }) {
   return (
     <div
-      className={`rounded-xl border px-4 py-4 ${
+      className={`rounded-xl border px-3 py-3 ${
         accent
           ? "border-[#b8dcd2] bg-[#e9f5f0]"
           : "border-[#dce7e5] bg-[#fffefa]"
@@ -94,7 +94,7 @@ function Metric({
         </span>
         <span className="text-[#388379]">{icon}</span>
       </div>
-      <p className="mt-3 font-mono text-2xl font-semibold tracking-[-.04em] text-[#213b3e]">
+         <p className="mt-2 font-mono text-xl font-semibold tracking-[-.04em] text-[#213b3e]">
         {formatNumber(value)}
       </p>
     </div>
@@ -218,12 +218,12 @@ export function Partner360Page() {
         </Panel>
       ) : (
         <>
-          <header className="relative mb-6 overflow-hidden rounded-2xl border border-[#cfe0dc] bg-[#eaf3ef] px-5 py-6 sm:px-7 sm:py-7">
-            <div className="pointer-events-none absolute -right-8 -top-20 h-64 w-64 rounded-full border border-[#c1d9d1] before:absolute before:inset-7 before:rounded-full before:border before:border-[#c1d9d1] after:absolute after:inset-14 after:rounded-full after:border after:border-[#c1d9d1]" />
-            <div className="relative flex flex-col justify-between gap-5 sm:flex-row sm:items-start">
-              <div className="flex min-w-0 gap-4">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#176c70] text-white shadow-sm">
-                  <Building2 className="h-5 w-5" />
+          <header className="relative mb-5 overflow-hidden rounded-2xl border border-[#cfe0dc] bg-[linear-gradient(115deg,#eaf4ef_0%,#f8fbf9_78%)] px-4 py-4 sm:px-5 sm:py-5">
+            <div className="pointer-events-none absolute -right-8 -top-20 h-56 w-56 rounded-full border border-[#c1d9d1] before:absolute before:inset-7 before:rounded-full before:border before:border-[#c1d9d1] after:absolute after:inset-14 after:rounded-full after:border after:border-[#c1d9d1]" />
+            <div className="relative flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 gap-3">
+                <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#176c70] text-white shadow-sm">
+                  <Building2 className="h-4 w-4" />
                 </span>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
@@ -235,12 +235,12 @@ export function Partner360Page() {
                     </span>
                   </div>
                   <h1
-                    className="mt-2 break-words text-[clamp(1.7rem,3vw,2.45rem)] font-semibold leading-tight tracking-[-.045em] text-[#1b3035]"
+                    className="mt-1 break-words text-[clamp(1.45rem,2.4vw,2rem)] font-semibold leading-tight tracking-[-.04em] text-[#1b3035]"
                     data-testid="text-partner360-name"
                   >
                     {partner360.partner.partnerName}
                   </h1>
-                  <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-[#607774]">
+                  <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-[#607774]">
                     <span
                       className="font-mono font-semibold tracking-wide"
                       data-testid="text-partner360-code"
@@ -266,7 +266,7 @@ export function Partner360Page() {
                   </div>
                 </div>
               </div>
-              <div className="relative shrink-0 rounded-lg border border-[#c9ddd5] bg-[#f6faf7]/80 px-3.5 py-2.5">
+              <div className="relative shrink-0 rounded-lg border border-[#c9ddd5] bg-[#f6faf7]/80 px-3 py-2">
                 <p className="text-[9px] font-bold uppercase tracking-[.14em] text-[#718481]">
                   Mã tổ chức
                 </p>
@@ -281,7 +281,7 @@ export function Partner360Page() {
           </header>
 
           <section
-            className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5"
+            className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5"
             aria-label="Tóm tắt đối tác"
             data-testid="partner360-summary"
           >
@@ -292,7 +292,7 @@ export function Partner360Page() {
             <Metric label="Phương tiện" value={partner360.summary.uniqueVehicles} icon={<CarFront className="h-4 w-4" />} testId="metric-unique-vehicles" />
           </section>
 
-          <div className="grid gap-5 xl:grid-cols-[minmax(280px,340px)_minmax(0,1fr)]">
+          <div className="grid gap-4 xl:grid-cols-[minmax(260px,300px)_minmax(0,1fr)]">
             <section aria-labelledby="station-heading">
               <div className="mb-3 flex items-end justify-between gap-3">
                 <div>
@@ -308,7 +308,7 @@ export function Partner360Page() {
                 </span>
               </div>
               {partner360.locations.length ? (
-                <div className="space-y-2" data-testid="partner360-location-list">
+              <div className="space-y-1.5" data-testid="partner360-location-list">
                   {partner360.locations.map((location) => {
                     const selected = location.id === activeLocationId;
                     return (
@@ -319,7 +319,7 @@ export function Partner360Page() {
                           setSelectedLocation(location.id);
                           setOffset(0);
                         }}
-                        className={`w-full rounded-xl border p-4 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#79b9b4] ${
+                         className={`w-full rounded-xl border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#79b9b4] ${
                           selected
                             ? "border-[#74aaa1] bg-[#eaf5f0] shadow-[inset_3px_0_0_#287c76]"
                             : "border-[#dce7e5] bg-[#fffefa] hover:border-[#b5d0c9] hover:bg-[#f8fbf9]"
@@ -344,7 +344,7 @@ export function Partner360Page() {
                           <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#6c9991]" />
                           <span>{[location.address, location.provinceName].filter(Boolean).join(", ") || "Chưa có địa chỉ"}</span>
                         </p>
-                        <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[#dce9e4] pt-3">
+                       <div className="mt-2 grid grid-cols-3 gap-2 border-t border-[#dce9e4] pt-2">
                           <div><p className="font-mono text-xs font-semibold text-[#31575a]" data-testid={`text-location-services-${location.id}`}>{formatNumber(location.completedServices)}</p><p className="mt-0.5 text-[9px] text-[#82918f]">dịch vụ</p></div>
                           <div><p className="font-mono text-xs font-semibold text-[#31575a]" data-testid={`text-location-customers-${location.id}`}>{formatNumber(location.uniqueCustomers)}</p><p className="mt-0.5 text-[9px] text-[#82918f]">khách</p></div>
                           <div><p className="font-mono text-xs font-semibold text-[#31575a]" data-testid={`text-location-vehicles-${location.id}`}>{formatNumber(location.uniqueVehicles)}</p><p className="mt-0.5 text-[9px] text-[#82918f]">xe</p></div>
@@ -366,13 +366,13 @@ export function Partner360Page() {
 
             <section className="min-w-0" aria-labelledby="history-heading">
               <Panel className="overflow-hidden">
-                <div className="border-b border-[#e4ece9] px-4 py-4 sm:px-5">
+                <div className="border-b border-[#e4ece9] px-3.5 py-3.5 sm:px-4">
                   <div className="flex flex-col justify-between gap-3 md:flex-row md:items-end">
                     <div className="min-w-0">
                       <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#47847b]">
                         Chỉ gồm lượt hoàn tất
                       </p>
-                      <h2 id="history-heading" className="mt-1 text-lg font-semibold text-[#263f41]">
+                      <h2 id="history-heading" className="mt-1 text-base font-semibold text-[#263f41]">
                         Lịch sử dịch vụ
                       </h2>
                       {activeLocation && (
@@ -391,7 +391,7 @@ export function Partner360Page() {
                             setSearch(event.target.value);
                             setOffset(0);
                           }}
-                          className="h-10 w-full rounded-lg border border-[#d5e1de] bg-white pl-9 pr-3 text-sm text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df] placeholder:text-[#9aabaa]"
+                          className="h-9 w-full rounded-lg border border-[#d5e1de] bg-white pl-9 pr-3 text-xs text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df] placeholder:text-[#9aabaa]"
                           placeholder="Khách, biển số, mã lượt"
                           aria-label="Tìm lịch sử dịch vụ"
                           data-testid="input-search-service-history"
@@ -408,7 +408,7 @@ export function Partner360Page() {
                             if (value && completedTo && value > completedTo) setCompletedTo(value);
                             setOffset(0);
                           }}
-                          className="h-10 w-full rounded-lg border border-[#d5e1de] bg-white px-3 text-sm text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df]"
+                          className="h-9 w-full rounded-lg border border-[#d5e1de] bg-white px-3 text-xs text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df]"
                           aria-label="Lọc từ ngày hoàn tất"
                           data-testid="input-history-completed-from"
                         />
@@ -424,7 +424,7 @@ export function Partner360Page() {
                             if (value && completedFrom && value < completedFrom) setCompletedFrom(value);
                             setOffset(0);
                           }}
-                          className="h-10 w-full rounded-lg border border-[#d5e1de] bg-white px-3 text-sm text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df]"
+                          className="h-9 w-full rounded-lg border border-[#d5e1de] bg-white px-3 text-xs text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df]"
                           aria-label="Lọc đến ngày hoàn tất"
                           data-testid="input-history-completed-to"
                         />
@@ -437,7 +437,7 @@ export function Partner360Page() {
                             setWashMode(event.target.value as "manual" | "self" | "automatic" | "");
                             setOffset(0);
                           }}
-                          className="h-10 w-full rounded-lg border border-[#d5e1de] bg-white px-3 text-sm text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df]"
+                          className="h-9 w-full rounded-lg border border-[#d5e1de] bg-white px-3 text-xs text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df]"
                           aria-label="Lọc theo kiểu rửa"
                           data-testid="select-history-wash-mode"
                         >

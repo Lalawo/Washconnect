@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Activity, AlertCircle, Banknote, Clock3, FileCheck2, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
+import { Activity, AlertCircle, ArrowRight, Banknote, Clock3, FileCheck2, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
 import {
   getGetBranchSettlementTermsQueryKey,
   getGetDailyOperationSettlementQueryKey,
@@ -20,6 +20,7 @@ import {
 } from "@workspace/api-client-react";
 import { Module, PageHeading, Panel, QueryState, StatusTag, isPartner, isSuperAdmin, textInputClass, usePortalAuth } from "@/components/portal/PortalPrimitives";
 import { AnprReviewPanel } from "@/components/portal/AnprReviewPanel";
+import OperationsWorkflow from "../operations-shared";
 
 type QueueFilter = "all" | "waiting" | "active" | "completed";
 const stageNames: Record<string, string> = {
@@ -33,7 +34,7 @@ const stageNames: Record<string, string> = {
 };
 const vehicleNames: Record<string, string> = { motorcycle: "Xe máy", car: "Ô tô", commercial: "Xe thương mại" };
 const modeNames: Record<string, string> = { manual: "Thủ công", self: "Tự phục vụ", automatic: "Tự động" };
-const paymentNames: Record<string, string> = { cash: "Tiền mặt", qr: "QR", wallet: "Ví khách hàng", package: "Gói thành viên", corporate: "Công nợ doanh nghiệp" };
+const paymentNames: Record<string, string> = { cash: "Tiền mặt", qr: "QR", wallet: "Ví khách hàng", package: "Gói khách hàng", corporate: "Công nợ doanh nghiệp" };
 const money = (amount: number | null | undefined) => amount === null || amount === undefined ? "Chưa xác định" : `${new Intl.NumberFormat("vi-VN").format(amount)} ₫`;
 const todayBusinessDate = () => new Intl.DateTimeFormat("en-CA", {
   timeZone: "Asia/Ho_Chi_Minh",
@@ -60,6 +61,7 @@ export function PartnerOperationsPage({ authContext }: { authContext?: PortalAut
       address: location.address,
     })), [admin, branchesQuery.data, locationsQuery.data]);
   const [selectedBranch, setSelectedBranch] = useState<number | null>(null);
+  const [workflowOpen, setWorkflowOpen] = useState(false);
   const [filter, setFilter] = useState<QueueFilter>("all");
   const [search, setSearch] = useState("");
   const [settlementDate, setSettlementDate] = useState(todayBusinessDate);
@@ -148,9 +150,18 @@ export function PartnerOperationsPage({ authContext }: { authContext?: PortalAut
   };
 
   if (!admin && !partner) return <Module><PageHeading eyebrow="Vận hành tại cơ sở" title="Vận hành đối tác" description="Hàng đợi lượt xe trong phạm vi được cấp quyền." /><Panel className="p-8 text-center"><p className="text-sm font-semibold text-[#334b4d]">{authQuery.isLoading ? "Đang kiểm tra quyền truy cập…" : "Bạn không có quyền truy cập vận hành"}</p><p className="mt-1 text-xs text-[#7b8e8c]">Trang này yêu cầu vai trò Quản trị viên cấp cao hoặc Đối tác.</p></Panel></Module>;
+  if (workflowOpen) {
+    return (
+      <OperationsWorkflow
+        branchOptions={branches}
+        initialBranchId={branchId}
+        onBack={() => setWorkflowOpen(false)}
+      />
+    );
+  }
 
   return <Module>
-    <PageHeading eyebrow="Vận hành tại cơ sở / doanh thu / đối soát" title="Vận hành đối tác" description="Theo dõi hàng đợi xe, giao dịch, doanh thu và khoản chia trong phạm vi chi nhánh được cấp quyền." action={<div className="inline-flex items-center gap-2 rounded-lg border border-[#cfdfdb] bg-[#f8fbf9] px-3 py-2 text-xs font-semibold text-[#59736f]"><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#66b49c] opacity-40" /><span className="relative h-2 w-2 rounded-full bg-[#38917d]" /></span>Dữ liệu tự làm mới</div>} />
+    <PageHeading eyebrow="Vận hành tại cơ sở / doanh thu / đối soát" title="Vận hành đối tác" description="Theo dõi hàng đợi xe, giao dịch, doanh thu và khoản chia trong phạm vi chi nhánh được cấp quyền." action={<div className="flex flex-wrap items-center gap-2"><div className="inline-flex items-center gap-2 rounded-lg border border-[#cfdfdb] bg-[#f8fbf9] px-3 py-2 text-xs font-semibold text-[#59736f]"><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#66b49c] opacity-40" /><span className="relative h-2 w-2 rounded-full bg-[#38917d]" /></span>Dữ liệu tự làm mới</div><button onClick={() => setWorkflowOpen(true)} disabled={!branchId} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#176c70] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#105b60] disabled:opacity-50" data-testid="button-open-wash-workflow">Mở luồng tiếp nhận xe<ArrowRight size={15} /></button></div>} />
     {(partner && locationsQuery.isLoading) || (admin && branchesQuery.isLoading) ? <Panel><QueryState loading onRetry={() => { void locationsQuery.refetch(); void branchesQuery.refetch(); }} /></Panel> : locationsQuery.isError && partner ? <Panel><QueryState loading={false} error={locationsQuery.error} onRetry={() => void locationsQuery.refetch()} /></Panel> : branchesQuery.isError && admin ? <Panel><QueryState loading={false} error={branchesQuery.error} onRetry={() => void branchesQuery.refetch()} /></Panel> : !branches.length ? (
       <Panel className="p-8 text-center"><div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-[#f0f5f2] text-[#78918a]"><AlertCircle className="h-5 w-5" /></div><p className="text-sm font-semibold text-[#334b4d]">{partner ? "Chưa liên kết chi nhánh cũ" : "Chưa có chi nhánh"}</p><p className="mx-auto mt-1 max-w-md text-xs leading-5 text-[#7b8e8c]">{partner ? "Các địa điểm được phân công hiện chưa tham chiếu ID chi nhánh vận hành. Chưa thể liên kết an toàn với hàng đợi cho đến khi có kết nối này." : "Dịch vụ chi nhánh chưa trả về bản ghi nào."}</p></Panel>
     ) : (
