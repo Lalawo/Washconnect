@@ -5,9 +5,11 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import {
   getGetVehicleQueryKey,
+  getGetMeQueryKey,
   getListCustomersQueryKey,
   getListVehiclesQueryKey,
   useCreateVehicle,
+  useGetMe,
   useGetVehicle,
   useListCustomers,
   useListVehicles,
@@ -35,9 +37,10 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Download, Eye, Plus, Search, UsersRound } from "lucide-react";
+import { Download, Eye, Plus, Search, Upload, UsersRound } from "lucide-react";
 import { ModuleHeader, MetricCard } from "./modules/shared";
 import { csvDownload, formatDateTime, formatMoney, getApiError } from "./modules/shared-utils";
+import { MasterDataImportDialog } from "@/components/MasterDataImportDialog";
 
 const vehicleTypes = ["motorcycle", "car", "commercial"] as const;
 const relationshipTypes = ["owner", "user", "driver"] as const;
@@ -161,6 +164,9 @@ export default function VehiclesPage() {
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleListItem | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [notice, setNotice] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
+  const accessQuery = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
+  const isSuperAdmin = accessQuery.data?.roles.some((role) => role.portalType === "super_admin") ?? false;
   const params = { q: search.trim() || undefined, type: typeFilter === "all" ? undefined : typeFilter };
   const vehiclesQuery = useListVehicles(params, {
     query: { queryKey: getListVehiclesQueryKey(params), refetchInterval: 30000 },
@@ -201,6 +207,9 @@ export default function VehiclesPage() {
             <Button variant="outline" onClick={exportVehicles} disabled={!vehicles.length} data-testid="button-export-vehicles">
               <Download className="mr-2 h-4 w-4" />Xuất CSV
             </Button>
+            {isSuperAdmin && <Button variant="outline" onClick={() => setImportOpen(true)} data-testid="button-import-vehicles">
+              <Upload className="mr-2 h-4 w-4" />Nhập CSV
+            </Button>}
             <Button onClick={() => { setNotice(""); setCreateOpen(true); }} data-testid="button-create-vehicle">
               <Plus className="mr-2 h-4 w-4" />Thêm phương tiện
             </Button>
@@ -262,6 +271,15 @@ export default function VehiclesPage() {
         onCreated={async (vehicle) => {
           await invalidateVehicles(vehicle.id);
           setNotice(`Đã tạo phương tiện ${vehicle.plateNumber} và lưu biển số ban đầu.`);
+        }}
+      />
+      <MasterDataImportDialog
+        kind="vehicles"
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onImported={() => {
+          void invalidateVehicles();
+          setNotice("Đã hoàn tất nhập danh sách phương tiện; vui lòng xem số dòng hợp lệ và lỗi trong kết quả.");
         }}
       />
       <Dialog open={selectedVehicle !== null} onOpenChange={(open) => { if (!open) setSelectedVehicle(null); }}>

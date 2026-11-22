@@ -3666,6 +3666,47 @@ export interface CustomerUpdate {
   businessRole?: CustomerUpdateBusinessRole;
 }
 
+export type MasterDataImportSourceRowValues = {[key: string]: string};
+
+export interface MasterDataImportSourceRow {
+  /** @minimum 2 */
+  line: number;
+  values: MasterDataImportSourceRowValues;
+}
+
+export interface CustomerImportInput {
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  rows: MasterDataImportSourceRow[];
+}
+
+export interface VehicleImportInput {
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  rows: MasterDataImportSourceRow[];
+}
+
+export type MasterDataImportResultRowsItemValues = {[key: string]: string};
+
+export type MasterDataImportResultRowsItem = {
+  line: number;
+  values: MasterDataImportResultRowsItemValues;
+  errors: string[];
+  imported: boolean;
+};
+
+export interface MasterDataImportResult {
+  totalCount: number;
+  validCount: number;
+  importedCount: number;
+  rejectedCount: number;
+  rows: MasterDataImportResultRowsItem[];
+}
+
 export interface CustomerBusinessLink {
   businessId: number;
   legalName: string;

@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetCustomerQueryKey,
   getGetVehicleQueryKey,
+  getGetMeQueryKey,
   getListCustomersQueryKey,
   getListServicePackagesQueryKey,
   useAdjustCustomerPackage,
@@ -12,6 +13,7 @@ import {
   useGetCustomer,
   useGetVehicle,
   useIssueCustomerPackage,
+  useGetMe,
   useListCustomers,
   useListServicePackages,
   useUpdateCustomer,
@@ -30,9 +32,10 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Download, Edit3, Eye, Plus, Search, Wallet } from "lucide-react";
+import { Download, Edit3, Eye, Plus, Search, Upload, Wallet } from "lucide-react";
 import { ModuleHeader, MetricCard } from "./modules/shared";
 import { csvDownload, formatDateTime, formatMoney, getApiError } from "./modules/shared-utils";
+import { MasterDataImportDialog } from "@/components/MasterDataImportDialog";
 
 const tiers = ["bronze", "silver", "gold", "platinum"] as const;
 const emptyCustomer = (): CustomerInput => ({
@@ -72,7 +75,10 @@ export default function Customers() {
   const [draft, setDraft] = useState<CustomerInput>(emptyCustomer);
   const [createError, setCreateError] = useState("");
   const [createNotice, setCreateNotice] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
   const createCustomer = useCreateCustomer();
+  const accessQuery = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
+  const isSuperAdmin = accessQuery.data?.roles.some((role) => role.portalType === "super_admin") ?? false;
 
   const params = {
     q: searchQuery.trim() || undefined,
@@ -148,11 +154,23 @@ export default function Customers() {
             <Button variant="outline" onClick={exportCustomers} disabled={!visibleCustomers.length}>
               <Download className="mr-2 h-4 w-4" />Xuất CSV
             </Button>
+            {isSuperAdmin && <Button variant="outline" onClick={() => setImportOpen(true)}>
+              <Upload className="mr-2 h-4 w-4" />Nhập CSV
+            </Button>}
             <Button onClick={() => { setCreateError(""); setCreateNotice(""); setCreateOpen(true); }}>
               <Plus className="mr-2 h-4 w-4" />Thêm khách hàng
             </Button>
           </>
         }
+      />
+      <MasterDataImportDialog
+        kind="customers"
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        onImported={() => {
+          void cache.invalidateQueries({ queryKey: getListCustomersQueryKey() });
+          setCreateNotice("Đã hoàn tất nhập danh sách khách hàng; vui lòng xem số dòng hợp lệ và lỗi trong kết quả.");
+        }}
       />
       {createNotice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">{createNotice}</p>}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">

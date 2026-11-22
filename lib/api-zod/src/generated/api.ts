@@ -5034,6 +5034,66 @@ export const UpdateCustomerResponse = zod.object({
 
 
 /**
+ * @summary Validate customer CSV rows before import
+ */
+export const previewCustomerImportBodyRowsItemLineMin = 2;
+
+export const previewCustomerImportBodyRowsMax = 100;
+
+
+
+export const PreviewCustomerImportBody = zod.object({
+  "rows": zod.array(zod.object({
+  "line": zod.number().min(previewCustomerImportBodyRowsItemLineMin),
+  "values": zod.record(zod.string(), zod.string())
+})).min(1).max(previewCustomerImportBodyRowsMax)
+})
+
+export const PreviewCustomerImportResponse = zod.object({
+  "totalCount": zod.number(),
+  "validCount": zod.number(),
+  "importedCount": zod.number(),
+  "rejectedCount": zod.number(),
+  "rows": zod.array(zod.object({
+  "line": zod.number(),
+  "values": zod.record(zod.string(), zod.string()),
+  "errors": zod.array(zod.string()),
+  "imported": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Import validated customer records without overwriting existing data
+ */
+export const commitCustomerImportBodyRowsItemLineMin = 2;
+
+export const commitCustomerImportBodyRowsMax = 100;
+
+
+
+export const CommitCustomerImportBody = zod.object({
+  "rows": zod.array(zod.object({
+  "line": zod.number().min(commitCustomerImportBodyRowsItemLineMin),
+  "values": zod.record(zod.string(), zod.string())
+})).min(1).max(commitCustomerImportBodyRowsMax)
+})
+
+export const CommitCustomerImportResponse = zod.object({
+  "totalCount": zod.number(),
+  "validCount": zod.number(),
+  "importedCount": zod.number(),
+  "rejectedCount": zod.number(),
+  "rows": zod.array(zod.object({
+  "line": zod.number(),
+  "values": zod.record(zod.string(), zod.string()),
+  "errors": zod.array(zod.string()),
+  "imported": zod.boolean()
+}))
+})
+
+
+/**
  * @summary List vehicles (admin)
  */
 export const ListVehiclesQueryParams = zod.object({
@@ -5214,6 +5274,66 @@ export const UpdateVehicleResponse = zod.object({
   "effectiveFrom": zod.coerce.date(),
   "effectiveTo": zod.coerce.date().nullable()
 })).optional()
+})
+
+
+/**
+ * @summary Validate vehicle CSV rows before import
+ */
+export const previewVehicleImportBodyRowsItemLineMin = 2;
+
+export const previewVehicleImportBodyRowsMax = 100;
+
+
+
+export const PreviewVehicleImportBody = zod.object({
+  "rows": zod.array(zod.object({
+  "line": zod.number().min(previewVehicleImportBodyRowsItemLineMin),
+  "values": zod.record(zod.string(), zod.string())
+})).min(1).max(previewVehicleImportBodyRowsMax)
+})
+
+export const PreviewVehicleImportResponse = zod.object({
+  "totalCount": zod.number(),
+  "validCount": zod.number(),
+  "importedCount": zod.number(),
+  "rejectedCount": zod.number(),
+  "rows": zod.array(zod.object({
+  "line": zod.number(),
+  "values": zod.record(zod.string(), zod.string()),
+  "errors": zod.array(zod.string()),
+  "imported": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Import validated vehicle records without overwriting existing data
+ */
+export const commitVehicleImportBodyRowsItemLineMin = 2;
+
+export const commitVehicleImportBodyRowsMax = 100;
+
+
+
+export const CommitVehicleImportBody = zod.object({
+  "rows": zod.array(zod.object({
+  "line": zod.number().min(commitVehicleImportBodyRowsItemLineMin),
+  "values": zod.record(zod.string(), zod.string())
+})).min(1).max(commitVehicleImportBodyRowsMax)
+})
+
+export const CommitVehicleImportResponse = zod.object({
+  "totalCount": zod.number(),
+  "validCount": zod.number(),
+  "importedCount": zod.number(),
+  "rejectedCount": zod.number(),
+  "rows": zod.array(zod.object({
+  "line": zod.number(),
+  "values": zod.record(zod.string(), zod.string()),
+  "errors": zod.array(zod.string()),
+  "imported": zod.boolean()
+}))
 })
 
 

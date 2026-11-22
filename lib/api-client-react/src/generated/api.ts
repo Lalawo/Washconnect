@@ -54,6 +54,7 @@ import type {
   CustomerBusinessVehicleInput,
   CustomerBusinessVehicleUpdate,
   CustomerDetail,
+  CustomerImportInput,
   CustomerInput,
   CustomerListItem,
   CustomerPackage,
@@ -128,6 +129,7 @@ import type {
   LoyaltyProgram,
   LoyaltyProgramHistory,
   LoyaltyProgramInput,
+  MasterDataImportResult,
   Membership,
   MembershipBenefit,
   MembershipBenefitInput,
@@ -198,6 +200,7 @@ import type {
   Transaction,
   UpdateVehicleRecognitionSettingsParams,
   VehicleDetail,
+  VehicleImportInput,
   VehicleInput,
   VehicleListItem,
   VehicleRecognitionEvent,
@@ -11271,6 +11274,148 @@ export const useUpdateCustomer = <TError = ErrorType<void>,
       return useMutation(getUpdateCustomerMutationOptions(options));
     }
 
+export const getPreviewCustomerImportUrl = () => {
+
+
+
+
+  return `/api/customers/import/preview`
+}
+
+/**
+ * @summary Validate customer CSV rows before import
+ */
+export const previewCustomerImport = async (customerImportInput: CustomerImportInput, options?: RequestInit): Promise<MasterDataImportResult> => {
+
+  return customFetch<MasterDataImportResult>(getPreviewCustomerImportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerImportInput,)
+  }
+);}
+
+
+
+
+export const getPreviewCustomerImportMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCustomerImport>>, TError,{data: BodyType<CustomerImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewCustomerImport>>, TError,{data: BodyType<CustomerImportInput>}, TContext> => {
+
+const mutationKey = ['previewCustomerImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewCustomerImport>>, {data: BodyType<CustomerImportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewCustomerImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewCustomerImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewCustomerImport>>>
+    export type PreviewCustomerImportMutationBody = BodyType<CustomerImportInput>
+    export type PreviewCustomerImportMutationError = ErrorType<void>
+
+    /**
+ * @summary Validate customer CSV rows before import
+ */
+export const usePreviewCustomerImport = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewCustomerImport>>, TError,{data: BodyType<CustomerImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewCustomerImport>>,
+        TError,
+        {data: BodyType<CustomerImportInput>},
+        TContext
+      > => {
+      return useMutation(getPreviewCustomerImportMutationOptions(options));
+    }
+
+export const getCommitCustomerImportUrl = () => {
+
+
+
+
+  return `/api/customers/import/commit`
+}
+
+/**
+ * @summary Import validated customer records without overwriting existing data
+ */
+export const commitCustomerImport = async (customerImportInput: CustomerImportInput, options?: RequestInit): Promise<MasterDataImportResult> => {
+
+  return customFetch<MasterDataImportResult>(getCommitCustomerImportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerImportInput,)
+  }
+);}
+
+
+
+
+export const getCommitCustomerImportMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commitCustomerImport>>, TError,{data: BodyType<CustomerImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof commitCustomerImport>>, TError,{data: BodyType<CustomerImportInput>}, TContext> => {
+
+const mutationKey = ['commitCustomerImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commitCustomerImport>>, {data: BodyType<CustomerImportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  commitCustomerImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommitCustomerImportMutationResult = NonNullable<Awaited<ReturnType<typeof commitCustomerImport>>>
+    export type CommitCustomerImportMutationBody = BodyType<CustomerImportInput>
+    export type CommitCustomerImportMutationError = ErrorType<void>
+
+    /**
+ * @summary Import validated customer records without overwriting existing data
+ */
+export const useCommitCustomerImport = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commitCustomerImport>>, TError,{data: BodyType<CustomerImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof commitCustomerImport>>,
+        TError,
+        {data: BodyType<CustomerImportInput>},
+        TContext
+      > => {
+      return useMutation(getCommitCustomerImportMutationOptions(options));
+    }
+
 export const getListVehiclesUrl = (params?: ListVehiclesParams,) => {
   const normalizedParams = new URLSearchParams();
 
@@ -11573,6 +11718,148 @@ export const useUpdateVehicle = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateVehicleMutationOptions(options));
+    }
+
+export const getPreviewVehicleImportUrl = () => {
+
+
+
+
+  return `/api/vehicles/import/preview`
+}
+
+/**
+ * @summary Validate vehicle CSV rows before import
+ */
+export const previewVehicleImport = async (vehicleImportInput: VehicleImportInput, options?: RequestInit): Promise<MasterDataImportResult> => {
+
+  return customFetch<MasterDataImportResult>(getPreviewVehicleImportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      vehicleImportInput,)
+  }
+);}
+
+
+
+
+export const getPreviewVehicleImportMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewVehicleImport>>, TError,{data: BodyType<VehicleImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewVehicleImport>>, TError,{data: BodyType<VehicleImportInput>}, TContext> => {
+
+const mutationKey = ['previewVehicleImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewVehicleImport>>, {data: BodyType<VehicleImportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewVehicleImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewVehicleImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewVehicleImport>>>
+    export type PreviewVehicleImportMutationBody = BodyType<VehicleImportInput>
+    export type PreviewVehicleImportMutationError = ErrorType<void>
+
+    /**
+ * @summary Validate vehicle CSV rows before import
+ */
+export const usePreviewVehicleImport = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewVehicleImport>>, TError,{data: BodyType<VehicleImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewVehicleImport>>,
+        TError,
+        {data: BodyType<VehicleImportInput>},
+        TContext
+      > => {
+      return useMutation(getPreviewVehicleImportMutationOptions(options));
+    }
+
+export const getCommitVehicleImportUrl = () => {
+
+
+
+
+  return `/api/vehicles/import/commit`
+}
+
+/**
+ * @summary Import validated vehicle records without overwriting existing data
+ */
+export const commitVehicleImport = async (vehicleImportInput: VehicleImportInput, options?: RequestInit): Promise<MasterDataImportResult> => {
+
+  return customFetch<MasterDataImportResult>(getCommitVehicleImportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      vehicleImportInput,)
+  }
+);}
+
+
+
+
+export const getCommitVehicleImportMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commitVehicleImport>>, TError,{data: BodyType<VehicleImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof commitVehicleImport>>, TError,{data: BodyType<VehicleImportInput>}, TContext> => {
+
+const mutationKey = ['commitVehicleImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commitVehicleImport>>, {data: BodyType<VehicleImportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  commitVehicleImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommitVehicleImportMutationResult = NonNullable<Awaited<ReturnType<typeof commitVehicleImport>>>
+    export type CommitVehicleImportMutationBody = BodyType<VehicleImportInput>
+    export type CommitVehicleImportMutationError = ErrorType<void>
+
+    /**
+ * @summary Import validated vehicle records without overwriting existing data
+ */
+export const useCommitVehicleImport = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commitVehicleImport>>, TError,{data: BodyType<VehicleImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof commitVehicleImport>>,
+        TError,
+        {data: BodyType<VehicleImportInput>},
+        TContext
+      > => {
+      return useMutation(getCommitVehicleImportMutationOptions(options));
     }
 
 export const getListVehicleRecognitionEventsUrl = (params?: ListVehicleRecognitionEventsParams,) => {
