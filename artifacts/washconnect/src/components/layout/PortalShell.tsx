@@ -1,9 +1,11 @@
 import { Link, useLocation } from "wouter";
 import { useClerk } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import {
   Activity,
   Building2,
+  Bell,
   CarFront,
   CreditCard,
   ChevronRight,
@@ -24,7 +26,11 @@ import {
   Tags,
   Wrench,
 } from "lucide-react";
-import type { PortalAuthContext } from "@workspace/api-client-react";
+import {
+  getListSalesReviewAlertsQueryKey,
+  useListSalesReviewAlerts,
+  type PortalAuthContext,
+} from "@workspace/api-client-react";
 import { basePath } from "@/auth/clerk";
 
 type NavigationItem = { label: string; href: string; icon: typeof LayoutDashboard };
@@ -92,6 +98,16 @@ export function PortalShell({
   const { signOut } = useClerk();
   const cache = useQueryClient();
   const isAdmin = auth.roles.some((role) => role.portalType === "super_admin");
+  const [alertsOpen, setAlertsOpen] = useState(false);
+  const reviewAlerts = useListSalesReviewAlerts({
+    query: {
+      queryKey: getListSalesReviewAlertsQueryKey(),
+      enabled: isAdmin,
+      refetchInterval: 30_000,
+      refetchOnWindowFocus: true,
+    },
+  });
+  const alertCount = (reviewAlerts.data?.receiptCount ?? 0) + (reviewAlerts.data?.refundCount ?? 0);
   const navigation = isAdmin ? adminNavigation : partnerNavigation;
   const roleLabel = isAdmin ? "SUPER ADMIN" : "PARTNER WORKSPACE";
   const devPortal = import.meta.env.DEV ? sessionStorage.getItem("washconnect-dev-portal") : null;
@@ -136,7 +152,65 @@ export function PortalShell({
       <div className="min-h-screen lg:pl-[252px]">
         <header className="sticky top-0 z-20 flex h-[66px] items-center justify-between border-b border-[#dde8e4] bg-[#f9fcfa]/95 px-4 backdrop-blur-md sm:px-7">
           <div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#e2f1ec] text-[#257c73] lg:hidden"><Droplets size={18} /></span><div><p className="text-[9px] font-bold uppercase tracking-[.17em] text-[#65817b]">WashConnect / {isAdmin ? "Platform" : "Partner"}</p><p className="text-sm font-semibold text-[#294447]">{navigation.flatMap((section) => section.items).find((item) => item.href === location)?.label ?? "Network workspace"}</p></div></div>
-          <div className="flex items-center gap-2">{isDevelopmentPortal ? <><span className="hidden items-center gap-2 rounded-full border border-[#d8e7e1] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#55736e] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#38a985]" /> Development · quyền thử nghiệm</span><button type="button" onClick={exitPortal} className="rounded-lg border border-[#d8e7e1] bg-white px-3 py-2 text-[10px] font-semibold text-[#55736e] hover:text-[#176c70]" data-testid="button-change-portal-header">Chọn portal</button></> : <span className="hidden items-center gap-2 rounded-full border border-[#d8e7e1] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#55736e] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#38a985]" /> Access scope active</span>}<Link href="/support" className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d9e5e1] bg-white text-[#718984] hover:text-[#176c70]" aria-label="Help"><CircleHelp size={16} /></Link></div>
+          <div className="flex items-center gap-2">{isDevelopmentPortal ? <><span className="hidden items-center gap-2 rounded-full border border-[#d8e7e1] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#55736e] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#38a985]" /> Development · quyền thử nghiệm</span><button type="button" onClick={exitPortal} className="rounded-lg border border-[#d8e7e1] bg-white px-3 py-2 text-[10px] font-semibold text-[#55736e] hover:text-[#176c70]" data-testid="button-change-portal-header">Chọn portal</button></> : <span className="hidden items-center gap-2 rounded-full border border-[#d8e7e1] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#55736e] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#38a985]" /> Access scope active</span>}
+            {isAdmin && <div className="relative">
+              <button
+                type="button"
+                onClick={() => setAlertsOpen((open) => !open)}
+                className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#d9e5e1] bg-white text-[#718984] hover:text-[#176c70]"
+                aria-label={`Thông báo công việc cần xử lý: ${alertCount}`}
+                aria-expanded={alertsOpen}
+                aria-haspopup="true"
+                data-testid="button-sales-review-alerts"
+              >
+                <Bell size={16} />
+                {alertCount > 0 && <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#c45d48] px-1 text-[9px] font-bold text-white">{alertCount > 99 ? "99+" : alertCount}</span>}
+              </button>
+              {alertsOpen && <section className="absolute right-0 top-11 z-40 w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-xl border border-[#dce7e3] bg-white shadow-[0_16px_45px_rgba(23,54,53,.18)]" role="dialog" aria-label="Thông báo cần xử lý" data-testid="panel-sales-review-alerts">
+                <div className="border-b border-[#edf1ef] px-4 py-3">
+                  <p className="text-sm font-semibold text-[#294447]">Công việc cần xử lý</p>
+                  <p className="mt-0.5 text-[10px] text-[#81918d]">{reviewAlerts.isLoading ? "Đang cập nhật…" : `${alertCount} biên nhận hoặc yêu cầu hoàn tiền đang chờ`}</p>
+                </div>
+                {reviewAlerts.isError ? <div className="p-4 text-xs text-[#995345]">
+                  <p>Không tải được thông báo.</p>
+                  <button type="button" onClick={() => void reviewAlerts.refetch()} className="mt-2 font-bold underline">Thử lại</button>
+                </div> : reviewAlerts.data?.items.length ? <div className="max-h-[min(60vh,24rem)] overflow-y-auto py-1">
+                  {reviewAlerts.data.items.map((alert) => <button
+                    key={`${alert.kind}-${alert.recordId}`}
+                    type="button"
+                    onClick={() => {
+                      const target = alert.kind === "receipt" ? "receipts" : "refunds";
+                      const recordParam = alert.kind === "receipt" ? "receiptId" : "refundId";
+                      setAlertsOpen(false);
+                      setLocation(`/sales/${target}?orderId=${alert.orderId}&${recordParam}=${alert.recordId}`);
+                    }}
+                    className="block w-full border-b border-[#f0f4f2] px-4 py-3 text-left last:border-0 hover:bg-[#f5faf7] focus-visible:bg-[#f5faf7] focus-visible:outline-none"
+                    data-testid={`sales-review-alert-${alert.kind}-${alert.recordId}`}
+                  >
+                    <span className="flex items-start justify-between gap-3">
+                      <span className="min-w-0">
+                        <span className="block text-xs font-bold text-[#355b56]">{alert.kind === "receipt" ? "Biên nhận cần xác minh" : "Yêu cầu hoàn tiền cần duyệt"}</span>
+                        <span className="mt-1 block truncate font-mono text-[10px] text-[#63807a]">{alert.publicId} · Đơn {alert.orderPublicId}</span>
+                        <span className="mt-0.5 block truncate text-[10px] text-[#879590]">{alert.customerName}</span>
+                      </span>
+                      <span className="shrink-0 text-right">
+                        <span className="block text-[10px] font-bold text-[#385052]">{new Intl.NumberFormat("vi-VN", { style: "currency", currency: alert.currency, maximumFractionDigits: 0 }).format(alert.amount)}</span>
+                        <ChevronRight size={13} className="ml-auto mt-1 text-[#94aaa3]" />
+                      </span>
+                    </span>
+                  </button>)}
+                </div> : <div className="px-4 py-8 text-center">
+                  <p className="text-xs font-semibold text-[#526c67]">Không có việc nào đang chờ</p>
+                  <p className="mt-1 text-[10px] text-[#8a9994]">Thông báo mới sẽ xuất hiện tại đây.</p>
+                </div>}
+                <div className="flex gap-2 border-t border-[#edf1ef] p-2">
+                  <Link href="/sales/receipts" onClick={() => setAlertsOpen(false)} className="flex-1 rounded-lg bg-[#edf6f1] px-2 py-2 text-center text-[10px] font-bold text-[#37786b] hover:bg-[#e1f0e8]">Biên nhận ({reviewAlerts.data?.receiptCount ?? 0})</Link>
+                  <Link href="/sales/refunds" onClick={() => setAlertsOpen(false)} className="flex-1 rounded-lg bg-[#edf6f1] px-2 py-2 text-center text-[10px] font-bold text-[#37786b] hover:bg-[#e1f0e8]">Hoàn tiền ({reviewAlerts.data?.refundCount ?? 0})</Link>
+                </div>
+              </section>}
+            </div>}
+            <Link href="/support" className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d9e5e1] bg-white text-[#718984] hover:text-[#176c70]" aria-label="Help"><CircleHelp size={16} /></Link>
+          </div>
         </header>
         <div className="border-b border-[#e1eae6] bg-white px-4 py-2.5 lg:hidden">
           <nav className="flex gap-4 overflow-x-auto" aria-label="Mobile navigation">{navigation.map((section) => <div key={section.title || "overview"} className="shrink-0">

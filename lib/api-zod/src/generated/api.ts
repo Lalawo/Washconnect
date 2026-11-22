@@ -3805,6 +3805,26 @@ export const CreateSalesOrderBody = zod.object({
 
 
 /**
+ * @summary List pending receipt and refund review alerts
+ */
+export const ListSalesReviewAlertsResponse = zod.object({
+  "receiptCount": zod.number(),
+  "refundCount": zod.number(),
+  "items": zod.array(zod.object({
+  "kind": zod.enum(['receipt', 'refund']),
+  "recordId": zod.number(),
+  "publicId": zod.string(),
+  "orderId": zod.number(),
+  "orderPublicId": zod.string(),
+  "customerName": zod.string(),
+  "amount": zod.number(),
+  "currency": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
  * @summary List payment receipts for administration
  */
 

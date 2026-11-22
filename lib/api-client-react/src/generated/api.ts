@@ -216,6 +216,7 @@ import type {
   SalesOrderSummary,
   SalesReceiptQueue,
   SalesRefundQueue,
+  SalesReviewAlerts,
   ServicePackage,
   ServicePackageInput,
   ServiceStep,
@@ -9002,6 +9003,83 @@ export const useCreateSalesOrder = <TError = ErrorType<void>,
       > => {
       return useMutation(getCreateSalesOrderMutationOptions(options));
     }
+
+export const getListSalesReviewAlertsUrl = () => {
+
+
+
+
+  return `/api/sales/review-alerts`
+}
+
+/**
+ * @summary List pending receipt and refund review alerts
+ */
+export const listSalesReviewAlerts = async ( options?: RequestInit): Promise<SalesReviewAlerts> => {
+
+  return customFetch<SalesReviewAlerts>(getListSalesReviewAlertsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSalesReviewAlertsQueryKey = () => {
+    return [
+    `/api/sales/review-alerts`
+    ] as const;
+    }
+
+
+export const getListSalesReviewAlertsQueryOptions = <TData = Awaited<ReturnType<typeof listSalesReviewAlerts>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSalesReviewAlerts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSalesReviewAlertsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSalesReviewAlerts>>> = ({ signal }) => listSalesReviewAlerts({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSalesReviewAlerts>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSalesReviewAlertsQueryResult = NonNullable<Awaited<ReturnType<typeof listSalesReviewAlerts>>>
+export type ListSalesReviewAlertsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List pending receipt and refund review alerts
+ */
+
+export function useListSalesReviewAlerts<TData = Awaited<ReturnType<typeof listSalesReviewAlerts>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSalesReviewAlerts>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSalesReviewAlertsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getListSalesReceiptsUrl = (params?: ListSalesReceiptsParams,) => {
   const normalizedParams = new URLSearchParams();

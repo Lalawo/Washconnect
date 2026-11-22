@@ -189,8 +189,16 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
   const cache = useQueryClient();
   const [statusFilter, setStatusFilter] = useState(() => new URLSearchParams(window.location.search).get("status") ?? "");
   const [searchText, setSearchText] = useState(() => new URLSearchParams(window.location.search).get("search") ?? "");
-  const [selectedId, setSelectedId] = useState<number | null>(null);
-  const [focusedRecord, setFocusedRecord] = useState<{ kind: "receipts" | "refunds"; id: number } | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(() => {
+    const orderId = Number(new URLSearchParams(window.location.search).get("orderId"));
+    return Number.isSafeInteger(orderId) && orderId > 0 ? orderId : null;
+  });
+  const [focusedRecord, setFocusedRecord] = useState<{ kind: "receipts" | "refunds"; id: number } | null>(() => {
+    if (view !== "receipts" && view !== "refunds") return null;
+    const params = new URLSearchParams(window.location.search);
+    const recordId = Number(params.get(view === "receipts" ? "receiptId" : "refundId"));
+    return Number.isSafeInteger(recordId) && recordId > 0 ? { kind: view, id: recordId } : null;
+  });
   const [showCreate, setShowCreate] = useState(false);
   const [notice, setNotice] = useState<Notice>(null);
   const [createError, setCreateError] = useState("");
@@ -256,10 +264,18 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
     query: { queryKey: getGetSalesOrderQueryKey(selectedId ?? 0), enabled: selectedId !== null },
   });
   useEffect(() => {
-    setStatusFilter(new URLSearchParams(window.location.search).get("status") ?? "");
-    setSearchText(new URLSearchParams(window.location.search).get("search") ?? "");
-    setSelectedId(null);
-    setFocusedRecord(null);
+    const params = new URLSearchParams(window.location.search);
+    setStatusFilter(params.get("status") ?? "");
+    setSearchText(params.get("search") ?? "");
+    const orderId = Number(params.get("orderId"));
+    setSelectedId(Number.isSafeInteger(orderId) && orderId > 0 ? orderId : null);
+    const recordParam = view === "receipts" ? "receiptId" : view === "refunds" ? "refundId" : null;
+    const recordId = recordParam ? Number(params.get(recordParam)) : NaN;
+    setFocusedRecord(
+      recordParam && Number.isSafeInteger(recordId) && recordId > 0
+        ? { kind: view as "receipts" | "refunds", id: recordId }
+        : null,
+    );
   }, [view]);
   useEffect(() => {
     setPaymentFiles([]);

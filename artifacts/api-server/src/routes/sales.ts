@@ -18,6 +18,7 @@ import {
   ListPaymentLedgerResponse,
   ListSalesReceiptsQueryParams,
   ListSalesReceiptsResponse,
+  ListSalesReviewAlertsResponse,
   ListSalesRefundsQueryParams,
   ListSalesRefundsResponse,
   ListSalesOrdersQueryParams,
@@ -508,6 +509,65 @@ router.get("/orders", readPlatform, async (req, res): Promise<void> => {
     updatedAt: order.updatedAt,
   }));
   res.json(ListSalesOrdersResponse.parse(response));
+});
+
+router.get("/review-alerts", readPlatform, async (_req, res): Promise<void> => {
+  const [receiptCountRows, refundCountRows, receipts, refunds] = await Promise.all([
+    db.select({ total: count() }).from(paymentReceiptsTable)
+      .where(eq(paymentReceiptsTable.status, "pending_verification")),
+    db.select({ total: count() }).from(refundRequestsTable)
+      .where(eq(refundRequestsTable.status, "requested")),
+    db.select({
+      recordId: paymentReceiptsTable.id,
+      publicId: paymentReceiptsTable.publicId,
+      orderId: commercialOrdersTable.id,
+      orderPublicId: commercialOrdersTable.publicId,
+      customerName: usersTable.name,
+      amount: paymentReceiptsTable.amount,
+      currency: commercialOrdersTable.currency,
+      createdAt: paymentReceiptsTable.createdAt,
+    }).from(paymentReceiptsTable)
+      .innerJoin(commercialOrdersTable, eq(paymentReceiptsTable.orderId, commercialOrdersTable.id))
+      .innerJoin(usersTable, eq(commercialOrdersTable.customerId, usersTable.id))
+      .where(eq(paymentReceiptsTable.status, "pending_verification"))
+      .orderBy(desc(paymentReceiptsTable.createdAt), desc(paymentReceiptsTable.id))
+      .limit(20),
+    db.select({
+      recordId: refundRequestsTable.id,
+      publicId: refundRequestsTable.publicId,
+      orderId: commercialOrdersTable.id,
+      orderPublicId: commercialOrdersTable.publicId,
+      customerName: usersTable.name,
+      amount: refundRequestsTable.amount,
+      currency: commercialOrdersTable.currency,
+      createdAt: refundRequestsTable.requestedAt,
+    }).from(refundRequestsTable)
+      .innerJoin(commercialOrdersTable, eq(refundRequestsTable.orderId, commercialOrdersTable.id))
+      .innerJoin(usersTable, eq(commercialOrdersTable.customerId, usersTable.id))
+      .where(eq(refundRequestsTable.status, "requested"))
+      .orderBy(desc(refundRequestsTable.requestedAt), desc(refundRequestsTable.id))
+      .limit(20),
+  ]);
+  const items = [
+    ...receipts.map((receipt) => ({
+      ...receipt,
+      kind: "receipt" as const,
+      amount: positiveAmount(receipt.amount),
+    })),
+    ...refunds.map((refund) => ({
+      ...refund,
+      kind: "refund" as const,
+      amount: positiveAmount(refund.amount),
+    })),
+  ].sort((first, second) =>
+    second.createdAt.getTime() - first.createdAt.getTime() ||
+    second.recordId - first.recordId,
+  ).slice(0, 20);
+  res.json(ListSalesReviewAlertsResponse.parse({
+    receiptCount: Number(receiptCountRows[0]?.total ?? 0),
+    refundCount: Number(refundCountRows[0]?.total ?? 0),
+    items,
+  }));
 });
 
 router.get("/receipts", readPlatform, async (req, res): Promise<void> => {

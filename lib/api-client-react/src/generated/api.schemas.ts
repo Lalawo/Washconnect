@@ -3321,6 +3321,32 @@ export type SalesReceiptReviewRow = PaymentReceipt & ({
   currency: string;
 });
 
+export type SalesReviewAlertKind = typeof SalesReviewAlertKind[keyof typeof SalesReviewAlertKind];
+
+
+export const SalesReviewAlertKind = {
+  receipt: 'receipt',
+  refund: 'refund',
+} as const;
+
+export interface SalesReviewAlert {
+  kind: SalesReviewAlertKind;
+  recordId: number;
+  publicId: string;
+  orderId: number;
+  orderPublicId: string;
+  customerName: string;
+  amount: number;
+  currency: string;
+  createdAt: string;
+}
+
+export interface SalesReviewAlerts {
+  receiptCount: number;
+  refundCount: number;
+  items: SalesReviewAlert[];
+}
+
 export interface SalesReceiptQueue {
   items: SalesReceiptReviewRow[];
   total: number;

@@ -2609,6 +2609,19 @@ paths:
         "409":
           description: Idempotency conflict or unavailable product
 
+  /sales/review-alerts:
+    get:
+      operationId: listSalesReviewAlerts
+      tags: [membership]
+      summary: List pending receipt and refund review alerts
+      responses:
+        "200":
+          description: Recent pending review alerts and total counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReviewAlerts"
+
   /sales/receipts:
     get:
       operationId: listSalesReceipts
@@ -7579,6 +7592,28 @@ components:
             branchName: { type: ["string", "null"] }
             customerName: { type: string }
             currency: { type: string }
+    SalesReviewAlert:
+      type: object
+      required: [kind, recordId, publicId, orderId, orderPublicId, customerName, amount, currency, createdAt]
+      properties:
+        kind: { type: string, enum: [receipt, refund] }
+        recordId: { type: integer }
+        publicId: { type: string }
+        orderId: { type: integer }
+        orderPublicId: { type: string }
+        customerName: { type: string }
+        amount: { type: number }
+        currency: { type: string }
+        createdAt: { type: string, format: date-time }
+    SalesReviewAlerts:
+      type: object
+      required: [receiptCount, refundCount, items]
+      properties:
+        receiptCount: { type: integer }
+        refundCount: { type: integer }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/SalesReviewAlert" }
     SalesReceiptQueue:
       type: object
       required: [items, total, limit, offset]

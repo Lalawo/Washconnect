@@ -245,6 +245,64 @@ test("payment evidence upload rejects unsupported file types before signing", as
   assert.equal(unsupported.response.status, 400);
 });
 
+test("review alerts surface only pending receipts and undecided refunds to platform reviewers", async () => {
+  const [order] = await db.insert(commercialOrdersTable).values({
+    publicId: `ALERT-${runId}`,
+    orderType: "service",
+    customerId: customerId!,
+    branchId: branchId!,
+    subtotal: "2000.00",
+    totalAmount: "2000.00",
+    dueAmount: "2000.00",
+    termsSnapshot: {},
+    idempotencyKey: `review-alert-order-${runId}`,
+  }).returning({ id: commercialOrdersTable.id });
+  orderIds.push(order.id);
+  const [receipt] = await db.insert(paymentReceiptsTable).values({
+    publicId: `ALERT-PMT-${runId}`,
+    orderId: order.id,
+    amount: "1000.00",
+    paymentMethod: "bank_transfer",
+    status: "pending_verification",
+    idempotencyKey: `review-alert-receipt-${runId}`,
+  }).returning({ id: paymentReceiptsTable.id });
+  paymentIds.push(receipt.id);
+  const [refund] = await db.insert(refundRequestsTable).values({
+    publicId: `ALERT-RF-${runId}`,
+    orderId: order.id,
+    paymentReceiptId: receipt.id,
+    amount: "500.00",
+    status: "requested",
+    reason: "Review alert integration check",
+    idempotencyKey: `review-alert-refund-${runId}`,
+  }).returning({ id: refundRequestsTable.id });
+  refundIds.push(refund.id);
+
+  const alerts = await request("/api/sales/review-alerts");
+  assert.equal(alerts.response.status, 200, JSON.stringify(alerts.body));
+  assert.ok(alerts.body.receiptCount >= 1);
+  assert.ok(alerts.body.refundCount >= 1);
+  assert.ok(alerts.body.items.some((item: Record<string, any>) =>
+    item.kind === "receipt" && item.recordId === receipt.id && item.orderId === order.id,
+  ));
+  assert.ok(alerts.body.items.some((item: Record<string, any>) =>
+    item.kind === "refund" && item.recordId === refund.id && item.orderId === order.id,
+  ));
+  const partnerResponse = await fetch(`${baseUrl}/api/sales/review-alerts`, {
+    headers: { "x-washconnect-dev-portal": "partner" },
+  });
+  assert.equal(partnerResponse.status, 403);
+
+  await db.update(paymentReceiptsTable).set({ status: "verified" })
+    .where(eq(paymentReceiptsTable.id, receipt.id));
+  await db.update(refundRequestsTable).set({ status: "rejected" })
+    .where(eq(refundRequestsTable.id, refund.id));
+  const clearedAlerts = await request("/api/sales/review-alerts");
+  assert.ok(!clearedAlerts.body.items.some((item: Record<string, any>) =>
+    item.recordId === receipt.id || item.recordId === refund.id,
+  ));
+});
+
 test("manual installments issue package rights once and refunds revoke unused uses", async () => {
   const orderKey = `sales-order-${runId}`;
   const orderResult = await request("/api/sales/orders", "POST", {
@@ -340,8 +398,17 @@ test("manual installments issue package rights once and refunds revoke unused us
   assert.equal(requestedRefunds.body.items[0].id, refundRequest.body.id);
   assert.equal(requestedRefunds.body.items[0].reason, "One unused wash is being returned");
   assert.equal(requestedRefunds.body.items[0].orderPublicId, orderResult.body.publicId);
+  const refundAlerts = await request("/api/sales/review-alerts");
+  assert.ok(refundAlerts.body.refundCount >= 1);
+  assert.ok(refundAlerts.body.items.some((item: Record<string, any>) =>
+    item.kind === "refund" && item.recordId === refundRequest.body.id && item.orderId === orderId,
+  ));
   const approved = await request(`/api/sales/refunds/${refundRequest.body.id}/approve`, "POST", { note: "Verified unused right" }, "reviewer");
   assert.equal(approved.response.status, 200, JSON.stringify(approved.body));
+  const alertsAfterDecision = await request("/api/sales/review-alerts");
+  assert.ok(!alertsAfterDecision.body.items.some((item: Record<string, any>) =>
+    item.kind === "refund" && item.recordId === refundRequest.body.id,
+  ), "refund requests should leave the decision alert feed once decided");
   const processed = await request(`/api/sales/refunds/${refundRequest.body.id}/process`, "POST", {
     manualReference: "MANUAL-REFUND-1",
   });
@@ -465,10 +532,24 @@ test("service sales use catalog prices and enter only verified branch receipts",
   assert.equal(pending.response.status, 201, JSON.stringify(pending.body));
   paymentIds.push(pending.body.id);
   assert.equal(pending.body.status, "pending_verification");
+  const reviewerAlerts = await request("/api/sales/review-alerts");
+  assert.equal(reviewerAlerts.response.status, 200, JSON.stringify(reviewerAlerts.body));
+  assert.ok(reviewerAlerts.body.receiptCount >= 1);
+  assert.ok(reviewerAlerts.body.items.some((item: Record<string, any>) =>
+    item.kind === "receipt" && item.recordId === pending.body.id && item.orderId === orderId,
+  ));
+  const partnerAlerts = await fetch(`${baseUrl}/api/sales/review-alerts`, {
+    headers: { "x-washconnect-dev-portal": "partner" },
+  });
+  assert.equal(partnerAlerts.status, 403, "partner accounts cannot read platform review alerts");
   assert.deepEqual(pending.body.attachments, []);
   const verified = await request(`/api/sales/payments/${pending.body.id}/verify`, "POST");
   assert.equal(verified.response.status, 200, JSON.stringify(verified.body));
   assert.equal(verified.body.paidAmount, 2469);
+  const alertsAfterVerification = await request("/api/sales/review-alerts");
+  assert.ok(!alertsAfterVerification.body.items.some((item: Record<string, any>) =>
+    item.kind === "receipt" && item.recordId === pending.body.id,
+  ), "verified receipts should leave the action alert feed");
   const [branchEntry] = await db.select().from(branchTransactionsTable)
     .where(eq(branchTransactionsTable.idempotencyKey, `sales-payment:${pending.body.id}`));
   assert.equal(branchEntry?.transactionType, "payment");
