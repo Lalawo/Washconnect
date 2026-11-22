@@ -249,8 +249,9 @@ function paymentLedgerQuery(parsed: PaymentLedgerFilters) {
 function paymentLedgerRows(
   filters: ReturnType<typeof paymentLedgerQuery>,
   cursor?: { createdAt: Date; id: number },
+  executor: Pick<DbTransaction, "select"> = db,
 ) {
-  return db.select({
+  return executor.select({
     id: paymentLedgerTable.id,
     orderId: paymentLedgerTable.orderId,
     orderPublicId: commercialOrdersTable.publicId,
@@ -841,32 +842,37 @@ router.get("/ledger/export", readPlatform, async (req, res): Promise<void> => {
     const headerLine = header.map((value) => paymentLedgerCsvCell(value)).join(",");
     if (!(await writeCsvChunk(res, `\uFEFF${headerLine}`))) return;
 
-    while (!res.destroyed) {
-      const rows = await paymentLedgerRows(filters, cursor).limit(batchSize);
-      if (rows.length === 0) break;
+    // Hold one read-only PostgreSQL snapshot across every batch. Ledger entries
+    // and joined receipt/order/actor data changed after the first read must not
+    // alter or appear in this download.
+    await db.transaction(async (tx) => {
+      while (!res.destroyed) {
+        const rows = await paymentLedgerRows(filters, cursor, tx).limit(batchSize);
+        if (rows.length === 0) break;
 
-      for (const row of rows) {
-        const record = [
-          row.createdAt.toISOString(),
-          row.orderPublicId,
-          row.branchName ?? "Toàn mạng lưới",
-          ledgerActionLabels[row.action] ?? row.action,
-          positiveAmount(row.amount).toFixed(2),
-          row.currency,
-          row.paymentMethod ? ledgerMethodLabels[row.paymentMethod] ?? row.paymentMethod : "",
-          ledgerStatusLabels[row.status] ?? row.status,
-          row.actorName && row.actorId
-            ? `${row.actorName} (${row.actorId})`
-            : row.actorName ?? row.actorId ?? "Không rõ",
-        ];
-        const line = record.map((value) => paymentLedgerCsvCell(value)).join(",");
-        if (!(await writeCsvChunk(res, `\r\n${line}`))) return;
+        for (const row of rows) {
+          const record = [
+            row.createdAt.toISOString(),
+            row.orderPublicId,
+            row.branchName ?? "Toàn mạng lưới",
+            ledgerActionLabels[row.action] ?? row.action,
+            positiveAmount(row.amount).toFixed(2),
+            row.currency,
+            row.paymentMethod ? ledgerMethodLabels[row.paymentMethod] ?? row.paymentMethod : "",
+            ledgerStatusLabels[row.status] ?? row.status,
+            row.actorName && row.actorId
+              ? `${row.actorName} (${row.actorId})`
+              : row.actorName ?? row.actorId ?? "Không rõ",
+          ];
+          const line = record.map((value) => paymentLedgerCsvCell(value)).join(",");
+          if (!(await writeCsvChunk(res, `\r\n${line}`))) return;
+        }
+
+        const lastRow = rows[rows.length - 1]!;
+        cursor = { createdAt: lastRow.createdAt, id: lastRow.id };
+        if (rows.length < batchSize) break;
       }
-
-      const lastRow = rows[rows.length - 1]!;
-      cursor = { createdAt: lastRow.createdAt, id: lastRow.id };
-      if (rows.length < batchSize) break;
-    }
+    }, { isolationLevel: "repeatable read", accessMode: "read only" });
 
     if (!res.destroyed) res.end();
   } catch (error) {

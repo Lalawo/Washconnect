@@ -42,6 +42,7 @@ let branchId: number | undefined;
 let packageId: number | undefined;
 let serviceId: number | undefined;
 let programId: number | undefined;
+let ledgerExportBatchGate: { reached: () => void; resume?: () => void } | undefined;
 const orderIds: number[] = [];
 const paymentIds: number[] = [];
 const refundIds: number[] = [];
@@ -140,6 +141,35 @@ before(async () => {
   app.use(express.json());
   app.use((req, res, next) => {
     if (req.header("x-sales-reviewer") === "true" && reviewer) res.locals.appUser = reviewer;
+    next();
+  });
+  app.use((req, res, next) => {
+    const gate = ledgerExportBatchGate;
+    if (
+      gate &&
+      req.path === "/api/sales/ledger/export" &&
+      req.header("x-test-pause-export-after-first-batch") === "true"
+    ) {
+      const originalWrite = res.write.bind(res);
+      let writes = 0;
+      let pausedArgs: unknown[] | undefined;
+      (res as any).write = (...args: unknown[]) => {
+        writes += 1;
+        if (writes === 501) {
+          pausedArgs = args;
+          gate.reached();
+          return false;
+        }
+        return (originalWrite as (...writeArgs: unknown[]) => boolean)(...args);
+      };
+      gate.resume = () => {
+        (res as any).write = originalWrite;
+        if (!pausedArgs) return;
+        (originalWrite as (...writeArgs: unknown[]) => boolean)(...pausedArgs);
+        pausedArgs = undefined;
+        setImmediate(() => res.emit("drain"));
+      };
+    }
     next();
   });
   app.use("/api", packagesRouter);
@@ -478,23 +508,73 @@ test("manual installments issue package rights once and refunds revoke unused us
   });
   assert.equal(unauthorizedExportHistory.status, 403);
 
+  const invalidLedgerRange = await request("/api/sales/ledger?fromDate=2026-12-31&toDate=2026-01-01");
+  assert.equal(invalidLedgerRange.response.status, 400);
+});
+
+test("ledger CSV export keeps one point-in-time snapshot across batches", async () => {
+  const orderResult = await request("/api/sales/orders", "POST", {
+    orderType: "package",
+    customerId,
+    branchId: null,
+    packageId,
+    serviceLines: [],
+    discountAmount: 0,
+    discountReason: "",
+    channel: "admin",
+    idempotencyKey: `sales-export-snapshot-order-${runId}`,
+  });
+  assert.equal(orderResult.response.status, 201, JSON.stringify(orderResult.body));
+  const orderId = orderResult.body.id as number;
+  orderIds.push(orderId);
+
   const largeExportRowCount = 1205;
   const priorLedgerRows = await db.select({ id: paymentLedgerTable.id }).from(paymentLedgerTable)
     .where(eq(paymentLedgerTable.orderId, orderId));
+  const mutableSnapshotProbeKey = `sales-export-snapshot-probe-${runId}`;
   await db.insert(paymentLedgerTable).values(Array.from({ length: largeExportRowCount }, (_, index) => ({
     orderId,
-    action: index === 600 ? '=2+3,"Late batch"' : "export_batch_probe",
+    action: index === 600 ? '=2+3,"Late batch"' : index === 650 ? "snapshot_probe_before_change" : "export_batch_probe",
     amount: "1.00",
-    idempotencyKey: `sales-export-batch-${runId}-${index}`,
+    idempotencyKey: index === 650 ? mutableSnapshotProbeKey : `sales-export-batch-${runId}-${index}`,
     createdAt: new Date(Date.UTC(2027, 0, 1) + index * 1000),
   })));
-  const largeLedgerCsv = await fetch(`${baseUrl}/api/sales/ledger/export?order=${orderId}`, {
-    headers: { "x-washconnect-dev-portal": "super_admin" },
+
+  let signalFirstBatch!: () => void;
+  const firstBatchReady = new Promise<void>((resolve) => {
+    signalFirstBatch = resolve;
   });
+  ledgerExportBatchGate = { reached: signalFirstBatch };
+  const largeLedgerCsvPromise = fetch(`${baseUrl}/api/sales/ledger/export?order=${orderId}`, {
+    headers: {
+      "x-washconnect-dev-portal": "super_admin",
+      "x-test-pause-export-after-first-batch": "true",
+    },
+  });
+  try {
+    await firstBatchReady;
+    await db.update(paymentLedgerTable).set({ action: "snapshot_probe_after_change" })
+      .where(eq(paymentLedgerTable.idempotencyKey, mutableSnapshotProbeKey));
+    await db.insert(paymentLedgerTable).values({
+      orderId,
+      action: "inserted_during_export",
+      amount: "2.00",
+      idempotencyKey: `sales-export-snapshot-insert-${runId}`,
+      createdAt: new Date(Date.UTC(2027, 0, 1, 0, 10, 50, 500)),
+    });
+  } finally {
+    ledgerExportBatchGate?.resume?.();
+    ledgerExportBatchGate = undefined;
+  }
+
+  const largeLedgerCsv = await largeLedgerCsvPromise;
   assert.equal(largeLedgerCsv.status, 200);
   const largeCsvText = await largeLedgerCsv.text();
   const largeCsvLines = largeCsvText.split("\r\n");
   assert.equal(largeCsvLines.length, priorLedgerRows.length + largeExportRowCount + 1);
+  assert.ok(largeCsvText.includes('"snapshot_probe_before_change"'), "later batches retain values from the export snapshot");
+  assert.ok(!largeCsvText.includes('"snapshot_probe_after_change"'), "updates after the snapshot do not rewrite later batches");
+  assert.ok(!largeCsvText.includes('"inserted_during_export"'), "rows inserted after the snapshot do not appear in later batches");
   assert.ok(
     largeCsvLines[1]?.startsWith('"2027-01-01T00:20:04.000Z"'),
     "the first streamed record should retain descending timestamp order",
@@ -508,8 +588,10 @@ test("manual installments issue package rights once and refunds revoke unused us
     "late-batch formula-like text should remain quoted, quote-escaped, and prefixed",
   );
 
-  const invalidLedgerRange = await request("/api/sales/ledger?fromDate=2026-12-31&toDate=2026-01-01");
-  assert.equal(invalidLedgerRange.response.status, 400);
+  const exportHistory = await request("/api/sales/ledger/exports");
+  const exportRecord = exportHistory.body.find((entry: Record<string, any>) => entry.filters?.order === String(orderId));
+  assert.ok(exportRecord, "the point-in-time export should be recorded");
+  exportAuditIds.push(exportRecord.id);
 });
 
 test("service sales use catalog prices and enter only verified branch receipts", async () => {
