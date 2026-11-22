@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Readable } from "node:stream";
 import { Router, type IRouter, type Response } from "express";
 import {
   ApproveRefundRequestBody,
@@ -11,6 +12,7 @@ import {
   ExportPaymentLedgerCsvQueryParams,
   GetSalesOrderParams,
   GetSalesOrderResponse,
+  DownloadPaymentReceiptAttachmentParams,
   ListPaymentLedgerQueryParams,
   ListPaymentLedgerExportsResponse,
   ListPaymentLedgerResponse,
@@ -26,6 +28,8 @@ import {
   RejectRefundRequestParams,
   RejectOrderPaymentBody,
   RejectOrderPaymentParams,
+  RequestPaymentAttachmentUploadUrlBody,
+  RequestPaymentAttachmentUploadUrlResponse,
   VerifyOrderPaymentBody,
   VerifyOrderPaymentParams,
   type ListPaymentLedgerParams,
@@ -44,6 +48,7 @@ import {
   packageLedgerTable,
   paymentAllocationsTable,
   paymentLedgerTable,
+  paymentReceiptAttachmentsTable,
   paymentReceiptsTable,
   refundRequestsTable,
   servicePackageBranchesTable,
@@ -58,10 +63,20 @@ import { alias } from "drizzle-orm/pg-core";
 import { issueCustomerPackage, lockIdempotencyKey, type PackageIssueInput } from "../lib/customer-packages";
 import { requirePermission } from "../lib/access-control";
 import type { DbTransaction } from "../lib/customer-packages";
+import { ObjectNotFoundError, ObjectStorageService } from "../lib/objectStorage";
 
 const router: IRouter = Router();
 const readPlatform = requirePermission("customers.read", { platformOnly: true });
 const writePlatform = requirePermission("customers.write", { platformOnly: true });
+const objectStorage = new ObjectStorageService();
+const maxReceiptAttachmentBytes = 10 * 1024 * 1024;
+const receiptAttachmentContentTypes = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/pdf",
+]);
+const receiptAttachmentObjectPath = /^\/objects\/uploads\/[0-9a-f-]{8}-[0-9a-f-]{4}-[0-9a-f-]{4}-[0-9a-f-]{4}-[0-9a-f-]{12}$/i;
 const positiveAmount = (value: string | number) => Math.round((Number(value) + Number.EPSILON) * 100) / 100;
 const cents = (value: string | number) => Math.round(Number(value) * 100);
 const amountString = (value: number) => (value / 100).toFixed(2);
@@ -96,6 +111,55 @@ function actorId(res: Response) {
 
 function publicId(prefix: string) {
   return `${prefix}-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 8).toUpperCase()}`;
+}
+
+function safeAttachmentName(name: string) {
+  return name.replace(/[\\/\u0000-\u001f\u007f]/g, "_").trim().slice(0, 200) || "payment-proof";
+}
+
+function attachmentDownloadUrl(receiptId: number, attachmentId: number) {
+  return `/api/sales/payments/${receiptId}/attachments/${attachmentId}`;
+}
+
+async function receiptAttachmentViews(receiptId: number) {
+  const rows = await db.select().from(paymentReceiptAttachmentsTable)
+    .where(eq(paymentReceiptAttachmentsTable.paymentReceiptId, receiptId))
+    .orderBy(asc(paymentReceiptAttachmentsTable.id));
+  return rows.map((attachment) => ({
+    id: attachment.id,
+    name: attachment.originalName,
+    contentType: attachment.contentType,
+    size: attachment.size,
+    downloadUrl: attachmentDownloadUrl(receiptId, attachment.id),
+  }));
+}
+
+async function validateUploadedReceiptAttachment(
+  attachment: { objectPath: string; name: string },
+) {
+  if (!receiptAttachmentObjectPath.test(attachment.objectPath)) return null;
+  let objectFile;
+  try {
+    objectFile = await objectStorage.getObjectEntityFile(attachment.objectPath);
+  } catch (error) {
+    if (error instanceof ObjectNotFoundError) return null;
+    throw error;
+  }
+  const [metadata] = await objectFile.getMetadata();
+  const contentType = String(metadata.contentType ?? "");
+  const size = Number(metadata.size);
+  if (
+    !receiptAttachmentContentTypes.has(contentType) ||
+    !Number.isSafeInteger(size) ||
+    size < 1 ||
+    size > maxReceiptAttachmentBytes
+  ) return null;
+  return {
+    objectPath: attachment.objectPath,
+    originalName: safeAttachmentName(attachment.name),
+    contentType,
+    size,
+  };
 }
 
 function currentBusinessDate() {
@@ -299,6 +363,17 @@ async function orderDetail(orderId: number) {
       eq(paymentReceiptsTable.status, "pending_verification"),
     )).limit(1),
   ]);
+  const attachmentRows = payments.length
+    ? await db.select().from(paymentReceiptAttachmentsTable)
+      .where(inArray(paymentReceiptAttachmentsTable.paymentReceiptId, payments.map((payment) => payment.id)))
+      .orderBy(asc(paymentReceiptAttachmentsTable.id))
+    : [];
+  const attachmentsByReceipt = new Map<number, typeof attachmentRows>();
+  for (const attachment of attachmentRows) {
+    const rows = attachmentsByReceipt.get(attachment.paymentReceiptId) ?? [];
+    rows.push(attachment);
+    attachmentsByReceipt.set(attachment.paymentReceiptId, rows);
+  }
   const order = joined.order;
   const detail = {
     id: order.id,
@@ -332,7 +407,17 @@ async function orderDetail(orderId: number) {
       paidAmount: positiveAmount(line.paidAmount),
       refundedAmount: positiveAmount(line.refundedAmount),
     })),
-    payments: payments.map((payment) => ({ ...payment, amount: positiveAmount(payment.amount) })),
+    payments: payments.map((payment) => ({
+      ...payment,
+      amount: positiveAmount(payment.amount),
+      attachments: (attachmentsByReceipt.get(payment.id) ?? []).map((attachment) => ({
+        id: attachment.id,
+        name: attachment.originalName,
+        contentType: attachment.contentType,
+        size: attachment.size,
+        downloadUrl: attachmentDownloadUrl(payment.id, attachment.id),
+      })),
+    })),
     allocations: allocations.map((allocation) => ({ ...allocation, amount: positiveAmount(allocation.amount) })),
     refunds: refunds.map((refund) => ({ ...refund, amount: positiveAmount(refund.amount) })),
     paymentLedger: paymentLedger.map((entry) => ({ ...entry, amount: positiveAmount(entry.amount) })),
@@ -472,12 +557,49 @@ router.get("/receipts", readPlatform, async (req, res): Promise<void> => {
     .orderBy(desc(paymentReceiptsTable.createdAt), desc(paymentReceiptsTable.id))
     .limit(parsed.data.limit)
     .offset(parsed.data.offset);
+  const receiptAttachmentRows = rows.length
+    ? await db.select().from(paymentReceiptAttachmentsTable)
+      .where(inArray(paymentReceiptAttachmentsTable.paymentReceiptId, rows.map((receipt) => receipt.id)))
+      .orderBy(asc(paymentReceiptAttachmentsTable.id))
+    : [];
+  const attachmentsByReceipt = new Map<number, typeof receiptAttachmentRows>();
+  for (const attachment of receiptAttachmentRows) {
+    const receiptAttachments = attachmentsByReceipt.get(attachment.paymentReceiptId) ?? [];
+    receiptAttachments.push(attachment);
+    attachmentsByReceipt.set(attachment.paymentReceiptId, receiptAttachments);
+  }
   res.json(ListSalesReceiptsResponse.parse({
-    items: rows.map((row) => ({ ...row, amount: positiveAmount(row.amount) })),
+    items: rows.map((row) => ({
+      ...row,
+      amount: positiveAmount(row.amount),
+      attachments: (attachmentsByReceipt.get(row.id) ?? []).map((attachment) => ({
+        id: attachment.id,
+        name: attachment.originalName,
+        contentType: attachment.contentType,
+        size: attachment.size,
+        downloadUrl: attachmentDownloadUrl(row.id, attachment.id),
+      })),
+    })),
     total: Number(countRow?.total ?? 0),
     limit: parsed.data.limit,
     offset: parsed.data.offset,
   }));
+});
+
+router.post("/payment-attachments/upload-url", writePlatform, async (req, res): Promise<void> => {
+  const parsed = RequestPaymentAttachmentUploadUrlBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  try {
+    const uploadURL = await objectStorage.getObjectEntityUploadURL();
+    const objectPath = objectStorage.normalizeObjectEntityPath(uploadURL);
+    res.json(RequestPaymentAttachmentUploadUrlResponse.parse({ uploadURL, objectPath }));
+  } catch (error) {
+    req.log.error({ err: error }, "Failed to create private receipt attachment upload URL");
+    res.status(500).json({ error: "Không thể chuẩn bị tải lên chứng từ." });
+  }
 });
 
 router.get("/refunds", readPlatform, async (req, res): Promise<void> => {
@@ -1010,15 +1132,49 @@ router.post("/orders/:id/payments", writePlatform, async (req, res): Promise<voi
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+  const requestedAttachments = parsed.data.attachments ?? [];
+  if (new Set(requestedAttachments.map((attachment) => attachment.objectPath)).size !== requestedAttachments.length) {
+    res.status(400).json({ error: "Không thể đính kèm cùng một tệp nhiều lần." });
+    return;
+  }
+  let validatedAttachments: Array<{
+    objectPath: string;
+    originalName: string;
+    contentType: string;
+    size: number;
+  }>;
+  try {
+    const verified = await Promise.all(requestedAttachments.map(validateUploadedReceiptAttachment));
+    if (verified.some((attachment) => attachment === null)) {
+      res.status(400).json({ error: "Tệp đính kèm không tồn tại hoặc không thuộc loại được hỗ trợ." });
+      return;
+    }
+    validatedAttachments = verified.filter(
+      (attachment): attachment is NonNullable<typeof attachment> => attachment !== null,
+    );
+  } catch (error) {
+    req.log.error({ err: error }, "Failed to inspect uploaded receipt evidence");
+    res.status(500).json({ error: "Không thể kiểm tra tệp đính kèm." });
+    return;
+  }
   const result = await db.transaction(async (tx) => {
     await lockIdempotencyKey(tx, `payment-receipt:${parsed.data.idempotencyKey}`);
     const [existing] = await tx.select().from(paymentReceiptsTable)
       .where(eq(paymentReceiptsTable.idempotencyKey, parsed.data.idempotencyKey)).limit(1);
     if (existing) {
+      const existingAttachments = await tx.select({
+        objectPath: paymentReceiptAttachmentsTable.objectPath,
+        originalName: paymentReceiptAttachmentsTable.originalName,
+      }).from(paymentReceiptAttachmentsTable)
+        .where(eq(paymentReceiptAttachmentsTable.paymentReceiptId, existing.id));
       const same = existing.orderId === params.data.id &&
         cents(existing.amount) === cents(parsed.data.amount) &&
         existing.paymentMethod === parsed.data.paymentMethod &&
-        (existing.reference ?? "") === parsed.data.reference.trim();
+        (existing.reference ?? "") === parsed.data.reference.trim() &&
+        existingAttachments.length === validatedAttachments.length &&
+        validatedAttachments.every((attachment) => existingAttachments.some((saved) =>
+          saved.objectPath === attachment.objectPath && saved.originalName === attachment.originalName,
+        ));
       return same ? { payment: existing, replayed: true } : { error: "idempotency_conflict" as const };
     }
     const [order] = await tx.select().from(commercialOrdersTable)
@@ -1045,6 +1201,13 @@ router.post("/orders/:id/payments", writePlatform, async (req, res): Promise<voi
       idempotencyKey: parsed.data.idempotencyKey,
       createdBy: actorId(res),
     }).returning();
+    if (validatedAttachments.length > 0) {
+      await tx.insert(paymentReceiptAttachmentsTable).values(validatedAttachments.map((attachment) => ({
+        ...attachment,
+        paymentReceiptId: payment!.id,
+        uploadedBy: actorId(res),
+      })));
+    }
     await recordPaymentLedger(tx, {
       orderId: order.id,
       paymentReceiptId: payment!.id,
@@ -1071,7 +1234,50 @@ router.post("/orders/:id/payments", writePlatform, async (req, res): Promise<voi
   res.status(result.replayed ? 200 : 201).json({
     ...payment,
     amount: positiveAmount(payment.amount),
+    attachments: await receiptAttachmentViews(payment.id),
   });
+});
+
+router.get("/payments/:id/attachments/:attachmentId", readPlatform, async (req, res): Promise<void> => {
+  const params = DownloadPaymentReceiptAttachmentParams.safeParse(req.params);
+  if (!params.success) {
+    res.status(400).json({ error: params.error.message });
+    return;
+  }
+  const [attachment] = await db.select().from(paymentReceiptAttachmentsTable).where(and(
+    eq(paymentReceiptAttachmentsTable.id, params.data.attachmentId),
+    eq(paymentReceiptAttachmentsTable.paymentReceiptId, params.data.id),
+  )).limit(1);
+  if (!attachment) {
+    res.status(404).json({ error: "Không tìm thấy tệp chứng từ." });
+    return;
+  }
+  try {
+    const objectFile = await objectStorage.getObjectEntityFile(attachment.objectPath);
+    const response = await objectStorage.downloadObject(objectFile, 0);
+    res.status(response.status);
+    response.headers.forEach((value, key) => res.setHeader(key, value));
+    const encodedName = encodeURIComponent(attachment.originalName).replace(/['()*]/g, (character) =>
+      `%${character.charCodeAt(0).toString(16).toUpperCase()}`,
+    );
+    res.setHeader("Content-Type", attachment.contentType);
+    res.setHeader("Content-Disposition", `inline; filename*=UTF-8''${encodedName}`);
+    res.setHeader("Cache-Control", "private, no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Content-Security-Policy", "sandbox");
+    if (response.body) {
+      Readable.fromWeb(response.body as ReadableStream<Uint8Array>).pipe(res);
+    } else {
+      res.end();
+    }
+  } catch (error) {
+    if (error instanceof ObjectNotFoundError) {
+      res.status(404).json({ error: "Không tìm thấy tệp chứng từ." });
+      return;
+    }
+    req.log.error({ err: error, attachmentId: attachment.id }, "Failed to serve private receipt evidence");
+    res.status(500).json({ error: "Không thể mở tệp chứng từ." });
+  }
 });
 
 router.post("/payments/:id/verify", writePlatform, async (req, res): Promise<void> => {

@@ -236,6 +236,15 @@ test("programs require a second administrator and preserve version history", asy
   );
 });
 
+test("payment evidence upload rejects unsupported file types before signing", async () => {
+  const unsupported = await request("/api/sales/payment-attachments/upload-url", "POST", {
+    name: "transfer.txt",
+    size: 32,
+    contentType: "text/plain",
+  });
+  assert.equal(unsupported.response.status, 400);
+});
+
 test("manual installments issue package rights once and refunds revoke unused uses", async () => {
   const orderKey = `sales-order-${runId}`;
   const orderResult = await request("/api/sales/orders", "POST", {
@@ -456,6 +465,7 @@ test("service sales use catalog prices and enter only verified branch receipts",
   assert.equal(pending.response.status, 201, JSON.stringify(pending.body));
   paymentIds.push(pending.body.id);
   assert.equal(pending.body.status, "pending_verification");
+  assert.deepEqual(pending.body.attachments, []);
   const verified = await request(`/api/sales/payments/${pending.body.id}/verify`, "POST");
   assert.equal(verified.response.status, 200, JSON.stringify(verified.body));
   assert.equal(verified.body.paidAmount, 2469);
@@ -473,6 +483,7 @@ test("service sales use catalog prices and enter only verified branch receipts",
   assert.equal(receiptsByBranch.body.total, 1);
   assert.equal(receiptsByBranch.body.items[0].branchId, branchId);
   assert.equal(receiptsByBranch.body.items[0].branchName, `Sales integration branch ${runId}`);
+  assert.deepEqual(receiptsByBranch.body.items[0].attachments, []);
   const originalBranchName = `Sales integration branch ${runId}`;
   await db.update(branchesTable).set({ name: '=2+3,"North"' }).where(eq(branchesTable.id, branchId!));
   const unsafeTextCsvResponse = await fetch(`${baseUrl}/api/sales/ledger/export?order=${orderId}`, {

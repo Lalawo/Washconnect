@@ -3271,6 +3271,24 @@ export const PaymentReceiptStatus = {
   rejected: 'rejected',
 } as const;
 
+export type PaymentReceiptAttachmentContentType = typeof PaymentReceiptAttachmentContentType[keyof typeof PaymentReceiptAttachmentContentType];
+
+
+export const PaymentReceiptAttachmentContentType = {
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+  'application/pdf': 'application/pdf',
+} as const;
+
+export interface PaymentReceiptAttachment {
+  id: number;
+  name: string;
+  contentType: PaymentReceiptAttachmentContentType;
+  size: number;
+  downloadUrl: string;
+}
+
 export interface PaymentReceipt {
   id: number;
   publicId: string;
@@ -3290,6 +3308,7 @@ export interface PaymentReceipt {
   /** @nullable */
   verifiedAt: string | null;
   createdAt: string;
+  attachments: PaymentReceiptAttachment[];
 }
 
 export type SalesReceiptReviewRow = PaymentReceipt & ({
@@ -3399,6 +3418,16 @@ export const PaymentReceiptInputPaymentMethod = {
   bank_transfer: 'bank_transfer',
 } as const;
 
+export interface PaymentReceiptAttachmentInput {
+  /** @pattern ^/objects/uploads/[0-9a-fA-F-]{36}$ */
+  objectPath: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+}
+
 export interface PaymentReceiptInput {
   /** @exclusiveMinimum 0 */
   amount: number;
@@ -3410,6 +3439,38 @@ export interface PaymentReceiptInput {
      * @maxLength 120
      */
   idempotencyKey: string;
+  /** @maxItems 3 */
+  attachments?: PaymentReceiptAttachmentInput[];
+}
+
+export type PaymentAttachmentUploadInputContentType = typeof PaymentAttachmentUploadInputContentType[keyof typeof PaymentAttachmentUploadInputContentType];
+
+
+export const PaymentAttachmentUploadInputContentType = {
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+  'image/webp': 'image/webp',
+  'application/pdf': 'application/pdf',
+} as const;
+
+export interface PaymentAttachmentUploadInput {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+  /**
+     * @minimum 1
+     * @maximum 10485760
+     */
+  size: number;
+  contentType: PaymentAttachmentUploadInputContentType;
+}
+
+export interface PaymentAttachmentUploadUrl {
+  uploadURL: string;
+  /** @pattern ^/objects/uploads/[0-9a-fA-F-]{36}$ */
+  objectPath: string;
 }
 
 export interface PaymentVerificationInput {

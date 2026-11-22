@@ -184,6 +184,8 @@ import type {
   PartnerCreateInput,
   PartnerServiceHistoryPage,
   PartnerUpdateInput,
+  PaymentAttachmentUploadInput,
+  PaymentAttachmentUploadUrl,
   PaymentLedgerExportActivity,
   PaymentLedgerList,
   PaymentReceipt,
@@ -9562,6 +9564,159 @@ export const useCreateOrderPayment = <TError = ErrorType<unknown>,
       > => {
       return useMutation(getCreateOrderPaymentMutationOptions(options));
     }
+
+export const getRequestPaymentAttachmentUploadUrlUrl = () => {
+
+
+
+
+  return `/api/sales/payment-attachments/upload-url`
+}
+
+/**
+ * @summary Request a private upload URL for payment receipt evidence
+ */
+export const requestPaymentAttachmentUploadUrl = async (paymentAttachmentUploadInput: PaymentAttachmentUploadInput, options?: RequestInit): Promise<PaymentAttachmentUploadUrl> => {
+
+  return customFetch<PaymentAttachmentUploadUrl>(getRequestPaymentAttachmentUploadUrlUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      paymentAttachmentUploadInput,)
+  }
+);}
+
+
+
+
+export const getRequestPaymentAttachmentUploadUrlMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestPaymentAttachmentUploadUrl>>, TError,{data: BodyType<PaymentAttachmentUploadInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestPaymentAttachmentUploadUrl>>, TError,{data: BodyType<PaymentAttachmentUploadInput>}, TContext> => {
+
+const mutationKey = ['requestPaymentAttachmentUploadUrl'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestPaymentAttachmentUploadUrl>>, {data: BodyType<PaymentAttachmentUploadInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  requestPaymentAttachmentUploadUrl(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestPaymentAttachmentUploadUrlMutationResult = NonNullable<Awaited<ReturnType<typeof requestPaymentAttachmentUploadUrl>>>
+    export type RequestPaymentAttachmentUploadUrlMutationBody = BodyType<PaymentAttachmentUploadInput>
+    export type RequestPaymentAttachmentUploadUrlMutationError = ErrorType<void>
+
+    /**
+ * @summary Request a private upload URL for payment receipt evidence
+ */
+export const useRequestPaymentAttachmentUploadUrl = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestPaymentAttachmentUploadUrl>>, TError,{data: BodyType<PaymentAttachmentUploadInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof requestPaymentAttachmentUploadUrl>>,
+        TError,
+        {data: BodyType<PaymentAttachmentUploadInput>},
+        TContext
+      > => {
+      return useMutation(getRequestPaymentAttachmentUploadUrlMutationOptions(options));
+    }
+
+export const getDownloadPaymentReceiptAttachmentUrl = (id: number,
+    attachmentId: number,) => {
+
+
+
+
+  return `/api/sales/payments/${id}/attachments/${attachmentId}`
+}
+
+/**
+ * @summary Download evidence attached to a payment receipt
+ */
+export const downloadPaymentReceiptAttachment = async (id: number,
+    attachmentId: number, options?: RequestInit): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadPaymentReceiptAttachmentUrl(id,attachmentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadPaymentReceiptAttachmentQueryKey = (id: number,
+    attachmentId: number,) => {
+    return [
+    `/api/sales/payments/${id}/attachments/${attachmentId}`
+    ] as const;
+    }
+
+
+export const getDownloadPaymentReceiptAttachmentQueryOptions = <TData = Awaited<ReturnType<typeof downloadPaymentReceiptAttachment>>, TError = ErrorType<void>>(id: number,
+    attachmentId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadPaymentReceiptAttachment>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadPaymentReceiptAttachmentQueryKey(id,attachmentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadPaymentReceiptAttachment>>> = ({ signal }) => downloadPaymentReceiptAttachment(id,attachmentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id && attachmentId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadPaymentReceiptAttachment>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DownloadPaymentReceiptAttachmentQueryResult = NonNullable<Awaited<ReturnType<typeof downloadPaymentReceiptAttachment>>>
+export type DownloadPaymentReceiptAttachmentQueryError = ErrorType<void>
+
+
+/**
+ * @summary Download evidence attached to a payment receipt
+ */
+
+export function useDownloadPaymentReceiptAttachment<TData = Awaited<ReturnType<typeof downloadPaymentReceiptAttachment>>, TError = ErrorType<void>>(
+ id: number,
+    attachmentId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadPaymentReceiptAttachment>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDownloadPaymentReceiptAttachmentQueryOptions(id,attachmentId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getVerifyOrderPaymentUrl = (id: number,) => {
 

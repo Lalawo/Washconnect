@@ -20,3 +20,4 @@ export * from "./customer360";
 export * from "./packages";
 export * from "./operationFinance";
 export * from "./commerce";
+export * from "./payment-receipt-attachments";

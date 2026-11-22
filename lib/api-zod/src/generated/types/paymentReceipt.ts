@@ -5,6 +5,7 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { PaymentReceiptAttachment } from './paymentReceiptAttachment';
 import type { PaymentReceiptPaymentMethod } from './paymentReceiptPaymentMethod';
 import type { PaymentReceiptStatus } from './paymentReceiptStatus';
 
@@ -27,4 +28,5 @@ export interface PaymentReceipt {
   /** @nullable */
   verifiedAt: Date | null;
   createdAt: Date;
+  attachments: PaymentReceiptAttachment[];
 }

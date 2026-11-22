@@ -3840,7 +3840,14 @@ export const ListSalesReceiptsResponse = zod.object({
   "createdBy": zod.string().nullable(),
   "verifiedBy": zod.string().nullable(),
   "verifiedAt": zod.coerce.date().nullable(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "attachments": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']),
+  "size": zod.number(),
+  "downloadUrl": zod.string()
+}))
 }).and(zod.object({
   "orderPublicId": zod.string(),
   "branchId": zod.number().nullable(),
@@ -4064,7 +4071,14 @@ export const GetSalesOrderResponse = zod.object({
   "createdBy": zod.string().nullable(),
   "verifiedBy": zod.string().nullable(),
   "verifiedAt": zod.coerce.date().nullable(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "attachments": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']),
+  "size": zod.number(),
+  "downloadUrl": zod.string()
+}))
 })),
   "allocations": zod.array(zod.object({
   "id": zod.number(),
@@ -4124,13 +4138,59 @@ export const createOrderPaymentBodyReferenceMax = 120;
 export const createOrderPaymentBodyIdempotencyKeyMin = 8;
 export const createOrderPaymentBodyIdempotencyKeyMax = 120;
 
+export const createOrderPaymentBodyAttachmentsItemObjectPathRegExp = new RegExp('^\/objects\/uploads\/[0-9a-fA-F-]{36}$');
+export const createOrderPaymentBodyAttachmentsItemNameMax = 200;
+
+export const createOrderPaymentBodyAttachmentsMax = 3;
+
 
 
 export const CreateOrderPaymentBody = zod.object({
   "amount": zod.number().gt(createOrderPaymentBodyAmountExclusiveMin),
   "paymentMethod": zod.enum(['cash', 'qr', 'bank_transfer']),
   "reference": zod.string().max(createOrderPaymentBodyReferenceMax),
-  "idempotencyKey": zod.string().min(createOrderPaymentBodyIdempotencyKeyMin).max(createOrderPaymentBodyIdempotencyKeyMax)
+  "idempotencyKey": zod.string().min(createOrderPaymentBodyIdempotencyKeyMin).max(createOrderPaymentBodyIdempotencyKeyMax),
+  "attachments": zod.array(zod.object({
+  "objectPath": zod.string().regex(createOrderPaymentBodyAttachmentsItemObjectPathRegExp),
+  "name": zod.string().min(1).max(createOrderPaymentBodyAttachmentsItemNameMax)
+})).max(createOrderPaymentBodyAttachmentsMax).optional()
+})
+
+
+/**
+ * @summary Request a private upload URL for payment receipt evidence
+ */
+export const requestPaymentAttachmentUploadUrlBodyNameMax = 200;
+
+export const requestPaymentAttachmentUploadUrlBodySizeMax = 10485760;
+
+
+
+export const RequestPaymentAttachmentUploadUrlBody = zod.object({
+  "name": zod.string().min(1).max(requestPaymentAttachmentUploadUrlBodyNameMax),
+  "size": zod.number().min(1).max(requestPaymentAttachmentUploadUrlBodySizeMax),
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp', 'application/pdf'])
+})
+
+export const requestPaymentAttachmentUploadUrlResponseObjectPathRegExp = new RegExp('^\/objects\/uploads\/[0-9a-fA-F-]{36}$');
+
+
+export const RequestPaymentAttachmentUploadUrlResponse = zod.object({
+  "uploadURL": zod.string().url(),
+  "objectPath": zod.string().regex(requestPaymentAttachmentUploadUrlResponseObjectPathRegExp)
+})
+
+
+/**
+ * @summary Download evidence attached to a payment receipt
+ */
+
+
+
+
+export const DownloadPaymentReceiptAttachmentParams = zod.object({
+  "id": zod.coerce.number().min(1),
+  "attachmentId": zod.coerce.number().min(1)
 })
 
 
@@ -4206,7 +4266,14 @@ export const VerifyOrderPaymentResponse = zod.object({
   "createdBy": zod.string().nullable(),
   "verifiedBy": zod.string().nullable(),
   "verifiedAt": zod.coerce.date().nullable(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "attachments": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']),
+  "size": zod.number(),
+  "downloadUrl": zod.string()
+}))
 })),
   "allocations": zod.array(zod.object({
   "id": zod.number(),
@@ -4281,7 +4348,14 @@ export const RejectOrderPaymentResponse = zod.object({
   "createdBy": zod.string().nullable(),
   "verifiedBy": zod.string().nullable(),
   "verifiedAt": zod.coerce.date().nullable(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "attachments": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']),
+  "size": zod.number(),
+  "downloadUrl": zod.string()
+}))
 })
 
 
@@ -4460,7 +4534,14 @@ export const ProcessRefundRequestResponse = zod.object({
   "createdBy": zod.string().nullable(),
   "verifiedBy": zod.string().nullable(),
   "verifiedAt": zod.coerce.date().nullable(),
-  "createdAt": zod.coerce.date()
+  "createdAt": zod.coerce.date(),
+  "attachments": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "contentType": zod.enum(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']),
+  "size": zod.number(),
+  "downloadUrl": zod.string()
+}))
 })),
   "allocations": zod.array(zod.object({
   "id": zod.number(),

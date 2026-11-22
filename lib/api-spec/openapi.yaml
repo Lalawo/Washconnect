@@ -24,6 +24,8 @@ tags:
     description: Wallet & payments
   - name: membership
     description: Membership & loyalty
+  - name: Storage
+    description: Private uploads and payment receipt evidence.
   - name: dashboard
     description: Admin dashboard
   - name: technician
@@ -2813,6 +2815,50 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PaymentReceipt"
+
+  /sales/payment-attachments/upload-url:
+    post:
+      operationId: requestPaymentAttachmentUploadUrl
+      tags: [Storage]
+      summary: Request a private upload URL for payment receipt evidence
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentAttachmentUploadInput"
+      responses:
+        "200":
+          description: Presigned upload URL and private object path
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentAttachmentUploadUrl"
+        "400":
+          description: Invalid file metadata
+
+  /sales/payments/{id}/attachments/{attachmentId}:
+    get:
+      operationId: downloadPaymentReceiptAttachment
+      tags: [membership]
+      summary: Download evidence attached to a payment receipt
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+        - name: attachmentId
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Private receipt evidence
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        "404":
+          description: Attachment not found
 
   /sales/payments/{id}/verify:
     post:
@@ -7590,9 +7636,43 @@ components:
         paymentMethod: { type: string, enum: [cash, qr, bank_transfer] }
         reference: { type: string, maxLength: 120 }
         idempotencyKey: { type: string, minLength: 8, maxLength: 120 }
+        attachments:
+          type: array
+          maxItems: 3
+          items: { $ref: "#/components/schemas/PaymentReceiptAttachmentInput" }
+    PaymentReceiptAttachmentInput:
+      type: object
+      required: [objectPath, name]
+      properties:
+        objectPath: { type: string, pattern: "^/objects/uploads/[0-9a-fA-F-]{36}$" }
+        name: { type: string, minLength: 1, maxLength: 200 }
+    PaymentAttachmentUploadInput:
+      type: object
+      required: [name, size, contentType]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        size: { type: integer, minimum: 1, maximum: 10485760 }
+        contentType:
+          type: string
+          enum: [image/jpeg, image/png, image/webp, application/pdf]
+    PaymentAttachmentUploadUrl:
+      type: object
+      required: [uploadURL, objectPath]
+      properties:
+        uploadURL: { type: string, format: uri }
+        objectPath: { type: string, pattern: "^/objects/uploads/[0-9a-fA-F-]{36}$" }
+    PaymentReceiptAttachment:
+      type: object
+      required: [id, name, contentType, size, downloadUrl]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        contentType: { type: string, enum: [image/jpeg, image/png, image/webp, application/pdf] }
+        size: { type: integer }
+        downloadUrl: { type: string }
     PaymentReceipt:
       type: object
-      required: [id, publicId, orderId, amount, paymentMethod, status, reference, verificationNote, idempotencyKey, createdBy, verifiedBy, verifiedAt, createdAt]
+      required: [id, publicId, orderId, amount, paymentMethod, status, reference, verificationNote, idempotencyKey, createdBy, verifiedBy, verifiedAt, createdAt, attachments]
       properties:
         id: { type: integer }
         publicId: { type: string }
@@ -7607,6 +7687,9 @@ components:
         verifiedBy: { type: ["string", "null"] }
         verifiedAt: { type: ["string", "null"], format: date-time }
         createdAt: { type: string, format: date-time }
+        attachments:
+          type: array
+          items: { $ref: "#/components/schemas/PaymentReceiptAttachment" }
     PaymentVerificationInput:
       type: object
       properties:

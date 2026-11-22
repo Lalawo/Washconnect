@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type ChangeEvent, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetSalesOrderQueryKey,
@@ -18,6 +18,7 @@ import {
   useCreateSalesOrder,
   useGetSalesOrder,
   useCreateOrderPayment,
+  useRequestPaymentAttachmentUploadUrl,
   useVerifyOrderPayment,
   useRejectOrderPayment,
   useCreateRefundRequest,
@@ -60,6 +61,7 @@ import {
   History,
   LoaderCircle,
   Plus,
+  Paperclip,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -70,6 +72,13 @@ import {
 
 type SalesView = "orders" | "receipts" | "refunds" | "ledger";
 type ReceiptMethod = PaymentReceiptInput["paymentMethod"];
+const receiptProofTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"] as const;
+type ReceiptProofType = (typeof receiptProofTypes)[number];
+const maxReceiptFileBytes = 10 * 1024 * 1024;
+
+function isReceiptProofType(value: string): value is ReceiptProofType {
+  return receiptProofTypes.some((contentType) => contentType === value);
+}
 
 const inputClass =
   "w-full rounded-lg border border-[#d7e3df] bg-[#fbfdfc] px-3 py-2.5 text-sm text-[#294246] outline-none transition placeholder:text-[#9aa9a6] focus:border-[#5b9c91] focus:ring-2 focus:ring-[#5b9c91]/15 disabled:cursor-not-allowed disabled:bg-[#f1f5f3]";
@@ -186,6 +195,7 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
   const [notice, setNotice] = useState<Notice>(null);
   const [createError, setCreateError] = useState("");
   const [paymentError, setPaymentError] = useState("");
+  const [paymentFileError, setPaymentFileError] = useState("");
   const [refundError, setRefundError] = useState("");
   const [createDraft, setCreateDraft] = useState({
     orderType: "package" as SalesOrderInput["orderType"],
@@ -202,6 +212,8 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
     paymentMethod: "bank_transfer" as ReceiptMethod,
     reference: "",
   });
+  const [paymentFiles, setPaymentFiles] = useState<File[]>([]);
+  const [uploadingPaymentFiles, setUploadingPaymentFiles] = useState(false);
   const [refundDraft, setRefundDraft] = useState({ amount: "", reason: "" });
   const [rejectionReason, setRejectionReason] = useState("");
   const [verificationNote, setVerificationNote] = useState("");
@@ -249,9 +261,15 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
     setSelectedId(null);
     setFocusedRecord(null);
   }, [view]);
+  useEffect(() => {
+    setPaymentFiles([]);
+    setPaymentFileError("");
+    setPaymentError("");
+  }, [selectedId]);
 
   const createOrder = useCreateSalesOrder();
   const createPayment = useCreateOrderPayment();
+  const requestPaymentAttachmentUploadUrl = useRequestPaymentAttachmentUploadUrl();
   const verifyPayment = useVerifyOrderPayment();
   const rejectPayment = useRejectOrderPayment();
   const createRefund = useCreateRefundRequest();
@@ -271,7 +289,8 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
 
   const detail = detailQuery.data;
   const isMutating =
-    createOrder.isPending || createPayment.isPending || verifyPayment.isPending || rejectPayment.isPending ||
+    createOrder.isPending || createPayment.isPending || requestPaymentAttachmentUploadUrl.isPending ||
+    uploadingPaymentFiles || verifyPayment.isPending || rejectPayment.isPending ||
     createRefund.isPending || approveRefund.isPending || rejectRefund.isPending || processRefund.isPending;
 
   const invalidateSales = async (orderId?: number) => {
@@ -320,8 +339,28 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
   const submitPayment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!detail) return;
+    if (paymentFileError) {
+      setPaymentError(paymentFileError);
+      return;
+    }
     setPaymentError("");
     try {
+      setUploadingPaymentFiles(paymentFiles.length > 0);
+      const attachments = await Promise.all(paymentFiles.map(async (file) => {
+        if (!isReceiptProofType(file.type) || file.size < 1 || file.size > maxReceiptFileBytes) {
+          throw new Error("Chọn ảnh JPG, PNG, WebP hoặc PDF có dung lượng tối đa 10 MB.");
+        }
+        const { uploadURL, objectPath } = await requestPaymentAttachmentUploadUrl.mutateAsync({
+          data: { name: file.name.slice(0, 200), size: file.size, contentType: file.type },
+        });
+        const uploadResponse = await fetch(uploadURL, {
+          method: "PUT",
+          headers: { "Content-Type": file.type },
+          body: file,
+        });
+        if (!uploadResponse.ok) throw new Error(`Không tải được tệp “${file.name}”. Hãy thử lại.`);
+        return { objectPath, name: file.name.slice(0, 200) };
+      }));
       await createPayment.mutateAsync({
         id: detail.id,
         data: {
@@ -329,13 +368,17 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
           paymentMethod: paymentDraft.paymentMethod,
           reference: paymentDraft.reference.trim(),
           idempotencyKey: makeKey(),
+          attachments,
         },
       });
       await invalidateSales(detail.id);
       setPaymentDraft({ amount: "", paymentMethod: "bank_transfer", reference: "" });
+      setPaymentFiles([]);
       setNotice({ kind: "success", message: "Đã ghi nhận biên nhận. Trạng thái đang chờ xác minh." });
     } catch (error) {
       setPaymentError(errText(error));
+    } finally {
+      setUploadingPaymentFiles(false);
     }
   };
 
@@ -551,7 +594,13 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
               busy={isMutating}
               paymentDraft={paymentDraft}
               setPaymentDraft={setPaymentDraft}
+              paymentFiles={paymentFiles}
+              setPaymentFiles={setPaymentFiles}
+              uploadingPaymentFiles={uploadingPaymentFiles}
               paymentError={paymentError}
+              setPaymentError={setPaymentError}
+              paymentFileError={paymentFileError}
+              setPaymentFileError={setPaymentFileError}
               onPaymentSubmit={submitPayment}
               verificationNote={verificationNote}
               setVerificationNote={setVerificationNote}
@@ -1048,7 +1097,13 @@ type OrderDetailProps = {
   busy: boolean;
   paymentDraft: { amount: string; paymentMethod: ReceiptMethod; reference: string };
   setPaymentDraft: (draft: { amount: string; paymentMethod: ReceiptMethod; reference: string }) => void;
+  paymentFiles: File[];
+  setPaymentFiles: (files: File[]) => void;
+  uploadingPaymentFiles: boolean;
   paymentError: string;
+  setPaymentError: (error: string) => void;
+  paymentFileError: string;
+  setPaymentFileError: (error: string) => void;
   onPaymentSubmit: (event: FormEvent<HTMLFormElement>) => void;
   verificationNote: string;
   setVerificationNote: (value: string) => void;
@@ -1072,7 +1127,7 @@ type OrderDetailProps = {
 };
 
 function OrderDetail(props: OrderDetailProps) {
-  const { order, initialSection, focusRecordId, busy, paymentDraft, setPaymentDraft, paymentError, onPaymentSubmit, verificationNote, setVerificationNote, rejectionReason, setRejectionReason, refundDraft, setRefundDraft, refundError, onRefundSubmit, refundDecisionNote, setRefundDecisionNote, refundRejection, setRefundRejection, manualRefundRef, setManualRefundRef, onVerify, onRejectReceipt, onApproveRefund, onRejectRefund, onProcessRefund } = props;
+  const { order, initialSection, focusRecordId, busy, paymentDraft, setPaymentDraft, paymentFiles, setPaymentFiles, uploadingPaymentFiles, paymentError, setPaymentError, paymentFileError, setPaymentFileError, onPaymentSubmit, verificationNote, setVerificationNote, rejectionReason, setRejectionReason, refundDraft, setRefundDraft, refundError, onRefundSubmit, refundDecisionNote, setRefundDecisionNote, refundRejection, setRefundRejection, manualRefundRef, setManualRefundRef, onVerify, onRejectReceipt, onApproveRefund, onRejectRefund, onProcessRefund } = props;
   const [section, setSection] = useState(initialSection);
   useEffect(() => setSection(initialSection), [initialSection, order.id]);
   useEffect(() => {
@@ -1118,8 +1173,36 @@ function OrderDetail(props: OrderDetailProps) {
             <label className="mb-2 block"><span className={labelClass}>Số tiền</span><input required type="number" min="0.01" step="any" max={order.dueAmount || undefined} className={inputClass} placeholder="Nhập số tiền đã nhận" value={paymentDraft.amount} onChange={(e) => setPaymentDraft({ ...paymentDraft, amount: e.target.value })} data-testid="input-receipt-amount" /></label>
             <label className="mb-2 block"><span className={labelClass}>Phương thức</span><select className={inputClass} value={paymentDraft.paymentMethod} onChange={(e) => setPaymentDraft({ ...paymentDraft, paymentMethod: e.target.value as ReceiptMethod })} data-testid="select-receipt-method"><option value="bank_transfer">Chuyển khoản ngân hàng</option><option value="qr">Chuyển khoản qua mã QR</option><option value="cash">Tiền mặt</option></select></label>
             <label className="mb-3 block"><span className={labelClass}>Mã tham chiếu</span><input className={inputClass} maxLength={120} placeholder="Mã giao dịch / chứng từ chuyển tiền" value={paymentDraft.reference} onChange={(e) => setPaymentDraft({ ...paymentDraft, reference: e.target.value })} data-testid="input-receipt-reference" /></label>
-            {paymentError && <p role="alert" className="mb-2 text-[10px] text-[#a65345]" data-testid="error-payment-action">{paymentError}</p>}
-            <button type="submit" disabled={busy || order.dueAmount <= 0} className={`${buttonBase} w-full bg-[#e8f2ed] text-[#39786b] hover:bg-[#dcece4]`} data-testid="button-submit-receipt">{busy ? <LoaderCircle size={13} className="animate-spin" /> : <Plus size={13} />}Gửi biên nhận để xét duyệt</button>
+            <label className="mb-2 block">
+              <span className={labelClass}>Ảnh hoặc chứng từ</span>
+              <input
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,image/webp,application/pdf"
+                disabled={busy}
+                className="block w-full cursor-pointer rounded-lg border border-dashed border-[#cbdcd5] bg-[#f7faf8] px-3 py-2 text-[10px] text-[#536d67] file:mr-3 file:rounded-md file:border-0 file:bg-[#e5f1eb] file:px-2.5 file:py-1.5 file:text-[10px] file:font-bold file:text-[#39786b] disabled:cursor-not-allowed"
+                onChange={(event: ChangeEvent<HTMLInputElement>) => {
+                  const files = Array.from(event.currentTarget.files ?? []);
+                  event.currentTarget.value = "";
+                  if (files.length > 3) {
+                    setPaymentFiles([]);
+                    setPaymentFileError("Có thể đính kèm tối đa 3 tệp.");
+                  } else if (files.some((file) => !isReceiptProofType(file.type) || file.size < 1 || file.size > maxReceiptFileBytes)) {
+                    setPaymentFiles([]);
+                    setPaymentFileError("Chọn ảnh JPG, PNG, WebP hoặc PDF có dung lượng tối đa 10 MB mỗi tệp.");
+                  } else {
+                    setPaymentFiles(files);
+                    setPaymentFileError("");
+                    setPaymentError("");
+                  }
+                }}
+                data-testid="input-receipt-attachments"
+              />
+              <span className="mt-1 block text-[9px] text-[#899690]">JPG, PNG, WebP hoặc PDF · tối đa 3 tệp, 10 MB mỗi tệp</span>
+            </label>
+            {paymentFiles.length > 0 && <ul className="mb-3 space-y-1.5" data-testid="list-receipt-attachments">{paymentFiles.map((file, index) => <li key={`${file.name}-${index}`} className="flex items-center gap-2 text-[10px] text-[#60766f]"><Paperclip size={11} className="shrink-0" /><span className="min-w-0 flex-1 truncate">{file.name}</span><span className="shrink-0 text-[#91a09a]">{(file.size / (1024 * 1024)).toFixed(1)} MB</span><button type="button" disabled={busy} onClick={() => setPaymentFiles(paymentFiles.filter((_, fileIndex) => fileIndex !== index))} className="font-semibold text-[#a25548] disabled:opacity-50" aria-label={`Xóa tệp ${file.name}`}>Xóa</button></li>)}</ul>}
+            {(paymentError || paymentFileError) && <p role="alert" className="mb-2 text-[10px] text-[#a65345]" data-testid="error-payment-action">{paymentError || paymentFileError}</p>}
+            <button type="submit" disabled={busy || order.dueAmount <= 0} className={`${buttonBase} w-full bg-[#e8f2ed] text-[#39786b] hover:bg-[#dcece4]`} data-testid="button-submit-receipt">{busy ? <LoaderCircle size={13} className="animate-spin" /> : <Plus size={13} />}{uploadingPaymentFiles ? "Đang tải chứng từ..." : "Gửi biên nhận để xét duyệt"}</button>
           </form>
           <form onSubmit={onRefundSubmit} className="rounded-lg border border-[#e2ebe7] p-3" data-testid="form-request-refund">
             <div className="mb-3 flex items-center gap-2"><span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#fbf0e8] text-[#aa7551]"><ArrowDownLeft size={14} /></span><div><h3 className="text-[11px] font-bold text-[#405b58]">Tạo yêu cầu hoàn tiền</h3><p className="text-[9px] text-[#87938e]">Tùy điều kiện và kết quả xét duyệt</p></div></div>
@@ -1135,6 +1218,7 @@ function OrderDetail(props: OrderDetailProps) {
             <div key={receipt.id} id={`receipt-detail-${receipt.id}`} className={`rounded-lg border p-3 ${focusRecordId === receipt.id ? "border-[#73a99a] bg-[#f3faf6] ring-2 ring-[#73a99a]/20" : "border-[#e5ece9]"}`} data-testid={`card-receipt-${receipt.id}`} data-focused={focusRecordId === receipt.id}>
               <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-mono text-[10px] font-bold text-[#466d66]">{receipt.publicId}</p><p className="mt-1 text-xs font-bold text-[#40595a]">{money(receipt.amount, order.currency)} · {methodLabels[receipt.paymentMethod] ?? "Phương thức khác"}</p><p className="mt-1 text-[10px] text-[#86948f]">{receipt.reference || "Không có mã tham chiếu"} · {dateTime(receipt.createdAt)}</p></div><StatusPill value={receipt.status} /></div>
               {receipt.verificationNote && <p className="mt-2 text-[10px] text-[#6d807a]">{receipt.verificationNote}</p>}
+              {receipt.attachments.length > 0 && <div className="mt-3 rounded-md border border-[#e7efeb] bg-[#f8fbf9] p-2.5" data-testid={`receipt-attachments-${receipt.id}`}><p className="mb-1.5 text-[9px] font-bold uppercase tracking-[.08em] text-[#71827f]">Chứng từ đính kèm</p><ul className="space-y-1.5">{receipt.attachments.map((attachment) => <li key={attachment.id}><a href={attachment.downloadUrl} target="_blank" rel="noreferrer" className="inline-flex max-w-full items-center gap-1.5 text-[10px] font-semibold text-[#34786d] underline decoration-[#b6d2c8] underline-offset-2 hover:text-[#245e56]" data-testid={`link-receipt-attachment-${attachment.id}`}><Paperclip size={11} className="shrink-0" /><span className="truncate">{attachment.name}</span><span className="shrink-0 text-[9px] font-normal text-[#889892]">({(attachment.size / (1024 * 1024)).toFixed(1)} MB)</span></a></li>)}</ul></div>}
               {receipt.status === "pending_verification" && <div className="mt-3 space-y-2 border-t border-[#edf1ef] pt-3">
                 <label className="block"><span className={labelClass}>Ghi chú xác minh</span><input className={inputClass} maxLength={500} placeholder="Ghi chú kiểm tra (không bắt buộc)" value={verificationNote} onChange={(e) => setVerificationNote(e.target.value)} data-testid={`input-verify-note-${receipt.id}`} /></label>
                 <label className="block"><span className={labelClass}>Lý do từ chối</span><input className={inputClass} minLength={3} maxLength={500} placeholder="Chỉ cần nhập khi từ chối" value={rejectionReason} onChange={(e) => setRejectionReason(e.target.value)} data-testid={`input-reject-receipt-reason-${receipt.id}`} /></label>
