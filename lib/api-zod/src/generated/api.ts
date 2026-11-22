@@ -7326,3 +7326,53 @@ export const GetChemicalLevelsResponseItem = zod.object({
 export const GetChemicalLevelsResponse = zod.array(GetChemicalLevelsResponseItem)
 
 
+/**
+ * @summary List platform audit log records
+ */
+export const listAuditLogsQueryQMax = 120;
+
+export const listAuditLogsQueryModuleMax = 80;
+
+export const listAuditLogsQueryActionMax = 80;
+
+export const listAuditLogsQueryFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listAuditLogsQueryToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listAuditLogsQueryLimitDefault = 50;
+export const listAuditLogsQueryLimitMax = 100;
+
+export const listAuditLogsQueryOffsetDefault = 0;
+export const listAuditLogsQueryOffsetMin = 0;
+export const listAuditLogsQueryOffsetMax = 10000;
+
+
+
+export const ListAuditLogsQueryParams = zod.object({
+  "q": zod.coerce.string().max(listAuditLogsQueryQMax).optional(),
+  "module": zod.coerce.string().max(listAuditLogsQueryModuleMax).optional(),
+  "action": zod.coerce.string().max(listAuditLogsQueryActionMax).optional(),
+  "from": zod.coerce.string().regex(listAuditLogsQueryFromRegExp).optional(),
+  "to": zod.coerce.string().regex(listAuditLogsQueryToRegExp).optional(),
+  "limit": zod.coerce.number().min(1).max(listAuditLogsQueryLimitMax).default(listAuditLogsQueryLimitDefault),
+  "offset": zod.coerce.number().min(listAuditLogsQueryOffsetMin).max(listAuditLogsQueryOffsetMax).default(listAuditLogsQueryOffsetDefault)
+})
+
+export const ListAuditLogsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string(),
+  "userId": zod.string().nullable(),
+  "actorName": zod.string(),
+  "portalType": zod.string(),
+  "action": zod.string(),
+  "module": zod.string(),
+  "entityType": zod.string(),
+  "entityId": zod.string(),
+  "beforeData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "afterData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "createdAt": zod.coerce.date()
+})),
+  "total": zod.number(),
+  "limit": zod.number(),
+  "offset": zod.number()
+})
+
+

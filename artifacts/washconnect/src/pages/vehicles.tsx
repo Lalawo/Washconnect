@@ -17,6 +17,7 @@ import {
   type CustomerListItem,
   type VehicleDetail,
   type VehicleInput,
+  type ListVehiclesParams,
   type VehicleListItem,
   type VehicleUpdate,
 } from "@workspace/api-client-react";
@@ -167,7 +168,10 @@ export default function VehiclesPage() {
   const [importOpen, setImportOpen] = useState(false);
   const accessQuery = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
   const isSuperAdmin = accessQuery.data?.roles.some((role) => role.portalType === "super_admin") ?? false;
-  const params = { q: search.trim() || undefined, type: typeFilter === "all" ? undefined : typeFilter };
+  const params: ListVehiclesParams = {
+    q: search.trim() || undefined,
+    type: typeFilter === "all" ? undefined : typeFilter as ListVehiclesParams["type"],
+  };
   const vehiclesQuery = useListVehicles(params, {
     query: { queryKey: getListVehiclesQueryKey(params), refetchInterval: 30000 },
   });

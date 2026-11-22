@@ -5,6 +5,40 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+/**
+ * @nullable
+ */
+export type AuditLogItemBeforeData = { [key: string]: unknown } | null;
+
+/**
+ * @nullable
+ */
+export type AuditLogItemAfterData = { [key: string]: unknown } | null;
+
+export interface AuditLogItem {
+  id: string;
+  /** @nullable */
+  userId: string | null;
+  actorName: string;
+  portalType: string;
+  action: string;
+  module: string;
+  entityType: string;
+  entityId: string;
+  /** @nullable */
+  beforeData: AuditLogItemBeforeData;
+  /** @nullable */
+  afterData: AuditLogItemAfterData;
+  createdAt: string;
+}
+
+export interface AuditLogPage {
+  items: AuditLogItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export type IncidentSourceType = typeof IncidentSourceType[keyof typeof IncidentSourceType];
 
 
@@ -6038,5 +6072,38 @@ export type GetDailyOperationSettlementParams = {
  */
 branchId: number;
 date?: string;
+};
+
+export type ListAuditLogsParams = {
+/**
+ * @maxLength 120
+ */
+q?: string;
+/**
+ * @maxLength 80
+ */
+module?: string;
+/**
+ * @maxLength 80
+ */
+action?: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+from?: string;
+/**
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+to?: string;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ * @maximum 10000
+ */
+offset?: number;
 };
 

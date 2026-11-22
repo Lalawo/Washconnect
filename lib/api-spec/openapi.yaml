@@ -4735,8 +4735,74 @@ paths:
                 items:
                   $ref: "#/components/schemas/ChemicalLevel"
 
+  /v1/audit-logs:
+    get:
+      operationId: listAuditLogs
+      tags: [Platform Administration]
+      summary: List platform audit log records
+      security:
+        - cookieAuth: []
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 120 }
+        - name: module
+          in: query
+          schema: { type: string, maxLength: 80 }
+        - name: action
+          in: query
+          schema: { type: string, maxLength: 80 }
+        - name: from
+          in: query
+          schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        - name: to
+          in: query
+          schema: { type: string, pattern: '^\d{4}-\d{2}-\d{2}$' }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+        - name: offset
+          in: query
+          schema: { type: integer, minimum: 0, maximum: 10000, default: 0 }
+      responses:
+        "200":
+          description: Filtered audit records, newest first
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuditLogPage"
+        "400":
+          description: Invalid query parameters
+        "403":
+          description: Super Admin access is required
+
 components:
   schemas:
+    AuditLogItem:
+      type: object
+      required: [id, userId, actorName, portalType, action, module, entityType, entityId, beforeData, afterData, createdAt]
+      properties:
+        id: { type: string }
+        userId: { type: ["string", "null"] }
+        actorName: { type: string }
+        portalType: { type: string }
+        action: { type: string }
+        module: { type: string }
+        entityType: { type: string }
+        entityId: { type: string }
+        beforeData: { type: ["object", "null"], additionalProperties: true }
+        afterData: { type: ["object", "null"], additionalProperties: true }
+        createdAt: { type: string, format: date-time }
+    AuditLogPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AuditLogItem" }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
     IncidentSourceType:
       type: string
       enum: [visit, payment, device, location]

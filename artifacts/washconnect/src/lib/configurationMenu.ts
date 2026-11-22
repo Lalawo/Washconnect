@@ -24,7 +24,6 @@ export const configurationMenuGroups: ConfigurationMenuGroup[] = [
     label: "Wash Models",
     items: [
       entry("Wash Model List", "/configuration/wash-models", "Danh mục mô hình rửa dùng chung toàn mạng lưới."),
-      entry("Wash Model 360", "/configuration/wash-models/WM", "Hồ sơ 360° về dịch vụ, quy trình, yêu cầu và hiệu suất của mô hình."),
       entry("Model Categories", "/configuration/wash-models/categories", "Phân nhóm mô hình theo cách thức và năng lực phục vụ.", ["Thủ công", "Tự động", "Tự phục vụ", "Lưu động"]),
       entry("Model-Service Mapping", "/configuration/wash-models/service-mapping", "Khai báo dịch vụ được cung cấp trong từng mô hình.", ["Manual Wash · Rửa tiêu chuẩn", "Automatic Wash · Rửa tự động", "Detailing Wash · Chăm sóc chi tiết"]),
       entry("Model Workflow", "/configuration/wash-models/workflow", "Sắp xếp các bước vận hành và thời lượng mục tiêu theo mô hình.", ["Tiếp nhận xe", "Tiền xử lý", "Rửa chính", "Kiểm tra chất lượng", "Bàn giao"]),

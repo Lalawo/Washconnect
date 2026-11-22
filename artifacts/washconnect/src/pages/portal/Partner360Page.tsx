@@ -17,7 +17,6 @@ import {
   getListPartnerServiceHistoryQueryKey,
   useGetPartner360,
   useListPartnerServiceHistory,
-  type ListPartnerServiceHistoryWashMode,
 } from "@workspace/api-client-react";
 import {
   formatDate,
@@ -117,7 +116,7 @@ export function Partner360Page() {
   const [search, setSearch] = useState("");
   const [completedFrom, setCompletedFrom] = useState("");
   const [completedTo, setCompletedTo] = useState("");
-  const [washMode, setWashMode] = useState<ListPartnerServiceHistoryWashMode | "">("");
+  const [washMode, setWashMode] = useState<"manual" | "self" | "automatic" | "">("");
   const [offset, setOffset] = useState(0);
 
   const partner360 = partnerQuery.data;
@@ -435,7 +434,7 @@ export function Partner360Page() {
                         <select
                           value={washMode}
                           onChange={(event) => {
-                            setWashMode(event.target.value as ListPartnerServiceHistoryWashMode | "");
+                            setWashMode(event.target.value as "manual" | "self" | "automatic" | "");
                             setOffset(0);
                           }}
                           className="h-10 w-full rounded-lg border border-[#d5e1de] bg-white px-3 text-sm text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df]"

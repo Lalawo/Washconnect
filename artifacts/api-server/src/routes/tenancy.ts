@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import {
   CreateBrandBody,
   CreateLocationBody,
@@ -8,6 +8,7 @@ import {
   CreateProvinceBody,
   CreateRegionBody,
   ListBrandsResponse,
+  ListAuditLogsQueryParams,
   ListLocationsResponse,
   ListOrganizationsResponse,
   ListPartnersResponse,
@@ -39,6 +40,7 @@ import {
   UpdateRegionResponse,
 } from "@workspace/api-zod";
 import {
+  appUsersTable,
   brandsTable,
   branchesTable,
   countriesTable,
@@ -213,6 +215,22 @@ export async function recordTenancyAudit(
   });
 }
 
+function redactAuditValue(value: unknown, depth = 0, entityType = ""): unknown {
+  if (value === null || typeof value !== "object" || depth > 5) return value;
+  if (Array.isArray(value)) return value.map((item) => redactAuditValue(item, depth + 1, entityType));
+  const privateField = /password|token|secret|authorization|credential|email|phone|mobile|address|tax.?code|card.?number|bank.?account|license.?plate/i;
+  const personalNameField = /^(?:name|fullName|firstName|lastName)$/i;
+  const containsPersonName = /(customer|user|vehicle|staff|contact)/i.test(entityType);
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>).map(([key, fieldValue]) => [
+      key,
+      privateField.test(key) || (containsPersonName && personalNameField.test(key))
+        ? "[Đã ẩn]"
+        : redactAuditValue(fieldValue, depth + 1, entityType),
+    ]),
+  );
+}
+
 async function validateLocationGeography(
   provinceId: string | null | undefined,
   districtId: string | null | undefined,
@@ -266,6 +284,83 @@ async function validateLocationGeography(
   }
   return null;
 }
+
+router.get(
+  "/v1/audit-logs",
+  requirePermission("access.manage", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    try {
+      const parsed = ListAuditLogsQueryParams.safeParse(req.query);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.message });
+        return;
+      }
+      const { q, module: moduleName, action, from, to, limit, offset } = parsed.data;
+      if (from && to && from > to) {
+        res.status(400).json({ error: "The start date must be on or before the end date." });
+        return;
+      }
+      const conditions = [];
+      if (moduleName) conditions.push(eq(auditLogsTable.module, moduleName));
+      if (action) conditions.push(eq(auditLogsTable.action, action));
+      if (from) conditions.push(gte(auditLogsTable.createdAt, new Date(`${from}T00:00:00.000Z`)));
+      if (to) {
+        const until = new Date(`${to}T00:00:00.000Z`);
+        until.setUTCDate(until.getUTCDate() + 1);
+        conditions.push(lt(auditLogsTable.createdAt, until));
+      }
+      if (q?.trim()) {
+        const pattern = `%${q.trim()}%`;
+        conditions.push(or(
+          ilike(appUsersTable.displayName, pattern),
+          ilike(auditLogsTable.action, pattern),
+          ilike(auditLogsTable.module, pattern),
+          ilike(auditLogsTable.entityType, pattern),
+          ilike(auditLogsTable.entityId, pattern),
+        )!);
+      }
+      const where = conditions.length ? and(...conditions) : undefined;
+      const [countResult, rows] = await Promise.all([
+        db.select({ total: count() })
+          .from(auditLogsTable)
+          .leftJoin(appUsersTable, eq(auditLogsTable.userId, appUsersTable.id))
+          .where(where),
+        db.select({
+          id: auditLogsTable.id,
+          userId: auditLogsTable.userId,
+          actorName: appUsersTable.displayName,
+          portalType: auditLogsTable.portalType,
+          action: auditLogsTable.action,
+          module: auditLogsTable.module,
+          entityType: auditLogsTable.entityType,
+          entityId: auditLogsTable.entityId,
+          beforeData: auditLogsTable.beforeData,
+          afterData: auditLogsTable.afterData,
+          createdAt: auditLogsTable.createdAt,
+        })
+          .from(auditLogsTable)
+          .leftJoin(appUsersTable, eq(auditLogsTable.userId, appUsersTable.id))
+          .where(where)
+          .orderBy(desc(auditLogsTable.createdAt), desc(auditLogsTable.id))
+          .limit(limit)
+          .offset(offset),
+      ]);
+      res.json({
+        items: rows.map((row) => ({
+          ...row,
+          actorName: row.actorName?.trim() || "Tài khoản đã ngừng hoạt động",
+          beforeData: redactAuditValue(row.beforeData, 0, row.entityType) as Record<string, unknown> | null,
+          afterData: redactAuditValue(row.afterData, 0, row.entityType) as Record<string, unknown> | null,
+        })),
+        total: countResult[0]?.total ?? 0,
+        limit,
+        offset,
+      });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 
 router.get(
   "/v1/tenancy/organizations",

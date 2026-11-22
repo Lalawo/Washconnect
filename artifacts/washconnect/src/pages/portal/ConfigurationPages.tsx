@@ -1,5 +1,16 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
+import {
+  getListAuditLogsQueryKey,
+  getListWashModelsQueryKey,
+  useCreateWashModel,
+  useListAuditLogs,
+  useListWashModels,
+  useUpdateWashModel,
+  type WashModel,
+  type ListAuditLogsParams,
+} from "@workspace/api-client-react";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -9,6 +20,8 @@ import {
   Clock3,
   Droplets,
   MapPin,
+  Pencil,
+  Plus,
   Search,
   Settings2,
   ShieldCheck,
@@ -17,31 +30,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { configurationMenuGroups, getConfigurationItemByPath } from "@/lib/configurationMenu";
-import { Module, PageHeading, Panel, textInputClass } from "@/components/portal/PortalPrimitives";
-
-type WashModel = {
-  code: string;
-  name: string;
-  category: string;
-  operation: string;
-  services: string[];
-  duration: string;
-  sites: number;
-  status: "Active" | "Draft";
-  requirements: string[];
-  workflow: string[];
-};
-
-const washModels: WashModel[] = [
-  { code: "MW", name: "Manual Wash", category: "Manual", operation: "Hand-operated", services: ["Rửa xe tiêu chuẩn", "Rửa xe cao cấp"], duration: "35 phút", sites: 84, status: "Active", requirements: ["Nhân sự rửa xe được đào tạo", "Khoang rửa thủ công", "Máy phun áp lực cao"], workflow: ["Tiếp nhận và kiểm tra xe", "Phun làm mềm bụi bẩn", "Rửa thân xe thủ công", "Làm khô và kiểm tra chất lượng", "Bàn giao xe"] },
-  { code: "AW", name: "Automatic Wash", category: "Automatic", operation: "Machine-operated", services: ["Rửa xe tự động"], duration: "18 phút", sites: 32, status: "Active", requirements: ["Khoang máy rửa tự động", "Cảm biến an toàn", "Nhân sự giám sát"], workflow: ["Tiếp nhận xe", "Căn chỉnh vị trí", "Chu trình rửa máy", "Kiểm tra và bàn giao"] },
-  { code: "SSW", name: "Self-Service Wash", category: "Self-Service", operation: "Customer-operated", services: ["Rửa tự phục vụ"], duration: "25 phút", sites: 21, status: "Active", requirements: ["Khoang tự phục vụ", "Bảng hướng dẫn khách hàng", "Hệ thống thanh toán tại chỗ"], workflow: ["Chọn chương trình", "Thanh toán", "Khách tự thao tác", "Kết thúc phiên"] },
-  { code: "MBW", name: "Mobile Wash", category: "Mobile", operation: "Mobile service", services: ["Rửa xe lưu động", "Vệ sinh nội thất"], duration: "50 phút", sites: 14, status: "Active", requirements: ["Nhân sự lưu động", "Bộ thiết bị di động", "Khu vực đỗ xe phù hợp"], workflow: ["Xác nhận vị trí", "Kiểm tra phương tiện", "Thực hiện dịch vụ tại chỗ", "Xác nhận hoàn tất"] },
-  { code: "DW", name: "Detailing Wash", category: "Detailing", operation: "Detail-focused", services: ["Vệ sinh nội thất", "Đánh bóng thân xe"], duration: "120 phút", sites: 18, status: "Active", requirements: ["Khoang chăm sóc chi tiết", "Nhân sự kỹ thuật", "Bộ dụng cụ detailing"], workflow: ["Tiếp nhận và chụp tình trạng", "Vệ sinh chi tiết", "Hoàn thiện bề mặt", "Kiểm tra cùng khách hàng"] },
-  { code: "PW", name: "Premium Wash", category: "Premium", operation: "Premium service", services: ["Rửa xe cao cấp", "Phủ bảo vệ"], duration: "70 phút", sites: 26, status: "Active", requirements: ["Khoang dịch vụ cao cấp", "Nhân sự chuyên trách", "Vật tư đạt chuẩn"], workflow: ["Tư vấn gói dịch vụ", "Rửa nhiều bước", "Hoàn thiện và kiểm tra", "Bàn giao"] },
-  { code: "MCW", name: "Motorcycle Wash", category: "Motorcycle", operation: "Motorcycle-focused", services: ["Rửa xe máy", "Chăm sóc xe máy"], duration: "22 phút", sites: 57, status: "Active", requirements: ["Khu vực xe máy", "Giá đỡ an toàn", "Thiết bị áp lực phù hợp"], workflow: ["Tiếp nhận xe", "Che chắn bộ phận nhạy cảm", "Rửa và làm khô", "Bàn giao"] },
-  { code: "HW", name: "Hybrid Wash", category: "Hybrid", operation: "Mixed operation", services: ["Rửa xe tiêu chuẩn", "Rửa xe tự động"], duration: "30 phút", sites: 9, status: "Draft", requirements: ["Khoang linh hoạt", "Thiết bị thủ công và tự động", "Quy trình chuyển chế độ"], workflow: ["Chọn chế độ rửa", "Kiểm tra điều kiện", "Thực hiện chu trình", "Kiểm tra chất lượng"] },
-];
+import { ActionButton, Dialog, Feedback, FormField, Module, PageHeading, Panel, QueryState, SubmitLabel, errorText, textInputClass } from "@/components/portal/PortalPrimitives";
 
 type ModelTab = "overview" | "services" | "workflow" | "requirements" | "pricing" | "sites" | "performance" | "history";
 const modelTabs: { id: ModelTab; label: string }[] = [
@@ -65,27 +54,81 @@ function PrototypeNotice() {
 }
 
 export function WashModelListPage() {
+  const client = useQueryClient();
+  const modelsQuery = useListWashModels({ query: { queryKey: getListWashModelsQueryKey() } });
+  const create = useCreateWashModel();
+  const update = useUpdateWashModel();
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("all");
-  const visibleModels = useMemo(() => washModels.filter((model) => {
-    const matchesSearch = `${model.name} ${model.code} ${model.category} ${model.operation}`.toLowerCase().includes(search.trim().toLowerCase());
-    return matchesSearch && (status === "all" || model.status.toLowerCase() === status);
-  }), [search, status]);
+  const [editing, setEditing] = useState<WashModel | null>(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [modelCode, setModelCode] = useState("");
+  const [modelName, setModelName] = useState("");
+  const [description, setDescription] = useState("");
+  const [modelStatus, setModelStatus] = useState<"active" | "suspended">("active");
+  const [feedback, setFeedback] = useState("");
+  const [feedbackError, setFeedbackError] = useState(false);
+  const models = modelsQuery.data ?? [];
+  const visibleModels = useMemo(() => models.filter((model) => {
+    const matchesSearch = `${model.modelName} ${model.modelCode} ${model.description}`.toLowerCase().includes(search.trim().toLowerCase());
+    return matchesSearch && (status === "all" || model.status === status);
+  }), [models, search, status]);
+  const activeCount = models.filter((model) => model.status === "active").length;
+
+  const openCreate = () => {
+    setEditing(null);
+    setModelCode("");
+    setModelName("");
+    setDescription("");
+    setModelStatus("active");
+    setFeedback("");
+    setDialogOpen(true);
+  };
+
+  const openEdit = (model: WashModel) => {
+    setEditing(model);
+    setModelCode(model.modelCode);
+    setModelName(model.modelName);
+    setDescription(model.description);
+    setModelStatus(model.status);
+    setFeedback("");
+    setDialogOpen(true);
+  };
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setFeedback("");
+    const onSuccess = () => {
+      void client.invalidateQueries({ queryKey: getListWashModelsQueryKey() });
+      setDialogOpen(false);
+      setFeedback(editing ? "Đã cập nhật mô hình." : "Đã tạo mô hình.");
+      setFeedbackError(false);
+    };
+    const onError = (error: unknown) => {
+      setFeedback(`Không thể lưu mô hình. ${errorText(error)}`);
+      setFeedbackError(true);
+    };
+    if (editing) {
+      update.mutate({ id: editing.id, data: { modelName: modelName.trim(), description: description.trim(), status: modelStatus } }, { onSuccess, onError });
+    } else {
+      create.mutate({ data: { modelCode: modelCode.trim().toUpperCase(), modelName: modelName.trim(), description: description.trim() } }, { onSuccess, onError });
+    }
+  };
 
   return (
     <Module>
       <PageHeading
         eyebrow="Configuration / Wash Models"
         title="Wash Models"
-        description="Danh mục mô hình rửa xe dùng chung toàn mạng lưới. Mỗi mô hình có thể liên kết dịch vụ, quy trình, điều kiện vận hành và các trạm đủ năng lực."
-        action={<span className="rounded-lg border border-[#d4e2dc] bg-white px-3 py-2 text-xs font-semibold text-[#52746c]">8 Models · prototype</span>}
+        description="Danh mục mô hình rửa xe chuẩn, được quản lý tập trung và dùng để cấu hình phạm vi áp dụng tại từng trạm."
+        action={<button type="button" onClick={openCreate} className="inline-flex items-center gap-2 rounded-lg bg-[#176c70] px-3.5 py-2.5 text-xs font-semibold text-white hover:bg-[#105b60]" data-testid="button-create-wash-model"><Plus className="h-4 w-4" />Thêm mô hình</button>}
       />
-      <PrototypeNotice />
+      {feedback && <div className="mb-4"><Feedback message={feedback} error={feedbackError} /></div>}
       <div className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Metric label="Total models" value="08" detail="Manual, Automatic, Self-Service…" icon={Droplets} />
-        <Metric label="Active" value="07" detail="Có thể được phân công cho trạm" icon={BadgeCheck} />
-        <Metric label="Assigned sites" value="261" detail="Tổng lượt phân công mẫu" icon={MapPin} />
-        <Metric label="Draft" value="01" detail="Chưa phát hành toàn hệ thống" icon={Settings2} />
+        <Metric label="Total models" value={String(models.length).padStart(2, "0")} detail="Bản ghi đang lưu trong hệ thống" icon={Droplets} />
+        <Metric label="Active" value={String(activeCount).padStart(2, "0")} detail="Có thể được chọn khi cấu hình trạm" icon={BadgeCheck} />
+        <Metric label="Suspended" value={String(models.length - activeCount).padStart(2, "0")} detail="Được giữ lại cho lịch sử" icon={Settings2} />
+        <Metric label="Descriptions" value={String(models.filter((model) => model.description.trim()).length).padStart(2, "0")} detail="Bản ghi có mô tả" icon={ShieldCheck} />
       </div>
       <Panel>
         <div className="flex flex-col gap-3 border-b border-[#e4ece9] p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -93,27 +136,42 @@ export function WashModelListPage() {
           <div className="flex flex-col gap-2 sm:flex-row">
             <label className="relative block sm:w-64"><Search className="absolute left-3 top-3 h-4 w-4 text-[#8ba09a]" /><input value={search} onChange={(event) => setSearch(event.target.value)} className={`${textInputClass()} pl-9`} placeholder="Tìm model, mã, loại…" aria-label="Tìm mô hình rửa" data-testid="input-search-wash-models" /></label>
             <select value={status} onChange={(event) => setStatus(event.target.value)} className={`${textInputClass()} sm:w-40`} aria-label="Lọc trạng thái mô hình">
-              <option value="all">All statuses</option><option value="active">Active</option><option value="draft">Draft</option>
+              <option value="all">All statuses</option><option value="active">Active</option><option value="suspended">Suspended</option>
             </select>
           </div>
         </div>
-        <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
+        {modelsQuery.isLoading ? <QueryState loading onRetry={() => void modelsQuery.refetch()} />
+          : modelsQuery.isError ? <QueryState loading={false} error={modelsQuery.error} onRetry={() => void modelsQuery.refetch()} />
+            : <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3">
           {visibleModels.map((model) => (
-            <Link key={model.code} href={`/configuration/wash-models/${model.code}`} className="group rounded-xl border border-[#e0eae6] bg-[#fffefa] p-4 transition hover:-translate-y-0.5 hover:border-[#a9cec1] hover:shadow-[0_8px_24px_rgba(29,77,68,.08)]" data-testid={`wash-model-card-${model.code}`}>
+            <article key={model.id} className="rounded-xl border border-[#e0eae6] bg-[#fffefa] p-4 transition hover:border-[#a9cec1] hover:shadow-[0_8px_24px_rgba(29,77,68,.08)]" data-testid={`wash-model-card-${model.modelCode}`}>
               <div className="flex items-start justify-between gap-3">
                 <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#eaf4ef] text-[#398477]"><Droplets className="h-5 w-5" /></span>
-                <span className={`rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-[.1em] ${model.status === "Active" ? "bg-[#edf7f0] text-[#3d8060]" : "bg-[#f5f1e4] text-[#8c7132]"}`}>{model.status}</span>
+                <span className={`rounded-full px-2.5 py-1 text-[9px] font-bold uppercase tracking-[.1em] ${model.status === "active" ? "bg-[#edf7f0] text-[#3d8060]" : "bg-[#f8edeb] text-[#975d51]"}`}>{model.status}</span>
               </div>
-              <h3 className="mt-4 text-sm font-semibold text-[#304649]">{model.name}</h3>
-              <p className="mt-1 font-mono text-[10px] text-[#82918f]">{model.code} · {model.operation}</p>
-              <div className="mt-4 flex items-center justify-between border-t border-[#edf1ef] pt-3 text-[10px] text-[#718481]"><span>{model.category}</span><span>{model.sites} sites</span></div>
-              <span className="mt-3 flex items-center justify-between text-[10px] font-semibold text-[#398477]">Open Model 360 <ArrowUpRight className="h-3.5 w-3.5 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5" /></span>
-            </Link>
+              <h3 className="mt-4 text-sm font-semibold text-[#304649]">{model.modelName}</h3>
+              <p className="mt-1 font-mono text-[10px] text-[#82918f]">{model.modelCode}</p>
+              <p className="mt-3 min-h-10 text-xs leading-5 text-[#718481]">{model.description || "Chưa có mô tả."}</p>
+              <div className="mt-3 flex items-center justify-between border-t border-[#edf1ef] pt-3">
+                <Link href={`/configuration/wash-models/${model.modelCode}`} className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#398477]" data-testid={`link-wash-model-360-${model.modelCode}`}>Mở hồ sơ 360 <ArrowUpRight className="h-3.5 w-3.5" /></Link>
+                <button type="button" onClick={() => openEdit(model)} className="inline-flex items-center gap-1 rounded-md px-2 py-1.5 text-[10px] font-semibold text-[#477b77] hover:bg-[#eef6f3]" data-testid={`button-edit-wash-model-${model.modelCode}`}><Pencil className="h-3 w-3" />Sửa</button>
+              </div>
+            </article>
           ))}
           {!visibleModels.length && <div className="col-span-full rounded-xl border border-dashed border-[#d8e5df] py-12 text-center text-sm text-[#82918f]">Không tìm thấy mô hình phù hợp.</div>}
-        </div>
+        </div>}
       </Panel>
-      <div className="mt-4 flex items-start gap-2 rounded-lg border border-[#dce8e3] bg-white px-4 py-3 text-[11px] leading-5 text-[#718481]"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#438b79]" /><p>Danh mục mô hình toàn mạng lưới được tách khỏi cấu hình riêng của từng trạm. Dùng <strong>Site Assignment</strong> để mở danh sách trạm; việc phân công hiện được thực hiện trong cấu hình từng địa điểm.</p></div>
+      <div className="mt-4 flex items-start gap-2 rounded-lg border border-[#dce8e3] bg-white px-4 py-3 text-[11px] leading-5 text-[#718481]"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#438b79]" /><p>Mô hình nền tảng được lưu từ API. Việc gán mô hình cho trạm vẫn được thực hiện trong <Link href="/locations" className="font-semibold text-[#398477]">danh sách trạm</Link>; mapping dịch vụ và checklist chi tiết chưa có trường lưu riêng.</p></div>
+      {dialogOpen && <Dialog title={editing ? "Cập nhật mô hình rửa" : "Tạo mô hình rửa"} onClose={() => setDialogOpen(false)}>
+        <form onSubmit={submit} className="space-y-4">
+          {editing ? <div className="rounded-lg bg-[#f2f7f5] px-3 py-2 font-mono text-xs text-[#718481]">{editing.modelCode}</div> : <FormField label="Mã mô hình"><input value={modelCode} onChange={(event) => setModelCode(event.target.value.toUpperCase())} required minLength={2} maxLength={50} className={`${textInputClass()} font-mono uppercase`} placeholder="MANUAL-WASH" data-testid="input-wash-model-code" /></FormField>}
+          <FormField label="Tên mô hình"><input value={modelName} onChange={(event) => setModelName(event.target.value)} required minLength={2} maxLength={200} className={textInputClass()} placeholder="Rửa xe thủ công" data-testid="input-wash-model-name" /></FormField>
+          <FormField label="Mô tả"><textarea value={description} onChange={(event) => setDescription(event.target.value)} maxLength={1000} rows={4} className={textInputClass()} placeholder="Mô tả phạm vi và cách thức vận hành" data-testid="input-wash-model-description" /></FormField>
+          {editing && <FormField label="Trạng thái"><select value={modelStatus} onChange={(event) => setModelStatus(event.target.value as "active" | "suspended")} className={textInputClass()} data-testid="select-wash-model-status"><option value="active">Đang hoạt động</option><option value="suspended">Tạm ngưng</option></select></FormField>}
+          {feedbackError && <Feedback message={feedback} error />}
+          <div className="flex justify-end gap-2"><ActionButton kind="secondary" onClick={() => setDialogOpen(false)}>Hủy</ActionButton><ActionButton type="submit" disabled={create.isPending || update.isPending} testId="button-save-wash-model"><SubmitLabel pending={create.isPending || update.isPending}>{editing ? "Lưu thay đổi" : "Tạo mô hình"}</SubmitLabel></ActionButton></div>
+        </form>
+      </Dialog>}
     </Module>
   );
 }
@@ -121,41 +179,43 @@ export function WashModelListPage() {
 export function WashModelsRoute() {
   const params = useParams<{ view: string }>();
   const view = params.view ?? "";
-  if (view === "WM") return <WashModel360Page modelCode="MW" />;
   const item = getConfigurationItemByPath("wash-models", view);
   if (item) return <ConfigurationModulePage category="wash-models" slug={view} />;
   return <WashModel360Page modelCode={view} />;
 }
 
 export function WashModel360Page({ modelCode }: { modelCode: string }) {
-  const model = washModels.find((item) => item.code.toLowerCase() === modelCode.toLowerCase()) ?? washModels[0];
+  const modelsQuery = useListWashModels({ query: { queryKey: getListWashModelsQueryKey() } });
   const [tab, setTab] = useState<ModelTab>("overview");
+  const model = modelsQuery.data?.find((item) => item.modelCode.toLowerCase() === modelCode.toLowerCase());
+  const historyParams: ListAuditLogsParams = { module: "tenancy", q: model?.id ?? modelCode, limit: 25, offset: 0 };
+  const historyQuery = useListAuditLogs(historyParams, {
+    query: { queryKey: getListAuditLogsQueryKey(historyParams), enabled: Boolean(model) },
+  });
+  if (modelsQuery.isLoading) return <Module><Panel><QueryState loading onRetry={() => void modelsQuery.refetch()} /></Panel></Module>;
+  if (modelsQuery.isError) return <Module><Panel><QueryState loading={false} error={modelsQuery.error} onRetry={() => void modelsQuery.refetch()} /></Panel></Module>;
+  if (!model) return <Module><PageHeading eyebrow="Configuration / Wash Models" title="Không tìm thấy mô hình" description={`Không có mô hình mang mã ${modelCode}.`} /><Link href="/configuration/wash-models" className="text-sm font-semibold text-[#28776d]">Quay lại danh sách</Link></Module>;
+
   return (
     <Module>
       <div className="mb-5"><Link href="/configuration/wash-models" className="inline-flex items-center gap-2 text-xs font-semibold text-[#4b7f75] hover:text-[#215e59]"><ArrowLeft className="h-4 w-4" />Back to Wash Models</Link></div>
       <PageHeading
         eyebrow="Configuration / Wash Models / 360"
-        title={`${model.name} — Model 360`}
-        description={`${model.code} · ${model.category} · ${model.operation}. Hồ sơ tổng hợp cấu hình, phân công và hiệu suất của mô hình.`}
-        action={<span className={`rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.1em] ${model.status === "Active" ? "bg-[#edf7f0] text-[#3d8060]" : "bg-[#f5f1e4] text-[#8c7132]"}`}>{model.status}</span>}
+        title={`${model.modelName} — Model 360`}
+        description={`${model.modelCode} · Hồ sơ mô hình chuẩn, cấu hình đang được lưu và các màn hình vận hành liên quan.`}
+        action={<span className={`rounded-full px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.1em] ${model.status === "active" ? "bg-[#edf7f0] text-[#3d8060]" : "bg-[#f8edeb] text-[#975d51]"}`}>{model.status}</span>}
       />
-      <PrototypeNotice />
       <div className="mb-5 overflow-x-auto border-b border-[#dce7e3]">
         <nav className="flex min-w-max gap-1" aria-label="Wash Model 360 tabs" role="tablist">
           {modelTabs.map((item) => <button key={item.id} type="button" role="tab" aria-selected={tab === item.id} onClick={() => setTab(item.id)} className={`border-b-2 px-3 py-3 text-xs font-semibold transition ${tab === item.id ? "border-[#338579] text-[#26786e]" : "border-transparent text-[#7b8b87] hover:text-[#456c67]"}`} data-testid={`tab-wash-model-${item.id}`}>{item.label}</button>)}
         </nav>
       </div>
       {tab === "overview" && <div className="grid gap-4 lg:grid-cols-[1.2fr_.8fr]">
-        <Panel className="p-5"><h2 className="text-sm font-semibold text-[#304649]">Model definition</h2><div className="mt-4 grid gap-4 sm:grid-cols-2"><Detail label="Model code" value={model.code} /><Detail label="Category" value={model.category} /><Detail label="Operation mode" value={model.operation} /><Detail label="Target duration" value={model.duration} /><Detail label="Assigned sites" value={`${model.sites} trạm`} /><Detail label="Status" value={model.status} /></div></Panel>
-        <Panel className="p-5"><h2 className="text-sm font-semibold text-[#304649]">Connected configuration</h2><div className="mt-4 space-y-3"><OverviewLink icon={Wrench} label="Services" value={`${model.services.length} dịch vụ`} onClick={() => setTab("services")} /><OverviewLink icon={Clock3} label="Workflow" value={`${model.workflow.length} bước`} onClick={() => setTab("workflow")} /><OverviewLink icon={Settings2} label="Requirements" value={`${model.requirements.length} điều kiện`} onClick={() => setTab("requirements")} /></div></Panel>
+        <Panel className="p-5"><h2 className="text-sm font-semibold text-[#304649]">Model definition</h2><div className="mt-4 grid gap-4 sm:grid-cols-2"><Detail label="Model code" value={model.modelCode} /><Detail label="Model name" value={model.modelName} /><Detail label="Description" value={model.description || "Chưa có mô tả"} /><Detail label="Status" value={model.status} /><Detail label="Record ID" value={model.id} /><Detail label="Updated" value={model.updatedAt ? new Date(model.updatedAt).toLocaleString("vi-VN") : "Chưa có dấu thời gian"} /></div></Panel>
+        <Panel className="p-5"><h2 className="text-sm font-semibold text-[#304649]">Related configuration</h2><p className="mt-1 text-xs leading-5 text-[#82918f]">Các quan hệ dưới đây được quản lý ở danh mục hoặc tại từng trạm; API mô hình chưa lưu mapping dịch vụ, quy trình, thiết bị hay KPI theo model.</p><div className="mt-4 space-y-2"><Link href="/service-catalog" className="flex items-center justify-between rounded-lg border border-[#e5ece8] p-3 text-xs font-semibold text-[#415d59] hover:bg-[#f5faf7]">Danh mục dịch vụ <ArrowUpRight className="h-4 w-4" /></Link><Link href="/location-setup" className="flex items-center justify-between rounded-lg border border-[#e5ece8] p-3 text-xs font-semibold text-[#415d59] hover:bg-[#f5faf7]">Cấu hình mô hình theo trạm <ArrowUpRight className="h-4 w-4" /></Link><Link href="/reports" className="flex items-center justify-between rounded-lg border border-[#e5ece8] p-3 text-xs font-semibold text-[#415d59] hover:bg-[#f5faf7]">Báo cáo mạng lưới <ArrowUpRight className="h-4 w-4" /></Link></div></Panel>
       </div>}
-      {tab === "services" && <RecordList title="Services included in this model" items={model.services} icon={Wrench} />}
-      {tab === "workflow" && <RecordList title="Workflow steps" items={model.workflow} icon={Check} numbered />}
-      {tab === "requirements" && <RecordList title="Model requirements" items={model.requirements} icon={ShieldCheck} />}
-      {tab === "pricing" && <Panel className="p-5"><h2 className="text-sm font-semibold text-[#304649]">Pricing reference</h2><p className="mt-1 text-xs text-[#82918f]">Giá được quản lý ở module Service Pricing, không lưu trực tiếp trong Wash Model.</p><div className="mt-4 grid gap-3 sm:grid-cols-3"><Detail label="Reference price list" value="Bảng giá tiêu chuẩn" /><Detail label="Vehicle adjustments" value="Theo loại xe" /><Detail label="Site override" value="Cho phép theo trạm" /></div></Panel>}
-      {tab === "sites" && <Panel><div className="flex items-center justify-between gap-3 border-b border-[#e4ece9] p-5"><div><h2 className="text-sm font-semibold text-[#304649]">Assigned sites</h2><p className="mt-1 text-xs text-[#82918f]">{model.sites} trạm được gán trong dữ liệu minh họa</p></div><Link href="/locations" className="inline-flex items-center gap-2 rounded-lg border border-[#cbdad7] px-3 py-2 text-xs font-semibold text-[#31575a] hover:bg-[#eff7f4]">Open Site Assignment <ChevronRight className="h-3.5 w-3.5" /></Link></div><div className="grid gap-3 p-5 sm:grid-cols-2 xl:grid-cols-3">{["WashConnect Nguyễn Văn Linh", "WashConnect Thảo Điền", "WashConnect Ninh Kiều"].map((site, index) => <div key={site} className="rounded-lg border border-[#e4ece9] bg-[#fbfdfb] p-4"><div className="flex items-center gap-2 text-[#398477]"><MapPin className="h-4 w-4" /><span className="text-xs font-semibold text-[#3b5756]">{site}</span></div><p className="mt-2 text-[10px] text-[#82918f]">Hiệu lực từ 01/01/2025 · {index === 2 ? "Đang rà soát" : "Đang hoạt động"}</p></div>)}</div></Panel>}
-      {tab === "performance" && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Metric label="Monthly washes" value="12,480" detail="Lượt hoàn tất trong tháng" icon={Droplets} /><Metric label="Avg. duration" value={model.duration} detail="Thời lượng mục tiêu" icon={Clock3} /><Metric label="Quality pass" value="97.8%" detail="Tỷ lệ đạt checklist" icon={Check} /><Metric label="Customer rating" value="4.7 / 5" detail="Điểm đánh giá trung bình" icon={Sparkles} /></div>}
-      {tab === "history" && <Panel className="p-5"><h2 className="text-sm font-semibold text-[#304649]">Configuration history</h2><div className="mt-4 space-y-4">{["Model created · 12/03/2025", "Service mapping reviewed · 28/04/2025", "Requirements updated · 16/06/2025"].map((event, index) => <div key={event} className="flex gap-3"><span className="mt-1 h-2 w-2 rounded-full bg-[#60ad98]" /><div><p className="text-xs font-semibold text-[#405a58]">{event.split(" · ")[0]}</p><p className="mt-1 text-[10px] text-[#8a9995]">{event.split(" · ")[1]} · Dữ liệu minh họa</p>{index < 2 && <div className="ml-[-15px] mt-3 h-4 border-l border-[#dce7e3]" />}</div></div>)}</div></Panel>}
+      {["services", "workflow", "requirements", "pricing", "sites", "performance"].includes(tab) && <Panel className="p-5"><h2 className="text-sm font-semibold text-[#304649]">{modelTabs.find((item) => item.id === tab)?.label}</h2><p className="mt-2 max-w-3xl text-sm leading-6 text-[#718481]">{tab === "services" ? "Chưa có quan hệ service-model được lưu trong API. Danh mục dịch vụ chuẩn có thể xem riêng; không hiển thị dịch vụ giả lập cho mô hình." : tab === "workflow" ? "Quy trình vận hành hiện được cấu hình theo địa điểm, chưa có workflow template gắn trực tiếp với wash model." : tab === "requirements" ? "Backend chưa lưu bộ yêu cầu thiết bị, nhân sự hoặc khoang theo mô hình này." : tab === "pricing" ? "Giá dịch vụ được quản lý trong hệ thống dịch vụ và thanh toán; chưa có tham chiếu giá gắn trực tiếp với wash model." : tab === "sites" ? "Việc phân công mô hình được quản lý theo từng địa điểm. Mở cấu hình trạm để xem và cập nhật danh sách áp dụng." : "Báo cáo hiện tổng hợp theo đối tác/trạm, chưa có chỉ số hiệu suất theo wash model."}</p><div className="mt-4 flex flex-wrap gap-2"><Link href={tab === "services" ? "/service-catalog" : tab === "sites" || tab === "workflow" || tab === "requirements" ? "/location-setup" : tab === "pricing" ? "/sales/orders" : "/reports"} className="inline-flex items-center gap-2 rounded-lg border border-[#cbdad7] px-3 py-2 text-xs font-semibold text-[#31575a] hover:bg-[#eff7f4]">Mở module liên quan <ArrowUpRight className="h-3.5 w-3.5" /></Link></div></Panel>}
+      {tab === "history" && <Panel className="overflow-hidden"><div className="border-b border-[#e4ece9] px-5 py-4"><h2 className="text-sm font-semibold text-[#304649]">Configuration history</h2><p className="mt-1 text-xs text-[#82918f]">Sự kiện backend hiện có liên quan đến bản ghi này.</p></div>{historyQuery.isLoading ? <QueryState loading onRetry={() => void historyQuery.refetch()} /> : historyQuery.isError ? <QueryState loading={false} error={historyQuery.error} onRetry={() => void historyQuery.refetch()} /> : historyQuery.data?.items.length ? <div className="divide-y divide-[#edf1ef]">{historyQuery.data.items.map((entry) => <div key={entry.id} className="flex flex-wrap items-start justify-between gap-3 px-5 py-3" data-testid={`wash-model-history-${entry.id}`}><div><p className="text-xs font-semibold text-[#405a58]">{entry.action} · {entry.entityType}</p><p className="mt-1 text-[10px] text-[#8a9995]">{entry.actorName} · {new Date(entry.createdAt).toLocaleString("vi-VN")}</p></div><span className="font-mono text-[9px] text-[#82918f]">{entry.entityId}</span></div>)}</div> : <div className="px-5 py-10 text-center text-xs text-[#82918f]">Chưa có sự kiện audit nào gắn trực tiếp với mã bản ghi này.</div>}</Panel>}
     </Module>
   );
 }

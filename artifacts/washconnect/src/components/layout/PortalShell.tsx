@@ -46,34 +46,65 @@ const configurationNavigation: NavigationGroup[] = configurationMenuGroups.map((
 });
 
 const adminNavigation: NavigationSection[] = [
-  { title: "", items: [{ label: "Tổng quan", href: "/dashboard", icon: LayoutDashboard }] },
-  { title: "MASTER DATA / PARTNER", description: "Tổ chức, đối tác, thương hiệu và mạng lưới trạm.", items: [
-    { label: "Partner management", href: "/partners", icon: UsersRound },
-    { label: "Tổ chức pháp nhân", href: "/organizations", icon: Building2 },
-    { label: "Thương hiệu", href: "/brands", icon: Palette },
-    { label: "Khu vực & địa giới", href: "/regions", icon: MapPinned },
-    { label: "Trạm rửa", href: "/locations", icon: MapPinned },
+  { title: "01 · DASHBOARD", description: "Tổng quan, KPI và xếp hạng toàn nền tảng.", items: [
+    { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
+    { label: "Platform KPI & revenue", href: "/reports?view=platform", icon: FileChartColumn },
+    { label: "Partner ranking", href: "/reports?view=partners", icon: UsersRound },
+    { label: "Site ranking", href: "/reports?view=sites", icon: MapPinned },
+    { label: "Wash analytics", href: "/reports?view=washes", icon: Activity },
   ] },
-  { title: "MASTER DATA / CUSTOMER & VEHICLE", description: "Hồ sơ khách hàng và phương tiện dùng chung toàn hệ thống.", items: [
-    { label: "Customer master", href: "/customers", icon: UserRoundSearch },
-    { label: "Vehicle master", href: "/vehicles", icon: CarFront },
+  { title: "02 · PROVINCE MANAGEMENT", description: "Danh mục địa lý và hiệu suất theo địa bàn.", items: [
+    { label: "Province List", href: "/regions", icon: MapPinned },
+    { label: "Province 360 & Performance", href: "/reports?view=province", icon: FileChartColumn },
+    { label: "Province Map", href: "/locations?view=map", icon: MapPinned },
+    { label: "Địa giới hành chính", href: "/geography", icon: Building2 },
   ] },
-  { title: "CONFIGURATION", description: "Danh mục và quy tắc cấu hình dùng chung toàn nền tảng.", items: [], groups: configurationNavigation },
-  { title: "PAYMENT & SETTLEMENT", description: "Đơn hàng, giao dịch thanh toán và đối soát.", items: [
-    { label: "Đơn hàng", href: "/sales/orders", icon: Banknote },
-    { label: "Biên nhận cần xác minh", href: "/sales/receipts", icon: ReceiptText },
-    { label: "Duyệt hoàn tiền", href: "/sales/refunds", icon: CreditCard },
-    { label: "Sổ cái giao dịch", href: "/sales/ledger", icon: History },
+  { title: "03 · PARTNER MANAGEMENT", description: "Hồ sơ đối tác, địa điểm trực thuộc và hiệu suất.", items: [
+    { label: "Partner List / 360", href: "/partners", icon: UsersRound },
+    { label: "Partner Performance", href: "/reports?view=partners", icon: FileChartColumn },
+    { label: "Site Performance", href: "/reports?view=sites", icon: MapPinned },
+    { label: "Customer Analytics", href: "/customers", icon: UserRoundSearch },
+    { label: "Vehicle Analytics", href: "/vehicles", icon: CarFront },
+    { label: "Partner Service History", href: "/partners", icon: History },
+    { label: "Partner Revenue", href: "/reports?view=revenue", icon: Banknote },
+    { label: "Organizations & Brands", href: "/organizations", icon: Building2 },
   ] },
-  { title: "OPERATIONS MANAGEMENT", description: "Wash model, quy trình tại trạm, thiết bị và điều phối.", items: [
-    { label: "Wash model & process", href: "/location-setup", icon: Droplets },
-    { label: "Điều phối vận hành", href: "/operations", icon: Activity },
-    { label: "Thiết bị & kết nối", href: "/devices", icon: Cpu },
+  { title: "04 · CUSTOMER & VEHICLE", description: "Hồ sơ khách và xe xuyên suốt các đối tác, trạm.", items: [
+    { label: "Customer List / 360", href: "/customers", icon: UserRoundSearch },
+    { label: "Vehicle List / 360", href: "/vehicles", icon: CarFront },
   ] },
-  { title: "PLATFORM ADMINISTRATION", description: "Quyền truy cập, báo cáo tập trung và xử lý sự cố.", items: [
-    { label: "Tài khoản & quyền", href: "/access", icon: ShieldCheck },
-    { label: "Báo cáo BI", href: "/reports", icon: FileChartColumn },
-    { label: "Sự cố", href: "/incidents", icon: TriangleAlert },
+  { title: "05 · WASH SITE MANAGEMENT", description: "Địa điểm, phân công, cấu hình dịch vụ và thiết bị.", items: [
+    { label: "Wash Site List / 360", href: "/locations", icon: MapPinned },
+    { label: "Wash Site Map", href: "/locations?view=map", icon: MapPinned },
+    { label: "Site Performance", href: "/reports?view=sites", icon: FileChartColumn },
+    { label: "Site Service Configuration", href: "/location-setup", icon: Droplets },
+    { label: "Site Operation Configuration", href: "/location-setup", icon: Settings2 },
+    { label: "Bays & Equipment", href: "/devices", icon: Cpu },
+  ] },
+  { title: "06 · CONFIGURATION", description: "Danh mục và quy tắc cấu hình dùng chung toàn nền tảng.", items: [], groups: configurationNavigation },
+  { title: "07 · OPERATIONS MONITORING", description: "Theo dõi hoạt động trực tiếp và ngoại lệ vận hành.", items: [
+    { label: "Live Operations", href: "/operations", icon: Activity },
+    { label: "Active Wash Orders", href: "/operations?view=active", icon: Droplets },
+    { label: "Queue & Bay Monitoring", href: "/operations?view=queue", icon: Settings2 },
+    { label: "Site Status", href: "/locations", icon: MapPinned },
+    { label: "Exceptions & Incidents", href: "/incidents", icon: TriangleAlert },
+    { label: "Devices", href: "/devices", icon: Cpu },
+  ] },
+  { title: "08 · REPORTS & ANALYTICS", description: "Báo cáo doanh thu, khách hàng, xe, dịch vụ và vận hành.", items: [
+    { label: "Partner Reports", href: "/reports?view=partners", icon: UsersRound },
+    { label: "Site & Province Reports", href: "/reports?view=sites", icon: MapPinned },
+    { label: "Customer & Vehicle Reports", href: "/reports?view=customers", icon: UserRoundSearch },
+    { label: "Service & Wash Reports", href: "/reports?view=washes", icon: Droplets },
+    { label: "Revenue Reports", href: "/reports?view=revenue", icon: Banknote },
+    { label: "Program Reports", href: "/reports?view=programs", icon: Tags },
+  ] },
+  { title: "09 · USER & PERMISSION MANAGEMENT", description: "Tài khoản, vai trò và phạm vi truy cập.", items: [
+    { label: "Platform / Partner / Staff Users", href: "/access", icon: ShieldCheck },
+    { label: "Roles & Permissions", href: "/access", icon: ShieldCheck },
+  ] },
+  { title: "10 · AUDIT LOG", description: "Nhật ký hoạt động và thay đổi cấu hình.", items: [
+    { label: "System Activity", href: "/logs", icon: History },
+    { label: "Configuration & User Activity", href: "/logs", icon: FileChartColumn },
   ] },
 ];
 const partnerNavigation: NavigationSection[] = [
