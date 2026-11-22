@@ -483,7 +483,7 @@ test("manual installments issue package rights once and refunds revoke unused us
     .where(eq(paymentLedgerTable.orderId, orderId));
   await db.insert(paymentLedgerTable).values(Array.from({ length: largeExportRowCount }, (_, index) => ({
     orderId,
-    action: "export_batch_probe",
+    action: index === 600 ? '=2+3,"Late batch"' : "export_batch_probe",
     amount: "1.00",
     idempotencyKey: `sales-export-batch-${runId}-${index}`,
     createdAt: new Date(Date.UTC(2027, 0, 1) + index * 1000),
@@ -501,6 +501,12 @@ test("manual installments issue package rights once and refunds revoke unused us
   );
   assert.ok(largeCsvText.includes('"2027-01-01T00:00:00.000Z"'));
   assert.equal(largeCsvLines[largeExportRowCount]?.split(",")[3], '"export_batch_probe"');
+  const lateFormulaLineIndex = largeCsvLines.findIndex((line) => line.startsWith('"2027-01-01T00:10:00.000Z"'));
+  assert.ok(lateFormulaLineIndex > 500, "the formula-like value should appear after the first streamed batch");
+  assert.ok(
+    largeCsvLines[lateFormulaLineIndex]?.includes(`"'=2+3,""Late batch"""`),
+    "late-batch formula-like text should remain quoted, quote-escaped, and prefixed",
+  );
 
   const invalidLedgerRange = await request("/api/sales/ledger?fromDate=2026-12-31&toDate=2026-01-01");
   assert.equal(invalidLedgerRange.response.status, 400);
