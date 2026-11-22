@@ -127,9 +127,9 @@ function messageFrom(error: unknown) {
   return error instanceof Error ? error.message.replace(/^HTTP \d+ [^:]+:\s*/, "") : "Không thể lưu dữ liệu.";
 }
 
-export function PackagesPage() {
+export function PackagesPage({ initialTab = "programs" }: { initialTab?: Tab } = {}) {
   const cache = useQueryClient();
-  const [tab, setTab] = useState<Tab>("programs");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const [programId, setProgramId] = useState<number | null>(null);
   const [packageId, setPackageId] = useState<number | null>(null);
   const [voucherId, setVoucherId] = useState<number | null>(null);

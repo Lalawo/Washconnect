@@ -18,6 +18,7 @@ import { clerkAppearance, clerkProxyUrl, basePath, stripBase } from "@/auth/cler
 import { getGetMeQueryKey, useBootstrapPlatformAdmin, useGetMe } from "@workspace/api-client-react";
 import Support from "@/pages/support";
 import PackagesPage from "@/pages/portal/PackagesPage";
+import { ConfigurationModuleRoute, WashModelListPage, WashModelsRoute } from "@/pages/portal/ConfigurationPages";
 import SalesPaymentsPage from "@/pages/portal/SalesPaymentsPage";
 import ServiceCatalogPage from "@/pages/service-catalog";
 import DeviceInventory from "@/pages/modules/Devices";
@@ -208,6 +209,11 @@ function ClerkProviderWithRoutes() {
             <Route path="/customers"><PortalGate adminOnly><CustomerMasterPrototype /></PortalGate></Route>
             <Route path="/vehicles"><PortalGate adminOnly><VehicleMasterPrototype /></PortalGate></Route>
             <Route path="/packages"><PortalGate adminOnly><PackagesPage /></PortalGate></Route>
+            <Route path="/configuration/wash-models"><PortalGate adminOnly><WashModelListPage /></PortalGate></Route>
+            <Route path="/configuration/wash-models/:view"><PortalGate adminOnly><WashModelsRoute /></PortalGate></Route>
+            <Route path="/configuration/programs-packages/programs"><PortalGate adminOnly><PackagesPage key="configuration-programs" initialTab="programs" /></PortalGate></Route>
+            <Route path="/configuration/programs-packages/packages"><PortalGate adminOnly><PackagesPage key="configuration-packages" initialTab="packages" /></PortalGate></Route>
+            <Route path="/configuration/:category/:slug"><PortalGate adminOnly><ConfigurationModuleRoute /></PortalGate></Route>
             <Route path="/sales"><Redirect to="/sales/orders" /></Route>
             <Route path="/sales/orders"><PortalGate adminOnly><SalesPaymentsPage view="orders" /></PortalGate></Route>
             <Route path="/sales/receipts"><PortalGate adminOnly><SalesPaymentsPage view="receipts" /></PortalGate></Route>

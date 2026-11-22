@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link, useLocation } from "wouter";
 import { useClerk } from "@clerk/react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -7,6 +8,7 @@ import {
   CarFront,
   CreditCard,
   ChevronRight,
+  ChevronDown,
   CircleHelp,
   Cpu,
   Droplets,
@@ -23,12 +25,25 @@ import {
   Banknote,
   Tags,
   Wrench,
+  Settings2,
 } from "lucide-react";
 import type { PortalAuthContext } from "@workspace/api-client-react";
 import { basePath } from "@/auth/clerk";
+import { configurationMenuGroups } from "@/lib/configurationMenu";
 
 type NavigationItem = { label: string; href: string; icon: typeof LayoutDashboard };
-type NavigationSection = { title: string; description?: string; items: NavigationItem[] };
+type NavigationGroup = { title: string; icon: typeof LayoutDashboard; items: NavigationItem[] };
+type NavigationSection = { title: string; description?: string; items: NavigationItem[]; groups?: NavigationGroup[] };
+
+const configurationIcons = [Droplets, Wrench, Tags, Tags, CarFront, Activity, Settings2];
+const configurationNavigation: NavigationGroup[] = configurationMenuGroups.map((group, index) => {
+  const Icon = configurationIcons[index] ?? Settings2;
+  return {
+    title: group.label,
+    icon: Icon,
+    items: group.items.map((item) => ({ label: item.label, href: item.href, icon: Icon })),
+  };
+});
 
 const adminNavigation: NavigationSection[] = [
   { title: "", items: [{ label: "Tổng quan", href: "/dashboard", icon: LayoutDashboard }] },
@@ -43,12 +58,7 @@ const adminNavigation: NavigationSection[] = [
     { label: "Customer master", href: "/customers", icon: UserRoundSearch },
     { label: "Vehicle master", href: "/vehicles", icon: CarFront },
   ] },
-  { title: "MASTER DATA / SERVICE", description: "Danh mục dịch vụ chuẩn và phạm vi áp dụng.", items: [
-    { label: "Service master", href: "/service-catalog", icon: Wrench },
-  ] },
-  { title: "MASTER DATA / PRICING & PROGRAM", description: "Giá bán, chương trình ưu đãi, package và điều kiện áp dụng.", items: [
-    { label: "Pricing, program & package", href: "/packages", icon: Tags },
-  ] },
+  { title: "CONFIGURATION", description: "Danh mục và quy tắc cấu hình dùng chung toàn nền tảng.", items: [], groups: configurationNavigation },
   { title: "PAYMENT & SETTLEMENT", description: "Đơn hàng, giao dịch thanh toán và đối soát.", items: [
     { label: "Đơn hàng", href: "/sales/orders", icon: Banknote },
     { label: "Biên nhận cần xác minh", href: "/sales/receipts", icon: ReceiptText },
@@ -93,6 +103,20 @@ export function PortalShell({
   const cache = useQueryClient();
   const isAdmin = auth.roles.some((role) => role.portalType === "super_admin");
   const navigation = isAdmin ? adminNavigation : partnerNavigation;
+  const allNavigationItems = navigation.flatMap((section) => [
+    ...section.items,
+    ...(section.groups?.flatMap((group) => group.items) ?? []),
+  ]);
+  const activeConfigGroup = navigation.flatMap((section) => section.groups ?? []).find((group) =>
+    group.items.some((item) => isNavigationItemActive(item.href, location)),
+  )?.title;
+  const [expandedAdminGroup, setExpandedAdminGroup] = useState<string | undefined>(activeConfigGroup);
+  const [mobileAdminGroup, setMobileAdminGroup] = useState<string>(activeConfigGroup ?? configurationNavigation[0]?.title ?? "");
+  const currentNavigationItem = allNavigationItems.find((item) => item.href === location) ??
+    allNavigationItems.find((item) => isNavigationItemActive(item.href, location));
+  useEffect(() => {
+    if (activeConfigGroup) setMobileAdminGroup(activeConfigGroup);
+  }, [activeConfigGroup]);
   const roleLabel = isAdmin ? "SUPER ADMIN" : "PARTNER WORKSPACE";
   const devPortal = import.meta.env.DEV ? sessionStorage.getItem("washconnect-dev-portal") : null;
   const isDevelopmentPortal =
@@ -119,9 +143,27 @@ export function PortalShell({
           {navigation.map((section) => <section key={section.title || "overview"} className="mb-3">
             {section.title && <><p className="px-3 pb-1 pt-3 text-[9px] font-bold tracking-[.12em] text-[#8eaaa4]">{section.title}</p>{section.description && <p className="px-3 pb-1 text-[9px] leading-4 text-[#718f89]">{section.description}</p>}</>}
             <div className="space-y-1">{section.items.map(({ label, href, icon: Icon }) => {
-              const active = location === href || (href !== "/dashboard" && location.startsWith(`${href}/`));
+              const active = isNavigationItemActive(href, location);
               return <Link key={href} href={href} className={`group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-all ${active ? "bg-[#1c4547] text-white shadow-[inset_2px_0_0_#56ba9e]" : "text-[#a8bfbb] hover:bg-white/5 hover:text-white"}`} data-testid={`portal-nav-${href.slice(1)}`}><Icon size={16} className={active ? "text-[#76d0b5]" : "text-[#7f9c98]"} /><span className="flex-1">{label}</span>{active && <ChevronRight size={14} className="text-[#76d0b5]" />}</Link>;
             })}</div>
+            {section.groups?.map((group) => {
+              const GroupIcon = group.icon;
+              const groupActive = group.items.some((item) => isNavigationItemActive(item.href, location));
+              const expanded = expandedAdminGroup === group.title || groupActive;
+              return <div key={group.title} className="mt-1">
+                <button type="button" aria-expanded={expanded} onClick={() => setExpandedAdminGroup(expanded ? undefined : group.title)} className={`flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-[11px] font-semibold transition ${groupActive ? "text-[#d8eee5]" : "text-[#a8bfbb] hover:bg-white/5 hover:text-white"}`} data-testid={`portal-config-group-${group.title.toLowerCase().replaceAll(" ", "-")}`}>
+                  <GroupIcon size={14} className={groupActive ? "text-[#76d0b5]" : "text-[#7f9c98]"} /><span className="flex-1">{group.title}</span><ChevronDown size={13} className={`transition-transform ${expanded ? "rotate-180" : ""}`} />
+                </button>
+                {expanded && <div className="ml-[18px] space-y-0.5 border-l border-white/10 pl-2">
+                  {group.items.map(({ label, href, icon: Icon }) => {
+                    const active = isNavigationItemActive(href, location);
+                    return <Link key={href} href={href} className={`group flex items-center gap-2 rounded-md px-2 py-2 text-[11px] font-medium transition ${active ? "bg-[#1c4547] text-white" : "text-[#92aaa5] hover:bg-white/5 hover:text-white"}`} data-testid={`portal-nav-${href.split("?")[0].slice(1).replaceAll("/", "-")}`}>
+                      <Icon size={13} className={active ? "text-[#76d0b5]" : "text-[#7f9c98]"} /><span className="flex-1">{label}</span>{active && <ChevronRight size={12} className="text-[#76d0b5]" />}
+                    </Link>;
+                  })}
+                </div>}
+              </div>;
+            })}
           </section>)}
         </nav>
         <div className="border-t border-white/10 p-4">
@@ -135,13 +177,21 @@ export function PortalShell({
 
       <div className="min-h-screen lg:pl-[252px]">
         <header className="sticky top-0 z-20 flex h-[66px] items-center justify-between border-b border-[#dde8e4] bg-[#f9fcfa]/95 px-4 backdrop-blur-md sm:px-7">
-          <div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#e2f1ec] text-[#257c73] lg:hidden"><Droplets size={18} /></span><div><p className="text-[9px] font-bold uppercase tracking-[.17em] text-[#65817b]">WashConnect / {isAdmin ? "Platform" : "Partner"}</p><p className="text-sm font-semibold text-[#294447]">{navigation.flatMap((section) => section.items).find((item) => item.href === location)?.label ?? "Network workspace"}</p></div></div>
+          <div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#e2f1ec] text-[#257c73] lg:hidden"><Droplets size={18} /></span><div><p className="text-[9px] font-bold uppercase tracking-[.17em] text-[#65817b]">WashConnect / {isAdmin ? "Platform" : "Partner"}</p><p className="text-sm font-semibold text-[#294447]">{location.startsWith("/configuration/wash-models/") ? "Wash Model 360" : currentNavigationItem?.label ?? "Network workspace"}</p></div></div>
           <div className="flex items-center gap-2">{isDevelopmentPortal ? <><span className="hidden items-center gap-2 rounded-full border border-[#d8e7e1] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#55736e] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#38a985]" /> Development · quyền thử nghiệm</span><button type="button" onClick={exitPortal} className="rounded-lg border border-[#d8e7e1] bg-white px-3 py-2 text-[10px] font-semibold text-[#55736e] hover:text-[#176c70]" data-testid="button-change-portal-header">Chọn portal</button></> : <span className="hidden items-center gap-2 rounded-full border border-[#d8e7e1] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#55736e] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#38a985]" /> Access scope active</span>}<Link href="/support" className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d9e5e1] bg-white text-[#718984] hover:text-[#176c70]" aria-label="Help"><CircleHelp size={16} /></Link></div>
         </header>
         <div className="border-b border-[#e1eae6] bg-white px-4 py-2.5 lg:hidden">
-          <nav className="flex gap-4 overflow-x-auto" aria-label="Mobile navigation">{navigation.map((section) => <div key={section.title || "overview"} className="shrink-0">
+          <nav className="space-y-2" aria-label="Mobile navigation">{navigation.map((section) => <div key={section.title || "overview"}>
             {section.title && <span className="mb-1 block px-1 text-[9px] font-bold uppercase tracking-[.1em] text-[#829793]">{section.title}</span>}
-            <div className="flex gap-1">{section.items.map(({ label, href, icon: Icon }) => <Link key={href} href={href} className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${location === href ? "bg-[#e7f3ee] text-[#176c70]" : "text-[#6c817c] hover:bg-[#f1f6f3]"}`}><Icon size={14} />{label}</Link>)}</div>
+            {section.items.length > 0 && <div className="flex gap-1 overflow-x-auto">{section.items.map(({ label, href, icon: Icon }) => <Link key={href} href={href} className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${isNavigationItemActive(href, location) ? "bg-[#e7f3ee] text-[#176c70]" : "text-[#6c817c] hover:bg-[#f1f6f3]"}`}><Icon size={14} />{label}</Link>)}</div>}
+            {section.groups?.length ? <>
+              <select value={mobileAdminGroup} onChange={(event) => setMobileAdminGroup(event.target.value)} className="mb-2 h-9 max-w-full rounded-lg border border-[#dce7e3] bg-[#fbfdfb] px-3 text-xs font-semibold text-[#405c58]" aria-label="Configuration category">
+                {section.groups.map((group) => <option key={group.title} value={group.title}>{group.title}</option>)}
+              </select>
+              {section.groups.find((group) => group.title === mobileAdminGroup) && <div className="flex gap-1 overflow-x-auto">
+                {section.groups.find((group) => group.title === mobileAdminGroup)!.items.map(({ label, href, icon: Icon }) => <Link key={href} href={href} className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${isNavigationItemActive(href, location) ? "bg-[#e7f3ee] text-[#176c70]" : "text-[#6c817c] hover:bg-[#f1f6f3]"}`}><Icon size={14} />{label}</Link>)}
+              </div>}
+            </> : null}
           </div>)}</nav>
         </div>
         <main className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-7 lg:py-8">{children}</main>
@@ -149,4 +199,17 @@ export function PortalShell({
       </div>
     </div>
   );
+}
+
+function isNavigationItemActive(href: string, location: string) {
+  const hrefPath = href.split("?")[0];
+  const currentPath = location.split("?")[0];
+  if (currentPath === hrefPath) return true;
+  if (hrefPath === "/configuration/wash-models") return false;
+  if (hrefPath === "/configuration/wash-models/WM") {
+    const modelCode = currentPath.split("/").at(-1);
+    return currentPath.startsWith("/configuration/wash-models/") &&
+      ["WM", "MW", "AW", "SSW", "MBW", "DW", "PW", "MCW", "HW"].includes(modelCode ?? "");
+  }
+  return hrefPath !== "/dashboard" && currentPath.startsWith(`${hrefPath}/`);
 }
