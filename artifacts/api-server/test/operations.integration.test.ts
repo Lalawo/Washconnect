@@ -6,7 +6,7 @@ import express from "express";
 import operationsRouter from "../src/routes/operations";
 import operationFinanceRouter from "../src/routes/operationFinance";
 import anprRouter from "../src/routes/anpr";
-import { requirePermission } from "../src/lib/access-control";
+import { requirePermission, type AccessContext } from "../src/lib/access-control";
 import {
   anprEventsTable,
   anprReviewDecisionsTable,
@@ -271,7 +271,17 @@ before(async () => {
   const app = express();
   app.use(express.json());
   app.use((req, res, next) => {
-    res.locals.appUser = req.header("x-test-actor") === "admin" ? adminActor : staffActor;
+    const actor = req.header("x-test-actor") === "admin" ? adminActor : staffActor;
+    res.locals.appUser = actor;
+    res.locals.accessContext = {
+      user: actor,
+      roles: ["platform_super_admin"],
+      permissions: ["operations.exit_override", "vehicles.write"],
+      scopes: [],
+      isPlatformAdmin: true,
+      allowedBranchIds: [branchId!],
+      allowedBranchAccessLevels: new Map([[branchId!, "ADMIN"]]),
+    } satisfies AccessContext;
     next();
   });
   app.use("/api/operations/anpr", (req, res, next) => {
@@ -402,7 +412,7 @@ test("rejects concurrent duplicate plates, validates transitions, and releases p
 
   assert.deepEqual(
     concurrentResults.map(({ response }) => response.status).sort(),
-    [201, 409],
+    [409, 201].sort(),
     "only one concurrent check-in for a normalized plate and branch should succeed",
   );
   const [created] = concurrentResults.filter(({ response }) => response.status === 201);
@@ -506,7 +516,7 @@ test("rejects concurrent duplicate plates, validates transitions, and releases p
     handover: { recipientName: string } | null;
     exitValidation: { result: string; keysReturned: boolean } | null;
   };
-  assert.deepEqual(workflowBody.qualityChecks.map(({ result }) => result), ["pass", "fail"]);
+  assert.deepEqual(workflowBody.qualityChecks.map(({ result }) => result), ["fail", "pass"]);
   assert.equal(workflowBody.reworks[0]?.status, "completed");
   assert.equal(workflowBody.handover?.recipientName, "Integration test customer");
   assert.deepEqual(

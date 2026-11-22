@@ -27,36 +27,36 @@ import type { PortalAuthContext } from "@workspace/api-client-react";
 import { basePath } from "@/auth/clerk";
 
 type NavigationItem = { label: string; href: string; icon: typeof LayoutDashboard };
-type NavigationSection = { title: string; items: NavigationItem[] };
+type NavigationSection = { title: string; description?: string; items: NavigationItem[] };
 
 const adminNavigation: NavigationSection[] = [
   { title: "", items: [{ label: "Tổng quan", href: "/dashboard", icon: LayoutDashboard }] },
-  { title: "MASTER DATA · PARTNER", items: [
-    { label: "Quản lý đối tác", href: "/partners", icon: UsersRound },
-    { label: "Tổ chức", href: "/organizations", icon: Building2 },
+  { title: "MASTER DATA / PARTNER", description: "Tổ chức, đối tác, thương hiệu và mạng lưới trạm.", items: [
+    { label: "Partner management", href: "/partners", icon: UsersRound },
+    { label: "Tổ chức pháp nhân", href: "/organizations", icon: Building2 },
     { label: "Thương hiệu", href: "/brands", icon: Palette },
     { label: "Khu vực & địa giới", href: "/regions", icon: MapPinned },
-    { label: "Địa điểm", href: "/locations", icon: MapPinned },
+    { label: "Trạm rửa", href: "/locations", icon: MapPinned },
   ] },
-  { title: "CUSTOMER & VEHICLE", items: [
-    { label: "Khách hàng", href: "/customers", icon: UserRoundSearch },
-    { label: "Phương tiện", href: "/vehicles", icon: CarFront },
+  { title: "MASTER DATA / CUSTOMER & VEHICLE", description: "Hồ sơ khách hàng và phương tiện dùng chung toàn hệ thống.", items: [
+    { label: "Customer master", href: "/customers", icon: UserRoundSearch },
+    { label: "Vehicle master", href: "/vehicles", icon: CarFront },
   ] },
-  { title: "SERVICE MASTER", items: [
-    { label: "Danh mục dịch vụ", href: "/service-catalog", icon: Wrench },
+  { title: "MASTER DATA / SERVICE", description: "Danh mục dịch vụ chuẩn và phạm vi áp dụng.", items: [
+    { label: "Service master", href: "/service-catalog", icon: Wrench },
   ] },
-  { title: "PRICING · PROGRAM · PACKAGE", items: [
-    { label: "Giá, chương trình & gói", href: "/packages", icon: Tags },
+  { title: "MASTER DATA / PRICING & PROGRAM", description: "Giá bán, chương trình ưu đãi, package và điều kiện áp dụng.", items: [
+    { label: "Pricing, program & package", href: "/packages", icon: Tags },
   ] },
-  { title: "PAYMENT", items: [
+  { title: "PAYMENT & SETTLEMENT", description: "Đơn hàng, giao dịch thanh toán và đối soát.", items: [
     { label: "Đơn hàng & thanh toán", href: "/sales", icon: Banknote },
   ] },
-  { title: "OPERATIONS MANAGEMENT", items: [
-    { label: "Mô hình rửa & quy trình", href: "/location-setup", icon: Droplets },
+  { title: "OPERATIONS MANAGEMENT", description: "Wash model, quy trình tại trạm, thiết bị và điều phối.", items: [
+    { label: "Wash model & process", href: "/location-setup", icon: Droplets },
     { label: "Điều phối vận hành", href: "/operations", icon: Activity },
-    { label: "Thiết bị", href: "/devices", icon: Cpu },
+    { label: "Thiết bị & kết nối", href: "/devices", icon: Cpu },
   ] },
-  { title: "PLATFORM", items: [
+  { title: "PLATFORM ADMINISTRATION", description: "Quyền truy cập, báo cáo tập trung và xử lý sự cố.", items: [
     { label: "Tài khoản & quyền", href: "/access", icon: ShieldCheck },
     { label: "Báo cáo BI", href: "/reports", icon: FileChartColumn },
     { label: "Sự cố", href: "/incidents", icon: TriangleAlert },
@@ -64,13 +64,13 @@ const adminNavigation: NavigationSection[] = [
 ];
 const partnerNavigation: NavigationSection[] = [
   { title: "", items: [{ label: "Tổng quan", href: "/dashboard", icon: LayoutDashboard }] },
-  { title: "PARTNER", items: [
+  { title: "PARTNER MANAGEMENT", description: "Hồ sơ đối tác và các trạm được phân công.", items: [
     { label: "Hồ sơ đối tác", href: "/partner-profile", icon: UsersRound },
-    { label: "Địa điểm của bạn", href: "/locations", icon: MapPinned },
-    { label: "Mô hình rửa & quy trình", href: "/location-setup", icon: Droplets },
-    { label: "Thiết bị", href: "/devices", icon: Cpu },
+    { label: "Trạm rửa", href: "/locations", icon: MapPinned },
+    { label: "Wash model & process", href: "/location-setup", icon: Droplets },
+    { label: "Thiết bị & kết nối", href: "/devices", icon: Cpu },
   ] },
-  { title: "OPERATIONS", items: [
+  { title: "OPERATIONS MANAGEMENT", description: "Theo dõi hoạt động và chất lượng tại trạm.", items: [
     { label: "Vận hành", href: "/operations", icon: Activity },
     { label: "Báo cáo BI", href: "/reports", icon: FileChartColumn },
     { label: "Sự cố", href: "/incidents", icon: TriangleAlert },
@@ -113,7 +113,7 @@ export function PortalShell({
         <div className="px-5 pb-3 pt-5"><span className="rounded-full border border-[#315457] bg-[#1b3639] px-2.5 py-1 font-mono text-[9px] font-semibold tracking-[.14em] text-[#b9d8d1]">{roleLabel}</span></div>
         <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-4" aria-label="Main navigation">
           {navigation.map((section) => <section key={section.title || "overview"} className="mb-3">
-            {section.title && <p className="px-3 pb-1 pt-3 text-[9px] font-bold tracking-[.14em] text-[#73918c]">{section.title}</p>}
+            {section.title && <><p className="px-3 pb-1 pt-3 text-[9px] font-bold tracking-[.12em] text-[#8eaaa4]">{section.title}</p>{section.description && <p className="px-3 pb-1 text-[9px] leading-4 text-[#718f89]">{section.description}</p>}</>}
             <div className="space-y-1">{section.items.map(({ label, href, icon: Icon }) => {
               const active = location === href || (href !== "/dashboard" && location.startsWith(`${href}/`));
               return <Link key={href} href={href} className={`group flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition-all ${active ? "bg-[#1c4547] text-white shadow-[inset_2px_0_0_#56ba9e]" : "text-[#a8bfbb] hover:bg-white/5 hover:text-white"}`} data-testid={`portal-nav-${href.slice(1)}`}><Icon size={16} className={active ? "text-[#76d0b5]" : "text-[#7f9c98]"} /><span className="flex-1">{label}</span>{active && <ChevronRight size={14} className="text-[#76d0b5]" />}</Link>;
@@ -135,7 +135,10 @@ export function PortalShell({
           <div className="flex items-center gap-2">{isDevelopmentPortal ? <><span className="hidden items-center gap-2 rounded-full border border-[#d8e7e1] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#55736e] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#38a985]" /> Development · quyền thử nghiệm</span><button type="button" onClick={exitPortal} className="rounded-lg border border-[#d8e7e1] bg-white px-3 py-2 text-[10px] font-semibold text-[#55736e] hover:text-[#176c70]" data-testid="button-change-portal-header">Chọn portal</button></> : <span className="hidden items-center gap-2 rounded-full border border-[#d8e7e1] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#55736e] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#38a985]" /> Access scope active</span>}<Link href="/support" className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d9e5e1] bg-white text-[#718984] hover:text-[#176c70]" aria-label="Help"><CircleHelp size={16} /></Link></div>
         </header>
         <div className="border-b border-[#e1eae6] bg-white px-4 py-2.5 lg:hidden">
-          <nav className="flex gap-1 overflow-x-auto" aria-label="Mobile navigation">{navigation.flatMap((section) => section.items).map(({ label, href, icon: Icon }) => <Link key={href} href={href} className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${location === href ? "bg-[#e7f3ee] text-[#176c70]" : "text-[#6c817c] hover:bg-[#f1f6f3]"}`}><Icon size={14} />{label}</Link>)}</nav>
+          <nav className="flex gap-4 overflow-x-auto" aria-label="Mobile navigation">{navigation.map((section) => <div key={section.title || "overview"} className="shrink-0">
+            {section.title && <span className="mb-1 block px-1 text-[9px] font-bold uppercase tracking-[.1em] text-[#829793]">{section.title}</span>}
+            <div className="flex gap-1">{section.items.map(({ label, href, icon: Icon }) => <Link key={href} href={href} className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold ${location === href ? "bg-[#e7f3ee] text-[#176c70]" : "text-[#6c817c] hover:bg-[#f1f6f3]"}`}><Icon size={14} />{label}</Link>)}</div>
+          </div>)}</nav>
         </div>
         <main className="mx-auto w-full max-w-[1600px] px-4 py-6 sm:px-7 lg:py-8">{children}</main>
         <footer className="flex items-center justify-between border-t border-[#e0e9e5] px-4 py-4 text-[10px] text-[#8a9b96] sm:px-7"><span>WashConnect · Tenant-scoped management</span><span className="hidden items-center gap-1.5 sm:flex"><FileChartColumn size={12} /> Activity is limited to assigned scope</span></footer>
