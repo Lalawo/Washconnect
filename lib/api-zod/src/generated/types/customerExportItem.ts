@@ -21,7 +21,16 @@ export interface CustomerExportItem {
   points: number;
   vehicleCount: number;
   totalVisits: number;
+  totalSpend: number;
   createdAt: Date;
+  /** @nullable */
+  lastVisit: Date | null;
+  /** @nullable */
+  preferredSite: string | null;
+  /** @nullable */
+  partnerName: string | null;
+  /** @nullable */
+  provinceName: string | null;
   addresses: CustomerAddress[];
   consentHistory: CustomerConsent[];
 }

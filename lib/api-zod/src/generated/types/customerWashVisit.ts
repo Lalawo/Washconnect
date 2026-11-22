@@ -18,4 +18,11 @@ export interface CustomerWashVisit {
   arrivedAt: Date;
   /** @nullable */
   exitedAt?: Date | null;
+  /** @nullable */
+  orderId?: number | null;
+  /** @nullable */
+  paymentMethod?: string | null;
+  /** @nullable */
+  paymentStatus?: string | null;
+  services?: string[];
 }

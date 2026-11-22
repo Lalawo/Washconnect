@@ -20,7 +20,7 @@ import {
   washVisitsTable,
   branchesTable,
 } from "@workspace/db";
-import { eq, ilike, or, desc, and, count, inArray, asc } from "drizzle-orm";
+import { eq, ilike, or, desc, and, count, inArray, asc, sum, max } from "drizzle-orm";
 import {
   CreateCustomerAddressBody,
   CreateCustomerAddressParams,
@@ -37,6 +37,7 @@ import {
   ListCustomerAddressesResponse,
   ListCustomerConsentsParams,
   ListCustomerConsentsResponse,
+  ListCustomersQueryParams,
   ListCustomersResponse,
   RecordCustomerConsentBody,
   RecordCustomerConsentParams,
@@ -53,6 +54,12 @@ import {
   getBranchCustomer,
   listBranchCustomers,
 } from "../lib/branch-customers";
+import {
+  listMasterWashVisits,
+  summarizeFavoriteSites,
+  summarizeMasterWashOrder,
+  summarizeMasterWashVisit,
+} from "../lib/master-data-history";
 
 const router: IRouter = Router();
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -147,8 +154,12 @@ router.get(
 );
 
 router.get("/customers", readCustomerData, async (req, res): Promise<void> => {
-  const q = typeof req.query.q === "string" ? req.query.q : undefined;
-  const tier = typeof req.query.tier === "string" ? req.query.tier : undefined;
+  const parsed = ListCustomersQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: "Tham số lọc khách hàng không hợp lệ." });
+    return;
+  }
+  const { q, tier, customerType, partnerId, provinceId, locationId } = parsed.data;
 
   const customers = await db
     .select({
@@ -168,20 +179,26 @@ router.get("/customers", readCustomerData, async (req, res): Promise<void> => {
         eq(usersTable.role, "customer"),
         q ? or(ilike(usersTable.name, `%${q}%`), ilike(usersTable.phone, `%${q}%`)) : undefined,
         tier ? eq(usersTable.membershipTier, tier) : undefined,
+        customerType ? eq(usersTable.customerType, customerType) : undefined,
       ),
     )
     .orderBy(desc(usersTable.createdAt));
 
-  const sessionCounts = await db
-    .select({ userId: washSessionsTable.userId, cnt: count() })
-    .from(washSessionsTable)
-    .where(eq(washSessionsTable.status, "completed"))
-    .groupBy(washSessionsTable.userId);
-  const visitCounts = await db
-    .select({ customerId: washVisitsTable.customerId, cnt: count() })
-    .from(washVisitsTable)
-    .where(and(eq(washVisitsTable.status, "exited"), inArray(washVisitsTable.customerId, customers.map(({ id }) => id))))
-    .groupBy(washVisitsTable.customerId);
+  const customerIds = customers.map(({ id }) => id);
+  const [sessionRows, visitRows] = customerIds.length
+    ? await Promise.all([
+        db.select({
+          userId: washSessionsTable.userId,
+          totalAmount: washSessionsTable.totalAmount,
+          startTime: washSessionsTable.startTime,
+        }).from(washSessionsTable)
+          .where(and(
+            eq(washSessionsTable.status, "completed"),
+            inArray(washSessionsTable.userId, customerIds),
+          )),
+        listMasterWashVisits({ customerIds }),
+      ])
+    : [[], []];
 
   const vehicleLinks = await db
     .select({ customerId: vehicleCustomerLinksTable.customerId, vehicleId: vehicleCustomerLinksTable.vehicleId })
@@ -206,11 +223,13 @@ router.get("/customers", readCustomerData, async (req, res): Promise<void> => {
     .from(vehiclesTable);
   for (const vehicle of vehicleIdRows) (vcMap[vehicle.customerId] ??= new Set()).add(vehicle.vehicleId);
   for (const link of vehicleLinks) (vcMap[link.customerId] ??= new Set()).add(link.vehicleId);
-  const scMap: Record<number, number> = Object.fromEntries(
-    sessionCounts.filter((s) => s.userId != null).map((s) => [s.userId!, s.cnt]),
-  );
-  const visitMap: Record<number, number> = Object.fromEntries(
-    visitCounts.filter((visit) => visit.customerId !== null).map((visit) => [visit.customerId!, visit.cnt]),
+  const selectedCustomers = customers.filter((customer) =>
+    visitRows.some((row) =>
+      row.visit.customerId === customer.id &&
+      (!partnerId || row.partnerId === partnerId) &&
+      (!provinceId || row.provinceId === provinceId) &&
+      (!locationId || row.locationId === locationId),
+    ) || (!partnerId && !provinceId && !locationId),
   );
   const namesByCustomer = new Map<number, string[]>();
   for (const business of businesses) {
@@ -219,14 +238,45 @@ router.get("/customers", readCustomerData, async (req, res): Promise<void> => {
     namesByCustomer.set(business.customerId, names);
   }
 
-  const response = customers.map((c) => ({
-      ...c,
-      walletBalance: parseFloat(c.walletBalance),
-      vehicleCount: vcMap[c.id]?.size ?? 0,
-      totalVisits: (scMap[c.id] ?? 0) + (visitMap[c.id] ?? 0),
-      createdAt: c.createdAt.toISOString(),
-      businessNames: namesByCustomer.get(c.id) ?? [],
-    }));
+  const sessionsByCustomer = new Map<number, typeof sessionRows>();
+  for (const session of sessionRows) {
+    if (session.userId === null) continue;
+    const rows = sessionsByCustomer.get(session.userId) ?? [];
+    rows.push(session);
+    sessionsByCustomer.set(session.userId, rows);
+  }
+  const visitsByCustomer = new Map<number, typeof visitRows>();
+  for (const row of visitRows) {
+    const rows = row.visit.customerId === null ? [] : visitsByCustomer.get(row.visit.customerId) ?? [];
+    if (row.visit.customerId !== null) {
+      rows.push(row);
+      visitsByCustomer.set(row.visit.customerId, rows);
+    }
+  }
+  const response = selectedCustomers.map((customer) => {
+    const customerVisits = visitsByCustomer.get(customer.id) ?? [];
+    const completedVisits = customerVisits.filter((row) => row.visit.status === "exited");
+    const sessions = sessionsByCustomer.get(customer.id) ?? [];
+    const favoriteSite = summarizeFavoriteSites(completedVisits)[0] ?? null;
+    const lastVisit = [
+      ...completedVisits.map((row) => row.visit.arrivedAt),
+      ...sessions.map((session) => session.startTime),
+    ].sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
+    return {
+      ...customer,
+      walletBalance: Number(customer.walletBalance),
+      vehicleCount: vcMap[customer.id]?.size ?? 0,
+      totalVisits: completedVisits.length + sessions.length,
+      totalSpend: completedVisits.reduce((sum, row) => sum + (row.order ? Number(row.order.totalAmount) : 0), 0)
+        + sessions.reduce((sum, session) => sum + Number(session.totalAmount), 0),
+      createdAt: customer.createdAt.toISOString(),
+      lastVisit: lastVisit?.toISOString() ?? null,
+      preferredSite: favoriteSite?.name ?? null,
+      partnerName: favoriteSite?.partnerName ?? null,
+      provinceName: favoriteSite?.provinceName ?? null,
+      businessNames: namesByCustomer.get(customer.id) ?? [],
+    };
+  });
   res.json(ListCustomersResponse.parse(response));
 });
 
@@ -298,21 +348,37 @@ router.get("/customers/export", exportCustomerData, async (req, res): Promise<vo
     eq(usersTable.role, "customer"),
     parsed.data.q ? or(ilike(usersTable.name, `%${parsed.data.q}%`), ilike(usersTable.phone, `%${parsed.data.q}%`)) : undefined,
     parsed.data.tier ? eq(usersTable.membershipTier, parsed.data.tier) : undefined,
+    parsed.data.customerType ? eq(usersTable.customerType, parsed.data.customerType) : undefined,
   )).orderBy(desc(usersTable.createdAt));
 
-  const ids = customers.map(({ id }) => id);
-  const [addresses, consentHistory, sessionCounts, visitCounts, ownedVehicles, vehicleLinks] = ids.length
+  let exportCustomers = customers;
+  const exportVisitRows = customers.length
+    ? await listMasterWashVisits({ customerIds: customers.map((customer) => customer.id) })
+    : [];
+  if (parsed.data.partnerId || parsed.data.provinceId || parsed.data.locationId) {
+    const matchingIds = new Set(exportVisitRows.filter((row) =>
+      (!parsed.data.partnerId || row.partnerId === parsed.data.partnerId) &&
+      (!parsed.data.provinceId || row.provinceId === parsed.data.provinceId) &&
+      (!parsed.data.locationId || row.locationId === parsed.data.locationId),
+    ).map((row) => row.visit.customerId).filter((id): id is number => id !== null));
+    exportCustomers = customers.filter((customer) => matchingIds.has(customer.id));
+  }
+
+  const ids = exportCustomers.map(({ id }) => id);
+  const [addresses, consentHistory, sessionStats, ownedVehicles, vehicleLinks] = ids.length
     ? await Promise.all([
         db.select().from(customerAddressesTable).where(inArray(customerAddressesTable.customerId, ids))
           .orderBy(asc(customerAddressesTable.customerId), asc(customerAddressesTable.addressType), desc(customerAddressesTable.isDefault)),
         db.select().from(customerConsentsTable).where(inArray(customerConsentsTable.customerId, ids))
           .orderBy(asc(customerConsentsTable.customerId), desc(customerConsentsTable.occurredAt), desc(customerConsentsTable.id)),
-        db.select({ customerId: washSessionsTable.userId, total: count() }).from(washSessionsTable)
+        db.select({
+          customerId: washSessionsTable.userId,
+          total: count(),
+          totalSpend: sum(washSessionsTable.totalAmount),
+          lastVisit: max(washSessionsTable.startTime),
+        }).from(washSessionsTable)
           .where(and(eq(washSessionsTable.status, "completed"), inArray(washSessionsTable.userId, ids)))
           .groupBy(washSessionsTable.userId),
-        db.select({ customerId: washVisitsTable.customerId, total: count() }).from(washVisitsTable)
-          .where(and(eq(washVisitsTable.status, "exited"), inArray(washVisitsTable.customerId, ids)))
-          .groupBy(washVisitsTable.customerId),
         db.select({ customerId: vehiclesTable.customerId, vehicleId: vehiclesTable.id }).from(vehiclesTable)
           .where(inArray(vehiclesTable.customerId, ids)),
         db.select({ customerId: vehicleCustomerLinksTable.customerId, vehicleId: vehicleCustomerLinksTable.vehicleId })
@@ -321,27 +387,41 @@ router.get("/customers/export", exportCustomerData, async (req, res): Promise<vo
             inArray(vehicleCustomerLinksTable.customerId, ids),
           )),
       ])
-    : [[], [], [], [], [], []];
+      : [[], [], [], [], []];
   const addressesByCustomer = groupByCustomer(addresses);
   const consentsByCustomer = groupByCustomer(consentHistory);
-  const sessionCountByCustomer = new Map(sessionCounts.map((row) => [row.customerId, Number(row.total)]));
-  const visitCountByCustomer = new Map(visitCounts.map((row) => [row.customerId, Number(row.total)]));
+  const sessionStatsByCustomer = new Map(sessionStats.filter((row) => row.customerId !== null).map((row) => [row.customerId!, row]));
   const vehicleIdsByCustomer = new Map<number, Set<number>>();
   for (const vehicle of [...ownedVehicles, ...vehicleLinks]) {
     const customerVehicles = vehicleIdsByCustomer.get(vehicle.customerId) ?? new Set<number>();
     customerVehicles.add(vehicle.vehicleId);
     vehicleIdsByCustomer.set(vehicle.customerId, customerVehicles);
   }
-  res.json(ExportCustomersResponse.parse(customers.map((customer) => ({
-    ...customer,
-    customerType: customer.customerType === "business" ? "business" : "individual",
-    walletBalance: parseFloat(customer.walletBalance),
-    vehicleCount: vehicleIdsByCustomer.get(customer.id)?.size ?? 0,
-    totalVisits: (sessionCountByCustomer.get(customer.id) ?? 0) + (visitCountByCustomer.get(customer.id) ?? 0),
-    createdAt: customer.createdAt.toISOString(),
-    addresses: addressesByCustomer.get(customer.id) ?? [],
-    consentHistory: consentsByCustomer.get(customer.id) ?? [],
-  }))));
+  res.json(ExportCustomersResponse.parse(exportCustomers.map((customer) => {
+    const customerVisits = exportVisitRows.filter((row) => row.visit.customerId === customer.id && row.visit.status === "exited");
+    const favoriteSite = summarizeFavoriteSites(customerVisits)[0] ?? null;
+    const sessionStats = sessionStatsByCustomer.get(customer.id);
+    const lastVisit = [
+      ...(sessionStats?.lastVisit ? [sessionStats.lastVisit] : []),
+      ...customerVisits.map((row) => row.visit.arrivedAt),
+    ].sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
+    return {
+      ...customer,
+      customerType: customer.customerType === "business" ? "business" : "individual",
+      walletBalance: parseFloat(customer.walletBalance),
+      vehicleCount: vehicleIdsByCustomer.get(customer.id)?.size ?? 0,
+      totalVisits: Number(sessionStats?.total ?? 0) + customerVisits.length,
+      totalSpend: Number(sessionStats?.totalSpend ?? 0)
+        + customerVisits.reduce((total, row) => total + (row.order ? Number(row.order.totalAmount) : 0), 0),
+      createdAt: customer.createdAt.toISOString(),
+      lastVisit: lastVisit?.toISOString() ?? null,
+      preferredSite: favoriteSite?.name ?? null,
+      partnerName: favoriteSite?.partnerName ?? null,
+      provinceName: favoriteSite?.provinceName ?? null,
+      addresses: addressesByCustomer.get(customer.id) ?? [],
+      consentHistory: consentsByCustomer.get(customer.id) ?? [],
+    };
+  })));
 });
 
 router.get("/customers/:id", readCustomerData, async (req, res): Promise<void> => {
@@ -387,12 +467,23 @@ router.get("/customers/:id", readCustomerData, async (req, res): Promise<void> =
     records.push(plate);
     platesByVehicle.set(plate.vehicleId, records);
   }
+  const vehicleServiceRows = linkedVehicleIds.length
+    ? await listMasterWashVisits({ vehicleIds: linkedVehicleIds })
+    : [];
   const sessions = await db
     .select()
     .from(washSessionsTable)
     .where(eq(washSessionsTable.userId, id))
     .orderBy(desc(washSessionsTable.startTime))
     .limit(20);
+  const [sessionStats] = await db.select({
+    totalSpend: sum(washSessionsTable.totalAmount),
+    totalVisits: count(),
+    lastVisit: max(washSessionsTable.startTime),
+  }).from(washSessionsTable).where(and(
+    eq(washSessionsTable.userId, id),
+    eq(washSessionsTable.status, "completed"),
+  ));
   const [membership] = await db.select().from(membershipsTable).where(eq(membershipsTable.userId, id));
   const [businessLinks, packageRows, walletRows, visits, addresses, consentHistory] = await Promise.all([
     db.select({
@@ -412,13 +503,7 @@ router.get("/customers/:id", readCustomerData, async (req, res): Promise<void> =
       .orderBy(desc(customerPackageEntitlementsTable.issuedAt)),
     db.select().from(transactionsTable).where(eq(transactionsTable.userId, id))
       .orderBy(desc(transactionsTable.createdAt)).limit(20),
-    db.select({ visit: washVisitsTable, order: washOrdersTable, branchName: branchesTable.name })
-      .from(washVisitsTable)
-      .innerJoin(branchesTable, eq(washVisitsTable.branchId, branchesTable.id))
-      .leftJoin(washOrdersTable, eq(washOrdersTable.visitId, washVisitsTable.id))
-      .where(eq(washVisitsTable.customerId, id))
-      .orderBy(desc(washVisitsTable.arrivedAt))
-      .limit(20),
+    listMasterWashVisits({ customerIds: [id] }),
     db.select().from(customerAddressesTable).where(eq(customerAddressesTable.customerId, id))
       .orderBy(asc(customerAddressesTable.addressType), desc(customerAddressesTable.isDefault), asc(customerAddressesTable.id)),
     db.select().from(customerConsentsTable).where(eq(customerConsentsTable.customerId, id))
@@ -433,11 +518,20 @@ router.get("/customers/:id", readCustomerData, async (req, res): Promise<void> =
         ))
     : [];
 
-  const totalSpend = sessions
-    .filter((s) => s.status === "completed")
-    .reduce((sum, s) => sum + parseFloat(s.totalAmount), 0)
+  const totalSpend = Number(sessionStats?.totalSpend ?? 0)
     + visits.filter(({ visit }) => visit.status === "exited")
       .reduce((sum, { order }) => sum + (order ? Number(order.totalAmount) : 0), 0);
+  const serviceRowsByVehicle = new Map<number, typeof vehicleServiceRows>();
+  for (const vehicle of vehicles) {
+    const knownPlates = new Set([
+      vehicle.vehicle.plateNumber,
+      ...(platesByVehicle.get(vehicle.vehicle.id) ?? []).map(({ plateNumber }) => plateNumber),
+    ]);
+    const matching = vehicleServiceRows.filter((row) =>
+      row.visit.vehicleId === vehicle.vehicle.id || knownPlates.has(row.visit.plateNumber),
+    );
+    serviceRowsByVehicle.set(vehicle.vehicle.id, matching);
+  }
 
   const response = {
     id: user.id,
@@ -463,8 +557,12 @@ router.get("/customers/:id", readCustomerData, async (req, res): Promise<void> =
       ...v,
       ownerName,
       ownerPhone,
-      totalVisits: 0,
-      lastWash: null,
+      totalVisits: (serviceRowsByVehicle.get(v.id) ?? []).filter((row) => row.visit.status === "exited").length,
+      totalSpend: (serviceRowsByVehicle.get(v.id) ?? []).filter((row) => row.visit.status === "exited").reduce((sum, row) => sum + (row.order ? Number(row.order.totalAmount) : 0), 0),
+      lastWash: (serviceRowsByVehicle.get(v.id) ?? []).find((row) => row.visit.status === "exited")?.visit.arrivedAt.toISOString() ?? null,
+      lastSite: (serviceRowsByVehicle.get(v.id) ?? []).find((row) => row.visit.status === "exited")?.locationName || (serviceRowsByVehicle.get(v.id) ?? []).find((row) => row.visit.status === "exited")?.branchName || null,
+      partnerName: (serviceRowsByVehicle.get(v.id) ?? []).find((row) => row.visit.status === "exited")?.partnerName ?? null,
+      provinceName: (serviceRowsByVehicle.get(v.id) ?? []).find((row) => row.visit.status === "exited")?.provinceName ?? null,
       createdAt: v.createdAt.toISOString(),
       plateHistory: (platesByVehicle.get(v.id) ?? []).map((plate) => ({
         plateNumber: plate.plateNumber,
@@ -508,18 +606,12 @@ router.get("/customers/:id", readCustomerData, async (req, res): Promise<void> =
       idempotencyKey: transaction.idempotencyKey,
       createdAt: transaction.createdAt.toISOString(),
     })),
-    recentVisits: visits.map(({ visit, order, branchName }) => ({
-      id: visit.id,
-      publicId: visit.publicId,
-      branchName,
-      plateNumber: visit.plateNumber,
-      vehicleType: visit.vehicleType,
-      washMode: visit.washMode,
-      status: visit.status,
-      totalAmount: order ? Number(order.totalAmount) : 0,
-      arrivedAt: visit.arrivedAt,
-      exitedAt: visit.exitedAt,
-    })),
+    recentVisits: visits.slice(0, 50).map(summarizeMasterWashVisit),
+    favoriteSites: summarizeFavoriteSites(visits.filter(({ visit }) => visit.status === "exited")),
+    washOrders: visits
+      .map(summarizeMasterWashOrder)
+      .filter((order): order is NonNullable<typeof order> => order !== null)
+      .slice(0, 50),
     addresses,
     consentHistory,
   };
@@ -826,15 +918,24 @@ async function loadCustomerListItem(id: number) {
     db.select({ id: vehiclesTable.id }).from(vehiclesTable).where(eq(vehiclesTable.customerId, id)),
     db.select({ vehicleId: vehicleCustomerLinksTable.vehicleId }).from(vehicleCustomerLinksTable)
       .where(and(eq(vehicleCustomerLinksTable.customerId, id), eq(vehicleCustomerLinksTable.status, "active"))),
-    db.select({ count: count() }).from(washSessionsTable)
+    db.select({
+      count: count(),
+      totalSpend: sum(washSessionsTable.totalAmount),
+      lastVisit: max(washSessionsTable.startTime),
+    }).from(washSessionsTable)
       .where(and(eq(washSessionsTable.userId, id), eq(washSessionsTable.status, "completed"))),
-    db.select({ count: count() }).from(washVisitsTable)
-      .where(and(eq(washVisitsTable.customerId, id), eq(washVisitsTable.status, "exited"))),
+    listMasterWashVisits({ customerIds: [id] }),
     db.select({ legalName: customerBusinessesTable.legalName })
       .from(customerBusinessMembersTable)
       .innerJoin(customerBusinessesTable, eq(customerBusinessMembersTable.businessId, customerBusinessesTable.id))
       .where(and(eq(customerBusinessMembersTable.customerId, id), eq(customerBusinessMembersTable.status, "active"))),
   ]);
+  const completedVisits = visits.filter((row) => row.visit.status === "exited");
+  const favoriteSite = summarizeFavoriteSites(completedVisits)[0] ?? null;
+  const lastVisit = [
+    ...(sessions[0]?.lastVisit ? [sessions[0].lastVisit] : []),
+    ...completedVisits.map((row) => row.visit.arrivedAt),
+  ].sort((a, b) => b.getTime() - a.getTime())[0] ?? null;
   return {
     id: customer.id,
     customerType: customer.customerType === "business" ? "business" : "individual",
@@ -845,8 +946,14 @@ async function loadCustomerListItem(id: number) {
     walletBalance: Number(customer.walletBalance),
     points: customer.points,
     vehicleCount: new Set([...owned.map(({ id: vehicleId }) => vehicleId), ...links.map(({ vehicleId }) => vehicleId)]).size,
-    totalVisits: Number(sessions[0]?.count ?? 0) + Number(visits[0]?.count ?? 0),
+    totalVisits: Number(sessions[0]?.count ?? 0) + completedVisits.length,
+    totalSpend: Number(sessions[0]?.totalSpend ?? 0)
+      + completedVisits.reduce((amount, row) => amount + (row.order ? Number(row.order.totalAmount) : 0), 0),
     createdAt: customer.createdAt.toISOString(),
+    lastVisit: lastVisit?.toISOString() ?? null,
+    preferredSite: favoriteSite?.name ?? null,
+    partnerName: favoriteSite?.partnerName ?? null,
+    provinceName: favoriteSite?.provinceName ?? null,
     businessNames: businesses.map(({ legalName }) => legalName),
   };
 }

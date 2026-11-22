@@ -22,7 +22,14 @@ export interface VehicleListItem {
   ownerPhone: string;
   totalVisits: number;
   /** @nullable */
-  lastWash?: string | null;
+  lastWash?: Date | null;
+  totalSpend: number;
+  /** @nullable */
+  lastSite: string | null;
+  /** @nullable */
+  partnerName: string | null;
+  /** @nullable */
+  provinceName: string | null;
   createdAt: string;
   plateHistory?: VehiclePlateRecord[];
 }

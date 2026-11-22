@@ -4132,7 +4132,16 @@ export interface CustomerListItem {
   points: number;
   vehicleCount: number;
   totalVisits: number;
+  totalSpend: number;
   createdAt: string;
+  /** @nullable */
+  lastVisit: string | null;
+  /** @nullable */
+  preferredSite: string | null;
+  /** @nullable */
+  partnerName: string | null;
+  /** @nullable */
+  provinceName: string | null;
   businessNames?: string[];
 }
 
@@ -4410,7 +4419,16 @@ export interface CustomerExportItem {
   points: number;
   vehicleCount: number;
   totalVisits: number;
+  totalSpend: number;
   createdAt: string;
+  /** @nullable */
+  lastVisit: string | null;
+  /** @nullable */
+  preferredSite: string | null;
+  /** @nullable */
+  partnerName: string | null;
+  /** @nullable */
+  provinceName: string | null;
   addresses: CustomerAddress[];
   consentHistory: CustomerConsent[];
 }
@@ -4597,6 +4615,13 @@ export interface VehicleListItem {
   totalVisits: number;
   /** @nullable */
   lastWash?: string | null;
+  totalSpend: number;
+  /** @nullable */
+  lastSite: string | null;
+  /** @nullable */
+  partnerName: string | null;
+  /** @nullable */
+  provinceName: string | null;
   createdAt: string;
   plateHistory?: VehiclePlateRecord[];
 }
@@ -4613,6 +4638,36 @@ export interface CustomerWashVisit {
   arrivedAt: string;
   /** @nullable */
   exitedAt?: string | null;
+  /** @nullable */
+  orderId?: number | null;
+  /** @nullable */
+  paymentMethod?: string | null;
+  /** @nullable */
+  paymentStatus?: string | null;
+  services?: string[];
+}
+
+export interface CustomerFavoriteSite {
+  /** @nullable */
+  locationId: string | null;
+  name: string;
+  /** @nullable */
+  partnerName: string | null;
+  /** @nullable */
+  provinceName: string | null;
+  visitCount: number;
+  lastVisit: string;
+}
+
+export interface MasterWashOrder {
+  id: number;
+  publicId: string;
+  siteName: string;
+  services: string[];
+  totalAmount: number;
+  paymentMethod: string;
+  paymentStatus: string;
+  createdAt: string;
 }
 
 export interface CustomerDetail {
@@ -4635,6 +4690,8 @@ export interface CustomerDetail {
   packageBalances?: CustomerPackage[];
   walletTransactions?: Transaction[];
   recentVisits?: CustomerWashVisit[];
+  favoriteSites: CustomerFavoriteSite[];
+  washOrders: MasterWashOrder[];
   addresses: CustomerAddress[];
   consentHistory: CustomerConsent[];
 }
@@ -5322,6 +5379,23 @@ export interface VehicleCustomerRelation {
   effectiveTo: string | null;
 }
 
+export interface VehicleAnprEvent {
+  id: string;
+  capturedAt: string;
+  source: string;
+  processingStatus: string;
+  rawPlate: string;
+  /** @nullable */
+  recognizedPlate?: string | null;
+  /** @nullable */
+  confidence?: number | null;
+  locationName: string;
+  /** @nullable */
+  partnerName?: string | null;
+  /** @nullable */
+  provinceName?: string | null;
+}
+
 export interface VehicleDetail {
   id: number;
   plateNumber: string;
@@ -5342,6 +5416,15 @@ export interface VehicleDetail {
   recentSessions: WashSession[];
   plateHistory?: VehiclePlateRecord[];
   customerRelations?: VehicleCustomerRelation[];
+  serviceHistory: CustomerWashVisit[];
+  washOrders: MasterWashOrder[];
+  favoriteSites: CustomerFavoriteSite[];
+  packageBalances: CustomerPackage[];
+  anprHistory: VehicleAnprEvent[];
+  totalVisits: number;
+  totalSpend: number;
+  /** @nullable */
+  lastWash: string | null;
 }
 
 export type VehicleInputVehicleType = typeof VehicleInputVehicleType[keyof typeof VehicleInputVehicleType];
@@ -6035,16 +6118,43 @@ branchId?: number;
 export type ListCustomersParams = {
 q?: string;
 tier?: string;
+customerType?: ListCustomersCustomerType;
+partnerId?: string;
+provinceId?: string;
+locationId?: string;
 };
+
+export type ListCustomersCustomerType = typeof ListCustomersCustomerType[keyof typeof ListCustomersCustomerType];
+
+
+export const ListCustomersCustomerType = {
+  individual: 'individual',
+  business: 'business',
+} as const;
 
 export type ExportCustomersParams = {
 q?: string;
 tier?: string;
+customerType?: ExportCustomersCustomerType;
+partnerId?: string;
+provinceId?: string;
+locationId?: string;
 };
+
+export type ExportCustomersCustomerType = typeof ExportCustomersCustomerType[keyof typeof ExportCustomersCustomerType];
+
+
+export const ExportCustomersCustomerType = {
+  individual: 'individual',
+  business: 'business',
+} as const;
 
 export type ListVehiclesParams = {
 q?: string;
 type?: string;
+partnerId?: string;
+provinceId?: string;
+locationId?: string;
 };
 
 export type ListVehicleRecognitionEventsParams = {

@@ -70,8 +70,10 @@ const adminNavigation: NavigationSection[] = [
     { label: "Organizations & Brands", href: "/organizations", icon: Building2 },
   ] },
   { title: "04 · CUSTOMER & VEHICLE", description: "Hồ sơ khách và xe xuyên suốt các đối tác, trạm.", items: [
-    { label: "Customer List / 360", href: "/customers", icon: UserRoundSearch },
-    { label: "Vehicle List / 360", href: "/vehicles", icon: CarFront },
+    { label: "Customer List", href: "/customers", icon: UserRoundSearch },
+    { label: "Customer 360", href: "/customers/360", icon: UserRoundSearch },
+    { label: "Vehicle List", href: "/vehicles", icon: CarFront },
+    { label: "Vehicle 360", href: "/vehicles/360", icon: CarFront },
   ] },
   { title: "05 · WASH SITE MANAGEMENT", description: "Địa điểm, phân công, cấu hình dịch vụ và thiết bị.", items: [
     { label: "Wash Site List / 360", href: "/locations", icon: MapPinned },
@@ -236,6 +238,8 @@ function isNavigationItemActive(href: string, location: string) {
   const hrefPath = href.split("?")[0];
   const currentPath = location.split("?")[0];
   if (currentPath === hrefPath) return true;
+  if ((hrefPath === "/customers" && currentPath === "/customers/360") ||
+      (hrefPath === "/vehicles" && currentPath === "/vehicles/360")) return false;
   if (hrefPath === "/configuration/wash-models") return false;
   if (hrefPath === "/configuration/wash-models/WM") {
     const modelCode = currentPath.split("/").at(-1);

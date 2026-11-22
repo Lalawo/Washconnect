@@ -11,14 +11,18 @@ import {
   db,
   pool,
   usersTable,
+  vehiclesTable,
 } from "@workspace/db";
 import customersRouter from "../src/routes/customers";
+import vehiclesRouter from "../src/routes/vehicles";
 import { syncBuiltInAccessControl } from "../src/routes/auth";
 
 let server: Server | undefined;
 let baseUrl = "";
 let originalNodeEnv: string | undefined;
 let customerId = 0;
+let vehicleId = 0;
+let vehiclePlate = "";
 let createdAddressIds: number[] = [];
 let createdConsentIds: number[] = [];
 
@@ -55,10 +59,18 @@ before(async () => {
     role: "customer",
   }).returning({ id: usersTable.id });
   customerId = customer!.id;
+  vehiclePlate = `PRIVACY-${unique.slice(0, 8)}`;
+  const [vehicle] = await db.insert(vehiclesTable).values({
+    customerId,
+    plateNumber: vehiclePlate,
+    vehicleType: "car",
+  }).returning({ id: vehiclesTable.id });
+  vehicleId = vehicle!.id;
 
   const app = express();
   app.use(express.json());
   app.use("/api", customersRouter);
+  app.use("/api", vehiclesRouter);
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
@@ -79,6 +91,7 @@ after(async () => {
       await db.delete(customerAddressesTable).where(eq(customerAddressesTable.id, id));
     }
   }
+  if (vehicleId) await db.delete(vehiclesTable).where(eq(vehiclesTable.id, vehicleId));
   if (customerId) await db.delete(usersTable).where(eq(usersTable.id, customerId));
   if (originalNodeEnv === undefined) delete process.env.NODE_ENV;
   else process.env.NODE_ENV = originalNodeEnv;
@@ -183,17 +196,66 @@ test("customer data requires scoped permissions and consent withdrawal preserves
   const detailBody = detail.body as {
     addresses: Array<{ id: number }>;
     consentHistory: Array<{ id: number; decision: string }>;
+    favoriteSites: unknown[];
+    washOrders: unknown[];
   };
   assert.deepEqual(detailBody.addresses.map(({ id }) => id).sort(), createdAddressIds.sort());
   assert.deepEqual(detailBody.consentHistory.map(({ decision }) => decision), ["withdrawn", "granted"]);
+  assert.ok(Array.isArray(detailBody.favoriteSites));
+  assert.ok(Array.isArray(detailBody.washOrders));
+
+  const listed = await request("super_admin", "/customers");
+  assert.equal(listed.response.status, 200);
+  const listItem = (listed.body as Array<{
+    id: number;
+    totalSpend: number;
+    lastVisit: string | null;
+    preferredSite: string | null;
+    partnerName: string | null;
+    provinceName: string | null;
+  }>).find((item) => item.id === customerId);
+  assert.ok(listItem);
+  assert.equal(typeof listItem.totalSpend, "number");
+  assert.equal(typeof listItem.lastVisit === "string" || listItem.lastVisit === null, true);
+
+  const vehicleDetail = await request("super_admin", `/vehicles/${vehicleId}`);
+  assert.equal(vehicleDetail.response.status, 200);
+  const vehicleBody = vehicleDetail.body as {
+    totalVisits: number;
+    totalSpend: number;
+    serviceHistory: unknown[];
+    washOrders: unknown[];
+    favoriteSites: unknown[];
+    packageBalances: unknown[];
+    anprHistory: unknown[];
+  };
+  assert.equal(vehicleBody.totalVisits, 0);
+  assert.equal(vehicleBody.totalSpend, 0);
+  assert.ok(Array.isArray(vehicleBody.serviceHistory));
+  assert.ok(Array.isArray(vehicleBody.washOrders));
+  assert.ok(Array.isArray(vehicleBody.favoriteSites));
+  assert.ok(Array.isArray(vehicleBody.packageBalances));
+  assert.ok(Array.isArray(vehicleBody.anprHistory));
+  const listedVehicles = await request("super_admin", `/vehicles?q=${encodeURIComponent(vehiclePlate)}`);
+  assert.equal(listedVehicles.response.status, 200);
+  const listedVehicle = (listedVehicles.body as Array<{
+    id: number;
+    totalSpend: number;
+    lastSite: string | null;
+    partnerName: string | null;
+    provinceName: string | null;
+  }>).find((item) => item.id === vehicleId);
+  assert.ok(listedVehicle);
+  assert.equal(listedVehicle.totalSpend, 0);
 
   const exported = await request("super_admin", "/customers/export");
   assert.equal(exported.response.status, 200);
-  const exportedCustomer = (exported.body as Array<{ id: number; addresses: unknown[]; consentHistory: unknown[] }>)
+  const exportedCustomer = (exported.body as Array<{ id: number; addresses: unknown[]; consentHistory: unknown[]; totalSpend: number }>)
     .find((item) => item.id === customerId);
   assert.ok(exportedCustomer);
   assert.equal(exportedCustomer.addresses.length, 2);
   assert.equal(exportedCustomer.consentHistory.length, 2);
+  assert.equal(typeof exportedCustomer.totalSpend, "number");
 
   const removedAddress = await request(
     "super_admin",

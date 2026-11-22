@@ -9,4 +9,7 @@
 export type ListVehiclesParams = {
 q?: string;
 type?: string;
+partnerId?: string;
+provinceId?: string;
+locationId?: string;
 };

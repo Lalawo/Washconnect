@@ -2211,7 +2211,11 @@ export const GetCustomerPortalProfileResponse = zod.object({
   "status": zod.string(),
   "totalAmount": zod.number(),
   "arrivedAt": zod.coerce.date(),
-  "exitedAt": zod.coerce.date().nullish()
+  "exitedAt": zod.coerce.date().nullish(),
+  "orderId": zod.number().nullish(),
+  "paymentMethod": zod.string().nullish(),
+  "paymentStatus": zod.string().nullish(),
+  "services": zod.array(zod.string()).optional()
 })),
   "packages": zod.array(zod.object({
   "id": zod.number(),
@@ -2332,7 +2336,11 @@ export const UpdateCustomerPortalProfileResponse = zod.object({
   "status": zod.string(),
   "totalAmount": zod.number(),
   "arrivedAt": zod.coerce.date(),
-  "exitedAt": zod.coerce.date().nullish()
+  "exitedAt": zod.coerce.date().nullish(),
+  "orderId": zod.number().nullish(),
+  "paymentMethod": zod.string().nullish(),
+  "paymentStatus": zod.string().nullish(),
+  "services": zod.array(zod.string()).optional()
 })),
   "packages": zod.array(zod.object({
   "id": zod.number(),
@@ -5190,7 +5198,11 @@ export const GetNationwideBiResponse = zod.object({
  */
 export const ListCustomersQueryParams = zod.object({
   "q": zod.coerce.string().optional(),
-  "tier": zod.coerce.string().optional()
+  "tier": zod.coerce.string().optional(),
+  "customerType": zod.enum(['individual', 'business']).optional(),
+  "partnerId": zod.coerce.string().uuid().optional(),
+  "provinceId": zod.coerce.string().uuid().optional(),
+  "locationId": zod.coerce.string().uuid().optional()
 })
 
 export const ListCustomersResponseItem = zod.object({
@@ -5204,7 +5216,12 @@ export const ListCustomersResponseItem = zod.object({
   "points": zod.number(),
   "vehicleCount": zod.number(),
   "totalVisits": zod.number(),
+  "totalSpend": zod.number(),
   "createdAt": zod.string(),
+  "lastVisit": zod.coerce.date().nullable(),
+  "preferredSite": zod.string().nullable(),
+  "partnerName": zod.string().nullable(),
+  "provinceName": zod.string().nullable(),
   "businessNames": zod.array(zod.string()).optional()
 })
 export const ListCustomersResponse = zod.array(ListCustomersResponseItem)
@@ -5241,7 +5258,11 @@ export const CreateCustomerBody = zod.object({
  */
 export const ExportCustomersQueryParams = zod.object({
   "q": zod.coerce.string().optional(),
-  "tier": zod.coerce.string().optional()
+  "tier": zod.coerce.string().optional(),
+  "customerType": zod.enum(['individual', 'business']).optional(),
+  "partnerId": zod.coerce.string().uuid().optional(),
+  "provinceId": zod.coerce.string().uuid().optional(),
+  "locationId": zod.coerce.string().uuid().optional()
 })
 
 export const ExportCustomersResponseItem = zod.object({
@@ -5255,7 +5276,12 @@ export const ExportCustomersResponseItem = zod.object({
   "points": zod.number(),
   "vehicleCount": zod.number(),
   "totalVisits": zod.number(),
+  "totalSpend": zod.number(),
   "createdAt": zod.coerce.date(),
+  "lastVisit": zod.coerce.date().nullable(),
+  "preferredSite": zod.string().nullable(),
+  "partnerName": zod.string().nullable(),
+  "provinceName": zod.string().nullable(),
   "addresses": zod.array(zod.object({
   "id": zod.number(),
   "customerId": zod.number(),
@@ -5324,7 +5350,11 @@ export const GetCustomerResponse = zod.object({
   "ownerName": zod.string(),
   "ownerPhone": zod.string(),
   "totalVisits": zod.number(),
-  "lastWash": zod.string().nullish(),
+  "lastWash": zod.coerce.date().nullish(),
+  "totalSpend": zod.number(),
+  "lastSite": zod.string().nullable(),
+  "partnerName": zod.string().nullable(),
+  "provinceName": zod.string().nullable(),
   "createdAt": zod.string(),
   "plateHistory": zod.array(zod.object({
   "plateNumber": zod.string(),
@@ -5399,8 +5429,30 @@ export const GetCustomerResponse = zod.object({
   "status": zod.string(),
   "totalAmount": zod.number(),
   "arrivedAt": zod.coerce.date(),
-  "exitedAt": zod.coerce.date().nullish()
+  "exitedAt": zod.coerce.date().nullish(),
+  "orderId": zod.number().nullish(),
+  "paymentMethod": zod.string().nullish(),
+  "paymentStatus": zod.string().nullish(),
+  "services": zod.array(zod.string()).optional()
 })).optional(),
+  "favoriteSites": zod.array(zod.object({
+  "locationId": zod.string().uuid().nullable(),
+  "name": zod.string(),
+  "partnerName": zod.string().nullable(),
+  "provinceName": zod.string().nullable(),
+  "visitCount": zod.number(),
+  "lastVisit": zod.coerce.date()
+})),
+  "washOrders": zod.array(zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "siteName": zod.string(),
+  "services": zod.array(zod.string()),
+  "totalAmount": zod.number(),
+  "paymentMethod": zod.string(),
+  "paymentStatus": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
   "addresses": zod.array(zod.object({
   "id": zod.number(),
   "customerId": zod.number(),
@@ -5475,7 +5527,12 @@ export const UpdateCustomerResponse = zod.object({
   "points": zod.number(),
   "vehicleCount": zod.number(),
   "totalVisits": zod.number(),
+  "totalSpend": zod.number(),
   "createdAt": zod.string(),
+  "lastVisit": zod.coerce.date().nullable(),
+  "preferredSite": zod.string().nullable(),
+  "partnerName": zod.string().nullable(),
+  "provinceName": zod.string().nullable(),
   "businessNames": zod.array(zod.string()).optional()
 })
 
@@ -5765,7 +5822,10 @@ export const CommitCustomerImportResponse = zod.object({
  */
 export const ListVehiclesQueryParams = zod.object({
   "q": zod.coerce.string().optional(),
-  "type": zod.coerce.string().optional()
+  "type": zod.coerce.string().optional(),
+  "partnerId": zod.coerce.string().uuid().optional(),
+  "provinceId": zod.coerce.string().uuid().optional(),
+  "locationId": zod.coerce.string().uuid().optional()
 })
 
 export const ListVehiclesResponseItem = zod.object({
@@ -5779,7 +5839,11 @@ export const ListVehiclesResponseItem = zod.object({
   "ownerName": zod.string(),
   "ownerPhone": zod.string(),
   "totalVisits": zod.number(),
-  "lastWash": zod.string().nullish(),
+  "lastWash": zod.coerce.date().nullish(),
+  "totalSpend": zod.number(),
+  "lastSite": zod.string().nullable(),
+  "partnerName": zod.string().nullable(),
+  "provinceName": zod.string().nullable(),
   "createdAt": zod.string(),
   "plateHistory": zod.array(zod.object({
   "plateNumber": zod.string(),
@@ -5864,7 +5928,77 @@ export const GetVehicleResponse = zod.object({
   "status": zod.string(),
   "effectiveFrom": zod.coerce.date(),
   "effectiveTo": zod.coerce.date().nullable()
-})).optional()
+})).optional(),
+  "serviceHistory": zod.array(zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "branchName": zod.string(),
+  "plateNumber": zod.string(),
+  "vehicleType": zod.string(),
+  "washMode": zod.string(),
+  "status": zod.string(),
+  "totalAmount": zod.number(),
+  "arrivedAt": zod.coerce.date(),
+  "exitedAt": zod.coerce.date().nullish(),
+  "orderId": zod.number().nullish(),
+  "paymentMethod": zod.string().nullish(),
+  "paymentStatus": zod.string().nullish(),
+  "services": zod.array(zod.string()).optional()
+})),
+  "washOrders": zod.array(zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "siteName": zod.string(),
+  "services": zod.array(zod.string()),
+  "totalAmount": zod.number(),
+  "paymentMethod": zod.string(),
+  "paymentStatus": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "favoriteSites": zod.array(zod.object({
+  "locationId": zod.string().uuid().nullable(),
+  "name": zod.string(),
+  "partnerName": zod.string().nullable(),
+  "provinceName": zod.string().nullable(),
+  "visitCount": zod.number(),
+  "lastVisit": zod.coerce.date()
+})),
+  "packageBalances": zod.array(zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "businessId": zod.number().nullish(),
+  "vehicleId": zod.number().nullish(),
+  "businessLocationId": zod.number().nullish(),
+  "packageId": zod.number(),
+  "packageCode": zod.string(),
+  "packageName": zod.string(),
+  "status": zod.enum(['active', 'exhausted', 'expired', 'suspended']),
+  "totalUses": zod.number(),
+  "remainingUses": zod.number(),
+  "reservedUses": zod.number(),
+  "issuedAt": zod.coerce.date(),
+  "validFrom": zod.coerce.date(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "branchIds": zod.array(zod.number()),
+  "coveredVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "coveredModes": zod.array(zod.enum(['manual', 'self', 'automatic'])),
+  "voucherCode": zod.string().nullish()
+})),
+  "anprHistory": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "capturedAt": zod.coerce.date(),
+  "source": zod.string(),
+  "processingStatus": zod.string(),
+  "rawPlate": zod.string(),
+  "recognizedPlate": zod.string().nullish(),
+  "confidence": zod.number().nullish(),
+  "locationName": zod.string(),
+  "partnerName": zod.string().nullish(),
+  "provinceName": zod.string().nullish()
+})),
+  "totalVisits": zod.number(),
+  "totalSpend": zod.number(),
+  "lastWash": zod.coerce.date().nullable()
 })
 
 
@@ -5940,7 +6074,77 @@ export const UpdateVehicleResponse = zod.object({
   "status": zod.string(),
   "effectiveFrom": zod.coerce.date(),
   "effectiveTo": zod.coerce.date().nullable()
-})).optional()
+})).optional(),
+  "serviceHistory": zod.array(zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "branchName": zod.string(),
+  "plateNumber": zod.string(),
+  "vehicleType": zod.string(),
+  "washMode": zod.string(),
+  "status": zod.string(),
+  "totalAmount": zod.number(),
+  "arrivedAt": zod.coerce.date(),
+  "exitedAt": zod.coerce.date().nullish(),
+  "orderId": zod.number().nullish(),
+  "paymentMethod": zod.string().nullish(),
+  "paymentStatus": zod.string().nullish(),
+  "services": zod.array(zod.string()).optional()
+})),
+  "washOrders": zod.array(zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "siteName": zod.string(),
+  "services": zod.array(zod.string()),
+  "totalAmount": zod.number(),
+  "paymentMethod": zod.string(),
+  "paymentStatus": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "favoriteSites": zod.array(zod.object({
+  "locationId": zod.string().uuid().nullable(),
+  "name": zod.string(),
+  "partnerName": zod.string().nullable(),
+  "provinceName": zod.string().nullable(),
+  "visitCount": zod.number(),
+  "lastVisit": zod.coerce.date()
+})),
+  "packageBalances": zod.array(zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "businessId": zod.number().nullish(),
+  "vehicleId": zod.number().nullish(),
+  "businessLocationId": zod.number().nullish(),
+  "packageId": zod.number(),
+  "packageCode": zod.string(),
+  "packageName": zod.string(),
+  "status": zod.enum(['active', 'exhausted', 'expired', 'suspended']),
+  "totalUses": zod.number(),
+  "remainingUses": zod.number(),
+  "reservedUses": zod.number(),
+  "issuedAt": zod.coerce.date(),
+  "validFrom": zod.coerce.date(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "branchIds": zod.array(zod.number()),
+  "coveredVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "coveredModes": zod.array(zod.enum(['manual', 'self', 'automatic'])),
+  "voucherCode": zod.string().nullish()
+})),
+  "anprHistory": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "capturedAt": zod.coerce.date(),
+  "source": zod.string(),
+  "processingStatus": zod.string(),
+  "rawPlate": zod.string(),
+  "recognizedPlate": zod.string().nullish(),
+  "confidence": zod.number().nullish(),
+  "locationName": zod.string(),
+  "partnerName": zod.string().nullish(),
+  "provinceName": zod.string().nullish()
+})),
+  "totalVisits": zod.number(),
+  "totalSpend": zod.number(),
+  "lastWash": zod.coerce.date().nullable()
 })
 
 

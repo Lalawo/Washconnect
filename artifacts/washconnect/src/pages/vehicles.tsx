@@ -6,12 +6,18 @@ import { z } from "zod";
 import {
   getGetVehicleQueryKey,
   getGetMeQueryKey,
+  getListLocationsQueryKey,
+  getListPartnersQueryKey,
+  getListProvincesQueryKey,
   getListCustomersQueryKey,
   getListVehiclesQueryKey,
   useCreateVehicle,
   useGetMe,
   useGetVehicle,
   useListCustomers,
+  useListLocations,
+  useListPartners,
+  useListProvinces,
   useListVehicles,
   useUpdateVehicle,
   type CustomerListItem,
@@ -42,6 +48,7 @@ import { Download, Eye, Plus, Search, Upload, UsersRound } from "lucide-react";
 import { ModuleHeader, MetricCard } from "./modules/shared";
 import { csvDownload, formatDateTime, formatMoney, getApiError } from "./modules/shared-utils";
 import { MasterDataImportDialog } from "@/components/MasterDataImportDialog";
+import { Link } from "wouter";
 
 const vehicleTypes = ["motorcycle", "car", "commercial"] as const;
 const relationshipTypes = ["owner", "user", "driver"] as const;
@@ -162,25 +169,39 @@ export default function VehiclesPage() {
   const cache = useQueryClient();
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
+  const [partnerFilter, setPartnerFilter] = useState("");
+  const [provinceFilter, setProvinceFilter] = useState("");
+  const [locationFilter, setLocationFilter] = useState("");
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleListItem | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [notice, setNotice] = useState("");
   const [importOpen, setImportOpen] = useState(false);
   const accessQuery = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
   const isSuperAdmin = accessQuery.data?.roles.some((role) => role.portalType === "super_admin") ?? false;
+  const partnersQuery = useListPartners({ query: { queryKey: getListPartnersQueryKey() } });
+  const provincesQuery = useListProvinces(undefined, { query: { queryKey: getListProvincesQueryKey() } });
+  const locationsQuery = useListLocations({ query: { queryKey: getListLocationsQueryKey() } });
   const params: ListVehiclesParams = {
     q: search.trim() || undefined,
     type: typeFilter === "all" ? undefined : typeFilter as ListVehiclesParams["type"],
+    partnerId: partnerFilter || undefined,
+    provinceId: provinceFilter || undefined,
+    locationId: locationFilter || undefined,
   };
   const vehiclesQuery = useListVehicles(params, {
     query: { queryKey: getListVehiclesQueryKey(params), refetchInterval: 30000 },
   });
   const vehicles = vehiclesQuery.data ?? [];
+  const filteredLocations = (locationsQuery.data ?? []).filter((location) =>
+    (!partnerFilter || location.partnerId === partnerFilter) &&
+    (!provinceFilter || location.provinceId === provinceFilter),
+  );
 
   const exportVehicles = () => {
     const rows: (string | number)[][] = [
-      ["Biển số", "Loại xe", "Hãng", "Mẫu", "Màu", "Chủ sở hữu", "Điện thoại", "Lượt rửa", "Lần rửa gần nhất"],
+      ["Mã xe", "Biển số", "Loại xe", "Hãng", "Mẫu", "Màu", "Chủ sở hữu", "Điện thoại", "Tỉnh thành", "Partner", "Trạm gần nhất", "Lượt rửa", "Chi tiêu", "Lần rửa gần nhất"],
       ...vehicles.map((vehicle) => [
+        `XE-${String(vehicle.id).padStart(6, "0")}`,
         vehicle.plateNumber,
         vehicleTypeLabel(vehicle.vehicleType),
         vehicle.brand ?? "",
@@ -188,7 +209,11 @@ export default function VehiclesPage() {
         vehicle.color ?? "",
         vehicle.ownerName,
         vehicle.ownerPhone,
+        vehicle.provinceName ?? "",
+        vehicle.partnerName ?? "",
+        vehicle.lastSite ?? "",
         vehicle.totalVisits,
+        vehicle.totalSpend,
         vehicle.lastWash ? new Date(vehicle.lastWash).toLocaleString("vi-VN") : "",
       ]),
     ];
@@ -208,6 +233,7 @@ export default function VehiclesPage() {
         description="Tra cứu biển số, quản lý hồ sơ xe, chủ sở hữu, người sử dụng và lịch sử phương tiện từ dữ liệu hệ thống."
         actions={
           <>
+            <Link href="/vehicles/360" className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent">Vehicle 360</Link>
             <Button variant="outline" onClick={exportVehicles} disabled={!vehicles.length} data-testid="button-export-vehicles">
               <Download className="mr-2 h-4 w-4" />Xuất CSV
             </Button>
@@ -240,6 +266,18 @@ export default function VehiclesPage() {
             <option value="motorcycle">Xe máy</option>
             <option value="commercial">Xe thương mại</option>
           </select>
+          <select value={partnerFilter} onChange={(event) => { setPartnerFilter(event.target.value); setLocationFilter(""); }} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Lọc xe theo đối tác" data-testid="select-vehicle-partner">
+            <option value="">Tất cả đối tác</option>
+            {(partnersQuery.data ?? []).map((partner) => <option key={partner.id} value={partner.id}>{partner.partnerName}</option>)}
+          </select>
+          <select value={provinceFilter} onChange={(event) => { setProvinceFilter(event.target.value); setLocationFilter(""); }} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Lọc xe theo tỉnh thành" data-testid="select-vehicle-province">
+            <option value="">Tất cả tỉnh / thành</option>
+            {(provincesQuery.data ?? []).map((province) => <option key={province.id} value={province.id}>{province.provinceName}</option>)}
+          </select>
+          <select value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm" aria-label="Lọc xe theo trạm" data-testid="select-vehicle-location">
+            <option value="">Tất cả trạm</option>
+            {filteredLocations.map((location) => <option key={location.id} value={location.id}>{location.locationName}</option>)}
+          </select>
         </div>
         {vehiclesQuery.isError ? (
           <div role="alert" className="p-6 text-sm text-rose-700">{getApiError(vehiclesQuery.error)}</div>
@@ -248,21 +286,24 @@ export default function VehiclesPage() {
         ) : (
           <div className="overflow-x-auto">
             <Table>
-              <TableHeader><TableRow><TableHead>Phương tiện</TableHead><TableHead>Chủ sở hữu</TableHead><TableHead>Lịch sử</TableHead><TableHead>Lần rửa gần nhất</TableHead><TableHead className="w-12" /></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Mã / phương tiện</TableHead><TableHead>Chủ sở hữu</TableHead><TableHead>Tỉnh / thành</TableHead><TableHead>Partner / trạm gần nhất</TableHead><TableHead>Lịch sử</TableHead><TableHead>Chi tiêu</TableHead><TableHead>Lần rửa gần nhất</TableHead><TableHead className="w-12" /></TableRow></TableHeader>
               <TableBody>
                 {vehicles.map((vehicle) => (
                   <TableRow key={vehicle.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setSelectedVehicle(vehicle)} data-testid={`row-vehicle-${vehicle.id}`}>
                     <TableCell>
-                      <p className="font-mono text-sm font-bold tracking-wide">{vehicle.plateNumber}</p>
+                      <p className="font-mono text-[10px] text-slate-400">XE-{String(vehicle.id).padStart(6, "0")}</p><p className="font-mono text-sm font-bold tracking-wide">{vehicle.plateNumber}</p>
                       <p className="mt-1 text-xs text-slate-500">{[vehicle.brand, vehicle.model, vehicle.color, vehicleTypeLabel(vehicle.vehicleType)].filter(Boolean).join(" · ")}</p>
                     </TableCell>
                     <TableCell><p className="font-medium">{vehicle.ownerName}</p><p className="text-xs text-slate-500">{vehicle.ownerPhone}</p></TableCell>
+                    <TableCell>{vehicle.provinceName || "—"}</TableCell>
+                    <TableCell><p>{vehicle.partnerName || "—"}</p><p className="text-xs text-slate-500">{vehicle.lastSite || "Chưa ghi nhận trạm"}</p></TableCell>
                     <TableCell><Badge variant="secondary">{vehicle.totalVisits} lượt rửa</Badge><p className="mt-1 text-[11px] text-slate-500">{vehicle.plateHistory?.length ?? 0} biển số đã ghi nhận</p></TableCell>
+                    <TableCell className="font-medium">{formatMoney(vehicle.totalSpend)}</TableCell>
                     <TableCell className="text-sm text-slate-600">{vehicle.lastWash ? formatDateTime(vehicle.lastWash) : "Chưa có dữ liệu"}</TableCell>
                     <TableCell><Button type="button" variant="ghost" size="icon" aria-label={`Mở ${vehicle.plateNumber}`} onClick={(event) => { event.stopPropagation(); setSelectedVehicle(vehicle); }} data-testid={`button-view-vehicle-${vehicle.id}`}><Eye className="h-4 w-4 text-slate-500" /></Button></TableCell>
                   </TableRow>
                 ))}
-                {!vehicles.length && <TableRow><TableCell colSpan={5} className="h-28 text-center text-slate-500">Không tìm thấy phương tiện phù hợp.</TableCell></TableRow>}
+                {!vehicles.length && <TableRow><TableCell colSpan={8} className="h-28 text-center text-slate-500">Không tìm thấy phương tiện phù hợp.</TableCell></TableRow>}
               </TableBody>
             </Table>
           </div>
@@ -292,6 +333,59 @@ export default function VehiclesPage() {
           {selectedVehicle && <VehicleDetailPanel vehicle={selectedVehicle} onSaved={invalidateVehicles} />}
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+export function Vehicle360Page() {
+  const cache = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [selected, setSelected] = useState<VehicleListItem | null>(null);
+  const queryParams: ListVehiclesParams = { q: search.trim() || undefined };
+  const vehiclesQuery = useListVehicles(queryParams, {
+    query: { queryKey: getListVehiclesQueryKey(queryParams), refetchInterval: 30000 },
+  });
+  const vehicles = vehiclesQuery.data ?? [];
+
+  const refresh = async (id?: number) => {
+    await cache.invalidateQueries({ queryKey: getListVehiclesQueryKey() });
+    if (id) await cache.invalidateQueries({ queryKey: getGetVehicleQueryKey(id) });
+    if (id && selected?.id === id) {
+      const updated = vehicles.find((item) => item.id === id);
+      if (updated) setSelected(updated);
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <ModuleHeader
+        eyebrow="Customer & Vehicle · Master Data"
+        title="Vehicle 360"
+        description="Tra cứu hồ sơ xe trên toàn mạng lưới: chủ xe, biển số cũ, lượt rửa, giao dịch, trạm và sự kiện ANPR được ghi nhận."
+        actions={<Link href="/vehicles" className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent">Vehicle List</Link>}
+      />
+      <div className="grid gap-4 xl:grid-cols-[340px_minmax(0,1fr)]">
+        <Card className="overflow-hidden rounded-xl border-slate-200">
+          <div className="border-b p-4">
+            <p className="text-sm font-semibold">Tra cứu phương tiện</p>
+            <Input value={search} onChange={(event) => setSearch(event.target.value)} className="mt-3" placeholder="Biển số, tên hoặc điện thoại chủ xe…" aria-label="Tìm hồ sơ Vehicle 360" data-testid="input-vehicle-360-search" />
+          </div>
+          <div className="max-h-[70vh] divide-y overflow-y-auto">
+            {vehiclesQuery.isLoading ? <p className="p-5 text-sm text-slate-500">Đang tải phương tiện…</p>
+              : vehiclesQuery.isError ? <p role="alert" className="p-5 text-sm text-rose-700">{getApiError(vehiclesQuery.error)}</p>
+                : vehicles.map((vehicle) => <button key={vehicle.id} type="button" onClick={() => setSelected(vehicle)} className={`w-full p-4 text-left transition hover:bg-slate-50 ${selected?.id === vehicle.id ? "bg-emerald-50" : ""}`} data-testid={`button-vehicle-360-${vehicle.id}`}>
+                  <span className="font-mono text-[10px] text-slate-400">XE-{String(vehicle.id).padStart(6, "0")}</span>
+                  <span className="mt-1 block font-mono text-sm font-bold">{vehicle.plateNumber}</span>
+                  <span className="mt-1 block text-xs text-slate-500">{vehicle.ownerName} · {vehicle.totalVisits} lượt · {formatMoney(vehicle.totalSpend)}</span>
+                </button>)}
+            {!vehiclesQuery.isLoading && !vehiclesQuery.isError && !vehicles.length && <p className="p-5 text-sm text-slate-500">Không tìm thấy phương tiện phù hợp.</p>}
+          </div>
+        </Card>
+        <Card className="min-h-[500px] rounded-xl border-slate-200 p-4 sm:p-6">
+          {selected ? <VehicleDetailPanel vehicle={selected} onSaved={refresh} />
+            : <div className="flex min-h-[420px] items-center justify-center text-center"><div><UsersRound className="mx-auto h-9 w-9 text-slate-300" /><p className="mt-3 text-sm font-semibold text-slate-700">Chọn một phương tiện</p><p className="mt-1 text-xs text-slate-500">Hồ sơ 360 sẽ hiển thị tại đây.</p></div></div>}
+        </Card>
+      </div>
     </div>
   );
 }
@@ -390,6 +484,7 @@ function VehicleDetailPanel({
   vehicle: VehicleListItem;
   onSaved: (id?: number) => Promise<void>;
 }) {
+  const [activeTab, setActiveTab] = useState("overview");
   const updateVehicle = useUpdateVehicle();
   const detailQuery = useGetVehicle(vehicle.id, {
     query: { queryKey: getGetVehicleQueryKey(vehicle.id) },
@@ -491,6 +586,13 @@ function VehicleDetailPanel({
   if (detailQuery.isLoading) return <p className="py-8 text-center text-sm text-slate-500">Đang tải hồ sơ phương tiện…</p>;
   if (detailQuery.isError) return <p role="alert" className="py-5 text-sm text-rose-700">{getApiError(detailQuery.error)}</p>;
   if (!detail) return <p className="py-5 text-sm text-slate-500">Không tìm thấy hồ sơ phương tiện.</p>;
+  const activityEntries = [
+    { at: detail.createdAt, title: "Tạo hồ sơ phương tiện", detail: detail.plateNumber },
+    ...(detail.plateHistory ?? []).map((plate) => ({ at: plate.effectiveFrom, title: "Ghi nhận biển số", detail: `${plate.plateNumber} · ${plate.source}` })),
+    ...(detail.customerRelations ?? []).map((relation) => ({ at: relation.effectiveFrom, title: `${relationshipLabel(relation.relationshipType)} · ${relation.customerName}`, detail: relation.status })),
+    ...(detail.serviceHistory ?? []).map((visit) => ({ at: visit.arrivedAt, title: `Rửa xe · ${visit.branchName}`, detail: `${visit.plateNumber} · ${formatMoney(visit.totalAmount)}` })),
+    ...(detail.anprHistory ?? []).map((event) => ({ at: event.capturedAt, title: `ANPR · ${event.locationName}`, detail: `${event.rawPlate} · ${event.processingStatus}` })),
+  ].sort((a, b) => b.at.localeCompare(a.at));
 
   return (
     <div className="space-y-5">
@@ -501,8 +603,29 @@ function VehicleDetailPanel({
       </div>
       {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{notice}</p>}
       {serverError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{serverError}</p>}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <MetricCard label="Tổng lượt rửa" value={detail.totalVisits} note="Lượt dịch vụ và phiên đã ghi nhận" color="green" />
+        <MetricCard label="Tổng chi tiêu" value={formatMoney(detail.totalSpend)} note="Đơn rửa và phiên hoàn tất" />
+        <MetricCard label="Lần rửa gần nhất" value={detail.lastWash ? formatDateTime(detail.lastWash) : "Chưa có"} note="Theo dữ liệu mạng lưới" color="blue" />
+      </div>
+      <nav aria-label="Vehicle 360 sections" className="-mx-1 flex gap-1 overflow-x-auto border-b pb-2">
+        {[
+          ["overview", "Tổng quan"], ["vehicle-information", "Thông tin xe"], ["owner", "Chủ xe / khách hàng"],
+          ["service-history", "Lịch sử dịch vụ"], ["wash-orders", "Đơn rửa"], ["sites", "Trạm đã ghé"],
+          ["programs", "Chương trình & gói"], ["transactions", "Giao dịch"], ["anpr", "Lịch sử ANPR"], ["activity", "Dòng thời gian"],
+        ].map(([value, label]) => <button key={value} type="button" role="tab" aria-selected={activeTab === value} onClick={() => setActiveTab(value)} className={`shrink-0 rounded-md px-3 py-2 text-xs font-medium ${activeTab === value ? "bg-emerald-50 text-emerald-800" : "text-slate-500 hover:bg-slate-100"}`}>{label}</button>)}
+      </nav>
+      <section hidden={activeTab !== "overview"} className="rounded-lg border p-4">
+        <h3 className="text-sm font-semibold text-slate-800">Tổng quan phương tiện</h3>
+        <div className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
+          <p><span className="text-slate-500">Mã xe:</span> <span className="font-mono">XE-{String(detail.id).padStart(6, "0")}</span></p>
+          <p><span className="text-slate-500">Chủ sở hữu:</span> {detail.ownerName} · {detail.ownerPhone}</p>
+          <p><span className="text-slate-500">Loại:</span> {vehicleTypeLabel(detail.vehicleType)}</p>
+          <p><span className="text-slate-500">Tạo lúc:</span> {formatDateTime(detail.createdAt)}</p>
+        </div>
+      </section>
 
-      <section className="space-y-3">
+      <section hidden={activeTab !== "vehicle-information"} className="space-y-3">
         <h3 className="text-sm font-semibold text-slate-800">Thông tin phương tiện</h3>
         <Form {...editForm}>
           <form onSubmit={editForm.handleSubmit(saveVehicle)} className="grid gap-3 rounded-xl border p-4 sm:grid-cols-2">
@@ -517,7 +640,7 @@ function VehicleDetailPanel({
         </Form>
       </section>
 
-      <section className="space-y-3">
+      <section hidden={activeTab !== "owner"} className="space-y-3">
         <div><h3 className="text-sm font-semibold text-slate-800">Chủ sở hữu và người sử dụng</h3><p className="mt-1 text-xs text-slate-500">Chọn “Chủ sở hữu” để chuyển chủ; các vai trò khác chỉ thêm người liên kết.</p></div>
         <div className="divide-y rounded-lg border">
           <div className="flex flex-wrap justify-between gap-2 p-3 text-sm"><span className="font-medium">{detail.ownerName} · {detail.ownerPhone}</span><Badge variant="secondary">Chủ sở hữu hiện tại</Badge></div>
@@ -551,7 +674,7 @@ function VehicleDetailPanel({
         </Form>
       </section>
 
-      <section>
+      <section hidden={activeTab !== "vehicle-information"}>
         <h3 className="mb-2 text-sm font-semibold text-slate-800">Lịch sử biển số</h3>
         <div className="divide-y rounded-lg border">
           {(detail.plateHistory ?? []).map((plate) => <div key={`${plate.plateNumber}-${plate.effectiveFrom}`} className="flex flex-wrap justify-between gap-2 p-3 text-sm"><span className="font-mono font-semibold">{plate.plateNumber}</span><span className="text-xs text-slate-500">{formatDateTime(plate.effectiveFrom)}{plate.effectiveTo ? ` — ${formatDateTime(plate.effectiveTo)}` : " — hiện tại"} · {plate.source}</span></div>)}
@@ -559,12 +682,46 @@ function VehicleDetailPanel({
         </div>
       </section>
 
-      <section>
+      <section hidden={activeTab !== "service-history"}>
         <h3 className="mb-2 text-sm font-semibold text-slate-800">Lượt rửa gần đây</h3>
         <div className="divide-y rounded-lg border">
+          {(detail.serviceHistory ?? []).map((visit) => <div key={`visit-${visit.id}`} className="flex flex-wrap justify-between gap-2 p-3 text-sm"><div><p className="font-medium">{visit.plateNumber} · {visit.branchName}</p><p className="text-xs text-slate-500">{formatDateTime(visit.arrivedAt)} · {visit.status} · {visit.washMode}</p></div><span className="font-mono font-semibold">{formatMoney(visit.totalAmount)}</span></div>)}
           {detail.recentSessions.map((session) => <div key={session.id} className="flex flex-wrap justify-between gap-2 p-3 text-sm"><div><p className="font-medium">{session.boxCode || "Trạm rửa"} · {session.status}</p><p className="text-xs text-slate-500">{formatDateTime(session.startTime)}</p></div><span className="font-mono font-semibold">{formatMoney(session.totalAmount)}</span></div>)}
-          {!detail.recentSessions.length && <p className="p-3 text-sm text-slate-500">Chưa có lượt rửa được liên kết.</p>}
+          {!detail.recentSessions.length && !detail.serviceHistory?.length && <p className="p-3 text-sm text-slate-500">Chưa có lượt rửa được liên kết.</p>}
         </div>
+      </section>
+      <section hidden={activeTab !== "wash-orders" && activeTab !== "transactions"} className="rounded-lg border p-4">
+        <h3 className="mb-3 text-sm font-semibold text-slate-800">Đơn rửa và thanh toán</h3>
+        <div className="divide-y rounded-lg border">
+          {(detail.washOrders ?? []).map((order) => <div key={order.id} className="flex flex-wrap justify-between gap-3 p-3 text-sm"><div><p className="font-medium">{order.publicId} · {order.siteName}</p><p className="mt-1 text-xs text-slate-500">{formatDateTime(order.createdAt)} · {order.services.join(", ") || "Không có snapshot dịch vụ"} · {order.paymentMethod} / {order.paymentStatus}</p></div><span className="font-mono font-semibold">{formatMoney(order.totalAmount)}</span></div>)}
+          {!detail.washOrders?.length && <p className="p-4 text-sm text-slate-500">Chưa có đơn rửa được ghi nhận.</p>}
+        </div>
+      </section>
+      <section hidden={activeTab !== "sites"} className="rounded-lg border p-4">
+        <h3 className="mb-3 text-sm font-semibold text-slate-800">Trạm đã ghé</h3>
+        <div className="divide-y rounded-lg border">
+          {(detail.favoriteSites ?? []).map((site) => <div key={site.locationId ?? site.name} className="flex flex-wrap justify-between gap-3 p-3 text-sm"><div><p className="font-medium">{site.name}</p><p className="mt-1 text-xs text-slate-500">{site.partnerName || "Chưa gắn partner"} · {site.provinceName || "Chưa rõ tỉnh thành"}</p></div><div className="text-right text-xs text-slate-500"><p>{site.visitCount} lượt</p><p>Gần nhất {formatDateTime(site.lastVisit)}</p></div></div>)}
+          {!detail.favoriteSites?.length && <p className="p-4 text-sm text-slate-500">Chưa có trạm dịch vụ trong lịch sử xe.</p>}
+        </div>
+      </section>
+      <section hidden={activeTab !== "programs"} className="rounded-lg border p-4">
+        <h3 className="mb-3 text-sm font-semibold text-slate-800">Gói và quyền lợi của chủ xe</h3>
+        <p className="mb-3 text-xs text-slate-500">Hiển thị quyền lợi thuộc chủ xe hoặc được gắn trực tiếp với phương tiện; tính hợp lệ theo loại xe được lưu trong gói.</p>
+        <div className="divide-y rounded-lg border">
+          {(detail.packageBalances ?? []).filter((item) => !item.coveredVehicleTypes.length || item.coveredVehicleTypes.includes(detail.vehicleType as "motorcycle" | "car" | "commercial")).map((item) => <div key={item.id} className="flex flex-wrap justify-between gap-3 p-3 text-sm"><div><p className="font-medium">{item.packageName} · {item.packageCode}</p><p className="mt-1 text-xs text-slate-500">{item.status} · {item.remainingUses}/{item.totalUses} lượt · hiệu lực từ {formatDateTime(item.validFrom)}</p></div><span className="text-xs text-slate-500">{item.expiresAt ? `Hết hạn ${formatDateTime(item.expiresAt)}` : "Không thời hạn"}</span></div>)}
+          {!detail.packageBalances?.length && <p className="p-4 text-sm text-slate-500">Chủ xe chưa có gói quyền lợi được ghi nhận.</p>}
+        </div>
+      </section>
+      <section hidden={activeTab !== "anpr"} className="rounded-lg border p-4">
+        <h3 className="mb-3 text-sm font-semibold text-slate-800">Sự kiện nhận diện biển số</h3>
+        <div className="divide-y rounded-lg border">
+          {(detail.anprHistory ?? []).map((event) => <div key={event.id} className="flex flex-wrap justify-between gap-3 p-3 text-sm"><div><p className="font-medium">{event.rawPlate} · {event.locationName}</p><p className="mt-1 text-xs text-slate-500">{formatDateTime(event.capturedAt)} · {event.source} · {event.processingStatus}</p></div><span className="text-xs text-slate-600">{event.recognizedPlate || "Chưa có biển số kết quả"}{event.confidence !== null ? ` · ${event.confidence}%` : ""}</span></div>)}
+          {!detail.anprHistory?.length && <p className="p-4 text-sm text-slate-500">Chưa có sự kiện ANPR liên kết với xe. Dữ liệu chỉ xuất hiện khi trạm có gửi sự kiện nhận diện.</p>}
+        </div>
+      </section>
+      <section hidden={activeTab !== "activity"} className="rounded-lg border p-4">
+        <h3 className="mb-3 text-sm font-semibold text-slate-800">Dòng thời gian phương tiện</h3>
+        <div className="divide-y">{activityEntries.map((entry, index) => <div key={`${entry.at}-${index}`} className="py-2 text-xs"><span className="font-medium">{entry.title}</span><span className="ml-2 text-slate-500">{entry.detail} · {formatDateTime(entry.at)}</span></div>)}</div>
       </section>
 
       <AlertDialog open={pendingOwnerTransfer !== null} onOpenChange={(open) => { if (!open) setPendingOwnerTransfer(null); }}>

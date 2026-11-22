@@ -11,8 +11,10 @@ import type { CustomerConsent } from './customerConsent';
 import type { CustomerDetailCustomerType } from './customerDetailCustomerType';
 import type { CustomerDetailMembership } from './customerDetailMembership';
 import type { CustomerDetailMembershipTier } from './customerDetailMembershipTier';
+import type { CustomerFavoriteSite } from './customerFavoriteSite';
 import type { CustomerPackage } from './customerPackage';
 import type { CustomerWashVisit } from './customerWashVisit';
+import type { MasterWashOrder } from './masterWashOrder';
 import type { Transaction } from './transaction';
 import type { VehicleListItem } from './vehicleListItem';
 import type { WashSession } from './washSession';
@@ -37,6 +39,8 @@ export interface CustomerDetail {
   packageBalances?: CustomerPackage[];
   walletTransactions?: Transaction[];
   recentVisits?: CustomerWashVisit[];
+  favoriteSites: CustomerFavoriteSite[];
+  washOrders: MasterWashOrder[];
   addresses: CustomerAddress[];
   consentHistory: CustomerConsent[];
 }

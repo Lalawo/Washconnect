@@ -26,8 +26,8 @@ import Reports from "@/pages/reports";
 import Logs from "@/pages/logs";
 import IncidentsPage from "@/pages/portal/IncidentsPage";
 import NotFound from "@/pages/not-found";
-import CustomersPage from "@/pages/customers";
-import VehiclesPage from "@/pages/vehicles";
+import CustomersPage, { Customer360Page } from "@/pages/customers";
+import VehiclesPage, { Vehicle360Page } from "@/pages/vehicles";
 import { ArrowRight, Droplets, LockKeyhole, Network, ShieldCheck } from "lucide-react";
 
 const queryClient = new QueryClient();
@@ -210,7 +210,9 @@ function ClerkProviderWithRoutes() {
             <Route path="/devices"><PortalGate><DeviceInventory /></PortalGate></Route>
             <Route path="/reports"><PortalGate><Reports /></PortalGate></Route>
             <Route path="/logs"><PortalGate adminOnly><Logs /></PortalGate></Route>
+            <Route path="/customers/360"><PortalGate adminOnly><Customer360Page /></PortalGate></Route>
             <Route path="/customers"><PortalGate adminOnly><CustomersPage /></PortalGate></Route>
+            <Route path="/vehicles/360"><PortalGate adminOnly><Vehicle360Page /></PortalGate></Route>
             <Route path="/vehicles"><PortalGate adminOnly><VehiclesPage /></PortalGate></Route>
             <Route path="/packages"><PortalGate adminOnly><PackagesPage /></PortalGate></Route>
             <Route path="/configuration/wash-models"><PortalGate adminOnly><WashModelListPage /></PortalGate></Route>

@@ -3518,6 +3518,26 @@ paths:
           in: query
           schema:
             type: string
+        - name: customerType
+          in: query
+          schema:
+            type: string
+            enum: [individual, business]
+        - name: partnerId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: provinceId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: locationId
+          in: query
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: Customer list
@@ -3561,6 +3581,26 @@ paths:
           in: query
           schema:
             type: string
+        - name: customerType
+          in: query
+          schema:
+            type: string
+            enum: [individual, business]
+        - name: partnerId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: provinceId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: locationId
+          in: query
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: Customer data permitted for export
@@ -3868,6 +3908,21 @@ paths:
           in: query
           schema:
             type: string
+        - name: partnerId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: provinceId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: locationId
+          in: query
+          schema:
+            type: string
+            format: uuid
       responses:
         "200":
           description: Vehicle list
@@ -8334,7 +8389,7 @@ components:
 
     CustomerListItem:
       type: object
-      required: [id, name, phone, membershipTier, walletBalance, points, vehicleCount, totalVisits, createdAt]
+      required: [id, name, phone, membershipTier, walletBalance, points, vehicleCount, totalVisits, totalSpend, createdAt, lastVisit, preferredSite, partnerName, provinceName]
       properties:
         id:
           type: integer
@@ -8358,8 +8413,19 @@ components:
           type: integer
         totalVisits:
           type: integer
+        totalSpend:
+          type: number
         createdAt:
           type: string
+        lastVisit:
+          type: ["string", "null"]
+          format: date-time
+        preferredSite:
+          type: ["string", "null"]
+        partnerName:
+          type: ["string", "null"]
+        provinceName:
+          type: ["string", "null"]
         businessNames:
           type: array
           items:
@@ -8582,7 +8648,7 @@ components:
 
     CustomerExportItem:
       type: object
-      required: [id, name, phone, customerType, membershipTier, walletBalance, points, vehicleCount, totalVisits, createdAt, addresses, consentHistory]
+      required: [id, name, phone, customerType, membershipTier, walletBalance, points, vehicleCount, totalVisits, totalSpend, createdAt, lastVisit, preferredSite, partnerName, provinceName, addresses, consentHistory]
       properties:
         id:
           type: integer
@@ -8605,9 +8671,20 @@ components:
           type: integer
         totalVisits:
           type: integer
+        totalSpend:
+          type: number
         createdAt:
           type: string
           format: date-time
+        lastVisit:
+          type: ["string", "null"]
+          format: date-time
+        preferredSite:
+          type: ["string", "null"]
+        partnerName:
+          type: ["string", "null"]
+        provinceName:
+          type: ["string", "null"]
         addresses:
           type: array
           items:
@@ -8781,7 +8858,7 @@ components:
 
     CustomerDetail:
       type: object
-      required: [id, name, phone, membershipTier, walletBalance, points, createdAt, totalSpend, vehicles, recentSessions, addresses, consentHistory]
+      required: [id, name, phone, membershipTier, walletBalance, points, createdAt, totalSpend, vehicles, recentSessions, addresses, consentHistory, favoriteSites, washOrders]
       properties:
         id:
           type: integer
@@ -8844,6 +8921,14 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CustomerWashVisit"
+        favoriteSites:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerFavoriteSite"
+        washOrders:
+          type: array
+          items:
+            $ref: "#/components/schemas/MasterWashOrder"
         addresses:
           type: array
           items:
@@ -9670,10 +9755,63 @@ components:
         exitedAt:
           type: ["string", "null"]
           format: date-time
+        orderId:
+          type: ["integer", "null"]
+        paymentMethod:
+          type: ["string", "null"]
+        paymentStatus:
+          type: ["string", "null"]
+        services:
+          type: array
+          items:
+            type: string
+
+    CustomerFavoriteSite:
+      type: object
+      required: [locationId, name, partnerName, provinceName, visitCount, lastVisit]
+      properties:
+        locationId:
+          type: ["string", "null"]
+          format: uuid
+        name:
+          type: string
+        partnerName:
+          type: ["string", "null"]
+        provinceName:
+          type: ["string", "null"]
+        visitCount:
+          type: integer
+        lastVisit:
+          type: string
+          format: date-time
+
+    MasterWashOrder:
+      type: object
+      required: [id, publicId, siteName, services, totalAmount, paymentMethod, paymentStatus, createdAt]
+      properties:
+        id:
+          type: integer
+        publicId:
+          type: string
+        siteName:
+          type: string
+        services:
+          type: array
+          items:
+            type: string
+        totalAmount:
+          type: number
+        paymentMethod:
+          type: string
+        paymentStatus:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
 
     VehicleListItem:
       type: object
-      required: [id, plateNumber, vehicleType, customerId, ownerName, ownerPhone, totalVisits, createdAt]
+      required: [id, plateNumber, vehicleType, customerId, ownerName, ownerPhone, totalVisits, createdAt, totalSpend, lastSite, partnerName, provinceName]
       properties:
         id:
           type: integer
@@ -9697,6 +9835,15 @@ components:
           type: integer
         lastWash:
           type: ["string", "null"]
+          format: date-time
+        totalSpend:
+          type: number
+        lastSite:
+          type: ["string", "null"]
+        partnerName:
+          type: ["string", "null"]
+        provinceName:
+          type: ["string", "null"]
         createdAt:
           type: string
         plateHistory:
@@ -9706,7 +9853,7 @@ components:
 
     VehicleDetail:
       type: object
-      required: [id, plateNumber, vehicleType, customerId, ownerName, ownerPhone, ownerTier, createdAt, recentSessions]
+      required: [id, plateNumber, vehicleType, customerId, ownerName, ownerPhone, ownerTier, createdAt, recentSessions, serviceHistory, washOrders, favoriteSites, packageBalances, anprHistory, totalVisits, totalSpend, lastWash]
       properties:
         id:
           type: integer
@@ -9744,6 +9891,60 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/VehicleCustomerRelation"
+        serviceHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerWashVisit"
+        washOrders:
+          type: array
+          items:
+            $ref: "#/components/schemas/MasterWashOrder"
+        favoriteSites:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerFavoriteSite"
+        packageBalances:
+          type: array
+          items:
+            $ref: "#/components/schemas/CustomerPackage"
+        anprHistory:
+          type: array
+          items:
+            $ref: "#/components/schemas/VehicleAnprEvent"
+        totalVisits:
+          type: integer
+        totalSpend:
+          type: number
+        lastWash:
+          type: ["string", "null"]
+          format: date-time
+
+    VehicleAnprEvent:
+      type: object
+      required: [id, capturedAt, source, processingStatus, rawPlate, locationName]
+      properties:
+        id:
+          type: string
+          format: uuid
+        capturedAt:
+          type: string
+          format: date-time
+        source:
+          type: string
+        processingStatus:
+          type: string
+        rawPlate:
+          type: string
+        recognizedPlate:
+          type: ["string", "null"]
+        confidence:
+          type: ["integer", "null"]
+        locationName:
+          type: string
+        partnerName:
+          type: ["string", "null"]
+        provinceName:
+          type: ["string", "null"]
 
     VehicleInput:
       type: object

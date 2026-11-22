@@ -20,6 +20,15 @@ export interface CustomerListItem {
   points: number;
   vehicleCount: number;
   totalVisits: number;
+  totalSpend: number;
   createdAt: string;
+  /** @nullable */
+  lastVisit: Date | null;
+  /** @nullable */
+  preferredSite: string | null;
+  /** @nullable */
+  partnerName: string | null;
+  /** @nullable */
+  provinceName: string | null;
   businessNames?: string[];
 }
