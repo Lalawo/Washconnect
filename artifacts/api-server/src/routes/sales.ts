@@ -51,7 +51,7 @@ import {
   branchesTable,
   appUsersTable,
 } from "@workspace/db";
-import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNull, lt, lte, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { issueCustomerPackage, lockIdempotencyKey, type PackageIssueInput } from "../lib/customer-packages";
 import { requirePermission } from "../lib/access-control";
@@ -178,7 +178,10 @@ function paymentLedgerQuery(parsed: PaymentLedgerFilters) {
   ].filter(Boolean);
 }
 
-function paymentLedgerRows(filters: ReturnType<typeof paymentLedgerQuery>) {
+function paymentLedgerRows(
+  filters: ReturnType<typeof paymentLedgerQuery>,
+  cursor?: { createdAt: Date; id: number },
+) {
   return db.select({
     id: paymentLedgerTable.id,
     orderId: paymentLedgerTable.orderId,
@@ -207,7 +210,18 @@ function paymentLedgerRows(filters: ReturnType<typeof paymentLedgerQuery>) {
     .leftJoin(refundLedger, eq(paymentLedgerTable.refundRequestId, refundLedger.id))
     .leftJoin(refundReceipt, eq(refundLedger.paymentReceiptId, refundReceipt.id))
     .leftJoin(ledgerActor, eq(paymentLedgerTable.actorId, sql<string>`${ledgerActor.id}::text`))
-    .where(filters.length ? and(...filters) : undefined)
+    .where(and(
+      ...filters,
+      ...(cursor
+        ? [or(
+          lt(paymentLedgerTable.createdAt, cursor.createdAt),
+          and(
+            eq(paymentLedgerTable.createdAt, cursor.createdAt),
+            lt(paymentLedgerTable.id, cursor.id),
+          ),
+        )]
+        : []),
+    ))
     .orderBy(desc(paymentLedgerTable.createdAt), desc(paymentLedgerTable.id));
 }
 
@@ -230,6 +244,23 @@ function csvCell(value: string | number | null | undefined, protectSpreadsheetFo
 
 function paymentLedgerCsvCell(value: string | number | null | undefined) {
   return csvCell(value);
+}
+
+function writeCsvChunk(res: Response, chunk: string): Promise<boolean> {
+  if (res.destroyed) return Promise.resolve(false);
+  if (res.write(chunk)) return Promise.resolve(true);
+
+  return new Promise((resolve) => {
+    const finish = () => {
+      res.off("drain", onDrain);
+      res.off("close", onClose);
+      resolve(!res.destroyed);
+    };
+    const onDrain = () => finish();
+    const onClose = () => finish();
+    res.once("drain", onDrain);
+    res.once("close", onClose);
+  });
 }
 
 async function branchSettlementIsClosed(tx: DbTransaction, branchId: number) {
@@ -547,7 +578,6 @@ router.get("/ledger/export", readPlatform, async (req, res): Promise<void> => {
     return;
   }
 
-  const rows = await paymentLedgerRows(paymentLedgerQuery(parsed.data));
   const header = [
     "Thời gian giao dịch",
     "Đơn hàng",
@@ -559,31 +589,56 @@ router.get("/ledger/export", readPlatform, async (req, res): Promise<void> => {
     "Trạng thái",
     "Người thao tác",
   ];
-  const records = rows.map((row) => [
-    row.createdAt.toISOString(),
-    row.orderPublicId,
-    row.branchName ?? "Toàn mạng lưới",
-    ledgerActionLabels[row.action] ?? row.action,
-    positiveAmount(row.amount).toFixed(2),
-    row.currency,
-    row.paymentMethod ? ledgerMethodLabels[row.paymentMethod] ?? row.paymentMethod : "",
-    ledgerStatusLabels[row.status] ?? row.status,
-    row.actorName && row.actorId
-      ? `${row.actorName} (${row.actorId})`
-      : row.actorName ?? row.actorId ?? "Không rõ",
-  ]);
-  const csv = [header, ...records]
-    .map((record) => record.map((value) => paymentLedgerCsvCell(value)).join(","))
-    .join("\r\n");
   const filename = `washconnect-payment-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
-  res
-    .status(200)
-    .set({
-      "Content-Type": "text/csv; charset=utf-8",
-      "Content-Disposition": `attachment; filename="${filename}"`,
-      "Cache-Control": "no-store",
-    })
-    .send(`\uFEFF${csv}`);
+  const filters = paymentLedgerQuery(parsed.data);
+  const batchSize = 500;
+  let cursor: { createdAt: Date; id: number } | undefined;
+
+  res.status(200).set({
+    "Content-Type": "text/csv; charset=utf-8",
+    "Content-Disposition": `attachment; filename="${filename}"`,
+    "Cache-Control": "no-store",
+  });
+
+  try {
+    const headerLine = header.map((value) => paymentLedgerCsvCell(value)).join(",");
+    if (!(await writeCsvChunk(res, `\uFEFF${headerLine}`))) return;
+
+    while (!res.destroyed) {
+      const rows = await paymentLedgerRows(filters, cursor).limit(batchSize);
+      if (rows.length === 0) break;
+
+      for (const row of rows) {
+        const record = [
+          row.createdAt.toISOString(),
+          row.orderPublicId,
+          row.branchName ?? "Toàn mạng lưới",
+          ledgerActionLabels[row.action] ?? row.action,
+          positiveAmount(row.amount).toFixed(2),
+          row.currency,
+          row.paymentMethod ? ledgerMethodLabels[row.paymentMethod] ?? row.paymentMethod : "",
+          ledgerStatusLabels[row.status] ?? row.status,
+          row.actorName && row.actorId
+            ? `${row.actorName} (${row.actorId})`
+            : row.actorName ?? row.actorId ?? "Không rõ",
+        ];
+        const line = record.map((value) => paymentLedgerCsvCell(value)).join(",");
+        if (!(await writeCsvChunk(res, `\r\n${line}`))) return;
+      }
+
+      const lastRow = rows[rows.length - 1]!;
+      cursor = { createdAt: lastRow.createdAt, id: lastRow.id };
+      if (rows.length < batchSize) break;
+    }
+
+    if (!res.destroyed) res.end();
+  } catch (error) {
+    if (res.headersSent) {
+      res.destroy(error instanceof Error ? error : new Error(String(error)));
+      return;
+    }
+    throw error;
+  }
 });
 
 router.post("/orders", writePlatform, async (req, res): Promise<void> => {

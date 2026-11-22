@@ -370,6 +370,31 @@ test("manual installments issue package rights once and refunds revoke unused us
   assert.equal(csvText.trim().split(/\r?\n/).length, 3, "export includes all matching rows, not only one page");
   assert.match(csvText, /"Đã xác minh thanh toán"/);
   assert.match(csvText, /"Chuyển khoản ngân hàng"/);
+
+  const largeExportRowCount = 1205;
+  const priorLedgerRows = await db.select({ id: paymentLedgerTable.id }).from(paymentLedgerTable)
+    .where(eq(paymentLedgerTable.orderId, orderId));
+  await db.insert(paymentLedgerTable).values(Array.from({ length: largeExportRowCount }, (_, index) => ({
+    orderId,
+    action: "export_batch_probe",
+    amount: "1.00",
+    idempotencyKey: `sales-export-batch-${runId}-${index}`,
+    createdAt: new Date(Date.UTC(2027, 0, 1) + index * 1000),
+  })));
+  const largeLedgerCsv = await fetch(`${baseUrl}/api/sales/ledger/export?order=${orderId}`, {
+    headers: { "x-washconnect-dev-portal": "super_admin" },
+  });
+  assert.equal(largeLedgerCsv.status, 200);
+  const largeCsvText = await largeLedgerCsv.text();
+  const largeCsvLines = largeCsvText.split("\r\n");
+  assert.equal(largeCsvLines.length, priorLedgerRows.length + largeExportRowCount + 1);
+  assert.ok(
+    largeCsvLines[1]?.startsWith('"2027-01-01T00:20:04.000Z"'),
+    "the first streamed record should retain descending timestamp order",
+  );
+  assert.ok(largeCsvText.includes('"2027-01-01T00:00:00.000Z"'));
+  assert.equal(largeCsvLines[largeExportRowCount]?.split(",")[3], '"export_batch_probe"');
+
   const invalidLedgerRange = await request("/api/sales/ledger?fromDate=2026-12-31&toDate=2026-01-01");
   assert.equal(invalidLedgerRange.response.status, 400);
 });
