@@ -10,3 +10,5 @@ export { PartnerOperationsPage } from "./PartnerOperationsPage";
 export { RegionsPage } from "./RegionsPage";
 export { GeographyMasterPage } from "./GeographyMasterPage";
 export { LocationSetupPage } from "./LocationSetupPage";
+export { CustomerMasterPrototype } from "./CustomerMasterPrototype";
+export { VehicleMasterPrototype } from "./VehicleMasterPrototype";
