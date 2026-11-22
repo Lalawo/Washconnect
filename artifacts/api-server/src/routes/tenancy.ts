@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import {
   CreateBrandBody,
   CreateLocationBody,
@@ -592,7 +592,20 @@ router.get(
         res.status(400).json({ error: parsed.error.message });
         return;
       }
-      const { partnerId, locationId, q, limit, offset } = parsed.data;
+      const { partnerId, locationId, q, completedFrom, completedTo, washMode, limit, offset } = parsed.data;
+      if (completedFrom && completedTo && completedFrom > completedTo) {
+        res.status(400).json({ error: "Completion date range is invalid." });
+        return;
+      }
+      for (const date of [completedFrom, completedTo]) {
+        if (date) {
+          const parsedDate = new Date(`${date}T00:00:00Z`);
+          if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) {
+            res.status(400).json({ error: "Completion dates must be valid calendar dates." });
+            return;
+          }
+        }
+      }
       const [location] = await db.select({
         id: locationsTable.id,
         legacyBranchId: locationsTable.legacyBranchId,
@@ -612,6 +625,18 @@ router.get(
             and(isNull(washVisitsTable.locationId), eq(washVisitsTable.branchId, location.legacyBranchId)),
           );
       const conditions = [eq(washVisitsTable.status, "exited"), stationVisitMatch];
+      const completedAt = sql<Date>`coalesce(${washVisitsTable.exitedAt}, ${washVisitsTable.updatedAt}, ${washVisitsTable.arrivedAt})`;
+      if (completedFrom) {
+        conditions.push(gte(completedAt, new Date(`${completedFrom}T00:00:00+07:00`)));
+      }
+      if (completedTo) {
+        const endExclusive = new Date(`${completedTo}T00:00:00+07:00`);
+        endExclusive.setTime(endExclusive.getTime() + 24 * 60 * 60 * 1000);
+        conditions.push(lt(completedAt, endExclusive));
+      }
+      if (washMode) {
+        conditions.push(eq(washVisitsTable.washMode, washMode));
+      }
       const normalizedSearch = q?.trim();
       if (normalizedSearch) {
         const pattern = `%${normalizedSearch}%`;
@@ -643,13 +668,13 @@ router.get(
         vehicleBrand: vehiclesTable.brand,
         vehicleModel: vehiclesTable.model,
         washMode: washVisitsTable.washMode,
-        completedAt: sql<Date>`coalesce(${washVisitsTable.exitedAt}, ${washVisitsTable.updatedAt}, ${washVisitsTable.arrivedAt})`,
+        completedAt,
       })
         .from(washVisitsTable)
         .leftJoin(usersTable, eq(washVisitsTable.customerId, usersTable.id))
         .leftJoin(vehiclesTable, eq(washVisitsTable.vehicleId, vehiclesTable.id))
         .where(and(...conditions))
-        .orderBy(desc(sql`coalesce(${washVisitsTable.exitedAt}, ${washVisitsTable.updatedAt}, ${washVisitsTable.arrivedAt})`), desc(washVisitsTable.id))
+        .orderBy(desc(completedAt), desc(washVisitsTable.id))
         .limit(limit)
         .offset(offset);
 

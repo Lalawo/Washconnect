@@ -54,6 +54,7 @@ let testBranchId: number | undefined;
 let testCustomerId: number | undefined;
 let testVehicleId: number | undefined;
 let testVisitId: number | undefined;
+let testVisitCompletedAt: Date | undefined;
 const runId = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
 
 async function request(
@@ -75,6 +76,17 @@ async function request(
     response,
     body: text ? JSON.parse(text) as Record<string, unknown> | Array<Record<string, unknown>> : null,
   };
+}
+
+function stationLocalDate(date: Date) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(date);
+  const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
+  return `${values.year}-${values.month}-${values.day}`;
 }
 
 async function createOrganizationAndPartner(code: string) {
@@ -153,6 +165,7 @@ before(async () => {
     plateNumber: vehiclesTable.plateNumber,
   });
   testVehicleId = vehicle.id;
+  testVisitCompletedAt = new Date();
   const [visit] = await db.insert(washVisitsTable).values({
     publicId: `P360-${runId}`,
     branchId: branch.id,
@@ -166,7 +179,7 @@ before(async () => {
     vehicleId: vehicle.id,
     washMode: "manual",
     status: "exited",
-    exitedAt: new Date(),
+    exitedAt: testVisitCompletedAt,
   }).returning({ id: washVisitsTable.id });
   testVisitId = visit.id;
 
@@ -334,6 +347,36 @@ test("Super Admin can inspect a partner's stations and completed customer/vehicl
   assert.equal(page.items[0]?.customerName, `Partner 360 customer ${runId}`);
   assert.equal(page.items[0]?.plateNumber, `360-${runId.slice(0, 6)}`);
   assert.equal(page.items[0]?.vehicleBrand, "Test brand");
+
+  assert.ok(testVisitCompletedAt);
+  const completionDate = stationLocalDate(testVisitCompletedAt);
+  const filteredHistory = await request(
+    "super_admin",
+    `/v1/tenancy/partner-service-history?partnerId=${scopedPartnerId}&locationId=${scopedLocationId}&completedFrom=${completionDate}&completedTo=${completionDate}&washMode=manual&limit=10&offset=0`,
+  );
+  assert.equal(filteredHistory.response.status, 200, JSON.stringify(filteredHistory.body));
+  const filteredPage = filteredHistory.body as {
+    items: Array<{ visitId: number; washMode: string }>;
+    total: number;
+  };
+  assert.equal(filteredPage.total, 1);
+  assert.deepEqual(filteredPage.items.map(({ visitId, washMode }) => ({ visitId, washMode })), [
+    { visitId: testVisitId, washMode: "manual" },
+  ]);
+
+  const noMatchingMode = await request(
+    "super_admin",
+    `/v1/tenancy/partner-service-history?partnerId=${scopedPartnerId}&locationId=${scopedLocationId}&completedFrom=${completionDate}&completedTo=${completionDate}&washMode=self`,
+  );
+  assert.equal(noMatchingMode.response.status, 200, JSON.stringify(noMatchingMode.body));
+  assert.equal((noMatchingMode.body as { total: number; items: unknown[] }).total, 0);
+  assert.equal((noMatchingMode.body as { items: unknown[] }).items.length, 0);
+
+  const invalidRange = await request(
+    "super_admin",
+    `/v1/tenancy/partner-service-history?partnerId=${scopedPartnerId}&locationId=${scopedLocationId}&completedFrom=2026-11-23&completedTo=2026-11-22`,
+  );
+  assert.equal(invalidRange.response.status, 400);
 
   const forbidden = await request(
     "partner",

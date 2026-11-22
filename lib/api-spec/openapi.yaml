@@ -421,6 +421,23 @@ paths:
           schema:
             type: string
             maxLength: 120
+        - name: completedFrom
+          in: query
+          description: Inclusive completion date in Vietnam local time (UTC+07:00)
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}$'
+        - name: completedTo
+          in: query
+          description: Inclusive completion date in Vietnam local time (UTC+07:00)
+          schema:
+            type: string
+            pattern: '^\d{4}-\d{2}-\d{2}$'
+        - name: washMode
+          in: query
+          schema:
+            type: string
+            enum: [manual, self, automatic]
         - name: limit
           in: query
           schema:

@@ -210,6 +210,7 @@ export * from './listOperationServicesParams';
 export * from './listOperationTransactionsParams';
 export * from './listOperationVisitsParams';
 export * from './listPartnerServiceHistoryParams';
+export * from './listPartnerServiceHistoryWashMode';
 export * from './listPaymentLedgerParams';
 export * from './listPaymentLedgerPaymentMethod';
 export * from './listPaymentLedgerStatus';

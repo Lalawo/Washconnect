@@ -514,6 +514,8 @@ export const GetPartner360Response = zod.object({
  */
 export const listPartnerServiceHistoryQueryQMax = 120;
 
+export const listPartnerServiceHistoryQueryCompletedFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listPartnerServiceHistoryQueryCompletedToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const listPartnerServiceHistoryQueryLimitDefault = 25;
 export const listPartnerServiceHistoryQueryLimitMax = 100;
 
@@ -526,6 +528,9 @@ export const ListPartnerServiceHistoryQueryParams = zod.object({
   "partnerId": zod.coerce.string().uuid(),
   "locationId": zod.coerce.string().uuid(),
   "q": zod.coerce.string().max(listPartnerServiceHistoryQueryQMax).optional(),
+  "completedFrom": zod.coerce.string().regex(listPartnerServiceHistoryQueryCompletedFromRegExp).optional().describe('Inclusive completion date in Vietnam local time (UTC+07:00)'),
+  "completedTo": zod.coerce.string().regex(listPartnerServiceHistoryQueryCompletedToRegExp).optional().describe('Inclusive completion date in Vietnam local time (UTC+07:00)'),
+  "washMode": zod.enum(['manual', 'self', 'automatic']).optional(),
   "limit": zod.coerce.number().min(1).max(listPartnerServiceHistoryQueryLimitMax).default(listPartnerServiceHistoryQueryLimitDefault),
   "offset": zod.coerce.number().min(listPartnerServiceHistoryQueryOffsetMin).default(listPartnerServiceHistoryQueryOffsetDefault)
 })

@@ -1,3 +1,5 @@
 - [Development portal entry](development-portal-entry.md) — In development, portal entry should be one click without username or password.
 - [API integration test runtime](api-integration-test-runtime.md) — Bundle TypeScript tests that import workspace source; Node's built-in type stripping cannot resolve directory imports.
 - [Drizzle migration output](drizzle-migration-output.md) — Keep Drizzle's output path relative to the package; absolute paths were malformed by CLI checks.
+- [Network-wide package redemption](network-wide-package-redemption.md) — Purchased benefits belong to the customer or vehicle and can be redeemed at any explicitly eligible partner site.
+- [OpenAPI date query strings](openapi-date-query-strings.md) — Use string patterns for date-only query parameters so generated validation accepts URL strings.

@@ -17,6 +17,7 @@ import {
   getListPartnerServiceHistoryQueryKey,
   useGetPartner360,
   useListPartnerServiceHistory,
+  type ListPartnerServiceHistoryWashMode,
 } from "@workspace/api-client-react";
 import {
   formatDate,
@@ -114,6 +115,9 @@ export function Partner360Page() {
   });
   const [selectedLocation, setSelectedLocation] = useState("");
   const [search, setSearch] = useState("");
+  const [completedFrom, setCompletedFrom] = useState("");
+  const [completedTo, setCompletedTo] = useState("");
+  const [washMode, setWashMode] = useState<ListPartnerServiceHistoryWashMode | "">("");
   const [offset, setOffset] = useState(0);
 
   const partner360 = partnerQuery.data;
@@ -129,10 +133,13 @@ export function Partner360Page() {
       partnerId,
       locationId: activeLocationId,
       ...(search.trim() ? { q: search.trim() } : {}),
+      ...(completedFrom ? { completedFrom } : {}),
+      ...(completedTo ? { completedTo } : {}),
+      ...(washMode ? { washMode } : {}),
       limit: PAGE_SIZE,
       offset,
     }),
-    [partnerId, activeLocationId, search, offset],
+    [partnerId, activeLocationId, search, completedFrom, completedTo, washMode, offset],
   );
   const historyQuery = useListPartnerServiceHistory(historyParams, {
     query: {
@@ -145,6 +152,7 @@ export function Partner360Page() {
     ? Math.max(1, Math.ceil(history.total / PAGE_SIZE))
     : 1;
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
+  const hasHistoryFilters = Boolean(search.trim() || completedFrom || completedTo || washMode);
 
   if (authQuery.isLoading) {
     return (
@@ -374,20 +382,73 @@ export function Partner360Page() {
                         </p>
                       )}
                     </div>
-                    <label className="relative w-full md:max-w-[290px]">
-                      <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#8ba09d]" />
-                      <input
-                        value={search}
-                        onChange={(event) => {
-                          setSearch(event.target.value);
-                          setOffset(0);
-                        }}
-                        className="h-10 w-full rounded-lg border border-[#d5e1de] bg-white pl-9 pr-3 text-sm text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df] placeholder:text-[#9aabaa]"
-                        placeholder="Tìm khách, biển số, mã lượt"
-                        aria-label="Tìm lịch sử dịch vụ"
-                        data-testid="input-search-service-history"
-                      />
-                    </label>
+                    <div className="grid w-full gap-2 sm:grid-cols-2 xl:max-w-[700px] xl:grid-cols-4">
+                      <label className="relative sm:col-span-2 xl:col-span-1">
+                        <Search className="absolute left-3 top-[30px] h-4 w-4 text-[#8ba09d]" />
+                        <span className="mb-1 block text-[10px] font-semibold text-[#718481]">Tìm lịch sử</span>
+                        <input
+                          value={search}
+                          onChange={(event) => {
+                            setSearch(event.target.value);
+                            setOffset(0);
+                          }}
+                          className="h-10 w-full rounded-lg border border-[#d5e1de] bg-white pl-9 pr-3 text-sm text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df] placeholder:text-[#9aabaa]"
+                          placeholder="Khách, biển số, mã lượt"
+                          aria-label="Tìm lịch sử dịch vụ"
+                          data-testid="input-search-service-history"
+                        />
+                      </label>
+                      <label>
+                        <span className="mb-1 block text-[10px] font-semibold text-[#718481]">Từ ngày</span>
+                        <input
+                          type="date"
+                          value={completedFrom}
+                          onChange={(event) => {
+                            const value = event.target.value;
+                            setCompletedFrom(value);
+                            if (value && completedTo && value > completedTo) setCompletedTo(value);
+                            setOffset(0);
+                          }}
+                          className="h-10 w-full rounded-lg border border-[#d5e1de] bg-white px-3 text-sm text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df]"
+                          aria-label="Lọc từ ngày hoàn tất"
+                          data-testid="input-history-completed-from"
+                        />
+                      </label>
+                      <label>
+                        <span className="mb-1 block text-[10px] font-semibold text-[#718481]">Đến ngày</span>
+                        <input
+                          type="date"
+                          value={completedTo}
+                          onChange={(event) => {
+                            const value = event.target.value;
+                            setCompletedTo(value);
+                            if (value && completedFrom && value < completedFrom) setCompletedFrom(value);
+                            setOffset(0);
+                          }}
+                          className="h-10 w-full rounded-lg border border-[#d5e1de] bg-white px-3 text-sm text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df]"
+                          aria-label="Lọc đến ngày hoàn tất"
+                          data-testid="input-history-completed-to"
+                        />
+                      </label>
+                      <label>
+                        <span className="mb-1 block text-[10px] font-semibold text-[#718481]">Kiểu rửa</span>
+                        <select
+                          value={washMode}
+                          onChange={(event) => {
+                            setWashMode(event.target.value as ListPartnerServiceHistoryWashMode | "");
+                            setOffset(0);
+                          }}
+                          className="h-10 w-full rounded-lg border border-[#d5e1de] bg-white px-3 text-sm text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df]"
+                          aria-label="Lọc theo kiểu rửa"
+                          data-testid="select-history-wash-mode"
+                        >
+                          <option value="">Tất cả kiểu rửa</option>
+                          <option value="manual">Nhân viên vận hành</option>
+                          <option value="self">Tự phục vụ</option>
+                          <option value="automatic">Tự động</option>
+                        </select>
+                      </label>
+                    </div>
                   </div>
                 </div>
 
@@ -412,11 +473,11 @@ export function Partner360Page() {
                   <div className="px-5 py-12 text-center" data-testid="history-empty">
                     <WashingMachine className="mx-auto h-7 w-7 text-[#8aa6a0]" />
                     <p className="mt-3 text-sm font-semibold text-[#405a5b]">
-                      {search.trim() ? "Không tìm thấy lượt phù hợp" : "Chưa có dịch vụ hoàn tất"}
+                      {hasHistoryFilters ? "Không tìm thấy lượt phù hợp" : "Chưa có dịch vụ hoàn tất"}
                     </p>
                     <p className="mt-1 text-xs text-[#82918f]">
-                      {search.trim()
-                        ? "Thử tìm bằng tên khách hàng, biển số hoặc mã lượt."
+                      {hasHistoryFilters
+                        ? "Điều chỉnh từ khóa, khoảng ngày hoặc kiểu rửa."
                         : "Các lượt dịch vụ đã hoàn tất tại địa điểm này sẽ xuất hiện tại đây."}
                     </p>
                   </div>

@@ -5593,6 +5593,17 @@ locationId: string;
  */
 q?: string;
 /**
+ * Inclusive completion date in Vietnam local time (UTC+07:00)
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+completedFrom?: string;
+/**
+ * Inclusive completion date in Vietnam local time (UTC+07:00)
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+completedTo?: string;
+washMode?: ListPartnerServiceHistoryWashMode;
+/**
  * @minimum 1
  * @maximum 100
  */
@@ -5602,6 +5613,15 @@ limit?: number;
  */
 offset?: number;
 };
+
+export type ListPartnerServiceHistoryWashMode = typeof ListPartnerServiceHistoryWashMode[keyof typeof ListPartnerServiceHistoryWashMode];
+
+
+export const ListPartnerServiceHistoryWashMode = {
+  manual: 'manual',
+  self: 'self',
+  automatic: 'automatic',
+} as const;
 
 export type ListDistrictsParams = {
 provinceId: string;

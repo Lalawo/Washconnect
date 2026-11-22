@@ -5,6 +5,7 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { ListPartnerServiceHistoryWashMode } from './listPartnerServiceHistoryWashMode';
 
 export type ListPartnerServiceHistoryParams = {
 partnerId: string;
@@ -13,6 +14,17 @@ locationId: string;
  * @maxLength 120
  */
 q?: string;
+/**
+ * Inclusive completion date in Vietnam local time (UTC+07:00)
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+completedFrom?: string;
+/**
+ * Inclusive completion date in Vietnam local time (UTC+07:00)
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+completedTo?: string;
+washMode?: ListPartnerServiceHistoryWashMode;
 /**
  * @minimum 1
  * @maximum 100
