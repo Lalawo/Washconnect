@@ -1,15 +1,134 @@
 import { Router, type IRouter } from "express";
 import {
   CreateOperationServiceBody,
+  CreateStandardServiceCatalogItemBody,
   ListOperationServicesQueryParams,
   ListOperationServicesResponseItem,
+  ListStandardServiceCatalogItemsResponse,
+  ListStandardServiceCatalogItemsResponseItem,
   UpdateOperationServiceBody,
   UpdateOperationServiceParams,
+  UpdateStandardServiceCatalogItemBody,
+  UpdateStandardServiceCatalogItemParams,
+  UpdateStandardServiceCatalogItemResponse,
 } from "@workspace/api-zod";
-import { branchesTable, db, washServicesTable } from "@workspace/db";
-import { asc, eq, isNull, or } from "drizzle-orm";
+import {
+  branchesTable,
+  db,
+  locationServiceAssignmentsTable,
+  serviceCatalogItemsTable,
+  washServicesTable,
+} from "@workspace/db";
+import { and, asc, eq, isNull, or } from "drizzle-orm";
+import { requirePermission, type AccessContext } from "../lib/access-control";
+import { recordTenancyAudit } from "./tenancy";
 
 const router: IRouter = Router();
+
+router.get(
+  "/v1/tenancy/service-catalog",
+  requirePermission("tenancy.read"),
+  async (_req, res, next): Promise<void> => {
+    try {
+      const items = await db.select().from(serviceCatalogItemsTable)
+        .orderBy(asc(serviceCatalogItemsTable.itemType), asc(serviceCatalogItemsTable.name));
+      res.json(ListStandardServiceCatalogItemsResponse.parse(items));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.post(
+  "/v1/tenancy/service-catalog",
+  requirePermission("tenancy.write", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    const parsed = CreateStandardServiceCatalogItemBody.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+    try {
+      const [item] = await db.insert(serviceCatalogItemsTable).values({
+        code: parsed.data.code.trim().toUpperCase(),
+        itemType: parsed.data.itemType,
+        name: parsed.data.name.trim(),
+        description: parsed.data.description?.trim() ?? "",
+      }).returning();
+      await recordTenancyAudit(
+        res.locals.accessContext as AccessContext,
+        "create",
+        "service_catalog_item",
+        item.id,
+        { code: item.code, itemType: item.itemType, name: item.name },
+      );
+      res.status(201).json(ListStandardServiceCatalogItemsResponseItem.parse(item));
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        res.status(409).json({ error: "Mã dịch vụ hoặc tiện ích đã tồn tại." });
+        return;
+      }
+      next(error);
+    }
+  },
+);
+
+router.patch(
+  "/v1/tenancy/service-catalog/:id",
+  requirePermission("tenancy.write", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    const params = UpdateStandardServiceCatalogItemParams.safeParse(req.params);
+    const parsed = UpdateStandardServiceCatalogItemBody.safeParse(req.body);
+    if (!params.success || !parsed.success || Object.keys(parsed.data ?? {}).length === 0) {
+      res.status(400).json({
+        error: !params.success ? params.error.message : !parsed.success ? parsed.error.message : "No fields to update.",
+      });
+      return;
+    }
+    try {
+      const [before] = await db.select().from(serviceCatalogItemsTable)
+        .where(eq(serviceCatalogItemsTable.id, params.data.id)).limit(1);
+      if (!before) {
+        res.status(404).json({ error: "Không tìm thấy mục danh mục." });
+        return;
+      }
+      if (parsed.data.status === "suspended") {
+        const [enabledAssignment] = await db.select({ id: locationServiceAssignmentsTable.id })
+          .from(locationServiceAssignmentsTable)
+          .where(and(
+            eq(locationServiceAssignmentsTable.catalogItemId, before.id),
+            eq(locationServiceAssignmentsTable.enabled, true),
+            eq(locationServiceAssignmentsTable.status, "active"),
+          ))
+          .limit(1);
+        if (enabledAssignment) {
+          res.status(409).json({ error: "Hãy tạm ngưng mục này tại các trạm trước khi tạm ngưng danh mục dùng chung." });
+          return;
+        }
+      }
+      const [item] = await db.update(serviceCatalogItemsTable)
+        .set({
+          ...parsed.data,
+          name: parsed.data.name?.trim(),
+          description: parsed.data.description?.trim(),
+          updatedAt: new Date(),
+        })
+        .where(eq(serviceCatalogItemsTable.id, params.data.id))
+        .returning();
+      await recordTenancyAudit(
+        res.locals.accessContext as AccessContext,
+        "update",
+        "service_catalog_item",
+        item.id,
+        { name: item.name, description: item.description, status: item.status },
+        { name: before.name, description: before.description, status: before.status },
+      );
+      res.json(UpdateStandardServiceCatalogItemResponse.parse(item));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
 
 function toApiService(service: typeof washServicesTable.$inferSelect) {
   const result = {

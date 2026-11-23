@@ -57,6 +57,13 @@
       "when": 1795423219607,
       "tag": "0007_large_ultimatum",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795424839097,
+      "tag": "0008_bouncy_swordsman",
+      "breakpoints": true
     }
   ]
 }

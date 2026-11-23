@@ -14,6 +14,7 @@ import {
   locationBaysTable,
   locationLanesTable,
   locationOperatingHoursTable,
+  locationServiceAssignmentsTable,
   locationStatusHistoriesTable,
   locationWashModelsTable,
   locationZonesTable,
@@ -22,6 +23,7 @@ import {
   partnersTable,
   provincesTable,
   regionsTable,
+  serviceCatalogItemsTable,
   usersTable,
   vehiclesTable,
   washModelsTable,
@@ -31,6 +33,7 @@ import {
 import tenancyRouter from "../src/routes/tenancy";
 import geographyRouter from "../src/routes/geography";
 import locationConfigurationRouter from "../src/routes/locationConfiguration";
+import serviceCatalogRouter from "../src/routes/serviceCatalog";
 import { syncBuiltInAccessControl } from "../src/routes/auth";
 
 let server: ReturnType<typeof app.listen> | undefined;
@@ -48,6 +51,7 @@ let testDistrictIds: string[] = [];
 let testWardIds: string[] = [];
 let testLocationIds: string[] = [];
 let testWashModelIds: string[] = [];
+let testServiceCatalogItemIds: string[] = [];
 let testBrandIds: string[] = [];
 let initialScopedContactName: string | undefined;
 let testBranchId: number | undefined;
@@ -188,6 +192,7 @@ before(async () => {
   app.use("/api", tenancyRouter);
   app.use("/api", geographyRouter);
   app.use("/api", locationConfigurationRouter);
+  app.use("/api", serviceCatalogRouter);
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
@@ -218,6 +223,7 @@ after(async () => {
   const locationIds = [scopedLocationId, outsideLocationId, ...testLocationIds].filter((id): id is string => Boolean(id));
   if (locationIds.length) {
     await db.delete(locationBaysTable).where(inArray(locationBaysTable.locationId, locationIds));
+    await db.delete(locationServiceAssignmentsTable).where(inArray(locationServiceAssignmentsTable.locationId, locationIds));
     await db.delete(locationLanesTable).where(inArray(locationLanesTable.locationId, locationIds));
     await db.delete(locationZonesTable).where(inArray(locationZonesTable.locationId, locationIds));
     await db.delete(locationOperatingHoursTable).where(inArray(locationOperatingHoursTable.locationId, locationIds));
@@ -238,6 +244,9 @@ after(async () => {
   }
   if (testWashModelIds.length) {
     await db.delete(washModelsTable).where(inArray(washModelsTable.id, testWashModelIds));
+  }
+  if (testServiceCatalogItemIds.length) {
+    await db.delete(serviceCatalogItemsTable).where(inArray(serviceCatalogItemsTable.id, testServiceCatalogItemIds));
   }
   if (testWardIds.length) {
     await db.delete(wardsTable).where(inArray(wardsTable.id, testWardIds));
@@ -312,6 +321,132 @@ test("partner access is scoped and only permits profile/location edits", async (
     partnerId: outsidePartnerId,
   });
   assert.equal(forbiddenReassignment.response.status, 403);
+});
+
+test("shared service catalog is admin-owned and location assignments persist within partner scope", async () => {
+  assert.ok(scopedLocationId);
+  assert.ok(outsideLocationId);
+
+  const partnerCatalogCreate = await request("partner", "/v1/tenancy/service-catalog", "POST", {
+    code: `TEST-${runId}-DENIED`,
+    itemType: "service",
+    name: "Partner must not create this",
+  });
+  assert.equal(partnerCatalogCreate.response.status, 403);
+
+  const createdItems: Array<{ id: string; itemType: string }> = [];
+  for (const itemType of ["service", "amenity"] as const) {
+    const created = await request("super_admin", "/v1/tenancy/service-catalog", "POST", {
+      code: `TEST-${runId}-${itemType.toUpperCase()}`,
+      itemType,
+      name: `Test ${itemType} ${runId}`,
+      description: "Temporary integration fixture",
+    });
+    assert.equal(created.response.status, 201, JSON.stringify(created.body));
+    const item = created.body as { id: string; itemType: string };
+    createdItems.push(item);
+    testServiceCatalogItemIds.push(item.id);
+  }
+
+  const listedCatalog = await request("partner", "/v1/tenancy/service-catalog");
+  assert.equal(listedCatalog.response.status, 200);
+  assert.ok((listedCatalog.body as Array<{ id: string }>).some(({ id }) => id === createdItems[0]?.id));
+
+  const forbiddenCatalogUpdate = await request(
+    "partner",
+    `/v1/tenancy/service-catalog/${createdItems[0]?.id}`,
+    "PATCH",
+    { name: "Partner changed shared name" },
+  );
+  assert.equal(forbiddenCatalogUpdate.response.status, 403);
+
+  const effectiveFrom = new Date().toISOString().slice(0, 10);
+  const assignments = createdItems.map((item) => ({
+    catalogItemId: item.id,
+    enabled: true,
+    effectiveFrom,
+    effectiveTo: null,
+    status: "active",
+  }));
+  const savedAssignments = await request(
+    "partner",
+    `/v1/tenancy/locations/${scopedLocationId}/service-assignments`,
+    "PUT",
+    { assignments },
+  );
+  assert.equal(savedAssignments.response.status, 200, JSON.stringify(savedAssignments.body));
+  const saved = savedAssignments.body as { assignments: Array<{ catalogItemId: string; itemType: string; enabled: boolean }> };
+  assert.equal(saved.assignments.length, 2);
+  assert.deepEqual(saved.assignments.map(({ itemType, enabled }) => ({ itemType, enabled })), [
+    { itemType: "amenity", enabled: true },
+    { itemType: "service", enabled: true },
+  ]);
+
+  const invalidCalendarDate = await request(
+    "partner",
+    `/v1/tenancy/locations/${scopedLocationId}/service-assignments`,
+    "PUT",
+    { assignments: [{ ...assignments[0]!, effectiveFrom: "2026-02-30" }] },
+  );
+  assert.equal(invalidCalendarDate.response.status, 400);
+
+  const reloaded = await request("partner", `/v1/tenancy/locations/${scopedLocationId}/service-assignments`);
+  assert.equal(reloaded.response.status, 200);
+  assert.deepEqual(
+    (reloaded.body as { assignments: Array<{ catalogItemId: string; effectiveFrom: string }> }).assignments
+      .map(({ catalogItemId, effectiveFrom: date }) => ({ catalogItemId, effectiveFrom: date }))
+      .sort((a, b) => a.catalogItemId.localeCompare(b.catalogItemId)),
+    assignments.map(({ catalogItemId }) => ({ catalogItemId, effectiveFrom })).sort((a, b) => a.catalogItemId.localeCompare(b.catalogItemId)),
+  );
+
+  const outsideRead = await request("partner", `/v1/tenancy/locations/${outsideLocationId}/service-assignments`);
+  assert.equal(outsideRead.response.status, 404);
+  const outsideWrite = await request("partner", `/v1/tenancy/locations/${outsideLocationId}/service-assignments`, "PUT", { assignments });
+  assert.equal(outsideWrite.response.status, 404);
+  const unknownCatalogItem = await request(
+    "partner",
+    `/v1/tenancy/locations/${scopedLocationId}/service-assignments`,
+    "PUT",
+    { assignments: [{ catalogItemId: crypto.randomUUID(), enabled: true, effectiveFrom, status: "active" }] },
+  );
+  assert.equal(unknownCatalogItem.response.status, 400);
+
+  const cannotSuspendAssignedItem = await request(
+    "super_admin",
+    `/v1/tenancy/service-catalog/${createdItems[0]?.id}`,
+    "PATCH",
+    { status: "suspended" },
+  );
+  assert.equal(cannotSuspendAssignedItem.response.status, 409);
+
+  const disabledAssignments = assignments.map((item) => ({
+    ...item,
+    enabled: false,
+    status: "suspended",
+  }));
+  const disabled = await request(
+    "partner",
+    `/v1/tenancy/locations/${scopedLocationId}/service-assignments`,
+    "PUT",
+    { assignments: disabledAssignments },
+  );
+  assert.equal(disabled.response.status, 200);
+
+  const suspendCatalogItem = await request(
+    "super_admin",
+    `/v1/tenancy/service-catalog/${createdItems[0]?.id}`,
+    "PATCH",
+    { status: "suspended" },
+  );
+  assert.equal(suspendCatalogItem.response.status, 200);
+
+  const cannotReenableSuspendedItem = await request(
+    "partner",
+    `/v1/tenancy/locations/${scopedLocationId}/service-assignments`,
+    "PUT",
+    { assignments: [{ ...assignments[0]!, enabled: true }] },
+  );
+  assert.equal(cannotReenableSuspendedItem.response.status, 400);
 });
 
 test("Super Admin can inspect a partner's stations and completed customer/vehicle visits", async () => {

@@ -4,10 +4,15 @@ import {
   CreateWashModelBody,
   GetLocationConfigurationParams,
   GetLocationConfigurationResponse,
+  GetLocationServiceAssignmentsParams,
+  GetLocationServiceAssignmentsResponse,
   ListWashModelsResponse,
   UpdateLocationConfigurationBody,
   UpdateLocationConfigurationParams,
   UpdateLocationConfigurationResponse,
+  UpdateLocationServiceAssignmentsBody,
+  UpdateLocationServiceAssignmentsParams,
+  UpdateLocationServiceAssignmentsResponse,
   UpdateWashModelBody,
   UpdateWashModelParams,
   UpdateWashModelResponse,
@@ -20,9 +25,11 @@ import {
   locationLanesTable,
   locationOperatingHoursTable,
   locationStatusHistoriesTable,
+  locationServiceAssignmentsTable,
   locationWashModelsTable,
   locationZonesTable,
   locationsTable,
+  serviceCatalogItemsTable,
   washModelsTable,
 } from "@workspace/db";
 import { requirePermission, type AccessContext } from "../lib/access-control";
@@ -33,6 +40,12 @@ const router: IRouter = Router();
 function asDate(value: Date | string | null | undefined) {
   if (value == null) return null;
   return value instanceof Date ? value.toISOString().slice(0, 10) : value.slice(0, 10);
+}
+
+function isCalendarDate(value: string | null | undefined) {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(`${value}T00:00:00.000Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
 
 function normalizeTime(value: string | null | undefined) {
@@ -131,6 +144,27 @@ async function loadLocationConfiguration(locationId: string) {
     bays,
     statusHistory,
   });
+}
+
+async function loadLocationServiceAssignments(locationId: string) {
+  const assignments = await db.select({
+    id: locationServiceAssignmentsTable.id,
+    catalogItemId: serviceCatalogItemsTable.id,
+    code: serviceCatalogItemsTable.code,
+    itemType: serviceCatalogItemsTable.itemType,
+    name: serviceCatalogItemsTable.name,
+    description: serviceCatalogItemsTable.description,
+    enabled: locationServiceAssignmentsTable.enabled,
+    effectiveFrom: locationServiceAssignmentsTable.effectiveFrom,
+    effectiveTo: locationServiceAssignmentsTable.effectiveTo,
+    status: locationServiceAssignmentsTable.status,
+    catalogStatus: serviceCatalogItemsTable.status,
+  })
+    .from(locationServiceAssignmentsTable)
+    .innerJoin(serviceCatalogItemsTable, eq(locationServiceAssignmentsTable.catalogItemId, serviceCatalogItemsTable.id))
+    .where(eq(locationServiceAssignmentsTable.locationId, locationId))
+    .orderBy(desc(locationServiceAssignmentsTable.effectiveFrom), asc(serviceCatalogItemsTable.itemType), asc(serviceCatalogItemsTable.name));
+  return GetLocationServiceAssignmentsResponse.parse({ locationId, assignments });
 }
 
 router.get(
@@ -247,6 +281,130 @@ router.get(
         return;
       }
       res.json(await loadLocationConfiguration(params.data.locationId));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  "/v1/tenancy/locations/:locationId/service-assignments",
+  requirePermission("tenancy.read"),
+  async (req, res, next): Promise<void> => {
+    try {
+      const params = GetLocationServiceAssignmentsParams.safeParse(req.params);
+      if (!params.success) {
+        res.status(400).json({ error: params.error.message });
+        return;
+      }
+      const context = res.locals.accessContext as AccessContext;
+      const visible = await visibleLocations(context);
+      if (!visible.some((location) => location.id === params.data.locationId)) {
+        res.status(404).json({ error: "Location not found in the current scope.", code: "RESOURCE_NOT_FOUND" });
+        return;
+      }
+      res.json(await loadLocationServiceAssignments(params.data.locationId));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.put(
+  "/v1/tenancy/locations/:locationId/service-assignments",
+  requirePermission("tenancy.write"),
+  async (req, res, next): Promise<void> => {
+    try {
+      const params = UpdateLocationServiceAssignmentsParams.safeParse(req.params);
+      const parsed = UpdateLocationServiceAssignmentsBody.safeParse(req.body);
+      if (!params.success || !parsed.success) {
+        res.status(400).json({
+          error: params.success ? parsed.error?.message ?? "Invalid service assignments." : params.error.message,
+        });
+        return;
+      }
+      const [location] = await db.select({
+        id: locationsTable.id,
+        partnerId: locationsTable.partnerId,
+        brandId: locationsTable.brandId,
+      }).from(locationsTable).where(eq(locationsTable.id, params.data.locationId)).limit(1);
+      const context = res.locals.accessContext as AccessContext;
+      if (!location || !await canManageLocation(context, location)) {
+        res.status(404).json({ error: "Location not found in the current scope.", code: "RESOURCE_NOT_FOUND" });
+        return;
+      }
+
+      const input = parsed.data.assignments;
+      const assignmentKeys = input.map((item) => `${item.catalogItemId}:${asDate(item.effectiveFrom)}`);
+      if (!uniqueBy(assignmentKeys) || input.some((item) =>
+        !isCalendarDate(item.effectiveFrom) ||
+        (item.effectiveTo && (
+          !isCalendarDate(item.effectiveTo) || item.effectiveTo < item.effectiveFrom
+        )),
+      )) {
+        res.status(400).json({ error: "Catalog assignments must be unique and have valid effective date ranges." });
+        return;
+      }
+      const catalogIds = [...new Set(input.map((item) => item.catalogItemId))];
+      const catalogItems = catalogIds.length
+        ? await db.select().from(serviceCatalogItemsTable).where(inArray(serviceCatalogItemsTable.id, catalogIds))
+        : [];
+      const catalogById = new Map(catalogItems.map((item) => [item.id, item]));
+      if (catalogItems.length !== catalogIds.length) {
+        res.status(400).json({ error: "A selected service or amenity does not exist in the shared catalog." });
+        return;
+      }
+      if (input.some((item) => item.enabled && (
+        item.status === "suspended" || catalogById.get(item.catalogItemId)?.status !== "active"
+      ))) {
+        res.status(400).json({ error: "Only active shared catalog items can be enabled at a location." });
+        return;
+      }
+
+      await db.transaction(async (tx) => {
+        const currentAssignments = await tx.select().from(locationServiceAssignmentsTable)
+          .where(eq(locationServiceAssignmentsTable.locationId, location.id));
+        const includedAssignments = new Set(assignmentKeys);
+        for (const current of currentAssignments) {
+          const key = `${current.catalogItemId}:${current.effectiveFrom}`;
+          if (!includedAssignments.has(key)) {
+            await tx.update(locationServiceAssignmentsTable)
+              .set({ enabled: false, status: "suspended", updatedAt: new Date() })
+              .where(eq(locationServiceAssignmentsTable.id, current.id));
+          }
+        }
+        for (const assignment of input) {
+          await tx.insert(locationServiceAssignmentsTable).values({
+            locationId: location.id,
+            catalogItemId: assignment.catalogItemId,
+            enabled: assignment.enabled,
+            effectiveFrom: asDate(assignment.effectiveFrom)!,
+            effectiveTo: asDate(assignment.effectiveTo),
+            status: assignment.status ?? "active",
+          }).onConflictDoUpdate({
+            target: [
+              locationServiceAssignmentsTable.locationId,
+              locationServiceAssignmentsTable.catalogItemId,
+              locationServiceAssignmentsTable.effectiveFrom,
+            ],
+            set: {
+              enabled: assignment.enabled,
+              effectiveTo: asDate(assignment.effectiveTo),
+              status: assignment.status ?? "active",
+              updatedAt: new Date(),
+            },
+          });
+        }
+      });
+
+      await recordTenancyAudit(
+        context,
+        "update",
+        "location_service_assignments",
+        location.id,
+        { assignments: input.length, enabled: input.filter((item) => item.enabled).length },
+      );
+      res.json(UpdateLocationServiceAssignmentsResponse.parse(await loadLocationServiceAssignments(location.id)));
     } catch (error) {
       next(error);
     }

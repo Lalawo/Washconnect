@@ -164,6 +164,8 @@ import type {
   LocationCreateInput,
   LocationPaymentConfiguration,
   LocationPaymentMethodInput,
+  LocationServiceAssignments,
+  LocationServiceAssignmentsInput,
   LocationUpdateInput,
   LoyaltyProgram,
   LoyaltyProgramHistory,
@@ -242,6 +244,9 @@ import type {
   SalesOrderSummary,
   SalesReceiptQueue,
   SalesRefundQueue,
+  ServiceCatalogItem,
+  ServiceCatalogItemInput,
+  ServiceCatalogItemUpdate,
   ServicePackage,
   ServicePackageInput,
   ServiceStep,
@@ -2690,6 +2695,226 @@ export const useUpdateWashModel = <TError = ErrorType<void>,
       return useMutation(getUpdateWashModelMutationOptions(options));
     }
 
+export const getListStandardServiceCatalogItemsUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/service-catalog`
+}
+
+/**
+ * @summary List shared services and amenities
+ */
+export const listStandardServiceCatalogItems = async ( options?: RequestInit): Promise<ServiceCatalogItem[]> => {
+
+  return customFetch<ServiceCatalogItem[]>(getListStandardServiceCatalogItemsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListStandardServiceCatalogItemsQueryKey = () => {
+    return [
+    `/api/v1/tenancy/service-catalog`
+    ] as const;
+    }
+
+
+export const getListStandardServiceCatalogItemsQueryOptions = <TData = Awaited<ReturnType<typeof listStandardServiceCatalogItems>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listStandardServiceCatalogItems>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListStandardServiceCatalogItemsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listStandardServiceCatalogItems>>> = ({ signal }) => listStandardServiceCatalogItems({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listStandardServiceCatalogItems>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListStandardServiceCatalogItemsQueryResult = NonNullable<Awaited<ReturnType<typeof listStandardServiceCatalogItems>>>
+export type ListStandardServiceCatalogItemsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List shared services and amenities
+ */
+
+export function useListStandardServiceCatalogItems<TData = Awaited<ReturnType<typeof listStandardServiceCatalogItems>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listStandardServiceCatalogItems>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListStandardServiceCatalogItemsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateStandardServiceCatalogItemUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/service-catalog`
+}
+
+/**
+ * @summary Create a shared service or amenity
+ */
+export const createStandardServiceCatalogItem = async (serviceCatalogItemInput: ServiceCatalogItemInput, options?: RequestInit): Promise<ServiceCatalogItem> => {
+
+  return customFetch<ServiceCatalogItem>(getCreateStandardServiceCatalogItemUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      serviceCatalogItemInput,)
+  }
+);}
+
+
+
+
+export const getCreateStandardServiceCatalogItemMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStandardServiceCatalogItem>>, TError,{data: BodyType<ServiceCatalogItemInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createStandardServiceCatalogItem>>, TError,{data: BodyType<ServiceCatalogItemInput>}, TContext> => {
+
+const mutationKey = ['createStandardServiceCatalogItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createStandardServiceCatalogItem>>, {data: BodyType<ServiceCatalogItemInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createStandardServiceCatalogItem(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateStandardServiceCatalogItemMutationResult = NonNullable<Awaited<ReturnType<typeof createStandardServiceCatalogItem>>>
+    export type CreateStandardServiceCatalogItemMutationBody = BodyType<ServiceCatalogItemInput>
+    export type CreateStandardServiceCatalogItemMutationError = ErrorType<void>
+
+    /**
+ * @summary Create a shared service or amenity
+ */
+export const useCreateStandardServiceCatalogItem = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStandardServiceCatalogItem>>, TError,{data: BodyType<ServiceCatalogItemInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createStandardServiceCatalogItem>>,
+        TError,
+        {data: BodyType<ServiceCatalogItemInput>},
+        TContext
+      > => {
+      return useMutation(getCreateStandardServiceCatalogItemMutationOptions(options));
+    }
+
+export const getUpdateStandardServiceCatalogItemUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/service-catalog/${id}`
+}
+
+/**
+ * @summary Update a shared service or amenity
+ */
+export const updateStandardServiceCatalogItem = async (id: string,
+    serviceCatalogItemUpdate: ServiceCatalogItemUpdate, options?: RequestInit): Promise<ServiceCatalogItem> => {
+
+  return customFetch<ServiceCatalogItem>(getUpdateStandardServiceCatalogItemUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      serviceCatalogItemUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateStandardServiceCatalogItemMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStandardServiceCatalogItem>>, TError,{id: string;data: BodyType<ServiceCatalogItemUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateStandardServiceCatalogItem>>, TError,{id: string;data: BodyType<ServiceCatalogItemUpdate>}, TContext> => {
+
+const mutationKey = ['updateStandardServiceCatalogItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateStandardServiceCatalogItem>>, {id: string;data: BodyType<ServiceCatalogItemUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateStandardServiceCatalogItem(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateStandardServiceCatalogItemMutationResult = NonNullable<Awaited<ReturnType<typeof updateStandardServiceCatalogItem>>>
+    export type UpdateStandardServiceCatalogItemMutationBody = BodyType<ServiceCatalogItemUpdate>
+    export type UpdateStandardServiceCatalogItemMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a shared service or amenity
+ */
+export const useUpdateStandardServiceCatalogItem = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStandardServiceCatalogItem>>, TError,{id: string;data: BodyType<ServiceCatalogItemUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateStandardServiceCatalogItem>>,
+        TError,
+        {id: string;data: BodyType<ServiceCatalogItemUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateStandardServiceCatalogItemMutationOptions(options));
+    }
+
 export const getGetLocationConfigurationUrl = (locationId: string,) => {
 
 
@@ -4235,6 +4460,155 @@ export const useUpdateFranchiseTerritory = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateFranchiseTerritoryMutationOptions(options));
+    }
+
+export const getGetLocationServiceAssignmentsUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/locations/${locationId}/service-assignments`
+}
+
+/**
+ * @summary Get shared services and amenities assigned to a location
+ */
+export const getLocationServiceAssignments = async (locationId: string, options?: RequestInit): Promise<LocationServiceAssignments> => {
+
+  return customFetch<LocationServiceAssignments>(getGetLocationServiceAssignmentsUrl(locationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLocationServiceAssignmentsQueryKey = (locationId: string,) => {
+    return [
+    `/api/v1/tenancy/locations/${locationId}/service-assignments`
+    ] as const;
+    }
+
+
+export const getGetLocationServiceAssignmentsQueryOptions = <TData = Awaited<ReturnType<typeof getLocationServiceAssignments>>, TError = ErrorType<void>>(locationId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLocationServiceAssignments>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLocationServiceAssignmentsQueryKey(locationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLocationServiceAssignments>>> = ({ signal }) => getLocationServiceAssignments(locationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(locationId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLocationServiceAssignments>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLocationServiceAssignmentsQueryResult = NonNullable<Awaited<ReturnType<typeof getLocationServiceAssignments>>>
+export type GetLocationServiceAssignmentsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get shared services and amenities assigned to a location
+ */
+
+export function useGetLocationServiceAssignments<TData = Awaited<ReturnType<typeof getLocationServiceAssignments>>, TError = ErrorType<void>>(
+ locationId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLocationServiceAssignments>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLocationServiceAssignmentsQueryOptions(locationId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateLocationServiceAssignmentsUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/locations/${locationId}/service-assignments`
+}
+
+/**
+ * @summary Replace location service assignments without deleting history
+ */
+export const updateLocationServiceAssignments = async (locationId: string,
+    locationServiceAssignmentsInput: LocationServiceAssignmentsInput, options?: RequestInit): Promise<LocationServiceAssignments> => {
+
+  return customFetch<LocationServiceAssignments>(getUpdateLocationServiceAssignmentsUrl(locationId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      locationServiceAssignmentsInput,)
+  }
+);}
+
+
+
+
+export const getUpdateLocationServiceAssignmentsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLocationServiceAssignments>>, TError,{locationId: string;data: BodyType<LocationServiceAssignmentsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateLocationServiceAssignments>>, TError,{locationId: string;data: BodyType<LocationServiceAssignmentsInput>}, TContext> => {
+
+const mutationKey = ['updateLocationServiceAssignments'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateLocationServiceAssignments>>, {locationId: string;data: BodyType<LocationServiceAssignmentsInput>}> = (props) => {
+          const {locationId,data} = props ?? {};
+
+          return  updateLocationServiceAssignments(locationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateLocationServiceAssignmentsMutationResult = NonNullable<Awaited<ReturnType<typeof updateLocationServiceAssignments>>>
+    export type UpdateLocationServiceAssignmentsMutationBody = BodyType<LocationServiceAssignmentsInput>
+    export type UpdateLocationServiceAssignmentsMutationError = ErrorType<void>
+
+    /**
+ * @summary Replace location service assignments without deleting history
+ */
+export const useUpdateLocationServiceAssignments = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLocationServiceAssignments>>, TError,{locationId: string;data: BodyType<LocationServiceAssignmentsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateLocationServiceAssignments>>,
+        TError,
+        {locationId: string;data: BodyType<LocationServiceAssignmentsInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateLocationServiceAssignmentsMutationOptions(options));
     }
 
 export const getListRegionsUrl = () => {

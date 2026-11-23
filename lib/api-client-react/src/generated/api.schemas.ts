@@ -2245,6 +2245,149 @@ export interface WashModelUpdateInput {
   status?: WashModelUpdateInputStatus;
 }
 
+export type ServiceCatalogItemItemType = typeof ServiceCatalogItemItemType[keyof typeof ServiceCatalogItemItemType];
+
+
+export const ServiceCatalogItemItemType = {
+  service: 'service',
+  amenity: 'amenity',
+} as const;
+
+export type ServiceCatalogItemStatus = typeof ServiceCatalogItemStatus[keyof typeof ServiceCatalogItemStatus];
+
+
+export const ServiceCatalogItemStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface ServiceCatalogItem {
+  id: string;
+  code: string;
+  itemType: ServiceCatalogItemItemType;
+  name: string;
+  description: string;
+  status: ServiceCatalogItemStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type ServiceCatalogItemInputItemType = typeof ServiceCatalogItemInputItemType[keyof typeof ServiceCatalogItemInputItemType];
+
+
+export const ServiceCatalogItemInputItemType = {
+  service: 'service',
+  amenity: 'amenity',
+} as const;
+
+export interface ServiceCatalogItemInput {
+  /**
+     * @minLength 2
+     * @maxLength 50
+     */
+  code: string;
+  itemType: ServiceCatalogItemInputItemType;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  name: string;
+  /** @maxLength 1000 */
+  description?: string;
+}
+
+export type ServiceCatalogItemUpdateStatus = typeof ServiceCatalogItemUpdateStatus[keyof typeof ServiceCatalogItemUpdateStatus];
+
+
+export const ServiceCatalogItemUpdateStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface ServiceCatalogItemUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  name?: string;
+  /** @maxLength 1000 */
+  description?: string;
+  status?: ServiceCatalogItemUpdateStatus;
+}
+
+export type LocationServiceAssignmentItemType = typeof LocationServiceAssignmentItemType[keyof typeof LocationServiceAssignmentItemType];
+
+
+export const LocationServiceAssignmentItemType = {
+  service: 'service',
+  amenity: 'amenity',
+} as const;
+
+export type LocationServiceAssignmentStatus = typeof LocationServiceAssignmentStatus[keyof typeof LocationServiceAssignmentStatus];
+
+
+export const LocationServiceAssignmentStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export type LocationServiceAssignmentCatalogStatus = typeof LocationServiceAssignmentCatalogStatus[keyof typeof LocationServiceAssignmentCatalogStatus];
+
+
+export const LocationServiceAssignmentCatalogStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface LocationServiceAssignment {
+  id: string;
+  catalogItemId: string;
+  code: string;
+  itemType: LocationServiceAssignmentItemType;
+  name: string;
+  description: string;
+  enabled: boolean;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo: string | null;
+  status: LocationServiceAssignmentStatus;
+  catalogStatus: LocationServiceAssignmentCatalogStatus;
+}
+
+export type LocationServiceAssignmentInputStatus = typeof LocationServiceAssignmentInputStatus[keyof typeof LocationServiceAssignmentInputStatus];
+
+
+export const LocationServiceAssignmentInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface LocationServiceAssignmentInput {
+  catalogItemId: string;
+  enabled: boolean;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo?: string | null;
+  status?: LocationServiceAssignmentInputStatus;
+}
+
+export interface LocationServiceAssignments {
+  locationId: string;
+  assignments: LocationServiceAssignment[];
+}
+
+export interface LocationServiceAssignmentsInput {
+  assignments: LocationServiceAssignmentInput[];
+}
+
 export type LocationWashModelStatus = typeof LocationWashModelStatus[keyof typeof LocationWashModelStatus];
 
 

@@ -21,6 +21,13 @@ import {
   type LocationZoneInput,
   type PortalAuthContext,
   type WashModel,
+  getGetLocationServiceAssignmentsQueryKey,
+  getListStandardServiceCatalogItemsQueryKey,
+  useGetLocationServiceAssignments,
+  useListStandardServiceCatalogItems,
+  useUpdateLocationServiceAssignments,
+  type LocationServiceAssignmentInput,
+  type ServiceCatalogItem,
 } from "@workspace/api-client-react";
 import {
   ActionButton,
@@ -108,6 +115,18 @@ export function LocationSetupPage({ authContext }: { authContext?: PortalAuthCon
     },
   });
   const washModelsQuery = useListWashModels({ query: { queryKey: getListWashModelsQueryKey(), enabled: admin || partner } });
+  const serviceCatalogQuery = useListStandardServiceCatalogItems({
+    query: {
+      queryKey: getListStandardServiceCatalogItemsQueryKey(),
+      enabled: admin || partner,
+    },
+  });
+  const serviceAssignmentsQuery = useGetLocationServiceAssignments(locationId, {
+    query: {
+      queryKey: getGetLocationServiceAssignmentsQueryKey(locationId),
+      enabled: Boolean(locationId) && (admin || partner),
+    },
+  });
   const selectedLocation = locations.find((location) => location.id === locationId);
   const deviceQuery = useListDevices(
     selectedLocation?.legacyBranchId ? { branchId: selectedLocation.legacyBranchId } : undefined,
@@ -120,9 +139,13 @@ export function LocationSetupPage({ authContext }: { authContext?: PortalAuthCon
   );
 
   const updateConfiguration = useUpdateLocationConfiguration();
+  const updateServiceAssignments = useUpdateLocationServiceAssignments();
   const createWashModel = useCreateWashModel();
   const updateWashModel = useUpdateWashModel();
   const [modelAssignments, setModelAssignments] = useState<LocationWashModelInput[]>([]);
+  const [serviceAssignments, setServiceAssignments] = useState<LocationServiceAssignmentInput[]>([]);
+  const [newServiceCatalogItemId, setNewServiceCatalogItemId] = useState("");
+  const [serviceEffectiveFrom, setServiceEffectiveFrom] = useState(today());
   const [hours, setHours] = useState<LocationOperatingHoursInput[]>(emptyHours);
   const [zones, setZones] = useState<LocationZoneInput[]>([]);
   const [lanes, setLanes] = useState<LocationLaneInput[]>([]);
@@ -177,10 +200,27 @@ export function LocationSetupPage({ authContext }: { authContext?: PortalAuthCon
     setBays(config.bays.map((item) => ({ ...item })));
   }, [configurationQuery.data, locationId]);
 
+  useEffect(() => {
+    const result = serviceAssignmentsQuery.data;
+    if (!result || result.locationId !== locationId) return;
+    setServiceAssignments(result.assignments.map((item) => ({
+      catalogItemId: item.catalogItemId,
+      enabled: item.enabled,
+      effectiveFrom: dateInput(item.effectiveFrom),
+      effectiveTo: dateInput(item.effectiveTo),
+      status: item.status,
+    })));
+  }, [serviceAssignmentsQuery.data, locationId]);
+
   const washModels = washModelsQuery.data ?? [];
+  const serviceCatalogItems = serviceCatalogQuery.data ?? [];
   const activeWashModels = washModels.filter((model) => model.status === "active");
   const devices = deviceQuery.data ?? [];
   const assignedModelIds = useMemo(() => new Set(modelAssignments.map((item) => item.washModelId)), [modelAssignments]);
+  const assignedServiceCatalogItemIds = useMemo(
+    () => new Set(serviceAssignments.map((item) => item.catalogItemId)),
+    [serviceAssignments],
+  );
   const activeZoneCodes = useMemo(() => new Set(zones.filter((zone) => zone.status === "active").map((zone) => zone.zoneCode.trim().toUpperCase())), [zones]);
   const configurationValid = hours.length === 7 &&
     new Set(hours.map((item) => item.dayOfWeek)).size === 7 &&
@@ -232,6 +272,37 @@ export function LocationSetupPage({ authContext }: { authContext?: PortalAuthCon
       },
       onError: (error) => setNotice({ message: `Không thể lưu cấu hình. ${errorText(error)}`, error: true }),
     });
+  };
+
+  const saveServiceConfiguration = () => {
+    const validAssignments = serviceAssignments.every((item) =>
+      validDate(item.effectiveFrom) &&
+      (!item.effectiveTo || (validDate(item.effectiveTo) && item.effectiveTo >= item.effectiveFrom))
+    );
+    if (!locationId || !validAssignments) {
+      setNotice({ message: "Kiểm tra ngày hiệu lực của dịch vụ và tiện ích trước khi lưu.", error: true });
+      return;
+    }
+    setNotice({ message: "" });
+    updateServiceAssignments.mutate({ locationId, data: { assignments: serviceAssignments } }, {
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: getGetLocationServiceAssignmentsQueryKey(locationId) });
+        setNotice({ message: "Đã lưu dịch vụ và tiện ích tại trạm." });
+      },
+      onError: (error) => setNotice({ message: `Không thể lưu dịch vụ và tiện ích. ${errorText(error)}`, error: true }),
+    });
+  };
+
+  const addServiceAssignment = () => {
+    if (!newServiceCatalogItemId || assignedServiceCatalogItemIds.has(newServiceCatalogItemId) || !validDate(serviceEffectiveFrom)) return;
+    setServiceAssignments((current) => [...current, {
+      catalogItemId: newServiceCatalogItemId,
+      enabled: true,
+      effectiveFrom: serviceEffectiveFrom,
+      effectiveTo: null,
+      status: "active",
+    }]);
+    setNewServiceCatalogItemId("");
   };
 
   const addModelAssignment = () => {
@@ -347,7 +418,35 @@ export function LocationSetupPage({ authContext }: { authContext?: PortalAuthCon
                                ["Mã chi nhánh thiết bị", selectedLocation.legacyBranchId ? String(selectedLocation.legacyBranchId) : "Chưa liên kết"],
                              ].map(([label, value]) => <div key={label} className="rounded-xl border border-[#e2ebe7] bg-[#fbfdfb] p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-[#82918f]">{label}</p><p className="mt-2 break-words text-sm font-semibold text-[#354b4d]" data-testid={`site-info-${label.toLowerCase().replaceAll(" ", "-")}`}>{value}</p></div>)}</div>}
                            </section>}
-                           {tab === "services" && <UnavailableSetupGroup title="Dịch vụ & dịch vụ bổ sung" description="Danh mục dịch vụ là master data tập trung. API cấu hình địa điểm hiện chưa có gán dịch vụ theo trạm." />}
+                           {tab === "services" && <section data-testid="setup-group-services">
+                             <SectionIntro title="Dịch vụ và tiện ích được cung cấp tại trạm" description="Danh mục tên và mô tả do Super Admin quản lý tập trung. Tại đây, đối tác chỉ gán, bật/tắt và đặt ngày hiệu lực cho địa điểm đang được cấp quyền; giá được quản lý ở phần riêng." />
+                             <div className="mb-5 rounded-xl border border-[#cfe1dc] bg-[#f4faf7] p-4">
+                               <p className="text-[10px] font-bold uppercase tracking-[.13em] text-[#37766a]">Danh mục trung tâm · chỉ xem</p>
+                               <p className="mt-1 text-xs leading-5 text-[#617773]">Mã, tên, mô tả và trạng thái chuẩn thuộc sở hữu của Super Admin. Thay đổi trạng thái cung cấp và ngày hiệu lực bên dưới chỉ áp dụng cho {selectedLocation?.locationName ?? "trạm đang chọn"}.</p>
+                             </div>
+                             {serviceCatalogQuery.isLoading ? <QueryState loading onRetry={() => void serviceCatalogQuery.refetch()} />
+                               : serviceCatalogQuery.isError ? <QueryState loading={false} error={serviceCatalogQuery.error} onRetry={() => void serviceCatalogQuery.refetch()} />
+                                 : serviceAssignmentsQuery.isLoading ? <QueryState loading onRetry={() => void serviceAssignmentsQuery.refetch()} />
+                                   : serviceAssignmentsQuery.isError ? <QueryState loading={false} error={serviceAssignmentsQuery.error} onRetry={() => void serviceAssignmentsQuery.refetch()} />
+                                     : <>
+                                       <div className="mb-5 flex flex-col gap-2 rounded-xl border border-[#e2ebe7] bg-white p-4 sm:flex-row sm:items-end">
+                                         <FormField label="Mục từ danh mục trung tâm"><select value={newServiceCatalogItemId} onChange={(event) => setNewServiceCatalogItemId(event.target.value)} className={textInputClass()} data-testid="select-location-service-catalog"><option value="">Chọn dịch vụ hoặc tiện ích</option>{serviceCatalogItems.filter((item) => item.status === "active" && !assignedServiceCatalogItemIds.has(item.id)).map((item) => <option key={item.id} value={item.id}>{item.name} · {item.itemType === "service" ? "Dịch vụ" : "Tiện ích"}</option>)}</select></FormField>
+                                         <FormField label="Ngày hiệu lực từ"><input type="date" value={serviceEffectiveFrom} onChange={(event) => setServiceEffectiveFrom(event.target.value)} className={textInputClass()} data-testid="input-location-service-effective-from" /></FormField>
+                                         <ActionButton kind="secondary" onClick={addServiceAssignment} disabled={!newServiceCatalogItemId || !validDate(serviceEffectiveFrom)} testId="button-add-location-service"><Plus className="h-4 w-4" />Gán vào trạm</ActionButton>
+                                       </div>
+                                       {serviceAssignments.length ? <div className="space-y-3">{serviceAssignments.map((assignment, index) => {
+                                         const item = serviceCatalogItems.find((catalogItem) => catalogItem.id === assignment.catalogItemId);
+                                         const canEnable = item?.status === "active";
+                                         return <div key={`${assignment.catalogItemId}-${index}`} className="grid gap-3 rounded-xl border border-[#e2ebe7] bg-white p-4 sm:grid-cols-[1fr_135px_145px_145px] sm:items-end">
+                                           <div className="min-w-0"><p className="text-sm font-semibold text-[#354b4d]">{item?.name ?? "Mục không còn trong danh mục"}</p><p className="mt-1 text-[10px] text-[#82918f]"><span className="font-mono">{item?.code ?? assignment.catalogItemId}</span> · {item?.itemType === "amenity" ? "Tiện ích" : "Dịch vụ"}{item?.status === "suspended" ? " · Danh mục đã tạm ngưng" : ""}</p><label className="mt-2 flex items-center gap-2 text-xs text-[#617773]"><input type="checkbox" checked={assignment.enabled} disabled={!canEnable} onChange={(event) => setServiceAssignments((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, enabled: event.target.checked } : row))} data-testid={`checkbox-location-service-enabled-${index}`} />Đang cung cấp tại trạm</label></div>
+                                           <FormField label="Trạng thái tại trạm"><select value={assignment.status ?? "active"} onChange={(event) => setServiceAssignments((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, status: event.target.value as LocationServiceAssignmentInput["status"], enabled: event.target.value === "suspended" ? false : row.enabled } : row))} className={textInputClass()} data-testid={`select-location-service-status-${index}`}><option value="active">Đang hoạt động</option><option value="suspended">Tạm ngưng</option></select></FormField>
+                                           <FormField label="Hiệu lực từ"><input type="date" value={assignment.effectiveFrom} onChange={(event) => setServiceAssignments((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, effectiveFrom: event.target.value } : row))} className={textInputClass()} aria-label={`Ngày hiệu lực từ ${item?.name ?? "mục danh mục"}`} /></FormField>
+                                           <FormField label="Hiệu lực đến"><input type="date" value={assignment.effectiveTo ?? ""} onChange={(event) => setServiceAssignments((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, effectiveTo: event.target.value || null } : row))} className={textInputClass()} aria-label={`Ngày hiệu lực đến ${item?.name ?? "mục danh mục"}`} /></FormField>
+                                         </div>;
+                                       })}</div> : <div className="rounded-lg border border-dashed border-[#d6e4df] p-8 text-center text-xs text-[#82918f]">Chưa gán dịch vụ hoặc tiện ích nào cho trạm.</div>}
+                                       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#e7efeb] pt-4"><p className="text-[10px] text-[#82918f]">Danh mục trung tâm và trạng thái gán theo trạm được lưu riêng.</p><ActionButton onClick={saveServiceConfiguration} disabled={updateServiceAssignments.isPending} testId="button-save-location-services"><Save className="h-4 w-4" /><SubmitLabel pending={updateServiceAssignments.isPending}>Lưu dịch vụ tại trạm</SubmitLabel></ActionButton></div>
+                                     </>}
+                           </section>}
                            {tab === "pricing" && <UnavailableSetupGroup title="Giá dịch vụ" description="Chưa có API cấu hình bảng giá ở cấp địa điểm. Không có giá mẫu nào được hiển thị hoặc chỉnh sửa tại đây." />}
                            {tab === "payments" && <PaymentSetupPanel locationId={locationId} />}
                            {tab === "staff" && <UnavailableSetupGroup title="Nhân sự & vai trò" description="Phân công nhân sự và vai trò theo trạm chưa có API trong cấu hình hiện tại." />}

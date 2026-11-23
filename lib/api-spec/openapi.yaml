@@ -779,6 +779,70 @@ paths:
         "404":
           description: Wash model not found
 
+  /v1/tenancy/service-catalog:
+    get:
+      operationId: listStandardServiceCatalogItems
+      tags: [tenancy]
+      summary: List shared services and amenities
+      responses:
+        "200":
+          description: Shared service and amenity catalog
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ServiceCatalogItem"
+    post:
+      operationId: createStandardServiceCatalogItem
+      tags: [tenancy]
+      summary: Create a shared service or amenity
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceCatalogItemInput"
+      responses:
+        "201":
+          description: Shared item created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceCatalogItem"
+        "409":
+          description: Catalog code already exists
+
+  /v1/tenancy/service-catalog/{id}:
+    patch:
+      operationId: updateStandardServiceCatalogItem
+      tags: [tenancy]
+      summary: Update a shared service or amenity
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServiceCatalogItemUpdate"
+      responses:
+        "200":
+          description: Shared item updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceCatalogItem"
+        "404":
+          description: Shared item not found
+        "409":
+          description: Item is still enabled at a location
+
   /v1/tenancy/locations/{locationId}/configuration:
     get:
       operationId: getLocationConfiguration
@@ -1056,7 +1120,6 @@ paths:
           description: Location or method not found in the current scope
         "409":
           description: The method is not enabled for the partner
-
   /v1/franchise/applications:
     get:
       operationId: listFranchiseApplications
@@ -1364,7 +1427,55 @@ paths:
           description: Territory not found
         "409":
           description: Overlapping territory warnings must be reviewed and acknowledged
-
+  /v1/tenancy/locations/{locationId}/service-assignments:
+    get:
+      operationId: getLocationServiceAssignments
+      tags: [tenancy]
+      summary: Get shared services and amenities assigned to a location
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Location service and amenity assignments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationServiceAssignments"
+        "404":
+          description: Location not found in the current scope
+    put:
+      operationId: updateLocationServiceAssignments
+      tags: [tenancy]
+      summary: Replace location service assignments without deleting history
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationServiceAssignmentsInput"
+      responses:
+        "200":
+          description: Location service assignments updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationServiceAssignments"
+        "400":
+          description: Invalid assignment or unavailable catalog item
+        "404":
+          description: Location not found in the current scope
   /v1/tenancy/regions:
     get:
       operationId: listRegions
@@ -7127,6 +7238,79 @@ components:
         modelName: { type: string, minLength: 2, maxLength: 200 }
         description: { type: string, maxLength: 1000 }
         status: { type: string, enum: [active, suspended] }
+
+    ServiceCatalogItem:
+      type: object
+      required: [id, code, itemType, name, description, status, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        itemType: { type: string, enum: [service, amenity] }
+        name: { type: string }
+        description: { type: string }
+        status: { type: string, enum: [active, suspended] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    ServiceCatalogItemInput:
+      type: object
+      required: [code, itemType, name]
+      properties:
+        code: { type: string, minLength: 2, maxLength: 50 }
+        itemType: { type: string, enum: [service, amenity] }
+        name: { type: string, minLength: 2, maxLength: 200 }
+        description: { type: string, maxLength: 1000 }
+
+    ServiceCatalogItemUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 2, maxLength: 200 }
+        description: { type: string, maxLength: 1000 }
+        status: { type: string, enum: [active, suspended] }
+
+    LocationServiceAssignment:
+      type: object
+      required: [id, catalogItemId, code, itemType, name, description, enabled, effectiveFrom, effectiveTo, status, catalogStatus]
+      properties:
+        id: { type: string, format: uuid }
+        catalogItemId: { type: string, format: uuid }
+        code: { type: string }
+        itemType: { type: string, enum: [service, amenity] }
+        name: { type: string }
+        description: { type: string }
+        enabled: { type: boolean }
+        effectiveFrom: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        effectiveTo: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        status: { type: string, enum: [active, suspended] }
+        catalogStatus: { type: string, enum: [active, suspended] }
+
+    LocationServiceAssignmentInput:
+      type: object
+      required: [catalogItemId, enabled, effectiveFrom]
+      properties:
+        catalogItemId: { type: string, format: uuid }
+        enabled: { type: boolean }
+        effectiveFrom: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        effectiveTo: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        status: { type: string, enum: [active, suspended] }
+
+    LocationServiceAssignments:
+      type: object
+      required: [locationId, assignments]
+      properties:
+        locationId: { type: string, format: uuid }
+        assignments:
+          type: array
+          items: { $ref: "#/components/schemas/LocationServiceAssignment" }
+
+    LocationServiceAssignmentsInput:
+      type: object
+      required: [assignments]
+      properties:
+        assignments:
+          type: array
+          items: { $ref: "#/components/schemas/LocationServiceAssignmentInput" }
 
     LocationWashModel:
       type: object

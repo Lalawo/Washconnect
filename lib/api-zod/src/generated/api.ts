@@ -866,6 +866,75 @@ export const UpdateWashModelResponse = zod.object({
 
 
 /**
+ * @summary List shared services and amenities
+ */
+export const ListStandardServiceCatalogItemsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "code": zod.string(),
+  "itemType": zod.enum(['service', 'amenity']),
+  "name": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListStandardServiceCatalogItemsResponse = zod.array(ListStandardServiceCatalogItemsResponseItem)
+
+
+/**
+ * @summary Create a shared service or amenity
+ */
+export const createStandardServiceCatalogItemBodyCodeMin = 2;
+export const createStandardServiceCatalogItemBodyCodeMax = 50;
+
+export const createStandardServiceCatalogItemBodyNameMin = 2;
+export const createStandardServiceCatalogItemBodyNameMax = 200;
+
+export const createStandardServiceCatalogItemBodyDescriptionMax = 1000;
+
+
+
+export const CreateStandardServiceCatalogItemBody = zod.object({
+  "code": zod.string().min(createStandardServiceCatalogItemBodyCodeMin).max(createStandardServiceCatalogItemBodyCodeMax),
+  "itemType": zod.enum(['service', 'amenity']),
+  "name": zod.string().min(createStandardServiceCatalogItemBodyNameMin).max(createStandardServiceCatalogItemBodyNameMax),
+  "description": zod.string().max(createStandardServiceCatalogItemBodyDescriptionMax).optional()
+})
+
+
+/**
+ * @summary Update a shared service or amenity
+ */
+export const UpdateStandardServiceCatalogItemParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateStandardServiceCatalogItemBodyNameMin = 2;
+export const updateStandardServiceCatalogItemBodyNameMax = 200;
+
+export const updateStandardServiceCatalogItemBodyDescriptionMax = 1000;
+
+
+
+export const UpdateStandardServiceCatalogItemBody = zod.object({
+  "name": zod.string().min(updateStandardServiceCatalogItemBodyNameMin).max(updateStandardServiceCatalogItemBodyNameMax).optional(),
+  "description": zod.string().max(updateStandardServiceCatalogItemBodyDescriptionMax).optional(),
+  "status": zod.enum(['active', 'suspended']).optional()
+})
+
+export const UpdateStandardServiceCatalogItemResponse = zod.object({
+  "id": zod.string().uuid(),
+  "code": zod.string(),
+  "itemType": zod.enum(['service', 'amenity']),
+  "name": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
  * @summary Get location operating configuration
  */
 export const GetLocationConfigurationParams = zod.object({
@@ -1927,6 +1996,78 @@ export const UpdateFranchiseTerritoryResponse = zod.object({
   "effectiveTo": zod.string().regex(updateFranchiseTerritoryResponseEffectiveToRegExp).nullish(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Get shared services and amenities assigned to a location
+ */
+export const GetLocationServiceAssignmentsParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const getLocationServiceAssignmentsResponseAssignmentsItemEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getLocationServiceAssignmentsResponseAssignmentsItemEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GetLocationServiceAssignmentsResponse = zod.object({
+  "locationId": zod.string().uuid(),
+  "assignments": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "catalogItemId": zod.string().uuid(),
+  "code": zod.string(),
+  "itemType": zod.enum(['service', 'amenity']),
+  "name": zod.string(),
+  "description": zod.string(),
+  "enabled": zod.boolean(),
+  "effectiveFrom": zod.string().regex(getLocationServiceAssignmentsResponseAssignmentsItemEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(getLocationServiceAssignmentsResponseAssignmentsItemEffectiveToRegExp).nullable(),
+  "status": zod.enum(['active', 'suspended']),
+  "catalogStatus": zod.enum(['active', 'suspended'])
+}))
+})
+
+
+/**
+ * @summary Replace location service assignments without deleting history
+ */
+export const UpdateLocationServiceAssignmentsParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const updateLocationServiceAssignmentsBodyAssignmentsItemEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateLocationServiceAssignmentsBodyAssignmentsItemEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const UpdateLocationServiceAssignmentsBody = zod.object({
+  "assignments": zod.array(zod.object({
+  "catalogItemId": zod.string().uuid(),
+  "enabled": zod.boolean(),
+  "effectiveFrom": zod.string().regex(updateLocationServiceAssignmentsBodyAssignmentsItemEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(updateLocationServiceAssignmentsBodyAssignmentsItemEffectiveToRegExp).nullish(),
+  "status": zod.enum(['active', 'suspended']).optional()
+}))
+})
+
+export const updateLocationServiceAssignmentsResponseAssignmentsItemEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateLocationServiceAssignmentsResponseAssignmentsItemEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const UpdateLocationServiceAssignmentsResponse = zod.object({
+  "locationId": zod.string().uuid(),
+  "assignments": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "catalogItemId": zod.string().uuid(),
+  "code": zod.string(),
+  "itemType": zod.enum(['service', 'amenity']),
+  "name": zod.string(),
+  "description": zod.string(),
+  "enabled": zod.boolean(),
+  "effectiveFrom": zod.string().regex(updateLocationServiceAssignmentsResponseAssignmentsItemEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(updateLocationServiceAssignmentsResponseAssignmentsItemEffectiveToRegExp).nullable(),
+  "status": zod.enum(['active', 'suspended']),
+  "catalogStatus": zod.enum(['active', 'suspended'])
+}))
 })
 
 
