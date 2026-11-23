@@ -1314,6 +1314,626 @@ export interface Partner360 {
   locations: Partner360Location[];
 }
 
+export type FranchiseApplicationApplicantType = typeof FranchiseApplicationApplicantType[keyof typeof FranchiseApplicationApplicantType];
+
+
+export const FranchiseApplicationApplicantType = {
+  company: 'company',
+  individual: 'individual',
+} as const;
+
+export type FranchiseApplicationStatus = typeof FranchiseApplicationStatus[keyof typeof FranchiseApplicationStatus];
+
+
+export const FranchiseApplicationStatus = {
+  draft: 'draft',
+  submitted: 'submitted',
+  needs_information: 'needs_information',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export interface FranchiseApplication {
+  id: string;
+  /** @nullable */
+  partnerId?: string | null;
+  /** @nullable */
+  partnerName?: string | null;
+  applicantType: FranchiseApplicationApplicantType;
+  applicantName: string;
+  contactName: string;
+  contactEmail: string;
+  contactPhone: string;
+  /** @nullable */
+  provinceId?: string | null;
+  /** @nullable */
+  provinceName?: string | null;
+  investmentType: string;
+  plannedLocationCount: number;
+  status: FranchiseApplicationStatus;
+  applicationNotes: string;
+  reviewNotes: string;
+  /** @nullable */
+  submittedAt?: string | null;
+  /** @nullable */
+  reviewedAt?: string | null;
+  /** @nullable */
+  reviewedBy?: string | null;
+  /** @nullable */
+  reviewerName?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface FranchiseApplicationPage {
+  items: FranchiseApplication[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export type FranchiseApplicationInputApplicantType = typeof FranchiseApplicationInputApplicantType[keyof typeof FranchiseApplicationInputApplicantType];
+
+
+export const FranchiseApplicationInputApplicantType = {
+  company: 'company',
+  individual: 'individual',
+} as const;
+
+export interface FranchiseApplicationInput {
+  /** @nullable */
+  partnerId?: string | null;
+  applicantType: FranchiseApplicationInputApplicantType;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  applicantName: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  contactName: string;
+  /** @maxLength 320 */
+  contactEmail?: string;
+  /** @maxLength 40 */
+  contactPhone?: string;
+  /** @nullable */
+  provinceId?: string | null;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  investmentType: string;
+  /**
+     * @minimum 1
+     * @maximum 10000
+     */
+  plannedLocationCount: number;
+  /** @maxLength 4000 */
+  applicationNotes?: string;
+}
+
+export type FranchiseApplicationUpdateApplicantType = typeof FranchiseApplicationUpdateApplicantType[keyof typeof FranchiseApplicationUpdateApplicantType];
+
+
+export const FranchiseApplicationUpdateApplicantType = {
+  company: 'company',
+  individual: 'individual',
+} as const;
+
+export interface FranchiseApplicationUpdate {
+  /** @nullable */
+  partnerId?: string | null;
+  applicantType?: FranchiseApplicationUpdateApplicantType;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  applicantName?: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  contactName?: string;
+  /** @maxLength 320 */
+  contactEmail?: string;
+  /** @maxLength 40 */
+  contactPhone?: string;
+  /** @nullable */
+  provinceId?: string | null;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  investmentType?: string;
+  /**
+     * @minimum 1
+     * @maximum 10000
+     */
+  plannedLocationCount?: number;
+  /** @maxLength 4000 */
+  applicationNotes?: string;
+}
+
+export type FranchiseApplicationTransitionInputStatus = typeof FranchiseApplicationTransitionInputStatus[keyof typeof FranchiseApplicationTransitionInputStatus];
+
+
+export const FranchiseApplicationTransitionInputStatus = {
+  submitted: 'submitted',
+  needs_information: 'needs_information',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export interface FranchiseApplicationTransitionInput {
+  status: FranchiseApplicationTransitionInputStatus;
+  /** @maxLength 4000 */
+  reviewNotes?: string;
+  /** @nullable */
+  partnerId?: string | null;
+}
+
+export type FranchiseContractContractType = typeof FranchiseContractContractType[keyof typeof FranchiseContractContractType];
+
+
+export const FranchiseContractContractType = {
+  franchise: 'franchise',
+  renewal: 'renewal',
+  amendment: 'amendment',
+} as const;
+
+export type FranchiseContractStatus = typeof FranchiseContractStatus[keyof typeof FranchiseContractStatus];
+
+
+export const FranchiseContractStatus = {
+  draft: 'draft',
+  active: 'active',
+  expired: 'expired',
+  terminated: 'terminated',
+} as const;
+
+export interface FranchiseContract {
+  id: string;
+  partnerId: string;
+  /** @nullable */
+  applicationId?: string | null;
+  contractNumber: string;
+  contractType: FranchiseContractContractType;
+  status: FranchiseContractStatus;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo?: string | null;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  renewalAt?: string | null;
+  committedLocationCount: number;
+  developmentRights: string;
+  termsSummary: string;
+  documentLabel: string;
+  documentReference: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type FranchiseContractInputContractType = typeof FranchiseContractInputContractType[keyof typeof FranchiseContractInputContractType];
+
+
+export const FranchiseContractInputContractType = {
+  franchise: 'franchise',
+  renewal: 'renewal',
+  amendment: 'amendment',
+} as const;
+
+export type FranchiseContractInputStatus = typeof FranchiseContractInputStatus[keyof typeof FranchiseContractInputStatus];
+
+
+export const FranchiseContractInputStatus = {
+  draft: 'draft',
+  active: 'active',
+  expired: 'expired',
+  terminated: 'terminated',
+} as const;
+
+export interface FranchiseContractInput {
+  /** @nullable */
+  applicationId?: string | null;
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  contractNumber: string;
+  contractType: FranchiseContractInputContractType;
+  status: FranchiseContractInputStatus;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo?: string | null;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  renewalAt?: string | null;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  committedLocationCount?: number;
+  /** @maxLength 4000 */
+  developmentRights?: string;
+  /** @maxLength 4000 */
+  termsSummary?: string;
+  /** @maxLength 200 */
+  documentLabel?: string;
+  /** @maxLength 1000 */
+  documentReference?: string;
+}
+
+export type FranchiseContractUpdateContractType = typeof FranchiseContractUpdateContractType[keyof typeof FranchiseContractUpdateContractType];
+
+
+export const FranchiseContractUpdateContractType = {
+  franchise: 'franchise',
+  renewal: 'renewal',
+  amendment: 'amendment',
+} as const;
+
+export type FranchiseContractUpdateStatus = typeof FranchiseContractUpdateStatus[keyof typeof FranchiseContractUpdateStatus];
+
+
+export const FranchiseContractUpdateStatus = {
+  draft: 'draft',
+  active: 'active',
+  expired: 'expired',
+  terminated: 'terminated',
+} as const;
+
+export interface FranchiseContractUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  contractNumber?: string;
+  contractType?: FranchiseContractUpdateContractType;
+  status?: FranchiseContractUpdateStatus;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom?: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo?: string | null;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  renewalAt?: string | null;
+  /**
+     * @minimum 0
+     * @maximum 10000
+     */
+  committedLocationCount?: number;
+  /** @maxLength 4000 */
+  developmentRights?: string;
+  /** @maxLength 4000 */
+  termsSummary?: string;
+  /** @maxLength 200 */
+  documentLabel?: string;
+  /** @maxLength 1000 */
+  documentReference?: string;
+}
+
+export type FranchiseTerritoryScopeLevel = typeof FranchiseTerritoryScopeLevel[keyof typeof FranchiseTerritoryScopeLevel];
+
+
+export const FranchiseTerritoryScopeLevel = {
+  province: 'province',
+  district: 'district',
+  ward: 'ward',
+} as const;
+
+export type FranchiseTerritoryTerritoryMode = typeof FranchiseTerritoryTerritoryMode[keyof typeof FranchiseTerritoryTerritoryMode];
+
+
+export const FranchiseTerritoryTerritoryMode = {
+  exclusive: 'exclusive',
+  non_exclusive: 'non_exclusive',
+  requires_approval: 'requires_approval',
+  open: 'open',
+} as const;
+
+export type FranchiseTerritoryStatus = typeof FranchiseTerritoryStatus[keyof typeof FranchiseTerritoryStatus];
+
+
+export const FranchiseTerritoryStatus = {
+  active: 'active',
+  suspended: 'suspended',
+  expired: 'expired',
+} as const;
+
+export interface FranchiseTerritory {
+  id: string;
+  partnerId: string;
+  contractId: string;
+  scopeLevel: FranchiseTerritoryScopeLevel;
+  provinceId: string;
+  provinceName: string;
+  /** @nullable */
+  districtId?: string | null;
+  /** @nullable */
+  districtName?: string | null;
+  /** @nullable */
+  wardId?: string | null;
+  /** @nullable */
+  wardName?: string | null;
+  territoryMode: FranchiseTerritoryTerritoryMode;
+  status: FranchiseTerritoryStatus;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type FranchiseTerritoryInputScopeLevel = typeof FranchiseTerritoryInputScopeLevel[keyof typeof FranchiseTerritoryInputScopeLevel];
+
+
+export const FranchiseTerritoryInputScopeLevel = {
+  province: 'province',
+  district: 'district',
+  ward: 'ward',
+} as const;
+
+export type FranchiseTerritoryInputTerritoryMode = typeof FranchiseTerritoryInputTerritoryMode[keyof typeof FranchiseTerritoryInputTerritoryMode];
+
+
+export const FranchiseTerritoryInputTerritoryMode = {
+  exclusive: 'exclusive',
+  non_exclusive: 'non_exclusive',
+  requires_approval: 'requires_approval',
+  open: 'open',
+} as const;
+
+export type FranchiseTerritoryInputStatus = typeof FranchiseTerritoryInputStatus[keyof typeof FranchiseTerritoryInputStatus];
+
+
+export const FranchiseTerritoryInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+  expired: 'expired',
+} as const;
+
+export interface FranchiseTerritoryInput {
+  partnerId?: string;
+  contractId: string;
+  scopeLevel: FranchiseTerritoryInputScopeLevel;
+  provinceId: string;
+  /** @nullable */
+  districtId?: string | null;
+  /** @nullable */
+  wardId?: string | null;
+  territoryMode: FranchiseTerritoryInputTerritoryMode;
+  status?: FranchiseTerritoryInputStatus;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo?: string | null;
+  territoryId?: string;
+}
+
+export type FranchiseTerritoryConflictInputScopeLevel = typeof FranchiseTerritoryConflictInputScopeLevel[keyof typeof FranchiseTerritoryConflictInputScopeLevel];
+
+
+export const FranchiseTerritoryConflictInputScopeLevel = {
+  province: 'province',
+  district: 'district',
+  ward: 'ward',
+} as const;
+
+export type FranchiseTerritoryConflictInputTerritoryMode = typeof FranchiseTerritoryConflictInputTerritoryMode[keyof typeof FranchiseTerritoryConflictInputTerritoryMode];
+
+
+export const FranchiseTerritoryConflictInputTerritoryMode = {
+  exclusive: 'exclusive',
+  non_exclusive: 'non_exclusive',
+  requires_approval: 'requires_approval',
+  open: 'open',
+} as const;
+
+export type FranchiseTerritoryConflictInputStatus = typeof FranchiseTerritoryConflictInputStatus[keyof typeof FranchiseTerritoryConflictInputStatus];
+
+
+export const FranchiseTerritoryConflictInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+  expired: 'expired',
+} as const;
+
+export interface FranchiseTerritoryConflictInput {
+  partnerId: string;
+  contractId: string;
+  scopeLevel: FranchiseTerritoryConflictInputScopeLevel;
+  provinceId: string;
+  /** @nullable */
+  districtId?: string | null;
+  /** @nullable */
+  wardId?: string | null;
+  territoryMode: FranchiseTerritoryConflictInputTerritoryMode;
+  status?: FranchiseTerritoryConflictInputStatus;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo?: string | null;
+  territoryId?: string;
+}
+
+export type FranchiseTerritorySaveInputScopeLevel = typeof FranchiseTerritorySaveInputScopeLevel[keyof typeof FranchiseTerritorySaveInputScopeLevel];
+
+
+export const FranchiseTerritorySaveInputScopeLevel = {
+  province: 'province',
+  district: 'district',
+  ward: 'ward',
+} as const;
+
+export type FranchiseTerritorySaveInputTerritoryMode = typeof FranchiseTerritorySaveInputTerritoryMode[keyof typeof FranchiseTerritorySaveInputTerritoryMode];
+
+
+export const FranchiseTerritorySaveInputTerritoryMode = {
+  exclusive: 'exclusive',
+  non_exclusive: 'non_exclusive',
+  requires_approval: 'requires_approval',
+  open: 'open',
+} as const;
+
+export type FranchiseTerritorySaveInputStatus = typeof FranchiseTerritorySaveInputStatus[keyof typeof FranchiseTerritorySaveInputStatus];
+
+
+export const FranchiseTerritorySaveInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+  expired: 'expired',
+} as const;
+
+export interface FranchiseTerritorySaveInput {
+  contractId: string;
+  scopeLevel: FranchiseTerritorySaveInputScopeLevel;
+  provinceId: string;
+  /** @nullable */
+  districtId?: string | null;
+  /** @nullable */
+  wardId?: string | null;
+  territoryMode: FranchiseTerritorySaveInputTerritoryMode;
+  status?: FranchiseTerritorySaveInputStatus;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo?: string | null;
+  acknowledgeConflicts?: boolean;
+}
+
+export type FranchiseTerritoryUpdateScopeLevel = typeof FranchiseTerritoryUpdateScopeLevel[keyof typeof FranchiseTerritoryUpdateScopeLevel];
+
+
+export const FranchiseTerritoryUpdateScopeLevel = {
+  province: 'province',
+  district: 'district',
+  ward: 'ward',
+} as const;
+
+export type FranchiseTerritoryUpdateTerritoryMode = typeof FranchiseTerritoryUpdateTerritoryMode[keyof typeof FranchiseTerritoryUpdateTerritoryMode];
+
+
+export const FranchiseTerritoryUpdateTerritoryMode = {
+  exclusive: 'exclusive',
+  non_exclusive: 'non_exclusive',
+  requires_approval: 'requires_approval',
+  open: 'open',
+} as const;
+
+export type FranchiseTerritoryUpdateStatus = typeof FranchiseTerritoryUpdateStatus[keyof typeof FranchiseTerritoryUpdateStatus];
+
+
+export const FranchiseTerritoryUpdateStatus = {
+  active: 'active',
+  suspended: 'suspended',
+  expired: 'expired',
+} as const;
+
+export interface FranchiseTerritoryUpdate {
+  contractId?: string;
+  scopeLevel?: FranchiseTerritoryUpdateScopeLevel;
+  provinceId?: string;
+  /** @nullable */
+  districtId?: string | null;
+  /** @nullable */
+  wardId?: string | null;
+  territoryMode?: FranchiseTerritoryUpdateTerritoryMode;
+  status?: FranchiseTerritoryUpdateStatus;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom?: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo?: string | null;
+  acknowledgeConflicts?: boolean;
+}
+
+export interface FranchiseTerritoryConflict {
+  id: string;
+  partnerId: string;
+  partnerName: string;
+  scopeLevel: string;
+  scopeLabel: string;
+  territoryMode: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo?: string | null;
+  exclusiveConflict: boolean;
+}
+
+export interface FranchiseTerritoryConflictResult {
+  conflicts: FranchiseTerritoryConflict[];
+}
+
+/**
+ * @nullable
+ */
+export type FranchiseAuditEventBeforeData = { [key: string]: unknown } | null;
+
+/**
+ * @nullable
+ */
+export type FranchiseAuditEventAfterData = { [key: string]: unknown } | null;
+
+export interface FranchiseAuditEvent {
+  id: string;
+  action: string;
+  entityType: string;
+  entityId: string;
+  actorName: string;
+  /** @nullable */
+  beforeData?: FranchiseAuditEventBeforeData;
+  /** @nullable */
+  afterData?: FranchiseAuditEventAfterData;
+  createdAt: string;
+}
+
+export interface FranchisePartnerProfile {
+  partner: Partner;
+  applications: FranchiseApplication[];
+  contracts: FranchiseContract[];
+  territories: FranchiseTerritory[];
+  history: FranchiseAuditEvent[];
+}
+
 export interface PartnerServiceHistoryItem {
   visitId: number;
   publicId: string;
@@ -6089,6 +6709,35 @@ provinceId: string;
 export type ListWardsParams = {
 districtId: string;
 };
+
+export type ListFranchiseApplicationsParams = {
+status?: ListFranchiseApplicationsStatus;
+provinceId?: string;
+/**
+ * @maxLength 160
+ */
+q?: string;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
+};
+
+export type ListFranchiseApplicationsStatus = typeof ListFranchiseApplicationsStatus[keyof typeof ListFranchiseApplicationsStatus];
+
+
+export const ListFranchiseApplicationsStatus = {
+  draft: 'draft',
+  submitted: 'submitted',
+  needs_information: 'needs_information',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
 
 export type ListProvincesParams = {
 regionId?: string;

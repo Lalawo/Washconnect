@@ -63,7 +63,7 @@ import { requirePermission, type AccessContext } from "../lib/access-control";
 
 const router: IRouter = Router();
 
-async function scopedPartnerIds(context: AccessContext) {
+export async function scopedPartnerIds(context: AccessContext) {
   if (context.isPlatformAdmin) return null;
   const ids = new Set<string>();
   for (const scope of context.scopes) {
@@ -163,7 +163,7 @@ function hasWritableScope(context: AccessContext, scopeType: string, scopeId: st
   );
 }
 
-async function canManagePartnerProfile(context: AccessContext, partnerId: string) {
+export async function canManagePartnerProfile(context: AccessContext, partnerId: string) {
   if (context.isPlatformAdmin) return true;
   const [partner] = await db
     .select({ organizationId: partnersTable.organizationId })

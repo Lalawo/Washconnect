@@ -1420,6 +1420,517 @@ export const SetLocationPaymentMethodResponse = zod.object({
 
 
 /**
+ * @summary List franchise applications for platform review
+ */
+export const listFranchiseApplicationsQueryQMax = 160;
+
+export const listFranchiseApplicationsQueryLimitDefault = 25;
+export const listFranchiseApplicationsQueryLimitMax = 100;
+
+export const listFranchiseApplicationsQueryOffsetDefault = 0;
+export const listFranchiseApplicationsQueryOffsetMin = 0;
+
+
+
+export const ListFranchiseApplicationsQueryParams = zod.object({
+  "status": zod.enum(['draft', 'submitted', 'needs_information', 'approved', 'rejected']).optional(),
+  "provinceId": zod.coerce.string().uuid().optional(),
+  "q": zod.coerce.string().max(listFranchiseApplicationsQueryQMax).optional(),
+  "limit": zod.coerce.number().min(1).max(listFranchiseApplicationsQueryLimitMax).default(listFranchiseApplicationsQueryLimitDefault),
+  "offset": zod.coerce.number().min(listFranchiseApplicationsQueryOffsetMin).default(listFranchiseApplicationsQueryOffsetDefault)
+})
+
+export const ListFranchiseApplicationsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid().nullish(),
+  "partnerName": zod.string().nullish(),
+  "applicantType": zod.enum(['company', 'individual']),
+  "applicantName": zod.string(),
+  "contactName": zod.string(),
+  "contactEmail": zod.string(),
+  "contactPhone": zod.string(),
+  "provinceId": zod.string().uuid().nullish(),
+  "provinceName": zod.string().nullish(),
+  "investmentType": zod.string(),
+  "plannedLocationCount": zod.number(),
+  "status": zod.enum(['draft', 'submitted', 'needs_information', 'approved', 'rejected']),
+  "applicationNotes": zod.string(),
+  "reviewNotes": zod.string(),
+  "submittedAt": zod.coerce.date().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "reviewedBy": zod.string().uuid().nullish(),
+  "reviewerName": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "total": zod.number(),
+  "limit": zod.number(),
+  "offset": zod.number()
+})
+
+
+/**
+ * @summary Register a franchise applicant for platform review
+ */
+export const createFranchiseApplicationBodyApplicantNameMin = 2;
+export const createFranchiseApplicationBodyApplicantNameMax = 200;
+
+export const createFranchiseApplicationBodyContactNameMin = 2;
+export const createFranchiseApplicationBodyContactNameMax = 200;
+
+export const createFranchiseApplicationBodyContactEmailMax = 320;
+
+export const createFranchiseApplicationBodyContactPhoneMax = 40;
+
+export const createFranchiseApplicationBodyInvestmentTypeMin = 2;
+export const createFranchiseApplicationBodyInvestmentTypeMax = 120;
+
+export const createFranchiseApplicationBodyPlannedLocationCountMax = 10000;
+
+export const createFranchiseApplicationBodyApplicationNotesMax = 4000;
+
+
+
+export const CreateFranchiseApplicationBody = zod.object({
+  "partnerId": zod.string().uuid().nullish(),
+  "applicantType": zod.enum(['company', 'individual']),
+  "applicantName": zod.string().min(createFranchiseApplicationBodyApplicantNameMin).max(createFranchiseApplicationBodyApplicantNameMax),
+  "contactName": zod.string().min(createFranchiseApplicationBodyContactNameMin).max(createFranchiseApplicationBodyContactNameMax),
+  "contactEmail": zod.string().max(createFranchiseApplicationBodyContactEmailMax).optional(),
+  "contactPhone": zod.string().max(createFranchiseApplicationBodyContactPhoneMax).optional(),
+  "provinceId": zod.string().uuid().nullish(),
+  "investmentType": zod.string().min(createFranchiseApplicationBodyInvestmentTypeMin).max(createFranchiseApplicationBodyInvestmentTypeMax),
+  "plannedLocationCount": zod.number().min(1).max(createFranchiseApplicationBodyPlannedLocationCountMax),
+  "applicationNotes": zod.string().max(createFranchiseApplicationBodyApplicationNotesMax).optional()
+})
+
+
+/**
+ * @summary Update applicant details before review
+ */
+export const UpdateFranchiseApplicationParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateFranchiseApplicationBodyApplicantNameMin = 2;
+export const updateFranchiseApplicationBodyApplicantNameMax = 200;
+
+export const updateFranchiseApplicationBodyContactNameMin = 2;
+export const updateFranchiseApplicationBodyContactNameMax = 200;
+
+export const updateFranchiseApplicationBodyContactEmailMax = 320;
+
+export const updateFranchiseApplicationBodyContactPhoneMax = 40;
+
+export const updateFranchiseApplicationBodyInvestmentTypeMin = 2;
+export const updateFranchiseApplicationBodyInvestmentTypeMax = 120;
+
+export const updateFranchiseApplicationBodyPlannedLocationCountMax = 10000;
+
+export const updateFranchiseApplicationBodyApplicationNotesMax = 4000;
+
+
+
+export const UpdateFranchiseApplicationBody = zod.object({
+  "partnerId": zod.string().uuid().nullish(),
+  "applicantType": zod.enum(['company', 'individual']).optional(),
+  "applicantName": zod.string().min(updateFranchiseApplicationBodyApplicantNameMin).max(updateFranchiseApplicationBodyApplicantNameMax).optional(),
+  "contactName": zod.string().min(updateFranchiseApplicationBodyContactNameMin).max(updateFranchiseApplicationBodyContactNameMax).optional(),
+  "contactEmail": zod.string().max(updateFranchiseApplicationBodyContactEmailMax).optional(),
+  "contactPhone": zod.string().max(updateFranchiseApplicationBodyContactPhoneMax).optional(),
+  "provinceId": zod.string().uuid().nullish(),
+  "investmentType": zod.string().min(updateFranchiseApplicationBodyInvestmentTypeMin).max(updateFranchiseApplicationBodyInvestmentTypeMax).optional(),
+  "plannedLocationCount": zod.number().min(1).max(updateFranchiseApplicationBodyPlannedLocationCountMax).optional(),
+  "applicationNotes": zod.string().max(updateFranchiseApplicationBodyApplicationNotesMax).optional()
+})
+
+export const UpdateFranchiseApplicationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid().nullish(),
+  "partnerName": zod.string().nullish(),
+  "applicantType": zod.enum(['company', 'individual']),
+  "applicantName": zod.string(),
+  "contactName": zod.string(),
+  "contactEmail": zod.string(),
+  "contactPhone": zod.string(),
+  "provinceId": zod.string().uuid().nullish(),
+  "provinceName": zod.string().nullish(),
+  "investmentType": zod.string(),
+  "plannedLocationCount": zod.number(),
+  "status": zod.enum(['draft', 'submitted', 'needs_information', 'approved', 'rejected']),
+  "applicationNotes": zod.string(),
+  "reviewNotes": zod.string(),
+  "submittedAt": zod.coerce.date().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "reviewedBy": zod.string().uuid().nullish(),
+  "reviewerName": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Submit, request information, approve, or reject an application
+ */
+export const TransitionFranchiseApplicationParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const transitionFranchiseApplicationBodyReviewNotesMax = 4000;
+
+
+
+export const TransitionFranchiseApplicationBody = zod.object({
+  "status": zod.enum(['submitted', 'needs_information', 'approved', 'rejected']),
+  "reviewNotes": zod.string().max(transitionFranchiseApplicationBodyReviewNotesMax).optional(),
+  "partnerId": zod.string().uuid().nullish()
+})
+
+export const TransitionFranchiseApplicationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid().nullish(),
+  "partnerName": zod.string().nullish(),
+  "applicantType": zod.enum(['company', 'individual']),
+  "applicantName": zod.string(),
+  "contactName": zod.string(),
+  "contactEmail": zod.string(),
+  "contactPhone": zod.string(),
+  "provinceId": zod.string().uuid().nullish(),
+  "provinceName": zod.string().nullish(),
+  "investmentType": zod.string(),
+  "plannedLocationCount": zod.number(),
+  "status": zod.enum(['draft', 'submitted', 'needs_information', 'approved', 'rejected']),
+  "applicationNotes": zod.string(),
+  "reviewNotes": zod.string(),
+  "submittedAt": zod.coerce.date().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "reviewedBy": zod.string().uuid().nullish(),
+  "reviewerName": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Get franchise status, contract, territory, and history in the current partner scope
+ */
+export const GetFranchisePartnerProfileParams = zod.object({
+  "partnerId": zod.coerce.string().uuid()
+})
+
+export const getFranchisePartnerProfileResponseContractsItemEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getFranchisePartnerProfileResponseContractsItemEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getFranchisePartnerProfileResponseContractsItemRenewalAtRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getFranchisePartnerProfileResponseTerritoriesItemEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getFranchisePartnerProfileResponseTerritoriesItemEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GetFranchisePartnerProfileResponse = zod.object({
+  "partner": zod.object({
+  "id": zod.string().uuid(),
+  "organizationId": zod.string().uuid(),
+  "partnerCode": zod.string(),
+  "partnerName": zod.string(),
+  "contactName": zod.string(),
+  "contactEmail": zod.string(),
+  "contactPhone": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date().optional()
+}),
+  "applications": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid().nullish(),
+  "partnerName": zod.string().nullish(),
+  "applicantType": zod.enum(['company', 'individual']),
+  "applicantName": zod.string(),
+  "contactName": zod.string(),
+  "contactEmail": zod.string(),
+  "contactPhone": zod.string(),
+  "provinceId": zod.string().uuid().nullish(),
+  "provinceName": zod.string().nullish(),
+  "investmentType": zod.string(),
+  "plannedLocationCount": zod.number(),
+  "status": zod.enum(['draft', 'submitted', 'needs_information', 'approved', 'rejected']),
+  "applicationNotes": zod.string(),
+  "reviewNotes": zod.string(),
+  "submittedAt": zod.coerce.date().nullish(),
+  "reviewedAt": zod.coerce.date().nullish(),
+  "reviewedBy": zod.string().uuid().nullish(),
+  "reviewerName": zod.string().nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "contracts": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "applicationId": zod.string().uuid().nullish(),
+  "contractNumber": zod.string(),
+  "contractType": zod.enum(['franchise', 'renewal', 'amendment']),
+  "status": zod.enum(['draft', 'active', 'expired', 'terminated']),
+  "effectiveFrom": zod.string().regex(getFranchisePartnerProfileResponseContractsItemEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(getFranchisePartnerProfileResponseContractsItemEffectiveToRegExp).nullish(),
+  "renewalAt": zod.string().regex(getFranchisePartnerProfileResponseContractsItemRenewalAtRegExp).nullish(),
+  "committedLocationCount": zod.number(),
+  "developmentRights": zod.string(),
+  "termsSummary": zod.string(),
+  "documentLabel": zod.string(),
+  "documentReference": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "territories": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "contractId": zod.string().uuid(),
+  "scopeLevel": zod.enum(['province', 'district', 'ward']),
+  "provinceId": zod.string().uuid(),
+  "provinceName": zod.string(),
+  "districtId": zod.string().uuid().nullish(),
+  "districtName": zod.string().nullish(),
+  "wardId": zod.string().uuid().nullish(),
+  "wardName": zod.string().nullish(),
+  "territoryMode": zod.enum(['exclusive', 'non_exclusive', 'requires_approval', 'open']),
+  "status": zod.enum(['active', 'suspended', 'expired']),
+  "effectiveFrom": zod.string().regex(getFranchisePartnerProfileResponseTerritoriesItemEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(getFranchisePartnerProfileResponseTerritoriesItemEffectiveToRegExp).nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "action": zod.string(),
+  "entityType": zod.string(),
+  "entityId": zod.string(),
+  "actorName": zod.string(),
+  "beforeData": zod.record(zod.string(), zod.unknown()).nullish(),
+  "afterData": zod.record(zod.string(), zod.unknown()).nullish(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Add a contract and development commitments for a partner
+ */
+export const CreateFranchiseContractParams = zod.object({
+  "partnerId": zod.coerce.string().uuid()
+})
+
+export const createFranchiseContractBodyContractNumberMin = 2;
+export const createFranchiseContractBodyContractNumberMax = 80;
+
+export const createFranchiseContractBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createFranchiseContractBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createFranchiseContractBodyRenewalAtRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createFranchiseContractBodyCommittedLocationCountMin = 0;
+export const createFranchiseContractBodyCommittedLocationCountMax = 10000;
+
+export const createFranchiseContractBodyDevelopmentRightsMax = 4000;
+
+export const createFranchiseContractBodyTermsSummaryMax = 4000;
+
+export const createFranchiseContractBodyDocumentLabelMax = 200;
+
+export const createFranchiseContractBodyDocumentReferenceMax = 1000;
+
+
+
+export const CreateFranchiseContractBody = zod.object({
+  "applicationId": zod.string().uuid().nullish(),
+  "contractNumber": zod.string().min(createFranchiseContractBodyContractNumberMin).max(createFranchiseContractBodyContractNumberMax),
+  "contractType": zod.enum(['franchise', 'renewal', 'amendment']),
+  "status": zod.enum(['draft', 'active', 'expired', 'terminated']),
+  "effectiveFrom": zod.string().regex(createFranchiseContractBodyEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(createFranchiseContractBodyEffectiveToRegExp).nullish(),
+  "renewalAt": zod.string().regex(createFranchiseContractBodyRenewalAtRegExp).nullish(),
+  "committedLocationCount": zod.number().min(createFranchiseContractBodyCommittedLocationCountMin).max(createFranchiseContractBodyCommittedLocationCountMax).optional(),
+  "developmentRights": zod.string().max(createFranchiseContractBodyDevelopmentRightsMax).optional(),
+  "termsSummary": zod.string().max(createFranchiseContractBodyTermsSummaryMax).optional(),
+  "documentLabel": zod.string().max(createFranchiseContractBodyDocumentLabelMax).optional(),
+  "documentReference": zod.string().max(createFranchiseContractBodyDocumentReferenceMax).optional()
+})
+
+
+/**
+ * @summary Update a partner contract, renewal, commitment, or reference
+ */
+export const UpdateFranchiseContractParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateFranchiseContractBodyContractNumberMin = 2;
+export const updateFranchiseContractBodyContractNumberMax = 80;
+
+export const updateFranchiseContractBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateFranchiseContractBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateFranchiseContractBodyRenewalAtRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateFranchiseContractBodyCommittedLocationCountMin = 0;
+export const updateFranchiseContractBodyCommittedLocationCountMax = 10000;
+
+export const updateFranchiseContractBodyDevelopmentRightsMax = 4000;
+
+export const updateFranchiseContractBodyTermsSummaryMax = 4000;
+
+export const updateFranchiseContractBodyDocumentLabelMax = 200;
+
+export const updateFranchiseContractBodyDocumentReferenceMax = 1000;
+
+
+
+export const UpdateFranchiseContractBody = zod.object({
+  "contractNumber": zod.string().min(updateFranchiseContractBodyContractNumberMin).max(updateFranchiseContractBodyContractNumberMax).optional(),
+  "contractType": zod.enum(['franchise', 'renewal', 'amendment']).optional(),
+  "status": zod.enum(['draft', 'active', 'expired', 'terminated']).optional(),
+  "effectiveFrom": zod.string().regex(updateFranchiseContractBodyEffectiveFromRegExp).optional(),
+  "effectiveTo": zod.string().regex(updateFranchiseContractBodyEffectiveToRegExp).nullish(),
+  "renewalAt": zod.string().regex(updateFranchiseContractBodyRenewalAtRegExp).nullish(),
+  "committedLocationCount": zod.number().min(updateFranchiseContractBodyCommittedLocationCountMin).max(updateFranchiseContractBodyCommittedLocationCountMax).optional(),
+  "developmentRights": zod.string().max(updateFranchiseContractBodyDevelopmentRightsMax).optional(),
+  "termsSummary": zod.string().max(updateFranchiseContractBodyTermsSummaryMax).optional(),
+  "documentLabel": zod.string().max(updateFranchiseContractBodyDocumentLabelMax).optional(),
+  "documentReference": zod.string().max(updateFranchiseContractBodyDocumentReferenceMax).optional()
+})
+
+export const updateFranchiseContractResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateFranchiseContractResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateFranchiseContractResponseRenewalAtRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const UpdateFranchiseContractResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "applicationId": zod.string().uuid().nullish(),
+  "contractNumber": zod.string(),
+  "contractType": zod.enum(['franchise', 'renewal', 'amendment']),
+  "status": zod.enum(['draft', 'active', 'expired', 'terminated']),
+  "effectiveFrom": zod.string().regex(updateFranchiseContractResponseEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(updateFranchiseContractResponseEffectiveToRegExp).nullish(),
+  "renewalAt": zod.string().regex(updateFranchiseContractResponseRenewalAtRegExp).nullish(),
+  "committedLocationCount": zod.number(),
+  "developmentRights": zod.string(),
+  "termsSummary": zod.string(),
+  "documentLabel": zod.string(),
+  "documentReference": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Check overlapping franchise rights before saving
+ */
+export const checkFranchiseTerritoryConflictsBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const checkFranchiseTerritoryConflictsBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const CheckFranchiseTerritoryConflictsBody = zod.object({
+  "partnerId": zod.string().uuid(),
+  "contractId": zod.string().uuid(),
+  "scopeLevel": zod.enum(['province', 'district', 'ward']),
+  "provinceId": zod.string().uuid(),
+  "districtId": zod.string().uuid().nullish(),
+  "wardId": zod.string().uuid().nullish(),
+  "territoryMode": zod.enum(['exclusive', 'non_exclusive', 'requires_approval', 'open']),
+  "status": zod.enum(['active', 'suspended', 'expired']).optional(),
+  "effectiveFrom": zod.string().regex(checkFranchiseTerritoryConflictsBodyEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(checkFranchiseTerritoryConflictsBodyEffectiveToRegExp).nullish(),
+  "territoryId": zod.string().uuid().optional()
+})
+
+export const checkFranchiseTerritoryConflictsResponseConflictsItemEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const checkFranchiseTerritoryConflictsResponseConflictsItemEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const CheckFranchiseTerritoryConflictsResponse = zod.object({
+  "conflicts": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "partnerName": zod.string(),
+  "scopeLevel": zod.string(),
+  "scopeLabel": zod.string(),
+  "territoryMode": zod.string(),
+  "effectiveFrom": zod.string().regex(checkFranchiseTerritoryConflictsResponseConflictsItemEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(checkFranchiseTerritoryConflictsResponseConflictsItemEffectiveToRegExp).nullish(),
+  "exclusiveConflict": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Grant a geographic development right under a partner contract
+ */
+export const CreateFranchiseTerritoryParams = zod.object({
+  "partnerId": zod.coerce.string().uuid()
+})
+
+export const createFranchiseTerritoryBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createFranchiseTerritoryBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const CreateFranchiseTerritoryBody = zod.object({
+  "contractId": zod.string().uuid(),
+  "scopeLevel": zod.enum(['province', 'district', 'ward']),
+  "provinceId": zod.string().uuid(),
+  "districtId": zod.string().uuid().nullish(),
+  "wardId": zod.string().uuid().nullish(),
+  "territoryMode": zod.enum(['exclusive', 'non_exclusive', 'requires_approval', 'open']),
+  "status": zod.enum(['active', 'suspended', 'expired']).optional(),
+  "effectiveFrom": zod.string().regex(createFranchiseTerritoryBodyEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(createFranchiseTerritoryBodyEffectiveToRegExp).nullish(),
+  "acknowledgeConflicts": zod.boolean().optional()
+})
+
+
+/**
+ * @summary Update territory scope, mode, or effective dates
+ */
+export const UpdateFranchiseTerritoryParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateFranchiseTerritoryBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateFranchiseTerritoryBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const UpdateFranchiseTerritoryBody = zod.object({
+  "contractId": zod.string().uuid().optional(),
+  "scopeLevel": zod.enum(['province', 'district', 'ward']).optional(),
+  "provinceId": zod.string().uuid().optional(),
+  "districtId": zod.string().uuid().nullish(),
+  "wardId": zod.string().uuid().nullish(),
+  "territoryMode": zod.enum(['exclusive', 'non_exclusive', 'requires_approval', 'open']).optional(),
+  "status": zod.enum(['active', 'suspended', 'expired']).optional(),
+  "effectiveFrom": zod.string().regex(updateFranchiseTerritoryBodyEffectiveFromRegExp).optional(),
+  "effectiveTo": zod.string().regex(updateFranchiseTerritoryBodyEffectiveToRegExp).nullish(),
+  "acknowledgeConflicts": zod.boolean().optional()
+})
+
+export const updateFranchiseTerritoryResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateFranchiseTerritoryResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const UpdateFranchiseTerritoryResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "contractId": zod.string().uuid(),
+  "scopeLevel": zod.enum(['province', 'district', 'ward']),
+  "provinceId": zod.string().uuid(),
+  "provinceName": zod.string(),
+  "districtId": zod.string().uuid().nullish(),
+  "districtName": zod.string().nullish(),
+  "wardId": zod.string().uuid().nullish(),
+  "wardName": zod.string().nullish(),
+  "territoryMode": zod.enum(['exclusive', 'non_exclusive', 'requires_approval', 'open']),
+  "status": zod.enum(['active', 'suspended', 'expired']),
+  "effectiveFrom": zod.string().regex(updateFranchiseTerritoryResponseEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(updateFranchiseTerritoryResponseEffectiveToRegExp).nullish(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
  * @summary List regions visible to the current user
  */
 export const ListRegionsResponseItem = zod.object({

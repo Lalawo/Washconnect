@@ -67,6 +67,8 @@ const permissionSeeds = [
   ["reports.read", "reports", "read", "View operational reports"],
   ["payment_config.read", "payment_config", "read", "View payment method configuration in assigned scopes"],
   ["payment_config.write", "payment_config", "write", "Configure granted payment methods at assigned locations"],
+  ["franchise.read", "franchise", "read", "View franchise information in assigned partner scopes"],
+  ["franchise.write", "franchise", "write", "Manage franchise applications, contracts, and territory rights platform-wide"],
   ["technician.read", "technician", "read", "View technician work"],
 ] as const;
 
@@ -76,21 +78,25 @@ const permissionsByRole: Record<string, string[]> = {
     "portal.access", "tenancy.read", "tenancy.write", "operations.read", "operations.write",
     "branches.read", "devices.read", "devices.manage", "reports.read",
     "incidents.read", "incidents.write", "incidents.manage", "payment_config.read", "payment_config.write",
+    "franchise.read",
   ],
   partner_manager: [
     "portal.access", "tenancy.read", "tenancy.write", "operations.read", "operations.write",
     "branches.read", "devices.read", "devices.manage", "reports.read",
     "incidents.read", "incidents.write", "incidents.manage", "payment_config.read", "payment_config.write",
+    "franchise.read",
   ],
   organization_admin: [
     "portal.access", "tenancy.read", "tenancy.write", "operations.read", "operations.write",
     "branches.read", "devices.read", "devices.manage", "reports.read",
     "incidents.read", "incidents.write", "incidents.manage", "payment_config.read", "payment_config.write",
+    "franchise.read",
   ],
   brand_manager: [
     "portal.access", "tenancy.read", "tenancy.write", "operations.read", "operations.write",
     "branches.read", "devices.read", "devices.manage", "reports.read",
     "incidents.read", "incidents.write", "incidents.manage", "payment_config.read", "payment_config.write",
+    "franchise.read",
   ],
   location_manager: [
     "portal.access", "operations.read", "operations.write", "branches.read",

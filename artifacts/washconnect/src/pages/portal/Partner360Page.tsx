@@ -29,6 +29,7 @@ import {
   isSuperAdmin,
 } from "@/components/portal/PortalPrimitives";
 import { masterRecordHref, partnerStationReturnPath } from "@/lib/masterRecordNavigation";
+import { FranchisePartnerSection } from "./FranchisePartnerSection";
 
 const PAGE_SIZE = 15;
 
@@ -294,6 +295,8 @@ export function Partner360Page() {
             <Metric label="Khách hàng" value={partner360.summary.uniqueCustomers} icon={<UsersRound className="h-4 w-4" />} testId="metric-unique-customers" />
             <Metric label="Phương tiện" value={partner360.summary.uniqueVehicles} icon={<CarFront className="h-4 w-4" />} testId="metric-unique-vehicles" />
           </section>
+
+          <FranchisePartnerSection partnerId={partnerId} admin />
 
       <div className="grid gap-4 xl:grid-cols-[minmax(260px,300px)_minmax(0,1fr)]">
             <section className="order-2 xl:order-1" aria-labelledby="station-heading">

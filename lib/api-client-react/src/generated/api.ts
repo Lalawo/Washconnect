@@ -102,6 +102,20 @@ import type {
   ExportCustomersParams,
   ExportPaymentLedgerCsvParams,
   ExtendInput,
+  FranchiseApplication,
+  FranchiseApplicationInput,
+  FranchiseApplicationPage,
+  FranchiseApplicationTransitionInput,
+  FranchiseApplicationUpdate,
+  FranchiseContract,
+  FranchiseContractInput,
+  FranchiseContractUpdate,
+  FranchisePartnerProfile,
+  FranchiseTerritory,
+  FranchiseTerritoryConflictInput,
+  FranchiseTerritoryConflictResult,
+  FranchiseTerritorySaveInput,
+  FranchiseTerritoryUpdate,
   GetBranchCustomerDetailParams,
   GetBranchSettlementTermsParams,
   GetCustomerPortalBusinessUsageParams,
@@ -127,6 +141,7 @@ import type {
   ListDevicesParams,
   ListDistrictsParams,
   ListEligibleCustomerPackagesParams,
+  ListFranchiseApplicationsParams,
   ListIncidentAssigneesParams,
   ListIncidentsParams,
   ListOperationServicesParams,
@@ -3485,6 +3500,741 @@ export const useSetLocationPaymentMethod = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getSetLocationPaymentMethodMutationOptions(options));
+    }
+
+export const getListFranchiseApplicationsUrl = (params?: ListFranchiseApplicationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/franchise/applications?${stringifiedParams}` : `/api/v1/franchise/applications`
+}
+
+/**
+ * @summary List franchise applications for platform review
+ */
+export const listFranchiseApplications = async (params?: ListFranchiseApplicationsParams, options?: RequestInit): Promise<FranchiseApplicationPage> => {
+
+  return customFetch<FranchiseApplicationPage>(getListFranchiseApplicationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListFranchiseApplicationsQueryKey = (params?: ListFranchiseApplicationsParams,) => {
+    return [
+    `/api/v1/franchise/applications`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListFranchiseApplicationsQueryOptions = <TData = Awaited<ReturnType<typeof listFranchiseApplications>>, TError = ErrorType<void>>(params?: ListFranchiseApplicationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listFranchiseApplications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFranchiseApplicationsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFranchiseApplications>>> = ({ signal }) => listFranchiseApplications(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFranchiseApplications>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListFranchiseApplicationsQueryResult = NonNullable<Awaited<ReturnType<typeof listFranchiseApplications>>>
+export type ListFranchiseApplicationsQueryError = ErrorType<void>
+
+
+/**
+ * @summary List franchise applications for platform review
+ */
+
+export function useListFranchiseApplications<TData = Awaited<ReturnType<typeof listFranchiseApplications>>, TError = ErrorType<void>>(
+ params?: ListFranchiseApplicationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listFranchiseApplications>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListFranchiseApplicationsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateFranchiseApplicationUrl = () => {
+
+
+
+
+  return `/api/v1/franchise/applications`
+}
+
+/**
+ * @summary Register a franchise applicant for platform review
+ */
+export const createFranchiseApplication = async (franchiseApplicationInput: FranchiseApplicationInput, options?: RequestInit): Promise<FranchiseApplication> => {
+
+  return customFetch<FranchiseApplication>(getCreateFranchiseApplicationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      franchiseApplicationInput,)
+  }
+);}
+
+
+
+
+export const getCreateFranchiseApplicationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFranchiseApplication>>, TError,{data: BodyType<FranchiseApplicationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createFranchiseApplication>>, TError,{data: BodyType<FranchiseApplicationInput>}, TContext> => {
+
+const mutationKey = ['createFranchiseApplication'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFranchiseApplication>>, {data: BodyType<FranchiseApplicationInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createFranchiseApplication(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateFranchiseApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof createFranchiseApplication>>>
+    export type CreateFranchiseApplicationMutationBody = BodyType<FranchiseApplicationInput>
+    export type CreateFranchiseApplicationMutationError = ErrorType<void>
+
+    /**
+ * @summary Register a franchise applicant for platform review
+ */
+export const useCreateFranchiseApplication = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFranchiseApplication>>, TError,{data: BodyType<FranchiseApplicationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createFranchiseApplication>>,
+        TError,
+        {data: BodyType<FranchiseApplicationInput>},
+        TContext
+      > => {
+      return useMutation(getCreateFranchiseApplicationMutationOptions(options));
+    }
+
+export const getUpdateFranchiseApplicationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/franchise/applications/${id}`
+}
+
+/**
+ * @summary Update applicant details before review
+ */
+export const updateFranchiseApplication = async (id: string,
+    franchiseApplicationUpdate: FranchiseApplicationUpdate, options?: RequestInit): Promise<FranchiseApplication> => {
+
+  return customFetch<FranchiseApplication>(getUpdateFranchiseApplicationUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      franchiseApplicationUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateFranchiseApplicationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFranchiseApplication>>, TError,{id: string;data: BodyType<FranchiseApplicationUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateFranchiseApplication>>, TError,{id: string;data: BodyType<FranchiseApplicationUpdate>}, TContext> => {
+
+const mutationKey = ['updateFranchiseApplication'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateFranchiseApplication>>, {id: string;data: BodyType<FranchiseApplicationUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateFranchiseApplication(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateFranchiseApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof updateFranchiseApplication>>>
+    export type UpdateFranchiseApplicationMutationBody = BodyType<FranchiseApplicationUpdate>
+    export type UpdateFranchiseApplicationMutationError = ErrorType<void>
+
+    /**
+ * @summary Update applicant details before review
+ */
+export const useUpdateFranchiseApplication = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFranchiseApplication>>, TError,{id: string;data: BodyType<FranchiseApplicationUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateFranchiseApplication>>,
+        TError,
+        {id: string;data: BodyType<FranchiseApplicationUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateFranchiseApplicationMutationOptions(options));
+    }
+
+export const getTransitionFranchiseApplicationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/franchise/applications/${id}/transition`
+}
+
+/**
+ * @summary Submit, request information, approve, or reject an application
+ */
+export const transitionFranchiseApplication = async (id: string,
+    franchiseApplicationTransitionInput: FranchiseApplicationTransitionInput, options?: RequestInit): Promise<FranchiseApplication> => {
+
+  return customFetch<FranchiseApplication>(getTransitionFranchiseApplicationUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      franchiseApplicationTransitionInput,)
+  }
+);}
+
+
+
+
+export const getTransitionFranchiseApplicationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transitionFranchiseApplication>>, TError,{id: string;data: BodyType<FranchiseApplicationTransitionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof transitionFranchiseApplication>>, TError,{id: string;data: BodyType<FranchiseApplicationTransitionInput>}, TContext> => {
+
+const mutationKey = ['transitionFranchiseApplication'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transitionFranchiseApplication>>, {id: string;data: BodyType<FranchiseApplicationTransitionInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  transitionFranchiseApplication(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TransitionFranchiseApplicationMutationResult = NonNullable<Awaited<ReturnType<typeof transitionFranchiseApplication>>>
+    export type TransitionFranchiseApplicationMutationBody = BodyType<FranchiseApplicationTransitionInput>
+    export type TransitionFranchiseApplicationMutationError = ErrorType<void>
+
+    /**
+ * @summary Submit, request information, approve, or reject an application
+ */
+export const useTransitionFranchiseApplication = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transitionFranchiseApplication>>, TError,{id: string;data: BodyType<FranchiseApplicationTransitionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof transitionFranchiseApplication>>,
+        TError,
+        {id: string;data: BodyType<FranchiseApplicationTransitionInput>},
+        TContext
+      > => {
+      return useMutation(getTransitionFranchiseApplicationMutationOptions(options));
+    }
+
+export const getGetFranchisePartnerProfileUrl = (partnerId: string,) => {
+
+
+
+
+  return `/api/v1/franchise/partners/${partnerId}`
+}
+
+/**
+ * @summary Get franchise status, contract, territory, and history in the current partner scope
+ */
+export const getFranchisePartnerProfile = async (partnerId: string, options?: RequestInit): Promise<FranchisePartnerProfile> => {
+
+  return customFetch<FranchisePartnerProfile>(getGetFranchisePartnerProfileUrl(partnerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetFranchisePartnerProfileQueryKey = (partnerId: string,) => {
+    return [
+    `/api/v1/franchise/partners/${partnerId}`
+    ] as const;
+    }
+
+
+export const getGetFranchisePartnerProfileQueryOptions = <TData = Awaited<ReturnType<typeof getFranchisePartnerProfile>>, TError = ErrorType<void>>(partnerId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFranchisePartnerProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetFranchisePartnerProfileQueryKey(partnerId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getFranchisePartnerProfile>>> = ({ signal }) => getFranchisePartnerProfile(partnerId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(partnerId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getFranchisePartnerProfile>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetFranchisePartnerProfileQueryResult = NonNullable<Awaited<ReturnType<typeof getFranchisePartnerProfile>>>
+export type GetFranchisePartnerProfileQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get franchise status, contract, territory, and history in the current partner scope
+ */
+
+export function useGetFranchisePartnerProfile<TData = Awaited<ReturnType<typeof getFranchisePartnerProfile>>, TError = ErrorType<void>>(
+ partnerId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getFranchisePartnerProfile>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetFranchisePartnerProfileQueryOptions(partnerId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateFranchiseContractUrl = (partnerId: string,) => {
+
+
+
+
+  return `/api/v1/franchise/partners/${partnerId}/contracts`
+}
+
+/**
+ * @summary Add a contract and development commitments for a partner
+ */
+export const createFranchiseContract = async (partnerId: string,
+    franchiseContractInput: FranchiseContractInput, options?: RequestInit): Promise<FranchiseContract> => {
+
+  return customFetch<FranchiseContract>(getCreateFranchiseContractUrl(partnerId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      franchiseContractInput,)
+  }
+);}
+
+
+
+
+export const getCreateFranchiseContractMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFranchiseContract>>, TError,{partnerId: string;data: BodyType<FranchiseContractInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createFranchiseContract>>, TError,{partnerId: string;data: BodyType<FranchiseContractInput>}, TContext> => {
+
+const mutationKey = ['createFranchiseContract'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFranchiseContract>>, {partnerId: string;data: BodyType<FranchiseContractInput>}> = (props) => {
+          const {partnerId,data} = props ?? {};
+
+          return  createFranchiseContract(partnerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateFranchiseContractMutationResult = NonNullable<Awaited<ReturnType<typeof createFranchiseContract>>>
+    export type CreateFranchiseContractMutationBody = BodyType<FranchiseContractInput>
+    export type CreateFranchiseContractMutationError = ErrorType<void>
+
+    /**
+ * @summary Add a contract and development commitments for a partner
+ */
+export const useCreateFranchiseContract = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFranchiseContract>>, TError,{partnerId: string;data: BodyType<FranchiseContractInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createFranchiseContract>>,
+        TError,
+        {partnerId: string;data: BodyType<FranchiseContractInput>},
+        TContext
+      > => {
+      return useMutation(getCreateFranchiseContractMutationOptions(options));
+    }
+
+export const getUpdateFranchiseContractUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/franchise/contracts/${id}`
+}
+
+/**
+ * @summary Update a partner contract, renewal, commitment, or reference
+ */
+export const updateFranchiseContract = async (id: string,
+    franchiseContractUpdate: FranchiseContractUpdate, options?: RequestInit): Promise<FranchiseContract> => {
+
+  return customFetch<FranchiseContract>(getUpdateFranchiseContractUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      franchiseContractUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateFranchiseContractMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFranchiseContract>>, TError,{id: string;data: BodyType<FranchiseContractUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateFranchiseContract>>, TError,{id: string;data: BodyType<FranchiseContractUpdate>}, TContext> => {
+
+const mutationKey = ['updateFranchiseContract'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateFranchiseContract>>, {id: string;data: BodyType<FranchiseContractUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateFranchiseContract(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateFranchiseContractMutationResult = NonNullable<Awaited<ReturnType<typeof updateFranchiseContract>>>
+    export type UpdateFranchiseContractMutationBody = BodyType<FranchiseContractUpdate>
+    export type UpdateFranchiseContractMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a partner contract, renewal, commitment, or reference
+ */
+export const useUpdateFranchiseContract = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFranchiseContract>>, TError,{id: string;data: BodyType<FranchiseContractUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateFranchiseContract>>,
+        TError,
+        {id: string;data: BodyType<FranchiseContractUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateFranchiseContractMutationOptions(options));
+    }
+
+export const getCheckFranchiseTerritoryConflictsUrl = () => {
+
+
+
+
+  return `/api/v1/franchise/territory-conflicts`
+}
+
+/**
+ * @summary Check overlapping franchise rights before saving
+ */
+export const checkFranchiseTerritoryConflicts = async (franchiseTerritoryConflictInput: FranchiseTerritoryConflictInput, options?: RequestInit): Promise<FranchiseTerritoryConflictResult> => {
+
+  return customFetch<FranchiseTerritoryConflictResult>(getCheckFranchiseTerritoryConflictsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      franchiseTerritoryConflictInput,)
+  }
+);}
+
+
+
+
+export const getCheckFranchiseTerritoryConflictsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFranchiseTerritoryConflicts>>, TError,{data: BodyType<FranchiseTerritoryConflictInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof checkFranchiseTerritoryConflicts>>, TError,{data: BodyType<FranchiseTerritoryConflictInput>}, TContext> => {
+
+const mutationKey = ['checkFranchiseTerritoryConflicts'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof checkFranchiseTerritoryConflicts>>, {data: BodyType<FranchiseTerritoryConflictInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  checkFranchiseTerritoryConflicts(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CheckFranchiseTerritoryConflictsMutationResult = NonNullable<Awaited<ReturnType<typeof checkFranchiseTerritoryConflicts>>>
+    export type CheckFranchiseTerritoryConflictsMutationBody = BodyType<FranchiseTerritoryConflictInput>
+    export type CheckFranchiseTerritoryConflictsMutationError = ErrorType<void>
+
+    /**
+ * @summary Check overlapping franchise rights before saving
+ */
+export const useCheckFranchiseTerritoryConflicts = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof checkFranchiseTerritoryConflicts>>, TError,{data: BodyType<FranchiseTerritoryConflictInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof checkFranchiseTerritoryConflicts>>,
+        TError,
+        {data: BodyType<FranchiseTerritoryConflictInput>},
+        TContext
+      > => {
+      return useMutation(getCheckFranchiseTerritoryConflictsMutationOptions(options));
+    }
+
+export const getCreateFranchiseTerritoryUrl = (partnerId: string,) => {
+
+
+
+
+  return `/api/v1/franchise/partners/${partnerId}/territories`
+}
+
+/**
+ * @summary Grant a geographic development right under a partner contract
+ */
+export const createFranchiseTerritory = async (partnerId: string,
+    franchiseTerritorySaveInput: FranchiseTerritorySaveInput, options?: RequestInit): Promise<FranchiseTerritory> => {
+
+  return customFetch<FranchiseTerritory>(getCreateFranchiseTerritoryUrl(partnerId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      franchiseTerritorySaveInput,)
+  }
+);}
+
+
+
+
+export const getCreateFranchiseTerritoryMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFranchiseTerritory>>, TError,{partnerId: string;data: BodyType<FranchiseTerritorySaveInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createFranchiseTerritory>>, TError,{partnerId: string;data: BodyType<FranchiseTerritorySaveInput>}, TContext> => {
+
+const mutationKey = ['createFranchiseTerritory'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createFranchiseTerritory>>, {partnerId: string;data: BodyType<FranchiseTerritorySaveInput>}> = (props) => {
+          const {partnerId,data} = props ?? {};
+
+          return  createFranchiseTerritory(partnerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateFranchiseTerritoryMutationResult = NonNullable<Awaited<ReturnType<typeof createFranchiseTerritory>>>
+    export type CreateFranchiseTerritoryMutationBody = BodyType<FranchiseTerritorySaveInput>
+    export type CreateFranchiseTerritoryMutationError = ErrorType<void>
+
+    /**
+ * @summary Grant a geographic development right under a partner contract
+ */
+export const useCreateFranchiseTerritory = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createFranchiseTerritory>>, TError,{partnerId: string;data: BodyType<FranchiseTerritorySaveInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createFranchiseTerritory>>,
+        TError,
+        {partnerId: string;data: BodyType<FranchiseTerritorySaveInput>},
+        TContext
+      > => {
+      return useMutation(getCreateFranchiseTerritoryMutationOptions(options));
+    }
+
+export const getUpdateFranchiseTerritoryUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/franchise/territories/${id}`
+}
+
+/**
+ * @summary Update territory scope, mode, or effective dates
+ */
+export const updateFranchiseTerritory = async (id: string,
+    franchiseTerritoryUpdate: FranchiseTerritoryUpdate, options?: RequestInit): Promise<FranchiseTerritory> => {
+
+  return customFetch<FranchiseTerritory>(getUpdateFranchiseTerritoryUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      franchiseTerritoryUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateFranchiseTerritoryMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFranchiseTerritory>>, TError,{id: string;data: BodyType<FranchiseTerritoryUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateFranchiseTerritory>>, TError,{id: string;data: BodyType<FranchiseTerritoryUpdate>}, TContext> => {
+
+const mutationKey = ['updateFranchiseTerritory'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateFranchiseTerritory>>, {id: string;data: BodyType<FranchiseTerritoryUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateFranchiseTerritory(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateFranchiseTerritoryMutationResult = NonNullable<Awaited<ReturnType<typeof updateFranchiseTerritory>>>
+    export type UpdateFranchiseTerritoryMutationBody = BodyType<FranchiseTerritoryUpdate>
+    export type UpdateFranchiseTerritoryMutationError = ErrorType<void>
+
+    /**
+ * @summary Update territory scope, mode, or effective dates
+ */
+export const useUpdateFranchiseTerritory = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFranchiseTerritory>>, TError,{id: string;data: BodyType<FranchiseTerritoryUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateFranchiseTerritory>>,
+        TError,
+        {id: string;data: BodyType<FranchiseTerritoryUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateFranchiseTerritoryMutationOptions(options));
     }
 
 export const getListRegionsUrl = () => {

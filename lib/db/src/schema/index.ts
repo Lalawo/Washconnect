@@ -21,3 +21,4 @@ export * from "./packages";
 export * from "./operationFinance";
 export * from "./commerce";
 export * from "./paymentConfiguration";
+export * from "./franchise";

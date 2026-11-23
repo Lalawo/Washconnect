@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { FranchisePartnerSection } from "./FranchisePartnerSection";
 import { useQueryClient } from "@tanstack/react-query";
 import { Building2, Pencil, Phone, UsersRound } from "lucide-react";
 import {
@@ -148,6 +149,7 @@ export function PartnerProfilePage() {
       ) : (
         <Panel className="p-8 text-center"><p className="font-semibold text-[#334b4d]">Chưa có hồ sơ đối tác trong phạm vi</p><p className="mt-1 text-xs text-[#7b8e8c]">Hãy nhờ Super Admin gán tài khoản vào một đối tác hoặc tổ chức.</p></Panel>
       )}
+      {isPartner && partners.map((partner) => <FranchisePartnerSection key={partner.id} partnerId={partner.id} />)}
 
       {editing && (
         <Dialog title="Cập nhật hồ sơ đối tác" onClose={() => setEditing(null)}>
