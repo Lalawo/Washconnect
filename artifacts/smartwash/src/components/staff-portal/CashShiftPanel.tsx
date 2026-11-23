@@ -27,7 +27,7 @@ function errorText(error: unknown) {
   return candidate.data?.error || candidate.message || "Không thể hoàn tất thao tác.";
 }
 
-export function CashShiftPanel({ branchId }: { branchId: number }) {
+export function CashShiftPanel({ branchId, canManage }: { branchId: number; canManage: boolean }) {
   const queryClient = useQueryClient();
   const shiftKey = getGetOperationShiftQueryKey({ branchId });
   const transactionsParams = { branchId, date: businessDate() };
@@ -67,6 +67,7 @@ export function CashShiftPanel({ branchId }: { branchId: number }) {
   };
 
   const startShift = () => {
+    if (!canManage) return;
     setError("");
     setNotice("");
     openShift.mutate({ data: {
@@ -82,7 +83,7 @@ export function CashShiftPanel({ branchId }: { branchId: number }) {
   };
 
   const finishShift = () => {
-    if (!shift) return;
+    if (!canManage || !shift) return;
     setError("");
     setNotice("");
     closeShift.mutate({ id: shift.id, data: {
@@ -100,7 +101,7 @@ export function CashShiftPanel({ branchId }: { branchId: number }) {
   };
 
   const submitRefund = () => {
-    if (!refundTarget) return;
+    if (!canManage || !refundTarget) return;
     setError("");
     refundTransaction.mutate({
       id: refundTarget.id,
@@ -123,6 +124,7 @@ export function CashShiftPanel({ branchId }: { branchId: number }) {
   };
 
   const submitAdjustment = () => {
+    if (!canManage) return;
     setError("");
     createAdjustment.mutate({ data: {
       branchId,
@@ -160,37 +162,39 @@ export function CashShiftPanel({ branchId }: { branchId: number }) {
         <div><small>TIỀN MẶT DỰ KIẾN</small><strong>{money(shift.totals.expectedCash)}</strong></div>
         <div><small>THU QR / VÍ</small><strong>{money(shift.totals.qr + shift.totals.wallet)}</strong></div>
         <div><small>SỐ GIAO DỊCH</small><strong>{shift.totals.transactionCount}</strong></div>
-        <label className="sw-cash-field"><span>Tiền mặt kiểm đếm</span><input type="number" min="0" step="1000" value={countedCash} onChange={(event) => setCountedCash(event.target.value)} placeholder={String(shift.totals.expectedCash)} /></label>
-        <label className="sw-cash-field"><span>Ghi chú đóng ca</span><input value={closingNote} onChange={(event) => setClosingNote(event.target.value)} maxLength={300} placeholder="Ghi chú nếu có chênh lệch" /></label>
-        <button className="sw-cash-button" onClick={finishShift} disabled={closeShift.isPending || countedCash === "" || Number(countedCash) < 0}>
-          {closeShift.isPending ? <RefreshCw size={14} className="sw-spin" /> : <LockKeyhole size={14} />} {closeShift.isPending ? "Đang đóng ca…" : "Đóng ca"}
-        </button>
+        {canManage ? <>
+          <label className="sw-cash-field"><span>Tiền mặt kiểm đếm</span><input type="number" min="0" step="1000" value={countedCash} onChange={(event) => setCountedCash(event.target.value)} placeholder={String(shift.totals.expectedCash)} data-testid="input-cash-counted" /></label>
+          <label className="sw-cash-field"><span>Ghi chú đóng ca</span><input value={closingNote} onChange={(event) => setClosingNote(event.target.value)} maxLength={300} placeholder="Ghi chú nếu có chênh lệch" data-testid="input-cash-closing-note" /></label>
+          <button className="sw-cash-button" onClick={finishShift} disabled={closeShift.isPending || countedCash === "" || Number(countedCash) < 0} data-testid="button-close-cash-shift">
+            {closeShift.isPending ? <RefreshCw size={14} className="sw-spin" /> : <LockKeyhole size={14} />} {closeShift.isPending ? "Đang đóng ca…" : "Đóng ca"}
+          </button>
+        </> : <p className="col-span-full rounded-lg border border-[#5c5034] bg-[#242117] px-3 py-2 text-xs text-[#ddc982]" role="note">Bạn chỉ có quyền xem ca và giao dịch. Nhân viên thu ngân hoặc quản lý được cấp quyền có thể đóng ca.</p>}
       </div>
     ) : (
-      <div className="sw-cash-open-row">
-        <label className="sw-cash-field"><span>Tiền đầu ca</span><input type="number" min="0" step="1000" value={openingCash} onChange={(event) => setOpeningCash(event.target.value)} /></label>
-        <button className="sw-cash-button" onClick={startShift} disabled={openShift.isPending || Number(openingCash) < 0}>
+      canManage ? <div className="sw-cash-open-row">
+        <label className="sw-cash-field"><span>Tiền đầu ca</span><input type="number" min="0" step="1000" value={openingCash} onChange={(event) => setOpeningCash(event.target.value)} data-testid="input-cash-opening" /></label>
+        <button className="sw-cash-button" onClick={startShift} disabled={openShift.isPending || Number(openingCash) < 0} data-testid="button-open-cash-shift">
           {openShift.isPending ? <RefreshCw size={14} className="sw-spin" /> : <UnlockKeyhole size={14} />} {openShift.isPending ? "Đang mở ca…" : "Mở ca"}
         </button>
-      </div>
+      </div> : <p className="rounded-lg border border-[#5c5034] bg-[#242117] px-3 py-3 text-xs text-[#ddc982]" role="note">Chưa có ca mở. Tài khoản của bạn chỉ có quyền xem; hãy nhờ nhân viên thu ngân hoặc quản lý mở ca.</p>
     )}
 
     {(notice || error) && <div className={`sw-cash-notice ${error ? "is-error" : ""}`} role="status">{error || notice}</div>}
 
     <div className="sw-cash-transactions">
-      <div className="sw-cash-transactions-head"><strong>Giao dịch hôm nay</strong><div><span>{transactions.length} bản ghi</span>{shift && <button type="button" onClick={() => { setAdjustmentOpen(true); setError(""); }} className="sw-cash-adjust-button">Điều chỉnh</button>}</div></div>
+      <div className="sw-cash-transactions-head"><strong>Giao dịch hôm nay</strong><div><span>{transactions.length} bản ghi</span>{canManage && shift && <button type="button" onClick={() => { setAdjustmentOpen(true); setError(""); }} className="sw-cash-adjust-button" data-testid="button-cash-adjustment">Điều chỉnh</button>}</div></div>
       {transactionsQuery.isLoading ? <p className="sw-cash-loading"><RefreshCw size={13} className="sw-spin" />Đang tải sổ giao dịch…</p> : transactionsQuery.isError ? <p className="sw-cash-error">Không tải được sổ giao dịch.</p> : transactions.length === 0 ? <p className="sw-cash-empty">Chưa có giao dịch trong ngày.</p> : (
         <div className="sw-cash-transaction-list">
           {transactions.slice(0, 8).map((transaction) => <div className="sw-cash-transaction" key={transaction.id}>
             <div><strong>{transaction.transactionType === "refund" ? "Hoàn tiền" : transaction.transactionType === "benefit_redemption" ? "Dùng gói" : transaction.transactionType === "corporate_credit" ? "Công nợ doanh nghiệp" : "Thanh toán"}</strong><small>{transaction.publicId} · {new Date(transaction.createdAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} · {transaction.paymentMethod.toUpperCase()}</small></div>
             <b className={transaction.amount < 0 ? "is-negative" : ""}>{money(transaction.amount)}</b>
-            {shift && transaction.transactionType === "payment" && remainingRefund(transaction) > 0 && <button type="button" onClick={() => { setRefundTarget(transaction); setRefundAmount(String(remainingRefund(transaction))); setRefundReason(""); setError(""); }} aria-label={`Hoàn tiền giao dịch ${transaction.publicId}`}><RotateCcw size={14} /></button>}
+            {canManage && shift && transaction.transactionType === "payment" && remainingRefund(transaction) > 0 && <button type="button" onClick={() => { setRefundTarget(transaction); setRefundAmount(String(remainingRefund(transaction))); setRefundReason(""); setError(""); }} aria-label={`Hoàn tiền giao dịch ${transaction.publicId}`} data-testid={`button-refund-${transaction.id}`}><RotateCcw size={14} /></button>}
           </div>)}
         </div>
       )}
     </div>
 
-    {refundTarget && <div className="sw-refund-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setRefundTarget(null); }}>
+    {canManage && refundTarget && <div className="sw-refund-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setRefundTarget(null); }}>
       <section className="sw-refund-dialog" role="dialog" aria-modal="true" aria-label="Ghi nhận hoàn tiền">
         <div><span className="sw-eyebrow">GIAO DỊCH {refundTarget.publicId}</span><h3>Ghi nhận hoàn tiền</h3><p>Số còn có thể hoàn tối đa {money(remainingRefund(refundTarget))}. Ví khách hàng được cộng lại tự động nếu giao dịch dùng ví.</p></div>
         <label className="sw-cash-field"><span>Số tiền hoàn</span><input type="number" min="1" max={remainingRefund(refundTarget)} step="1000" value={refundAmount} onChange={(event) => setRefundAmount(event.target.value)} /></label>
@@ -199,7 +203,7 @@ export function CashShiftPanel({ branchId }: { branchId: number }) {
         <div className="sw-refund-actions"><button type="button" onClick={() => setRefundTarget(null)}>Hủy</button><button type="button" onClick={submitRefund} disabled={refundTransaction.isPending || !refundReason.trim() || Number(refundAmount) <= 0 || Number(refundAmount) > remainingRefund(refundTarget)}>{refundTransaction.isPending ? <RefreshCw size={14} className="sw-spin" /> : <Check size={14} />} Xác nhận hoàn</button></div>
       </section>
     </div>}
-    {adjustmentOpen && <div className="sw-refund-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAdjustmentOpen(false); }}>
+    {canManage && adjustmentOpen && <div className="sw-refund-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setAdjustmentOpen(false); }}>
       <section className="sw-refund-dialog" role="dialog" aria-modal="true" aria-label="Ghi nhận điều chỉnh">
         <div><span className="sw-eyebrow">CA {shift?.id}</span><h3>Ghi nhận điều chỉnh</h3><p>Nhập số dương để cộng, số âm để trừ. Điều chỉnh tiền mặt sẽ cập nhật tiền mặt dự kiến khi đóng ca.</p></div>
         <label className="sw-cash-field"><span>Số tiền điều chỉnh</span><input type="number" step="1000" value={adjustmentAmount} onChange={(event) => setAdjustmentAmount(event.target.value)} placeholder="Ví dụ: -50000" /></label>

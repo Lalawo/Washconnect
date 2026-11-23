@@ -3,6 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   getGetDeviceTelemetryQueryKey,
   getGetMeQueryKey,
+  getGetOperationLocationContextQueryKey,
   getListDeviceEventsQueryKey,
   getListDeviceMaintenanceQueryKey,
   getListDevicesQueryKey,
@@ -10,6 +11,7 @@ import {
   useCreateDeviceMaintenance,
   useGetDeviceTelemetry,
   useGetMe,
+  useGetOperationLocationContext,
   useListBranches,
   useListDeviceEvents,
   useListDeviceMaintenance,
@@ -51,6 +53,20 @@ export function StaffDevicesPage() {
   const branchesQuery = useListBranches({ query: { queryKey: getListBranchesQueryKey() } });
   const [branchId, setBranchId] = useState<number | undefined>();
   const [selectedDeviceId, setSelectedDeviceId] = useState<number | null>(null);
+  const branches = branchesQuery.data ?? [];
+  const selectedBranchId = branches.some((branch) => branch.id === branchId)
+    ? branchId
+    : branches[0]?.id;
+  const selectedBranch = branches.find((branch) => branch.id === selectedBranchId);
+  const canReadSiteContext = me.data?.permissions.includes("operations.read") ?? false;
+  const locationContextParams = { branchId: selectedBranchId ?? 0 };
+  const locationContextQuery = useGetOperationLocationContext(locationContextParams, {
+    query: {
+      queryKey: getGetOperationLocationContextQueryKey(locationContextParams),
+      enabled: Boolean(selectedBranchId && canReadSiteContext),
+      retry: 1,
+    },
+  });
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
   const [issueMessage, setIssueMessage] = useState("");
@@ -61,13 +77,13 @@ export function StaffDevicesPage() {
     title: "",
     scheduledAt: dateTimeInput(new Date(Date.now() + 60 * 60 * 1000)),
   });
-  const deviceParams: ListDevicesParams = branchId ? { branchId } : {};
+  const deviceParams: ListDevicesParams = selectedBranchId ? { branchId: selectedBranchId } : {};
   const devicesQuery = useListDevices(deviceParams, {
-    query: { queryKey: getListDevicesQueryKey(deviceParams), refetchInterval: 30000 },
+    query: { queryKey: getListDevicesQueryKey(deviceParams), enabled: Boolean(selectedBranchId), refetchInterval: 30000 },
   });
-  const maintenanceParams = branchId ? { branchId } : {};
+  const maintenanceParams = selectedBranchId ? { branchId: selectedBranchId } : {};
   const maintenanceQuery = useListDeviceMaintenance(maintenanceParams, {
-    query: { queryKey: getListDeviceMaintenanceQueryKey(maintenanceParams), refetchInterval: 60000 },
+    query: { queryKey: getListDeviceMaintenanceQueryKey(maintenanceParams), enabled: Boolean(selectedBranchId), refetchInterval: 60000 },
   });
   const selectedDevice = devicesQuery.data?.find((device) => device.id === selectedDeviceId);
   const telemetryQuery = useGetDeviceTelemetry(selectedDeviceId ?? 0, {
@@ -189,7 +205,7 @@ export function StaffDevicesPage() {
         <div className="mt-2 flex flex-wrap items-end justify-between gap-3">
           <div><h1 className="text-2xl font-semibold text-[#edf7f5]">Thiết bị & bảo trì</h1><p className="mt-1 max-w-2xl text-sm leading-6 text-[#9bb4b0]">Xem thiết bị trong chi nhánh được cấp, theo dõi thông số và cập nhật lịch bảo trì.</p></div>
           <label className="min-w-56 space-y-1 text-xs font-semibold text-[#9bb4b0]">Chi nhánh
-            <select value={branchId ?? ""} onChange={(event) => setBranchId(event.target.value ? Number(event.target.value) : undefined)} className="h-9 w-full rounded-md border border-[#365257] bg-[#0e1a1e] px-2.5 text-sm text-[#edf7f5]"><option value="">Tất cả chi nhánh được cấp</option>{(branchesQuery.data ?? []).map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select>
+            <select value={selectedBranchId ?? ""} onChange={(event) => setBranchId(event.target.value ? Number(event.target.value) : undefined)} className="h-9 w-full rounded-md border border-[#365257] bg-[#0e1a1e] px-2.5 text-sm text-[#edf7f5]" data-testid="select-device-branch"><option value="" disabled>Chưa có chi nhánh được cấp</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select>
           </label>
         </div>
         <p className="mt-3 text-[11px] text-[#83a39e]">Lệnh khởi động lại trong môi trường phát triển chỉ được ghi thành mô phỏng; không điều khiển phần cứng.</p>
@@ -204,6 +220,22 @@ export function StaffDevicesPage() {
         <StaffMetric label="Đang kết nối" value={devices.filter((device) => device.status === "online").length} />
         <StaffMetric label="Offline / lỗi" value={devices.filter((device) => ["offline", "error"].includes(device.status)).length} />
       </div>
+
+      <section className="rounded-2xl border border-[#283d41] bg-[#111c20] p-5" aria-labelledby="staff-bays-heading" data-testid="staff-bay-overview">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#6dd4c3]">Cấu hình điểm làm việc</p><h2 id="staff-bays-heading" className="mt-1 text-lg font-semibold text-[#edf7f5]">Khu vực, làn & khoang</h2><p className="mt-1 text-xs text-[#91aaa5]">{selectedBranch?.name ?? "Chưa có chi nhánh được cấp"}</p></div>
+          {locationContextQuery.isLoading && <span className="text-xs text-[#91aaa5]" role="status">Đang tải cấu hình…</span>}
+        </div>
+        {!selectedBranchId ? <p className="mt-4 rounded-lg border border-[#5c5034] bg-[#242117] p-3 text-xs text-[#ddc982]">Tài khoản chưa được gán điểm làm việc.</p>
+          : !canReadSiteContext ? <p className="mt-4 rounded-lg border border-[#5c5034] bg-[#242117] p-3 text-xs text-[#ddc982]">Chưa được cấp quyền xem cấu hình khu vực và khoang. Danh sách thiết bị vẫn được giới hạn theo điểm làm việc.</p>
+            : locationContextQuery.isError ? <div className="mt-4 rounded-lg border border-[#684246] bg-[#2a1d1c] p-3 text-xs text-[#ffd0c4]" role="alert">Không tải được cấu hình khu vực và khoang. <button type="button" className="ml-1 font-semibold underline" onClick={() => void locationContextQuery.refetch()}>Thử lại</button></div>
+              : locationContextQuery.data?.linked ? <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="rounded-xl border border-[#283d41] bg-[#0d171a] p-4"><h3 className="text-xs font-semibold text-[#bdd1cd]">Khu vực</h3><div className="mt-2 flex flex-wrap gap-1.5">{locationContextQuery.data.zones.length ? locationContextQuery.data.zones.map((zone) => <span key={zone.zoneCode} className="rounded-full border border-[#355459] bg-[#1a3438] px-2.5 py-1 text-[10px] text-[#a9e6d9]">{zone.zoneName}</span>) : <span className="text-xs text-[#829a96]">Chưa cấu hình</span>}</div></div>
+                <div className="rounded-xl border border-[#283d41] bg-[#0d171a] p-4"><h3 className="text-xs font-semibold text-[#bdd1cd]">Làn xe</h3><div className="mt-2 flex flex-wrap gap-1.5">{locationContextQuery.data.lanes.length ? locationContextQuery.data.lanes.map((lane) => <span key={lane.laneCode} className="rounded-full border border-[#355459] bg-[#1a3438] px-2.5 py-1 text-[10px] text-[#a9e6d9]">{lane.laneName} · {lane.direction === "entry" ? "Vào" : lane.direction === "exit" ? "Ra" : "Hai chiều"}</span>) : <span className="text-xs text-[#829a96]">Chưa cấu hình</span>}</div></div>
+                <div className="rounded-xl border border-[#283d41] bg-[#0d171a] p-4"><h3 className="text-xs font-semibold text-[#bdd1cd]">Khoang làm việc</h3><div className="mt-2 flex flex-wrap gap-1.5">{locationContextQuery.data.bays.length ? locationContextQuery.data.bays.map((bay) => <span key={bay.bayCode} className={`rounded-full border px-2.5 py-1 text-[10px] ${bay.status === "maintenance" ? "border-[#715a3b] bg-[#352a1d] text-[#e8c98b]" : "border-[#2d5554] bg-[#173b3a] text-[#a9e6d9]"}`}>{bay.zoneName} / {bay.bayName}{bay.machineConfigured ? " · Có máy" : ""}</span>) : <span className="text-xs text-[#829a96]">Chưa cấu hình</span>}</div></div>
+              </div>
+              : <p className="mt-4 rounded-lg border border-[#5c5034] bg-[#242117] p-3 text-xs text-[#ddc982]">Điểm làm việc chưa được liên kết với cấu hình Wash Site.</p>}
+      </section>
 
       <Card className="overflow-hidden border-[#283d41] bg-[#111c20] text-[#eaf4f1]">
         <CardContent className="p-0">

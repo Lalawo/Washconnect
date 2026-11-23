@@ -7,6 +7,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import StaffShell from "@/components/layout/StaffShell";
 import { StaffDevicesPage, StaffIncidentsPage, StaffOperationsPage, StaffSupportPage, StaffTechnicianPage } from "@/pages/staff-portal";
+import { StaffCashPage, StaffCustomersPage, StaffModuleStatusPage } from "@/pages/staff-portal/StaffModulePages";
 import CustomerPortal from "@/pages/customer-portal";
 import BusinessPortal from "@/pages/business-portal";
 import { clerkAppearance, clerkProxyUrl, basePath, stripBase } from "@/auth/clerk";
@@ -82,7 +83,7 @@ function PortalAccessNotice({ title, description }: { title: string; description
   return <main className="flex min-h-screen items-center justify-center bg-[#0d1418] p-5"><section className="max-w-xl rounded-2xl border border-[#2b4549] bg-[#111d21] p-7 text-center sm:p-9"><ShieldCheck className="mx-auto h-9 w-9 text-[#55ddc7]" /><p className="mt-5 text-[10px] font-bold uppercase tracking-[.18em] text-[#77c9bc]">SmartWash / Cổng nhân viên</p><h1 className="mt-2 text-2xl font-semibold text-[#edf7f5]">{title}</h1><p className="mt-3 text-sm leading-6 text-[#9cb4b0]">{description}</p><Link href="/sign-in" className="mt-5 inline-flex rounded-lg border border-[#365255] px-4 py-2.5 text-sm font-semibold text-[#cae0dc] hover:bg-white/5">Đăng nhập tài khoản khác</Link></section></main>;
 }
 
-function StaffGate({ children }: { children: ReactNode }) {
+function StaffGate({ children, permission }: { children: ReactNode; permission?: string }) {
   const { isLoaded, isSignedIn } = useAuth();
   const hasDevelopmentAccess =
     import.meta.env.DEV && sessionStorage.getItem("washconnect-dev-portal") === "staff";
@@ -97,6 +98,9 @@ function StaffGate({ children }: { children: ReactNode }) {
   const isStaff = access.data.roles.some((role) => role.portalType === "staff");
   if (!isStaff) {
     return <PortalAccessNotice title="Tài khoản thuộc cổng quản trị" description="Vai trò hiện tại không phải nhân viên tại cơ sở. Hãy dùng WashConnect để quản lý đối tác và phân quyền." />;
+  }
+  if (permission && !access.data.permissions.includes(permission)) {
+    return <main className="flex min-h-screen items-center justify-center bg-[#0d1418] p-5"><section className="max-w-xl rounded-2xl border border-[#2b4549] bg-[#111d21] p-7 text-center"><ShieldCheck className="mx-auto h-8 w-8 text-[#55ddc7]" /><h1 className="mt-4 text-xl font-semibold text-[#edf7f5]">Chưa được cấp quyền cho chức năng này</h1><p className="mt-2 text-sm leading-6 text-[#9cb4b0]">Liên hệ quản lý để kiểm tra quyền truy cập và phạm vi điểm làm việc.</p><Link href="/staff" className="mt-5 inline-flex rounded-lg bg-[#37d6c2] px-4 py-2.5 text-sm font-semibold text-[#0c1820]" data-testid="link-staff-permission-home">Về tổng quan</Link></section></main>;
   }
   return <StaffShell auth={access.data}>{children}</StaffShell>;
 }
@@ -148,11 +152,21 @@ function ClerkProviderWithRoutes() {
           <Route path="/customer/businesses"><CustomerGate><CustomerPortal page="businesses" /></CustomerGate></Route>
           <Route path="/business/:businessId">{(params) => <BusinessGate><BusinessPortal businessId={params.businessId} /></BusinessGate>}</Route>
           <Route path="/business"><BusinessGate><BusinessPortal /></BusinessGate></Route>
-          <Route path="/staff"><StaffGate><StaffOperationsPage /></StaffGate></Route>
-          <Route path="/staff/technician"><StaffGate><StaffTechnicianPage /></StaffGate></Route>
-           <Route path="/staff/devices"><StaffGate><StaffDevicesPage /></StaffGate></Route>
-          <Route path="/staff/support"><StaffGate><StaffSupportPage /></StaffGate></Route>
-          <Route path="/staff/incidents"><StaffGate><StaffIncidentsPage /></StaffGate></Route>
+          <Route path="/staff"><StaffGate permission="operations.read"><StaffOperationsPage view="dashboard" /></StaffGate></Route>
+          <Route path="/staff/check-in"><StaffGate permission="operations.write"><StaffOperationsPage view="check-in" /></StaffGate></Route>
+          <Route path="/staff/orders"><StaffGate permission="operations.read"><StaffOperationsPage view="orders" /></StaffGate></Route>
+          <Route path="/staff/queue"><StaffGate permission="operations.read"><StaffOperationsPage view="queue" /></StaffGate></Route>
+          <Route path="/staff/operations"><StaffGate permission="operations.read"><StaffTechnicianPage view="operations" /></StaffGate></Route>
+          <Route path="/staff/technician"><StaffGate permission="operations.read"><StaffTechnicianPage view="operations" /></StaffGate></Route>
+          <Route path="/staff/devices"><StaffGate permission="devices.read"><StaffDevicesPage /></StaffGate></Route>
+          <Route path="/staff/quality-control"><StaffGate permission="operations.read"><StaffOperationsPage view="quality" /></StaffGate></Route>
+          <Route path="/staff/handover"><StaffGate permission="operations.read"><StaffOperationsPage view="handover" /></StaffGate></Route>
+          <Route path="/staff/customers"><StaffGate permission="customers.read"><StaffCustomersPage /></StaffGate></Route>
+          <Route path="/staff/cash"><StaffGate permission="operations.read"><StaffCashPage /></StaffGate></Route>
+          <Route path="/staff/reports"><StaffGate permission="reports.read"><StaffModuleStatusPage module="reports" /></StaffGate></Route>
+          <Route path="/staff/settings"><StaffGate permission="branches.read"><StaffModuleStatusPage module="settings" /></StaffGate></Route>
+          <Route path="/staff/support"><StaffGate permission="customers.read"><StaffSupportPage /></StaffGate></Route>
+          <Route path="/staff/incidents"><StaffGate permission="incidents.read"><StaffIncidentsPage /></StaffGate></Route>
           <Route path="/admin/*?" component={AdminRedirect} />
           <Route><main className="mx-auto max-w-3xl px-5 py-20"><p className="text-xs font-bold uppercase tracking-[.18em] text-[#69827a]">404 / SmartWash</p><h1 className="sw-display mt-3 text-4xl font-bold">Không tìm thấy trang</h1><p className="mt-3 text-sm text-[#697772]">Địa chỉ cổng này hiện không khả dụng.</p><Link href="/" className="mt-5 inline-flex rounded-xl bg-[#28685b] px-4 py-2.5 text-sm font-bold text-[#fffdf8]" data-testid="link-not-found-home">Về trang chọn cổng</Link></main></Route>
         </Switch>
