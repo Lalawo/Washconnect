@@ -117,25 +117,25 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <Link href={`/partners/${partner.id}`} className="group inline-flex max-w-full items-center gap-1 text-left text-sm font-semibold text-[#2e4648] hover:text-[#176c70]" data-testid={`link-partner-360-mobile-${partner.id}`}>
-                        <span className="truncate">{partner.partnerName}</span>
+                        <span className="break-all" data-testid={`text-partner-name-mobile-${partner.id}`}>{partner.partnerName}</span>
                         <ArrowUpRight className="h-3 w-3 shrink-0 opacity-60 transition-opacity group-hover:opacity-100" />
                       </Link>
-                      <p className="mt-0.5 font-mono text-[10px] tracking-wide text-[#718481]" data-testid={`text-partner-code-mobile-${partner.id}`}>{partner.partnerCode}</p>
+                      <p className="mt-0.5 break-all font-mono text-[10px] tracking-wide text-[#718481]" data-testid={`text-partner-code-mobile-${partner.id}`}>{partner.partnerCode}</p>
                     </div>
                     <span data-testid={`status-partner-mobile-${partner.id}`}><StatusTag value={partner.status} /></span>
                   </div>
-                  <p className="mt-2 truncate text-xs font-medium text-[#526c6b]" data-testid={`text-partner-organization-mobile-${partner.id}`}>{organizationName(partner.organizationId)}</p>
+                  <p className="mt-2 break-words text-xs font-medium text-[#526c6b]" data-testid={`text-partner-organization-mobile-${partner.id}`}>{organizationName(partner.organizationId)}</p>
                   <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] text-[#718481]">
-                    <p className="truncate" data-testid={`text-partner-contact-mobile-${partner.id}`}>Đầu mối: {partner.contactName || "Chưa cập nhật"}</p>
-                    <p className="truncate" data-testid={`text-partner-email-mobile-${partner.id}`}>Email: {partner.contactEmail || "Chưa cập nhật"}</p>
-                    <p className="truncate" data-testid={`text-partner-phone-mobile-${partner.id}`}>Điện thoại: {partner.contactPhone || "Chưa cập nhật"}</p>
+                    <p className="break-words" data-testid={`text-partner-contact-mobile-${partner.id}`}>Đầu mối: {partner.contactName || "Chưa cập nhật"}</p>
+                    <p className="break-all" data-testid={`text-partner-email-mobile-${partner.id}`}>Email: {partner.contactEmail || "Chưa cập nhật"}</p>
+                    <p className="break-all" data-testid={`text-partner-phone-mobile-${partner.id}`}>Điện thoại: {partner.contactPhone || "Chưa cập nhật"}</p>
                     <p data-testid={`text-partner-created-mobile-${partner.id}`}>Tạo ngày: {formatDate(partner.createdAt)}</p>
                   </div>
                   <div className="mt-2.5 flex items-center gap-1 border-t border-[#edf1ef] pt-2">
-                    <Link href={`/partners/${partner.id}`} className="inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 text-xs font-semibold text-[#477b77] transition-colors hover:bg-[#eef6f3]" data-testid={`link-view-partner-360-mobile-${partner.id}`}>
+                    <Link href={`/partners/${partner.id}`} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2.5 text-xs font-semibold text-[#477b77] transition-colors hover:bg-[#eef6f3]" data-testid={`link-view-partner-360-mobile-${partner.id}`}>
                       Mở 360° <ArrowUpRight className="h-3.5 w-3.5" />
                     </Link>
-                    <button type="button" onClick={() => openEdit(partner)} className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold text-[#477b77] transition-colors hover:bg-[#eef6f3]" data-testid={`button-edit-partner-mobile-${partner.id}`}>
+                    <button type="button" onClick={() => openEdit(partner)} className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold text-[#477b77] transition-colors hover:bg-[#eef6f3]" data-testid={`button-edit-partner-mobile-${partner.id}`}>
                       <Pencil className="h-3.5 w-3.5" />Sửa
                     </button>
                   </div>
@@ -150,18 +150,18 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
                     <tr key={partner.id} data-testid={`partner-row-${partner.id}`}>
                       <td className="px-5 py-4">
                         <Link href={`/partners/${partner.id}`} className="group inline-flex items-center gap-1 text-left font-semibold text-[#2e4648] hover:text-[#176c70]" data-testid={`link-partner-360-${partner.id}`}>
-                          {partner.partnerName}<ArrowUpRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
+                          <span className="break-all" data-testid={`text-partner-name-${partner.id}`}>{partner.partnerName}</span><ArrowUpRight className="h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
                         </Link>
-                        <p className="mt-1 text-xs text-[#718481]">{partner.contactName || partner.contactEmail || "Chưa có đầu mối liên hệ"}</p>
+                        <p className="mt-1 break-all text-xs text-[#718481]">{partner.contactName || partner.contactEmail || "Chưa có đầu mối liên hệ"}</p>
                       </td>
-                      <td className="px-5 py-4 text-sm text-[#526c6b]">{organizationName(partner.organizationId)}</td>
-                      <td className="px-5 py-4 font-mono text-xs text-[#607674]">{partner.partnerCode}</td>
+                      <td className="break-words px-5 py-4 text-sm text-[#526c6b]">{organizationName(partner.organizationId)}</td>
+                      <td className="break-all px-5 py-4 font-mono text-xs text-[#607674]">{partner.partnerCode}</td>
                       <td className="px-5 py-4"><StatusTag value={partner.status} /></td>
                       <td className="px-5 py-4 text-xs text-[#718481]">{formatDate(partner.createdAt)}</td>
                       <td className="px-5 py-4 text-right">
                         <div className="inline-flex items-center gap-1">
-                          <Link href={`/partners/${partner.id}`} className="inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] transition-colors hover:bg-[#eef6f3]" data-testid={`link-view-partner-360-${partner.id}`}>360°<ArrowUpRight className="h-3.5 w-3.5" /></Link>
-                          <button type="button" onClick={() => openEdit(partner)} className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] transition-colors hover:bg-[#eef6f3]" data-testid={`button-edit-partner-${partner.id}`}><Pencil className="h-3.5 w-3.5" />Sửa</button>
+                          <Link href={`/partners/${partner.id}`} className="inline-flex min-h-9 items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] transition-colors hover:bg-[#eef6f3]" data-testid={`link-view-partner-360-${partner.id}`}>360°<ArrowUpRight className="h-3.5 w-3.5" /></Link>
+                          <button type="button" onClick={() => openEdit(partner)} className="inline-flex min-h-9 items-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] transition-colors hover:bg-[#eef6f3]" data-testid={`button-edit-partner-${partner.id}`}><Pencil className="h-3.5 w-3.5" />Sửa</button>
                         </div>
                       </td>
                     </tr>

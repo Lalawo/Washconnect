@@ -124,18 +124,18 @@ export function PartnerProfilePage() {
                   <div className="flex min-w-0 items-center gap-3">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#deeee8] text-[#267d77]"><Building2 className="h-4 w-4" /></span>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-semibold text-[#2e4648]" data-testid={`text-profile-partner-name-${partner.id}`}>{partner.partnerName}</p>
-                      <p className="mt-0.5 font-mono text-[10px] tracking-wide text-[#718481]" data-testid={`text-profile-partner-code-${partner.id}`}>{partner.partnerCode}</p>
+                      <p className="break-words text-sm font-semibold text-[#2e4648]" data-testid={`text-profile-partner-name-${partner.id}`}>{partner.partnerName}</p>
+                      <p className="mt-0.5 break-all font-mono text-[10px] tracking-wide text-[#718481]" data-testid={`text-profile-partner-code-${partner.id}`}>{partner.partnerCode}</p>
                     </div>
                   </div>
                   <span data-testid={`status-profile-partner-${partner.id}`}><StatusTag value={partner.status} /></span>
                 </div>
                 <div className="space-y-3 px-4 py-3.5 sm:px-5">
                   <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
-                    <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[.13em] text-[#718481]">Tổ chức</p><p className="mt-1 truncate text-xs font-medium text-[#304649]" data-testid={`text-profile-organization-${partner.id}`}>{organizationName(partner.organizationId)}</p></div>
-                    <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[.13em] text-[#718481]">Đầu mối</p><p className="mt-1 truncate text-xs text-[#526c6b]" data-testid={`text-profile-contact-${partner.id}`}>{partner.contactName || "Chưa cập nhật"}</p></div>
-                    <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[.13em] text-[#718481]">Email</p><p className="mt-1 truncate text-xs text-[#526c6b]" data-testid={`text-profile-email-${partner.id}`}>{partner.contactEmail || "Chưa cập nhật"}</p></div>
-                    <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[.13em] text-[#718481]">Điện thoại</p><p className="mt-1 flex items-center gap-1.5 truncate text-xs text-[#526c6b]" data-testid={`text-profile-phone-${partner.id}`}><Phone className="h-3 w-3 shrink-0 text-[#78918c]" />{partner.contactPhone || "Chưa cập nhật"}</p></div>
+                    <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[.13em] text-[#718481]">Tổ chức</p><p className="mt-1 break-words text-xs font-medium text-[#304649]" data-testid={`text-profile-organization-${partner.id}`}>{organizationName(partner.organizationId)}</p></div>
+                    <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[.13em] text-[#718481]">Đầu mối</p><p className="mt-1 break-words text-xs text-[#526c6b]" data-testid={`text-profile-contact-${partner.id}`}>{partner.contactName || "Chưa cập nhật"}</p></div>
+                    <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[.13em] text-[#718481]">Email</p><p className="mt-1 break-all text-xs text-[#526c6b]" data-testid={`text-profile-email-${partner.id}`}>{partner.contactEmail || "Chưa cập nhật"}</p></div>
+                    <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[.13em] text-[#718481]">Điện thoại</p><p className="mt-1 flex min-w-0 items-start gap-1.5 break-all text-xs text-[#526c6b]" data-testid={`text-profile-phone-${partner.id}`}><Phone className="mt-0.5 h-3 w-3 shrink-0 text-[#78918c]" />{partner.contactPhone || "Chưa cập nhật"}</p></div>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#edf1ef] pt-3">
                     <span className="inline-flex items-center gap-1.5 text-[10px] text-[#778986]"><UsersRound className="h-3.5 w-3.5" />Dữ liệu theo phạm vi được phân công</span>

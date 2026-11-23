@@ -231,7 +231,7 @@ export function Partner360Page() {
                 </span>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <p className="text-[10px] font-bold uppercase tracking-[.17em] text-[#47847b]">
+                    <p className="break-words text-[10px] font-bold uppercase tracking-[.17em] text-[#47847b]">
                       Partner 360 · {partner360.organizationName}
                     </p>
                     <span data-testid="status-partner360">
@@ -246,21 +246,21 @@ export function Partner360Page() {
                   </h1>
                   <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-[11px] text-[#607774]">
                     <span
-                      className="font-mono font-semibold tracking-wide"
+                      className="break-all font-mono font-semibold tracking-wide"
                       data-testid="text-partner360-code"
                     >
                       {partner360.partner.partnerCode}
                     </span>
-                    <span data-testid="text-partner360-contact">
+                    <span className="break-words" data-testid="text-partner360-contact">
                       {partner360.partner.contactName || "Chưa có đầu mối liên hệ"}
                     </span>
                     {partner360.partner.contactEmail && (
-                      <span data-testid="text-partner360-email">
+                      <span className="break-all" data-testid="text-partner360-email">
                         {partner360.partner.contactEmail}
                       </span>
                     )}
                     {partner360.partner.contactPhone && (
-                      <span data-testid="text-partner360-phone">
+                      <span className="break-all" data-testid="text-partner360-phone">
                         {partner360.partner.contactPhone}
                       </span>
                     )}
@@ -275,7 +275,7 @@ export function Partner360Page() {
                   Mã tổ chức
                 </p>
                 <p
-                  className="mt-1 font-mono text-xs font-semibold text-[#31575a]"
+                  className="mt-1 break-all font-mono text-xs font-semibold text-[#31575a]"
                   data-testid="text-partner360-organization"
                 >
                   {partner360.partner.organizationId}
@@ -335,10 +335,10 @@ export function Partner360Page() {
                       >
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="truncate text-sm font-semibold text-[#2e4648]" data-testid={`text-location-name-${location.id}`}>
+                            <p className="break-words text-sm font-semibold text-[#2e4648]" data-testid={`text-location-name-${location.id}`}>
                               {location.locationName}
                             </p>
-                            <p className="mt-1 font-mono text-[10px] tracking-wide text-[#718481]" data-testid={`text-location-code-${location.id}`}>
+                            <p className="mt-1 break-all font-mono text-[10px] tracking-wide text-[#718481]" data-testid={`text-location-code-${location.id}`}>
                               {location.locationCode}
                             </p>
                           </div>
@@ -348,7 +348,7 @@ export function Partner360Page() {
                         </div>
                         <p className="mt-3 flex items-start gap-1.5 text-xs leading-5 text-[#718481]" data-testid={`text-location-address-${location.id}`}>
                           <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#6c9991]" />
-                          <span>{[location.address, location.provinceName].filter(Boolean).join(", ") || "Chưa có địa chỉ"}</span>
+                          <span className="break-words">{[location.address, location.provinceName].filter(Boolean).join(", ") || "Chưa có địa chỉ"}</span>
                         </p>
                        <div className="mt-2 grid grid-cols-3 gap-2 border-t border-[#dce9e4] pt-2">
                           <div><p className="font-mono text-xs font-semibold text-[#31575a]" data-testid={`text-location-services-${location.id}`}>{formatNumber(location.completedServices)}</p><p className="mt-0.5 text-[9px] text-[#82918f]">dịch vụ</p></div>
@@ -382,7 +382,7 @@ export function Partner360Page() {
                         Lịch sử dịch vụ
                       </h2>
                       {activeLocation && (
-                        <p className="mt-1 truncate text-xs text-[#718481]" data-testid="text-selected-location">
+                        <p className="mt-1 break-words text-xs text-[#718481]" data-testid="text-selected-location">
                           {activeLocation.locationName} <span className="font-mono">· {activeLocation.locationCode}</span>
                         </p>
                       )}
@@ -506,7 +506,7 @@ export function Partner360Page() {
                                 {formatDateTime(item.completedAt)}
                               </td>
                               <td className="px-4 py-3.5">
-                                <p className="text-sm font-semibold text-[#2e4648]" data-testid={`history-customer-${item.visitId}`}>
+                                <p className="break-words text-sm font-semibold text-[#2e4648]" data-testid={`history-customer-${item.visitId}`}>
                                   {item.customerId === null ? item.customerName : (
                                     <Link
                                       href={masterRecordHref(
@@ -514,17 +514,17 @@ export function Partner360Page() {
                                         item.customerId,
                                         partnerStationReturnPath(partnerId, activeLocationId),
                                       )}
-                                      className="hover:text-[#176c70] hover:underline"
+                                      className="break-all hover:text-[#176c70] hover:underline"
                                       data-testid={`link-history-customer-${item.visitId}`}
                                     >
                                       {item.customerName}
                                     </Link>
                                   )}
                                 </p>
-                                <p className="mt-1 font-mono text-[10px] text-[#849492]" data-testid={`history-customer-id-${item.visitId}`}>{item.customerId === null ? "Không có mã khách hàng" : `KH-${item.customerId}`}</p>
+                                <p className="mt-1 break-all font-mono text-[10px] text-[#849492]" data-testid={`history-customer-id-${item.visitId}`}>{item.customerId === null ? "Không có mã khách hàng" : `KH-${item.customerId}`}</p>
                               </td>
                               <td className="px-4 py-3.5">
-                                <p className="font-mono text-xs font-semibold tracking-wide text-[#31575a]" data-testid={`history-plate-${item.visitId}`}>
+                                <p className="break-all font-mono text-xs font-semibold tracking-wide text-[#31575a]" data-testid={`history-plate-${item.visitId}`}>
                                   {item.vehicleId === null ? item.plateNumber : (
                                     <Link
                                       href={masterRecordHref(
@@ -532,7 +532,7 @@ export function Partner360Page() {
                                         item.vehicleId,
                                         partnerStationReturnPath(partnerId, activeLocationId),
                                       )}
-                                      className="hover:text-[#176c70] hover:underline"
+                                      className="break-all hover:text-[#176c70] hover:underline"
                                       data-testid={`link-history-vehicle-${item.visitId}`}
                                     >
                                       {item.plateNumber}
@@ -540,7 +540,7 @@ export function Partner360Page() {
                                   )}
                                 </p>
                                 <p className="mt-1 text-[11px] text-[#718481]" data-testid={`history-vehicle-${item.visitId}`}>
-                                  {[item.vehicleBrand, item.vehicleModel].filter(Boolean).join(" ") || "Chưa có nhãn hiệu / mẫu xe"}
+                                  <span className="break-words">{[item.vehicleBrand, item.vehicleModel].filter(Boolean).join(" ") || "Chưa có nhãn hiệu / mẫu xe"}</span>
                                   <span className="text-[#a0aeab]"> · {vehicleTypeLabel(item.vehicleType)}</span>
                                 </p>
                               </td>
@@ -548,7 +548,7 @@ export function Partner360Page() {
                                 {modeLabel(item.washMode)}
                               </td>
                               <td className="px-4 py-3.5">
-                                <span className="font-mono text-[10px] text-[#718481]" data-testid={`history-public-id-${item.visitId}`}>{item.publicId}</span>
+                                <span className="break-all font-mono text-[10px] text-[#718481]" data-testid={`history-public-id-${item.visitId}`}>{item.publicId}</span>
                               </td>
                             </tr>
                           ))}
@@ -565,18 +565,18 @@ export function Partner360Page() {
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
                               <p className="text-[10px] font-semibold uppercase tracking-[.1em] text-[#82918f]">Khách hàng</p>
-                              <p className="mt-1 truncate text-sm font-semibold text-[#2e4648]" data-testid={`history-mobile-customer-${item.visitId}`}>
+                              <p className="mt-1 break-words text-sm font-semibold text-[#2e4648]" data-testid={`history-mobile-customer-${item.visitId}`}>
                                 {item.customerId === null ? item.customerName : (
                                   <Link
                                     href={masterRecordHref("customer", item.customerId, partnerStationReturnPath(partnerId, activeLocationId))}
-                                    className="hover:text-[#176c70] hover:underline"
+                                    className="break-all hover:text-[#176c70] hover:underline"
                                     data-testid={`link-history-customer-mobile-${item.visitId}`}
                                   >
                                     {item.customerName}
                                   </Link>
                                 )}
                               </p>
-                              <p className="mt-0.5 font-mono text-[10px] text-[#849492]" data-testid={`history-mobile-customer-id-${item.visitId}`}>
+                              <p className="mt-0.5 break-all font-mono text-[10px] text-[#849492]" data-testid={`history-mobile-customer-id-${item.visitId}`}>
                                 {item.customerId === null ? "Không có mã khách hàng" : `KH-${item.customerId}`}
                               </p>
                             </div>
@@ -587,26 +587,26 @@ export function Partner360Page() {
                           <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#edf1ef] pt-2.5">
                             <div className="min-w-0">
                               <p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#82918f]">Phương tiện</p>
-                              <p className="mt-0.5 font-mono text-xs font-semibold tracking-wide text-[#31575a]" data-testid={`history-mobile-plate-${item.visitId}`}>
+                              <p className="mt-0.5 break-all font-mono text-xs font-semibold tracking-wide text-[#31575a]" data-testid={`history-mobile-plate-${item.visitId}`}>
                                 {item.vehicleId === null ? item.plateNumber : (
                                   <Link
                                     href={masterRecordHref("vehicle", item.vehicleId, partnerStationReturnPath(partnerId, activeLocationId))}
-                                    className="hover:text-[#176c70] hover:underline"
+                                    className="break-all hover:text-[#176c70] hover:underline"
                                     data-testid={`link-history-vehicle-mobile-${item.visitId}`}
                                   >
                                     {item.plateNumber}
                                   </Link>
                                 )}
                               </p>
-                              <p className="mt-0.5 text-[10px] leading-4 text-[#718481]" data-testid={`history-mobile-vehicle-${item.visitId}`}>
+                              <p className="mt-0.5 break-words text-[10px] leading-4 text-[#718481]" data-testid={`history-mobile-vehicle-${item.visitId}`}>
                                 {[item.vehicleBrand, item.vehicleModel].filter(Boolean).join(" ") || "Chưa có nhãn hiệu / mẫu xe"}
                                 <span className="text-[#a0aeab]"> · {vehicleTypeLabel(item.vehicleType)}</span>
                               </p>
                             </div>
-                            <div>
+                            <div className="min-w-0">
                               <p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#82918f]">Kiểu rửa</p>
                               <p className="mt-0.5 text-xs text-[#526c6b]" data-testid={`history-mobile-wash-mode-${item.visitId}`}>{modeLabel(item.washMode)}</p>
-                              <p className="mt-1 font-mono text-[9px] text-[#718481]" data-testid={`history-mobile-public-id-${item.visitId}`}>{item.publicId}</p>
+                              <p className="mt-1 break-all font-mono text-[9px] text-[#718481]" data-testid={`history-mobile-public-id-${item.visitId}`}>{item.publicId}</p>
                             </div>
                           </div>
                         </article>
