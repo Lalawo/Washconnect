@@ -49,6 +49,7 @@ import { ModuleHeader, MetricCard } from "./modules/shared";
 import { csvDownload, formatDateTime, formatMoney, getApiError } from "./modules/shared-utils";
 import { MasterDataImportDialog } from "@/components/MasterDataImportDialog";
 import { Link } from "wouter";
+import { readPartnerStationReturnPath, readPositiveQueryId } from "@/lib/masterRecordNavigation";
 
 const vehicleTypes = ["motorcycle", "car", "commercial"] as const;
 const relationshipTypes = ["owner", "user", "driver"] as const;
@@ -340,9 +341,19 @@ export function Vehicle360Page() {
   const cache = useQueryClient();
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState<VehicleListItem | null>(null);
+  const [linkedVehicleId] = useState(() =>
+    readPositiveQueryId(window.location.search, "vehicleId"),
+  );
+  const returnTo = readPartnerStationReturnPath(window.location.search);
   const queryParams: ListVehiclesParams = { q: search.trim() || undefined };
   const vehiclesQuery = useListVehicles(queryParams, {
     query: { queryKey: getListVehiclesQueryKey(queryParams), refetchInterval: 30000 },
+  });
+  const linkedVehicleQuery = useGetVehicle(linkedVehicleId ?? 0, {
+    query: {
+      queryKey: getGetVehicleQueryKey(linkedVehicleId ?? 0),
+      enabled: linkedVehicleId !== null && selected === null,
+    },
   });
   const vehicles = vehiclesQuery.data ?? [];
 
@@ -361,7 +372,10 @@ export function Vehicle360Page() {
         eyebrow="Customer & Vehicle · Master Data"
         title="Vehicle 360"
         description="Tra cứu hồ sơ xe trên toàn mạng lưới: chủ xe, biển số cũ, lượt rửa, giao dịch, trạm và sự kiện ANPR được ghi nhận."
-        actions={<Link href="/vehicles" className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent">Vehicle List</Link>}
+        actions={<div className="flex flex-wrap gap-2">
+          {returnTo && <Link href={returnTo} className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent" data-testid="link-return-to-station">Quay lại trạm</Link>}
+          <Link href="/vehicles" className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent">Vehicle List</Link>
+        </div>}
       />
       <div className="grid gap-3 xl:grid-cols-[280px_minmax(0,1fr)]">
         <Card className="overflow-hidden rounded-xl border-slate-200">
@@ -382,6 +396,9 @@ export function Vehicle360Page() {
         </Card>
         <Card className="min-h-[440px] rounded-xl border-slate-200 p-3 sm:p-4">
           {selected ? <VehicleDetailPanel vehicle={selected} onSaved={refresh} />
+            : linkedVehicleId !== null && linkedVehicleQuery.isLoading ? <p className="py-12 text-center text-sm text-slate-500">Đang tải hồ sơ phương tiện…</p>
+              : linkedVehicleId !== null && linkedVehicleQuery.isError ? <p role="alert" className="py-8 text-sm text-rose-700">{getApiError(linkedVehicleQuery.error)}</p>
+                : linkedVehicleQuery.data ? <VehicleDetailPanel vehicle={linkedVehicleQuery.data} onSaved={refresh} />
             : <div className="flex min-h-[420px] items-center justify-center text-center"><div><UsersRound className="mx-auto h-9 w-9 text-slate-300" /><p className="mt-3 text-sm font-semibold text-slate-700">Chọn một phương tiện</p><p className="mt-1 text-xs text-slate-500">Hồ sơ 360 sẽ hiển thị tại đây.</p></div></div>}
         </Card>
       </div>
@@ -480,7 +497,7 @@ function VehicleDetailPanel({
   vehicle,
   onSaved,
 }: {
-  vehicle: VehicleListItem;
+  vehicle: Pick<VehicleListItem, "id" | "plateNumber" | "vehicleType" | "brand" | "model" | "color" | "customerId">;
   onSaved: (id?: number) => Promise<void>;
 }) {
   const [activeTab, setActiveTab] = useState("overview");

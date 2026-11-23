@@ -28,6 +28,7 @@ import {
   usePortalAuth,
   isSuperAdmin,
 } from "@/components/portal/PortalPrimitives";
+import { masterRecordHref, partnerStationReturnPath } from "@/lib/masterRecordNavigation";
 
 const PAGE_SIZE = 15;
 
@@ -112,7 +113,9 @@ export function Partner360Page() {
       enabled: Boolean(partnerId && admin),
     },
   });
-  const [selectedLocation, setSelectedLocation] = useState("");
+  const [selectedLocation, setSelectedLocation] = useState(() =>
+    new URLSearchParams(window.location.search).get("locationId") ?? "",
+  );
   const [search, setSearch] = useState("");
   const [completedFrom, setCompletedFrom] = useState("");
   const [completedTo, setCompletedTo] = useState("");
@@ -500,11 +503,39 @@ export function Partner360Page() {
                                 {formatDateTime(item.completedAt)}
                               </td>
                               <td className="px-4 py-3.5">
-                                <p className="text-sm font-semibold text-[#2e4648]" data-testid={`history-customer-${item.visitId}`}>{item.customerName}</p>
+                                <p className="text-sm font-semibold text-[#2e4648]" data-testid={`history-customer-${item.visitId}`}>
+                                  {item.customerId === null ? item.customerName : (
+                                    <Link
+                                      href={masterRecordHref(
+                                        "customer",
+                                        item.customerId,
+                                        partnerStationReturnPath(partnerId, activeLocationId),
+                                      )}
+                                      className="hover:text-[#176c70] hover:underline"
+                                      data-testid={`link-history-customer-${item.visitId}`}
+                                    >
+                                      {item.customerName}
+                                    </Link>
+                                  )}
+                                </p>
                                 <p className="mt-1 font-mono text-[10px] text-[#849492]" data-testid={`history-customer-id-${item.visitId}`}>{item.customerId === null ? "Không có mã khách hàng" : `KH-${item.customerId}`}</p>
                               </td>
                               <td className="px-4 py-3.5">
-                                <p className="font-mono text-xs font-semibold tracking-wide text-[#31575a]" data-testid={`history-plate-${item.visitId}`}>{item.plateNumber}</p>
+                                <p className="font-mono text-xs font-semibold tracking-wide text-[#31575a]" data-testid={`history-plate-${item.visitId}`}>
+                                  {item.vehicleId === null ? item.plateNumber : (
+                                    <Link
+                                      href={masterRecordHref(
+                                        "vehicle",
+                                        item.vehicleId,
+                                        partnerStationReturnPath(partnerId, activeLocationId),
+                                      )}
+                                      className="hover:text-[#176c70] hover:underline"
+                                      data-testid={`link-history-vehicle-${item.visitId}`}
+                                    >
+                                      {item.plateNumber}
+                                    </Link>
+                                  )}
+                                </p>
                                 <p className="mt-1 text-[11px] text-[#718481]" data-testid={`history-vehicle-${item.visitId}`}>
                                   {[item.vehicleBrand, item.vehicleModel].filter(Boolean).join(" ") || "Chưa có nhãn hiệu / mẫu xe"}
                                   <span className="text-[#a0aeab]"> · {vehicleTypeLabel(item.vehicleType)}</span>

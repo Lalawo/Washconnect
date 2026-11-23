@@ -54,6 +54,7 @@ import { ModuleHeader, MetricCard } from "./modules/shared";
 import { csvDownload, formatDateTime, formatMoney, getApiError } from "./modules/shared-utils";
 import { MasterDataImportDialog } from "@/components/MasterDataImportDialog";
 import { Link } from "wouter";
+import { readPartnerStationReturnPath, readPositiveQueryId } from "@/lib/masterRecordNavigation";
 
 const tiers = ["bronze", "silver", "gold", "platinum"] as const;
 const emptyCustomer = (): CustomerInput => ({
@@ -366,7 +367,10 @@ export default function Customers() {
 export function Customer360Page() {
   const cache = useQueryClient();
   const [search, setSearch] = useState("");
-  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [selectedId, setSelectedId] = useState<number | null>(() =>
+    readPositiveQueryId(window.location.search, "customerId"),
+  );
+  const returnTo = readPartnerStationReturnPath(window.location.search);
   const queryParams = { q: search.trim() || undefined };
   const customersQuery = useListCustomers(queryParams, {
     query: { queryKey: getListCustomersQueryKey(queryParams), refetchInterval: 30000 },
@@ -385,7 +389,10 @@ export function Customer360Page() {
         eyebrow="Customer & Vehicle · Master Data"
         title="Customer 360"
         description="Hồ sơ khách hàng tập trung, tổng hợp xe, hoạt động dịch vụ, giao dịch và quyền lợi từ các đối tác, trạm đã ghi nhận."
-        actions={<Link href="/customers" className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent">Customer List</Link>}
+        actions={<div className="flex flex-wrap gap-2">
+          {returnTo && <Link href={returnTo} className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent" data-testid="link-return-to-station">Quay lại trạm</Link>}
+          <Link href="/customers" className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent">Customer List</Link>
+        </div>}
       />
       <div className="grid gap-3 xl:grid-cols-[280px_minmax(0,1fr)]">
         <Card className="overflow-hidden rounded-xl border-slate-200">
