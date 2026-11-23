@@ -18,12 +18,15 @@ import { z } from "zod/v4";
 import { appUsersTable } from "./accessControl";
 import { devicesTable } from "./devices";
 import { locationsTable } from "./tenancy";
+import { platformWashModelsTable } from "./platformMasters";
 
 export const washModelsTable = pgTable(
   "wash_models",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     modelCode: text("model_code").notNull().unique(),
+    platformModelCode: text("platform_model_code")
+      .references(() => platformWashModelsTable.modelCode, { onDelete: "restrict" }),
     modelName: text("model_name").notNull(),
     description: text("description").notNull().default(""),
     status: text("status").notNull().default("active"),
@@ -31,6 +34,7 @@ export const washModelsTable = pgTable(
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
   },
   (table) => [
+    index("wash_models_platform_code_idx").on(table.platformModelCode),
     check("wash_models_status_check", sql`${table.status} in ('active', 'suspended')`),
   ],
 );

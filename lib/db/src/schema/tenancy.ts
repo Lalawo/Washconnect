@@ -13,6 +13,7 @@ import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { branchesTable } from "./branches";
+import { partnerTypesTable } from "./platformMasters";
 
 export const organizationsTable = pgTable(
   "organizations",
@@ -31,6 +32,7 @@ export const partnersTable = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     organizationId: uuid("organization_id").notNull().references(() => organizationsTable.id, { onDelete: "restrict" }),
+    partnerTypeCode: text("partner_type_code").references(() => partnerTypesTable.typeCode, { onDelete: "restrict" }),
     partnerCode: text("partner_code").notNull().unique(),
     partnerName: text("partner_name").notNull(),
     contactName: text("contact_name").notNull().default(""),
@@ -40,7 +42,10 @@ export const partnersTable = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
   },
-  (table) => [index("partners_organization_idx").on(table.organizationId)],
+  (table) => [
+    index("partners_organization_idx").on(table.organizationId),
+    index("partners_type_status_idx").on(table.partnerTypeCode, table.status),
+  ],
 );
 
 export const countriesTable = pgTable(

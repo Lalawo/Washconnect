@@ -5,6 +5,8 @@
 **Phạm vi tài liệu:** Kiến trúc logic, domain, ERD, dữ liệu, API, quyền, workflow, migration và kế hoạch kiểm thử.  
 **Phạm vi thay đổi trong lượt này:** Chỉ thêm tài liệu thiết kế; không sửa code, schema, dữ liệu hay workflow.
 
+> Đây là blueprint mục tiêu, không phải mô tả trạng thái đã triển khai. ERD và data dictionary đối chiếu schema đang chạy được cập nhật tại [`docs/data-model/current-schema-alignment.md`](data-model/current-schema-alignment.md).
+
 ---
 
 ## 1. Tóm tắt quyết định
@@ -271,7 +273,7 @@ New canonical tables use UUID PKs. Existing integer IDs remain available through
 | `organization_contacts` | organization ID, contact type, name, phone/email, primary flag |
 | `organization_status_histories` | organization ID, old/new status, actor, reason, changed_at; append-only |
 | `partners` | `id`, `organization_id`, unique partner code, partner type, onboarding date, commission policy, contract/status/notes |
-| `partner_types` | type code/name/status |
+| `partner_types` | Super Admin-controlled codes: `COMPANY_OWNED`, `FRANCHISE`, `MANAGED_OPERATOR` |
 | `partner_contracts` | partner ID, contract number, effective dates, terms reference, status |
 | `partner_documents` | partner ID, file asset, document type, validity, status |
 | `partner_brands` | partner ID + brand ID, effective dates, status; unique active pair |
@@ -280,7 +282,7 @@ New canonical tables use UUID PKs. Existing integer IDs remain available through
 | `partner_status_histories` | partner ID, old/new status, actor, reason, changed_at |
 | `locations` | partner ID, brand ID, unique location code within partner, name/type, address/geography, contact, opening date, status |
 | `location_types` | unique type code, name, status |
-| `wash_models` | unique model code; `MANUAL_WASH`, `SELF_SERVICE_WASH`, `AUTOMATIC_WASH` |
+| `platform_wash_models` | Super Admin-controlled canonical codes: `SELF_WASH`, `AUTOMATIC_WASH`; existing `wash_models` rows remain a compatibility layer until classified |
 | `location_wash_models` | location/model pair, enabled, effective dates, status; unique active pair |
 | `location_operating_hours` | location, weekday/date override, open/close time, effective range |
 | `location_zones` | location, zone code/name/type/status |
@@ -302,8 +304,8 @@ New canonical tables use UUID PKs. Existing integer IDs remain available through
 | `enterprise_departments` | enterprise organization, department code/name, parent department, status |
 | `enterprise_employees` | enterprise, customer, employee code, department/position, validity/status |
 | `vehicles` | vehicle code, license/normalized plate, category/type/brand/model/color/energy, dimensions, status, first/last visit |
-| `vehicle_categories` | configurable category code; seed motorcycle, car, commercial, bus, special, other, unknown |
-| `vehicle_types`, `vehicle_brands`, `vehicle_models`, `vehicle_colors`, `vehicle_energy_types` | configurable master values with codes/status; models link to brand |
+| `vehicle_types` | Super Admin-controlled codes: `MOTORCYCLE`, `CAR`; legacy subtypes such as scooter remain separate details, not additional platform types |
+| `vehicle_brands`, `vehicle_models`, `vehicle_colors`, `vehicle_energy_types` | configurable master values with codes/status; models link to brand |
 | `vehicle_dimensions` | vehicle type/model and min/max dimension values with unit |
 | `vehicle_ownerships` | vehicle, customer, ownership type, primary flag, effective_from/to, verification status |
 | `vehicle_plate_histories` | vehicle, old/new plate, effective date, reason, verifier |
