@@ -43,6 +43,13 @@
       "when": 1795313177913,
       "tag": "0005_customer_addresses_and_consent_history",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795421607390,
+      "tag": "0006_sweet_zaladane",
+      "breakpoints": true
     }
   ]
 }

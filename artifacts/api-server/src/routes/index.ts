@@ -24,6 +24,7 @@ import salesRouter from "./sales";
 import tenancyRouter from "./tenancy";
 import geographyRouter from "./geography";
 import locationConfigurationRouter from "./locationConfiguration";
+import paymentConfigurationRouter from "./paymentConfiguration";
 import customerPortalRouter from "./customerPortal";
 import incidentsRouter from "./incidents";
 import { requireActivePortalUser, requirePermission } from "../lib/access-control";
@@ -38,6 +39,7 @@ router.use(masterDataImportRouter);
 router.use(tenancyRouter);
 router.use(geographyRouter);
 router.use(locationConfigurationRouter);
+router.use(paymentConfigurationRouter);
 router.use(incidentsRouter);
 router.use(
   "/branches",

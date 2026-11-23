@@ -827,6 +827,234 @@ paths:
         "404":
           description: Location not found in the current scope
 
+  /v1/payment-config/platform:
+    get:
+      operationId: getPlatformPaymentConfiguration
+      tags: [payments]
+      summary: Get the platform payment method and provider catalog
+      responses:
+        "200":
+          description: Platform payment catalog
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformPaymentConfiguration"
+        "403":
+          description: Platform administrator access required
+  /v1/payment-config/methods:
+    post:
+      operationId: createPaymentMethod
+      tags: [payments]
+      summary: Create a platform payment method
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentMethodInput"
+      responses:
+        "201":
+          description: Payment method created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentMethod"
+        "400":
+          description: Invalid method
+        "409":
+          description: Method code already exists
+  /v1/payment-config/methods/{id}:
+    patch:
+      operationId: updatePaymentMethod
+      tags: [payments]
+      summary: Update a platform payment method
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentMethodUpdate"
+      responses:
+        "200":
+          description: Payment method updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentMethod"
+        "400":
+          description: Invalid method
+        "404":
+          description: Payment method not found
+  /v1/payment-config/providers:
+    post:
+      operationId: createPaymentProvider
+      tags: [payments]
+      summary: Create a platform payment provider profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentProviderInput"
+      responses:
+        "201":
+          description: Provider profile created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentProvider"
+        "400":
+          description: Invalid provider profile
+        "409":
+          description: Provider code already exists
+  /v1/payment-config/providers/{id}:
+    patch:
+      operationId: updatePaymentProvider
+      tags: [payments]
+      summary: Update a platform payment provider profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PaymentProviderUpdate"
+      responses:
+        "200":
+          description: Provider profile updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentProvider"
+        "400":
+          description: Invalid provider profile
+        "404":
+          description: Provider not found
+  /v1/payment-config/partners/{partnerId}:
+    get:
+      operationId: getPartnerPaymentConfiguration
+      tags: [payments]
+      summary: Get payment methods granted to a partner
+      parameters:
+        - name: partnerId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Partner payment configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerPaymentConfiguration"
+        "404":
+          description: Partner not found in the current scope
+  /v1/payment-config/partners/{partnerId}/methods/{methodId}:
+    put:
+      operationId: setPartnerPaymentMethod
+      tags: [payments]
+      summary: Grant or revoke a platform method for a partner
+      parameters:
+        - name: partnerId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: methodId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartnerPaymentMethodInput"
+      responses:
+        "200":
+          description: Partner payment configuration updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerPaymentConfiguration"
+        "400":
+          description: Invalid grant or provider
+        "403":
+          description: Platform administrator access required
+        "404":
+          description: Partner or method not found
+  /v1/payment-config/locations/{locationId}:
+    get:
+      operationId: getLocationPaymentConfiguration
+      tags: [payments]
+      summary: Get payment methods available at a location and their inheritance
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Location payment configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationPaymentConfiguration"
+        "404":
+          description: Location not found in the current scope
+    put:
+      operationId: setLocationPaymentMethod
+      tags: [payments]
+      summary: Enable or disable a method granted to the location's partner
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationPaymentMethodInput"
+      responses:
+        "200":
+          description: Location payment configuration updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationPaymentConfiguration"
+        "400":
+          description: Invalid location payment configuration
+        "403":
+          description: Payment configuration permission required
+        "404":
+          description: Location or method not found in the current scope
+        "409":
+          description: The method is not enabled for the partner
+
   /v1/tenancy/regions:
     get:
       operationId: listRegions
@@ -10252,3 +10480,201 @@ components:
             enum: [manual, self, automatic]
         branchId:
           type: ["integer", "null"]
+
+    PaymentMethodCategory:
+      type: string
+      enum: [offline, bank, card, wallet, package, corporate]
+
+    PaymentMethodStatus:
+      type: string
+      enum: [active, suspended]
+
+    PaymentMethod:
+      type: object
+      required: [id, methodCode, methodName, category, description, status, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        methodCode: { type: string }
+        methodName: { type: string }
+        category: { $ref: "#/components/schemas/PaymentMethodCategory" }
+        description: { type: string }
+        status: { $ref: "#/components/schemas/PaymentMethodStatus" }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    PaymentMethodInput:
+      type: object
+      required: [methodCode, methodName, category]
+      properties:
+        methodCode: { type: string, minLength: 2, maxLength: 40, pattern: "^[a-z][a-z0-9_]*$" }
+        methodName: { type: string, minLength: 2, maxLength: 120 }
+        category: { $ref: "#/components/schemas/PaymentMethodCategory" }
+        description: { type: string, maxLength: 500 }
+
+    PaymentMethodUpdate:
+      type: object
+      properties:
+        methodName: { type: string, minLength: 2, maxLength: 120 }
+        category: { $ref: "#/components/schemas/PaymentMethodCategory" }
+        description: { type: string, maxLength: 500 }
+        status: { $ref: "#/components/schemas/PaymentMethodStatus" }
+
+    PaymentProviderEnvironment:
+      type: string
+      enum: [sandbox, production, both]
+
+    PaymentProviderStatus:
+      type: string
+      enum: [active, suspended]
+
+    PaymentProvider:
+      type: object
+      required: [id, providerCode, providerName, providerType, environment, endpointUrl, credentialSecretRef, notes, status, connectionStatus, supportedMethodIds, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        providerCode: { type: string }
+        providerName: { type: string }
+        providerType: { type: string }
+        environment: { $ref: "#/components/schemas/PaymentProviderEnvironment" }
+        endpointUrl: { type: string }
+        credentialSecretRef: { type: ["string", "null"] }
+        notes: { type: string }
+        status: { $ref: "#/components/schemas/PaymentProviderStatus" }
+        connectionStatus: { type: string, enum: [not_configured, unverified, suspended] }
+        supportedMethodIds:
+          type: array
+          items: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    PaymentProviderInput:
+      type: object
+      required: [providerCode, providerName, providerType, environment, supportedMethodIds]
+      properties:
+        providerCode: { type: string, minLength: 2, maxLength: 40, pattern: "^[a-z][a-z0-9_]*$" }
+        providerName: { type: string, minLength: 2, maxLength: 120 }
+        providerType: { type: string, minLength: 2, maxLength: 60 }
+        environment: { $ref: "#/components/schemas/PaymentProviderEnvironment" }
+        endpointUrl: { type: string, maxLength: 500 }
+        credentialSecretRef: { type: ["string", "null"], maxLength: 120, pattern: "^[A-Z][A-Z0-9_]*$" }
+        notes: { type: string, maxLength: 1000 }
+        status: { $ref: "#/components/schemas/PaymentProviderStatus" }
+        supportedMethodIds:
+          type: array
+          uniqueItems: true
+          items: { type: string, format: uuid }
+
+    PaymentProviderUpdate:
+      type: object
+      properties:
+        providerName: { type: string, minLength: 2, maxLength: 120 }
+        providerType: { type: string, minLength: 2, maxLength: 60 }
+        environment: { $ref: "#/components/schemas/PaymentProviderEnvironment" }
+        endpointUrl: { type: string, maxLength: 500 }
+        credentialSecretRef: { type: ["string", "null"], maxLength: 120, pattern: "^[A-Z][A-Z0-9_]*$" }
+        notes: { type: string, maxLength: 1000 }
+        status: { $ref: "#/components/schemas/PaymentProviderStatus" }
+        supportedMethodIds:
+          type: array
+          uniqueItems: true
+          items: { type: string, format: uuid }
+
+    PaymentProviderSummary:
+      type: object
+      required: [id, providerCode, providerName, environment, status]
+      properties:
+        id: { type: string, format: uuid }
+        providerCode: { type: string }
+        providerName: { type: string }
+        environment: { $ref: "#/components/schemas/PaymentProviderEnvironment" }
+        status: { $ref: "#/components/schemas/PaymentProviderStatus" }
+
+    PlatformPaymentConfiguration:
+      type: object
+      required: [methods, providers]
+      properties:
+        methods:
+          type: array
+          items: { $ref: "#/components/schemas/PaymentMethod" }
+        providers:
+          type: array
+          items: { $ref: "#/components/schemas/PaymentProvider" }
+
+    PartnerPaymentMethod:
+      type: object
+      required: [methodId, methodCode, methodName, category, description, status, enabled, providerId, providerName, providers]
+      properties:
+        methodId: { type: string, format: uuid }
+        methodCode: { type: string }
+        methodName: { type: string }
+        category: { $ref: "#/components/schemas/PaymentMethodCategory" }
+        description: { type: string }
+        status: { $ref: "#/components/schemas/PaymentMethodStatus" }
+        enabled: { type: boolean }
+        providerId: { type: ["string", "null"], format: uuid }
+        providerName: { type: ["string", "null"] }
+        providers:
+          type: array
+          items: { $ref: "#/components/schemas/PaymentProviderSummary" }
+
+    PartnerPaymentConfiguration:
+      type: object
+      required: [partnerId, partnerName, methods]
+      properties:
+        partnerId: { type: string, format: uuid }
+        partnerName: { type: string }
+        methods:
+          type: array
+          items: { $ref: "#/components/schemas/PartnerPaymentMethod" }
+
+    PartnerPaymentMethodInput:
+      type: object
+      required: [enabled, providerId]
+      properties:
+        enabled: { type: boolean }
+        providerId: { type: ["string", "null"], format: uuid }
+
+    LocationPaymentMethod:
+      type: object
+      required: [methodId, methodCode, methodName, category, platformEnabled, partnerEnabled, enabled, effectiveEnabled, canEnable, provider, merchantReference, terminalReference, configurationSource, blockedReason, updatedAt]
+      properties:
+        methodId: { type: string, format: uuid }
+        methodCode: { type: string }
+        methodName: { type: string }
+        category: { $ref: "#/components/schemas/PaymentMethodCategory" }
+        platformEnabled: { type: boolean }
+        partnerEnabled: { type: boolean }
+        # enabled is the saved location setting; effectiveEnabled also respects upper-level grants.
+        enabled: { type: boolean }
+        effectiveEnabled: { type: boolean }
+        canEnable: { type: boolean }
+        provider:
+          anyOf:
+            - $ref: "#/components/schemas/PaymentProviderSummary"
+            - type: "null"
+        merchantReference: { type: string }
+        terminalReference: { type: string }
+        configurationSource: { type: string, enum: [platform, partner, location] }
+        blockedReason: { type: ["string", "null"] }
+        updatedAt: { type: ["string", "null"], format: date-time }
+
+    LocationPaymentConfiguration:
+      type: object
+      required: [locationId, locationName, partnerId, partnerName, methods]
+      properties:
+        locationId: { type: string, format: uuid }
+        locationName: { type: string }
+        partnerId: { type: ["string", "null"], format: uuid }
+        partnerName: { type: ["string", "null"] }
+        methods:
+          type: array
+          items: { $ref: "#/components/schemas/LocationPaymentMethod" }
+
+    LocationPaymentMethodInput:
+      type: object
+      required: [methodId, enabled, merchantReference, terminalReference]
+      properties:
+        methodId: { type: string, format: uuid }
+        enabled: { type: boolean }
+        merchantReference: { type: string, maxLength: 120 }
+        terminalReference: { type: string, maxLength: 120 }

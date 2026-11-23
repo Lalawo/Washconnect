@@ -20,6 +20,7 @@ import Support from "@/pages/support";
 import PackagesPage from "@/pages/portal/PackagesPage";
 import { ConfigurationModuleRoute, WashModelListPage, WashModelsRoute } from "@/pages/portal/ConfigurationPages";
 import SalesPaymentsPage from "@/pages/portal/SalesPaymentsPage";
+import PaymentConfigurationPage from "@/pages/portal/PaymentConfigurationPage";
 import ServiceCatalogPage from "@/pages/service-catalog";
 import DeviceInventory from "@/pages/modules/Devices";
 import Reports from "@/pages/reports";
@@ -204,6 +205,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/geography"><PortalGate adminOnly><GeographyMasterPage /></PortalGate></Route>
             <Route path="/locations"><PortalGate><LocationsPage /></PortalGate></Route>
             <Route path="/location-setup"><PortalGate><LocationSetupPage /></PortalGate></Route>
+            <Route path="/payment-configuration"><PortalGate adminOnly><PaymentConfigurationPage /></PortalGate></Route>
             <Route path="/access"><PortalGate adminOnly><AccessUsersPage /></PortalGate></Route>
             <Route path="/operations"><PortalGate><PartnerOperationsPage /></PortalGate></Route>
             <Route path="/incidents"><PortalGate><IncidentsPage /></PortalGate></Route>

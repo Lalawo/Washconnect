@@ -72,6 +72,7 @@ const adminNavigation: NavigationSection[] = [
     { label: "Thiết bị", href: "/devices", icon: Cpu },
   ] },
   { title: "Tài chính", description: "Đơn hàng và lịch sử thanh toán, tách biệt vận hành.", items: [
+    { label: "Cấu hình thanh toán", href: "/payment-configuration", icon: CreditCard },
     { label: "Đơn hàng", href: "/sales/orders", icon: ReceiptText },
     { label: "Biên nhận", href: "/sales/receipts", icon: CreditCard },
     { label: "Hoàn tiền", href: "/sales/refunds", icon: Banknote },
@@ -203,7 +204,7 @@ export function PortalShell({
         </nav>
         {!isAdmin && <div className="mx-2 mb-2 rounded-lg border border-[#6d5d3a]/60 bg-[#302d24] px-3 py-2.5" role="note" data-testid="partner-unconnected-modules">
           <p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#e3c984]">Chưa kết nối API</p>
-          <p className="mt-1 text-[10px] leading-4 text-[#d5c9a9]">Phát triển trạm / franchise và tài chính đối tác chưa có luồng quản lý tại portal.</p>
+          <p className="mt-1 text-[10px] leading-4 text-[#d5c9a9]">Kết nối cổng thanh toán trực tuyến và đối soát kỳ của đối tác chưa nằm trong các màn hình hiện có.</p>
         </div>}
         <div className="border-t border-white/10 p-3">
           <div className="mb-2 flex items-center gap-2.5 rounded-lg bg-white/[.04] p-2">

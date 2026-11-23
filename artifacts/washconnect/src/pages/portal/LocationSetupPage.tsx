@@ -40,6 +40,7 @@ import {
   useNotice,
   usePortalAuth,
 } from "@/components/portal/PortalPrimitives";
+import { PaymentSetupPanel } from "@/pages/portal/PaymentSetupPanel";
 
 type Tab = "site" | "models" | "services" | "pricing" | "payments" | "bays" | "staff" | "hours" | "workflow" | "launch" | "catalog";
 
@@ -348,7 +349,7 @@ export function LocationSetupPage({ authContext }: { authContext?: PortalAuthCon
                            </section>}
                            {tab === "services" && <UnavailableSetupGroup title="Dịch vụ & dịch vụ bổ sung" description="Danh mục dịch vụ là master data tập trung. API cấu hình địa điểm hiện chưa có gán dịch vụ theo trạm." />}
                            {tab === "pricing" && <UnavailableSetupGroup title="Giá dịch vụ" description="Chưa có API cấu hình bảng giá ở cấp địa điểm. Không có giá mẫu nào được hiển thị hoặc chỉnh sửa tại đây." />}
-                           {tab === "payments" && <UnavailableSetupGroup title="Cấu hình thanh toán" description="Phương thức thanh toán tại trạm chưa được kết nối với API cấu hình. Không thể bật phương thức hoặc cấu hình nhà cung cấp tại đây." />}
+                           {tab === "payments" && <PaymentSetupPanel locationId={locationId} />}
                            {tab === "staff" && <UnavailableSetupGroup title="Nhân sự & vai trò" description="Phân công nhân sự và vai trò theo trạm chưa có API trong cấu hình hiện tại." />}
                            {tab === "workflow" && <UnavailableSetupGroup title="Quy trình & kiểm tra chất lượng" description="Mẫu quy trình và checklist QC được quản lý tập trung; cấu hình gắn mẫu theo trạm chưa được API hỗ trợ." />}
                            {tab === "launch" && <section data-testid="setup-group-launch-checklist">

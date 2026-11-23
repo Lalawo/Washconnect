@@ -147,6 +147,8 @@ import type {
   LocationConfiguration,
   LocationConfigurationInput,
   LocationCreateInput,
+  LocationPaymentConfiguration,
+  LocationPaymentMethodInput,
   LocationUpdateInput,
   LoyaltyProgram,
   LoyaltyProgramHistory,
@@ -185,13 +187,22 @@ import type {
   Partner,
   Partner360,
   PartnerCreateInput,
+  PartnerPaymentConfiguration,
+  PartnerPaymentMethodInput,
   PartnerServiceHistoryPage,
   PartnerUpdateInput,
   PaymentLedgerList,
+  PaymentMethod,
+  PaymentMethodInput,
+  PaymentMethodUpdate,
+  PaymentProvider,
+  PaymentProviderInput,
+  PaymentProviderUpdate,
   PaymentReceipt,
   PaymentReceiptInput,
   PaymentRejectionInput,
   PaymentVerificationInput,
+  PlatformPaymentConfiguration,
   PortalAuthContext,
   PortalRole,
   ProgramActionInput,
@@ -2811,6 +2822,669 @@ export const useUpdateLocationConfiguration = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateLocationConfigurationMutationOptions(options));
+    }
+
+export const getGetPlatformPaymentConfigurationUrl = () => {
+
+
+
+
+  return `/api/v1/payment-config/platform`
+}
+
+/**
+ * @summary Get the platform payment method and provider catalog
+ */
+export const getPlatformPaymentConfiguration = async ( options?: RequestInit): Promise<PlatformPaymentConfiguration> => {
+
+  return customFetch<PlatformPaymentConfiguration>(getGetPlatformPaymentConfigurationUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPlatformPaymentConfigurationQueryKey = () => {
+    return [
+    `/api/v1/payment-config/platform`
+    ] as const;
+    }
+
+
+export const getGetPlatformPaymentConfigurationQueryOptions = <TData = Awaited<ReturnType<typeof getPlatformPaymentConfiguration>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPlatformPaymentConfiguration>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPlatformPaymentConfigurationQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPlatformPaymentConfiguration>>> = ({ signal }) => getPlatformPaymentConfiguration({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPlatformPaymentConfiguration>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPlatformPaymentConfigurationQueryResult = NonNullable<Awaited<ReturnType<typeof getPlatformPaymentConfiguration>>>
+export type GetPlatformPaymentConfigurationQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get the platform payment method and provider catalog
+ */
+
+export function useGetPlatformPaymentConfiguration<TData = Awaited<ReturnType<typeof getPlatformPaymentConfiguration>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPlatformPaymentConfiguration>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPlatformPaymentConfigurationQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreatePaymentMethodUrl = () => {
+
+
+
+
+  return `/api/v1/payment-config/methods`
+}
+
+/**
+ * @summary Create a platform payment method
+ */
+export const createPaymentMethod = async (paymentMethodInput: PaymentMethodInput, options?: RequestInit): Promise<PaymentMethod> => {
+
+  return customFetch<PaymentMethod>(getCreatePaymentMethodUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      paymentMethodInput,)
+  }
+);}
+
+
+
+
+export const getCreatePaymentMethodMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPaymentMethod>>, TError,{data: BodyType<PaymentMethodInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPaymentMethod>>, TError,{data: BodyType<PaymentMethodInput>}, TContext> => {
+
+const mutationKey = ['createPaymentMethod'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPaymentMethod>>, {data: BodyType<PaymentMethodInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPaymentMethod(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePaymentMethodMutationResult = NonNullable<Awaited<ReturnType<typeof createPaymentMethod>>>
+    export type CreatePaymentMethodMutationBody = BodyType<PaymentMethodInput>
+    export type CreatePaymentMethodMutationError = ErrorType<void>
+
+    /**
+ * @summary Create a platform payment method
+ */
+export const useCreatePaymentMethod = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPaymentMethod>>, TError,{data: BodyType<PaymentMethodInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPaymentMethod>>,
+        TError,
+        {data: BodyType<PaymentMethodInput>},
+        TContext
+      > => {
+      return useMutation(getCreatePaymentMethodMutationOptions(options));
+    }
+
+export const getUpdatePaymentMethodUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/payment-config/methods/${id}`
+}
+
+/**
+ * @summary Update a platform payment method
+ */
+export const updatePaymentMethod = async (id: string,
+    paymentMethodUpdate: PaymentMethodUpdate, options?: RequestInit): Promise<PaymentMethod> => {
+
+  return customFetch<PaymentMethod>(getUpdatePaymentMethodUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      paymentMethodUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdatePaymentMethodMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePaymentMethod>>, TError,{id: string;data: BodyType<PaymentMethodUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePaymentMethod>>, TError,{id: string;data: BodyType<PaymentMethodUpdate>}, TContext> => {
+
+const mutationKey = ['updatePaymentMethod'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePaymentMethod>>, {id: string;data: BodyType<PaymentMethodUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updatePaymentMethod(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePaymentMethodMutationResult = NonNullable<Awaited<ReturnType<typeof updatePaymentMethod>>>
+    export type UpdatePaymentMethodMutationBody = BodyType<PaymentMethodUpdate>
+    export type UpdatePaymentMethodMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a platform payment method
+ */
+export const useUpdatePaymentMethod = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePaymentMethod>>, TError,{id: string;data: BodyType<PaymentMethodUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePaymentMethod>>,
+        TError,
+        {id: string;data: BodyType<PaymentMethodUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdatePaymentMethodMutationOptions(options));
+    }
+
+export const getCreatePaymentProviderUrl = () => {
+
+
+
+
+  return `/api/v1/payment-config/providers`
+}
+
+/**
+ * @summary Create a platform payment provider profile
+ */
+export const createPaymentProvider = async (paymentProviderInput: PaymentProviderInput, options?: RequestInit): Promise<PaymentProvider> => {
+
+  return customFetch<PaymentProvider>(getCreatePaymentProviderUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      paymentProviderInput,)
+  }
+);}
+
+
+
+
+export const getCreatePaymentProviderMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPaymentProvider>>, TError,{data: BodyType<PaymentProviderInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPaymentProvider>>, TError,{data: BodyType<PaymentProviderInput>}, TContext> => {
+
+const mutationKey = ['createPaymentProvider'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPaymentProvider>>, {data: BodyType<PaymentProviderInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPaymentProvider(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePaymentProviderMutationResult = NonNullable<Awaited<ReturnType<typeof createPaymentProvider>>>
+    export type CreatePaymentProviderMutationBody = BodyType<PaymentProviderInput>
+    export type CreatePaymentProviderMutationError = ErrorType<void>
+
+    /**
+ * @summary Create a platform payment provider profile
+ */
+export const useCreatePaymentProvider = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPaymentProvider>>, TError,{data: BodyType<PaymentProviderInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPaymentProvider>>,
+        TError,
+        {data: BodyType<PaymentProviderInput>},
+        TContext
+      > => {
+      return useMutation(getCreatePaymentProviderMutationOptions(options));
+    }
+
+export const getUpdatePaymentProviderUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/payment-config/providers/${id}`
+}
+
+/**
+ * @summary Update a platform payment provider profile
+ */
+export const updatePaymentProvider = async (id: string,
+    paymentProviderUpdate: PaymentProviderUpdate, options?: RequestInit): Promise<PaymentProvider> => {
+
+  return customFetch<PaymentProvider>(getUpdatePaymentProviderUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      paymentProviderUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdatePaymentProviderMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePaymentProvider>>, TError,{id: string;data: BodyType<PaymentProviderUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePaymentProvider>>, TError,{id: string;data: BodyType<PaymentProviderUpdate>}, TContext> => {
+
+const mutationKey = ['updatePaymentProvider'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePaymentProvider>>, {id: string;data: BodyType<PaymentProviderUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updatePaymentProvider(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePaymentProviderMutationResult = NonNullable<Awaited<ReturnType<typeof updatePaymentProvider>>>
+    export type UpdatePaymentProviderMutationBody = BodyType<PaymentProviderUpdate>
+    export type UpdatePaymentProviderMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a platform payment provider profile
+ */
+export const useUpdatePaymentProvider = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePaymentProvider>>, TError,{id: string;data: BodyType<PaymentProviderUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePaymentProvider>>,
+        TError,
+        {id: string;data: BodyType<PaymentProviderUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdatePaymentProviderMutationOptions(options));
+    }
+
+export const getGetPartnerPaymentConfigurationUrl = (partnerId: string,) => {
+
+
+
+
+  return `/api/v1/payment-config/partners/${partnerId}`
+}
+
+/**
+ * @summary Get payment methods granted to a partner
+ */
+export const getPartnerPaymentConfiguration = async (partnerId: string, options?: RequestInit): Promise<PartnerPaymentConfiguration> => {
+
+  return customFetch<PartnerPaymentConfiguration>(getGetPartnerPaymentConfigurationUrl(partnerId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPartnerPaymentConfigurationQueryKey = (partnerId: string,) => {
+    return [
+    `/api/v1/payment-config/partners/${partnerId}`
+    ] as const;
+    }
+
+
+export const getGetPartnerPaymentConfigurationQueryOptions = <TData = Awaited<ReturnType<typeof getPartnerPaymentConfiguration>>, TError = ErrorType<void>>(partnerId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPartnerPaymentConfiguration>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPartnerPaymentConfigurationQueryKey(partnerId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPartnerPaymentConfiguration>>> = ({ signal }) => getPartnerPaymentConfiguration(partnerId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(partnerId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPartnerPaymentConfiguration>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPartnerPaymentConfigurationQueryResult = NonNullable<Awaited<ReturnType<typeof getPartnerPaymentConfiguration>>>
+export type GetPartnerPaymentConfigurationQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get payment methods granted to a partner
+ */
+
+export function useGetPartnerPaymentConfiguration<TData = Awaited<ReturnType<typeof getPartnerPaymentConfiguration>>, TError = ErrorType<void>>(
+ partnerId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPartnerPaymentConfiguration>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPartnerPaymentConfigurationQueryOptions(partnerId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSetPartnerPaymentMethodUrl = (partnerId: string,
+    methodId: string,) => {
+
+
+
+
+  return `/api/v1/payment-config/partners/${partnerId}/methods/${methodId}`
+}
+
+/**
+ * @summary Grant or revoke a platform method for a partner
+ */
+export const setPartnerPaymentMethod = async (partnerId: string,
+    methodId: string,
+    partnerPaymentMethodInput: PartnerPaymentMethodInput, options?: RequestInit): Promise<PartnerPaymentConfiguration> => {
+
+  return customFetch<PartnerPaymentConfiguration>(getSetPartnerPaymentMethodUrl(partnerId,methodId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      partnerPaymentMethodInput,)
+  }
+);}
+
+
+
+
+export const getSetPartnerPaymentMethodMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setPartnerPaymentMethod>>, TError,{partnerId: string;methodId: string;data: BodyType<PartnerPaymentMethodInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setPartnerPaymentMethod>>, TError,{partnerId: string;methodId: string;data: BodyType<PartnerPaymentMethodInput>}, TContext> => {
+
+const mutationKey = ['setPartnerPaymentMethod'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setPartnerPaymentMethod>>, {partnerId: string;methodId: string;data: BodyType<PartnerPaymentMethodInput>}> = (props) => {
+          const {partnerId,methodId,data} = props ?? {};
+
+          return  setPartnerPaymentMethod(partnerId,methodId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetPartnerPaymentMethodMutationResult = NonNullable<Awaited<ReturnType<typeof setPartnerPaymentMethod>>>
+    export type SetPartnerPaymentMethodMutationBody = BodyType<PartnerPaymentMethodInput>
+    export type SetPartnerPaymentMethodMutationError = ErrorType<void>
+
+    /**
+ * @summary Grant or revoke a platform method for a partner
+ */
+export const useSetPartnerPaymentMethod = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setPartnerPaymentMethod>>, TError,{partnerId: string;methodId: string;data: BodyType<PartnerPaymentMethodInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setPartnerPaymentMethod>>,
+        TError,
+        {partnerId: string;methodId: string;data: BodyType<PartnerPaymentMethodInput>},
+        TContext
+      > => {
+      return useMutation(getSetPartnerPaymentMethodMutationOptions(options));
+    }
+
+export const getGetLocationPaymentConfigurationUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/v1/payment-config/locations/${locationId}`
+}
+
+/**
+ * @summary Get payment methods available at a location and their inheritance
+ */
+export const getLocationPaymentConfiguration = async (locationId: string, options?: RequestInit): Promise<LocationPaymentConfiguration> => {
+
+  return customFetch<LocationPaymentConfiguration>(getGetLocationPaymentConfigurationUrl(locationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLocationPaymentConfigurationQueryKey = (locationId: string,) => {
+    return [
+    `/api/v1/payment-config/locations/${locationId}`
+    ] as const;
+    }
+
+
+export const getGetLocationPaymentConfigurationQueryOptions = <TData = Awaited<ReturnType<typeof getLocationPaymentConfiguration>>, TError = ErrorType<void>>(locationId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLocationPaymentConfiguration>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLocationPaymentConfigurationQueryKey(locationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLocationPaymentConfiguration>>> = ({ signal }) => getLocationPaymentConfiguration(locationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(locationId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLocationPaymentConfiguration>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLocationPaymentConfigurationQueryResult = NonNullable<Awaited<ReturnType<typeof getLocationPaymentConfiguration>>>
+export type GetLocationPaymentConfigurationQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get payment methods available at a location and their inheritance
+ */
+
+export function useGetLocationPaymentConfiguration<TData = Awaited<ReturnType<typeof getLocationPaymentConfiguration>>, TError = ErrorType<void>>(
+ locationId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLocationPaymentConfiguration>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLocationPaymentConfigurationQueryOptions(locationId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSetLocationPaymentMethodUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/v1/payment-config/locations/${locationId}`
+}
+
+/**
+ * @summary Enable or disable a method granted to the location's partner
+ */
+export const setLocationPaymentMethod = async (locationId: string,
+    locationPaymentMethodInput: LocationPaymentMethodInput, options?: RequestInit): Promise<LocationPaymentConfiguration> => {
+
+  return customFetch<LocationPaymentConfiguration>(getSetLocationPaymentMethodUrl(locationId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      locationPaymentMethodInput,)
+  }
+);}
+
+
+
+
+export const getSetLocationPaymentMethodMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setLocationPaymentMethod>>, TError,{locationId: string;data: BodyType<LocationPaymentMethodInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof setLocationPaymentMethod>>, TError,{locationId: string;data: BodyType<LocationPaymentMethodInput>}, TContext> => {
+
+const mutationKey = ['setLocationPaymentMethod'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof setLocationPaymentMethod>>, {locationId: string;data: BodyType<LocationPaymentMethodInput>}> = (props) => {
+          const {locationId,data} = props ?? {};
+
+          return  setLocationPaymentMethod(locationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SetLocationPaymentMethodMutationResult = NonNullable<Awaited<ReturnType<typeof setLocationPaymentMethod>>>
+    export type SetLocationPaymentMethodMutationBody = BodyType<LocationPaymentMethodInput>
+    export type SetLocationPaymentMethodMutationError = ErrorType<void>
+
+    /**
+ * @summary Enable or disable a method granted to the location's partner
+ */
+export const useSetLocationPaymentMethod = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof setLocationPaymentMethod>>, TError,{locationId: string;data: BodyType<LocationPaymentMethodInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof setLocationPaymentMethod>>,
+        TError,
+        {locationId: string;data: BodyType<LocationPaymentMethodInput>},
+        TContext
+      > => {
+      return useMutation(getSetLocationPaymentMethodMutationOptions(options));
     }
 
 export const getListRegionsUrl = () => {

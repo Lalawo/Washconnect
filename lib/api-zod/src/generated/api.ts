@@ -1087,6 +1087,339 @@ export const UpdateLocationConfigurationResponse = zod.object({
 
 
 /**
+ * @summary Get the platform payment method and provider catalog
+ */
+export const GetPlatformPaymentConfigurationResponse = zod.object({
+  "methods": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "methodCode": zod.string(),
+  "methodName": zod.string(),
+  "category": zod.enum(['offline', 'bank', 'card', 'wallet', 'package', 'corporate']),
+  "description": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "providers": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "providerCode": zod.string(),
+  "providerName": zod.string(),
+  "providerType": zod.string(),
+  "environment": zod.enum(['sandbox', 'production', 'both']),
+  "endpointUrl": zod.string(),
+  "credentialSecretRef": zod.string().nullable(),
+  "notes": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "connectionStatus": zod.enum(['not_configured', 'unverified', 'suspended']),
+  "supportedMethodIds": zod.array(zod.string().uuid()),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Create a platform payment method
+ */
+export const createPaymentMethodBodyMethodCodeMin = 2;
+export const createPaymentMethodBodyMethodCodeMax = 40;
+
+
+export const createPaymentMethodBodyMethodCodeRegExp = new RegExp('^[a-z][a-z0-9_]\*$');
+export const createPaymentMethodBodyMethodNameMin = 2;
+export const createPaymentMethodBodyMethodNameMax = 120;
+
+export const createPaymentMethodBodyDescriptionMax = 500;
+
+
+
+export const CreatePaymentMethodBody = zod.object({
+  "methodCode": zod.string().min(createPaymentMethodBodyMethodCodeMin).max(createPaymentMethodBodyMethodCodeMax).regex(createPaymentMethodBodyMethodCodeRegExp),
+  "methodName": zod.string().min(createPaymentMethodBodyMethodNameMin).max(createPaymentMethodBodyMethodNameMax),
+  "category": zod.enum(['offline', 'bank', 'card', 'wallet', 'package', 'corporate']),
+  "description": zod.string().max(createPaymentMethodBodyDescriptionMax).optional()
+})
+
+
+/**
+ * @summary Update a platform payment method
+ */
+export const UpdatePaymentMethodParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updatePaymentMethodBodyMethodNameMin = 2;
+export const updatePaymentMethodBodyMethodNameMax = 120;
+
+export const updatePaymentMethodBodyDescriptionMax = 500;
+
+
+
+export const UpdatePaymentMethodBody = zod.object({
+  "methodName": zod.string().min(updatePaymentMethodBodyMethodNameMin).max(updatePaymentMethodBodyMethodNameMax).optional(),
+  "category": zod.enum(['offline', 'bank', 'card', 'wallet', 'package', 'corporate']).optional(),
+  "description": zod.string().max(updatePaymentMethodBodyDescriptionMax).optional(),
+  "status": zod.enum(['active', 'suspended']).optional()
+})
+
+export const UpdatePaymentMethodResponse = zod.object({
+  "id": zod.string().uuid(),
+  "methodCode": zod.string(),
+  "methodName": zod.string(),
+  "category": zod.enum(['offline', 'bank', 'card', 'wallet', 'package', 'corporate']),
+  "description": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Create a platform payment provider profile
+ */
+export const createPaymentProviderBodyProviderCodeMin = 2;
+export const createPaymentProviderBodyProviderCodeMax = 40;
+
+
+export const createPaymentProviderBodyProviderCodeRegExp = new RegExp('^[a-z][a-z0-9_]\*$');
+export const createPaymentProviderBodyProviderNameMin = 2;
+export const createPaymentProviderBodyProviderNameMax = 120;
+
+export const createPaymentProviderBodyProviderTypeMin = 2;
+export const createPaymentProviderBodyProviderTypeMax = 60;
+
+export const createPaymentProviderBodyEndpointUrlMax = 500;
+
+export const createPaymentProviderBodyCredentialSecretRefMax = 120;
+
+
+export const createPaymentProviderBodyCredentialSecretRefRegExp = new RegExp('^[A-Z][A-Z0-9_]\*$');
+export const createPaymentProviderBodyNotesMax = 1000;
+
+
+
+export const CreatePaymentProviderBody = zod.object({
+  "providerCode": zod.string().min(createPaymentProviderBodyProviderCodeMin).max(createPaymentProviderBodyProviderCodeMax).regex(createPaymentProviderBodyProviderCodeRegExp),
+  "providerName": zod.string().min(createPaymentProviderBodyProviderNameMin).max(createPaymentProviderBodyProviderNameMax),
+  "providerType": zod.string().min(createPaymentProviderBodyProviderTypeMin).max(createPaymentProviderBodyProviderTypeMax),
+  "environment": zod.enum(['sandbox', 'production', 'both']),
+  "endpointUrl": zod.string().max(createPaymentProviderBodyEndpointUrlMax).optional(),
+  "credentialSecretRef": zod.string().max(createPaymentProviderBodyCredentialSecretRefMax).regex(createPaymentProviderBodyCredentialSecretRefRegExp).nullish(),
+  "notes": zod.string().max(createPaymentProviderBodyNotesMax).optional(),
+  "status": zod.enum(['active', 'suspended']).optional(),
+  "supportedMethodIds": zod.array(zod.string().uuid())
+})
+
+
+/**
+ * @summary Update a platform payment provider profile
+ */
+export const UpdatePaymentProviderParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updatePaymentProviderBodyProviderNameMin = 2;
+export const updatePaymentProviderBodyProviderNameMax = 120;
+
+export const updatePaymentProviderBodyProviderTypeMin = 2;
+export const updatePaymentProviderBodyProviderTypeMax = 60;
+
+export const updatePaymentProviderBodyEndpointUrlMax = 500;
+
+export const updatePaymentProviderBodyCredentialSecretRefMax = 120;
+
+
+export const updatePaymentProviderBodyCredentialSecretRefRegExp = new RegExp('^[A-Z][A-Z0-9_]\*$');
+export const updatePaymentProviderBodyNotesMax = 1000;
+
+
+
+export const UpdatePaymentProviderBody = zod.object({
+  "providerName": zod.string().min(updatePaymentProviderBodyProviderNameMin).max(updatePaymentProviderBodyProviderNameMax).optional(),
+  "providerType": zod.string().min(updatePaymentProviderBodyProviderTypeMin).max(updatePaymentProviderBodyProviderTypeMax).optional(),
+  "environment": zod.enum(['sandbox', 'production', 'both']).optional(),
+  "endpointUrl": zod.string().max(updatePaymentProviderBodyEndpointUrlMax).optional(),
+  "credentialSecretRef": zod.string().max(updatePaymentProviderBodyCredentialSecretRefMax).regex(updatePaymentProviderBodyCredentialSecretRefRegExp).nullish(),
+  "notes": zod.string().max(updatePaymentProviderBodyNotesMax).optional(),
+  "status": zod.enum(['active', 'suspended']).optional(),
+  "supportedMethodIds": zod.array(zod.string().uuid()).optional()
+})
+
+export const UpdatePaymentProviderResponse = zod.object({
+  "id": zod.string().uuid(),
+  "providerCode": zod.string(),
+  "providerName": zod.string(),
+  "providerType": zod.string(),
+  "environment": zod.enum(['sandbox', 'production', 'both']),
+  "endpointUrl": zod.string(),
+  "credentialSecretRef": zod.string().nullable(),
+  "notes": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "connectionStatus": zod.enum(['not_configured', 'unverified', 'suspended']),
+  "supportedMethodIds": zod.array(zod.string().uuid()),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Get payment methods granted to a partner
+ */
+export const GetPartnerPaymentConfigurationParams = zod.object({
+  "partnerId": zod.coerce.string().uuid()
+})
+
+export const GetPartnerPaymentConfigurationResponse = zod.object({
+  "partnerId": zod.string().uuid(),
+  "partnerName": zod.string(),
+  "methods": zod.array(zod.object({
+  "methodId": zod.string().uuid(),
+  "methodCode": zod.string(),
+  "methodName": zod.string(),
+  "category": zod.enum(['offline', 'bank', 'card', 'wallet', 'package', 'corporate']),
+  "description": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "enabled": zod.boolean(),
+  "providerId": zod.string().uuid().nullable(),
+  "providerName": zod.string().nullable(),
+  "providers": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "providerCode": zod.string(),
+  "providerName": zod.string(),
+  "environment": zod.enum(['sandbox', 'production', 'both']),
+  "status": zod.enum(['active', 'suspended'])
+}))
+}))
+})
+
+
+/**
+ * @summary Grant or revoke a platform method for a partner
+ */
+export const SetPartnerPaymentMethodParams = zod.object({
+  "partnerId": zod.coerce.string().uuid(),
+  "methodId": zod.coerce.string().uuid()
+})
+
+export const SetPartnerPaymentMethodBody = zod.object({
+  "enabled": zod.boolean(),
+  "providerId": zod.string().uuid().nullable()
+})
+
+export const SetPartnerPaymentMethodResponse = zod.object({
+  "partnerId": zod.string().uuid(),
+  "partnerName": zod.string(),
+  "methods": zod.array(zod.object({
+  "methodId": zod.string().uuid(),
+  "methodCode": zod.string(),
+  "methodName": zod.string(),
+  "category": zod.enum(['offline', 'bank', 'card', 'wallet', 'package', 'corporate']),
+  "description": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "enabled": zod.boolean(),
+  "providerId": zod.string().uuid().nullable(),
+  "providerName": zod.string().nullable(),
+  "providers": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "providerCode": zod.string(),
+  "providerName": zod.string(),
+  "environment": zod.enum(['sandbox', 'production', 'both']),
+  "status": zod.enum(['active', 'suspended'])
+}))
+}))
+})
+
+
+/**
+ * @summary Get payment methods available at a location and their inheritance
+ */
+export const GetLocationPaymentConfigurationParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const GetLocationPaymentConfigurationResponse = zod.object({
+  "locationId": zod.string().uuid(),
+  "locationName": zod.string(),
+  "partnerId": zod.string().uuid().nullable(),
+  "partnerName": zod.string().nullable(),
+  "methods": zod.array(zod.object({
+  "methodId": zod.string().uuid(),
+  "methodCode": zod.string(),
+  "methodName": zod.string(),
+  "category": zod.enum(['offline', 'bank', 'card', 'wallet', 'package', 'corporate']),
+  "platformEnabled": zod.boolean(),
+  "partnerEnabled": zod.boolean(),
+  "enabled": zod.boolean(),
+  "effectiveEnabled": zod.boolean(),
+  "canEnable": zod.boolean(),
+  "provider": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "providerCode": zod.string(),
+  "providerName": zod.string(),
+  "environment": zod.enum(['sandbox', 'production', 'both']),
+  "status": zod.enum(['active', 'suspended'])
+}),zod.null()]),
+  "merchantReference": zod.string(),
+  "terminalReference": zod.string(),
+  "configurationSource": zod.enum(['platform', 'partner', 'location']),
+  "blockedReason": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
+ * @summary Enable or disable a method granted to the location's partner
+ */
+export const SetLocationPaymentMethodParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const setLocationPaymentMethodBodyMerchantReferenceMax = 120;
+
+export const setLocationPaymentMethodBodyTerminalReferenceMax = 120;
+
+
+
+export const SetLocationPaymentMethodBody = zod.object({
+  "methodId": zod.string().uuid(),
+  "enabled": zod.boolean(),
+  "merchantReference": zod.string().max(setLocationPaymentMethodBodyMerchantReferenceMax),
+  "terminalReference": zod.string().max(setLocationPaymentMethodBodyTerminalReferenceMax)
+})
+
+export const SetLocationPaymentMethodResponse = zod.object({
+  "locationId": zod.string().uuid(),
+  "locationName": zod.string(),
+  "partnerId": zod.string().uuid().nullable(),
+  "partnerName": zod.string().nullable(),
+  "methods": zod.array(zod.object({
+  "methodId": zod.string().uuid(),
+  "methodCode": zod.string(),
+  "methodName": zod.string(),
+  "category": zod.enum(['offline', 'bank', 'card', 'wallet', 'package', 'corporate']),
+  "platformEnabled": zod.boolean(),
+  "partnerEnabled": zod.boolean(),
+  "enabled": zod.boolean(),
+  "effectiveEnabled": zod.boolean(),
+  "canEnable": zod.boolean(),
+  "provider": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "providerCode": zod.string(),
+  "providerName": zod.string(),
+  "environment": zod.enum(['sandbox', 'production', 'both']),
+  "status": zod.enum(['active', 'suspended'])
+}),zod.null()]),
+  "merchantReference": zod.string(),
+  "terminalReference": zod.string(),
+  "configurationSource": zod.enum(['platform', 'partner', 'location']),
+  "blockedReason": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
  * @summary List regions visible to the current user
  */
 export const ListRegionsResponseItem = zod.object({

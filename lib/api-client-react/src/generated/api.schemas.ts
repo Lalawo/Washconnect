@@ -5778,6 +5778,255 @@ export interface RecognitionCompatibleService {
   branchId?: number | null;
 }
 
+export type PaymentMethodCategory = typeof PaymentMethodCategory[keyof typeof PaymentMethodCategory];
+
+
+export const PaymentMethodCategory = {
+  offline: 'offline',
+  bank: 'bank',
+  card: 'card',
+  wallet: 'wallet',
+  package: 'package',
+  corporate: 'corporate',
+} as const;
+
+export type PaymentMethodStatus = typeof PaymentMethodStatus[keyof typeof PaymentMethodStatus];
+
+
+export const PaymentMethodStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface PaymentMethod {
+  id: string;
+  methodCode: string;
+  methodName: string;
+  category: PaymentMethodCategory;
+  description: string;
+  status: PaymentMethodStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaymentMethodInput {
+  /**
+     * @minLength 2
+     * @maxLength 40
+     * @pattern ^[a-z][a-z0-9_]*$
+     */
+  methodCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  methodName: string;
+  category: PaymentMethodCategory;
+  /** @maxLength 500 */
+  description?: string;
+}
+
+export interface PaymentMethodUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  methodName?: string;
+  category?: PaymentMethodCategory;
+  /** @maxLength 500 */
+  description?: string;
+  status?: PaymentMethodStatus;
+}
+
+export type PaymentProviderEnvironment = typeof PaymentProviderEnvironment[keyof typeof PaymentProviderEnvironment];
+
+
+export const PaymentProviderEnvironment = {
+  sandbox: 'sandbox',
+  production: 'production',
+  both: 'both',
+} as const;
+
+export type PaymentProviderStatus = typeof PaymentProviderStatus[keyof typeof PaymentProviderStatus];
+
+
+export const PaymentProviderStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export type PaymentProviderConnectionStatus = typeof PaymentProviderConnectionStatus[keyof typeof PaymentProviderConnectionStatus];
+
+
+export const PaymentProviderConnectionStatus = {
+  not_configured: 'not_configured',
+  unverified: 'unverified',
+  suspended: 'suspended',
+} as const;
+
+export interface PaymentProvider {
+  id: string;
+  providerCode: string;
+  providerName: string;
+  providerType: string;
+  environment: PaymentProviderEnvironment;
+  endpointUrl: string;
+  /** @nullable */
+  credentialSecretRef: string | null;
+  notes: string;
+  status: PaymentProviderStatus;
+  connectionStatus: PaymentProviderConnectionStatus;
+  supportedMethodIds: string[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PaymentProviderInput {
+  /**
+     * @minLength 2
+     * @maxLength 40
+     * @pattern ^[a-z][a-z0-9_]*$
+     */
+  providerCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  providerName: string;
+  /**
+     * @minLength 2
+     * @maxLength 60
+     */
+  providerType: string;
+  environment: PaymentProviderEnvironment;
+  /** @maxLength 500 */
+  endpointUrl?: string;
+  /**
+     * @maxLength 120
+     * @nullable
+     * @pattern ^[A-Z][A-Z0-9_]*$
+     */
+  credentialSecretRef?: string | null;
+  /** @maxLength 1000 */
+  notes?: string;
+  status?: PaymentProviderStatus;
+  supportedMethodIds: string[];
+}
+
+export interface PaymentProviderUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  providerName?: string;
+  /**
+     * @minLength 2
+     * @maxLength 60
+     */
+  providerType?: string;
+  environment?: PaymentProviderEnvironment;
+  /** @maxLength 500 */
+  endpointUrl?: string;
+  /**
+     * @maxLength 120
+     * @nullable
+     * @pattern ^[A-Z][A-Z0-9_]*$
+     */
+  credentialSecretRef?: string | null;
+  /** @maxLength 1000 */
+  notes?: string;
+  status?: PaymentProviderStatus;
+  supportedMethodIds?: string[];
+}
+
+export interface PaymentProviderSummary {
+  id: string;
+  providerCode: string;
+  providerName: string;
+  environment: PaymentProviderEnvironment;
+  status: PaymentProviderStatus;
+}
+
+export interface PlatformPaymentConfiguration {
+  methods: PaymentMethod[];
+  providers: PaymentProvider[];
+}
+
+export interface PartnerPaymentMethod {
+  methodId: string;
+  methodCode: string;
+  methodName: string;
+  category: PaymentMethodCategory;
+  description: string;
+  status: PaymentMethodStatus;
+  enabled: boolean;
+  /** @nullable */
+  providerId: string | null;
+  /** @nullable */
+  providerName: string | null;
+  providers: PaymentProviderSummary[];
+}
+
+export interface PartnerPaymentConfiguration {
+  partnerId: string;
+  partnerName: string;
+  methods: PartnerPaymentMethod[];
+}
+
+export interface PartnerPaymentMethodInput {
+  enabled: boolean;
+  /** @nullable */
+  providerId: string | null;
+}
+
+export type LocationPaymentMethodConfigurationSource = typeof LocationPaymentMethodConfigurationSource[keyof typeof LocationPaymentMethodConfigurationSource];
+
+
+export const LocationPaymentMethodConfigurationSource = {
+  platform: 'platform',
+  partner: 'partner',
+  location: 'location',
+} as const;
+
+export interface LocationPaymentMethod {
+  methodId: string;
+  methodCode: string;
+  methodName: string;
+  category: PaymentMethodCategory;
+  platformEnabled: boolean;
+  partnerEnabled: boolean;
+  enabled: boolean;
+  effectiveEnabled: boolean;
+  canEnable: boolean;
+  provider: PaymentProviderSummary | null;
+  merchantReference: string;
+  terminalReference: string;
+  configurationSource: LocationPaymentMethodConfigurationSource;
+  /** @nullable */
+  blockedReason: string | null;
+  /** @nullable */
+  updatedAt: string | null;
+}
+
+export interface LocationPaymentConfiguration {
+  locationId: string;
+  locationName: string;
+  /** @nullable */
+  partnerId: string | null;
+  /** @nullable */
+  partnerName: string | null;
+  methods: LocationPaymentMethod[];
+}
+
+export interface LocationPaymentMethodInput {
+  methodId: string;
+  enabled: boolean;
+  /** @maxLength 120 */
+  merchantReference: string;
+  /** @maxLength 120 */
+  terminalReference: string;
+}
+
 export type ListIncidentsParams = {
 /**
  * @minimum 1
