@@ -1120,6 +1120,140 @@ paths:
           description: Location or method not found in the current scope
         "409":
           description: The method is not enabled for the partner
+  /v1/franchise/location-proposals:
+    get:
+      operationId: listFranchiseLocationProposals
+      tags: [franchise]
+      summary: List proposed franchise locations in the user's permitted partner scope
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [submitted, needs_information, approved, rejected]
+        - name: partnerId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 160
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Location proposals and their persisted development history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FranchiseLocationProposalPage"
+        "403":
+          description: Partner scope access required
+    post:
+      operationId: createFranchiseLocationProposal
+      tags: [franchise]
+      summary: Submit a proposed location with planned development milestones
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FranchiseLocationProposalInput"
+      responses:
+        "201":
+          description: Proposal submitted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FranchiseLocationProposal"
+        "400":
+          description: Invalid location, territory, date, or milestones
+        "403":
+          description: Partner write scope is required
+        "404":
+          description: Partner or geographic area not found
+        "409":
+          description: Partner does not hold active development rights for this area
+  /v1/franchise/location-proposals/{id}:
+    patch:
+      operationId: updateFranchiseLocationProposal
+      tags: [franchise]
+      summary: Update a submitted location proposal and its development milestones
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FranchiseLocationProposalUpdate"
+      responses:
+        "200":
+          description: Proposal and milestones updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FranchiseLocationProposal"
+        "400":
+          description: Invalid proposal update
+        "403":
+          description: Partner write scope is required
+        "404":
+          description: Proposal not found in the user's scope
+        "409":
+          description: A final decision has already been recorded
+  /v1/franchise/location-proposals/{id}/transition:
+    post:
+      operationId: transitionFranchiseLocationProposal
+      tags: [franchise]
+      summary: Request more information, approve, reject, or resubmit a location proposal
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FranchiseLocationProposalTransitionInput"
+      responses:
+        "200":
+          description: Proposal status updated, with a linked unconfigured location on approval
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FranchiseLocationProposal"
+        "400":
+          description: Invalid transition or missing review note
+        "403":
+          description: Review requires Super Admin access
+        "404":
+          description: Proposal not found in the user's scope
+        "409":
+          description: Transition is not allowed or development rights are unavailable
   /v1/franchise/applications:
     get:
       operationId: listFranchiseApplications
@@ -6756,6 +6890,144 @@ components:
         total: { type: integer }
         limit: { type: integer }
         offset: { type: integer }
+
+    FranchiseLocationProposal:
+      type: object
+      required: [id, partnerId, partnerName, locationId, locationCode, locationName, address, provinceId, provinceName, districtId, districtName, wardId, wardName, plannedOpeningDate, status, proposalNotes, reviewNotes, submittedAt, reviewedAt, reviewerName, locationStatus, createdAt, updatedAt, milestones, history]
+      properties:
+        id: { type: string, format: uuid }
+        partnerId: { type: string, format: uuid }
+        partnerName: { type: string }
+        locationId: { type: ["string", "null"], format: uuid }
+        locationCode: { type: ["string", "null"] }
+        locationName: { type: string }
+        address: { type: string }
+        provinceId: { type: string, format: uuid }
+        provinceName: { type: string }
+        districtId: { type: ["string", "null"], format: uuid }
+        districtName: { type: ["string", "null"] }
+        wardId: { type: ["string", "null"], format: uuid }
+        wardName: { type: ["string", "null"] }
+        plannedOpeningDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        status:
+          type: string
+          enum: [submitted, needs_information, approved, rejected]
+        proposalNotes: { type: string }
+        reviewNotes: { type: string }
+        submittedAt: { type: string, format: date-time }
+        reviewedAt: { type: ["string", "null"], format: date-time }
+        reviewerName: { type: ["string", "null"] }
+        locationStatus:
+          type: ["string", "null"]
+          enum: [unassigned, active, suspended, maintenance, null]
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        milestones:
+          type: array
+          items:
+            $ref: "#/components/schemas/FranchiseLocationMilestone"
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/FranchiseLocationProposalEvent"
+
+    FranchiseLocationMilestone:
+      type: object
+      required: [id, name, plannedDate, status, notes, updatedAt, actorName]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        plannedDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        status:
+          type: string
+          enum: [planned, in_progress, completed]
+        notes: { type: string }
+        updatedAt: { type: string, format: date-time }
+        actorName: { type: ["string", "null"] }
+
+    FranchiseLocationProposalEvent:
+      type: object
+      required: [id, action, actorName, beforeData, afterData, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        action: { type: string }
+        actorName: { type: ["string", "null"] }
+        beforeData:
+          type: ["object", "null"]
+          additionalProperties: true
+        afterData:
+          type: ["object", "null"]
+          additionalProperties: true
+        createdAt: { type: string, format: date-time }
+
+    FranchiseLocationProposalPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/FranchiseLocationProposal"
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+
+    FranchiseLocationMilestoneInput:
+      type: object
+      required: [name, plannedDate]
+      properties:
+        id: { type: ["string", "null"], format: uuid }
+        name: { type: string, minLength: 2, maxLength: 160 }
+        plannedDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        status:
+          type: string
+          enum: [planned, in_progress, completed]
+        notes: { type: string, maxLength: 1000 }
+
+    FranchiseLocationProposalInput:
+      type: object
+      required: [partnerId, locationName, address, provinceId, plannedOpeningDate, milestones]
+      properties:
+        partnerId: { type: string, format: uuid }
+        locationName: { type: string, minLength: 2, maxLength: 200 }
+        address: { type: string, minLength: 3, maxLength: 500 }
+        provinceId: { type: string, format: uuid }
+        districtId: { type: ["string", "null"], format: uuid }
+        wardId: { type: ["string", "null"], format: uuid }
+        plannedOpeningDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        proposalNotes: { type: string, maxLength: 4000 }
+        milestones:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/FranchiseLocationMilestoneInput"
+
+    FranchiseLocationProposalUpdate:
+      type: object
+      properties:
+        locationName: { type: string, minLength: 2, maxLength: 200 }
+        address: { type: string, minLength: 3, maxLength: 500 }
+        provinceId: { type: string, format: uuid }
+        districtId: { type: ["string", "null"], format: uuid }
+        wardId: { type: ["string", "null"], format: uuid }
+        plannedOpeningDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        proposalNotes: { type: string, maxLength: 4000 }
+        milestones:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: "#/components/schemas/FranchiseLocationMilestoneInput"
+
+    FranchiseLocationProposalTransitionInput:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [submitted, needs_information, approved, rejected]
+        reviewNotes: { type: string, maxLength: 4000 }
 
     FranchiseApplicationInput:
       type: object

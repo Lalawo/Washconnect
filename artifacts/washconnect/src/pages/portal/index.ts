@@ -12,3 +12,4 @@ export { GeographyMasterPage } from "./GeographyMasterPage";
 export { LocationSetupPage } from "./LocationSetupPage";
 export { CustomerMasterPrototype } from "./CustomerMasterPrototype";
 export { VehicleMasterPrototype } from "./VehicleMasterPrototype";
+export { default as FranchiseLocationProposalsPage } from "./FranchiseLocationProposalsPage";

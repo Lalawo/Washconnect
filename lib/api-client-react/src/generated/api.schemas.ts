@@ -1372,6 +1372,212 @@ export interface FranchiseApplicationPage {
   offset: number;
 }
 
+export type FranchiseLocationProposalStatus = typeof FranchiseLocationProposalStatus[keyof typeof FranchiseLocationProposalStatus];
+
+
+export const FranchiseLocationProposalStatus = {
+  submitted: 'submitted',
+  needs_information: 'needs_information',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+/**
+ * @nullable
+ */
+export type FranchiseLocationProposalLocationStatus = typeof FranchiseLocationProposalLocationStatus[keyof typeof FranchiseLocationProposalLocationStatus] | null;
+
+
+export const FranchiseLocationProposalLocationStatus = {
+  unassigned: 'unassigned',
+  active: 'active',
+  suspended: 'suspended',
+  maintenance: 'maintenance',
+} as const;
+
+export type FranchiseLocationMilestoneStatus = typeof FranchiseLocationMilestoneStatus[keyof typeof FranchiseLocationMilestoneStatus];
+
+
+export const FranchiseLocationMilestoneStatus = {
+  planned: 'planned',
+  in_progress: 'in_progress',
+  completed: 'completed',
+} as const;
+
+export interface FranchiseLocationMilestone {
+  id: string;
+  name: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  plannedDate: string;
+  status: FranchiseLocationMilestoneStatus;
+  notes: string;
+  updatedAt: string;
+  /** @nullable */
+  actorName: string | null;
+}
+
+/**
+ * @nullable
+ */
+export type FranchiseLocationProposalEventBeforeData = { [key: string]: unknown } | null;
+
+/**
+ * @nullable
+ */
+export type FranchiseLocationProposalEventAfterData = { [key: string]: unknown } | null;
+
+export interface FranchiseLocationProposalEvent {
+  id: string;
+  action: string;
+  /** @nullable */
+  actorName: string | null;
+  /** @nullable */
+  beforeData: FranchiseLocationProposalEventBeforeData;
+  /** @nullable */
+  afterData: FranchiseLocationProposalEventAfterData;
+  createdAt: string;
+}
+
+export interface FranchiseLocationProposal {
+  id: string;
+  partnerId: string;
+  partnerName: string;
+  /** @nullable */
+  locationId: string | null;
+  /** @nullable */
+  locationCode: string | null;
+  locationName: string;
+  address: string;
+  provinceId: string;
+  provinceName: string;
+  /** @nullable */
+  districtId: string | null;
+  /** @nullable */
+  districtName: string | null;
+  /** @nullable */
+  wardId: string | null;
+  /** @nullable */
+  wardName: string | null;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  plannedOpeningDate: string;
+  status: FranchiseLocationProposalStatus;
+  proposalNotes: string;
+  reviewNotes: string;
+  submittedAt: string;
+  /** @nullable */
+  reviewedAt: string | null;
+  /** @nullable */
+  reviewerName: string | null;
+  /** @nullable */
+  locationStatus: FranchiseLocationProposalLocationStatus;
+  createdAt: string;
+  updatedAt: string;
+  milestones: FranchiseLocationMilestone[];
+  history: FranchiseLocationProposalEvent[];
+}
+
+export interface FranchiseLocationProposalPage {
+  items: FranchiseLocationProposal[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export type FranchiseLocationMilestoneInputStatus = typeof FranchiseLocationMilestoneInputStatus[keyof typeof FranchiseLocationMilestoneInputStatus];
+
+
+export const FranchiseLocationMilestoneInputStatus = {
+  planned: 'planned',
+  in_progress: 'in_progress',
+  completed: 'completed',
+} as const;
+
+export interface FranchiseLocationMilestoneInput {
+  /** @nullable */
+  id?: string | null;
+  /**
+     * @minLength 2
+     * @maxLength 160
+     */
+  name: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  plannedDate: string;
+  status?: FranchiseLocationMilestoneInputStatus;
+  /** @maxLength 1000 */
+  notes?: string;
+}
+
+export interface FranchiseLocationProposalInput {
+  partnerId: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  locationName: string;
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  address: string;
+  provinceId: string;
+  /** @nullable */
+  districtId?: string | null;
+  /** @nullable */
+  wardId?: string | null;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  plannedOpeningDate: string;
+  /** @maxLength 4000 */
+  proposalNotes?: string;
+  /**
+     * @minItems 1
+     * @maxItems 20
+     */
+  milestones: FranchiseLocationMilestoneInput[];
+}
+
+export interface FranchiseLocationProposalUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  locationName?: string;
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  address?: string;
+  provinceId?: string;
+  /** @nullable */
+  districtId?: string | null;
+  /** @nullable */
+  wardId?: string | null;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  plannedOpeningDate?: string;
+  /** @maxLength 4000 */
+  proposalNotes?: string;
+  /**
+     * @minItems 1
+     * @maxItems 20
+     */
+  milestones?: FranchiseLocationMilestoneInput[];
+}
+
+export type FranchiseLocationProposalTransitionInputStatus = typeof FranchiseLocationProposalTransitionInputStatus[keyof typeof FranchiseLocationProposalTransitionInputStatus];
+
+
+export const FranchiseLocationProposalTransitionInputStatus = {
+  submitted: 'submitted',
+  needs_information: 'needs_information',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export interface FranchiseLocationProposalTransitionInput {
+  status: FranchiseLocationProposalTransitionInputStatus;
+  /** @maxLength 4000 */
+  reviewNotes?: string;
+}
+
 export type FranchiseApplicationInputApplicantType = typeof FranchiseApplicationInputApplicantType[keyof typeof FranchiseApplicationInputApplicantType];
 
 
@@ -6852,6 +7058,34 @@ provinceId: string;
 export type ListWardsParams = {
 districtId: string;
 };
+
+export type ListFranchiseLocationProposalsParams = {
+status?: ListFranchiseLocationProposalsStatus;
+partnerId?: string;
+/**
+ * @maxLength 160
+ */
+q?: string;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
+};
+
+export type ListFranchiseLocationProposalsStatus = typeof ListFranchiseLocationProposalsStatus[keyof typeof ListFranchiseLocationProposalsStatus];
+
+
+export const ListFranchiseLocationProposalsStatus = {
+  submitted: 'submitted',
+  needs_information: 'needs_information',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
 
 export type ListFranchiseApplicationsParams = {
 status?: ListFranchiseApplicationsStatus;

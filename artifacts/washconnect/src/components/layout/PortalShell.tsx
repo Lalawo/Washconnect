@@ -14,6 +14,7 @@ import {
   Droplets,
   FileChartColumn,
   FileText,
+  FilePlus2,
   History,
   LayoutDashboard,
   MapPinned,
@@ -57,6 +58,7 @@ const adminNavigation: NavigationSection[] = [
     { label: "Tổ chức & thương hiệu", href: "/organizations", icon: Building2 },
     { label: "Đối tác · hồ sơ 360", href: "/partners", icon: UsersRound },
       { label: "Ứng tuyển nhượng quyền", href: "/franchise/applications", icon: FileText },
+    { label: "Đề xuất địa điểm", href: "/franchise/location-proposals", icon: FilePlus2 },
     { label: "Địa điểm", href: "/locations", icon: MapPinned },
     { label: "Thiết lập tại trạm", href: "/location-setup", icon: Settings2 },
   ] },
@@ -91,6 +93,7 @@ const partnerNavigation: NavigationSection[] = [
     { label: "Hồ sơ đối tác", href: "/partner-profile", icon: UsersRound },
   ] },
   { title: "Trạm của tôi", description: "Quản lý các địa điểm được phân công.", items: [
+    { label: "Đề xuất địa điểm", href: "/franchise/location-proposals", icon: FilePlus2 },
     { label: "Danh sách địa điểm", href: "/locations", icon: MapPinned },
     { label: "Thiết lập trạm", href: "/location-setup", icon: Settings2 },
     { label: "Thiết bị", href: "/devices", icon: Cpu },

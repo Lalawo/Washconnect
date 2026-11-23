@@ -5,15 +5,17 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { appUsersTable } from "./accessControl";
-import { districtsTable, partnersTable, provincesTable, wardsTable } from "./tenancy";
+import { districtsTable, locationsTable, partnersTable, provincesTable, wardsTable } from "./tenancy";
 
 export const franchiseApplicationsTable = pgTable(
   "franchise_applications",
@@ -145,6 +147,88 @@ export const franchiseTerritoriesTable = pgTable(
   ],
 );
 
+export const franchiseLocationProposalsTable = pgTable(
+  "franchise_location_proposals",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    partnerId: uuid("partner_id").notNull().references(() => partnersTable.id, { onDelete: "restrict" }),
+    locationId: uuid("location_id").references(() => locationsTable.id, { onDelete: "restrict" }),
+    locationName: text("location_name").notNull(),
+    address: text("address").notNull(),
+    provinceId: uuid("province_id").notNull().references(() => provincesTable.id, { onDelete: "restrict" }),
+    districtId: uuid("district_id"),
+    wardId: uuid("ward_id"),
+    plannedOpeningDate: date("planned_opening_date", { mode: "string" }).notNull(),
+    status: text("status").notNull().default("submitted"),
+    proposalNotes: text("proposal_notes").notNull().default(""),
+    reviewNotes: text("review_notes").notNull().default(""),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }).notNull().defaultNow(),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    reviewedBy: uuid("reviewed_by").references(() => appUsersTable.id, { onDelete: "set null" }),
+    createdBy: uuid("created_by").references(() => appUsersTable.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index("franchise_location_proposals_partner_status_idx").on(table.partnerId, table.status, table.createdAt),
+    index("franchise_location_proposals_province_status_idx").on(table.provinceId, table.status),
+    uniqueIndex("franchise_location_proposals_location_unique").on(table.locationId),
+    foreignKey({
+      columns: [table.districtId, table.provinceId],
+      foreignColumns: [districtsTable.id, districtsTable.provinceId],
+      name: "franchise_location_proposals_district_province_fk",
+    }).onDelete("restrict"),
+    foreignKey({
+      columns: [table.wardId, table.districtId],
+      foreignColumns: [wardsTable.id, wardsTable.districtId],
+      name: "franchise_location_proposals_ward_district_fk",
+    }).onDelete("restrict"),
+    check(
+      "franchise_location_proposals_status_check",
+      sql`${table.status} in ('submitted', 'needs_information', 'approved', 'rejected')`,
+    ),
+    check(
+      "franchise_location_proposals_district_required_for_ward_check",
+      sql`${table.wardId} is null or ${table.districtId} is not null`,
+    ),
+  ],
+);
+
+export const franchiseLocationMilestonesTable = pgTable(
+  "franchise_location_milestones",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    proposalId: uuid("proposal_id").notNull().references(() => franchiseLocationProposalsTable.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    plannedDate: date("planned_date", { mode: "string" }).notNull(),
+    status: text("status").notNull().default("planned"),
+    notes: text("notes").notNull().default(""),
+    updatedBy: uuid("updated_by").references(() => appUsersTable.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index("franchise_location_milestones_proposal_date_idx").on(table.proposalId, table.plannedDate),
+    check("franchise_location_milestones_status_check", sql`${table.status} in ('planned', 'in_progress', 'completed')`),
+  ],
+);
+
+export const franchiseLocationProposalEventsTable = pgTable(
+  "franchise_location_proposal_events",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    proposalId: uuid("proposal_id").notNull().references(() => franchiseLocationProposalsTable.id, { onDelete: "cascade" }),
+    actorId: uuid("actor_id").references(() => appUsersTable.id, { onDelete: "set null" }),
+    action: text("action").notNull(),
+    beforeData: jsonb("before_data").$type<Record<string, unknown> | null>(),
+    afterData: jsonb("after_data").$type<Record<string, unknown>>(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("franchise_location_proposal_events_proposal_created_idx").on(table.proposalId, table.createdAt),
+  ],
+);
+
 export const insertFranchiseApplicationSchema = createInsertSchema(franchiseApplicationsTable).omit({
   id: true,
   submittedAt: true,
@@ -175,3 +259,6 @@ export type InsertFranchiseTerritory = z.infer<typeof insertFranchiseTerritorySc
 export type FranchiseApplication = typeof franchiseApplicationsTable.$inferSelect;
 export type FranchiseContract = typeof franchiseContractsTable.$inferSelect;
 export type FranchiseTerritory = typeof franchiseTerritoriesTable.$inferSelect;
+export type FranchiseLocationProposal = typeof franchiseLocationProposalsTable.$inferSelect;
+export type FranchiseLocationMilestone = typeof franchiseLocationMilestonesTable.$inferSelect;
+export type FranchiseLocationProposalEvent = typeof franchiseLocationProposalEventsTable.$inferSelect;

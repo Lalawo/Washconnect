@@ -1489,6 +1489,276 @@ export const SetLocationPaymentMethodResponse = zod.object({
 
 
 /**
+ * @summary List proposed franchise locations in the user's permitted partner scope
+ */
+export const listFranchiseLocationProposalsQueryQMax = 160;
+
+export const listFranchiseLocationProposalsQueryLimitDefault = 25;
+export const listFranchiseLocationProposalsQueryLimitMax = 100;
+
+export const listFranchiseLocationProposalsQueryOffsetDefault = 0;
+export const listFranchiseLocationProposalsQueryOffsetMin = 0;
+
+
+
+export const ListFranchiseLocationProposalsQueryParams = zod.object({
+  "status": zod.enum(['submitted', 'needs_information', 'approved', 'rejected']).optional(),
+  "partnerId": zod.coerce.string().uuid().optional(),
+  "q": zod.coerce.string().max(listFranchiseLocationProposalsQueryQMax).optional(),
+  "limit": zod.coerce.number().min(1).max(listFranchiseLocationProposalsQueryLimitMax).default(listFranchiseLocationProposalsQueryLimitDefault),
+  "offset": zod.coerce.number().min(listFranchiseLocationProposalsQueryOffsetMin).default(listFranchiseLocationProposalsQueryOffsetDefault)
+})
+
+export const listFranchiseLocationProposalsResponseItemsItemPlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listFranchiseLocationProposalsResponseItemsItemMilestonesItemPlannedDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const ListFranchiseLocationProposalsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "partnerName": zod.string(),
+  "locationId": zod.string().uuid().nullable(),
+  "locationCode": zod.string().nullable(),
+  "locationName": zod.string(),
+  "address": zod.string(),
+  "provinceId": zod.string().uuid(),
+  "provinceName": zod.string(),
+  "districtId": zod.string().uuid().nullable(),
+  "districtName": zod.string().nullable(),
+  "wardId": zod.string().uuid().nullable(),
+  "wardName": zod.string().nullable(),
+  "plannedOpeningDate": zod.string().regex(listFranchiseLocationProposalsResponseItemsItemPlannedOpeningDateRegExp),
+  "status": zod.enum(['submitted', 'needs_information', 'approved', 'rejected']),
+  "proposalNotes": zod.string(),
+  "reviewNotes": zod.string(),
+  "submittedAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "reviewerName": zod.string().nullable(),
+  "locationStatus": zod.union([zod.literal('unassigned'),zod.literal('active'),zod.literal('suspended'),zod.literal('maintenance'),zod.literal(null)]).nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "milestones": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "plannedDate": zod.string().regex(listFranchiseLocationProposalsResponseItemsItemMilestonesItemPlannedDateRegExp),
+  "status": zod.enum(['planned', 'in_progress', 'completed']),
+  "notes": zod.string(),
+  "updatedAt": zod.coerce.date(),
+  "actorName": zod.string().nullable()
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "action": zod.string(),
+  "actorName": zod.string().nullable(),
+  "beforeData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "afterData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "createdAt": zod.coerce.date()
+}))
+})),
+  "total": zod.number(),
+  "limit": zod.number(),
+  "offset": zod.number()
+})
+
+
+/**
+ * @summary Submit a proposed location with planned development milestones
+ */
+export const createFranchiseLocationProposalBodyLocationNameMin = 2;
+export const createFranchiseLocationProposalBodyLocationNameMax = 200;
+
+export const createFranchiseLocationProposalBodyAddressMin = 3;
+export const createFranchiseLocationProposalBodyAddressMax = 500;
+
+export const createFranchiseLocationProposalBodyPlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createFranchiseLocationProposalBodyProposalNotesMax = 4000;
+
+export const createFranchiseLocationProposalBodyMilestonesItemNameMin = 2;
+export const createFranchiseLocationProposalBodyMilestonesItemNameMax = 160;
+
+export const createFranchiseLocationProposalBodyMilestonesItemPlannedDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createFranchiseLocationProposalBodyMilestonesItemNotesMax = 1000;
+
+export const createFranchiseLocationProposalBodyMilestonesMax = 20;
+
+
+
+export const CreateFranchiseLocationProposalBody = zod.object({
+  "partnerId": zod.string().uuid(),
+  "locationName": zod.string().min(createFranchiseLocationProposalBodyLocationNameMin).max(createFranchiseLocationProposalBodyLocationNameMax),
+  "address": zod.string().min(createFranchiseLocationProposalBodyAddressMin).max(createFranchiseLocationProposalBodyAddressMax),
+  "provinceId": zod.string().uuid(),
+  "districtId": zod.string().uuid().nullish(),
+  "wardId": zod.string().uuid().nullish(),
+  "plannedOpeningDate": zod.string().regex(createFranchiseLocationProposalBodyPlannedOpeningDateRegExp),
+  "proposalNotes": zod.string().max(createFranchiseLocationProposalBodyProposalNotesMax).optional(),
+  "milestones": zod.array(zod.object({
+  "id": zod.string().uuid().nullish(),
+  "name": zod.string().min(createFranchiseLocationProposalBodyMilestonesItemNameMin).max(createFranchiseLocationProposalBodyMilestonesItemNameMax),
+  "plannedDate": zod.string().regex(createFranchiseLocationProposalBodyMilestonesItemPlannedDateRegExp),
+  "status": zod.enum(['planned', 'in_progress', 'completed']).optional(),
+  "notes": zod.string().max(createFranchiseLocationProposalBodyMilestonesItemNotesMax).optional()
+})).min(1).max(createFranchiseLocationProposalBodyMilestonesMax)
+})
+
+
+/**
+ * @summary Update a submitted location proposal and its development milestones
+ */
+export const UpdateFranchiseLocationProposalParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateFranchiseLocationProposalBodyLocationNameMin = 2;
+export const updateFranchiseLocationProposalBodyLocationNameMax = 200;
+
+export const updateFranchiseLocationProposalBodyAddressMin = 3;
+export const updateFranchiseLocationProposalBodyAddressMax = 500;
+
+export const updateFranchiseLocationProposalBodyPlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateFranchiseLocationProposalBodyProposalNotesMax = 4000;
+
+export const updateFranchiseLocationProposalBodyMilestonesItemNameMin = 2;
+export const updateFranchiseLocationProposalBodyMilestonesItemNameMax = 160;
+
+export const updateFranchiseLocationProposalBodyMilestonesItemPlannedDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateFranchiseLocationProposalBodyMilestonesItemNotesMax = 1000;
+
+export const updateFranchiseLocationProposalBodyMilestonesMax = 20;
+
+
+
+export const UpdateFranchiseLocationProposalBody = zod.object({
+  "locationName": zod.string().min(updateFranchiseLocationProposalBodyLocationNameMin).max(updateFranchiseLocationProposalBodyLocationNameMax).optional(),
+  "address": zod.string().min(updateFranchiseLocationProposalBodyAddressMin).max(updateFranchiseLocationProposalBodyAddressMax).optional(),
+  "provinceId": zod.string().uuid().optional(),
+  "districtId": zod.string().uuid().nullish(),
+  "wardId": zod.string().uuid().nullish(),
+  "plannedOpeningDate": zod.string().regex(updateFranchiseLocationProposalBodyPlannedOpeningDateRegExp).optional(),
+  "proposalNotes": zod.string().max(updateFranchiseLocationProposalBodyProposalNotesMax).optional(),
+  "milestones": zod.array(zod.object({
+  "id": zod.string().uuid().nullish(),
+  "name": zod.string().min(updateFranchiseLocationProposalBodyMilestonesItemNameMin).max(updateFranchiseLocationProposalBodyMilestonesItemNameMax),
+  "plannedDate": zod.string().regex(updateFranchiseLocationProposalBodyMilestonesItemPlannedDateRegExp),
+  "status": zod.enum(['planned', 'in_progress', 'completed']).optional(),
+  "notes": zod.string().max(updateFranchiseLocationProposalBodyMilestonesItemNotesMax).optional()
+})).min(1).max(updateFranchiseLocationProposalBodyMilestonesMax).optional()
+})
+
+export const updateFranchiseLocationProposalResponsePlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateFranchiseLocationProposalResponseMilestonesItemPlannedDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const UpdateFranchiseLocationProposalResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "partnerName": zod.string(),
+  "locationId": zod.string().uuid().nullable(),
+  "locationCode": zod.string().nullable(),
+  "locationName": zod.string(),
+  "address": zod.string(),
+  "provinceId": zod.string().uuid(),
+  "provinceName": zod.string(),
+  "districtId": zod.string().uuid().nullable(),
+  "districtName": zod.string().nullable(),
+  "wardId": zod.string().uuid().nullable(),
+  "wardName": zod.string().nullable(),
+  "plannedOpeningDate": zod.string().regex(updateFranchiseLocationProposalResponsePlannedOpeningDateRegExp),
+  "status": zod.enum(['submitted', 'needs_information', 'approved', 'rejected']),
+  "proposalNotes": zod.string(),
+  "reviewNotes": zod.string(),
+  "submittedAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "reviewerName": zod.string().nullable(),
+  "locationStatus": zod.union([zod.literal('unassigned'),zod.literal('active'),zod.literal('suspended'),zod.literal('maintenance'),zod.literal(null)]).nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "milestones": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "plannedDate": zod.string().regex(updateFranchiseLocationProposalResponseMilestonesItemPlannedDateRegExp),
+  "status": zod.enum(['planned', 'in_progress', 'completed']),
+  "notes": zod.string(),
+  "updatedAt": zod.coerce.date(),
+  "actorName": zod.string().nullable()
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "action": zod.string(),
+  "actorName": zod.string().nullable(),
+  "beforeData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "afterData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Request more information, approve, reject, or resubmit a location proposal
+ */
+export const TransitionFranchiseLocationProposalParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const transitionFranchiseLocationProposalBodyReviewNotesMax = 4000;
+
+
+
+export const TransitionFranchiseLocationProposalBody = zod.object({
+  "status": zod.enum(['submitted', 'needs_information', 'approved', 'rejected']),
+  "reviewNotes": zod.string().max(transitionFranchiseLocationProposalBodyReviewNotesMax).optional()
+})
+
+export const transitionFranchiseLocationProposalResponsePlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const transitionFranchiseLocationProposalResponseMilestonesItemPlannedDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const TransitionFranchiseLocationProposalResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "partnerName": zod.string(),
+  "locationId": zod.string().uuid().nullable(),
+  "locationCode": zod.string().nullable(),
+  "locationName": zod.string(),
+  "address": zod.string(),
+  "provinceId": zod.string().uuid(),
+  "provinceName": zod.string(),
+  "districtId": zod.string().uuid().nullable(),
+  "districtName": zod.string().nullable(),
+  "wardId": zod.string().uuid().nullable(),
+  "wardName": zod.string().nullable(),
+  "plannedOpeningDate": zod.string().regex(transitionFranchiseLocationProposalResponsePlannedOpeningDateRegExp),
+  "status": zod.enum(['submitted', 'needs_information', 'approved', 'rejected']),
+  "proposalNotes": zod.string(),
+  "reviewNotes": zod.string(),
+  "submittedAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "reviewerName": zod.string().nullable(),
+  "locationStatus": zod.union([zod.literal('unassigned'),zod.literal('active'),zod.literal('suspended'),zod.literal('maintenance'),zod.literal(null)]).nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "milestones": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "plannedDate": zod.string().regex(transitionFranchiseLocationProposalResponseMilestonesItemPlannedDateRegExp),
+  "status": zod.enum(['planned', 'in_progress', 'completed']),
+  "notes": zod.string(),
+  "updatedAt": zod.coerce.date(),
+  "actorName": zod.string().nullable()
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "action": zod.string(),
+  "actorName": zod.string().nullable(),
+  "beforeData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "afterData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
  * @summary List franchise applications for platform review
  */
 export const listFranchiseApplicationsQueryQMax = 160;

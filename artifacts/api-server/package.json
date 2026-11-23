@@ -9,7 +9,7 @@
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:payment-config": "node --experimental-strip-types --test src/lib/paymentConfigurationPolicy.test.mjs",
-    "test:franchise": "node --experimental-strip-types --test src/lib/franchisePolicy.test.mjs"
+    "test:franchise": "node --experimental-strip-types --test src/lib/franchisePolicy.test.mjs src/lib/franchiseLocationDevelopmentPolicy.test.mjs"
   },
   "dependencies": {
     "@clerk/express": "^2.1.94",
