@@ -103,7 +103,74 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
     {!admin ? <Panel className="p-8 text-center"><p className="text-sm font-semibold text-[#334b4d]">{authQuery.isLoading ? "Đang kiểm tra quyền truy cập…" : "Bạn không có quyền quản trị đối tác"}</p><p className="mt-1 text-xs text-[#7b8e8c]">Danh mục này chỉ dành cho Quản trị viên cấp cao.</p></Panel> : (
       <Panel className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-[#e4ece9] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"><div><h2 className="font-semibold text-[#2c4547]">Danh mục đối tác</h2><p className="mt-1 text-xs text-[#82918f]">Liên kết giữa đối tác và tổ chức</p></div><label className="relative w-full sm:max-w-xs"><Search className="absolute left-3 top-2.5 h-4 w-4 text-[#8ba09d]" /><input value={search} onChange={(event) => setSearch(event.target.value)} className={`${textInputClass()} pl-9`} placeholder="Tìm đối tác" aria-label="Tìm đối tác" data-testid="input-search-partners" /></label></div>
-        {partnersQuery.isLoading || organizationsQuery.isLoading ? <QueryState loading onRetry={() => { void partnersQuery.refetch(); void organizationsQuery.refetch(); }} /> : partnersQuery.isError ? <QueryState loading={false} error={partnersQuery.error} onRetry={() => void partnersQuery.refetch()} /> : organizationsQuery.isError ? <QueryState loading={false} error={organizationsQuery.error} onRetry={() => void organizationsQuery.refetch()} /> : partners.length ? <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left"><thead><tr className="bg-[#f2f7f5] text-[10px] uppercase tracking-[.14em] text-[#718481]"><th className="px-5 py-3 font-bold">Đối tác</th><th className="px-5 py-3 font-bold">Tổ chức</th><th className="px-5 py-3 font-bold">Mã</th><th className="px-5 py-3 font-bold">Trạng thái</th><th className="px-5 py-3 font-bold">Ngày tạo</th><th className="px-5 py-3" /></tr></thead><tbody className="divide-y divide-[#edf1ef]">{partners.map((partner) => <tr key={partner.id} data-testid={`partner-row-${partner.id}`}><td className="px-5 py-4"><Link href={`/partners/${partner.id}`} className="group inline-flex items-center gap-1 text-left font-semibold text-[#2e4648] hover:text-[#176c70]" data-testid={`link-partner-360-${partner.id}`}>{partner.partnerName}<ArrowUpRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" /></Link><p className="mt-1 text-xs text-[#718481]">{partner.contactName || partner.contactEmail || "Chưa có đầu mối liên hệ"}</p></td><td className="px-5 py-4 text-sm text-[#526c6b]">{organizationName(partner.organizationId)}</td><td className="px-5 py-4 font-mono text-xs text-[#607674]">{partner.partnerCode}</td><td className="px-5 py-4"><StatusTag value={partner.status} /></td><td className="px-5 py-4 text-xs text-[#718481]">{formatDate(partner.createdAt)}</td><td className="px-5 py-4 text-right"><div className="inline-flex items-center gap-1"><Link href={`/partners/${partner.id}`} className="inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] hover:bg-[#eef6f3]" data-testid={`link-view-partner-360-${partner.id}`}>360°<ArrowUpRight className="h-3.5 w-3.5" /></Link><button type="button" onClick={() => openEdit(partner)} className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] hover:bg-[#eef6f3]" data-testid={`button-edit-partner-${partner.id}`}><Pencil className="h-3.5 w-3.5" />Sửa</button></div></td></tr>)}</tbody></table></div> : <QueryState loading={false} onRetry={() => void partnersQuery.refetch()} empty emptyTitle={search ? "Không tìm thấy đối tác phù hợp" : "Chưa có đối tác"} />}
+        {partnersQuery.isLoading || organizationsQuery.isLoading ? (
+          <QueryState loading onRetry={() => { void partnersQuery.refetch(); void organizationsQuery.refetch(); }} />
+        ) : partnersQuery.isError ? (
+          <QueryState loading={false} error={partnersQuery.error} onRetry={() => void partnersQuery.refetch()} />
+        ) : organizationsQuery.isError ? (
+          <QueryState loading={false} error={organizationsQuery.error} onRetry={() => void organizationsQuery.refetch()} />
+        ) : partners.length ? (
+          <>
+            <div className="divide-y divide-[#edf1ef] md:hidden" data-testid="partners-mobile-list">
+              {partners.map((partner) => (
+                <article key={partner.id} className="px-4 py-3.5 transition-colors hover:bg-[#f8fbf9]" data-testid={`partner-mobile-row-${partner.id}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <Link href={`/partners/${partner.id}`} className="group inline-flex max-w-full items-center gap-1 text-left text-sm font-semibold text-[#2e4648] hover:text-[#176c70]" data-testid={`link-partner-360-mobile-${partner.id}`}>
+                        <span className="truncate">{partner.partnerName}</span>
+                        <ArrowUpRight className="h-3 w-3 shrink-0 opacity-60 transition-opacity group-hover:opacity-100" />
+                      </Link>
+                      <p className="mt-0.5 font-mono text-[10px] tracking-wide text-[#718481]" data-testid={`text-partner-code-mobile-${partner.id}`}>{partner.partnerCode}</p>
+                    </div>
+                    <span data-testid={`status-partner-mobile-${partner.id}`}><StatusTag value={partner.status} /></span>
+                  </div>
+                  <p className="mt-2 truncate text-xs font-medium text-[#526c6b]" data-testid={`text-partner-organization-mobile-${partner.id}`}>{organizationName(partner.organizationId)}</p>
+                  <div className="mt-2 grid grid-cols-2 gap-x-3 gap-y-1 text-[10px] text-[#718481]">
+                    <p className="truncate" data-testid={`text-partner-contact-mobile-${partner.id}`}>Đầu mối: {partner.contactName || "Chưa cập nhật"}</p>
+                    <p className="truncate" data-testid={`text-partner-email-mobile-${partner.id}`}>Email: {partner.contactEmail || "Chưa cập nhật"}</p>
+                    <p className="truncate" data-testid={`text-partner-phone-mobile-${partner.id}`}>Điện thoại: {partner.contactPhone || "Chưa cập nhật"}</p>
+                    <p data-testid={`text-partner-created-mobile-${partner.id}`}>Tạo ngày: {formatDate(partner.createdAt)}</p>
+                  </div>
+                  <div className="mt-2.5 flex items-center gap-1 border-t border-[#edf1ef] pt-2">
+                    <Link href={`/partners/${partner.id}`} className="inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 text-xs font-semibold text-[#477b77] transition-colors hover:bg-[#eef6f3]" data-testid={`link-view-partner-360-mobile-${partner.id}`}>
+                      Mở 360° <ArrowUpRight className="h-3.5 w-3.5" />
+                    </Link>
+                    <button type="button" onClick={() => openEdit(partner)} className="inline-flex min-h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold text-[#477b77] transition-colors hover:bg-[#eef6f3]" data-testid={`button-edit-partner-mobile-${partner.id}`}>
+                      <Pencil className="h-3.5 w-3.5" />Sửa
+                    </button>
+                  </div>
+                </article>
+              ))}
+            </div>
+            <div className="hidden overflow-x-auto md:block">
+              <table className="w-full min-w-[760px] text-left">
+                <thead><tr className="bg-[#f2f7f5] text-[10px] uppercase tracking-[.14em] text-[#718481]"><th className="px-5 py-3 font-bold">Đối tác</th><th className="px-5 py-3 font-bold">Tổ chức</th><th className="px-5 py-3 font-bold">Mã</th><th className="px-5 py-3 font-bold">Trạng thái</th><th className="px-5 py-3 font-bold">Ngày tạo</th><th className="px-5 py-3" /></tr></thead>
+                <tbody className="divide-y divide-[#edf1ef]">
+                  {partners.map((partner) => (
+                    <tr key={partner.id} data-testid={`partner-row-${partner.id}`}>
+                      <td className="px-5 py-4">
+                        <Link href={`/partners/${partner.id}`} className="group inline-flex items-center gap-1 text-left font-semibold text-[#2e4648] hover:text-[#176c70]" data-testid={`link-partner-360-${partner.id}`}>
+                          {partner.partnerName}<ArrowUpRight className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" />
+                        </Link>
+                        <p className="mt-1 text-xs text-[#718481]">{partner.contactName || partner.contactEmail || "Chưa có đầu mối liên hệ"}</p>
+                      </td>
+                      <td className="px-5 py-4 text-sm text-[#526c6b]">{organizationName(partner.organizationId)}</td>
+                      <td className="px-5 py-4 font-mono text-xs text-[#607674]">{partner.partnerCode}</td>
+                      <td className="px-5 py-4"><StatusTag value={partner.status} /></td>
+                      <td className="px-5 py-4 text-xs text-[#718481]">{formatDate(partner.createdAt)}</td>
+                      <td className="px-5 py-4 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <Link href={`/partners/${partner.id}`} className="inline-flex items-center gap-1 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] transition-colors hover:bg-[#eef6f3]" data-testid={`link-view-partner-360-${partner.id}`}>360°<ArrowUpRight className="h-3.5 w-3.5" /></Link>
+                          <button type="button" onClick={() => openEdit(partner)} className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] transition-colors hover:bg-[#eef6f3]" data-testid={`button-edit-partner-${partner.id}`}><Pencil className="h-3.5 w-3.5" />Sửa</button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : <QueryState loading={false} onRetry={() => void partnersQuery.refetch()} empty emptyTitle={search ? "Không tìm thấy đối tác phù hợp" : "Chưa có đối tác"} />}
       </Panel>
     )}
     {open && <Dialog title="Tạo đối tác" onClose={() => setOpen(false)}><form noValidate onSubmit={submit} className="space-y-4">

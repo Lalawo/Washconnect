@@ -295,8 +295,8 @@ export function Partner360Page() {
             <Metric label="Phương tiện" value={partner360.summary.uniqueVehicles} icon={<CarFront className="h-4 w-4" />} testId="metric-unique-vehicles" />
           </section>
 
-          <div className="grid gap-4 xl:grid-cols-[minmax(260px,300px)_minmax(0,1fr)]">
-            <section aria-labelledby="station-heading">
+      <div className="grid gap-4 xl:grid-cols-[minmax(260px,300px)_minmax(0,1fr)]">
+            <section className="order-2 xl:order-1" aria-labelledby="station-heading">
               <div className="mb-3 flex items-end justify-between gap-3">
                 <div>
                   <p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#47847b]">
@@ -367,7 +367,7 @@ export function Partner360Page() {
               )}
             </section>
 
-            <section className="min-w-0" aria-labelledby="history-heading">
+            <section className="order-1 min-w-0 xl:order-2" aria-labelledby="history-heading">
               <Panel className="overflow-hidden">
                 <div className="border-b border-[#e4ece9] px-3.5 py-3.5 sm:px-4">
                   <div className="flex flex-col justify-between gap-3 md:flex-row md:items-end">
@@ -485,7 +485,7 @@ export function Partner360Page() {
                   </div>
                 ) : (
                   <>
-                    <div className="overflow-x-auto">
+                    <div className="hidden overflow-x-auto md:block">
                       <table className="w-full min-w-[780px] text-left">
                         <thead>
                           <tr className="bg-[#f2f7f5] text-[9px] uppercase tracking-[.13em] text-[#718481]">
@@ -551,6 +551,63 @@ export function Partner360Page() {
                           ))}
                         </tbody>
                       </table>
+                    </div>
+                    <div className="divide-y divide-[#e9efed] md:hidden" data-testid="history-mobile-list">
+                      {history.items.map((item) => (
+                        <article
+                          key={item.visitId}
+                          className="px-4 py-3.5 transition-colors hover:bg-[#f7faf8]"
+                          data-testid={`history-mobile-row-${item.visitId}`}
+                        >
+                          <div className="flex items-start justify-between gap-3">
+                            <div className="min-w-0">
+                              <p className="text-[10px] font-semibold uppercase tracking-[.1em] text-[#82918f]">Khách hàng</p>
+                              <p className="mt-1 truncate text-sm font-semibold text-[#2e4648]" data-testid={`history-mobile-customer-${item.visitId}`}>
+                                {item.customerId === null ? item.customerName : (
+                                  <Link
+                                    href={masterRecordHref("customer", item.customerId, partnerStationReturnPath(partnerId, activeLocationId))}
+                                    className="hover:text-[#176c70] hover:underline"
+                                    data-testid={`link-history-customer-mobile-${item.visitId}`}
+                                  >
+                                    {item.customerName}
+                                  </Link>
+                                )}
+                              </p>
+                              <p className="mt-0.5 font-mono text-[10px] text-[#849492]" data-testid={`history-mobile-customer-id-${item.visitId}`}>
+                                {item.customerId === null ? "Không có mã khách hàng" : `KH-${item.customerId}`}
+                              </p>
+                            </div>
+                            <time className="shrink-0 text-right text-[10px] leading-4 text-[#718481]" data-testid={`history-mobile-completed-at-${item.visitId}`}>
+                              {formatDateTime(item.completedAt)}
+                            </time>
+                          </div>
+                          <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-[#edf1ef] pt-2.5">
+                            <div className="min-w-0">
+                              <p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#82918f]">Phương tiện</p>
+                              <p className="mt-0.5 font-mono text-xs font-semibold tracking-wide text-[#31575a]" data-testid={`history-mobile-plate-${item.visitId}`}>
+                                {item.vehicleId === null ? item.plateNumber : (
+                                  <Link
+                                    href={masterRecordHref("vehicle", item.vehicleId, partnerStationReturnPath(partnerId, activeLocationId))}
+                                    className="hover:text-[#176c70] hover:underline"
+                                    data-testid={`link-history-vehicle-mobile-${item.visitId}`}
+                                  >
+                                    {item.plateNumber}
+                                  </Link>
+                                )}
+                              </p>
+                              <p className="mt-0.5 text-[10px] leading-4 text-[#718481]" data-testid={`history-mobile-vehicle-${item.visitId}`}>
+                                {[item.vehicleBrand, item.vehicleModel].filter(Boolean).join(" ") || "Chưa có nhãn hiệu / mẫu xe"}
+                                <span className="text-[#a0aeab]"> · {vehicleTypeLabel(item.vehicleType)}</span>
+                              </p>
+                            </div>
+                            <div>
+                              <p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#82918f]">Kiểu rửa</p>
+                              <p className="mt-0.5 text-xs text-[#526c6b]" data-testid={`history-mobile-wash-mode-${item.visitId}`}>{modeLabel(item.washMode)}</p>
+                              <p className="mt-1 font-mono text-[9px] text-[#718481]" data-testid={`history-mobile-public-id-${item.visitId}`}>{item.publicId}</p>
+                            </div>
+                          </div>
+                        </article>
+                      ))}
                     </div>
                     <footer className="flex flex-col gap-3 border-t border-[#e4ece9] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                       <p className="text-xs text-[#718481]" data-testid="history-pagination-summary">

@@ -114,26 +114,30 @@ export function PartnerProfilePage() {
       ) : partnersQuery.isError ? (
         <Panel><QueryState loading={false} error={partnersQuery.error} onRetry={() => void partnersQuery.refetch()} /></Panel>
       ) : partners.length ? (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div className="grid gap-3 xl:grid-cols-2">
           {partners.map((partner) => {
             const editable = canEdit(partner);
             return (
-              <Panel key={partner.id} className="overflow-hidden" data-testid={`partner-profile-${partner.id}`}>
-                <div className="flex items-start justify-between gap-4 border-b border-[#e4ece9] px-5 py-4">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#e6f2ee] text-[#267d77]"><Building2 className="h-5 w-5" /></span>
-                    <div className="min-w-0"><p className="font-semibold text-[#2e4648]">{partner.partnerName}</p><p className="mt-1 font-mono text-[10px] text-[#849492]">{partner.partnerCode}</p></div>
+              <Panel key={partner.id} className="overflow-hidden transition-shadow hover:shadow-[0_8px_22px_rgba(29,70,65,.08)]" data-testid={`partner-profile-${partner.id}`}>
+                <div className="flex items-start justify-between gap-3 border-b border-[#e4ece9] bg-[#f8fbf9] px-4 py-3 sm:px-5">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#deeee8] text-[#267d77]"><Building2 className="h-4 w-4" /></span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-[#2e4648]" data-testid={`text-profile-partner-name-${partner.id}`}>{partner.partnerName}</p>
+                      <p className="mt-0.5 font-mono text-[10px] tracking-wide text-[#718481]" data-testid={`text-profile-partner-code-${partner.id}`}>{partner.partnerCode}</p>
+                    </div>
                   </div>
-                  <StatusTag value={partner.status} />
+                  <span data-testid={`status-profile-partner-${partner.id}`}><StatusTag value={partner.status} /></span>
                 </div>
-                <div className="space-y-4 p-5">
-                  <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#718481]">Tổ chức</p><p className="mt-1 text-sm font-medium text-[#304649]">{organizationName(partner.organizationId)}</p></div>
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#718481]">Đầu mối</p><p className="mt-1 text-sm text-[#526c6b]">{partner.contactName || "Chưa cập nhật"}</p></div>
-                    <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-[#718481]">Liên hệ</p><p className="mt-1 flex items-center gap-1.5 text-sm text-[#526c6b]"><Phone className="h-3.5 w-3.5" />{partner.contactPhone || partner.contactEmail || "Chưa cập nhật"}</p></div>
+                <div className="space-y-3 px-4 py-3.5 sm:px-5">
+                  <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
+                    <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[.13em] text-[#718481]">Tổ chức</p><p className="mt-1 truncate text-xs font-medium text-[#304649]" data-testid={`text-profile-organization-${partner.id}`}>{organizationName(partner.organizationId)}</p></div>
+                    <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[.13em] text-[#718481]">Đầu mối</p><p className="mt-1 truncate text-xs text-[#526c6b]" data-testid={`text-profile-contact-${partner.id}`}>{partner.contactName || "Chưa cập nhật"}</p></div>
+                    <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[.13em] text-[#718481]">Email</p><p className="mt-1 truncate text-xs text-[#526c6b]" data-testid={`text-profile-email-${partner.id}`}>{partner.contactEmail || "Chưa cập nhật"}</p></div>
+                    <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[.13em] text-[#718481]">Điện thoại</p><p className="mt-1 flex items-center gap-1.5 truncate text-xs text-[#526c6b]" data-testid={`text-profile-phone-${partner.id}`}><Phone className="h-3 w-3 shrink-0 text-[#78918c]" />{partner.contactPhone || "Chưa cập nhật"}</p></div>
                   </div>
-                  <div className="flex items-center justify-between border-t border-[#edf1ef] pt-4">
-                    <span className="inline-flex items-center gap-1.5 text-xs text-[#778986]"><UsersRound className="h-4 w-4" />Dữ liệu theo phạm vi được phân công</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#edf1ef] pt-3">
+                    <span className="inline-flex items-center gap-1.5 text-[10px] text-[#778986]"><UsersRound className="h-3.5 w-3.5" />Dữ liệu theo phạm vi được phân công</span>
                     {editable && <ActionButton kind="secondary" onClick={() => openEdit(partner)} testId={`button-edit-partner-profile-${partner.id}`}><Pencil className="h-3.5 w-3.5" />Sửa hồ sơ</ActionButton>}
                   </div>
                 </div>
