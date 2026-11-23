@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { Clock3, Plus, Save, Settings2, Trash2 } from "lucide-react";
 import {
@@ -100,6 +101,10 @@ function emptyHours(): LocationOperatingHoursInput[] {
 
 export function LocationSetupPage({ authContext, initialTab = "site" }: { authContext?: PortalAuthContext; initialTab?: Tab }) {
   const client = useQueryClient();
+  const search = useSearch();
+  const requestedTab = new URLSearchParams(search).get("tab");
+  const validTabs: Tab[] = ["site", "models", "services", "pricing", "payments", "bays", "staff", "hours", "workflow", "launch", "catalog"];
+  const selectedInitialTab = validTabs.includes(requestedTab as Tab) ? requestedTab as Tab : initialTab;
   const { auth, query: authQuery } = usePortalAuth(authContext);
   const admin = isSuperAdmin(auth);
   const partner = isPartner(auth);
@@ -107,7 +112,7 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
   const locations = locationsQuery.data ?? [];
   const initialLocationId = new URLSearchParams(window.location.search).get("locationId") ?? "";
   const [locationId, setLocationId] = useState(initialLocationId);
-  const [tab, setTab] = useState<Tab>(initialTab);
+  const [tab, setTab] = useState<Tab>(selectedInitialTab);
   const configurationQuery = useGetLocationConfiguration(locationId, {
     query: {
       queryKey: getGetLocationConfigurationQueryKey(locationId),
@@ -167,8 +172,8 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
   }, [locations, locationId]);
 
   useEffect(() => {
-    setTab(initialTab);
-  }, [initialTab]);
+    setTab(selectedInitialTab);
+  }, [selectedInitialTab]);
 
   useEffect(() => {
     const config = configurationQuery.data;
