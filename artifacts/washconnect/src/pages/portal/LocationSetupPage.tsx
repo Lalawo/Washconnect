@@ -98,7 +98,7 @@ function emptyHours(): LocationOperatingHoursInput[] {
   }));
 }
 
-export function LocationSetupPage({ authContext }: { authContext?: PortalAuthContext }) {
+export function LocationSetupPage({ authContext, initialTab = "site" }: { authContext?: PortalAuthContext; initialTab?: Tab }) {
   const client = useQueryClient();
   const { auth, query: authQuery } = usePortalAuth(authContext);
   const admin = isSuperAdmin(auth);
@@ -107,7 +107,7 @@ export function LocationSetupPage({ authContext }: { authContext?: PortalAuthCon
   const locations = locationsQuery.data ?? [];
   const initialLocationId = new URLSearchParams(window.location.search).get("locationId") ?? "";
   const [locationId, setLocationId] = useState(initialLocationId);
-  const [tab, setTab] = useState<Tab>("site");
+  const [tab, setTab] = useState<Tab>(initialTab);
   const configurationQuery = useGetLocationConfiguration(locationId, {
     query: {
       queryKey: getGetLocationConfigurationQueryKey(locationId),
@@ -165,6 +165,10 @@ export function LocationSetupPage({ authContext }: { authContext?: PortalAuthCon
       setLocationId(locations[0].id);
     }
   }, [locations, locationId]);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
 
   useEffect(() => {
     const config = configurationQuery.data;

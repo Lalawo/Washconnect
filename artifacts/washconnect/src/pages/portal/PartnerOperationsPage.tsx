@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useLocation } from "wouter";
 import { Activity, AlertCircle, ArrowRight, Banknote, Clock3, FileCheck2, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
 import {
   getGetBranchSettlementTermsQueryKey,
@@ -23,6 +24,7 @@ import { AnprReviewPanel } from "@/components/portal/AnprReviewPanel";
 import OperationsWorkflow from "../operations-shared";
 
 type QueueFilter = "all" | "waiting" | "active" | "completed";
+type PartnerOperationsView = "operations" | "orders" | "finance";
 const stageNames: Record<string, string> = {
   waiting: "Đang chờ",
   assigned: "Đã phân công",
@@ -47,7 +49,8 @@ const mutationError = (error: unknown) => {
   return candidate.data?.error || candidate.message || "Không thể hoàn tất thao tác.";
 };
 
-export function PartnerOperationsPage({ authContext }: { authContext?: PortalAuthContext }) {
+export function PartnerOperationsPage({ authContext, view = "operations" }: { authContext?: PortalAuthContext; view?: PartnerOperationsView }) {
+  const [, setLocation] = useLocation();
   const { auth, query: authQuery } = usePortalAuth(authContext);
   const admin = isSuperAdmin(auth);
   const partner = isPartner(auth);
@@ -73,7 +76,7 @@ export function PartnerOperationsPage({ authContext }: { authContext?: PortalAut
   const branchId = branches.some((branch) => branch.id === selectedBranch) ? selectedBranch! : branches[0]?.id ?? 0;
   const visitsQuery = useListOperationVisits(
     { branchId },
-    { query: { queryKey: getListOperationVisitsQueryKey({ branchId }), enabled: branchId > 0 && (admin || partner), refetchInterval: 12000 } },
+    { query: { queryKey: getListOperationVisitsQueryKey({ branchId }), enabled: branchId > 0 && (admin || partner) && view !== "finance", refetchInterval: 12000 } },
   );
   const visits = visitsQuery.data ?? [];
   const settlementParams = { branchId, date: settlementDate };
@@ -102,6 +105,8 @@ export function PartnerOperationsPage({ authContext }: { authContext?: PortalAut
   const closeSettlement = useCloseDailyOperationSettlement();
   const saveTerms = useSetBranchSettlementTerms();
   const markPaid = useMarkDailyOperationSettlementPaid();
+  const branchLoading = (partner && locationsQuery.isLoading) || (admin && branchesQuery.isLoading);
+  const branchError = (locationsQuery.isError && partner) || (branchesQuery.isError && admin);
   useEffect(() => {
     setPlatformFeePercent(termsQuery.data ? String(termsQuery.data.platformFeePercent) : "");
     setPartnerSharePercent(termsQuery.data ? String(termsQuery.data.partnerSharePercent) : "");
@@ -150,18 +155,35 @@ export function PartnerOperationsPage({ authContext }: { authContext?: PortalAut
   };
 
   if (!admin && !partner) return <Module><PageHeading eyebrow="Vận hành tại cơ sở" title="Vận hành đối tác" description="Hàng đợi lượt xe trong phạm vi được cấp quyền." /><Panel className="p-8 text-center"><p className="text-sm font-semibold text-[#334b4d]">{authQuery.isLoading ? "Đang kiểm tra quyền truy cập…" : "Bạn không có quyền truy cập vận hành"}</p><p className="mt-1 text-xs text-[#7b8e8c]">Trang này yêu cầu vai trò Quản trị viên cấp cao hoặc Đối tác.</p></Panel></Module>;
-  if (workflowOpen) {
+  if ((view === "orders" || workflowOpen) && !branchLoading && !branchError && branches.length) {
     return (
       <OperationsWorkflow
         branchOptions={branches}
         initialBranchId={branchId}
-        onBack={() => setWorkflowOpen(false)}
+        onBack={() => view === "orders" ? setLocation("/operations") : setWorkflowOpen(false)}
       />
     );
   }
+  if (view === "orders" && !branchLoading) {
+    return <Module>
+      <PageHeading eyebrow="Partner Portal / Wash Orders" title="Wash Orders" description="Tiếp nhận xe và theo dõi quy trình rửa tại địa điểm được phân công." />
+      <Panel className="p-6" data-testid="wash-orders-unavailable">
+        {branchError
+          ? <QueryState loading={false} error={partner ? locationsQuery.error : branchesQuery.error} onRetry={() => { void locationsQuery.refetch(); void branchesQuery.refetch(); }} />
+          : <><p className="text-sm font-semibold text-[#334b4d]">{partner ? "Chưa liên kết chi nhánh vận hành" : "Chưa có chi nhánh"}</p><p className="mt-1 text-xs leading-5 text-[#7b8e8c]">{partner ? "Các địa điểm được phân công chưa tham chiếu ID chi nhánh vận hành. Chưa thể mở luồng tiếp nhận an toàn." : "Dịch vụ chi nhánh chưa trả về bản ghi nào."}</p></>}
+      </Panel>
+    </Module>;
+  }
 
   return <Module>
-    <PageHeading eyebrow="Vận hành tại cơ sở / doanh thu / đối soát" title="Vận hành đối tác" description="Theo dõi hàng đợi xe, giao dịch, doanh thu và khoản chia trong phạm vi chi nhánh được cấp quyền." action={<div className="flex flex-wrap items-center gap-2"><div className="inline-flex items-center gap-2 rounded-lg border border-[#cfdfdb] bg-[#f8fbf9] px-3 py-2 text-xs font-semibold text-[#59736f]"><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#66b49c] opacity-40" /><span className="relative h-2 w-2 rounded-full bg-[#38917d]" /></span>Dữ liệu tự làm mới</div><button onClick={() => setWorkflowOpen(true)} disabled={!branchId} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#176c70] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#105b60] disabled:opacity-50" data-testid="button-open-wash-workflow">Mở luồng tiếp nhận xe<ArrowRight size={15} /></button></div>} />
+    <PageHeading
+      eyebrow={view === "finance" ? "Partner Portal / Payments & Finance" : "Partner Portal / Operations"}
+      title={view === "finance" ? "Payments & Finance" : "Operations"}
+      description={view === "finance"
+        ? "Giao dịch nội bộ và đối soát ngày theo địa điểm thuộc phạm vi đối tác."
+        : "Theo dõi hàng đợi xe, giao dịch, doanh thu và khoản chia trong phạm vi chi nhánh được cấp quyền."}
+      action={view === "finance" ? undefined : <div className="flex flex-wrap items-center gap-2"><div className="inline-flex items-center gap-2 rounded-lg border border-[#cfdfdb] bg-[#f8fbf9] px-3 py-2 text-xs font-semibold text-[#59736f]"><span className="relative flex h-2 w-2"><span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#66b49c] opacity-40" /><span className="relative h-2 w-2 rounded-full bg-[#38917d]" /></span>Dữ liệu tự làm mới</div><button onClick={() => setWorkflowOpen(true)} disabled={!branchId} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#176c70] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#105b60] disabled:opacity-50" data-testid="button-open-wash-workflow">Mở luồng tiếp nhận xe<ArrowRight size={15} /></button></div>}
+    />
     {(partner && locationsQuery.isLoading) || (admin && branchesQuery.isLoading) ? <Panel><QueryState loading onRetry={() => { void locationsQuery.refetch(); void branchesQuery.refetch(); }} /></Panel> : locationsQuery.isError && partner ? <Panel><QueryState loading={false} error={locationsQuery.error} onRetry={() => void locationsQuery.refetch()} /></Panel> : branchesQuery.isError && admin ? <Panel><QueryState loading={false} error={branchesQuery.error} onRetry={() => void branchesQuery.refetch()} /></Panel> : !branches.length ? (
       <Panel className="p-8 text-center"><div className="mx-auto mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-[#f0f5f2] text-[#78918a]"><AlertCircle className="h-5 w-5" /></div><p className="text-sm font-semibold text-[#334b4d]">{partner ? "Chưa liên kết chi nhánh cũ" : "Chưa có chi nhánh"}</p><p className="mx-auto mt-1 max-w-md text-xs leading-5 text-[#7b8e8c]">{partner ? "Các địa điểm được phân công hiện chưa tham chiếu ID chi nhánh vận hành. Chưa thể liên kết an toàn với hàng đợi cho đến khi có kết nối này." : "Dịch vụ chi nhánh chưa trả về bản ghi nào."}</p></Panel>
     ) : (
@@ -170,17 +192,20 @@ export function PartnerOperationsPage({ authContext }: { authContext?: PortalAut
           <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#52817a]">Cơ sở hiện chọn</p><p className="mt-1 text-sm font-semibold text-[#2f484a]">{branches.find((branch) => branch.id === branchId)?.name}</p><p className="mt-1 text-xs text-[#81918e]">{branches.find((branch) => branch.id === branchId)?.address}</p></div>
           <label className="flex items-center gap-2 text-xs font-semibold text-[#718481]"><SlidersHorizontal className="h-4 w-4" />Chi nhánh<select value={branchId} onChange={(event) => setSelectedBranch(Number(event.target.value))} className="h-10 min-w-[220px] rounded-lg border border-[#d5e1de] bg-white px-3 text-sm text-[#304849] outline-none focus:border-[#6daaa4]" data-testid="select-operations-branch">{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}</select></label>
         </div>
-        <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <QueueMetric label="Lượt xe đang xử lý" value={activeCount} icon={<Activity className="h-4 w-4" />} />
-          <QueueMetric label="Đang chờ tiếp nhận" value={waitingCount} icon={<Clock3 className="h-4 w-4" />} />
-          <QueueMetric label="Lượt xe đã hoàn tất" value={completedCount} icon={<RefreshCw className="h-4 w-4" />} />
-        </div>
-        <Panel className="overflow-hidden">
-          <div className="flex flex-col gap-3 border-b border-[#e4ece9] px-4 py-4 lg:flex-row lg:items-center lg:justify-between lg:px-5"><div><h2 className="font-semibold text-[#2c4547]">Hàng đợi lượt xe</h2><p className="mt-1 text-xs text-[#82918f]">{filtered.length}/{visits.length} lượt xe tại chi nhánh đang chọn</p></div><div className="flex flex-col gap-2 sm:flex-row"><label className="relative"><Search className="absolute left-3 top-2.5 h-4 w-4 text-[#8ba09d]" /><input value={search} onChange={(event) => setSearch(event.target.value)} className={`${textInputClass()} pl-9 sm:w-64`} placeholder="Biển số, khách hàng, làn" aria-label="Tìm lượt xe" data-testid="input-search-visits" /></label><div className="flex gap-1 rounded-lg bg-[#f0f5f3] p-1">{([["all", "Tất cả"], ["waiting", "Đang chờ"], ["active", "Đang xử lý"], ["completed", "Hoàn tất"]] as const).map(([key, label]) => <button key={key} onClick={() => setFilter(key)} className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${filter === key ? "bg-white text-[#325452] shadow-sm" : "text-[#82918e] hover:text-[#405c59]"}`} data-testid={`button-filter-${key}`}>{label}</button>)}</div></div></div>
-          {visitsQuery.isLoading ? <QueryState loading onRetry={() => void visitsQuery.refetch()} /> : visitsQuery.isError ? <QueryState loading={false} error={visitsQuery.error} onRetry={() => void visitsQuery.refetch()} /> : filtered.length ? <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left"><thead><tr className="bg-[#f2f7f5] text-[10px] uppercase tracking-[.14em] text-[#718481]"><th className="px-5 py-3 font-bold">Xe / khách hàng</th><th className="px-5 py-3 font-bold">Thời điểm đến</th><th className="px-5 py-3 font-bold">Làn / hình thức</th><th className="px-5 py-3 font-bold">Dịch vụ</th><th className="px-5 py-3 font-bold">Thanh toán</th><th className="px-5 py-3 font-bold">Tiến trình</th></tr></thead><tbody className="divide-y divide-[#edf1ef]">{filtered.map((visit) => <tr key={visit.id} data-testid={`visit-row-${visit.id}`}><td className="px-5 py-4"><p className="font-mono text-sm font-bold tracking-wide text-[#2d4546]">{visit.plate}</p><p className="mt-1 text-xs text-[#82918f]">{visit.customer || "Khách vãng lai"} · {vehicleNames[visit.type] ?? visit.type}</p></td><td className="px-5 py-4 text-xs text-[#718481]">{new Date(visit.arrivedAt).toLocaleString("vi-VN")}</td><td className="px-5 py-4"><p className="text-xs font-semibold text-[#506a68]">{visit.lane}</p><p className="mt-1 text-[10px] uppercase text-[#8a9b98]">{modeNames[visit.mode] ?? visit.mode}</p></td><td className="max-w-[220px] px-5 py-4 text-xs text-[#718481]">{visit.services.length ? visit.services.map((service) => service.name).join(", ") : "Chưa xác nhận"}</td><td className="px-5 py-4"><p className="text-xs text-[#506a68]">{paymentNames[visit.paymentMethod] ?? visit.paymentMethod}</p><p className="mt-1"><StatusTag value={visit.paymentStatus} /></p></td><td className="px-5 py-4"><StatusTag value={stageNames[visit.status] ?? visit.status} /></td></tr>)}</tbody></table></div> : <QueryState loading={false} onRetry={() => void visitsQuery.refetch()} empty emptyTitle={search || filter !== "all" ? "Không có lượt xe phù hợp với bộ lọc" : "Chưa có lượt xe trong hàng đợi"} />}
-        </Panel>
-        <AnprReviewPanel branchId={branchId} admin={admin} />
-        <section className="mt-8">
+        {view !== "finance" && <>
+          <div className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-3">
+            <QueueMetric label="Lượt xe đang xử lý" value={activeCount} icon={<Activity className="h-4 w-4" />} />
+            <QueueMetric label="Đang chờ tiếp nhận" value={waitingCount} icon={<Clock3 className="h-4 w-4" />} />
+            <QueueMetric label="Lượt xe đã hoàn tất" value={completedCount} icon={<RefreshCw className="h-4 w-4" />} />
+          </div>
+          <Panel className="overflow-hidden">
+            <div className="flex flex-col gap-3 border-b border-[#e4ece9] px-4 py-4 lg:flex-row lg:items-center lg:justify-between lg:px-5"><div><h2 className="font-semibold text-[#2c4547]">Hàng đợi lượt xe</h2><p className="mt-1 text-xs text-[#82918f]">{filtered.length}/{visits.length} lượt xe tại chi nhánh đang chọn</p></div><div className="flex flex-col gap-2 sm:flex-row"><label className="relative"><Search className="absolute left-3 top-2.5 h-4 w-4 text-[#8ba09d]" /><input value={search} onChange={(event) => setSearch(event.target.value)} className={`${textInputClass()} pl-9 sm:w-64`} placeholder="Biển số, khách hàng, làn" aria-label="Tìm lượt xe" data-testid="input-search-visits" /></label><div className="flex gap-1 rounded-lg bg-[#f0f5f3] p-1">{([["all", "Tất cả"], ["waiting", "Đang chờ"], ["active", "Đang xử lý"], ["completed", "Hoàn tất"]] as const).map(([key, label]) => <button key={key} onClick={() => setFilter(key)} className={`rounded-md px-2.5 py-1.5 text-xs font-semibold transition-colors ${filter === key ? "bg-white text-[#325452] shadow-sm" : "text-[#82918e] hover:text-[#405c59]"}`} data-testid={`button-filter-${key}`}>{label}</button>)}</div></div></div>
+            {visitsQuery.isLoading ? <QueryState loading onRetry={() => void visitsQuery.refetch()} /> : visitsQuery.isError ? <QueryState loading={false} error={visitsQuery.error} onRetry={() => void visitsQuery.refetch()} /> : filtered.length ? <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left"><thead><tr className="bg-[#f2f7f5] text-[10px] uppercase tracking-[.14em] text-[#718481]"><th className="px-5 py-3 font-bold">Xe / khách hàng</th><th className="px-5 py-3 font-bold">Thời điểm đến</th><th className="px-5 py-3 font-bold">Làn / hình thức</th><th className="px-5 py-3 font-bold">Dịch vụ</th><th className="px-5 py-3 font-bold">Thanh toán</th><th className="px-5 py-3 font-bold">Tiến trình</th></tr></thead><tbody className="divide-y divide-[#edf1ef]">{filtered.map((visit) => <tr key={visit.id} data-testid={`visit-row-${visit.id}`}><td className="px-5 py-4"><p className="font-mono text-sm font-bold tracking-wide text-[#2d4546]">{visit.plate}</p><p className="mt-1 text-xs text-[#82918f]">{visit.customer || "Khách vãng lai"} · {vehicleNames[visit.type] ?? visit.type}</p></td><td className="px-5 py-4 text-xs text-[#718481]">{new Date(visit.arrivedAt).toLocaleString("vi-VN")}</td><td className="px-5 py-4"><p className="text-xs font-semibold text-[#506a68]">{visit.lane}</p><p className="mt-1 text-[10px] uppercase text-[#8a9b98]">{modeNames[visit.mode] ?? visit.mode}</p></td><td className="max-w-[220px] px-5 py-4 text-xs text-[#718481]">{visit.services.length ? visit.services.map((service) => service.name).join(", ") : "Chưa xác nhận"}</td><td className="px-5 py-4"><p className="text-xs text-[#506a68]">{paymentNames[visit.paymentMethod] ?? visit.paymentMethod}</p><p className="mt-1"><StatusTag value={visit.paymentStatus} /></p></td><td className="px-5 py-4"><StatusTag value={stageNames[visit.status] ?? visit.status} /></td></tr>)}</tbody></table></div> : <QueryState loading={false} onRetry={() => void visitsQuery.refetch()} empty emptyTitle={search || filter !== "all" ? "Không có lượt xe phù hợp với bộ lọc" : "Chưa có lượt xe trong hàng đợi"} />}
+          </Panel>
+          <AnprReviewPanel branchId={branchId} admin={admin} />
+        </>}
+        <section className="mt-8" data-testid="partner-finance-section">
+          {view === "finance" && partner && <div className="mb-4 rounded-lg border border-[#ead7a8] bg-[#fff8e9] px-4 py-3 text-xs leading-5 text-[#806826]" role="note">Đang kết nối giao dịch và đối soát theo ngày tại trạm. Cổng thanh toán trực tuyến và đối soát kỳ cho toàn đối tác chưa được kết nối.</div>}
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#4b8179]">Tài chính chi nhánh</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-[#294346]">Giao dịch & đối soát</h2><p className="mt-1 text-xs text-[#7d8f8c]">Chỉ ghi nhận sổ nội bộ; không gọi cổng thanh toán hay chuyển tiền ngân hàng.</p></div>
             <label className="flex items-center gap-2 text-xs font-semibold text-[#718481]">Ngày kinh doanh<input type="date" value={settlementDate} onChange={(event) => setSettlementDate(event.target.value)} className={`${textInputClass()} w-auto`} /></label>

@@ -31,6 +31,7 @@ import NotFound from "@/pages/not-found";
 import CustomersPage, { Customer360Page } from "@/pages/customers";
 import VehiclesPage, { Vehicle360Page } from "@/pages/vehicles";
 import { ArrowRight, Droplets, LockKeyhole, Network, ShieldCheck } from "lucide-react";
+import { PartnerModuleStatusPage } from "@/pages/portal/PartnerModuleStatusPage";
 
 const queryClient = new QueryClient();
 const clerkPubKey = publishableKeyFromHost(
@@ -155,7 +156,7 @@ function AccessPending() {
   return <div className="mx-auto flex min-h-[75vh] max-w-2xl items-center justify-center"><section className="w-full rounded-2xl border border-[#dce7e5] bg-white p-7 shadow-[0_12px_45px_rgba(27,58,57,.08)] sm:p-9"><span className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#e7f3ee] text-[#176c70]"><ShieldCheck size={22} /></span><p className="mt-5 text-[10px] font-bold uppercase tracking-[.18em] text-[#47847b]">Tài khoản đã đăng nhập</p><h1 className="mt-2 text-2xl font-semibold tracking-tight text-[#20383a]">Chưa được cấp quyền vào cổng</h1><p className="mt-3 text-sm leading-6 text-[#6e8280]">Tài khoản của bạn chưa có vai trò quản trị hoặc đối tác. Nếu đây là tài khoản Super Admin được chỉ định ban đầu, hãy khởi tạo quyền một lần tại đây. Các tài khoản khác cần được quản trị viên cấp vai trò và phạm vi.</p>{message && <p role="alert" className="mt-4 rounded-lg border border-[#efd0c9] bg-[#fff4f0] px-3 py-2.5 text-xs text-[#934d40]">{message}</p>}<div className="mt-6 flex flex-wrap gap-2"><button type="button" onClick={() => bootstrap.mutate(undefined, { onSuccess: () => void cache.invalidateQueries({ queryKey: getGetMeQueryKey() }) })} disabled={bootstrap.isPending} className="rounded-lg bg-[#176c70] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#105b60] disabled:cursor-not-allowed disabled:opacity-60" data-testid="button-bootstrap-admin">{bootstrap.isPending ? "Đang khởi tạo…" : "Khởi tạo Super Admin"}</button><Link href="/sign-in" className="rounded-lg border border-[#d5e1de] px-4 py-2.5 text-sm font-semibold text-[#496765] hover:bg-[#f5f9f7]">Đổi tài khoản</Link></div><p className="mt-5 text-[11px] text-[#8a9b96]">Việc khởi tạo chỉ thành công với email được cấu hình và chỉ có thể thực hiện một lần.</p></section></div>;
 }
 
-function PortalGate({ children, adminOnly = false }: { children: ReactNode; adminOnly?: boolean }) {
+function PortalGate({ children, adminOnly = false, partnerOnly = false }: { children: ReactNode; adminOnly?: boolean; partnerOnly?: boolean }) {
   const { isLoaded, isSignedIn } = useAuth();
   const devPortal = developmentPortalMode();
   const canLoadPortal = Boolean(
@@ -170,6 +171,7 @@ function PortalGate({ children, adminOnly = false }: { children: ReactNode; admi
   const isPartner = access.data.roles.some((role) => role.portalType === "partner");
   if (!isAdmin && !isPartner) return <main className="flex min-h-screen items-center justify-center bg-[#f3f7f5] p-5"><section className="max-w-lg rounded-2xl border border-[#dce7e5] bg-white p-7 text-center"><ShieldCheck className="mx-auto h-8 w-8 text-[#176c70]" /><h1 className="mt-4 text-xl font-semibold text-[#263f41]">Tài khoản thuộc cổng nhân viên</h1><p className="mt-2 text-sm leading-6 text-[#718481]">Hãy mở SmartWash để truy cập công cụ tại điểm rửa.</p><a href="/staff" className="mt-5 inline-flex rounded-lg bg-[#176c70] px-4 py-2.5 text-sm font-semibold text-white">Mở SmartWash</a></section></main>;
   if (adminOnly && !isAdmin) return <PortalShell auth={access.data}><main className="rounded-xl border border-[#efd0c9] bg-white p-8 text-center"><h1 className="text-lg font-semibold text-[#354b4d]">Chỉ Super Admin mới được mở mục này</h1><p className="mt-2 text-sm text-[#718481]">Dữ liệu tổ chức và quyền người dùng nằm ngoài phạm vi của tài khoản đối tác.</p></main></PortalShell>;
+  if (partnerOnly && !isPartner) return <PortalShell auth={access.data}><main className="rounded-xl border border-[#efd0c9] bg-white p-8 text-center"><h1 className="text-lg font-semibold text-[#354b4d]">Chỉ đối tác mới được mở mục này</h1><p className="mt-2 text-sm text-[#718481]">Màn hình này thuộc luồng quản lý nội bộ của đối tác.</p></main></PortalShell>;
   return <PortalShell auth={access.data}>{children}</PortalShell>;
 }
 
@@ -211,6 +213,12 @@ function ClerkProviderWithRoutes() {
             <Route path="/payment-configuration"><PortalGate adminOnly><PaymentConfigurationPage /></PortalGate></Route>
             <Route path="/access"><PortalGate adminOnly><AccessUsersPage /></PortalGate></Route>
             <Route path="/operations"><PortalGate><PartnerOperationsPage /></PortalGate></Route>
+            <Route path="/wash-orders"><PortalGate partnerOnly><PartnerOperationsPage view="orders" /></PortalGate></Route>
+            <Route path="/partner-finance"><PortalGate partnerOnly><PartnerOperationsPage view="finance" /></PortalGate></Route>
+            <Route path="/services-pricing"><PortalGate partnerOnly><LocationSetupPage initialTab="services" /></PortalGate></Route>
+            <Route path="/partner-modules/customer-vehicle"><PortalGate partnerOnly><PartnerModuleStatusPage module="customerVehicle" /></PortalGate></Route>
+            <Route path="/partner-modules/programs-packages"><PortalGate partnerOnly><PartnerModuleStatusPage module="programsPackages" /></PortalGate></Route>
+            <Route path="/partner-modules/staff"><PortalGate partnerOnly><PartnerModuleStatusPage module="staff" /></PortalGate></Route>
             <Route path="/incidents"><PortalGate><IncidentsPage /></PortalGate></Route>
             <Route path="/devices"><PortalGate><DeviceInventory /></PortalGate></Route>
             <Route path="/reports"><PortalGate><Reports /></PortalGate></Route>

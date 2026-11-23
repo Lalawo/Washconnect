@@ -48,60 +48,96 @@ const configurationNavigation: NavigationGroup[] = configurationMenuGroups.map((
 });
 
 const adminNavigation: NavigationSection[] = [
-  { title: "Tổng quan", description: "Toàn cảnh mạng lưới.", items: [
-    { label: "Bảng điều khiển", href: "/dashboard", icon: LayoutDashboard },
-    { label: "Báo cáo mạng lưới", href: "/reports", icon: FileChartColumn },
+  { title: "Dashboard", description: "Toàn cảnh mạng lưới.", items: [
+    { label: "Tổng quan mạng lưới", href: "/dashboard", icon: LayoutDashboard },
   ] },
-  { title: "Mạng lưới", description: "Danh mục trung tâm và phạm vi đối tác.", items: [
-    { label: "Địa bàn & địa giới", href: "/regions", icon: MapPinned },
-    { label: "Địa giới hành chính", href: "/geography", icon: Building2 },
-    { label: "Tổ chức & thương hiệu", href: "/organizations", icon: Building2 },
+  { title: "Partner & Franchise", description: "Hồ sơ đối tác, nhượng quyền và đề xuất mở trạm.", items: [
     { label: "Đối tác · hồ sơ 360", href: "/partners", icon: UsersRound },
-      { label: "Ứng tuyển nhượng quyền", href: "/franchise/applications", icon: FileText },
+    { label: "Hồ sơ ứng tuyển nhượng quyền", href: "/franchise/applications", icon: FileText },
     { label: "Đề xuất địa điểm", href: "/franchise/location-proposals", icon: FilePlus2 },
-    { label: "Địa điểm", href: "/locations", icon: MapPinned },
-    { label: "Thiết lập tại trạm", href: "/location-setup", icon: Settings2 },
+    { label: "Tổ chức & thương hiệu", href: "/organizations", icon: Building2 },
+    { label: "Thương hiệu", href: "/brands", icon: Palette },
   ] },
-  { title: "Master data", description: "Hồ sơ gốc dùng chung toàn nền tảng.", items: [
+  { title: "Province & Territory", description: "Danh mục vùng và địa giới hành chính.", items: [
+    { label: "Vùng hoạt động", href: "/regions", icon: MapPinned },
+    { label: "Tỉnh, quận và phường", href: "/geography", icon: Building2 },
+  ] },
+  { title: "Customer & Vehicle", description: "Hồ sơ khách hàng và phương tiện dùng chung.", items: [
     { label: "Khách hàng", href: "/customers", icon: UserRoundSearch },
     { label: "Phương tiện", href: "/vehicles", icon: CarFront },
+  ] },
+  { title: "Wash Site", description: "Danh sách địa điểm và cấu hình vận hành.", items: [
+    { label: "Danh sách địa điểm", href: "/locations", icon: MapPinned },
+    { label: "Cấu hình trạm rửa", href: "/location-setup", icon: Settings2 },
+  ] },
+  { title: "Product & Service", description: "Danh mục dịch vụ, chương trình và gói bán.", items: [
     { label: "Danh mục dịch vụ", href: "/service-catalog", icon: Tags },
-    { label: "Mẫu rửa", href: "/configuration/wash-models", icon: Droplets },
-    { label: "Gói dịch vụ", href: "/packages", icon: Tags },
+    { label: "Chương trình", href: "/configuration/programs-packages/programs", icon: Tags },
+    { label: "Gói bán", href: "/configuration/programs-packages/packages", icon: Tags },
   ] },
-  { title: "Cấu hình nền tảng", description: "Danh mục trung tâm; không phải cấu hình trạm.", items: [], groups: configurationNavigation },
-  { title: "Vận hành", description: "Trạng thái và lịch sử công việc tại các trạm.", items: [
-    { label: "Theo dõi lượt xe", href: "/operations", icon: Activity },
-    { label: "Sự cố", href: "/incidents", icon: TriangleAlert },
-    { label: "Thiết bị", href: "/devices", icon: Cpu },
-  ] },
-  { title: "Tài chính", description: "Đơn hàng và lịch sử thanh toán, tách biệt vận hành.", items: [
+  { title: "Payment", description: "Cấu hình phương thức và kiểm tra giao dịch.", items: [
     { label: "Cấu hình thanh toán", href: "/payment-configuration", icon: CreditCard },
     { label: "Đơn hàng", href: "/sales/orders", icon: ReceiptText },
     { label: "Biên nhận", href: "/sales/receipts", icon: CreditCard },
     { label: "Hoàn tiền", href: "/sales/refunds", icon: Banknote },
     { label: "Sổ giao dịch", href: "/sales/ledger", icon: History },
   ] },
-  { title: "Bảo mật & kiểm toán", description: "Quyền truy cập và dấu vết thay đổi.", items: [
+  { title: "Operations", description: "Lượt xe, sự cố và thiết bị tại các trạm.", items: [
+    { label: "Lượt xe & quy trình rửa", href: "/operations", icon: Activity },
+    { label: "Sự cố vận hành", href: "/incidents", icon: TriangleAlert },
+    { label: "Thiết bị", href: "/devices", icon: Cpu },
+  ] },
+  { title: "Reports & Analytics", description: "Báo cáo theo dữ liệu và phạm vi hiện có.", items: [
+    { label: "Báo cáo mạng lưới", href: "/reports", icon: FileChartColumn },
+  ] },
+  { title: "User & Access", description: "Tài khoản, vai trò và phạm vi dữ liệu.", items: [
     { label: "Người dùng & quyền", href: "/access", icon: ShieldCheck },
-    { label: "Nhật ký hệ thống", href: "/logs", icon: History },
+  ] },
+  { title: "System Configuration", description: "Danh mục cấu hình trung tâm toàn nền tảng.", items: [], groups: configurationNavigation },
+  { title: "Audit & Monitoring", description: "Dấu vết thay đổi và hoạt động quản trị.", items: [
+    { label: "Nhật ký kiểm toán", href: "/logs", icon: History },
+    { label: "Sự cố cần theo dõi", href: "/incidents", icon: TriangleAlert },
   ] },
 ];
 const partnerNavigation: NavigationSection[] = [
-  { title: "Tổng quan", description: "Chỉ dữ liệu thuộc đối tác.", items: [
-    { label: "Bảng điều khiển", href: "/dashboard", icon: LayoutDashboard },
-    { label: "Hồ sơ đối tác", href: "/partner-profile", icon: UsersRound },
+  { title: "Dashboard", description: "Tổng quan trong phạm vi đối tác.", items: [
+    { label: "Tổng quan hoạt động", href: "/dashboard", icon: LayoutDashboard },
   ] },
-  { title: "Trạm của tôi", description: "Quản lý các địa điểm được phân công.", items: [
-    { label: "Đề xuất địa điểm", href: "/franchise/location-proposals", icon: FilePlus2 },
+  { title: "Site Development", description: "Theo dõi đề xuất phát triển địa điểm.", items: [
+    { label: "Đề xuất mở trạm", href: "/franchise/location-proposals", icon: FilePlus2 },
+  ] },
+  { title: "Wash Site", description: "Các địa điểm được phân công cho đối tác.", items: [
     { label: "Danh sách địa điểm", href: "/locations", icon: MapPinned },
     { label: "Thiết lập trạm", href: "/location-setup", icon: Settings2 },
-    { label: "Thiết bị", href: "/devices", icon: Cpu },
   ] },
-  { title: "Hoạt động", description: "Theo dõi công việc và ngoại lệ tại trạm.", items: [
+  { title: "Customer & Vehicle", description: "Tra cứu master khách hàng và phương tiện trong phạm vi đối tác.", items: [
+    { label: "Customer & Vehicle", href: "/partner-modules/customer-vehicle", icon: UserRoundSearch },
+  ] },
+  { title: "Wash Orders", description: "Tiếp nhận xe và theo dõi đơn rửa.", items: [
+    { label: "Mở luồng tiếp nhận xe", href: "/wash-orders", icon: ReceiptText },
+  ] },
+  { title: "Operations", description: "Hàng đợi, sự cố và thiết bị thuộc trạm được cấp.", items: [
     { label: "Lượt xe đang xử lý", href: "/operations", icon: Activity },
     { label: "Sự cố", href: "/incidents", icon: TriangleAlert },
-    { label: "Báo cáo", href: "/reports", icon: FileChartColumn },
+    { label: "Thiết bị", href: "/devices", icon: Cpu },
+  ] },
+  { title: "Services & Pricing", description: "Dịch vụ và giá được cấu hình cho địa điểm.", items: [
+    { label: "Dịch vụ & giá tại trạm", href: "/services-pricing", icon: Tags },
+  ] },
+  { title: "Programs & Packages", description: "Danh mục gói của đối tác chưa có API phạm vi đối tác.", items: [
+    { label: "Programs & Packages", href: "/partner-modules/programs-packages", icon: Tags },
+  ] },
+  { title: "Staff", description: "Quản lý nhân sự của đối tác chưa có API phạm vi đối tác.", items: [
+    { label: "Staff", href: "/partner-modules/staff", icon: UsersRound },
+  ] },
+  { title: "Payments & Finance", description: "Giao dịch nội bộ và đối soát theo ngày tại trạm.", items: [
+    { label: "Tài chính theo trạm", href: "/partner-finance", icon: Banknote },
+  ] },
+  { title: "Reports & Analytics", description: "Báo cáo giới hạn theo phạm vi được cấp.", items: [
+    { label: "Báo cáo hoạt động", href: "/reports", icon: FileChartColumn },
+  ] },
+  { title: "Settings", description: "Hồ sơ và thông tin liên hệ của đối tác.", items: [
+    { label: "Hồ sơ đối tác", href: "/partner-profile", icon: Settings2 },
   ] },
 ];
 
@@ -135,6 +171,7 @@ export function PortalShell({
   const currentNavigationItem = allNavigationItems.find((item) => item.href === location) ??
     allNavigationItems.find((item) => isNavigationItemActive(item.href, location));
   const selectedMobileSection = navigation.find((section) => (section.title || "overview") === mobileSection) ?? navigation[0];
+  const selectedMobileSectionIsSingleLink = selectedMobileSection?.items.length === 1 && !selectedMobileSection.groups?.length;
   useEffect(() => {
     if (activeConfigGroup) setMobileAdminGroup(activeConfigGroup);
   }, [activeConfigGroup]);
@@ -172,14 +209,19 @@ export function PortalShell({
             const expanded = expandedNavigationSection === sectionKey;
             const SectionIcon = section.items[0]?.icon ?? section.groups?.[0]?.icon ?? LayoutDashboard;
             const sectionLabel = section.title.replace(/^\d+\s*[·.]\s*/, "") || "Overview";
+            const singleItem = section.items.length === 1 && !section.groups?.length ? section.items[0] : undefined;
             return <section key={sectionKey} className="mb-1">
-              {section.title ? <button type="button" aria-expanded={expanded} onClick={() => setExpandedNavigationSection(expanded ? "" : sectionKey)} className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left transition ${sectionActive ? "bg-white/[.06] text-[#d8eee5]" : "text-[#91aaa5] hover:bg-white/5 hover:text-white"}`} data-testid={`portal-section-${sectionKey.toLowerCase().replaceAll(" ", "-")}`}>
+              {singleItem ? <Link href={singleItem.href} className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left transition ${sectionActive ? "bg-white/[.06] text-[#d8eee5]" : "text-[#91aaa5] hover:bg-white/5 hover:text-white"}`} data-testid={`portal-section-${sectionKey.toLowerCase().replaceAll(" ", "-")}`}>
+                <SectionIcon size={14} className={sectionActive ? "text-[#76d0b5]" : "text-[#7f9c98]"} />
+                <span className="flex-1 truncate text-[10px] font-bold tracking-[.05em]">{sectionLabel}</span>
+                {sectionActive && <span className="h-1.5 w-1.5 rounded-full bg-[#70d0b0]" />}
+              </Link> : section.title ? <button type="button" aria-expanded={expanded} onClick={() => setExpandedNavigationSection(expanded ? "" : sectionKey)} className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left transition ${sectionActive ? "bg-white/[.06] text-[#d8eee5]" : "text-[#91aaa5] hover:bg-white/5 hover:text-white"}`} data-testid={`portal-section-${sectionKey.toLowerCase().replaceAll(" ", "-")}`}>
                 <SectionIcon size={14} className={sectionActive ? "text-[#76d0b5]" : "text-[#7f9c98]"} />
                 <span className="flex-1 truncate text-[10px] font-bold tracking-[.05em]">{sectionLabel}</span>
                 {sectionActive && <span className="h-1.5 w-1.5 rounded-full bg-[#70d0b0]" />}
                 <ChevronDown size={12} className={`shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`} />
               </button> : null}
-              {expanded && <>
+              {expanded && !singleItem && <>
                 {section.description && <p className="px-3 pb-1 pt-1 text-[9px] leading-3.5 text-[#718f89]">{section.description}</p>}
                 <div className="space-y-0.5">{section.items.map(({ label, href, icon: Icon }) => {
                   const active = isNavigationItemActive(href, location);
@@ -208,8 +250,8 @@ export function PortalShell({
           })}
         </nav>
         {!isAdmin && <div className="mx-2 mb-2 rounded-lg border border-[#6d5d3a]/60 bg-[#302d24] px-3 py-2.5" role="note" data-testid="partner-unconnected-modules">
-          <p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#e3c984]">Chưa kết nối API</p>
-          <p className="mt-1 text-[10px] leading-4 text-[#d5c9a9]">Kết nối cổng thanh toán trực tuyến và đối soát kỳ của đối tác chưa nằm trong các màn hình hiện có.</p>
+          <p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#e3c984]">Một số module chưa kết nối</p>
+          <p className="mt-1 text-[10px] leading-4 text-[#d5c9a9]">Customer & Vehicle, Programs & Packages, Staff và đối soát kỳ chưa có API đối tác.</p>
         </div>}
         <div className="border-t border-white/10 p-3">
           <div className="mb-2 flex items-center gap-2.5 rounded-lg bg-white/[.04] p-2">
@@ -231,19 +273,19 @@ export function PortalShell({
               {navigation.map((section) => <option key={section.title || "overview"} value={section.title || "overview"}>{section.title.replace(/^\d+\s*[·.]\s*/, "") || "Overview"}</option>)}
             </select>
             {selectedMobileSection?.items.length ? <div className="flex gap-1 overflow-x-auto pb-0.5">
-              {selectedMobileSection.items.map(({ label, href, icon: Icon }) => <Link key={href} href={href} className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[10px] font-semibold ${isNavigationItemActive(href, location) ? "bg-[#e7f3ee] text-[#176c70]" : "text-[#6c817c] hover:bg-[#f1f6f3]"}`}><Icon size={12} />{label}</Link>)}
+              {selectedMobileSection.items.map(({ label, href, icon: Icon }) => <Link key={href} href={href} className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[10px] font-semibold ${isNavigationItemActive(href, location) ? "bg-[#e7f3ee] text-[#176c70]" : "text-[#6c817c] hover:bg-[#f1f6f3]"}`} data-testid={`portal-mobile-nav-${href.slice(1).replaceAll("/", "-")}`}><Icon size={12} />{selectedMobileSectionIsSingleLink ? selectedMobileSection.title : label}</Link>)}
             </div> : null}
             {selectedMobileSection?.groups?.length ? <>
               <select value={mobileAdminGroup} onChange={(event) => setMobileAdminGroup(event.target.value)} className="h-8 w-full rounded-lg border border-[#dce7e3] bg-[#fbfdfb] px-2.5 text-[10px] font-semibold text-[#405c58]" aria-label="Chọn nhóm cấu hình">
                 {selectedMobileSection.groups.map((group) => <option key={group.title} value={group.title}>{group.title}</option>)}
               </select>
               {selectedMobileSection.groups.find((group) => group.title === mobileAdminGroup) && <div className="flex gap-1 overflow-x-auto pb-0.5">
-                {selectedMobileSection.groups.find((group) => group.title === mobileAdminGroup)!.items.map(({ label, href, icon: Icon }) => <Link key={href} href={href} className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[10px] font-semibold ${isNavigationItemActive(href, location) ? "bg-[#e7f3ee] text-[#176c70]" : "text-[#6c817c] hover:bg-[#f1f6f3]"}`}><Icon size={12} />{label}</Link>)}
+                {selectedMobileSection.groups.find((group) => group.title === mobileAdminGroup)!.items.map(({ label, href, icon: Icon }) => <Link key={href} href={href} className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[10px] font-semibold ${isNavigationItemActive(href, location) ? "bg-[#e7f3ee] text-[#176c70]" : "text-[#6c817c] hover:bg-[#f1f6f3]"}`} data-testid={`portal-mobile-nav-${href.slice(1).replaceAll("/", "-")}`}><Icon size={12} />{label}</Link>)}
               </div>}
             </> : null}
           </nav>
-          {!isAdmin && <p className="mt-2 rounded-md border border-[#eee2c2] bg-[#fff9e9] px-2.5 py-2 text-[10px] leading-4 text-[#806826]" role="note" data-testid="partner-unconnected-modules-mobile">
-            Chưa kết nối API: phát triển trạm / franchise và tài chính đối tác.
+           {!isAdmin && <p className="mt-2 rounded-md border border-[#eee2c2] bg-[#fff9e9] px-2.5 py-2 text-[10px] leading-4 text-[#806826]" role="note" data-testid="partner-unconnected-modules-mobile">
+             Chưa kết nối API đối tác: Customer & Vehicle, Programs & Packages, Staff và đối soát kỳ.
           </p>}
         </div>
         <main className={`wc-portal-main mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-5 lg:py-5 ${isAdmin ? "wc-superadmin" : ""}`}>{children}</main>
