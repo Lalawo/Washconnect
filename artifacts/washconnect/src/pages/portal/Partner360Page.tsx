@@ -11,6 +11,7 @@ import {
   ShieldCheck,
   UsersRound,
   WashingMachine,
+  X,
 } from "lucide-react";
 import {
   getGetPartner360QueryKey,
@@ -156,6 +157,20 @@ export function Partner360Page() {
     : 1;
   const currentPage = Math.floor(offset / PAGE_SIZE) + 1;
   const hasHistoryFilters = Boolean(search.trim() || completedFrom || completedTo || washMode);
+  const activeHistoryFilters = [
+    ...(search.trim() ? [{ label: "Từ khóa", value: search.trim() }] : []),
+    ...(completedFrom ? [{ label: "Từ ngày", value: completedFrom }] : []),
+    ...(completedTo ? [{ label: "Đến ngày", value: completedTo }] : []),
+    ...(washMode ? [{ label: "Kiểu rửa", value: modeLabel(washMode) }] : []),
+  ];
+
+  function clearHistoryFilters() {
+    setSearch("");
+    setCompletedFrom("");
+    setCompletedTo("");
+    setWashMode("");
+    setOffset(0);
+  }
 
   if (authQuery.isLoading) {
     return (
@@ -455,6 +470,39 @@ export function Partner360Page() {
                       </label>
                     </div>
                   </div>
+                  {hasHistoryFilters && (
+                    <div
+                      className="mt-3 flex flex-col gap-2 rounded-lg border border-[#dce9e4] bg-[#f7faf8] px-3 py-2.5 sm:flex-row sm:items-start sm:justify-between"
+                      data-testid="history-active-filters"
+                      aria-label="Bộ lọc lịch sử đang áp dụng"
+                    >
+                      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                        <span className="mr-1 text-[10px] font-semibold text-[#718481]">
+                          Đang lọc:
+                        </span>
+                        {activeHistoryFilters.map(({ label, value }) => (
+                          <span
+                            key={label}
+                            className="inline-flex max-w-full items-center gap-1 rounded-md border border-[#d6e5df] bg-white px-2 py-1 text-[10px] text-[#496765]"
+                            data-testid={`history-active-filter-${label === "Từ khóa" ? "search" : label === "Kiểu rửa" ? "wash-mode" : label === "Từ ngày" ? "date-from" : "date-to"}`}
+                          >
+                            <span className="font-semibold">{label}:</span>
+                            <span className="break-all">{value}</span>
+                          </span>
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={clearHistoryFilters}
+                        className="inline-flex min-h-8 shrink-0 items-center justify-center gap-1.5 self-start rounded-md px-2 text-[11px] font-semibold text-[#176c70] transition hover:bg-[#e9f3ef] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#79b9b4]"
+                        data-testid="button-clear-history-filters"
+                        aria-label="Xóa tất cả bộ lọc lịch sử"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                        Xóa bộ lọc
+                      </button>
+                    </div>
+                  )}
                 </div>
 
                 {!activeLocationId ? (
