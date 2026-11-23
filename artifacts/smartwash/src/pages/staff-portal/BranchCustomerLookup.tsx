@@ -169,7 +169,7 @@ export function BranchCustomerLookup() {
                     </span>
                     <span className="mt-3 flex justify-between gap-2 text-[11px] text-[#829c98]">
                       <span>{customer.visitsAtBranch} lượt tại trạm</span>
-                      <span>{formatDate(customer.lastVisitAtBranch)}</span>
+                      <span>{customer.lastVisitAtBranch ? formatDate(customer.lastVisitAtBranch) : "Chưa có lượt rửa"}</span>
                     </span>
                   </button>
                 ))}

@@ -46,81 +46,56 @@ const configurationNavigation: NavigationGroup[] = configurationMenuGroups.map((
 });
 
 const adminNavigation: NavigationSection[] = [
-  { title: "01 · DASHBOARD", description: "Tổng quan, KPI và xếp hạng toàn nền tảng.", items: [
-    { label: "Overview", href: "/dashboard", icon: LayoutDashboard },
-    { label: "Platform KPI & revenue", href: "/reports?view=platform", icon: FileChartColumn },
-    { label: "Partner ranking", href: "/reports?view=partners", icon: UsersRound },
-    { label: "Site ranking", href: "/reports?view=sites", icon: MapPinned },
-    { label: "Wash analytics", href: "/reports?view=washes", icon: Activity },
+  { title: "Tổng quan", description: "Toàn cảnh mạng lưới.", items: [
+    { label: "Bảng điều khiển", href: "/dashboard", icon: LayoutDashboard },
+    { label: "Báo cáo mạng lưới", href: "/reports", icon: FileChartColumn },
   ] },
-  { title: "02 · PROVINCE MANAGEMENT", description: "Danh mục địa lý và hiệu suất theo địa bàn.", items: [
-    { label: "Province List", href: "/regions", icon: MapPinned },
-    { label: "Province 360 & Performance", href: "/reports?view=province", icon: FileChartColumn },
-    { label: "Province Map", href: "/locations?view=map", icon: MapPinned },
+  { title: "Mạng lưới", description: "Danh mục trung tâm và phạm vi đối tác.", items: [
+    { label: "Địa bàn & địa giới", href: "/regions", icon: MapPinned },
     { label: "Địa giới hành chính", href: "/geography", icon: Building2 },
+    { label: "Tổ chức & thương hiệu", href: "/organizations", icon: Building2 },
+    { label: "Đối tác · hồ sơ 360", href: "/partners", icon: UsersRound },
+    { label: "Địa điểm", href: "/locations", icon: MapPinned },
+    { label: "Thiết lập tại trạm", href: "/location-setup", icon: Settings2 },
   ] },
-  { title: "03 · PARTNER MANAGEMENT", description: "Hồ sơ đối tác, địa điểm trực thuộc và hiệu suất.", items: [
-    { label: "Partner List / 360", href: "/partners", icon: UsersRound },
-    { label: "Partner Performance", href: "/reports?view=partners", icon: FileChartColumn },
-    { label: "Site Performance", href: "/reports?view=sites", icon: MapPinned },
-    { label: "Customer Analytics", href: "/customers", icon: UserRoundSearch },
-    { label: "Vehicle Analytics", href: "/vehicles", icon: CarFront },
-    { label: "Partner Service History", href: "/partners", icon: History },
-    { label: "Partner Revenue", href: "/reports?view=revenue", icon: Banknote },
-    { label: "Organizations & Brands", href: "/organizations", icon: Building2 },
+  { title: "Master data", description: "Hồ sơ gốc dùng chung toàn nền tảng.", items: [
+    { label: "Khách hàng", href: "/customers", icon: UserRoundSearch },
+    { label: "Phương tiện", href: "/vehicles", icon: CarFront },
+    { label: "Danh mục dịch vụ", href: "/service-catalog", icon: Tags },
+    { label: "Mẫu rửa", href: "/configuration/wash-models", icon: Droplets },
+    { label: "Gói dịch vụ", href: "/packages", icon: Tags },
   ] },
-  { title: "04 · CUSTOMER & VEHICLE", description: "Hồ sơ khách và xe xuyên suốt các đối tác, trạm.", items: [
-    { label: "Customer List", href: "/customers", icon: UserRoundSearch },
-    { label: "Customer 360", href: "/customers/360", icon: UserRoundSearch },
-    { label: "Vehicle List", href: "/vehicles", icon: CarFront },
-    { label: "Vehicle 360", href: "/vehicles/360", icon: CarFront },
+  { title: "Cấu hình nền tảng", description: "Danh mục trung tâm; không phải cấu hình trạm.", items: [], groups: configurationNavigation },
+  { title: "Vận hành", description: "Trạng thái và lịch sử công việc tại các trạm.", items: [
+    { label: "Theo dõi lượt xe", href: "/operations", icon: Activity },
+    { label: "Sự cố", href: "/incidents", icon: TriangleAlert },
+    { label: "Thiết bị", href: "/devices", icon: Cpu },
   ] },
-  { title: "05 · WASH SITE MANAGEMENT", description: "Địa điểm, phân công, cấu hình dịch vụ và thiết bị.", items: [
-    { label: "Wash Site List / 360", href: "/locations", icon: MapPinned },
-    { label: "Wash Site Map", href: "/locations?view=map", icon: MapPinned },
-    { label: "Site Performance", href: "/reports?view=sites", icon: FileChartColumn },
-    { label: "Site Service Configuration", href: "/location-setup", icon: Droplets },
-    { label: "Site Operation Configuration", href: "/location-setup", icon: Settings2 },
-    { label: "Bays & Equipment", href: "/devices", icon: Cpu },
+  { title: "Tài chính", description: "Đơn hàng và lịch sử thanh toán, tách biệt vận hành.", items: [
+    { label: "Đơn hàng", href: "/sales/orders", icon: ReceiptText },
+    { label: "Biên nhận", href: "/sales/receipts", icon: CreditCard },
+    { label: "Hoàn tiền", href: "/sales/refunds", icon: Banknote },
+    { label: "Sổ giao dịch", href: "/sales/ledger", icon: History },
   ] },
-  { title: "06 · CONFIGURATION", description: "Danh mục và quy tắc cấu hình dùng chung toàn nền tảng.", items: [], groups: configurationNavigation },
-  { title: "07 · OPERATIONS MONITORING", description: "Theo dõi hoạt động trực tiếp và ngoại lệ vận hành.", items: [
-    { label: "Live Operations", href: "/operations", icon: Activity },
-    { label: "Active Wash Orders", href: "/operations?view=active", icon: Droplets },
-    { label: "Queue & Bay Monitoring", href: "/operations?view=queue", icon: Settings2 },
-    { label: "Site Status", href: "/locations", icon: MapPinned },
-    { label: "Exceptions & Incidents", href: "/incidents", icon: TriangleAlert },
-    { label: "Devices", href: "/devices", icon: Cpu },
-  ] },
-  { title: "08 · REPORTS & ANALYTICS", description: "Báo cáo doanh thu, khách hàng, xe, dịch vụ và vận hành.", items: [
-    { label: "Partner Reports", href: "/reports?view=partners", icon: UsersRound },
-    { label: "Site & Province Reports", href: "/reports?view=sites", icon: MapPinned },
-    { label: "Customer & Vehicle Reports", href: "/reports?view=customers", icon: UserRoundSearch },
-    { label: "Service & Wash Reports", href: "/reports?view=washes", icon: Droplets },
-    { label: "Revenue Reports", href: "/reports?view=revenue", icon: Banknote },
-    { label: "Program Reports", href: "/reports?view=programs", icon: Tags },
-  ] },
-  { title: "09 · USER & PERMISSION MANAGEMENT", description: "Tài khoản, vai trò và phạm vi truy cập.", items: [
-    { label: "Platform / Partner / Staff Users", href: "/access", icon: ShieldCheck },
-    { label: "Roles & Permissions", href: "/access", icon: ShieldCheck },
-  ] },
-  { title: "10 · AUDIT LOG", description: "Nhật ký hoạt động và thay đổi cấu hình.", items: [
-    { label: "System Activity", href: "/logs", icon: History },
-    { label: "Configuration & User Activity", href: "/logs", icon: FileChartColumn },
+  { title: "Bảo mật & kiểm toán", description: "Quyền truy cập và dấu vết thay đổi.", items: [
+    { label: "Người dùng & quyền", href: "/access", icon: ShieldCheck },
+    { label: "Nhật ký hệ thống", href: "/logs", icon: History },
   ] },
 ];
 const partnerNavigation: NavigationSection[] = [
-  { title: "", items: [{ label: "Tổng quan", href: "/dashboard", icon: LayoutDashboard }] },
-  { title: "PARTNER MANAGEMENT", description: "Hồ sơ đối tác và các trạm được phân công.", items: [
+  { title: "Tổng quan", description: "Chỉ dữ liệu thuộc đối tác.", items: [
+    { label: "Bảng điều khiển", href: "/dashboard", icon: LayoutDashboard },
     { label: "Hồ sơ đối tác", href: "/partner-profile", icon: UsersRound },
-    { label: "Trạm rửa", href: "/locations", icon: MapPinned },
-    { label: "Wash model & process", href: "/location-setup", icon: Droplets },
-    { label: "Thiết bị & kết nối", href: "/devices", icon: Cpu },
   ] },
-  { title: "OPERATIONS MANAGEMENT", description: "Theo dõi hoạt động và chất lượng tại trạm.", items: [
-    { label: "Vận hành", href: "/operations", icon: Activity },
-    { label: "Báo cáo BI", href: "/reports", icon: FileChartColumn },
+  { title: "Trạm của tôi", description: "Quản lý các địa điểm được phân công.", items: [
+    { label: "Danh sách địa điểm", href: "/locations", icon: MapPinned },
+    { label: "Thiết lập trạm", href: "/location-setup", icon: Settings2 },
+    { label: "Thiết bị", href: "/devices", icon: Cpu },
+  ] },
+  { title: "Hoạt động", description: "Theo dõi công việc và ngoại lệ tại trạm.", items: [
+    { label: "Lượt xe đang xử lý", href: "/operations", icon: Activity },
     { label: "Sự cố", href: "/incidents", icon: TriangleAlert },
+    { label: "Báo cáo", href: "/reports", icon: FileChartColumn },
   ] },
 ];
 
@@ -161,7 +136,7 @@ export function PortalShell({
     setExpandedNavigationSection(activeNavigationSectionKey);
     setMobileSection(activeNavigationSectionKey);
   }, [activeNavigationSectionKey]);
-  const roleLabel = isAdmin ? "SUPER ADMIN" : "PARTNER WORKSPACE";
+  const roleLabel = isAdmin ? "QUẢN TRỊ NỀN TẢNG" : "PHẠM VI ĐỐI TÁC";
   const devPortal = import.meta.env.DEV ? sessionStorage.getItem("washconnect-dev-portal") : null;
   const isDevelopmentPortal =
     devPortal === "super_admin" || devPortal === "partner";
@@ -176,7 +151,7 @@ export function PortalShell({
   };
 
   return (
-    <div className="wc-shell min-h-screen bg-[#f3f7f5] text-[#21393d]">
+      <div className="wc-shell min-h-[100dvh] bg-[#f1f6f3] text-[#21393d]">
       <aside className="wc-sidebar fixed inset-y-0 left-0 z-30 hidden w-[224px] flex-col border-r border-[#203b3d] bg-[#102326] text-white lg:flex">
         <Link href="/dashboard" className="flex h-[62px] items-center gap-2.5 border-b border-white/10 px-4">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#176c70]"><Droplets size={16} /></span>
@@ -226,6 +201,10 @@ export function PortalShell({
             </section>;
           })}
         </nav>
+        {!isAdmin && <div className="mx-2 mb-2 rounded-lg border border-[#6d5d3a]/60 bg-[#302d24] px-3 py-2.5" role="note" data-testid="partner-unconnected-modules">
+          <p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#e3c984]">Chưa kết nối API</p>
+          <p className="mt-1 text-[10px] leading-4 text-[#d5c9a9]">Phát triển trạm / franchise và tài chính đối tác chưa có luồng quản lý tại portal.</p>
+        </div>}
         <div className="border-t border-white/10 p-3">
           <div className="mb-2 flex items-center gap-2.5 rounded-lg bg-white/[.04] p-2">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#214547] text-[#9fe0c8]">{isAdmin ? <ShieldCheck size={15} /> : <UsersRound size={15} />}</span>
@@ -237,8 +216,8 @@ export function PortalShell({
 
       <div className="min-h-screen lg:pl-[224px]">
         <header className="sticky top-0 z-20 flex h-[56px] items-center justify-between border-b border-[#dde8e4] bg-[#f9fcfa]/95 px-4 backdrop-blur-md sm:px-6">
-          <div className="flex items-center gap-2.5"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#e2f1ec] text-[#257c73] lg:hidden"><Droplets size={16} /></span><div><p className="text-[8px] font-bold uppercase tracking-[.15em] text-[#65817b]">WashConnect / {isAdmin ? "Platform" : "Partner"}</p><p className="text-[13px] font-semibold text-[#294447]">{location.startsWith("/configuration/wash-models/") ? "Wash Model 360" : currentNavigationItem?.label ?? "Network workspace"}</p></div></div>
-          <div className="flex items-center gap-2">{isDevelopmentPortal ? <><span className="hidden items-center gap-2 rounded-full border border-[#d8e7e1] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#55736e] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#38a985]" /> Development · quyền thử nghiệm</span><button type="button" onClick={exitPortal} className="rounded-lg border border-[#d8e7e1] bg-white px-3 py-2 text-[10px] font-semibold text-[#55736e] hover:text-[#176c70]" data-testid="button-change-portal-header">Chọn portal</button></> : <span className="hidden items-center gap-2 rounded-full border border-[#d8e7e1] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#55736e] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#38a985]" /> Access scope active</span>}<Link href="/support" className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d9e5e1] bg-white text-[#718984] hover:text-[#176c70]" aria-label="Help"><CircleHelp size={16} /></Link></div>
+          <div className="flex items-center gap-2.5"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#e2f1ec] text-[#257c73] lg:hidden"><Droplets size={16} /></span><div><p className="text-[8px] font-bold uppercase tracking-[.15em] text-[#65817b]">WashConnect / {isAdmin ? "Quản trị nền tảng" : "Đối tác"}</p><p className="text-[13px] font-semibold text-[#294447]">{location.startsWith("/configuration/wash-models/") ? "Chi tiết mô hình rửa" : currentNavigationItem?.label ?? "Không gian quản trị"}</p></div></div>
+          <div className="flex items-center gap-2">{isDevelopmentPortal ? <><span className="hidden items-center gap-2 rounded-full border border-[#d8e7e1] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#55736e] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#38a985]" /> Môi trường phát triển · quyền thử</span><button type="button" onClick={exitPortal} className="rounded-lg border border-[#d8e7e1] bg-white px-3 py-2 text-[10px] font-semibold text-[#55736e] hover:text-[#176c70]" data-testid="button-change-portal-header">Chọn cổng</button></> : <span className="hidden items-center gap-2 rounded-full border border-[#d8e7e1] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#55736e] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#38a985]" /> Phạm vi truy cập đang áp dụng</span>}<Link href="/support" className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d9e5e1] bg-white text-[#718984] hover:text-[#176c70]" aria-label="Trợ giúp"><CircleHelp size={16} /></Link></div>
         </header>
         <div className="border-b border-[#e1eae6] bg-white px-3 py-2 lg:hidden">
           <nav className="space-y-2" aria-label="Mobile navigation">
@@ -257,9 +236,12 @@ export function PortalShell({
               </div>}
             </> : null}
           </nav>
+          {!isAdmin && <p className="mt-2 rounded-md border border-[#eee2c2] bg-[#fff9e9] px-2.5 py-2 text-[10px] leading-4 text-[#806826]" role="note" data-testid="partner-unconnected-modules-mobile">
+            Chưa kết nối API: phát triển trạm / franchise và tài chính đối tác.
+          </p>}
         </div>
         <main className={`wc-portal-main mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-5 lg:py-5 ${isAdmin ? "wc-superadmin" : ""}`}>{children}</main>
-        <footer className="flex items-center justify-between border-t border-[#e0e9e5] px-3 py-3 text-[9px] text-[#8a9b96] sm:px-5"><span>WashConnect · Tenant-scoped management</span><span className="hidden items-center gap-1.5 sm:flex"><FileChartColumn size={11} /> Activity is limited to assigned scope</span></footer>
+        <footer className="flex items-center justify-between border-t border-[#e0e9e5] px-3 py-3 text-[9px] text-[#8a9b96] sm:px-5"><span>WashConnect · Không gian quản trị theo vai trò</span><span className="hidden items-center gap-1.5 sm:flex"><FileChartColumn size={11} /> Dữ liệu giới hạn theo phạm vi được cấp</span></footer>
       </div>
     </div>
   );

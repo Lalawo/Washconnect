@@ -430,14 +430,14 @@ export function StaffWorkbench({ technician = false }: Props) {
   const staffName = me.data?.name || "Nhân sự SmartWash";
   const pageTitle = technician ? "Nhịp rửa tại trạm" : "Bàn điều phối";
 
-  return <div className={`sw-workbench ${technician ? "sw-technician" : ""}`}>
+  return <div className={`sw-workbench ${technician ? "sw-technician" : ""}`} data-testid={technician ? "staff-technician-workbench" : "staff-intake-workbench"}>
     <div className="sw-topline">
       <div className="sw-brand-mark"><Droplets size={19} strokeWidth={2.4} /><span>SMART<span>WASH</span></span></div>
       <div className="sw-topmeta"><span className="sw-live-dot" /> VẬN HÀNH TẠI ĐIỂM RỬA <span className="sw-top-divider" /> <span>{staffName}</span></div>
     </div>
 
     <section className="sw-heading">
-      <div><div className="sw-kicker"><span className="sw-kicker-line" /> WORKFLOOR / {technician ? "KỸ THUẬT" : "TIẾP NHẬN"}</div><h1>{pageTitle}<span className="sw-heading-period">.</span></h1>
+      <div><div className="sw-kicker"><span className="sw-kicker-line" /> VẬN HÀNH / {technician ? "KỸ THUẬT" : "TIẾP NHẬN"}</div><h1 data-testid="text-staff-page-title">{pageTitle}<span className="sw-heading-period">.</span></h1>
         <p>{technician ? "Theo dõi từng xe từ lúc vào khu rửa đến khi sẵn sàng bàn giao." : "Ghi nhận xe đến, chốt đúng dịch vụ, giữ luồng vận hành rõ ràng."}</p>
       </div>
       <div className="sw-heading-actions">
@@ -453,7 +453,7 @@ export function StaffWorkbench({ technician = false }: Props) {
     {!branchesQuery.isLoading && !branchesQuery.error && branches.length === 0 && <section className="sw-access-card"><div className="sw-access-icon"><ShieldCheck size={22} /></div><div><span className="sw-eyebrow">CHƯA CÓ PHẠM VI TRUY CẬP</span><h2>Tài khoản chưa được gán điểm làm việc</h2><p>SmartWash chỉ hiển thị lượt xe tại chi nhánh được phân quyền. Hãy liên hệ quản lý để hoàn tất thiết lập quyền truy cập.</p></div><span className="sw-access-code">ACCESS / 00</span></section>}
 
     {Boolean(resolvedBranchId) && <>
-      <section className="sw-overview">
+      <section className="sw-overview" data-testid="staff-location-overview">
         <div className="sw-branch-strip"><div className="sw-branch-symbol"><Waves size={19} /></div><div><span className="sw-eyebrow">ĐIỂM ĐANG PHỤC VỤ</span><strong>{activeBranch?.name}</strong><span className="sw-address">{[activeBranch?.district, activeBranch?.address].filter(Boolean).join(" · ")}</span></div><span className={`sw-branch-status ${activeBranch?.status || "open"}`}><i />{activeBranch?.status === "closed" ? "Đã đóng" : activeBranch?.status === "maintenance" ? "Bảo trì" : activeBranch?.status === "busy" ? "Đang đông" : "Đang mở"}</span></div>
         {stationContextQuery.isLoading && <div className="border-b border-[#284348] bg-[#12272a] px-5 py-4 text-xs text-[#91aaa5]">Đang tải cấu hình trạm rửa…</div>}
         {stationContextQuery.isError && <div className="border-b border-[#284348] bg-[#2b2422] px-5 py-4 text-xs text-[#e9b2a3]">Không tải được cấu hình trạm. <button type="button" className="ml-1 font-bold underline" onClick={() => void stationContextQuery.refetch()}>Thử lại</button></div>}
@@ -494,7 +494,7 @@ export function StaffWorkbench({ technician = false }: Props) {
         </div>
       </section>
 
-      <section className="mb-6 overflow-hidden rounded-xl border border-[#284348] bg-[#10282b]" aria-labelledby="anpr-review-heading">
+      <section className="mb-6 overflow-hidden rounded-xl border border-[#284348] bg-[#10282b]" aria-labelledby="anpr-review-heading" data-testid="staff-anpr-review-queue">
         <div className="flex flex-col gap-3 border-b border-[#284348] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <span className="sw-eyebrow">NHẬN DẠNG / DUYỆT THỦ CÔNG</span>
@@ -525,7 +525,7 @@ export function StaffWorkbench({ technician = false }: Props) {
       <div className="sw-section-heading"><div><span className="sw-eyebrow">HÀNG ĐỢI THEO THỜI GIAN THỰC</span><h2>{technician ? "Xe trong khu rửa" : "Lượt xe tại chi nhánh"}</h2></div><div className="sw-data-note"><span className="sw-live-dot" /> CẬP NHẬT TỪ HỆ THỐNG</div></div>
       {(notice || error || queryError) && <div className={`sw-banner ${error || queryError ? "is-error" : "is-success"}`} role="status"><span>{error || queryError || notice}</span>{(error || queryError) && <button onClick={() => { setError(""); visitsQuery.refetch(); servicesQuery.refetch(); }}><RefreshCw size={13} /> Thử lại</button>}<button aria-label="Đóng thông báo" onClick={() => { setNotice(""); setError(""); }}><X size={15} /></button></div>}
 
-      <section className="sw-queue">
+      <section className="sw-queue" data-testid="staff-visit-queue">
         <div className="sw-queue-toolbar">
           <label className="sw-search"><Search size={16} /><input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm biển số, khách, làn..." aria-label="Tìm lượt xe" data-testid="input-search-visits" /><kbd>/</kbd></label>
           <label className="sw-filter"><SlidersHorizontal size={15} /><select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} aria-label="Lọc theo trạng thái" data-testid="select-status-filter"><option value="all">Tất cả trạng thái</option>{Object.entries(statusLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select><ChevronDown size={14} /></label>
@@ -596,12 +596,12 @@ export function StaffWorkbench({ technician = false }: Props) {
         <FormField label="Biển số xe" wide><input autoFocus value={intake.plate} onChange={(e) => setIntake({ ...intake, plate: e.target.value.toUpperCase() })} placeholder="Ví dụ: 51K-123.45" data-testid="input-arrival-plate" /></FormField>
         <FormField label="Loại xe"><select value={intake.type} onChange={(e) => setIntake({ ...intake, type: e.target.value as IntakeValues["type"] })}>{Object.entries(vehicleLabels).map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></FormField>
         <FormField label="Hình thức rửa"><select value={intake.mode} onChange={(e) => setIntake({ ...intake, mode: e.target.value as IntakeValues["mode"] })}>{Object.entries(modeLabels).map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></FormField>
-        <FormField label="Làn tiếp nhận"><input value={intake.lane} onChange={(e) => setIntake({ ...intake, lane: e.target.value })} placeholder="A" /></FormField>
-        <FormField label="Loại khách"><select value={intake.customerKind} onChange={(e) => {
+         <FormField label="Làn tiếp nhận"><input value={intake.lane} onChange={(e) => setIntake({ ...intake, lane: e.target.value })} placeholder="A" data-testid="input-arrival-lane" /></FormField>
+         <FormField label="Loại khách"><select value={intake.customerKind} onChange={(e) => {
           const customerKind = e.target.value as IntakeValues["customerKind"];
           setIntake({ ...intake, customerKind, customer: "", customerId: null });
           setCustomerSearch("");
-        }}><option value="walkin">Khách vãng lai</option><option value="customer">Khách đã có hồ sơ</option></select></FormField>
+         }} data-testid="select-arrival-customer-kind"><option value="walkin">Khách vãng lai</option><option value="customer">Khách đã có hồ sơ</option></select></FormField>
         {intake.customerKind === "walkin" ? (
           <FormField label="Tên khách (không bắt buộc)"><input value={intake.customer} onChange={(e) => setIntake({ ...intake, customer: e.target.value })} placeholder="Khách vãng lai" /></FormField>
         ) : (

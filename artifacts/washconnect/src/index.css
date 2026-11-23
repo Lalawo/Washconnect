@@ -112,12 +112,12 @@
   /* Borders & inputs — #E2E8F0 */
   --border: 213 27% 84%;
   --input: 213 27% 84%;
-  --ring: 217 91% 53%;
+  --ring: 178 44% 39%;
 
   /* Primary — #2563EB */
-  --primary: 217 91% 53%;
+  --primary: 178 58% 29%;
   --primary-foreground: 0 0% 100%;
-  --primary-border: hsl(217 91% 46%);
+  --primary-border: hsl(178 58% 24%);
 
   /* Secondary — #F1F5F9 / #334155 */
   --secondary: 210 40% 96%;
@@ -130,9 +130,9 @@
   --muted-border: hsl(213 27% 88%);
 
   /* Accent — #EFF6FF / #2563EB */
-  --accent: 214 100% 97%;
-  --accent-foreground: 217 91% 53%;
-  --accent-border: hsl(214 100% 90%);
+  --accent: 156 28% 92%;
+  --accent-foreground: 178 58% 27%;
+  --accent-border: hsl(156 22% 85%);
 
   /* Destructive — #EF4444 */
   --destructive: 0 84% 60%;
@@ -164,7 +164,7 @@
   --sidebar-ring: 217 91% 53%;
 
   /* Typography & radius */
-  --app-font-sans: 'Inter', sans-serif;
+  --app-font-sans: 'DM Sans', sans-serif;
   --app-font-serif: Georgia, serif;
   --app-font-mono: Menlo, monospace;
   --radius: 0.5rem;
@@ -188,19 +188,19 @@
   --card-border: 217 33% 20%;
   --border: 217 33% 20%;
   --input: 217 33% 20%;
-  --ring: 217 91% 53%;
-  --primary: 217 91% 60%;
+  --ring: 174 51% 58%;
+  --primary: 174 51% 48%;
   --primary-foreground: 0 0% 100%;
-  --primary-border: hsl(217 91% 55%);
+  --primary-border: hsl(174 51% 41%);
   --secondary: 217 33% 17%;
   --secondary-foreground: 210 40% 98%;
   --secondary-border: hsl(217 33% 22%);
   --muted: 217 33% 17%;
   --muted-foreground: 215 20% 65%;
   --muted-border: hsl(217 33% 22%);
-  --accent: 217 33% 17%;
-  --accent-foreground: 217 91% 60%;
-  --accent-border: hsl(217 33% 22%);
+  --accent: 174 22% 18%;
+  --accent-foreground: 174 51% 70%;
+  --accent-border: hsl(174 22% 25%);
   --destructive: 0 84% 60%;
   --destructive-foreground: 0 0% 100%;
   --destructive-border: hsl(0 84% 54%);
@@ -215,13 +215,13 @@
   --sidebar: 222 47% 8%;
   --sidebar-foreground: 210 40% 98%;
   --sidebar-border: 217 33% 14%;
-  --sidebar-primary: 217 91% 60%;
+  --sidebar-primary: 174 51% 48%;
   --sidebar-primary-foreground: 0 0% 100%;
-  --sidebar-primary-border: hsl(217 91% 55%);
+  --sidebar-primary-border: hsl(174 51% 41%);
   --sidebar-accent: 217 33% 14%;
   --sidebar-accent-foreground: 210 40% 98%;
   --sidebar-accent-border: hsl(217 33% 18%);
-  --sidebar-ring: 217 91% 60%;
+  --sidebar-ring: 174 51% 58%;
 }
 
 /* Shared module-page finish: a quiet cool surface with crisp operational hierarchy. */
