@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   getListOperationServicesQueryKey,
@@ -62,6 +63,8 @@ const apiError = (error: unknown) =>
   error instanceof Error ? error.message.replace(/^HTTP \d+ [^:]+:\s*/, "") : "Không thể lưu dữ liệu.";
 
 export default function ServiceCatalogPage() {
+  const searchParams = new URLSearchParams(useSearch().replace(/^\?/, ""));
+  const requestedScope = searchParams.get("scope");
   const queryClient = useQueryClient();
   const branchesQuery = useListBranches();
   const branches = branchesQuery.data ?? [];
@@ -75,7 +78,7 @@ export default function ServiceCatalogPage() {
   const updateMutation = useUpdateOperationService();
   const busy = createMutation.isPending || updateMutation.isPending;
   const [search, setSearch] = useState("");
-  const [scopeFilter, setScopeFilter] = useState<"all" | "global" | "branch">("all");
+  const [scopeFilter, setScopeFilter] = useState<"all" | "global" | "branch">(requestedScope === "global" || requestedScope === "branch" ? requestedScope : "all");
   const [activeFilter, setActiveFilter] = useState<"all" | "active" | "inactive">("all");
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<OperationService | null>(null);
@@ -86,6 +89,10 @@ export default function ServiceCatalogPage() {
   useEffect(() => {
     if (branchId === null && branches.length) setBranchId(branches[0].id);
   }, [branchId, branches]);
+
+  useEffect(() => {
+    if (requestedScope === "global" || requestedScope === "branch") setScopeFilter(requestedScope);
+  }, [requestedScope]);
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();

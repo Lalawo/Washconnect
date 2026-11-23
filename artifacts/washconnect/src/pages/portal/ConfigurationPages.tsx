@@ -25,13 +25,16 @@ import {
   Search,
   Settings2,
   ShieldCheck,
-  Sparkles,
-  UsersRound,
   Wrench,
 } from "lucide-react";
 import { configurationMenuGroups, getConfigurationItemByPath } from "@/lib/configurationMenu";
 import { ActionButton, Dialog, Feedback, FormField, Module, PageHeading, Panel, QueryState, SubmitLabel, errorText, textInputClass } from "@/components/portal/PortalPrimitives";
 import { ProcessStepsMasterPage } from "./ProcessStepsMasterPage";
+import { LocationSetupPage } from "./LocationSetupPage";
+import PaymentConfigurationPage from "./PaymentConfigurationPage";
+import PackagesPage from "./PackagesPage";
+import { BrandsPage } from "./BrandsPage";
+import ServiceCatalogPage from "@/pages/service-catalog";
 
 type ModelTab = "overview" | "services" | "workflow" | "requirements" | "pricing" | "sites" | "performance" | "history";
 const modelTabs: { id: ModelTab; label: string }[] = [
@@ -44,15 +47,6 @@ const modelTabs: { id: ModelTab; label: string }[] = [
   { id: "performance", label: "Performance" },
   { id: "history", label: "History" },
 ];
-
-function PrototypeNotice() {
-  return (
-    <div className="mb-5 flex flex-wrap items-center gap-2 rounded-xl border border-[#eadfb9] bg-[#fffbec] px-4 py-3 text-xs text-[#74632c]" data-testid="configuration-prototype-notice">
-      <Sparkles className="h-4 w-4 shrink-0" />
-      <span><strong>Dữ liệu minh họa.</strong> Các màn hình cấu hình mới hiện là prototype, chưa đọc hoặc ghi dữ liệu hệ thống.</span>
-    </div>
-  );
-}
 
 export function WashModelListPage() {
   const client = useQueryClient();
@@ -226,49 +220,38 @@ export function ConfigurationModulePage({ category, slug }: { category: string; 
     return <ProcessStepsMasterPage />;
   }
   const item = getConfigurationItemByPath(category, slug);
-  const [search, setSearch] = useState("");
   if (!item) {
     return <Module><PageHeading eyebrow="Configuration" title="Menu chưa được cấu hình" description="Không tìm thấy màn hình cấu hình này." /><Link href="/configuration/wash-models" className="text-sm font-semibold text-[#28776d]">Quay lại Configuration</Link></Module>;
   }
-  const records = item.records?.length ? item.records : ["Tùy chọn mặc định", "Giá trị theo phạm vi", "Cấu hình đang áp dụng"];
-  const rows = records.map((name, index) => ({
-    code: `${slug.slice(0, 3).toUpperCase()}-${String(index + 1).padStart(3, "0")}`,
-    name,
-    scope: index === 0 ? "Toàn hệ thống" : index === 1 ? "Theo đối tác / trạm" : "Theo hiệu lực",
-    status: index === records.length - 1 && records.length > 2 ? "Draft" : "Active",
-  }));
-  const visibleRows = rows.filter((row) => `${row.code} ${row.name} ${row.scope}`.toLowerCase().includes(search.trim().toLowerCase()));
-  const fields = ["Mã cấu hình", "Tên hiển thị", "Phạm vi áp dụng", "Ngày hiệu lực", "Trạng thái"];
-  return (
-    <Module>
-      <div className="mb-4 flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-[.14em] text-[#80928e]">
-        <Link href="/configuration/wash-models" className="hover:text-[#28776d]">Configuration</Link><ChevronRight className="h-3 w-3" />
-        <span>{configurationMenuGroups.find((group) => group.id === category)?.label ?? category}</span><ChevronRight className="h-3 w-3" /><span className="text-[#28776d]">{item.label}</span>
-      </div>
-      <PageHeading eyebrow={`Configuration / ${configurationMenuGroups.find((group) => group.id === category)?.label ?? category}`} title={item.label} description={item.description} />
-      <PrototypeNotice />
-      <div className="mb-5 grid gap-3 sm:grid-cols-3">
-        <Metric label="Sample records" value={String(rows.length).padStart(2, "0")} detail="Bộ dữ liệu cục bộ minh họa" icon={Settings2} />
-        <Metric label="Active" value={String(rows.filter((row) => row.status === "Active").length).padStart(2, "0")} detail="Trạng thái hiển thị mẫu" icon={BadgeCheck} />
-        <Metric label="Config fields" value={String(fields.length).padStart(2, "0")} detail="Nhóm thông tin cần quản lý" icon={UsersRound} />
-      </div>
-      <Panel>
-        <div className="flex flex-col gap-3 border-b border-[#e4ece9] p-4 sm:flex-row sm:items-center sm:justify-between">
-          <div><h2 className="text-sm font-semibold text-[#304649]">{item.label}</h2><p className="mt-1 text-xs text-[#82918f]">Trường chuẩn: {fields.join(" · ")}</p></div>
-          <label className="relative block sm:w-72"><Search className="absolute left-3 top-3 h-4 w-4 text-[#8ba09a]" /><input value={search} onChange={(event) => setSearch(event.target.value)} className={`${textInputClass()} pl-9`} placeholder="Tìm trong dữ liệu mẫu…" aria-label={`Tìm ${item.label}`} /></label>
+  if (category === "services") return <ServiceCatalogPage />;
+  if (category === "service-pricing" && slug === "site-pricing") return <LocationSetupPage initialTab="pricing" />;
+  if (category === "service-pricing" && ["service-pricing", "partner-pricing"].includes(slug)) return <ServiceCatalogPage />;
+  if (category === "programs-packages" && ["program-rules", "programs"].includes(slug)) return <PackagesPage initialTab="programs" />;
+  if (category === "programs-packages" && ["packages", "combos"].includes(slug)) return <PackagesPage initialTab="packages" />;
+  if (category === "programs-packages" && slug === "redemption-rules") return <PackagesPage initialTab="vouchers" />;
+  if (category === "vehicle-configuration" && slug === "brands") return <BrandsPage />;
+  if (category === "system-configuration" && slug === "payment-methods") return <PaymentConfigurationPage />;
+
+  const categoryLabel = configurationMenuGroups.find((group) => group.id === category)?.label ?? category;
+  const relatedHref = category === "service-pricing" ? "/service-catalog"
+    : category === "programs-packages" ? "/configuration/programs-packages/packages"
+      : category === "vehicle-configuration" ? "/vehicles"
+        : category === "system-configuration" ? "/access"
+          : category === "operations-configuration" ? "/location-setup?tab=workflow"
+            : "/configuration/wash-models";
+  return <Module>
+    <PageHeading eyebrow={`Configuration / ${categoryLabel}`} title={item.label} description={item.description} />
+    <Panel className="p-5 sm:p-7">
+      <div className="flex items-start gap-3">
+        <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#547b71]" />
+        <div>
+          <h2 className="text-sm font-semibold text-[#304649]">Chưa có luồng dữ liệu được bật</h2>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-[#718481]">Mục này chưa có API và quyền ghi dữ liệu hoàn chỉnh. Không có bản ghi mẫu hoặc số liệu giả được hiển thị; hãy dùng màn hình liên quan đang kết nối bên dưới.</p>
+          <Link href={relatedHref} className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#cbdad7] px-3 py-2 text-xs font-semibold text-[#31575a] hover:bg-[#eff7f4]" data-testid="link-configuration-related-module">Mở module liên quan <ArrowUpRight className="h-3.5 w-3.5" /></Link>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[680px] text-left">
-            <thead><tr className="bg-[#f2f7f5] text-[10px] uppercase tracking-[.12em] text-[#718481]"><th className="px-5 py-3">Mã</th><th className="px-5 py-3">Tên / giá trị</th><th className="px-5 py-3">Phạm vi</th><th className="px-5 py-3">Trạng thái</th><th className="px-5 py-3" /></tr></thead>
-            <tbody className="divide-y divide-[#edf1ef]">{visibleRows.map((row) => <tr key={row.code} data-testid={`config-row-${row.code}`}><td className="px-5 py-4 font-mono text-xs text-[#718481]">{row.code}</td><td className="px-5 py-4 text-sm font-semibold text-[#3b5554]">{row.name}</td><td className="px-5 py-4 text-xs text-[#718481]">{row.scope}</td><td className="px-5 py-4"><span className={`rounded-full px-2.5 py-1 text-[9px] font-bold uppercase ${row.status === "Active" ? "bg-[#edf7f0] text-[#3d8060]" : "bg-[#f5f1e4] text-[#8c7132]"}`}>{row.status}</span></td><td className="px-5 py-4 text-right"><span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[#638079]">Prototype <ArrowUpRight className="h-3 w-3" /></span></td></tr>)}
-              {!visibleRows.length && <tr><td colSpan={5} className="px-5 py-12 text-center text-sm text-[#82918f]">Không tìm thấy dữ liệu phù hợp.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </Panel>
-      <div className="mt-4 rounded-xl border border-[#dce8e3] bg-white p-4"><h2 className="text-xs font-semibold text-[#415d59]">Phạm vi phát triển tiếp theo</h2><p className="mt-1 text-xs leading-5 text-[#7a8c87]">Màn hình này xác định vị trí và thông tin nghiệp vụ cho menu. Các bản ghi hiển thị chỉ để minh họa, chưa được lưu vào API hoặc cơ sở dữ liệu.</p></div>
-    </Module>
-  );
+      </div>
+    </Panel>
+  </Module>;
 }
 
 export function ConfigurationModuleRoute() {

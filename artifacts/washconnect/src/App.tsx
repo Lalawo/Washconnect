@@ -27,6 +27,7 @@ import Reports from "@/pages/reports";
 import Logs from "@/pages/logs";
 import IncidentsPage from "@/pages/portal/IncidentsPage";
 import FranchiseApplicationsPage from "@/pages/portal/FranchiseApplicationsPage";
+import AnprEventsPage from "@/pages/portal/AnprEventsPage";
 import NotFound from "@/pages/not-found";
 import CustomersPage, { Customer360Page } from "@/pages/customers";
 import VehiclesPage, { Vehicle360Page } from "@/pages/vehicles";
@@ -214,7 +215,9 @@ function ClerkProviderWithRoutes() {
             <Route path="/payment-configuration"><PortalGate adminOnly><PaymentConfigurationPage /></PortalGate></Route>
             <Route path="/access"><PortalGate adminOnly><AccessUsersPage /></PortalGate></Route>
             <Route path="/operations"><PortalGate><PartnerOperationsPage /></PortalGate></Route>
-            <Route path="/wash-orders"><PortalGate partnerOnly><PartnerOperationsPage view="orders" /></PortalGate></Route>
+            <Route path="/finance/settlements"><PortalGate adminOnly><PartnerOperationsPage view="finance" /></PortalGate></Route>
+            <Route path="/anpr/events"><PortalGate adminOnly><AnprEventsPage /></PortalGate></Route>
+            <Route path="/wash-orders"><PortalGate><PartnerOperationsPage view="orders" /></PortalGate></Route>
             <Route path="/partner-finance"><PortalGate partnerOnly><PartnerOperationsPage view="finance" /></PortalGate></Route>
             <Route path="/services-pricing"><PortalGate partnerOnly><LocationSetupPage initialTab="services" /></PortalGate></Route>
             <Route path="/partner-modules/customer-vehicle"><PortalGate partnerOnly><PartnerCustomerVehiclePage /></PortalGate></Route>

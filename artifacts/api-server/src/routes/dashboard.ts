@@ -358,6 +358,7 @@ router.get("/dashboard/alerts", async (_req, res): Promise<void> => {
     return;
   }
   const rows = await db.select().from(alertsTable)
+    .where(eq(alertsTable.resolved, false))
     .orderBy(desc(alertsTable.createdAt)).limit(20);
   res.json(GetDashboardAlertsResponse.parse(rows.map((alert) => ({
     ...alert,

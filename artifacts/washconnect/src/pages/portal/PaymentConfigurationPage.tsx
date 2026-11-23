@@ -1,4 +1,5 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle, ArrowRight, Building2, Check, ChevronDown, CircleHelp, CreditCard, LockKeyhole,
@@ -19,6 +20,11 @@ const emptyMethod: MethodDraft = { methodCode: "", methodName: "", category: "of
 const emptyProvider: ProviderDraft = { providerCode: "", providerName: "", providerType: "", environment: "sandbox", endpointUrl: "", credentialSecretRef: "", notes: "", supportedMethodIds: [] };
 
 export default function PaymentConfigurationPage() {
+  const searchParams = new URLSearchParams(useSearch().replace(/^\?/, ""));
+  const requestedTab = searchParams.get("tab");
+  const validRequestedTab = requestedTab === "providers" || requestedTab === "partners" || requestedTab === "methods"
+    ? requestedTab
+    : null;
   const cache = useQueryClient();
   const platform = useGetPlatformPaymentConfiguration();
   const partners = useListPartners({ query: { queryKey: getListPartnersQueryKey() } });
@@ -27,7 +33,7 @@ export default function PaymentConfigurationPage() {
   const createProvider = useCreatePaymentProvider();
   const updateProvider = useUpdatePaymentProvider();
   const grantMethod = useSetPartnerPaymentMethod();
-  const [tab, setTab] = useState<Tab>("methods");
+  const [tab, setTab] = useState<Tab>(validRequestedTab ?? "methods");
   const [partnerId, setPartnerId] = useState("");
   const [methodEdit, setMethodEdit] = useState<PaymentMethod | null>(null);
   const [providerEdit, setProviderEdit] = useState<PaymentProvider | null>(null);
@@ -83,6 +89,10 @@ export default function PaymentConfigurationPage() {
     });
   };
   const filteredMethods = methods.filter((m) => `${m.methodName} ${m.methodCode} ${m.category}`.toLowerCase().includes(search.toLowerCase()));
+
+  useEffect(() => {
+    if (validRequestedTab) setTab(validRequestedTab);
+  }, [validRequestedTab]);
 
   return <div className="wc-module wc-superadmin wc-payment-admin">
     <header className="wc-pay-hero">

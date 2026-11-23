@@ -6,6 +6,7 @@ import { after, before, test } from "node:test";
 import express from "express";
 import { eq, inArray } from "drizzle-orm";
 import {
+  alertsTable,
   branchesTable,
   customerPackageEntitlementsTable,
   dailySettlementsTable,
@@ -45,6 +46,7 @@ let testUserIds: number[] = [];
 let testEntitlementIds: number[] = [];
 let testPackageId: number | undefined;
 let testSettlementBranchIds: number[] = [];
+let testAlertIds: number[] = [];
 const runId = randomUUID().replaceAll("-", "").slice(0, 12);
 
 async function request(
@@ -274,6 +276,7 @@ after(async () => {
   if (testSettlementBranchIds.length) {
     await db.delete(dailySettlementsTable).where(inArray(dailySettlementsTable.branchId, testSettlementBranchIds));
   }
+  if (testAlertIds.length) await db.delete(alertsTable).where(inArray(alertsTable.id, testAlertIds));
   if (testEntitlementIds.length) {
     await db.delete(packageLedgerTable).where(inArray(packageLedgerTable.entitlementId, testEntitlementIds));
     await db.delete(customerPackageEntitlementsTable).where(inArray(customerPackageEntitlementsTable.id, testEntitlementIds));
@@ -416,4 +419,18 @@ test("device inventory, BI, commands, and maintenance remain in the assigned bra
   const adminBranches = (adminReport.body as { branches: Array<{ branchId: number }> }).branches;
   assert.ok(adminBranches.some((branch) => branch.branchId === scopedBranchId));
   assert.ok(adminBranches.some((branch) => branch.branchId === outsideBranchId));
+});
+
+test("dashboard alerts exclude resolved records", async () => {
+  const alertToken = `alert-${runId}`;
+  const alerts = await db.insert(alertsTable).values([
+    { level: "warning", message: `${alertToken}-open`, resolved: false },
+    { level: "warning", message: `${alertToken}-resolved`, resolved: true },
+  ]).returning({ id: alertsTable.id });
+  testAlertIds = alerts.map((alert) => alert.id);
+  const alertResponse = await request("super_admin", "/api/dashboard/alerts");
+  assert.equal(alertResponse.response.status, 200);
+  const alertMessages = (alertResponse.body as Array<{ message: string; resolved: boolean }>).map((alert) => alert.message);
+  assert.ok(alertMessages.includes(`${alertToken}-open`));
+  assert.ok(!alertMessages.includes(`${alertToken}-resolved`));
 });
