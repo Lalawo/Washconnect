@@ -404,7 +404,7 @@ paths:
     get:
       operationId: listPartnerServiceHistory
       tags: [tenancy]
-      summary: List completed customer and vehicle service visits for one partner station
+      summary: List completed customer and vehicle service visits for an authorized partner station
       parameters:
         - name: partnerId
           in: query
@@ -461,9 +461,9 @@ paths:
               schema:
                 $ref: "#/components/schemas/PartnerServiceHistoryPage"
         "403":
-          description: Super Admin access is required
+          description: The account lacks tenancy read access
         "404":
-          description: Partner or station not found
+          description: Station is not visible to the account or does not belong to the partner
 
   /v1/tenancy/brands:
     get:

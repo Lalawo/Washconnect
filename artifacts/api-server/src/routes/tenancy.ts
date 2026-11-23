@@ -93,8 +93,12 @@ export async function scopedPartnerIds(context: AccessContext) {
   return [...ids];
 }
 
-export async function visibleLocations(context: AccessContext) {
-  if (context.isPlatformAdmin) return db.select().from(locationsTable);
+export async function visibleLocations(context: AccessContext, locationId?: string) {
+  if (context.isPlatformAdmin) {
+    return locationId
+      ? db.select().from(locationsTable).where(eq(locationsTable.id, locationId))
+      : db.select().from(locationsTable);
+  }
   const conditions = context.scopes.flatMap((scope) => {
     if (!scope.scopeId) return [];
     switch (scope.scopeType) {
@@ -111,10 +115,13 @@ export async function visibleLocations(context: AccessContext) {
     }
   });
   if (!conditions.length) return [];
+  const scopeCondition = or(...conditions);
   return db.select({ location: locationsTable })
     .from(locationsTable)
     .leftJoin(partnersTable, eq(locationsTable.partnerId, partnersTable.id))
-    .where(or(...conditions))
+    .where(locationId
+      ? and(scopeCondition, eq(locationsTable.id, locationId))
+      : scopeCondition)
     .then((rows) => rows.map((row) => row.location));
 }
 
@@ -678,8 +685,7 @@ router.get(
 
 router.get(
   "/v1/tenancy/partner-service-history",
-  requirePermission("tenancy.read", { platformOnly: true }),
-  requirePermission("customers.read", { platformOnly: true }),
+  requirePermission("tenancy.read"),
   async (req, res, next): Promise<void> => {
     try {
       const parsed = ListPartnerServiceHistoryQueryParams.safeParse(req.query);
@@ -701,14 +707,9 @@ router.get(
           }
         }
       }
-      const [location] = await db.select({
-        id: locationsTable.id,
-        legacyBranchId: locationsTable.legacyBranchId,
-      })
-        .from(locationsTable)
-        .where(and(eq(locationsTable.id, locationId), eq(locationsTable.partnerId, partnerId)))
-        .limit(1);
-      if (!location) {
+      const context = res.locals.accessContext as AccessContext;
+      const [location] = await visibleLocations(context, locationId);
+      if (!location || location.partnerId !== partnerId) {
         res.status(404).json({ error: "Station not found for this partner." });
         return;
       }

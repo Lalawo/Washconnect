@@ -455,6 +455,12 @@ test("Super Admin can inspect a partner's stations and completed customer/vehicl
   assert.ok(scopedLocationId);
   assert.ok(testVisitId);
 
+  const visibleLocations = await request("partner", "/v1/tenancy/locations");
+  assert.equal(visibleLocations.response.status, 200, JSON.stringify(visibleLocations.body));
+  const partnerLocations = visibleLocations.body as Array<{ id: string }>;
+  assert.ok(partnerLocations.some(({ id }) => id === scopedLocationId));
+  assert.ok(!partnerLocations.some(({ id }) => id === outsideLocationId));
+
   const overview = await request("super_admin", `/v1/tenancy/partners/${scopedPartnerId}/360`);
   assert.equal(overview.response.status, 200, JSON.stringify(overview.body));
   const data = overview.body as {
@@ -513,11 +519,25 @@ test("Super Admin can inspect a partner's stations and completed customer/vehicl
   );
   assert.equal(invalidRange.response.status, 400);
 
-  const forbidden = await request(
+  const partnerHistory = await request(
     "partner",
     `/v1/tenancy/partner-service-history?partnerId=${scopedPartnerId}&locationId=${scopedLocationId}`,
   );
-  assert.equal(forbidden.response.status, 403);
+  assert.equal(partnerHistory.response.status, 200, JSON.stringify(partnerHistory.body));
+  assert.equal(
+    (partnerHistory.body as { items: Array<{ customerName: string }> }).items[0]?.customerName,
+    `Partner 360 customer ${runId}`,
+  );
+  const crossPartnerQuery = await request(
+    "partner",
+    `/v1/tenancy/partner-service-history?partnerId=${outsidePartnerId}&locationId=${outsideLocationId}`,
+  );
+  assert.equal(crossPartnerQuery.response.status, 404);
+  const crossPartnerLocation = await request(
+    "partner",
+    `/v1/tenancy/partner-service-history?partnerId=${scopedPartnerId}&locationId=${outsideLocationId}`,
+  );
+  assert.equal(crossPartnerLocation.response.status, 404);
   const mismatchedStation = await request(
     "super_admin",
     `/v1/tenancy/partner-service-history?partnerId=${outsidePartnerId}&locationId=${scopedLocationId}`,

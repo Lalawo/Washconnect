@@ -1519,7 +1519,7 @@ export const getListPartnerServiceHistoryUrl = (params: ListPartnerServiceHistor
 }
 
 /**
- * @summary List completed customer and vehicle service visits for one partner station
+ * @summary List completed customer and vehicle service visits for an authorized partner station
  */
 export const listPartnerServiceHistory = async (params: ListPartnerServiceHistoryParams, options?: RequestInit): Promise<PartnerServiceHistoryPage> => {
 
@@ -1566,7 +1566,7 @@ export type ListPartnerServiceHistoryQueryError = ErrorType<void>
 
 
 /**
- * @summary List completed customer and vehicle service visits for one partner station
+ * @summary List completed customer and vehicle service visits for an authorized partner station
  */
 
 export function useListPartnerServiceHistory<TData = Awaited<ReturnType<typeof listPartnerServiceHistory>>, TError = ErrorType<void>>(

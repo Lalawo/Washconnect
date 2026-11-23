@@ -99,3 +99,18 @@ test("Partner 360 history wraps customer, vehicle, plate, and code details witho
     assert.match(tag, /href=\{masterRecordHref/);
   }
 });
+
+test("partner customer and vehicle history stays scoped and usable on mobile", () => {
+  const page = readPage("PartnerCustomerVehiclePage.tsx");
+
+  assert.match(page, /useListLocations/);
+  assert.match(page, /useListPartnerServiceHistory/);
+  assert.match(page, /partnerId: activeLocation\?\.partnerId/);
+  assert.match(page, /locationId: activeLocation\?\.id/);
+  assert.match(page, /partner-customer-vehicle-scope/);
+  assert.match(page, /partner-customer-vehicle-history-mobile/);
+  assert.match(page, /input-partner-customer-vehicle-search/);
+  assert.match(page, /select-partner-history-location/);
+  assert.doesNotMatch(page, /masterRecordHref/);
+  assert.doesNotMatch(page, /href=.*customers|href=.*vehicles/);
+});

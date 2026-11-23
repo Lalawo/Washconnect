@@ -510,7 +510,7 @@ export const GetPartner360Response = zod.object({
 
 
 /**
- * @summary List completed customer and vehicle service visits for one partner station
+ * @summary List completed customer and vehicle service visits for an authorized partner station
  */
 export const listPartnerServiceHistoryQueryQMax = 120;
 

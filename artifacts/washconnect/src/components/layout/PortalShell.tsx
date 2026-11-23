@@ -272,7 +272,7 @@ export function PortalShell({
         </nav>
         {!isAdmin && <div className="mx-2 mb-2 rounded-lg border border-[#6d5d3a]/60 bg-[#302d24] px-3 py-2.5" role="note" data-testid="partner-unconnected-modules">
           <p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#e3c984]">Một số module chưa kết nối</p>
-          <p className="mt-1 text-[10px] leading-4 text-[#d5c9a9]">Customer & Vehicle, Programs & Packages, Staff và đối soát kỳ chưa có API đối tác.</p>
+          <p className="mt-1 text-[10px] leading-4 text-[#d5c9a9]">Programs & Packages, Staff và đối soát kỳ chưa có API đối tác.</p>
         </div>}
         <div className="border-t border-white/10 p-3">
           <div className="mb-2 flex items-center gap-2.5 rounded-lg bg-white/[.04] p-2">
@@ -308,7 +308,7 @@ export function PortalShell({
             </> : null}
           </nav>
            {!isAdmin && <p className="mt-2 rounded-md border border-[#eee2c2] bg-[#fff9e9] px-2.5 py-2 text-[10px] leading-4 text-[#806826]" role="note" data-testid="partner-unconnected-modules-mobile">
-             Chưa kết nối API đối tác: Customer & Vehicle, Programs & Packages, Staff và đối soát kỳ.
+             Chưa kết nối API đối tác: Programs & Packages, Staff và đối soát kỳ.
           </p>}
         </div>
         <main className={`wc-portal-main mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-5 lg:py-5 ${isAdmin ? "wc-superadmin" : ""}`}>{children}</main>

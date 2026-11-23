@@ -32,6 +32,7 @@ import CustomersPage, { Customer360Page } from "@/pages/customers";
 import VehiclesPage, { Vehicle360Page } from "@/pages/vehicles";
 import { ArrowRight, Droplets, LockKeyhole, Network, ShieldCheck } from "lucide-react";
 import { PartnerModuleStatusPage } from "@/pages/portal/PartnerModuleStatusPage";
+import { PartnerCustomerVehiclePage } from "@/pages/portal/PartnerCustomerVehiclePage";
 
 const queryClient = new QueryClient();
 const clerkPubKey = publishableKeyFromHost(
@@ -216,7 +217,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/wash-orders"><PortalGate partnerOnly><PartnerOperationsPage view="orders" /></PortalGate></Route>
             <Route path="/partner-finance"><PortalGate partnerOnly><PartnerOperationsPage view="finance" /></PortalGate></Route>
             <Route path="/services-pricing"><PortalGate partnerOnly><LocationSetupPage initialTab="services" /></PortalGate></Route>
-            <Route path="/partner-modules/customer-vehicle"><PortalGate partnerOnly><PartnerModuleStatusPage module="customerVehicle" /></PortalGate></Route>
+            <Route path="/partner-modules/customer-vehicle"><PortalGate partnerOnly><PartnerCustomerVehiclePage /></PortalGate></Route>
             <Route path="/partner-modules/programs-packages"><PortalGate partnerOnly><PartnerModuleStatusPage module="programsPackages" /></PortalGate></Route>
             <Route path="/partner-modules/staff"><PortalGate partnerOnly><PartnerModuleStatusPage module="staff" /></PortalGate></Route>
             <Route path="/incidents"><PortalGate><IncidentsPage /></PortalGate></Route>

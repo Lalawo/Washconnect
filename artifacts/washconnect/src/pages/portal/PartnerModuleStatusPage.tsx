@@ -1,16 +1,8 @@
-import { CarFront, Tags, UsersRound } from "lucide-react";
+import { Tags, UsersRound } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { isPartner, Module, PageHeading, Panel, usePortalAuth } from "@/components/portal/PortalPrimitives";
 
 const moduleDetails = {
-  customerVehicle: {
-    title: "Customer & Vehicle",
-    eyebrow: "Partner Portal / Master data",
-    description: "Tra cứu khách hàng và phương tiện từng sử dụng dịch vụ trong phạm vi đối tác.",
-    status: "Chưa có API tra cứu khách hàng và phương tiện theo đối tác.",
-    detail: "Master khách hàng và phương tiện hiện được bảo vệ ở cấp nền tảng. Portal đối tác chưa có endpoint giới hạn dữ liệu theo trạm, nên màn hình này không truy vấn master toàn hệ thống.",
-    Icon: CarFront,
-  },
   programsPackages: {
     title: "Programs & Packages",
     eyebrow: "Partner Portal / Product",

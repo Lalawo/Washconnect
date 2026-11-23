@@ -16,6 +16,7 @@ import {
 import customersRouter from "../src/routes/customers";
 import vehiclesRouter from "../src/routes/vehicles";
 import { syncBuiltInAccessControl } from "../src/routes/auth";
+import { requirePermission } from "../src/lib/access-control";
 
 let server: Server | undefined;
 let baseUrl = "";
@@ -69,6 +70,8 @@ before(async () => {
 
   const app = express();
   app.use(express.json());
+  app.use("/api/customers", requirePermission("customers.read", { platformOnly: true }));
+  app.use("/api/vehicles", requirePermission("vehicles.read", { platformOnly: true }));
   app.use("/api", customersRouter);
   app.use("/api", vehiclesRouter);
   server = app.listen(0, "127.0.0.1");
@@ -101,6 +104,8 @@ after(async () => {
 test("customer data requires scoped permissions and consent withdrawal preserves history", async () => {
   const deniedDetail = await request("partner", `/customers/${customerId}`);
   assert.equal(deniedDetail.response.status, 403);
+  const deniedVehicleDetail = await request("partner", `/vehicles/${vehicleId}`);
+  assert.equal(deniedVehicleDetail.response.status, 403);
   const deniedAddressWrite = await request("partner", `/customers/${customerId}/addresses`, "POST", {
     addressType: "home",
     addressLine: "Test address",
