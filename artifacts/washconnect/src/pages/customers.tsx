@@ -54,7 +54,7 @@ import { ModuleHeader, MetricCard } from "./modules/shared";
 import { csvDownload, formatDateTime, formatMoney, getApiError } from "./modules/shared-utils";
 import { MasterDataImportDialog } from "@/components/MasterDataImportDialog";
 import { DuplicateReviewPanel } from "@/components/DuplicateReviewPanel";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { readPartnerStationReturnPath, readPositiveQueryId } from "@/lib/masterRecordNavigation";
 
 const tiers = ["bronze", "silver", "gold", "platinum"] as const;
@@ -117,9 +117,15 @@ function requestKey() {
 
 export default function Customers() {
   const cache = useQueryClient();
+  const routeSearch = useSearch();
+  const routeParams = new URLSearchParams(routeSearch);
+  const routeType = routeParams.get("type");
+  const routeView = routeParams.get("view");
   const [searchQuery, setSearchQuery] = useState("");
   const [tierFilter, setTierFilter] = useState("all");
-  const [customerTypeFilter, setCustomerTypeFilter] = useState("all");
+  const [customerTypeFilter, setCustomerTypeFilter] = useState(() =>
+    routeType === "individual" || routeType === "business" ? routeType : "all",
+  );
   const [partnerFilter, setPartnerFilter] = useState("");
   const [provinceFilter, setProvinceFilter] = useState("");
   const [locationFilter, setLocationFilter] = useState("");
@@ -130,7 +136,7 @@ export default function Customers() {
   const [createNotice, setCreateNotice] = useState("");
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState("");
-  const [importOpen, setImportOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(routeView === "import");
   const createCustomer = useCreateCustomer();
   const accessQuery = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
   const isSuperAdmin = accessQuery.data?.roles.some((role) => role.portalType === "super_admin") ?? false;
@@ -162,6 +168,11 @@ export default function Customers() {
     (!partnerFilter || location.partnerId === partnerFilter) &&
     (!provinceFilter || location.provinceId === provinceFilter),
   );
+
+  useEffect(() => {
+    setCustomerTypeFilter(routeType === "individual" || routeType === "business" ? routeType : "all");
+    setImportOpen(routeView === "import");
+  }, [routeType, routeView]);
 
   async function submitCustomer(event: FormEvent) {
     event.preventDefault();
@@ -431,7 +442,12 @@ export function Customer360Page() {
 
 function CustomerDetailPanel({ detail, onSaved }: { detail: CustomerDetail; onSaved: () => void }) {
   const cache = useQueryClient();
-  const [activeTab, setActiveTab] = useState("overview");
+  const routeTab = new URLSearchParams(useSearch()).get("tab");
+  const customerTabs = ["overview", "vehicles", "service-history", "wash-orders", "booking", "programs", "wallet", "transactions", "favorite-sites", "activity"];
+  const [activeTab, setActiveTab] = useState(() => routeTab && customerTabs.includes(routeTab) ? routeTab : "overview");
+  useEffect(() => {
+    setActiveTab(routeTab && customerTabs.includes(routeTab) ? routeTab : "overview");
+  }, [routeTab]);
   const [editing, setEditing] = useState(false);
   const [editError, setEditError] = useState("");
   const [editDraft, setEditDraft] = useState<CustomerUpdate>({});

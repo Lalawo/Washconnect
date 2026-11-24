@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { ArrowUpRight, Pencil, Plus, Search } from "lucide-react";
 import {
   getListOrganizationsQueryKey,
@@ -13,9 +13,16 @@ import {
   type PortalAuthContext,
 } from "@workspace/api-client-react";
 import { ActionButton, Dialog, errorText, Feedback, FormField, Module, PageHeading, Panel, QueryState, StatusTag, SubmitLabel, formatDate, isSuperAdmin, textInputClass, useNotice, usePortalAuth } from "@/components/portal/PortalPrimitives";
+import { FranchisePartnerSection } from "./FranchisePartnerSection";
 
 export function PartnersPage({ authContext }: { authContext?: PortalAuthContext }) {
   const client = useQueryClient();
+  const [, setLocation] = useLocation();
+  const routeSearch = useSearch();
+  const routeParams = new URLSearchParams(routeSearch);
+  const view = routeParams.get("view");
+  const requestedPartnerId = routeParams.get("partnerId") ?? "";
+  const franchiseMode = view === "agreements" || view === "territories";
   const { auth, query: authQuery } = usePortalAuth(authContext);
   const admin = isSuperAdmin(auth);
   const partnersQuery = useListPartners({ query: { queryKey: getListPartnersQueryKey(), enabled: admin } });
@@ -33,11 +40,30 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
   const [editContactEmail, setEditContactEmail] = useState("");
   const [editContactPhone, setEditContactPhone] = useState("");
   const [editStatus, setEditStatus] = useState("active");
+  const [franchisePartnerId, setFranchisePartnerId] = useState(requestedPartnerId);
   const [search, setSearch] = useState("");
   const { notice, setNotice } = useNotice();
   const organizations = organizationsQuery.data ?? [];
   const partners = (partnersQuery.data ?? []).filter((partner) => `${partner.partnerName} ${partner.partnerCode}`.toLowerCase().includes(search.toLowerCase()));
+  const allPartners = partnersQuery.data ?? [];
   const organizationName = (id: string) => organizations.find((organization) => organization.id === id)?.organizationName ?? "Không có thông tin tổ chức";
+
+  useEffect(() => {
+    if (!franchiseMode || !allPartners.length) return;
+    const nextPartnerId = allPartners.some((partner) => partner.id === requestedPartnerId)
+      ? requestedPartnerId
+      : allPartners[0].id;
+    setFranchisePartnerId((current) => current === nextPartnerId ? current : nextPartnerId);
+  }, [allPartners, franchiseMode, requestedPartnerId]);
+
+  const chooseFranchisePartner = (partnerId: string) => {
+    setFranchisePartnerId(partnerId);
+    const next = new URLSearchParams(routeSearch);
+    if (partnerId) next.set("partnerId", partnerId);
+    else next.delete("partnerId");
+    const query = next.toString();
+    setLocation(`/partners${query ? `?${query}` : ""}`, { replace: true });
+  };
 
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -98,9 +124,20 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
   };
 
   return <Module>
-    <PageHeading eyebrow="Quản trị mạng lưới / danh mục" title="Đối tác" description="Các đơn vị đối tác chịu trách nhiệm vận hành những địa điểm được phân công." action={admin ? <ActionButton onClick={() => { setNotice({ message: "" }); setOpen(true); }} testId="button-create-partner"><Plus className="h-4 w-4" />Thêm đối tác</ActionButton> : undefined} />
+    <PageHeading eyebrow="Quản trị mạng lưới / danh mục" title={view === "agreements" ? "Hợp đồng nhượng quyền" : view === "territories" ? "Phân công địa bàn" : "Đối tác"} description={view === "agreements" ? "Xem hồ sơ hợp đồng, cam kết phát triển và lịch sử thay đổi theo từng đối tác." : view === "territories" ? "Quản lý phạm vi tỉnh, huyện, xã và kiểm tra xung đột địa bàn trước khi lưu." : "Các đơn vị đối tác chịu trách nhiệm vận hành những địa điểm được phân công."} action={admin ? <ActionButton onClick={() => { setNotice({ message: "" }); setOpen(true); }} testId="button-create-partner"><Plus className="h-4 w-4" />Thêm đối tác</ActionButton> : undefined} />
     {notice.message && <div className="mb-4"><Feedback message={notice.message} error={notice.error} /></div>}
-    {!admin ? <Panel className="p-8 text-center"><p className="text-sm font-semibold text-[#334b4d]">{authQuery.isLoading ? "Đang kiểm tra quyền truy cập…" : "Bạn không có quyền quản trị đối tác"}</p><p className="mt-1 text-xs text-[#7b8e8c]">Danh mục này chỉ dành cho Quản trị viên cấp cao.</p></Panel> : (
+    {!admin ? <Panel className="p-8 text-center"><p className="text-sm font-semibold text-[#334b4d]">{authQuery.isLoading ? "Đang kiểm tra quyền truy cập…" : "Bạn không có quyền quản trị đối tác"}</p><p className="mt-1 text-xs text-[#7b8e8c]">Danh mục này chỉ dành cho Quản trị viên cấp cao.</p></Panel> : franchiseMode ? (
+      <div className="space-y-4">
+        <Panel className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0"><h2 className="text-sm font-semibold text-[#2c4547]">Hồ sơ đối tác cần rà soát</h2><p className="mt-1 text-xs leading-5 text-[#82918f]">Chọn đối tác để xem hợp đồng và quyền địa bàn đã ghi nhận trên dữ liệu hệ thống.</p></div>
+          <label className="w-full sm:max-w-sm"><span className="mb-1 block text-[10px] font-semibold text-[#59736f]">Đối tác</span><select value={franchisePartnerId} onChange={(event) => chooseFranchisePartner(event.target.value)} className={textInputClass()} aria-label="Chọn đối tác cho hồ sơ nhượng quyền" data-testid="select-franchise-partner">{allPartners.map((partner) => <option key={partner.id} value={partner.id}>{partner.partnerName} · {partner.partnerCode}</option>)}</select></label>
+        </Panel>
+        {partnersQuery.isLoading ? <Panel><QueryState loading onRetry={() => void partnersQuery.refetch()} /></Panel>
+          : partnersQuery.isError ? <Panel><QueryState loading={false} error={partnersQuery.error} onRetry={() => void partnersQuery.refetch()} /></Panel>
+            : franchisePartnerId ? <FranchisePartnerSection partnerId={franchisePartnerId} admin />
+              : <Panel><QueryState loading={false} onRetry={() => void partnersQuery.refetch()} empty emptyTitle="Chưa có đối tác để quản lý nhượng quyền" /></Panel>}
+      </div>
+    ) : (
       <Panel className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-[#e4ece9] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"><div><h2 className="font-semibold text-[#2c4547]">Danh mục đối tác</h2><p className="mt-1 text-xs text-[#82918f]">Liên kết giữa đối tác và tổ chức</p></div><label className="relative w-full sm:max-w-xs"><Search className="absolute left-3 top-2.5 h-4 w-4 text-[#8ba09d]" /><input value={search} onChange={(event) => setSearch(event.target.value)} className={`${textInputClass()} pl-9`} placeholder="Tìm đối tác" aria-label="Tìm đối tác" data-testid="input-search-partners" /></label></div>
         {partnersQuery.isLoading || organizationsQuery.isLoading ? (

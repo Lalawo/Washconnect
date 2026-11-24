@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useSearch } from "wouter";
 import { MapPinned, Pencil, Plus, Search } from "lucide-react";
 import {
   getListProvincesQueryKey,
@@ -32,6 +33,8 @@ import {
 } from "@/components/portal/PortalPrimitives";
 
 export function RegionsPage() {
+  const routeSearch = useSearch();
+  const territoryView = new URLSearchParams(routeSearch).get("view") === "territories";
   const client = useQueryClient();
   const regionsQuery = useListRegions({ query: { queryKey: getListRegionsQueryKey() } });
   const countriesQuery = useListCountries({ query: { queryKey: getListCountriesQueryKey() } });
@@ -175,8 +178,10 @@ export function RegionsPage() {
     <Module>
       <PageHeading
         eyebrow="Quản trị mạng lưới / địa lý"
-        title="Khu vực và tỉnh thành"
-        description="Quản lý vùng, quốc gia và tỉnh/thành; địa giới cấp quận/huyện và phường/xã nằm trong mục Địa giới."
+        title={territoryView ? "Lãnh thổ và khu vực" : "Khu vực và tỉnh thành"}
+        description={territoryView
+          ? "Quản lý vùng hoạt động, tỉnh/thành trực thuộc và phạm vi mạng lưới theo địa giới hiện hành."
+          : "Quản lý vùng, quốc gia và tỉnh/thành; địa giới cấp quận/huyện và phường/xã nằm trong mục Địa giới."}
         action={
           <>
             <ActionButton kind="secondary" onClick={() => openProvince()} disabled={!activeRegions.length || !activeCountries.length} testId="button-create-province">

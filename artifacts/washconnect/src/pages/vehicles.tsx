@@ -49,7 +49,7 @@ import { ModuleHeader, MetricCard } from "./modules/shared";
 import { csvDownload, formatDateTime, formatMoney, getApiError } from "./modules/shared-utils";
 import { MasterDataImportDialog } from "@/components/MasterDataImportDialog";
 import { DuplicateReviewPanel } from "@/components/DuplicateReviewPanel";
-import { Link } from "wouter";
+import { Link, useSearch } from "wouter";
 import { readPartnerStationReturnPath, readPositiveQueryId } from "@/lib/masterRecordNavigation";
 
 const vehicleTypes = ["motorcycle", "car", "commercial"] as const;
@@ -169,15 +169,21 @@ function CustomerLookup({
 
 export default function VehiclesPage() {
   const cache = useQueryClient();
+  const routeSearch = useSearch();
+  const routeParams = new URLSearchParams(routeSearch);
+  const routeType = routeParams.get("type");
+  const routeView = routeParams.get("view");
   const [search, setSearch] = useState("");
-  const [typeFilter, setTypeFilter] = useState("all");
+  const [typeFilter, setTypeFilter] = useState(() =>
+    routeType === "motorcycle" || routeType === "car" || routeType === "commercial" ? routeType : "all",
+  );
   const [partnerFilter, setPartnerFilter] = useState("");
   const [provinceFilter, setProvinceFilter] = useState("");
   const [locationFilter, setLocationFilter] = useState("");
   const [selectedVehicle, setSelectedVehicle] = useState<VehicleListItem | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [notice, setNotice] = useState("");
-  const [importOpen, setImportOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(routeView === "import");
   const accessQuery = useGetMe({ query: { queryKey: getGetMeQueryKey(), retry: false } });
   const isSuperAdmin = accessQuery.data?.roles.some((role) => role.portalType === "super_admin") ?? false;
   const partnersQuery = useListPartners({ query: { queryKey: getListPartnersQueryKey() } });
@@ -226,6 +232,11 @@ export default function VehiclesPage() {
     await cache.invalidateQueries({ queryKey: getListVehiclesQueryKey() });
     if (id) await cache.invalidateQueries({ queryKey: getGetVehicleQueryKey(id) });
   };
+
+  useEffect(() => {
+    setTypeFilter(routeType === "motorcycle" || routeType === "car" || routeType === "commercial" ? routeType : "all");
+    setImportOpen(routeView === "import");
+  }, [routeType, routeView]);
 
   return (
     <div className="wc-module space-y-4 animate-in fade-in duration-300">
@@ -502,7 +513,12 @@ function VehicleDetailPanel({
   vehicle: Pick<VehicleListItem, "id" | "plateNumber" | "vehicleType" | "brand" | "model" | "color" | "customerId">;
   onSaved: (id?: number) => Promise<void>;
 }) {
-  const [activeTab, setActiveTab] = useState("overview");
+  const routeTab = new URLSearchParams(useSearch()).get("tab");
+  const vehicleTabs = ["overview", "vehicle-information", "owner", "service-history", "wash-orders", "sites", "programs", "transactions", "anpr", "activity"];
+  const [activeTab, setActiveTab] = useState(() => routeTab && vehicleTabs.includes(routeTab) ? routeTab : "overview");
+  useEffect(() => {
+    setActiveTab(routeTab && vehicleTabs.includes(routeTab) ? routeTab : "overview");
+  }, [routeTab]);
   const updateVehicle = useUpdateVehicle();
   const detailQuery = useGetVehicle(vehicle.id, {
     query: { queryKey: getGetVehicleQueryKey(vehicle.id) },

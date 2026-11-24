@@ -319,6 +319,125 @@
 .wc-superadmin [role="tablist"] button[role="tab"] {
   transition: color 140ms ease, border-color 140ms ease, background-color 140ms ease;
 }
+.wc-superadmin {
+  position: relative;
+  isolation: isolate;
+  border: 1px solid #e3ece7;
+  border-radius: 22px;
+  background: linear-gradient(180deg, #fbfdfb 0%, #f5f9f6 100%);
+  padding-bottom: 1.5rem;
+}
+.wc-superadmin .module-heading {
+  position: relative;
+  overflow: hidden;
+  min-height: 104px;
+  margin-bottom: 1.25rem;
+  border: 1px solid #dce8e2;
+  border-radius: 16px;
+  background: linear-gradient(112deg, #f2f8f4 0%, #ffffff 76%);
+  box-shadow: 0 3px 12px rgb(27 63 55 / 4%);
+  padding: 1.1rem 1.25rem 1.1rem 1.4rem;
+}
+.wc-superadmin .module-heading::before {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background: linear-gradient(180deg, #3aa18b, #1a696c);
+  content: "";
+}
+.wc-superadmin .module-heading :is(.inline-flex, .wc-eyebrow) {
+  color: #216c68;
+}
+.wc-superadmin .module-heading .wc-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid #d7e9df;
+  border-radius: 999px;
+  background: #f6fbf7;
+  padding: .25rem .6rem;
+  letter-spacing: .12em;
+}
+.wc-superadmin .module-heading h1 {
+  color: #1d3839;
+  font-size: clamp(1.55rem, 2.5vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -.045em;
+}
+.wc-superadmin .module-heading p:not(.wc-eyebrow) {
+  max-width: 72ch;
+  color: #6e817b;
+  line-height: 1.55;
+}
+.wc-superadmin .module-heading .wc-header-actions {
+  align-items: center;
+  justify-content: flex-start;
+  gap: .5rem;
+}
+.wc-superadmin :is(section.rounded-xl.border, article.rounded-xl.border, .rounded-xl.border-slate-200) {
+  border-color: #dce7e2;
+  border-radius: 14px;
+  box-shadow: 0 2px 8px rgb(32 66 56 / 3%);
+}
+.wc-superadmin :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea) {
+  min-height: 2.45rem;
+  border-color: #d6e2dc;
+  border-radius: .7rem;
+  color: #294447;
+}
+.wc-superadmin :is(input, select, textarea):focus-visible {
+  border-color: #5da095;
+  outline: 3px solid rgb(96 168 151 / 20%);
+  outline-offset: 1px;
+}
+.wc-superadmin [role="tablist"] {
+  border-radius: 12px;
+}
+.wc-superadmin [role="tablist"] button[role="tab"][aria-selected="true"] {
+  border-radius: 9px;
+  background-color: #ffffff;
+  color: #176c70;
+  box-shadow: 0 1px 3px rgb(28 64 56 / 12%);
+}
+.wc-superadmin table thead th {
+  background: #f0f6f2;
+  color: #5e7770;
+  letter-spacing: .09em;
+}
+.wc-superadmin table tbody tr:hover {
+  background-color: #f4f9f5;
+}
+.wc-superadmin :is(button, a) {
+  transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+.wc-superadmin :is(button, a):not(:disabled):active {
+  transform: translateY(1px);
+}
+.wc-superadmin :is(button, a):focus-visible {
+  border-radius: .65rem;
+  outline: 3px solid rgb(96 168 151 / 28%);
+  outline-offset: 2px;
+}
+@media (max-width: 639px) {
+  .wc-superadmin {
+    margin-inline: -.25rem;
+    border-radius: 16px;
+    padding-bottom: .75rem;
+  }
+  .wc-superadmin .module-heading {
+    min-height: 0;
+    margin-bottom: 1rem;
+    border-radius: 13px;
+    padding: 1rem 1rem 1rem 1.15rem;
+  }
+  .wc-superadmin .module-heading .wc-header-actions {
+    width: 100%;
+  }
+  .wc-superadmin .module-heading .wc-header-actions > * {
+    flex: 1 1 auto;
+  }
+}
 .wc-payment-admin {
   --pay-ink: #203b3e;
   --pay-muted: #738684;
