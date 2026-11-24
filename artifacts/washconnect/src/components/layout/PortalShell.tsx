@@ -233,44 +233,87 @@ const adminNavigation: NavigationSection[] = [
 ];
 
 const partnerNavigation: NavigationSection[] = [
-  { title: "Dashboard", description: "Tổng quan trong phạm vi đối tác.", items: [
-    { label: "Tổng quan hoạt động", href: "/dashboard", icon: LayoutDashboard },
+  { title: "01. Dashboard", description: "Tổng quan hiệu quả và vận hành trong phạm vi đối tác.", items: [
+    menuItem("Partner Overview", "/dashboard", LayoutDashboard),
+    menuItem("Network Performance", "/reports", FileChartColumn),
+    menuItem("Revenue Summary", "/partner-finance", Banknote),
+    menuItem("Live Operations", "/operations", Activity),
   ] },
-  { title: "Site Development", description: "Theo dõi đề xuất phát triển địa điểm.", items: [
-    { label: "Đề xuất mở trạm", href: "/franchise/location-proposals", icon: FilePlus2 },
+  { title: "02. Site Development", description: "Theo dõi đề xuất, tiến độ và điều kiện khai trương.", items: [
+    menuItem("Development Dashboard", "/franchise/location-proposals", LayoutDashboard),
+    menuItem("New Site Proposal", "/franchise/location-proposals", FilePlus2),
+    menuItem("Site Proposal Tracking", "/franchise/location-proposals", FileText),
+    menuItem("Development Progress", "/franchise/location-proposals", Activity),
+    menuItem("Opening Checklist", "/location-setup?tab=launch", ShieldCheck),
   ] },
-  { title: "Wash Site", description: "Các địa điểm được phân công cho đối tác.", items: [
-    { label: "Danh sách địa điểm", href: "/locations", icon: MapPinned },
-    { label: "Thiết lập trạm", href: "/location-setup", icon: Settings2 },
+  { title: "03. Wash Site Management", description: "Quản lý cơ sở được phân công và cấu hình vận hành.", items: [
+    menuItem("My Wash Sites", "/locations", MapPinned),
+    unavailableMenuItem("Site 360", Building2),
+    menuItem("Site Configuration", "/location-setup", Settings2),
+    unavailableMenuItem("Site Map", MapPinned),
+    menuItem("Site Performance", "/reports", FileChartColumn),
   ] },
-  { title: "Customer & Vehicle", description: "Tra cứu master khách hàng và phương tiện trong phạm vi đối tác.", items: [
-    { label: "Customer & Vehicle", href: "/partner-modules/customer-vehicle", icon: UserRoundSearch },
+  { title: "04. Customer & Vehicle", description: "Tra cứu lượt dịch vụ trong phạm vi địa điểm được giao.", items: [
+    menuItem("Customer List", "/partner-modules/customer-vehicle", UserRoundSearch),
+    unavailableMenuItem("Customer 360", UsersRound),
+    menuItem("Vehicle List", "/partner-modules/customer-vehicle", CarFront),
+    unavailableMenuItem("Vehicle 360", CarFront),
+    menuItem("Customer–Vehicle Relationships", "/partner-modules/customer-vehicle", UsersRound),
   ] },
-  { title: "Wash Orders", description: "Tiếp nhận xe và theo dõi đơn rửa.", items: [
-    { label: "Mở luồng tiếp nhận xe", href: "/wash-orders", icon: ReceiptText },
+  { title: "05. Wash Orders", description: "Tiếp nhận xe và xem các lượt rửa tại cơ sở.", items: [
+    menuItem("Order List", "/wash-orders", ReceiptText),
+    menuItem("Order Details", "/wash-orders", FileText),
+    menuItem("Order History", "/operations", History),
+    unavailableMenuItem("Cancellation / Refund Requests", Banknote),
   ] },
-  { title: "Operations", description: "Hàng đợi, sự cố và thiết bị thuộc trạm được cấp.", items: [
-    { label: "Lượt xe đang xử lý", href: "/operations", icon: Activity },
-    { label: "Sự cố", href: "/incidents", icon: TriangleAlert },
-    { label: "Thiết bị", href: "/devices", icon: Cpu },
+  { title: "06. Operations", description: "Giám sát hàng đợi, khoang rửa, phiên rửa và sự cố.", items: [
+    menuItem("Live Queue", "/operations", Activity),
+    menuItem("Bay Management", "/operations", Building2),
+    menuItem("Wash Sessions", "/operations", History),
+    menuItem("QC Management", "/operations", ShieldCheck),
+    menuItem("Incident Management", "/incidents", TriangleAlert),
   ] },
-  { title: "Services & Pricing", description: "Dịch vụ và giá được cấu hình cho địa điểm.", items: [
-    { label: "Dịch vụ & giá tại trạm", href: "/services-pricing", icon: Tags },
+  { title: "07. Services & Pricing", description: "Dịch vụ được cấp phép, phân công tại trạm và giá hiện hành.", items: [
+    menuItem("Authorized Services", "/services-pricing", Tags),
+    unavailableMenuItem("Add-ons", Wrench),
+    menuItem("Site Service Assignment", "/services-pricing", Settings2),
+    menuItem("Pricing Configuration", "/location-setup?tab=pricing", Banknote),
+    unavailableMenuItem("Price Approval Requests", FileCheck2),
   ] },
-  { title: "Programs & Packages", description: "Danh mục gói của đối tác chưa có API phạm vi đối tác.", items: [
-    { label: "Programs & Packages", href: "/partner-modules/programs-packages", icon: Tags },
+  { title: "08. Programs & Packages", description: "Tình trạng API chương trình và gói theo phạm vi đối tác.", items: [
+    menuItem("Available Programs", "/partner-modules/programs-packages", Tags),
+    menuItem("Package Sales", "/partner-modules/programs-packages", ReceiptText),
+    menuItem("Customer Package Assignment", "/partner-modules/programs-packages", UsersRound),
+    menuItem("Redemption History", "/partner-finance", History),
   ] },
-  { title: "Staff", description: "Quản lý nhân sự của đối tác chưa có API phạm vi đối tác.", items: [
-    { label: "Staff", href: "/partner-modules/staff", icon: UsersRound },
+  { title: "09. Staff Management", description: "Quản lý nhân sự và quyền theo địa điểm đối tác.", items: [
+    menuItem("Staff List", "/partner-modules/staff", UsersRound),
+    menuItem("Staff Assignment", "/partner-modules/staff", MapPinned),
+    menuItem("Roles & Permissions", "/partner-modules/staff", ShieldCheck),
+    menuItem("Staff Performance", "/partner-modules/staff", FileChartColumn),
   ] },
-  { title: "Payments & Finance", description: "Giao dịch nội bộ và đối soát theo ngày tại trạm.", items: [
-    { label: "Tài chính theo trạm", href: "/partner-finance", icon: Banknote },
+  { title: "10. Payments & Finance", description: "Giao dịch và đối soát ngày theo địa điểm được cấp quyền.", items: [
+    menuItem("Payment Transactions", "/partner-finance", ReceiptText),
+    menuItem("Daily Revenue", "/partner-finance", Banknote),
+    unavailableMenuItem("Cash Management", CreditCard),
+    unavailableMenuItem("Refund Requests", Banknote),
+    menuItem("Reconciliation", "/partner-finance", History),
+    menuItem("Settlement", "/partner-finance", FileCheck2),
+    unavailableMenuItem("Franchise Fees & Royalties", Building2),
   ] },
-  { title: "Reports & Analytics", description: "Báo cáo giới hạn theo phạm vi được cấp.", items: [
-    { label: "Báo cáo hoạt động", href: "/reports", icon: FileChartColumn },
+  { title: "11. Reports & Analytics", description: "Báo cáo sử dụng dữ liệu trong phạm vi được cấp.", items: [
+    menuItem("Site Reports", "/reports", MapPinned),
+    menuItem("Customer Reports", "/reports", UserRoundSearch),
+    menuItem("Vehicle Reports", "/reports", CarFront),
+    menuItem("Service Reports", "/reports", Tags),
+    menuItem("Revenue Reports", "/partner-finance", Banknote),
   ] },
-  { title: "Settings", description: "Hồ sơ và thông tin liên hệ của đối tác.", items: [
-    { label: "Hồ sơ đối tác", href: "/partner-profile", icon: Settings2 },
+  { title: "12. Settings", description: "Hồ sơ đối tác và cài đặt tài khoản.", items: [
+    menuItem("Partner Profile", "/partner-profile", Building2),
+    unavailableMenuItem("Payment Settings", CreditCard),
+    unavailableMenuItem("Notifications", Activity),
+    unavailableMenuItem("Documents", FileText),
+    unavailableMenuItem("Activity Log", History),
   ] },
 ];
 
@@ -401,7 +444,7 @@ export function PortalShell({
         <div className="px-4 pb-2 pt-3"><span className="rounded-full border border-[#315457] bg-[#1b3639] px-2 py-1 font-mono text-[8px] font-semibold tracking-[.12em] text-[#b9d8d1]">{roleLabel}</span></div>
         <div className="relative mx-2 mb-2">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#7f9c98]" />
-          <input value={navigationSearch} onChange={(event) => setNavigationSearch(event.target.value)} className="h-8 w-full rounded-lg border border-white/10 bg-white/[.04] pl-8 pr-2 text-[10px] text-white outline-none placeholder:text-[#78918b] focus:border-[#6fbca6]" placeholder="Tìm nhanh menu…" aria-label="Tìm nhanh menu Super Admin" data-testid="input-superadmin-menu-search" />
+          <input value={navigationSearch} onChange={(event) => setNavigationSearch(event.target.value)} className="h-8 w-full rounded-lg border border-white/10 bg-white/[.04] pl-8 pr-2 text-[10px] text-white outline-none placeholder:text-[#78918b] focus:border-[#6fbca6]" placeholder="Tìm nhanh menu…" aria-label="Tìm nhanh menu portal" data-testid="input-superadmin-menu-search" />
           {renderQuickSearchResults()}
         </div>
         <nav className="flex-1 space-y-1 overflow-y-auto px-2 pb-3" aria-label="Main navigation">
@@ -467,8 +510,8 @@ export function PortalShell({
           })}
         </nav>
         {!isAdmin && <div className="mx-2 mb-2 rounded-lg border border-[#6d5d3a]/60 bg-[#302d24] px-3 py-2.5" role="note" data-testid="partner-unconnected-modules">
-          <p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#e3c984]">Một số module chưa kết nối</p>
-          <p className="mt-1 text-[10px] leading-4 text-[#d5c9a9]">Programs & Packages, Staff và đối soát kỳ chưa có API đối tác.</p>
+          <p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#e3c984]">Một số mục chưa kết nối</p>
+          <p className="mt-1 text-[10px] leading-4 text-[#d5c9a9]">Mục bị làm mờ chưa có chức năng riêng cho Partner.</p>
         </div>}
         <div className="border-t border-white/10 p-3">
           <div className="mb-2 flex items-center gap-2.5 rounded-lg bg-white/[.04] p-2">
@@ -488,10 +531,10 @@ export function PortalShell({
           <nav className="space-y-2" aria-label="Mobile navigation">
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#829590]" />
-              <input value={navigationSearch} onChange={(event) => setNavigationSearch(event.target.value)} className="h-8 w-full rounded-lg border border-[#dce7e3] bg-white pl-8 pr-2 text-[10px] text-[#385754] outline-none placeholder:text-[#829590]" placeholder="Tìm nhanh menu…" aria-label="Tìm nhanh menu Super Admin" data-testid="input-mobile-superadmin-menu-search" />
+              <input value={navigationSearch} onChange={(event) => setNavigationSearch(event.target.value)} className="h-8 w-full rounded-lg border border-[#dce7e3] bg-white pl-8 pr-2 text-[10px] text-[#385754] outline-none placeholder:text-[#829590]" placeholder="Tìm nhanh menu…" aria-label="Tìm nhanh menu portal" data-testid="input-mobile-superadmin-menu-search" />
               {renderQuickSearchResults()}
             </div>
-            <Link href="/dashboard" className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[10px] font-semibold ${isNavigationItemActive("/dashboard", navigationLocation) ? "bg-[#e7f3ee] text-[#176c70]" : "text-[#6c817c] hover:bg-[#f1f6f3]"}`} data-testid="portal-mobile-nav-dashboard"><LayoutDashboard size={12} />Dashboard{alertCount != null && alertCount > 0 && <span className="rounded-full bg-[#8d4433] px-1.5 py-0.5 text-[8px] font-bold text-white">{alertCount > 99 ? "99+" : alertCount}</span>}</Link>
+            {isAdmin && <Link href="/dashboard" className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[10px] font-semibold ${isNavigationItemActive("/dashboard", navigationLocation) ? "bg-[#e7f3ee] text-[#176c70]" : "text-[#6c817c] hover:bg-[#f1f6f3]"}`} data-testid="portal-mobile-nav-dashboard"><LayoutDashboard size={12} />Dashboard{alertCount != null && alertCount > 0 && <span className="rounded-full bg-[#8d4433] px-1.5 py-0.5 text-[8px] font-bold text-white">{alertCount > 99 ? "99+" : alertCount}</span>}</Link>}
             <select value={mobileSection} onChange={(event) => setMobileSection(event.target.value)} className="h-8 w-full rounded-lg border border-[#dce7e3] bg-[#fbfdfb] px-2.5 text-[11px] font-semibold text-[#405c58]" aria-label="Chọn nhóm menu">
               {navigation.map((section) => <option key={section.title || "overview"} value={section.title || "overview"}>{section.title.replace(/^\d+\s*[·.]\s*/, "") || "Overview"}</option>)}
             </select>
@@ -518,7 +561,7 @@ export function PortalShell({
             </> : null}
           </nav>
            {!isAdmin && <p className="mt-2 rounded-md border border-[#eee2c2] bg-[#fff9e9] px-2.5 py-2 text-[10px] leading-4 text-[#806826]" role="note" data-testid="partner-unconnected-modules-mobile">
-             Chưa kết nối API đối tác: Programs & Packages, Staff và đối soát kỳ.
+              Các mục bị làm mờ chưa có chức năng riêng cho Partner.
           </p>}
         </div>
         <main className={`wc-portal-main mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-5 lg:py-5 ${isAdmin ? "wc-superadmin" : ""}`}>{children}</main>
