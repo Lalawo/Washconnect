@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import StandardServiceCatalogPanel from "@/pages/portal/StandardServiceCatalogPanel";
+import { ServicePricingPanel } from "@/pages/portal/ServicePricingPanel";
 import {
   Check,
   ChevronDown,
@@ -203,6 +204,7 @@ export default function ServiceCatalogPage() {
       </div>
 
       <StandardServiceCatalogPanel />
+      <ServicePricingPanel standalone />
 
       <div className="flex flex-col gap-3 rounded-xl border border-slate-200 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="min-w-0">

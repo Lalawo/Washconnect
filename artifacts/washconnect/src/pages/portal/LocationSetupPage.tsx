@@ -49,6 +49,7 @@ import {
   usePortalAuth,
 } from "@/components/portal/PortalPrimitives";
 import { PaymentSetupPanel } from "@/pages/portal/PaymentSetupPanel";
+import { ServicePricingPanel } from "@/pages/portal/ServicePricingPanel";
 
 type Tab = "site" | "models" | "services" | "pricing" | "payments" | "bays" | "staff" | "hours" | "workflow" | "launch" | "catalog";
 
@@ -456,7 +457,10 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
                                        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#e7efeb] pt-4"><p className="text-[10px] text-[#82918f]">Danh mục trung tâm và trạng thái gán theo trạm được lưu riêng.</p><ActionButton onClick={saveServiceConfiguration} disabled={updateServiceAssignments.isPending} testId="button-save-location-services"><Save className="h-4 w-4" /><SubmitLabel pending={updateServiceAssignments.isPending}>Lưu dịch vụ tại trạm</SubmitLabel></ActionButton></div>
                                      </>}
                            </section>}
-                           {tab === "pricing" && <UnavailableSetupGroup title="Giá dịch vụ" description="Chưa có API cấu hình bảng giá ở cấp địa điểm. Không có giá mẫu nào được hiển thị hoặc chỉnh sửa tại đây." />}
+                           {tab === "pricing" && <section data-testid="setup-group-pricing">
+                             <SectionIntro title="Giá dịch vụ theo cấp kế thừa" description="Giá tại trạm ghi đè giá đối tác; nếu chưa có thì dùng giá đối tác, rồi đến giá nền tảng. Thay đổi do đối tác gửi sẽ chờ Super Admin duyệt." />
+                             {selectedLocation && <ServicePricingPanel locationId={selectedLocation.id} partnerId={selectedLocation.partnerId ?? null} />}
+                           </section>}
                            {tab === "payments" && <PaymentSetupPanel locationId={locationId} />}
                            {tab === "staff" && <UnavailableSetupGroup title="Nhân sự & vai trò" description="Phân công nhân sự và vai trò theo trạm chưa có API trong cấu hình hiện tại." />}
                            {tab === "workflow" && <UnavailableSetupGroup title="Quy trình & kiểm tra chất lượng" description="Mẫu quy trình và checklist QC được quản lý tập trung; cấu hình gắn mẫu theo trạm chưa được API hỗ trợ." />}

@@ -164,6 +164,7 @@ import type {
   ListSalesReceiptsParams,
   ListSalesRefundsParams,
   ListServicePackagesParams,
+  ListServicePricingParams,
   ListVehicleRecognitionEventsParams,
   ListVehiclesParams,
   ListWardsParams,
@@ -258,6 +259,10 @@ import type {
   ServiceCatalogItemUpdate,
   ServicePackage,
   ServicePackageInput,
+  ServicePriceInput,
+  ServicePriceRecord,
+  ServicePriceReviewInput,
+  ServicePricingList,
   ServiceStep,
   ServiceStepInput,
   ServiceStepUpdate,
@@ -2922,6 +2927,233 @@ export const useUpdateStandardServiceCatalogItem = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateStandardServiceCatalogItemMutationOptions(options));
+    }
+
+export const getListServicePricingUrl = (params?: ListServicePricingParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/tenancy/service-pricing?${stringifiedParams}` : `/api/v1/tenancy/service-pricing`
+}
+
+/**
+ * @summary List service prices and their scope history
+ */
+export const listServicePricing = async (params?: ListServicePricingParams, options?: RequestInit): Promise<ServicePricingList> => {
+
+  return customFetch<ServicePricingList>(getListServicePricingUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListServicePricingQueryKey = (params?: ListServicePricingParams,) => {
+    return [
+    `/api/v1/tenancy/service-pricing`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListServicePricingQueryOptions = <TData = Awaited<ReturnType<typeof listServicePricing>>, TError = ErrorType<void>>(params?: ListServicePricingParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listServicePricing>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListServicePricingQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listServicePricing>>> = ({ signal }) => listServicePricing(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listServicePricing>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListServicePricingQueryResult = NonNullable<Awaited<ReturnType<typeof listServicePricing>>>
+export type ListServicePricingQueryError = ErrorType<void>
+
+
+/**
+ * @summary List service prices and their scope history
+ */
+
+export function useListServicePricing<TData = Awaited<ReturnType<typeof listServicePricing>>, TError = ErrorType<void>>(
+ params?: ListServicePricingParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listServicePricing>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListServicePricingQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getProposeServicePriceUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/service-pricing`
+}
+
+/**
+ * @summary Propose a price for one scope and effective period
+ */
+export const proposeServicePrice = async (servicePriceInput: ServicePriceInput, options?: RequestInit): Promise<ServicePriceRecord> => {
+
+  return customFetch<ServicePriceRecord>(getProposeServicePriceUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      servicePriceInput,)
+  }
+);}
+
+
+
+
+export const getProposeServicePriceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof proposeServicePrice>>, TError,{data: BodyType<ServicePriceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof proposeServicePrice>>, TError,{data: BodyType<ServicePriceInput>}, TContext> => {
+
+const mutationKey = ['proposeServicePrice'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof proposeServicePrice>>, {data: BodyType<ServicePriceInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  proposeServicePrice(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProposeServicePriceMutationResult = NonNullable<Awaited<ReturnType<typeof proposeServicePrice>>>
+    export type ProposeServicePriceMutationBody = BodyType<ServicePriceInput>
+    export type ProposeServicePriceMutationError = ErrorType<void>
+
+    /**
+ * @summary Propose a price for one scope and effective period
+ */
+export const useProposeServicePrice = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof proposeServicePrice>>, TError,{data: BodyType<ServicePriceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof proposeServicePrice>>,
+        TError,
+        {data: BodyType<ServicePriceInput>},
+        TContext
+      > => {
+      return useMutation(getProposeServicePriceMutationOptions(options));
+    }
+
+export const getReviewServicePriceUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/service-pricing/${id}/review`
+}
+
+/**
+ * @summary Approve or reject a pending service price
+ */
+export const reviewServicePrice = async (id: string,
+    servicePriceReviewInput: ServicePriceReviewInput, options?: RequestInit): Promise<ServicePriceRecord> => {
+
+  return customFetch<ServicePriceRecord>(getReviewServicePriceUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      servicePriceReviewInput,)
+  }
+);}
+
+
+
+
+export const getReviewServicePriceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewServicePrice>>, TError,{id: string;data: BodyType<ServicePriceReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewServicePrice>>, TError,{id: string;data: BodyType<ServicePriceReviewInput>}, TContext> => {
+
+const mutationKey = ['reviewServicePrice'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewServicePrice>>, {id: string;data: BodyType<ServicePriceReviewInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  reviewServicePrice(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewServicePriceMutationResult = NonNullable<Awaited<ReturnType<typeof reviewServicePrice>>>
+    export type ReviewServicePriceMutationBody = BodyType<ServicePriceReviewInput>
+    export type ReviewServicePriceMutationError = ErrorType<void>
+
+    /**
+ * @summary Approve or reject a pending service price
+ */
+export const useReviewServicePrice = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewServicePrice>>, TError,{id: string;data: BodyType<ServicePriceReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reviewServicePrice>>,
+        TError,
+        {id: string;data: BodyType<ServicePriceReviewInput>},
+        TContext
+      > => {
+      return useMutation(getReviewServicePriceMutationOptions(options));
     }
 
 export const getGetLocationConfigurationUrl = (locationId: string,) => {

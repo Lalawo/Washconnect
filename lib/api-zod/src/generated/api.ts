@@ -935,6 +935,114 @@ export const UpdateStandardServiceCatalogItemResponse = zod.object({
 
 
 /**
+ * @summary List service prices and their scope history
+ */
+export const ListServicePricingQueryParams = zod.object({
+  "locationId": zod.coerce.string().uuid().optional()
+})
+
+export const listServicePricingResponseRecordsItemPriceMin = 0;
+
+export const listServicePricingResponseRecordsItemEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listServicePricingResponseRecordsItemEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const ListServicePricingResponse = zod.object({
+  "locationId": zod.string().uuid().nullable(),
+  "records": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "catalogItemId": zod.string().uuid(),
+  "itemCode": zod.string(),
+  "itemName": zod.string(),
+  "scopeType": zod.enum(['platform', 'partner', 'location']),
+  "scopeId": zod.string().uuid().nullable(),
+  "scopeName": zod.string(),
+  "price": zod.number().min(listServicePricingResponseRecordsItemPriceMin),
+  "effectiveFrom": zod.string().regex(listServicePricingResponseRecordsItemEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(listServicePricingResponseRecordsItemEffectiveToRegExp).nullable(),
+  "status": zod.enum(['pending', 'approved', 'rejected']),
+  "reason": zod.string(),
+  "requestedBy": zod.string().uuid(),
+  "requestedByName": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "reviewedBy": zod.string().uuid().nullable(),
+  "reviewedByName": zod.string().nullable(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "reviewReason": zod.string().nullable()
+}))
+})
+
+
+/**
+ * @summary Propose a price for one scope and effective period
+ */
+export const proposeServicePriceBodyPriceMin = 0;
+
+export const proposeServicePriceBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const proposeServicePriceBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const proposeServicePriceBodyReasonMin = 3;
+export const proposeServicePriceBodyReasonMax = 500;
+
+
+
+export const ProposeServicePriceBody = zod.object({
+  "catalogItemId": zod.string().uuid(),
+  "scopeType": zod.enum(['platform', 'partner', 'location']),
+  "scopeId": zod.string().uuid().nullable(),
+  "price": zod.number().min(proposeServicePriceBodyPriceMin),
+  "effectiveFrom": zod.string().regex(proposeServicePriceBodyEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(proposeServicePriceBodyEffectiveToRegExp).nullish(),
+  "reason": zod.string().min(proposeServicePriceBodyReasonMin).max(proposeServicePriceBodyReasonMax)
+})
+
+
+/**
+ * @summary Approve or reject a pending service price
+ */
+export const ReviewServicePriceParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const reviewServicePriceBodyReasonMin = 3;
+export const reviewServicePriceBodyReasonMax = 500;
+
+
+
+export const ReviewServicePriceBody = zod.object({
+  "decision": zod.enum(['approve', 'reject']),
+  "reason": zod.string().min(reviewServicePriceBodyReasonMin).max(reviewServicePriceBodyReasonMax)
+})
+
+export const reviewServicePriceResponsePriceMin = 0;
+
+export const reviewServicePriceResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const reviewServicePriceResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const ReviewServicePriceResponse = zod.object({
+  "id": zod.string().uuid(),
+  "catalogItemId": zod.string().uuid(),
+  "itemCode": zod.string(),
+  "itemName": zod.string(),
+  "scopeType": zod.enum(['platform', 'partner', 'location']),
+  "scopeId": zod.string().uuid().nullable(),
+  "scopeName": zod.string(),
+  "price": zod.number().min(reviewServicePriceResponsePriceMin),
+  "effectiveFrom": zod.string().regex(reviewServicePriceResponseEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(reviewServicePriceResponseEffectiveToRegExp).nullable(),
+  "status": zod.enum(['pending', 'approved', 'rejected']),
+  "reason": zod.string(),
+  "requestedBy": zod.string().uuid(),
+  "requestedByName": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "reviewedBy": zod.string().uuid().nullable(),
+  "reviewedByName": zod.string().nullable(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "reviewReason": zod.string().nullable()
+})
+
+
+/**
  * @summary Get location operating configuration
  */
 export const GetLocationConfigurationParams = zod.object({

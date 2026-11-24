@@ -2566,6 +2566,110 @@ export interface ServiceCatalogItemUpdate {
   status?: ServiceCatalogItemUpdateStatus;
 }
 
+export type ServicePriceRecordScopeType = typeof ServicePriceRecordScopeType[keyof typeof ServicePriceRecordScopeType];
+
+
+export const ServicePriceRecordScopeType = {
+  platform: 'platform',
+  partner: 'partner',
+  location: 'location',
+} as const;
+
+export type ServicePriceRecordStatus = typeof ServicePriceRecordStatus[keyof typeof ServicePriceRecordStatus];
+
+
+export const ServicePriceRecordStatus = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export interface ServicePriceRecord {
+  id: string;
+  catalogItemId: string;
+  itemCode: string;
+  itemName: string;
+  scopeType: ServicePriceRecordScopeType;
+  /** @nullable */
+  scopeId: string | null;
+  scopeName: string;
+  /** @minimum 0 */
+  price: number;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo: string | null;
+  status: ServicePriceRecordStatus;
+  reason: string;
+  requestedBy: string;
+  requestedByName: string;
+  createdAt: string;
+  /** @nullable */
+  reviewedBy: string | null;
+  /** @nullable */
+  reviewedByName: string | null;
+  /** @nullable */
+  reviewedAt: string | null;
+  /** @nullable */
+  reviewReason: string | null;
+}
+
+export interface ServicePricingList {
+  /** @nullable */
+  locationId: string | null;
+  records: ServicePriceRecord[];
+}
+
+export type ServicePriceInputScopeType = typeof ServicePriceInputScopeType[keyof typeof ServicePriceInputScopeType];
+
+
+export const ServicePriceInputScopeType = {
+  platform: 'platform',
+  partner: 'partner',
+  location: 'location',
+} as const;
+
+export interface ServicePriceInput {
+  catalogItemId: string;
+  scopeType: ServicePriceInputScopeType;
+  /** @nullable */
+  scopeId: string | null;
+  /** @minimum 0 */
+  price: number;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo?: string | null;
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  reason: string;
+}
+
+export type ServicePriceReviewInputDecision = typeof ServicePriceReviewInputDecision[keyof typeof ServicePriceReviewInputDecision];
+
+
+export const ServicePriceReviewInputDecision = {
+  approve: 'approve',
+  reject: 'reject',
+} as const;
+
+export interface ServicePriceReviewInput {
+  decision: ServicePriceReviewInputDecision;
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  reason: string;
+}
+
 export type LocationServiceAssignmentItemType = typeof LocationServiceAssignmentItemType[keyof typeof LocationServiceAssignmentItemType];
 
 
@@ -7102,6 +7206,10 @@ provinceId: string;
 
 export type ListWardsParams = {
 districtId: string;
+};
+
+export type ListServicePricingParams = {
+locationId?: string;
 };
 
 export type ListFranchiseLocationProposalsParams = {

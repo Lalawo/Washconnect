@@ -843,6 +843,77 @@ paths:
         "409":
           description: Item is still enabled at a location
 
+  /v1/tenancy/service-pricing:
+    get:
+      operationId: listServicePricing
+      tags: [tenancy]
+      summary: List service prices and their scope history
+      parameters:
+        - name: locationId
+          in: query
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Price records visible in the requested scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServicePricingList"
+        "404":
+          description: Location not found in the current scope
+    post:
+      operationId: proposeServicePrice
+      tags: [tenancy]
+      summary: Propose a price for one scope and effective period
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServicePriceInput"
+      responses:
+        "201":
+          description: Price created or submitted for approval
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServicePriceRecord"
+        "400":
+          description: Invalid price or effective date range
+        "409":
+          description: Price overlaps an existing record in the same scope
+  /v1/tenancy/service-pricing/{id}/review:
+    post:
+      operationId: reviewServicePrice
+      tags: [tenancy]
+      summary: Approve or reject a pending service price
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ServicePriceReviewInput"
+      responses:
+        "200":
+          description: Price review recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServicePriceRecord"
+        "400":
+          description: Invalid review
+        "403":
+          description: Platform administrator access required
+        "404":
+          description: Pending price not found
+        "409":
+          description: Price conflicts with an approved record
+
   /v1/tenancy/locations/{locationId}/configuration:
     get:
       operationId: getLocationConfiguration
@@ -7667,6 +7738,58 @@ components:
         name: { type: string, minLength: 2, maxLength: 200 }
         description: { type: string, maxLength: 1000 }
         status: { type: string, enum: [active, suspended] }
+
+    ServicePriceRecord:
+      type: object
+      required: [id, catalogItemId, itemCode, itemName, scopeType, scopeId, scopeName, price, effectiveFrom, effectiveTo, status, reason, requestedBy, requestedByName, createdAt, reviewedBy, reviewedByName, reviewedAt, reviewReason]
+      properties:
+        id: { type: string, format: uuid }
+        catalogItemId: { type: string, format: uuid }
+        itemCode: { type: string }
+        itemName: { type: string }
+        scopeType: { type: string, enum: [platform, partner, location] }
+        scopeId: { type: ["string", "null"], format: uuid }
+        scopeName: { type: string }
+        price: { type: number, minimum: 0 }
+        effectiveFrom: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        effectiveTo: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        status: { type: string, enum: [pending, approved, rejected] }
+        reason: { type: string }
+        requestedBy: { type: string, format: uuid }
+        requestedByName: { type: string }
+        createdAt: { type: string, format: date-time }
+        reviewedBy: { type: ["string", "null"], format: uuid }
+        reviewedByName: { type: ["string", "null"] }
+        reviewedAt: { type: ["string", "null"], format: date-time }
+        reviewReason: { type: ["string", "null"] }
+
+    ServicePricingList:
+      type: object
+      required: [locationId, records]
+      properties:
+        locationId: { type: ["string", "null"], format: uuid }
+        records:
+          type: array
+          items: { $ref: "#/components/schemas/ServicePriceRecord" }
+
+    ServicePriceInput:
+      type: object
+      required: [catalogItemId, scopeType, scopeId, price, effectiveFrom, reason]
+      properties:
+        catalogItemId: { type: string, format: uuid }
+        scopeType: { type: string, enum: [platform, partner, location] }
+        scopeId: { type: ["string", "null"], format: uuid }
+        price: { type: number, minimum: 0 }
+        effectiveFrom: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        effectiveTo: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+
+    ServicePriceReviewInput:
+      type: object
+      required: [decision, reason]
+      properties:
+        decision: { type: string, enum: [approve, reject] }
+        reason: { type: string, minLength: 3, maxLength: 500 }
 
     LocationServiceAssignment:
       type: object
