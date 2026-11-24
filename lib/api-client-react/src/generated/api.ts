@@ -98,6 +98,8 @@ import type {
   District,
   DistrictCreateInput,
   DistrictUpdateInput,
+  DuplicateMergeResult,
+  DuplicateRecordSuggestion,
   Error,
   ExportCustomersParams,
   ExportPaymentLedgerCsvParams,
@@ -150,6 +152,7 @@ import type {
   ListFranchiseLocationProposalsParams,
   ListIncidentAssigneesParams,
   ListIncidentsParams,
+  ListMasterDataDuplicatesParams,
   ListOperationServicesParams,
   ListOperationTransactionsParams,
   ListOperationVisitsParams,
@@ -15236,6 +15239,238 @@ export const useCommitVehicleImport = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getCommitVehicleImportMutationOptions(options));
+    }
+
+export const getListMasterDataDuplicatesUrl = (params: ListMasterDataDuplicatesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/master-data/duplicates?${stringifiedParams}` : `/api/master-data/duplicates`
+}
+
+/**
+ * @summary List possible duplicate customer or vehicle records
+ */
+export const listMasterDataDuplicates = async (params: ListMasterDataDuplicatesParams, options?: RequestInit): Promise<DuplicateRecordSuggestion[]> => {
+
+  return customFetch<DuplicateRecordSuggestion[]>(getListMasterDataDuplicatesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMasterDataDuplicatesQueryKey = (params?: ListMasterDataDuplicatesParams,) => {
+    return [
+    `/api/master-data/duplicates`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListMasterDataDuplicatesQueryOptions = <TData = Awaited<ReturnType<typeof listMasterDataDuplicates>>, TError = ErrorType<void>>(params: ListMasterDataDuplicatesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMasterDataDuplicates>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMasterDataDuplicatesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMasterDataDuplicates>>> = ({ signal }) => listMasterDataDuplicates(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMasterDataDuplicates>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMasterDataDuplicatesQueryResult = NonNullable<Awaited<ReturnType<typeof listMasterDataDuplicates>>>
+export type ListMasterDataDuplicatesQueryError = ErrorType<void>
+
+
+/**
+ * @summary List possible duplicate customer or vehicle records
+ */
+
+export function useListMasterDataDuplicates<TData = Awaited<ReturnType<typeof listMasterDataDuplicates>>, TError = ErrorType<void>>(
+ params: ListMasterDataDuplicatesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMasterDataDuplicates>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMasterDataDuplicatesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getIgnoreMasterDataDuplicateUrl = (kind: 'customer' | 'vehicle',
+    sourceId: number,
+    targetId: number,) => {
+
+
+
+
+  return `/api/master-data/duplicates/${kind}/${sourceId}/${targetId}/ignore`
+}
+
+/**
+ * @summary Ignore a duplicate suggestion
+ */
+export const ignoreMasterDataDuplicate = async (kind: 'customer' | 'vehicle',
+    sourceId: number,
+    targetId: number, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getIgnoreMasterDataDuplicateUrl(kind,sourceId,targetId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getIgnoreMasterDataDuplicateMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ignoreMasterDataDuplicate>>, TError,{kind: 'customer' | 'vehicle';sourceId: number;targetId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof ignoreMasterDataDuplicate>>, TError,{kind: 'customer' | 'vehicle';sourceId: number;targetId: number}, TContext> => {
+
+const mutationKey = ['ignoreMasterDataDuplicate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof ignoreMasterDataDuplicate>>, {kind: 'customer' | 'vehicle';sourceId: number;targetId: number}> = (props) => {
+          const {kind,sourceId,targetId} = props ?? {};
+
+          return  ignoreMasterDataDuplicate(kind,sourceId,targetId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type IgnoreMasterDataDuplicateMutationResult = NonNullable<Awaited<ReturnType<typeof ignoreMasterDataDuplicate>>>
+
+    export type IgnoreMasterDataDuplicateMutationError = ErrorType<void>
+
+    /**
+ * @summary Ignore a duplicate suggestion
+ */
+export const useIgnoreMasterDataDuplicate = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof ignoreMasterDataDuplicate>>, TError,{kind: 'customer' | 'vehicle';sourceId: number;targetId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof ignoreMasterDataDuplicate>>,
+        TError,
+        {kind: 'customer' | 'vehicle';sourceId: number;targetId: number},
+        TContext
+      > => {
+      return useMutation(getIgnoreMasterDataDuplicateMutationOptions(options));
+    }
+
+export const getMergeMasterDataDuplicateUrl = (kind: 'customer' | 'vehicle',
+    sourceId: number,
+    targetId: number,) => {
+
+
+
+
+  return `/api/master-data/duplicates/${kind}/${sourceId}/${targetId}/merge`
+}
+
+/**
+ * @summary Merge one duplicate record into the selected survivor
+ */
+export const mergeMasterDataDuplicate = async (kind: 'customer' | 'vehicle',
+    sourceId: number,
+    targetId: number, options?: RequestInit): Promise<DuplicateMergeResult> => {
+
+  return customFetch<DuplicateMergeResult>(getMergeMasterDataDuplicateUrl(kind,sourceId,targetId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getMergeMasterDataDuplicateMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergeMasterDataDuplicate>>, TError,{kind: 'customer' | 'vehicle';sourceId: number;targetId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof mergeMasterDataDuplicate>>, TError,{kind: 'customer' | 'vehicle';sourceId: number;targetId: number}, TContext> => {
+
+const mutationKey = ['mergeMasterDataDuplicate'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mergeMasterDataDuplicate>>, {kind: 'customer' | 'vehicle';sourceId: number;targetId: number}> = (props) => {
+          const {kind,sourceId,targetId} = props ?? {};
+
+          return  mergeMasterDataDuplicate(kind,sourceId,targetId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type MergeMasterDataDuplicateMutationResult = NonNullable<Awaited<ReturnType<typeof mergeMasterDataDuplicate>>>
+
+    export type MergeMasterDataDuplicateMutationError = ErrorType<void>
+
+    /**
+ * @summary Merge one duplicate record into the selected survivor
+ */
+export const useMergeMasterDataDuplicate = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergeMasterDataDuplicate>>, TError,{kind: 'customer' | 'vehicle';sourceId: number;targetId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof mergeMasterDataDuplicate>>,
+        TError,
+        {kind: 'customer' | 'vehicle';sourceId: number;targetId: number},
+        TContext
+      > => {
+      return useMutation(getMergeMasterDataDuplicateMutationOptions(options));
     }
 
 export const getListVehicleRecognitionEventsUrl = (params?: ListVehicleRecognitionEventsParams,) => {

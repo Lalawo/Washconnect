@@ -48,6 +48,7 @@ import { Download, Eye, Plus, Search, Upload, UsersRound } from "lucide-react";
 import { ModuleHeader, MetricCard } from "./modules/shared";
 import { csvDownload, formatDateTime, formatMoney, getApiError } from "./modules/shared-utils";
 import { MasterDataImportDialog } from "@/components/MasterDataImportDialog";
+import { DuplicateReviewPanel } from "@/components/DuplicateReviewPanel";
 import { Link } from "wouter";
 import { readPartnerStationReturnPath, readPositiveQueryId } from "@/lib/masterRecordNavigation";
 
@@ -247,6 +248,7 @@ export default function VehiclesPage() {
           </>
         }
       />
+      {isSuperAdmin && <DuplicateReviewPanel kind="vehicle" />}
       {notice && <p role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800" data-testid="status-vehicle-update">{notice}</p>}
 
       <div className="grid gap-3 sm:grid-cols-3">

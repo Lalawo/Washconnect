@@ -193,7 +193,10 @@ async function vehicleView(vehicleId: number, customerId: number) {
     model: vehiclesTable.model,
     color: vehiclesTable.color,
   }).from(vehiclesTable)
-    .where(eq(vehiclesTable.id, vehicleId))
+    .where(and(
+      eq(vehiclesTable.id, vehicleId),
+      isNull(vehiclesTable.mergedIntoVehicleId),
+    ))
     .limit(1);
   if (!vehicle) return null;
   const [links, [visitSummary]] = await Promise.all([
@@ -239,7 +242,10 @@ async function vehicleView(vehicleId: number, customerId: number) {
 async function listCustomerVehicles(customerId: number) {
   const owned = await db.select({ id: vehiclesTable.id })
     .from(vehiclesTable)
-    .where(eq(vehiclesTable.customerId, customerId));
+    .where(and(
+      eq(vehiclesTable.customerId, customerId),
+      isNull(vehiclesTable.mergedIntoVehicleId),
+    ));
   const linked = await db.select({ id: vehicleCustomerLinksTable.vehicleId })
     .from(vehicleCustomerLinksTable)
     .where(and(
@@ -805,7 +811,11 @@ router.patch("/customer-portal/vehicles/:vehicleId", async (req, res): Promise<v
   const customer = await requireCustomer(req, res);
   if (!customer) return;
   const [vehicle] = await db.select().from(vehiclesTable)
-    .where(and(eq(vehiclesTable.id, params.data.vehicleId), eq(vehiclesTable.customerId, customer.id)))
+    .where(and(
+      eq(vehiclesTable.id, params.data.vehicleId),
+      eq(vehiclesTable.customerId, customer.id),
+      isNull(vehiclesTable.mergedIntoVehicleId),
+    ))
     .limit(1);
   if (!vehicle) {
     res.status(404).json({ error: "Chỉ chủ sở hữu mới có thể sửa thông tin phương tiện." });
@@ -859,7 +869,11 @@ router.post("/customer-portal/vehicles/:vehicleId/users", async (req, res): Prom
   const customer = await requireCustomer(req, res);
   if (!customer) return;
   const [vehicle] = await db.select().from(vehiclesTable)
-    .where(and(eq(vehiclesTable.id, params.data.vehicleId), eq(vehiclesTable.customerId, customer.id)))
+    .where(and(
+      eq(vehiclesTable.id, params.data.vehicleId),
+      eq(vehiclesTable.customerId, customer.id),
+      isNull(vehiclesTable.mergedIntoVehicleId),
+    ))
     .limit(1);
   if (!vehicle) {
     res.status(404).json({ error: "Chỉ chủ sở hữu mới có thể chia sẻ phương tiện." });

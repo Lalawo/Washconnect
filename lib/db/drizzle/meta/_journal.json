@@ -78,6 +78,13 @@
       "when": 1795426362231,
       "tag": "0010_platform_master_codes",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795477729453,
+      "tag": "0011_thin_robin_chapel",
+      "breakpoints": true
     }
   ]
 }

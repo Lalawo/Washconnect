@@ -99,11 +99,15 @@ async function getVehicleDetail(id: number) {
     ownerTier: usersTable.membershipTier,
   }).from(vehiclesTable)
     .innerJoin(usersTable, eq(vehiclesTable.customerId, usersTable.id))
-    .where(eq(vehiclesTable.id, id))
+    .where(and(
+      eq(vehiclesTable.id, id),
+      isNull(vehiclesTable.mergedIntoVehicleId),
+      isNull(usersTable.mergedIntoCustomerId),
+    ))
     .limit(1);
   if (!row) return null;
 
-  const [plateHistory, relations] = await Promise.all([
+  const [plateHistory, relations, mergedSources] = await Promise.all([
     db.select().from(vehiclePlateHistoryTable)
       .where(eq(vehiclePlateHistoryTable.vehicleId, id))
       .orderBy(desc(vehiclePlateHistoryTable.effectiveFrom)),
@@ -119,9 +123,22 @@ async function getVehicleDetail(id: number) {
       .innerJoin(usersTable, eq(vehicleCustomerLinksTable.customerId, usersTable.id))
       .where(eq(vehicleCustomerLinksTable.vehicleId, id))
       .orderBy(desc(vehicleCustomerLinksTable.effectiveFrom)),
+    db.select({
+      customerId: vehiclesTable.customerId,
+      plateNumber: vehiclesTable.plateNumber,
+    }).from(vehiclesTable)
+      .where(eq(vehiclesTable.mergedIntoVehicleId, id)),
   ]);
-  const activePlates = [...new Set([row.plateNumber, ...plateHistory.map(({ plateNumber }) => plateNumber)])];
-  const relationIds = [...new Set([row.customerId, ...relations.map(({ customerId }) => customerId)])];
+  const activePlates = [...new Set([
+    row.plateNumber,
+    ...plateHistory.map(({ plateNumber }) => plateNumber),
+    ...mergedSources.map(({ plateNumber }) => plateNumber),
+  ])];
+  const relationIds = [...new Set([
+    row.customerId,
+    ...relations.map(({ customerId }) => customerId),
+    ...mergedSources.map(({ customerId }) => customerId),
+  ])];
   const normalizedPlates = [...new Set(activePlates.map(plateKey))];
   const [sessions, serviceVisits, packageRows, anprRows, sessionStats] = await Promise.all([
     db.select().from(washSessionsTable)
@@ -273,6 +290,8 @@ router.get("/vehicles", async (req, res): Promise<void> => {
   }).from(vehiclesTable)
     .innerJoin(usersTable, eq(vehiclesTable.customerId, usersTable.id))
     .where(and(
+      isNull(vehiclesTable.mergedIntoVehicleId),
+      isNull(usersTable.mergedIntoCustomerId),
       q ? or(
         ilike(vehiclesTable.plateNumber, `%${q}%`),
         ilike(usersTable.name, `%${q}%`),
@@ -283,18 +302,32 @@ router.get("/vehicles", async (req, res): Promise<void> => {
     .orderBy(desc(vehiclesTable.createdAt));
 
   const ids = rows.map(({ id }) => id);
-  const [history, relations] = ids.length
+  const [history, relations, mergedSources] = ids.length
     ? await Promise.all([
         db.select().from(vehiclePlateHistoryTable).where(inArray(vehiclePlateHistoryTable.vehicleId, ids)),
         db.select().from(vehicleCustomerLinksTable)
           .where(and(inArray(vehicleCustomerLinksTable.vehicleId, ids), eq(vehicleCustomerLinksTable.status, "active"))),
+        db.select({
+          customerId: vehiclesTable.customerId,
+          plateNumber: vehiclesTable.plateNumber,
+          mergedIntoVehicleId: vehiclesTable.mergedIntoVehicleId,
+        }).from(vehiclesTable)
+          .where(inArray(vehiclesTable.mergedIntoVehicleId, ids)),
       ])
-    : [[], []];
-  const sessionPlates = [...new Set([...rows.map(({ plateNumber }) => plateNumber), ...history.map(({ plateNumber }) => plateNumber)])];
+    : [[], [], []];
+  const sessionPlates = [...new Set([
+    ...rows.map(({ plateNumber }) => plateNumber),
+    ...history.map(({ plateNumber }) => plateNumber),
+    ...mergedSources.map(({ plateNumber }) => plateNumber),
+  ])];
   const visitRows = ids.length
     ? await listMasterWashVisits({ vehicleIds: ids, plateNumbers: sessionPlates })
     : [];
-  const relationIds = [...new Set([...rows.map(({ customerId }) => customerId), ...relations.map(({ customerId }) => customerId)])];
+  const relationIds = [...new Set([
+    ...rows.map(({ customerId }) => customerId),
+    ...relations.map(({ customerId }) => customerId),
+    ...mergedSources.map(({ customerId }) => customerId),
+  ])];
   const legacySessions = sessionPlates.length && relationIds.length
     ? await db.select({
         userId: washSessionsTable.userId,
@@ -408,7 +441,11 @@ router.post(
     try {
       const id = await db.transaction(async (tx) => {
         const [customer] = await tx.select({ id: usersTable.id }).from(usersTable)
-          .where(and(eq(usersTable.id, parsed.data.customerId), eq(usersTable.role, "customer")))
+          .where(and(
+            eq(usersTable.id, parsed.data.customerId),
+            eq(usersTable.role, "customer"),
+            isNull(usersTable.mergedIntoCustomerId),
+          ))
           .limit(1);
         if (!customer) return null;
         const [vehicle] = await tx.insert(vehiclesTable).values({
@@ -485,9 +522,14 @@ router.patch(
           .for("update")
           .limit(1);
         if (!current) return { error: "not_found" as const };
+        if (current.mergedIntoVehicleId !== null) return { error: "not_found" as const };
         if (parsed.data.customerId !== undefined) {
           const [customer] = await tx.select({ id: usersTable.id }).from(usersTable)
-            .where(and(eq(usersTable.id, parsed.data.customerId), eq(usersTable.role, "customer")))
+            .where(and(
+              eq(usersTable.id, parsed.data.customerId),
+              eq(usersTable.role, "customer"),
+              isNull(usersTable.mergedIntoCustomerId),
+            ))
             .limit(1);
           if (!customer) return { error: "customer" as const };
         }

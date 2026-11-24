@@ -4827,6 +4827,102 @@ paths:
           description: Invalid import request
         "403":
           description: Super Admin access required
+
+  /master-data/duplicates:
+    get:
+      operationId: listMasterDataDuplicates
+      tags: [customers, vehicles]
+      summary: List possible duplicate customer or vehicle records
+      parameters:
+        - name: kind
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [customer, vehicle]
+      responses:
+        "200":
+          description: Possible duplicate pairs with match evidence
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DuplicateRecordSuggestion"
+        "403":
+          description: Platform access required
+
+  /master-data/duplicates/{kind}/{sourceId}/{targetId}/ignore:
+    post:
+      operationId: ignoreMasterDataDuplicate
+      tags: [customers, vehicles]
+      summary: Ignore a duplicate suggestion
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [customer, vehicle]
+        - name: sourceId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: targetId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "204":
+          description: Suggestion ignored and recorded
+        "400":
+          description: Invalid or no longer matching records
+        "403":
+          description: Write permission required
+
+  /master-data/duplicates/{kind}/{sourceId}/{targetId}/merge:
+    post:
+      operationId: mergeMasterDataDuplicate
+      tags: [customers, vehicles]
+      summary: Merge one duplicate record into the selected survivor
+      parameters:
+        - name: kind
+          in: path
+          required: true
+          schema:
+            type: string
+            enum: [customer, vehicle]
+        - name: sourceId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: targetId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Records merged; source retained as an archived record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DuplicateMergeResult"
+        "400":
+          description: Invalid merge request
+        "403":
+          description: Write permission required
+        "404":
+          description: Record not found
+        "409":
+          description: Records conflict or are no longer duplicates
   /vehicle-recognition/events:
     get:
       operationId: listVehicleRecognitionEvents
@@ -5682,6 +5778,37 @@ paths:
 
 components:
   schemas:
+    DuplicateRecordSnapshot:
+      type: object
+      required: [id, label, primary, secondary, details, createdAt, linkedCount]
+      properties:
+        id: { type: integer }
+        label: { type: string }
+        primary: { type: string }
+        secondary: { type: ["string", "null"] }
+        details: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        linkedCount: { type: integer }
+    DuplicateRecordSuggestion:
+      type: object
+      required: [kind, key, matchReasons, first, second, mergeBlockedReason]
+      properties:
+        kind: { type: string, enum: [customer, vehicle] }
+        key: { type: string }
+        matchReasons:
+          type: array
+          items: { type: string }
+        first: { $ref: "#/components/schemas/DuplicateRecordSnapshot" }
+        second: { $ref: "#/components/schemas/DuplicateRecordSnapshot" }
+        mergeBlockedReason: { type: ["string", "null"] }
+    DuplicateMergeResult:
+      type: object
+      required: [kind, sourceId, targetId, message]
+      properties:
+        kind: { type: string, enum: [customer, vehicle] }
+        sourceId: { type: integer }
+        targetId: { type: integer }
+        message: { type: string }
     Error:
       type: object
       required: [error]

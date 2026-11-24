@@ -5,6 +5,51 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+export interface DuplicateRecordSnapshot {
+  id: number;
+  label: string;
+  primary: string;
+  /** @nullable */
+  secondary: string | null;
+  /** @nullable */
+  details: string | null;
+  createdAt: string;
+  linkedCount: number;
+}
+
+export type DuplicateRecordSuggestionKind = typeof DuplicateRecordSuggestionKind[keyof typeof DuplicateRecordSuggestionKind];
+
+
+export const DuplicateRecordSuggestionKind = {
+  customer: 'customer',
+  vehicle: 'vehicle',
+} as const;
+
+export interface DuplicateRecordSuggestion {
+  kind: DuplicateRecordSuggestionKind;
+  key: string;
+  matchReasons: string[];
+  first: DuplicateRecordSnapshot;
+  second: DuplicateRecordSnapshot;
+  /** @nullable */
+  mergeBlockedReason: string | null;
+}
+
+export type DuplicateMergeResultKind = typeof DuplicateMergeResultKind[keyof typeof DuplicateMergeResultKind];
+
+
+export const DuplicateMergeResultKind = {
+  customer: 'customer',
+  vehicle: 'vehicle',
+} as const;
+
+export interface DuplicateMergeResult {
+  kind: DuplicateMergeResultKind;
+  sourceId: number;
+  targetId: number;
+  message: string;
+}
+
 export interface Error {
   error: string;
 }
@@ -7434,6 +7479,18 @@ partnerId?: string;
 provinceId?: string;
 locationId?: string;
 };
+
+export type ListMasterDataDuplicatesParams = {
+kind: ListMasterDataDuplicatesKind;
+};
+
+export type ListMasterDataDuplicatesKind = typeof ListMasterDataDuplicatesKind[keyof typeof ListMasterDataDuplicatesKind];
+
+
+export const ListMasterDataDuplicatesKind = {
+  customer: 'customer',
+  vehicle: 'vehicle',
+} as const;
 
 export type ListVehicleRecognitionEventsParams = {
 status?: ListVehicleRecognitionEventsStatus;

@@ -539,6 +539,7 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
           .where(and(
             eq(vehiclePlateHistoryTable.normalizedPlate, normalizedPlate),
             isNull(vehiclePlateHistoryTable.effectiveTo),
+            isNull(vehiclesTable.mergedIntoVehicleId),
             or(
               eq(vehiclesTable.customerId, customerId),
               and(
@@ -704,6 +705,7 @@ router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
             .where(and(
               eq(vehiclePlateHistoryTable.normalizedPlate, plateKey(updatedPlate)),
               isNull(vehiclePlateHistoryTable.effectiveTo),
+              isNull(vehiclesTable.mergedIntoVehicleId),
               or(
                 eq(vehiclesTable.customerId, linkedCustomerId),
                 and(

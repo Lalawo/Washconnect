@@ -82,6 +82,7 @@ export async function findBranchCustomerAtBranch(branchId: number, customerId: n
       and(
         eq(usersTable.id, customerId),
         eq(usersTable.role, "customer"),
+        isNull(usersTable.mergedIntoCustomerId),
         or(hasBranchHistory, hasEligiblePackage),
       ),
     )
@@ -170,6 +171,7 @@ export async function listBranchCustomers(branchId: number, search: string) {
     .where(
       and(
         eq(usersTable.role, "customer"),
+        isNull(usersTable.mergedIntoCustomerId),
         or(...searchMatches),
         or(hasBranchHistory, hasEligiblePackage),
       ),
@@ -235,6 +237,7 @@ export async function getBranchCustomer(branchId: number, customerId: number) {
       and(
         eq(usersTable.id, customerId),
         eq(usersTable.role, "customer"),
+        isNull(usersTable.mergedIntoCustomerId),
         eq(washBoxesTable.branchId, branchId),
       ),
     )

@@ -29,6 +29,7 @@ import franchiseRouter from "./franchise";
 import franchiseLocationDevelopmentRouter from "./franchiseLocationDevelopment";
 import customerPortalRouter from "./customerPortal";
 import incidentsRouter from "./incidents";
+import masterDataDuplicatesRouter from "./masterDataDuplicates";
 import { requireActivePortalUser, requirePermission } from "../lib/access-control";
 
 const router: IRouter = Router();
@@ -38,6 +39,7 @@ router.use(authRouter);
 router.use(customerPortalRouter);
 router.use(requireActivePortalUser);
 router.use(masterDataImportRouter);
+router.use(masterDataDuplicatesRouter);
 router.use(tenancyRouter);
 router.use(geographyRouter);
 router.use(locationConfigurationRouter);

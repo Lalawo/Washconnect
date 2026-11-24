@@ -7464,6 +7464,75 @@ export const CommitVehicleImportResponse = zod.object({
 
 
 /**
+ * @summary List possible duplicate customer or vehicle records
+ */
+export const ListMasterDataDuplicatesQueryParams = zod.object({
+  "kind": zod.enum(['customer', 'vehicle'])
+})
+
+export const ListMasterDataDuplicatesResponseItem = zod.object({
+  "kind": zod.enum(['customer', 'vehicle']),
+  "key": zod.string(),
+  "matchReasons": zod.array(zod.string()),
+  "first": zod.object({
+  "id": zod.number(),
+  "label": zod.string(),
+  "primary": zod.string(),
+  "secondary": zod.string().nullable(),
+  "details": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "linkedCount": zod.number()
+}),
+  "second": zod.object({
+  "id": zod.number(),
+  "label": zod.string(),
+  "primary": zod.string(),
+  "secondary": zod.string().nullable(),
+  "details": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "linkedCount": zod.number()
+}),
+  "mergeBlockedReason": zod.string().nullable()
+})
+export const ListMasterDataDuplicatesResponse = zod.array(ListMasterDataDuplicatesResponseItem)
+
+
+/**
+ * @summary Ignore a duplicate suggestion
+ */
+
+
+
+
+export const IgnoreMasterDataDuplicateParams = zod.object({
+  "kind": zod.enum(['customer', 'vehicle']),
+  "sourceId": zod.coerce.number().min(1),
+  "targetId": zod.coerce.number().min(1)
+})
+
+
+/**
+ * @summary Merge one duplicate record into the selected survivor
+ */
+
+
+
+
+export const MergeMasterDataDuplicateParams = zod.object({
+  "kind": zod.enum(['customer', 'vehicle']),
+  "sourceId": zod.coerce.number().min(1),
+  "targetId": zod.coerce.number().min(1)
+})
+
+export const MergeMasterDataDuplicateResponse = zod.object({
+  "kind": zod.enum(['customer', 'vehicle']),
+  "sourceId": zod.number(),
+  "targetId": zod.number(),
+  "message": zod.string()
+})
+
+
+/**
  * @summary List recognition events for review
  */
 export const listVehicleRecognitionEventsQueryLimitDefault = 50;

@@ -349,7 +349,10 @@ router.post("/operations/anpr/events/:id/review", async (req, res): Promise<void
         const [masterVehicle] = await tx
           .select()
           .from(vehiclesTable)
-          .where(eq(vehiclesTable.id, parsed.data.masterVehicleId))
+          .where(and(
+            eq(vehiclesTable.id, parsed.data.masterVehicleId),
+            isNull(vehiclesTable.mergedIntoVehicleId),
+          ))
           .for("update");
         if (!masterVehicle) return { kind: "master_vehicle_missing" as const };
         const updatedAt = new Date();

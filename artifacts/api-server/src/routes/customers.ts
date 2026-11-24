@@ -20,7 +20,7 @@ import {
   washVisitsTable,
   branchesTable,
 } from "@workspace/db";
-import { eq, ilike, or, desc, and, count, inArray, asc, sum, max } from "drizzle-orm";
+import { eq, ilike, or, desc, and, count, inArray, asc, sum, max, isNull } from "drizzle-orm";
 import {
   CreateCustomerAddressBody,
   CreateCustomerAddressParams,
@@ -177,6 +177,7 @@ router.get("/customers", readCustomerData, async (req, res): Promise<void> => {
     .where(
       and(
         eq(usersTable.role, "customer"),
+        isNull(usersTable.mergedIntoCustomerId),
         q ? or(ilike(usersTable.name, `%${q}%`), ilike(usersTable.phone, `%${q}%`)) : undefined,
         tier ? eq(usersTable.membershipTier, tier) : undefined,
         customerType ? eq(usersTable.customerType, customerType) : undefined,
@@ -220,7 +221,8 @@ router.get("/customers", readCustomerData, async (req, res): Promise<void> => {
   const vcMap: Record<number, Set<number>> = {};
   const vehicleIdRows = await db
     .select({ customerId: vehiclesTable.customerId, vehicleId: vehiclesTable.id })
-    .from(vehiclesTable);
+    .from(vehiclesTable)
+    .where(isNull(vehiclesTable.mergedIntoVehicleId));
   for (const vehicle of vehicleIdRows) (vcMap[vehicle.customerId] ??= new Set()).add(vehicle.vehicleId);
   for (const link of vehicleLinks) (vcMap[link.customerId] ??= new Set()).add(link.vehicleId);
   const selectedCustomers = customers.filter((customer) =>
@@ -346,6 +348,7 @@ router.get("/customers/export", exportCustomerData, async (req, res): Promise<vo
     createdAt: usersTable.createdAt,
   }).from(usersTable).where(and(
     eq(usersTable.role, "customer"),
+    isNull(usersTable.mergedIntoCustomerId),
     parsed.data.q ? or(ilike(usersTable.name, `%${parsed.data.q}%`), ilike(usersTable.phone, `%${parsed.data.q}%`)) : undefined,
     parsed.data.tier ? eq(usersTable.membershipTier, parsed.data.tier) : undefined,
     parsed.data.customerType ? eq(usersTable.customerType, parsed.data.customerType) : undefined,
@@ -380,7 +383,7 @@ router.get("/customers/export", exportCustomerData, async (req, res): Promise<vo
           .where(and(eq(washSessionsTable.status, "completed"), inArray(washSessionsTable.userId, ids)))
           .groupBy(washSessionsTable.userId),
         db.select({ customerId: vehiclesTable.customerId, vehicleId: vehiclesTable.id }).from(vehiclesTable)
-          .where(inArray(vehiclesTable.customerId, ids)),
+          .where(and(inArray(vehiclesTable.customerId, ids), isNull(vehiclesTable.mergedIntoVehicleId))),
         db.select({ customerId: vehicleCustomerLinksTable.customerId, vehicleId: vehicleCustomerLinksTable.vehicleId })
           .from(vehicleCustomerLinksTable).where(and(
             eq(vehicleCustomerLinksTable.status, "active"),
@@ -434,7 +437,7 @@ router.get("/customers/:id", readCustomerData, async (req, res): Promise<void> =
   const [user] = await db
     .select()
     .from(usersTable)
-    .where(and(eq(usersTable.id, id), eq(usersTable.role, "customer")));
+    .where(and(eq(usersTable.id, id), eq(usersTable.role, "customer"), isNull(usersTable.mergedIntoCustomerId)));
   if (!user) {
     res.status(404).json({ error: "Customer not found" });
     return;
@@ -445,7 +448,10 @@ router.get("/customers/:id", readCustomerData, async (req, res): Promise<void> =
     .where(and(eq(vehicleCustomerLinksTable.customerId, id), eq(vehicleCustomerLinksTable.status, "active")));
   const linkedVehicleIds = [...new Set([
     ...links.map(({ vehicleId }) => vehicleId),
-    ...(await db.select({ id: vehiclesTable.id }).from(vehiclesTable).where(eq(vehiclesTable.customerId, id))).map(({ id }) => id),
+    ...(await db.select({ id: vehiclesTable.id }).from(vehiclesTable).where(and(
+      eq(vehiclesTable.customerId, id),
+      isNull(vehiclesTable.mergedIntoVehicleId),
+    ))).map(({ id }) => id),
   ])];
   const vehicles = linkedVehicleIds.length
     ? await db.select({
@@ -454,7 +460,7 @@ router.get("/customers/:id", readCustomerData, async (req, res): Promise<void> =
         ownerPhone: usersTable.phone,
       }).from(vehiclesTable)
         .innerJoin(usersTable, eq(vehiclesTable.customerId, usersTable.id))
-        .where(inArray(vehiclesTable.id, linkedVehicleIds))
+        .where(and(inArray(vehiclesTable.id, linkedVehicleIds), isNull(vehiclesTable.mergedIntoVehicleId)))
     : [];
   const plateRows = linkedVehicleIds.length
     ? await db.select().from(vehiclePlateHistoryTable)
@@ -652,7 +658,7 @@ router.patch(
     try {
       await db.transaction(async (tx) => {
         const [current] = await tx.select().from(usersTable)
-          .where(and(eq(usersTable.id, params.data.id), eq(usersTable.role, "customer")))
+          .where(and(eq(usersTable.id, params.data.id), eq(usersTable.role, "customer"), isNull(usersTable.mergedIntoCustomerId)))
           .for("update").limit(1);
         if (!current) return false;
         const update: Partial<typeof usersTable.$inferInsert> = {};
@@ -912,10 +918,13 @@ router.post("/customers/:id/consents/:consentId/withdraw", writeCustomerData, as
 
 async function loadCustomerListItem(id: number) {
   const [customer] = await db.select().from(usersTable)
-    .where(and(eq(usersTable.id, id), eq(usersTable.role, "customer"))).limit(1);
+    .where(and(eq(usersTable.id, id), eq(usersTable.role, "customer"), isNull(usersTable.mergedIntoCustomerId))).limit(1);
   if (!customer) return null;
   const [owned, links, sessions, visits, businesses] = await Promise.all([
-    db.select({ id: vehiclesTable.id }).from(vehiclesTable).where(eq(vehiclesTable.customerId, id)),
+    db.select({ id: vehiclesTable.id }).from(vehiclesTable).where(and(
+      eq(vehiclesTable.customerId, id),
+      isNull(vehiclesTable.mergedIntoVehicleId),
+    )),
     db.select({ vehicleId: vehicleCustomerLinksTable.vehicleId }).from(vehicleCustomerLinksTable)
       .where(and(eq(vehicleCustomerLinksTable.customerId, id), eq(vehicleCustomerLinksTable.status, "active"))),
     db.select({
@@ -960,13 +969,13 @@ async function loadCustomerListItem(id: number) {
 
 async function customerExists(id: number) {
   const [customer] = await db.select({ id: usersTable.id }).from(usersTable)
-    .where(and(eq(usersTable.id, id), eq(usersTable.role, "customer"))).limit(1);
+    .where(and(eq(usersTable.id, id), eq(usersTable.role, "customer"), isNull(usersTable.mergedIntoCustomerId))).limit(1);
   return Boolean(customer);
 }
 
 async function lockCustomer(tx: DbTransaction, id: number) {
   const [customer] = await tx.select({ id: usersTable.id }).from(usersTable)
-    .where(and(eq(usersTable.id, id), eq(usersTable.role, "customer")))
+    .where(and(eq(usersTable.id, id), eq(usersTable.role, "customer"), isNull(usersTable.mergedIntoCustomerId)))
     .for("update").limit(1);
   return customer ?? null;
 }

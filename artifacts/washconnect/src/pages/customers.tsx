@@ -53,6 +53,7 @@ import { Download, Edit3, Eye, Plus, Search, Upload, UsersRound, Wallet } from "
 import { ModuleHeader, MetricCard } from "./modules/shared";
 import { csvDownload, formatDateTime, formatMoney, getApiError } from "./modules/shared-utils";
 import { MasterDataImportDialog } from "@/components/MasterDataImportDialog";
+import { DuplicateReviewPanel } from "@/components/DuplicateReviewPanel";
 import { Link } from "wouter";
 import { readPartnerStationReturnPath, readPositiveQueryId } from "@/lib/masterRecordNavigation";
 
@@ -252,6 +253,7 @@ export default function Customers() {
           </>
         }
       />
+      {isSuperAdmin && <DuplicateReviewPanel kind="customer" />}
       {exportError && <p role="alert" className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-800">{exportError}</p>}
       <MasterDataImportDialog
         kind="customers"
