@@ -21,6 +21,7 @@ import PackagesPage from "@/pages/portal/PackagesPage";
 import { ConfigurationModuleRoute, WashModelListPage, WashModelsRoute } from "@/pages/portal/ConfigurationPages";
 import SalesPaymentsPage from "@/pages/portal/SalesPaymentsPage";
 import PaymentConfigurationPage from "@/pages/portal/PaymentConfigurationPage";
+import MasterDataDuplicatesPage from "@/pages/portal/MasterDataDuplicatesPage";
 import ServiceCatalogPage from "@/pages/service-catalog";
 import DeviceInventory from "@/pages/modules/Devices";
 import Reports from "@/pages/reports";
@@ -231,6 +232,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/customers"><PortalGate adminOnly><CustomersPage /></PortalGate></Route>
             <Route path="/vehicles/360"><PortalGate adminOnly><Vehicle360Page /></PortalGate></Route>
             <Route path="/vehicles"><PortalGate adminOnly><VehiclesPage /></PortalGate></Route>
+            <Route path="/master-data/duplicates"><PortalGate adminOnly><MasterDataDuplicatesPage /></PortalGate></Route>
             <Route path="/packages"><PortalGate adminOnly><PackagesPage /></PortalGate></Route>
             <Route path="/configuration/wash-models"><PortalGate adminOnly><WashModelListPage /></PortalGate></Route>
             <Route path="/configuration/wash-models/:view"><PortalGate adminOnly><WashModelsRoute /></PortalGate></Route>

@@ -94,7 +94,7 @@ const adminNavigation: NavigationSection[] = [
     menuItem("Customer Identification", "/customers/360", ShieldCheck),
     menuItem("Customer Tags & Segmentation", "/customers", Tags),
     menuItem("Customer Status", "/customers", ShieldCheck),
-    unavailableMenuItem("Duplicate Detection & Merge", UsersRound),
+    menuItem("Duplicate Detection & Merge", "/master-data/duplicates?kind=customer", UsersRound),
     menuItem("Customer Data Import / Export", "/customers", FileText),
   ] },
   { title: "07. Vehicle Management", description: "Hồ sơ xe, biển số, quan hệ khách hàng và nhận dạng.", items: [
@@ -110,7 +110,7 @@ const adminNavigation: NavigationSection[] = [
     menuItem("Business Fleet", "/vehicles", Building2),
     menuItem("Vehicle Identification", "/vehicles/360", UserRoundSearch),
     menuItem("ANPR Events", "/anpr/events", Activity),
-    unavailableMenuItem("Duplicate Detection & Merge", CarFront),
+    menuItem("Duplicate Detection & Merge", "/master-data/duplicates?kind=vehicle", CarFront),
     menuItem("Vehicle Data Import / Export", "/vehicles", FileText),
   ] },
   { title: "08. Service & Product Configuration", description: "Mô hình rửa, dịch vụ chuẩn và phạm vi áp dụng.", items: [
