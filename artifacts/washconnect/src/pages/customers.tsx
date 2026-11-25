@@ -111,6 +111,23 @@ function errorMessage(error: unknown) {
   return error instanceof Error ? error.message.replace(/^HTTP \d+ [^:]+:\s*/, "") : "Không thể lưu dữ liệu.";
 }
 
+function hasCustomerActivityInLast90Days(lastVisit: string | Date | null | undefined, now = Date.now()) {
+  if (!lastVisit) return false;
+  const visitedAt = new Date(lastVisit).getTime();
+  const ninetyDaysAgo = now - 90 * 24 * 60 * 60 * 1000;
+  return Number.isFinite(visitedAt) && visitedAt >= ninetyDaysAgo && visitedAt <= now;
+}
+
+function updateCustomerFilterUrl(key: string, value: string) {
+  const params = new URLSearchParams(window.location.search);
+  if (value) params.set(key, value);
+  else params.delete(key);
+  if (key === "segment") params.delete("type");
+  const query = params.toString();
+  const nextUrl = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
+  window.history.replaceState(window.history.state, "", nextUrl);
+}
+
 function requestKey() {
   return globalThis.crypto?.randomUUID?.() ?? `req-${Date.now()}-${Math.random().toString(36).slice(2)}`;
 }
@@ -120,15 +137,23 @@ export default function Customers() {
   const routeSearch = useSearch();
   const routeParams = new URLSearchParams(routeSearch);
   const routeType = routeParams.get("type");
+  const routeSegment = routeParams.get("segment");
   const routeView = routeParams.get("view");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [tierFilter, setTierFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState(() => routeParams.get("q") ?? "");
+  const [tierFilter, setTierFilter] = useState(() => routeParams.get("tier") ?? "all");
   const [customerTypeFilter, setCustomerTypeFilter] = useState(() =>
-    routeType === "individual" || routeType === "business" ? routeType : "all",
+    routeSegment === "individual" || routeSegment === "business"
+      ? routeSegment
+      : routeType === "individual" || routeType === "business" ? routeType : "all",
   );
-  const [partnerFilter, setPartnerFilter] = useState("");
-  const [provinceFilter, setProvinceFilter] = useState("");
-  const [locationFilter, setLocationFilter] = useState("");
+  const [customerStatusFilter, setCustomerStatusFilter] = useState(() =>
+    routeParams.get("status") === "active" || routeParams.get("status") === "inactive"
+      ? routeParams.get("status")!
+      : routeView === "status" ? "active" : "all",
+  );
+  const [partnerFilter, setPartnerFilter] = useState(() => routeParams.get("partnerId") ?? "");
+  const [provinceFilter, setProvinceFilter] = useState(() => routeParams.get("provinceId") ?? "");
+  const [locationFilter, setLocationFilter] = useState(() => routeParams.get("locationId") ?? "");
   const [selectedCustomerId, setSelectedCustomerId] = useState<number | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
   const [draft, setDraft] = useState<CustomerInput>(emptyCustomer);
@@ -163,16 +188,31 @@ export default function Customers() {
     },
   });
   const customers = customersQuery.data ?? [];
-  const visibleCustomers = customers;
+  const visibleCustomers = customers.filter((customer) => {
+    if (customerStatusFilter === "all") return true;
+    const hasRecentActivity = hasCustomerActivityInLast90Days(customer.lastVisit);
+    return customerStatusFilter === "active" ? hasRecentActivity : !hasRecentActivity;
+  });
   const filteredLocations = (locationsQuery.data ?? []).filter((location) =>
     (!partnerFilter || location.partnerId === partnerFilter) &&
     (!provinceFilter || location.provinceId === provinceFilter),
   );
 
   useEffect(() => {
-    setCustomerTypeFilter(routeType === "individual" || routeType === "business" ? routeType : "all");
+    const nextSegment = routeSegment === "individual" || routeSegment === "business"
+      ? routeSegment
+      : routeType === "individual" || routeType === "business" ? routeType : "all";
+    setCustomerTypeFilter(nextSegment);
+    setCustomerStatusFilter(routeParams.get("status") === "active" || routeParams.get("status") === "inactive"
+      ? routeParams.get("status")!
+      : routeView === "status" ? "active" : "all");
+    setSearchQuery(routeParams.get("q") ?? "");
+    setTierFilter(routeParams.get("tier") ?? "all");
+    setPartnerFilter(routeParams.get("partnerId") ?? "");
+    setProvinceFilter(routeParams.get("provinceId") ?? "");
+    setLocationFilter(routeParams.get("locationId") ?? "");
     setImportOpen(routeView === "import");
-  }, [routeType, routeView]);
+  }, [routeSearch, routeType, routeSegment, routeView]);
 
   async function submitCustomer(event: FormEvent) {
     event.preventDefault();
@@ -207,15 +247,20 @@ export default function Customers() {
       const exported = await fetchCustomerExport({
         ...params,
       });
-      const scoped = exported;
+      const scoped = exported.filter((customer) => {
+        if (customerStatusFilter === "all") return true;
+        const hasRecentActivity = hasCustomerActivityInLast90Days(customer.lastVisit);
+        return customerStatusFilter === "active" ? hasRecentActivity : !hasRecentActivity;
+      });
       const rows: (string | number)[][] = [
-        ["Khách hàng", "Loại", "Điện thoại", "Email", "Hạng", "Điểm", "Số xe", "Số lượt", "Chi tiêu (VND)", "Lần ghé gần nhất", "Trạm thường dùng", "Partner", "Tỉnh / thành", "Ví (VND)", "Ngày đăng ký", "Địa chỉ", "Lịch sử đồng ý"],
+        ["Khách hàng", "Loại", "Điện thoại", "Email", "Hạng", "Hoạt động 90 ngày", "Điểm", "Số xe", "Số lượt", "Chi tiêu (VND)", "Lần ghé gần nhất", "Trạm thường dùng", "Partner", "Tỉnh / thành", "Ví (VND)", "Ngày đăng ký", "Địa chỉ", "Lịch sử đồng ý"],
         ...scoped.map((customer) => [
           customer.name,
           customer.customerType === "business" ? "Doanh nghiệp" : "Cá nhân",
           customer.phone,
           customer.email ?? "",
           customer.membershipTier,
+          hasCustomerActivityInLast90Days(customer.lastVisit) ? "Có hoạt động" : "Chưa hoạt động",
           customer.points,
           customer.vehicleCount,
           customer.totalVisits,
@@ -286,30 +331,62 @@ export default function Customers() {
         <div className="flex flex-wrap items-center gap-2 border-b bg-white p-3">
           <div className="relative min-w-[220px] flex-[1_1_240px]">
             <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
-            <Input placeholder="Tìm tên hoặc số điện thoại…" value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} className="h-9 pl-9 text-xs" aria-label="Tìm khách hàng" />
+            <Input placeholder="Tìm tên hoặc số điện thoại…" value={searchQuery} onChange={(event) => {
+              setSearchQuery(event.target.value);
+              updateCustomerFilterUrl("q", event.target.value.trim());
+            }} className="h-9 pl-9 text-xs" aria-label="Tìm khách hàng" />
           </div>
-          <select value={tierFilter} onChange={(event) => setTierFilter(event.target.value)} className="h-9 min-w-[135px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc theo hạng thành viên">
+          <select value={customerStatusFilter} onChange={(event) => {
+            setCustomerStatusFilter(event.target.value);
+            updateCustomerFilterUrl("status", event.target.value === "all" ? "" : event.target.value);
+          }} className="h-9 min-w-[165px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc theo trạng thái hoạt động" data-testid="select-customer-status">
+            <option value="all">Mọi trạng thái hoạt động</option>
+            <option value="active">Có hoạt động · 90 ngày</option>
+            <option value="inactive">Chưa hoạt động · 90 ngày</option>
+          </select>
+          <select value={tierFilter} onChange={(event) => {
+            setTierFilter(event.target.value);
+            updateCustomerFilterUrl("tier", event.target.value === "all" ? "" : event.target.value);
+          }} className="h-9 min-w-[135px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc theo hạng thành viên" data-testid="select-customer-tier">
             <option value="all">Tất cả hạng thành viên</option>
             {tiers.map((tier) => <option key={tier} value={tier}>{tier}</option>)}
           </select>
-          <select value={customerTypeFilter} onChange={(event) => setCustomerTypeFilter(event.target.value)} className="h-9 min-w-[125px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc theo loại khách hàng" data-testid="select-customer-type">
-            <option value="all">Tất cả loại khách</option>
+          <select value={customerTypeFilter} onChange={(event) => {
+            setCustomerTypeFilter(event.target.value);
+            updateCustomerFilterUrl("segment", event.target.value === "all" ? "" : event.target.value);
+          }} className="h-9 min-w-[150px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc theo phân khúc khách hàng" data-testid="select-customer-segment">
+            <option value="all">Tất cả phân khúc</option>
             <option value="individual">Cá nhân</option>
             <option value="business">Doanh nghiệp</option>
           </select>
-          <select value={partnerFilter} onChange={(event) => { setPartnerFilter(event.target.value); setLocationFilter(""); }} className="h-9 min-w-[150px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc theo đối tác" data-testid="select-customer-partner">
+          <select value={partnerFilter} onChange={(event) => {
+            setPartnerFilter(event.target.value);
+            setLocationFilter("");
+            updateCustomerFilterUrl("partnerId", event.target.value);
+            updateCustomerFilterUrl("locationId", "");
+          }} className="h-9 min-w-[150px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc theo đối tác" data-testid="select-customer-partner">
             <option value="">Tất cả đối tác</option>
             {(partnersQuery.data ?? []).map((partner) => <option key={partner.id} value={partner.id}>{partner.partnerName}</option>)}
           </select>
-          <select value={provinceFilter} onChange={(event) => { setProvinceFilter(event.target.value); setLocationFilter(""); }} className="h-9 min-w-[150px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc theo tỉnh thành" data-testid="select-customer-province">
+          <select value={provinceFilter} onChange={(event) => {
+            setProvinceFilter(event.target.value);
+            setLocationFilter("");
+            updateCustomerFilterUrl("provinceId", event.target.value);
+            updateCustomerFilterUrl("locationId", "");
+          }} className="h-9 min-w-[150px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc theo tỉnh thành" data-testid="select-customer-province">
             <option value="">Tất cả tỉnh / thành</option>
             {(provincesQuery.data ?? []).map((province) => <option key={province.id} value={province.id}>{province.provinceName}</option>)}
           </select>
-          <select value={locationFilter} onChange={(event) => setLocationFilter(event.target.value)} className="h-9 min-w-[150px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc theo trạm" data-testid="select-customer-location">
+          <select value={locationFilter} onChange={(event) => {
+            setLocationFilter(event.target.value);
+            updateCustomerFilterUrl("locationId", event.target.value);
+          }} className="h-9 min-w-[150px] rounded-md border border-input bg-background px-2.5 text-xs" aria-label="Lọc theo trạm" data-testid="select-customer-location">
             <option value="">Tất cả trạm</option>
             {filteredLocations.map((location) => <option key={location.id} value={location.id}>{location.locationName}</option>)}
           </select>
         </div>
+        {routeView === "status" && <p className="border-b bg-[#f6faf8] px-4 py-2 text-xs text-slate-600">Trạng thái được xác định từ lượt rửa gần nhất: có hoạt động trong 90 ngày hoặc chưa có hoạt động trong 90 ngày. Đây không phải trạng thái khóa tài khoản.</p>}
+        {routeView === "segments" && <p className="border-b bg-[#f6faf8] px-4 py-2 text-xs text-slate-600">Phân khúc dựa trên loại hồ sơ cá nhân/doanh nghiệp và hạng thành viên được lưu trong hồ sơ khách hàng.</p>}
         {customersQuery.isError ? (
           <div role="alert" className="p-6 text-sm text-rose-700">{getApiError(customersQuery.error)}</div>
         ) : customersQuery.isLoading ? (
@@ -317,7 +394,7 @@ export default function Customers() {
         ) : (
           <div className="overflow-x-auto">
             <Table>
-              <TableHeader><TableRow><TableHead>Khách hàng</TableHead><TableHead>Liên hệ</TableHead><TableHead>Phương tiện & lượt</TableHead><TableHead>Chi tiêu</TableHead><TableHead>Lần ghé / trạm thường dùng</TableHead><TableHead>Partner / tỉnh thành</TableHead><TableHead>Hạng</TableHead><TableHead className="w-10" /></TableRow></TableHeader>
+              <TableHeader><TableRow><TableHead>Khách hàng</TableHead><TableHead>Liên hệ</TableHead><TableHead>Phương tiện & lượt</TableHead><TableHead>Chi tiêu</TableHead><TableHead>Lần ghé / trạm thường dùng</TableHead><TableHead>Partner / tỉnh thành</TableHead><TableHead>Hoạt động 90 ngày</TableHead><TableHead>Hạng</TableHead><TableHead className="w-10" /></TableRow></TableHeader>
               <TableBody>
                 {visibleCustomers.map((customer) => (
                   <TableRow key={customer.id} className="cursor-pointer hover:bg-slate-50" onClick={() => setSelectedCustomerId(customer.id)}>
@@ -327,11 +404,12 @@ export default function Customers() {
                     <TableCell><p className="font-semibold">{formatMoney(customer.totalSpend)}</p><p className="text-[10px] text-slate-500">{customer.points.toLocaleString("vi-VN")} điểm</p></TableCell>
                     <TableCell><p>{customer.lastVisit ? new Date(customer.lastVisit).toLocaleDateString("vi-VN") : "Chưa ghé"}</p><p className="max-w-[180px] truncate text-[10px] text-slate-500">{customer.preferredSite || "Chưa có trạm thường dùng"}</p></TableCell>
                     <TableCell><p>{customer.partnerName || "—"}</p><p className="text-[10px] text-slate-500">{customer.provinceName || "Chưa rõ tỉnh thành"}</p></TableCell>
+                    <TableCell><Badge variant="outline" className={hasCustomerActivityInLast90Days(customer.lastVisit) ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-slate-50 text-slate-600"}>{hasCustomerActivityInLast90Days(customer.lastVisit) ? "Có lượt rửa" : "Chưa có lượt rửa"}</Badge></TableCell>
                     <TableCell><Badge variant="outline" className={`capitalize ${tierClass(customer.membershipTier)}`}>{customer.membershipTier}</Badge></TableCell>
                     <TableCell><Button variant="ghost" size="icon" aria-label={`Xem ${customer.name}`} className="h-8 w-8"><Eye className="h-3.5 w-3.5 text-slate-500" /></Button></TableCell>
                   </TableRow>
                 ))}
-                {!visibleCustomers.length && <TableRow><TableCell colSpan={8} className="h-24 text-center text-slate-500">Không có khách hàng phù hợp với bộ lọc.</TableCell></TableRow>}
+                {!visibleCustomers.length && <TableRow><TableCell colSpan={9} className="h-24 text-center text-slate-500">Không có khách hàng phù hợp với bộ lọc.</TableCell></TableRow>}
               </TableBody>
             </Table>
           </div>
