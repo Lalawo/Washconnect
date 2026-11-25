@@ -42,6 +42,7 @@ import type {
   Country,
   CountryCreateInput,
   CountryUpdateInput,
+  CustomerAccountMergeIdentityInput,
   CustomerAddress,
   CustomerAddressInput,
   CustomerAddressUpdate,
@@ -15646,14 +15647,16 @@ export const getMergeMasterDataDuplicateUrl = (kind: 'customer' | 'vehicle',
  */
 export const mergeMasterDataDuplicate = async (kind: 'customer' | 'vehicle',
     sourceId: number,
-    targetId: number, options?: RequestInit): Promise<DuplicateMergeResult> => {
+    targetId: number,
+    customerAccountMergeIdentityInput?: CustomerAccountMergeIdentityInput, options?: RequestInit): Promise<DuplicateMergeResult> => {
 
   return customFetch<DuplicateMergeResult>(getMergeMasterDataDuplicateUrl(kind,sourceId,targetId),
   {
     ...options,
-    method: 'POST'
-
-
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      customerAccountMergeIdentityInput,)
   }
 );}
 
@@ -15661,8 +15664,8 @@ export const mergeMasterDataDuplicate = async (kind: 'customer' | 'vehicle',
 
 
 export const getMergeMasterDataDuplicateMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergeMasterDataDuplicate>>, TError,{kind: 'customer' | 'vehicle';sourceId: number;targetId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof mergeMasterDataDuplicate>>, TError,{kind: 'customer' | 'vehicle';sourceId: number;targetId: number}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergeMasterDataDuplicate>>, TError,{kind: 'customer' | 'vehicle';sourceId: number;targetId: number;data?: BodyType<CustomerAccountMergeIdentityInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof mergeMasterDataDuplicate>>, TError,{kind: 'customer' | 'vehicle';sourceId: number;targetId: number;data?: BodyType<CustomerAccountMergeIdentityInput>}, TContext> => {
 
 const mutationKey = ['mergeMasterDataDuplicate'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -15674,10 +15677,10 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mergeMasterDataDuplicate>>, {kind: 'customer' | 'vehicle';sourceId: number;targetId: number}> = (props) => {
-          const {kind,sourceId,targetId} = props ?? {};
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof mergeMasterDataDuplicate>>, {kind: 'customer' | 'vehicle';sourceId: number;targetId: number;data?: BodyType<CustomerAccountMergeIdentityInput>}> = (props) => {
+          const {kind,sourceId,targetId,data} = props ?? {};
 
-          return  mergeMasterDataDuplicate(kind,sourceId,targetId,requestOptions)
+          return  mergeMasterDataDuplicate(kind,sourceId,targetId,data,requestOptions)
         }
 
 
@@ -15688,18 +15691,18 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
   return  { mutationFn, ...mutationOptions }}
 
     export type MergeMasterDataDuplicateMutationResult = NonNullable<Awaited<ReturnType<typeof mergeMasterDataDuplicate>>>
-
+    export type MergeMasterDataDuplicateMutationBody = BodyType<CustomerAccountMergeIdentityInput> | undefined
     export type MergeMasterDataDuplicateMutationError = ErrorType<void>
 
     /**
  * @summary Merge one duplicate record into the selected survivor
  */
 export const useMergeMasterDataDuplicate = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergeMasterDataDuplicate>>, TError,{kind: 'customer' | 'vehicle';sourceId: number;targetId: number}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof mergeMasterDataDuplicate>>, TError,{kind: 'customer' | 'vehicle';sourceId: number;targetId: number;data?: BodyType<CustomerAccountMergeIdentityInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof mergeMasterDataDuplicate>>,
         TError,
-        {kind: 'customer' | 'vehicle';sourceId: number;targetId: number},
+        {kind: 'customer' | 'vehicle';sourceId: number;targetId: number;data?: BodyType<CustomerAccountMergeIdentityInput>},
         TContext
       > => {
       return useMutation(getMergeMasterDataDuplicateMutationOptions(options));

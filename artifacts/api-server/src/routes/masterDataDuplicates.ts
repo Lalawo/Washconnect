@@ -9,6 +9,7 @@ import {
   customerBusinessMembersTable,
   customerBusinessVehiclesTable,
   customerConsentsTable,
+  customerIdentityMergesTable,
   customerPackageEntitlementsTable,
   db,
   membershipsTable,
@@ -25,10 +26,12 @@ import {
 import {
   ListMasterDataDuplicatesQueryParams,
   ListMasterDataDuplicatesResponse,
+  MergeMasterDataDuplicateBody,
   MergeMasterDataDuplicateResponse,
 } from "@workspace/api-zod";
 import { z } from "zod";
 import { requirePermission, type AccessContext } from "../lib/access-control";
+import { clerkIdentityHash, mergedCustomerAccountRecovery } from "../lib/customer-identity-merge";
 
 const router: IRouter = Router();
 type DbTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -170,9 +173,11 @@ async function listCustomerSuggestions() {
           `Hạng ${first.membershipTier}`,
           `${first.points.toLocaleString("vi-VN")} điểm`,
           `Ví ${Number(first.walletBalance).toLocaleString("vi-VN")} ₫`,
+          ...(first.clerkUserId ? ["Có tài khoản đăng nhập liên kết"] : []),
         ].join(" · "),
         createdAt: first.createdAt.toISOString(),
         linkedCount: vehicleCounts.get(first.id)?.size ?? 0,
+        hasSignInIdentity: Boolean(first.clerkUserId),
       },
       second: {
         id: second.id,
@@ -184,13 +189,13 @@ async function listCustomerSuggestions() {
           `Hạng ${second.membershipTier}`,
           `${second.points.toLocaleString("vi-VN")} điểm`,
           `Ví ${Number(second.walletBalance).toLocaleString("vi-VN")} ₫`,
+          ...(second.clerkUserId ? ["Có tài khoản đăng nhập liên kết"] : []),
         ].join(" · "),
         createdAt: second.createdAt.toISOString(),
         linkedCount: vehicleCounts.get(second.id)?.size ?? 0,
+        hasSignInIdentity: Boolean(second.clerkUserId),
       },
-      mergeBlockedReason: first.clerkUserId || second.clerkUserId
-        ? "Có hồ sơ đang gắn với tài khoản đăng nhập; cần xử lý liên kết tài khoản riêng."
-        : membershipCustomerIds.has(first.id) && membershipCustomerIds.has(second.id)
+      mergeBlockedReason: membershipCustomerIds.has(first.id) && membershipCustomerIds.has(second.id)
           ? "Cả hai hồ sơ đều có thẻ thành viên; cần rà soát quyền lợi thủ công trước khi gộp."
           : null,
     }];
@@ -249,6 +254,7 @@ async function listVehicleSuggestions() {
         details: vehicleLabel(left),
         createdAt: left.createdAt.toISOString(),
         linkedCount: 0,
+        hasSignInIdentity: false,
       },
       second: {
         id: right.id,
@@ -258,6 +264,7 @@ async function listVehicleSuggestions() {
         details: vehicleLabel(right),
         createdAt: right.createdAt.toISOString(),
         linkedCount: 0,
+        hasSignInIdentity: false,
       },
       mergeBlockedReason: null,
     }];
@@ -313,7 +320,13 @@ async function saveDuplicateAudit(
   });
 }
 
-async function mergeCustomer(tx: DbTransaction, sourceId: number, targetId: number, context: AccessContext) {
+async function mergeCustomer(
+  tx: DbTransaction,
+  sourceId: number,
+  targetId: number,
+  context: AccessContext,
+  retainedIdentityCustomerId: number | null | undefined,
+) {
   const users = await tx.select().from(usersTable)
     .where(inArray(usersTable.id, [sourceId, targetId]))
     .orderBy(asc(usersTable.id))
@@ -326,9 +339,6 @@ async function mergeCustomer(tx: DbTransaction, sourceId: number, targetId: numb
   if (source.mergedIntoCustomerId !== null || target.mergedIntoCustomerId !== null) {
     return { error: "already_merged" as const };
   }
-  if (source.clerkUserId || target.clerkUserId) {
-    return { error: "linked_account" as const };
-  }
   if (
     normalizePhone(source.phone) !== normalizePhone(target.phone) &&
     (!normalizeEmail(source.email) || normalizeEmail(source.email) !== normalizeEmail(target.email))
@@ -336,14 +346,36 @@ async function mergeCustomer(tx: DbTransaction, sourceId: number, targetId: numb
     return { error: "not_duplicate" as const };
   }
 
+  const linkedAccounts = [source, target].filter((row) => Boolean(row.clerkUserId));
+  const retainedIdentityOwner = retainedIdentityCustomerId == null
+    ? undefined
+    : linkedAccounts.find((row) => row.id === retainedIdentityCustomerId);
+  if (linkedAccounts.length && !retainedIdentityOwner) {
+    return {
+      error: retainedIdentityCustomerId == null
+        ? "identity_selection_required" as const
+        : "identity_selection_invalid" as const,
+    };
+  }
+  if (!linkedAccounts.length && retainedIdentityCustomerId != null) {
+    return { error: "identity_selection_invalid" as const };
+  }
+  const detachedIdentityOwner = linkedAccounts.find((row) => row.id !== retainedIdentityOwner?.id);
+
   const memberships = await tx.select().from(membershipsTable)
     .where(inArray(membershipsTable.userId, [sourceId, targetId]));
   if (memberships.some((row) => row.userId === sourceId) && memberships.some((row) => row.userId === targetId)) {
     return { error: "membership_conflict" as const };
   }
 
+  // Clear both unique identity links before transferring the selected one to the survivor.
+  if (source.clerkUserId || target.clerkUserId) {
+    await tx.update(usersTable).set({ clerkUserId: null })
+      .where(inArray(usersTable.id, [sourceId, targetId]));
+  }
   const membershipRank: Record<string, number> = { bronze: 0, silver: 1, gold: 2, platinum: 3 };
   await tx.update(usersTable).set({
+    clerkUserId: retainedIdentityOwner?.clerkUserId ?? null,
     walletBalance: sql`${usersTable.walletBalance} + ${source.walletBalance}`,
     points: target.points + source.points,
     membershipTier: (membershipRank[source.membershipTier] ?? 0) > (membershipRank[target.membershipTier] ?? 0)
@@ -358,6 +390,17 @@ async function mergeCustomer(tx: DbTransaction, sourceId: number, targetId: numb
   }).where(eq(usersTable.id, targetId));
 
   const now = new Date();
+  if (detachedIdentityOwner?.clerkUserId) {
+    await tx.insert(customerIdentityMergesTable).values({
+      identityHash: clerkIdentityHash(detachedIdentityOwner.clerkUserId),
+      detachedCustomerId: detachedIdentityOwner.id,
+      retainedCustomerId: targetId,
+    });
+  }
+  await tx.update(customerIdentityMergesTable)
+    .set({ retainedCustomerId: targetId })
+    .where(eq(customerIdentityMergesTable.retainedCustomerId, sourceId));
+
   const sourceAddresses = await tx.select({
     id: customerAddressesTable.id,
     addressType: customerAddressesTable.addressType,
@@ -450,21 +493,30 @@ async function mergeCustomer(tx: DbTransaction, sourceId: number, targetId: numb
       .where(eq(membershipsTable.id, sourceMembership.id));
   }
 
-  await tx.update(usersTable).set({ mergedIntoCustomerId: targetId, mergedAt: now, updatedAt: now })
+  await tx.update(usersTable).set({ clerkUserId: null, mergedIntoCustomerId: targetId, mergedAt: now, updatedAt: now })
     .where(eq(usersTable.id, sourceId));
   await saveDuplicateAudit(tx, context, "customer", sourceId, targetId, "merged", {
     sourceId,
     targetId,
     matchedPhone: normalizePhone(source.phone) === normalizePhone(target.phone),
     matchedEmail: Boolean(normalizeEmail(source.email) && normalizeEmail(source.email) === normalizeEmail(target.email)),
+    sourceHadSignInIdentity: Boolean(source.clerkUserId),
+    targetHadSignInIdentity: Boolean(target.clerkUserId),
   }, {
     sourceArchived: true,
     walletCombined: true,
     pointsCombined: true,
     serviceHistoryReassigned: true,
     voucherRedemptionsKeptOnArchivedSourceWhenAlreadyRedeemed: true,
+    retainedIdentityCustomerId: retainedIdentityOwner?.id ?? null,
+    displacedIdentityMovedToRecovery: Boolean(detachedIdentityOwner),
   });
-  return { ok: true as const };
+  return {
+    ok: true as const,
+    identityRecoveryGuidance: detachedIdentityOwner
+      ? mergedCustomerAccountRecovery.guidance
+      : null,
+  };
 }
 
 async function mergeVehicle(tx: DbTransaction, sourceId: number, targetId: number, context: AccessContext) {
@@ -631,22 +683,45 @@ router.post(
       res.status(400).json({ error: "Hồ sơ gộp không hợp lệ." });
       return;
     }
+    const body = MergeMasterDataDuplicateBody.safeParse(req.body ?? {});
+    if (!body.success) {
+      res.status(400).json({ error: "Lựa chọn tài khoản đăng nhập không hợp lệ." });
+      return;
+    }
     const { kind, sourceId, targetId } = parsed.data;
+    if (kind === "vehicle" && body.data.retainedIdentityCustomerId != null) {
+      res.status(400).json({ error: "Không thể chọn tài khoản đăng nhập khi gộp phương tiện." });
+      return;
+    }
     const result = await db.transaction(async (tx) => {
-      if (kind === "customer") return mergeCustomer(tx, sourceId, targetId, actorContext(res));
+      if (kind === "customer") {
+        return mergeCustomer(
+          tx,
+          sourceId,
+          targetId,
+          actorContext(res),
+          body.data.retainedIdentityCustomerId,
+        );
+      }
       return mergeVehicle(tx, sourceId, targetId, actorContext(res));
     });
     if ("error" in result) {
       const status = result.error === "not_found" ? 404 : result.error === "already_merged" ? 409 : 409;
       const errorCode = result.error ?? "not_found";
       const messages: Record<
-        "not_found" | "already_merged" | "not_duplicate" | "linked_account" | "membership_conflict",
+        | "not_found"
+        | "already_merged"
+        | "not_duplicate"
+        | "identity_selection_required"
+        | "identity_selection_invalid"
+        | "membership_conflict",
         string
       > = {
         not_found: "Không tìm thấy hồ sơ cần gộp.",
         already_merged: "Một trong hai hồ sơ đã được gộp trước đó.",
         not_duplicate: "Hai hồ sơ không còn khớp theo tiêu chí trùng.",
-        linked_account: "Không thể gộp hồ sơ đang gắn tài khoản đăng nhập.",
+        identity_selection_required: "Chọn tài khoản đăng nhập sẽ được giữ lại trước khi gộp.",
+        identity_selection_invalid: "Tài khoản đăng nhập đã chọn không còn gắn với một trong hai hồ sơ.",
         membership_conflict: "Cả hai hồ sơ đều có thẻ thành viên; cần rà soát thủ công trước khi gộp.",
       };
       res.status(status).json({ error: messages[errorCode] });
@@ -657,8 +732,13 @@ router.post(
       sourceId,
       targetId,
       message: kind === "customer"
-        ? "Đã gộp hồ sơ khách hàng; lịch sử và liên kết được giữ lại."
+        ? body.data.retainedIdentityCustomerId != null
+          ? "Đã gộp hồ sơ khách hàng; lịch sử và liên kết được giữ lại. Tài khoản đăng nhập đã chọn vẫn truy cập được hồ sơ sống sót."
+          : "Đã gộp hồ sơ khách hàng; lịch sử và liên kết được giữ lại."
         : "Đã gộp hồ sơ phương tiện; lịch sử và liên kết được giữ lại.",
+      identityRecoveryGuidance: "identityRecoveryGuidance" in result
+        ? result.identityRecoveryGuidance
+        : null,
     }));
   },
 );

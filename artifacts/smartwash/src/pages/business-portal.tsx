@@ -28,6 +28,7 @@ const msg = (error: unknown) => {
   return String(error ?? "");
 };
 const isProfileRequired = (error: unknown) => msg(error).includes("CUSTOMER_PROFILE_REQUIRED");
+const isMergedCustomerAccount = (error: unknown) => msg(error).includes("CUSTOMER_ACCOUNT_MERGED");
 const money = (value: number) => new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(value);
 const dateInput = (d: Date) => d.toLocaleDateString("en-CA");
 const roleLabel = (role: string) => ({ owner: "Chủ doanh nghiệp", administrator: "Quản trị viên", driver: "Tài xế" }[role.toLowerCase()] ?? role);
@@ -168,6 +169,7 @@ function BusinessDetail({ id }: { id: number }) {
 function BusinessHome() {
   const list = useListCustomerPortalBusinesses({ query: { queryKey: getListCustomerPortalBusinessesQueryKey() } });
   if (list.isLoading) return <><BusinessHeader /><Loading /></>;
+  if (list.isError && isMergedCustomerAccount(list.error)) return <><BusinessHeader /><main className="mx-auto max-w-7xl px-4 py-10 sm:px-7"><section className={`${panel} max-w-3xl border-[#d6cfb8] p-7 sm:p-9`} data-testid="status-business-account-merged"><span className="grid h-12 w-12 place-items-center rounded-xl bg-[#f7f2e3] text-[#806b34]"><ShieldCheck size={22} /></span><p className="mt-5 text-[10px] font-bold uppercase tracking-[.17em] text-[#806b34]">HỒ SƠ ĐÃ ĐƯỢC HỢP NHẤT</p><h1 className="sw-display mt-2 text-2xl font-bold">Dùng tài khoản được giữ lại</h1><p className="mt-2 max-w-xl text-sm leading-6 text-[#687671]">Danh tính đăng nhập này đã được gỡ khỏi hồ sơ khách hàng khi hai hồ sơ được gộp. Hãy đăng xuất và đăng nhập bằng tài khoản được giữ lại. Nếu bạn không còn truy cập được tài khoản đó, liên hệ bộ phận hỗ trợ để xác minh quyền sở hữu trước khi tạo hồ sơ mới.</p></section></main></>;
   if (list.isError && isProfileRequired(list.error)) return <><BusinessHeader /><main className="mx-auto max-w-7xl px-4 py-10 sm:px-7"><section className={`${panel} max-w-3xl p-7 sm:p-9`} data-testid="status-business-profile-required"><span className="grid h-12 w-12 place-items-center rounded-xl bg-[#e6ece4] text-[#327061]"><Users size={22} /></span><p className="mt-5 text-[10px] font-bold uppercase tracking-[.17em] text-[#76847d]">CẦN HỒ SƠ KHÁCH HÀNG</p><h1 className="sw-display mt-2 text-2xl font-bold">Tạo hồ sơ cá nhân trước</h1><p className="mt-2 max-w-lg text-sm leading-6 text-[#76817b]">Tài khoản doanh nghiệp cần liên kết với hồ sơ khách hàng SmartWash. Hoàn tất thông tin cá nhân để tiếp tục.</p><Link href="/customer" className={`${btnPrimary} mt-5`} data-testid="link-business-customer-profile-setup">Thiết lập hồ sơ khách hàng <ArrowRight size={15} /></Link></section></main></>;
   if (list.isError) return <><BusinessHeader /><main className="mx-auto max-w-3xl px-5 py-12"><ErrorBox error={list.error} retry={() => void list.refetch()} /></main></>;
   const businesses = list.data ?? [];

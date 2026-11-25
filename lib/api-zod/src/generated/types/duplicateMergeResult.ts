@@ -12,4 +12,6 @@ export interface DuplicateMergeResult {
   sourceId: number;
   targetId: number;
   message: string;
+  /** @nullable */
+  identityRecoveryGuidance: string | null;
 }

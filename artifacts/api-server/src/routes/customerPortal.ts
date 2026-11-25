@@ -62,6 +62,10 @@ import {
 import { randomUUID } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
 import { requireSignedInUser } from "../lib/access-control";
+import {
+  findMergedCustomerIdentity,
+  mergedCustomerAccountRecovery,
+} from "../lib/customer-identity-merge";
 import { getEntitlementStatus, issueCustomerPackage } from "../lib/customer-packages";
 
 const router: IRouter = Router();
@@ -155,12 +159,21 @@ async function signedInEmail(req: Request, actor: Actor) {
 }
 
 async function requireCustomer(req: Request, res: Response) {
-  const customer = await customerForActor(actorFrom(res));
+  const actor = actorFrom(res);
+  if (await rejectMergedIdentity(actor, res)) return null;
+  const customer = await customerForActor(actor);
   if (!customer) {
     res.status(404).json({ error: "Hãy hoàn tất hồ sơ khách hàng trước.", code: "CUSTOMER_PROFILE_REQUIRED" });
     return null;
   }
   return customer;
+}
+
+async function rejectMergedIdentity(actor: Actor, res: Response) {
+  const mergedIdentity = await findMergedCustomerIdentity(actor.clerkUserId);
+  if (!mergedIdentity) return false;
+  res.status(409).json(mergedCustomerAccountRecovery);
+  return true;
 }
 
 async function addVehicleRelationship(
@@ -587,11 +600,8 @@ async function customerPortalProfile(customer: typeof usersTable.$inferSelect) {
 router.use(requireSignedInUser);
 
 router.get("/customer-portal/me", async (req, res): Promise<void> => {
-  const customer = await customerForActor(actorFrom(res));
-  if (!customer) {
-    res.status(404).json({ error: "Hãy hoàn tất hồ sơ khách hàng trước.", code: "CUSTOMER_PROFILE_REQUIRED" });
-    return;
-  }
+  const customer = await requireCustomer(req, res);
+  if (!customer) return;
   res.json(GetCustomerPortalProfileResponse.parse(await customerPortalProfile(customer)));
 });
 
@@ -602,6 +612,7 @@ router.post("/customer-portal/me", async (req, res): Promise<void> => {
     return;
   }
   const actor = actorFrom(res);
+  if (await rejectMergedIdentity(actor, res)) return;
   const alreadyLinked = await customerForActor(actor);
   if (alreadyLinked) {
     res.status(409).json({ error: "Tài khoản đã được liên kết với hồ sơ khách hàng." });

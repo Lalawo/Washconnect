@@ -54,6 +54,7 @@ export * from './countryCreateInput';
 export * from './countryStatus';
 export * from './countryUpdateInput';
 export * from './countryUpdateInputStatus';
+export * from './customerAccountMergeIdentityInput';
 export * from './customerAddress';
 export * from './customerAddressAddressType';
 export * from './customerAddressInput';

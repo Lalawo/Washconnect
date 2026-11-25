@@ -4979,6 +4979,12 @@ paths:
           schema:
             type: integer
             minimum: 1
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerAccountMergeIdentityInput"
       responses:
         "200":
           description: Records merged; source retained as an archived record
@@ -5851,7 +5857,7 @@ components:
   schemas:
     DuplicateRecordSnapshot:
       type: object
-      required: [id, label, primary, secondary, details, createdAt, linkedCount]
+      required: [id, label, primary, secondary, details, createdAt, linkedCount, hasSignInIdentity]
       properties:
         id: { type: integer }
         label: { type: string }
@@ -5860,6 +5866,7 @@ components:
         details: { type: ["string", "null"] }
         createdAt: { type: string, format: date-time }
         linkedCount: { type: integer }
+        hasSignInIdentity: { type: boolean }
     DuplicateRecordSuggestion:
       type: object
       required: [kind, key, matchReasons, first, second, mergeBlockedReason]
@@ -5874,12 +5881,17 @@ components:
         mergeBlockedReason: { type: ["string", "null"] }
     DuplicateMergeResult:
       type: object
-      required: [kind, sourceId, targetId, message]
+      required: [kind, sourceId, targetId, message, identityRecoveryGuidance]
       properties:
         kind: { type: string, enum: [customer, vehicle] }
         sourceId: { type: integer }
         targetId: { type: integer }
         message: { type: string }
+        identityRecoveryGuidance: { type: ["string", "null"] }
+    CustomerAccountMergeIdentityInput:
+      type: object
+      properties:
+        retainedIdentityCustomerId: { type: ["integer", "null"], minimum: 1 }
     Error:
       type: object
       required: [error]

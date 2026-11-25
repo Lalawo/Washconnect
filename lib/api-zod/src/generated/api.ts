@@ -7589,7 +7589,8 @@ export const ListMasterDataDuplicatesResponseItem = zod.object({
   "secondary": zod.string().nullable(),
   "details": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
-  "linkedCount": zod.number()
+  "linkedCount": zod.number(),
+  "hasSignInIdentity": zod.boolean()
 }),
   "second": zod.object({
   "id": zod.number(),
@@ -7598,7 +7599,8 @@ export const ListMasterDataDuplicatesResponseItem = zod.object({
   "secondary": zod.string().nullable(),
   "details": zod.string().nullable(),
   "createdAt": zod.coerce.date(),
-  "linkedCount": zod.number()
+  "linkedCount": zod.number(),
+  "hasSignInIdentity": zod.boolean()
 }),
   "mergeBlockedReason": zod.string().nullable()
 })
@@ -7632,11 +7634,19 @@ export const MergeMasterDataDuplicateParams = zod.object({
   "targetId": zod.coerce.number().min(1)
 })
 
+
+
+
+export const MergeMasterDataDuplicateBody = zod.object({
+  "retainedIdentityCustomerId": zod.number().min(1).nullish()
+})
+
 export const MergeMasterDataDuplicateResponse = zod.object({
   "kind": zod.enum(['customer', 'vehicle']),
   "sourceId": zod.number(),
   "targetId": zod.number(),
-  "message": zod.string()
+  "message": zod.string(),
+  "identityRecoveryGuidance": zod.string().nullable()
 })
 
 

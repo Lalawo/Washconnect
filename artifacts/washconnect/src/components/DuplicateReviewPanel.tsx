@@ -16,7 +16,12 @@ import { Card, CardContent } from "@/components/ui/card";
 import { getApiError } from "@/pages/modules/shared-utils";
 
 type DuplicateKind = "customer" | "vehicle";
-type PendingMerge = { suggestion: DuplicateRecordSuggestion; sourceId: number; targetId: number };
+type PendingMerge = {
+  suggestion: DuplicateRecordSuggestion;
+  sourceId: number;
+  targetId: number;
+  retainedIdentityCustomerId: number | null;
+};
 
 export function DuplicateReviewPanel({ kind }: { kind: DuplicateKind }) {
   const cache = useQueryClient();
@@ -63,14 +68,15 @@ export function DuplicateReviewPanel({ kind }: { kind: DuplicateKind }) {
     setActionError("");
     setNotice("");
     try {
-      await mergeDuplicate.mutateAsync({
+      const result = await mergeDuplicate.mutateAsync({
         kind,
         sourceId: pendingMerge.sourceId,
         targetId: pendingMerge.targetId,
+        data: { retainedIdentityCustomerId: pendingMerge.retainedIdentityCustomerId },
       });
       await refreshLists();
       setPendingMerge(null);
-      setNotice("Đã gộp hồ sơ; hồ sơ nguồn được lưu trữ để giữ dấu vết.");
+      setNotice([result.message, result.identityRecoveryGuidance].filter(Boolean).join(" "));
     } catch (error) {
       setActionError(getApiError(error));
     }
@@ -78,8 +84,16 @@ export function DuplicateReviewPanel({ kind }: { kind: DuplicateKind }) {
 
   const chooseSurvivor = (suggestion: DuplicateRecordSuggestion, keepId: number) => {
     const sourceId = keepId === suggestion.first.id ? suggestion.second.id : suggestion.first.id;
+    const identityOwners = [suggestion.first, suggestion.second]
+      .filter((record) => record.hasSignInIdentity)
+      .map((record) => record.id);
     setActionError("");
-    setPendingMerge({ suggestion, sourceId, targetId: keepId });
+    setPendingMerge({
+      suggestion,
+      sourceId,
+      targetId: keepId,
+      retainedIdentityCustomerId: identityOwners.length === 1 ? identityOwners[0]! : null,
+    });
   };
 
   return (
@@ -127,6 +141,11 @@ export function DuplicateReviewPanel({ kind }: { kind: DuplicateKind }) {
                       <p className="mt-1 break-all text-sm text-slate-700">{record.primary}</p>
                       {record.secondary && <p className="break-all text-xs text-slate-500">{record.secondary}</p>}
                       {record.details && <p className="mt-1 text-xs text-slate-500">{record.details}</p>}
+                      {kind === "customer" && record.hasSignInIdentity && (
+                        <p className="mt-2 inline-flex rounded-full border border-emerald-200 bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-800">
+                          Có tài khoản đăng nhập liên kết
+                        </p>
+                      )}
                       <p className="mt-1 text-[11px] text-slate-400">
                         Mã {record.id} · tạo {new Date(record.createdAt).toLocaleDateString("vi-VN")}
                         {kind === "customer" ? ` · ${record.linkedCount} xe` : ""}
@@ -179,7 +198,7 @@ export function DuplicateReviewPanel({ kind }: { kind: DuplicateKind }) {
             <AlertDialogDescription>
               {pendingMerge && (
                 <>
-                  Giữ hồ sơ <strong>{pendingMerge.suggestion.first.id === pendingMerge.targetId
+                  Giữ hồ sơ khách hàng <strong>{pendingMerge.suggestion.first.id === pendingMerge.targetId
                     ? pendingMerge.suggestion.first.label
                     : pendingMerge.suggestion.second.label}</strong> và gộp hồ sơ còn lại vào đó.
                   Hồ sơ nguồn sẽ được lưu trữ; lịch sử và liên kết được giữ. Thao tác này không thể tự hoàn tác.
@@ -187,10 +206,40 @@ export function DuplicateReviewPanel({ kind }: { kind: DuplicateKind }) {
               )}
             </AlertDialogDescription>
           </AlertDialogHeader>
+          {pendingMerge && kind === "customer" && [pendingMerge.suggestion.first, pendingMerge.suggestion.second].some((record) => record.hasSignInIdentity) && (
+            <fieldset className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/60 p-3" data-testid="fieldset-retained-customer-identity">
+              <legend className="px-1 text-xs font-semibold text-emerald-950">Chọn tài khoản đăng nhập còn quyền truy cập</legend>
+              <p className="text-xs leading-5 text-slate-600">Tài khoản được chọn sẽ gắn với hồ sơ sống sót, kể cả khi đó là tài khoản của hồ sơ nguồn.</p>
+              {[pendingMerge.suggestion.first, pendingMerge.suggestion.second]
+                .filter((record) => record.hasSignInIdentity)
+                .map((record) => (
+                  <label key={record.id} className="flex cursor-pointer items-start gap-2 rounded-md bg-white p-2.5 text-xs text-slate-700">
+                    <input
+                      type="radio"
+                      name="retained-customer-identity"
+                      value={record.id}
+                      checked={pendingMerge.retainedIdentityCustomerId === record.id}
+                      onChange={() => setPendingMerge({ ...pendingMerge, retainedIdentityCustomerId: record.id })}
+                      className="mt-0.5 accent-emerald-700"
+                      data-testid={`radio-retained-identity-${record.id}`}
+                    />
+                    <span><strong>{record.label}</strong><span className="block text-slate-500">SĐT: {record.primary} · Email hồ sơ: {record.secondary || "chưa có"}</span></span>
+                  </label>
+                ))}
+              {[pendingMerge.suggestion.first, pendingMerge.suggestion.second].filter((record) => record.hasSignInIdentity).length > 1 && (
+                <p className="border-t border-emerald-200 pt-2 text-xs leading-5 text-amber-900">Tài khoản còn lại sẽ không truy cập hồ sơ sau khi gộp. Người dùng cần đăng nhập bằng tài khoản được giữ; nếu mất quyền truy cập, hãy liên hệ hỗ trợ để xác minh trước khi tạo hồ sơ mới.</p>
+              )}
+            </fieldset>
+          )}
           {actionError && <p role="alert" className="text-sm text-rose-700">{actionError}</p>}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={mergeDuplicate.isPending}>Quay lại</AlertDialogCancel>
-            <Button disabled={mergeDuplicate.isPending} onClick={() => void merge()}>
+            <Button
+              disabled={mergeDuplicate.isPending || Boolean(pendingMerge && kind === "customer" &&
+                [pendingMerge.suggestion.first, pendingMerge.suggestion.second].some((record) => record.hasSignInIdentity) &&
+                pendingMerge.retainedIdentityCustomerId === null)}
+              onClick={() => void merge()}
+            >
               {mergeDuplicate.isPending ? "Đang gộp…" : "Xác nhận gộp"}
             </Button>
           </AlertDialogFooter>

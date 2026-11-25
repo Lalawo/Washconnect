@@ -103,6 +103,14 @@ function CustomerOverview() {
   const msg = asMessage(query.error);
   if (query.isLoading) return <CustomerFrame active="/customer"><Loading /></CustomerFrame>;
   if (query.isError && msg.includes("CUSTOMER_PROFILE_REQUIRED")) return <CustomerOnboarding />;
+  if (query.isError && msg.includes("CUSTOMER_ACCOUNT_MERGED")) return <CustomerFrame active="/customer">
+    <section className={`${panel} mx-auto max-w-3xl border-[#d6cfb8] p-6 sm:p-9`} data-testid="status-customer-account-merged">
+      <span className="grid h-12 w-12 place-items-center rounded-xl bg-[#f7f2e3] text-[#806b34]"><ShieldCheck size={22} /></span>
+      <p className="mt-5 text-[10px] font-bold uppercase tracking-[.17em] text-[#806b34]">HỒ SƠ ĐÃ ĐƯỢC HỢP NHẤT</p>
+      <h1 className="sw-display mt-2 text-2xl font-bold">Dùng tài khoản được giữ lại</h1>
+      <p className="mt-2 text-sm leading-6 text-[#687671]">Danh tính đăng nhập này đã được gỡ khỏi hồ sơ khi hai hồ sơ khách hàng được gộp. Hãy đăng xuất và đăng nhập bằng tài khoản được giữ lại. Nếu bạn không còn truy cập được tài khoản đó, liên hệ bộ phận hỗ trợ để xác minh quyền sở hữu trước khi tạo hồ sơ mới.</p>
+    </section>
+  </CustomerFrame>;
   if (query.isError || !query.data) return <CustomerFrame active="/customer"><div className="mx-auto max-w-3xl py-12"><Notice tone="error">Không thể tải hồ sơ khách hàng. {msg}<button onClick={() => void query.refetch()} className="ml-2 font-bold underline" data-testid="button-retry-profile">Thử lại</button></Notice></div></CustomerFrame>;
   const { profile, vehicles, businesses, recentVisits, packages, walletTransactions } = query.data;
   const submitProfile = (e: FormEvent<HTMLFormElement>) => {

@@ -16,4 +16,5 @@ export interface DuplicateRecordSnapshot {
   details: string | null;
   createdAt: Date;
   linkedCount: number;
+  hasSignInIdentity: boolean;
 }

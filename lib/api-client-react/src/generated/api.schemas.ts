@@ -15,6 +15,7 @@ export interface DuplicateRecordSnapshot {
   details: string | null;
   createdAt: string;
   linkedCount: number;
+  hasSignInIdentity: boolean;
 }
 
 export type DuplicateRecordSuggestionKind = typeof DuplicateRecordSuggestionKind[keyof typeof DuplicateRecordSuggestionKind];
@@ -48,6 +49,16 @@ export interface DuplicateMergeResult {
   sourceId: number;
   targetId: number;
   message: string;
+  /** @nullable */
+  identityRecoveryGuidance: string | null;
+}
+
+export interface CustomerAccountMergeIdentityInput {
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  retainedIdentityCustomerId?: number | null;
 }
 
 export interface Error {
