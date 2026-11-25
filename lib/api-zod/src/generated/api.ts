@@ -556,6 +556,45 @@ export const ListPartnerServiceHistoryResponse = zod.object({
 
 
 /**
+ * @summary Get one wash site profile and performance within the current scope
+ */
+export const GetPartnerWashSite360Params = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const GetPartnerWashSite360Response = zod.object({
+  "site": zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "partnerName": zod.string(),
+  "locationCode": zod.string(),
+  "locationName": zod.string(),
+  "address": zod.string(),
+  "status": zod.string(),
+  "brandId": zod.string().uuid().nullable(),
+  "brandName": zod.string().nullable(),
+  "provinceName": zod.string().nullable(),
+  "districtName": zod.string().nullable(),
+  "wardName": zod.string().nullable(),
+  "legacyBranchId": zod.number().nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "performance": zod.object({
+  "completedVisits": zod.number(),
+  "completedVisitsLast30Days": zod.number(),
+  "uniqueCustomers": zod.number(),
+  "uniqueVehicles": zod.number(),
+  "lastCompletedAt": zod.coerce.date().nullable(),
+  "activeBays": zod.number(),
+  "totalBays": zod.number(),
+  "activeWashModels": zod.number(),
+  "activeServices": zod.number()
+})
+})
+
+
+/**
  * @summary List brands visible to the current user
  */
 export const ListBrandsResponseItem = zod.object({

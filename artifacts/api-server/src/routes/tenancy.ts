@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import {
   CreateBrandBody,
   CreateLocationBody,
@@ -14,6 +14,8 @@ import {
   ListPartnersResponse,
   GetPartner360Params,
   GetPartner360Response,
+  GetPartnerWashSite360Params,
+  GetPartnerWashSite360Response,
   ListPartnerServiceHistoryQueryParams,
   ListPartnerServiceHistoryResponse,
   ListProvincesQueryParams,
@@ -47,15 +49,20 @@ import {
   districtsTable,
   db,
   auditLogsTable,
+  locationBaysTable,
+  locationServiceAssignmentsTable,
   locationStatusHistoriesTable,
   locationsTable,
+  locationWashModelsTable,
   organizationsTable,
   partnerBrandsTable,
   partnersTable,
   provincesTable,
   regionsTable,
+  serviceCatalogItemsTable,
   usersTable,
   vehiclesTable,
+  washModelsTable,
   washVisitsTable,
   wardsTable,
 } from "@workspace/db";
@@ -775,6 +782,129 @@ router.get(
         .offset(offset);
 
       res.json(ListPartnerServiceHistoryResponse.parse({ items: rows, total, limit, offset }));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  "/v1/tenancy/locations/:locationId/site-360",
+  requirePermission("tenancy.read"),
+  async (req, res, next): Promise<void> => {
+    try {
+      const params = GetPartnerWashSite360Params.safeParse(req.params);
+      if (!params.success) {
+        res.status(400).json({ error: params.error.message });
+        return;
+      }
+
+      const context = res.locals.accessContext as AccessContext;
+      const [visibleLocation] = await visibleLocations(context, params.data.locationId);
+      if (!visibleLocation?.partnerId) {
+        res.status(404).json({ error: "Wash site not found in the current scope.", code: "RESOURCE_NOT_FOUND" });
+        return;
+      }
+
+      const [site] = await db.select({
+        id: locationsTable.id,
+        partnerId: locationsTable.partnerId,
+        partnerName: partnersTable.partnerName,
+        locationCode: locationsTable.locationCode,
+        locationName: locationsTable.locationName,
+        address: locationsTable.address,
+        status: locationsTable.status,
+        brandId: locationsTable.brandId,
+        brandName: brandsTable.brandName,
+        provinceName: provincesTable.provinceName,
+        districtName: districtsTable.districtName,
+        wardName: wardsTable.wardName,
+        legacyBranchId: locationsTable.legacyBranchId,
+        createdAt: locationsTable.createdAt,
+        updatedAt: locationsTable.updatedAt,
+      })
+        .from(locationsTable)
+        .leftJoin(partnersTable, eq(locationsTable.partnerId, partnersTable.id))
+        .leftJoin(brandsTable, eq(locationsTable.brandId, brandsTable.id))
+        .leftJoin(provincesTable, eq(locationsTable.provinceId, provincesTable.id))
+        .leftJoin(districtsTable, eq(locationsTable.districtId, districtsTable.id))
+        .leftJoin(wardsTable, eq(locationsTable.wardId, wardsTable.id))
+        .where(eq(locationsTable.id, visibleLocation.id))
+        .limit(1);
+      if (!site?.partnerId || !site.partnerName) {
+        res.status(404).json({ error: "Wash site not found in the current scope.", code: "RESOURCE_NOT_FOUND" });
+        return;
+      }
+
+      const now = new Date();
+      const since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      const today = new Date(now.getTime() + 7 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const completedAt = sql<Date>`coalesce(${washVisitsTable.exitedAt}, ${washVisitsTable.updatedAt}, ${washVisitsTable.arrivedAt})`;
+      const visitLocationMatch = site.legacyBranchId === null
+        ? eq(washVisitsTable.locationId, site.id)
+        : or(
+            eq(washVisitsTable.locationId, site.id),
+            and(isNull(washVisitsTable.locationId), eq(washVisitsTable.branchId, site.legacyBranchId)),
+          );
+      const [
+        [visitStats],
+        [bayStats],
+        [washModelStats],
+        [serviceStats],
+      ] = await Promise.all([
+        db.select({
+          completedVisits: sql<number>`count(*)::int`,
+          completedVisitsLast30Days: sql<number>`count(*) filter (where ${completedAt} >= ${since})::int`,
+          uniqueCustomers: sql<number>`count(distinct coalesce(${washVisitsTable.customerId}::text, nullif(lower(trim(${washVisitsTable.customerName})), '')))::int`,
+          uniqueVehicles: sql<number>`count(distinct coalesce(${washVisitsTable.vehicleId}::text, nullif(regexp_replace(upper(${washVisitsTable.plateNumber}), '[^A-Z0-9]', '', 'g'), '')))::int`,
+          lastCompletedAt: sql<Date | null>`max(${completedAt})`,
+        })
+          .from(washVisitsTable)
+          .where(and(eq(washVisitsTable.status, "exited"), visitLocationMatch)),
+        db.select({
+          total: sql<number>`count(*)::int`,
+          active: sql<number>`count(*) filter (where ${locationBaysTable.status} = 'active')::int`,
+        })
+          .from(locationBaysTable)
+          .where(eq(locationBaysTable.locationId, site.id)),
+        db.select({ total: sql<number>`count(*)::int` })
+          .from(locationWashModelsTable)
+          .innerJoin(washModelsTable, eq(locationWashModelsTable.washModelId, washModelsTable.id))
+          .where(and(
+            eq(locationWashModelsTable.locationId, site.id),
+            eq(locationWashModelsTable.enabled, true),
+            eq(locationWashModelsTable.status, "active"),
+            lte(locationWashModelsTable.effectiveFrom, today),
+            or(isNull(locationWashModelsTable.effectiveTo), gte(locationWashModelsTable.effectiveTo, today)),
+            eq(washModelsTable.status, "active"),
+          )),
+        db.select({ total: sql<number>`count(*)::int` })
+          .from(locationServiceAssignmentsTable)
+          .innerJoin(serviceCatalogItemsTable, eq(locationServiceAssignmentsTable.catalogItemId, serviceCatalogItemsTable.id))
+          .where(and(
+            eq(locationServiceAssignmentsTable.locationId, site.id),
+            eq(locationServiceAssignmentsTable.enabled, true),
+            eq(locationServiceAssignmentsTable.status, "active"),
+            lte(locationServiceAssignmentsTable.effectiveFrom, today),
+            or(isNull(locationServiceAssignmentsTable.effectiveTo), gte(locationServiceAssignmentsTable.effectiveTo, today)),
+            eq(serviceCatalogItemsTable.status, "active"),
+          )),
+      ]);
+
+      res.json(GetPartnerWashSite360Response.parse({
+        site,
+        performance: {
+          completedVisits: visitStats.completedVisits,
+          completedVisitsLast30Days: visitStats.completedVisitsLast30Days,
+          uniqueCustomers: visitStats.uniqueCustomers,
+          uniqueVehicles: visitStats.uniqueVehicles,
+          lastCompletedAt: visitStats.lastCompletedAt,
+          activeBays: bayStats.active,
+          totalBays: bayStats.total,
+          activeWashModels: washModelStats.total,
+          activeServices: serviceStats.total,
+        },
+      }));
     } catch (error) {
       next(error);
     }

@@ -219,6 +219,7 @@ import type {
   PartnerPaymentMethodInput,
   PartnerServiceHistoryPage,
   PartnerUpdateInput,
+  PartnerWashSite360,
   PaymentLedgerList,
   PaymentMethod,
   PaymentMethodInput,
@@ -1584,6 +1585,83 @@ export function useListPartnerServiceHistory<TData = Awaited<ReturnType<typeof l
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListPartnerServiceHistoryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetPartnerWashSite360Url = (locationId: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/locations/${locationId}/site-360`
+}
+
+/**
+ * @summary Get one wash site profile and performance within the current scope
+ */
+export const getPartnerWashSite360 = async (locationId: string, options?: RequestInit): Promise<PartnerWashSite360> => {
+
+  return customFetch<PartnerWashSite360>(getGetPartnerWashSite360Url(locationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPartnerWashSite360QueryKey = (locationId: string,) => {
+    return [
+    `/api/v1/tenancy/locations/${locationId}/site-360`
+    ] as const;
+    }
+
+
+export const getGetPartnerWashSite360QueryOptions = <TData = Awaited<ReturnType<typeof getPartnerWashSite360>>, TError = ErrorType<void>>(locationId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPartnerWashSite360>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPartnerWashSite360QueryKey(locationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPartnerWashSite360>>> = ({ signal }) => getPartnerWashSite360(locationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(locationId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPartnerWashSite360>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPartnerWashSite360QueryResult = NonNullable<Awaited<ReturnType<typeof getPartnerWashSite360>>>
+export type GetPartnerWashSite360QueryError = ErrorType<void>
+
+
+/**
+ * @summary Get one wash site profile and performance within the current scope
+ */
+
+export function useGetPartnerWashSite360<TData = Awaited<ReturnType<typeof getPartnerWashSite360>>, TError = ErrorType<void>>(
+ locationId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPartnerWashSite360>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPartnerWashSite360QueryOptions(locationId,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

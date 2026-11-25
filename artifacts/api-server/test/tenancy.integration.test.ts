@@ -545,6 +545,46 @@ test("Super Admin can inspect a partner's stations and completed customer/vehicl
   assert.equal(mismatchedStation.response.status, 404);
 });
 
+test("partner Site 360 returns scoped profile and real performance without exposing another partner", async () => {
+  assert.ok(scopedLocationId);
+  assert.ok(outsideLocationId);
+  assert.ok(scopedPartnerId);
+
+  const site360 = await request("partner", `/v1/tenancy/locations/${scopedLocationId}/site-360`);
+  assert.equal(site360.response.status, 200, JSON.stringify(site360.body));
+  const data = site360.body as {
+    site: {
+      id: string;
+      partnerId: string;
+      partnerName: string;
+      locationName: string;
+      address: string;
+    };
+    performance: {
+      completedVisits: number;
+      uniqueCustomers: number;
+      uniqueVehicles: number;
+      activeBays: number;
+      totalBays: number;
+    };
+  };
+  assert.equal(data.site.id, scopedLocationId);
+  assert.equal(data.site.partnerId, scopedPartnerId);
+  assert.ok(data.site.partnerName.length > 0);
+  assert.equal(data.site.locationName, "Updated scoped location");
+  assert.equal(data.site.address, "New scoped address");
+  assert.equal(data.performance.completedVisits, 1);
+  assert.equal(data.performance.uniqueCustomers, 1);
+  assert.equal(data.performance.uniqueVehicles, 1);
+
+  const outsideSite = await request("partner", `/v1/tenancy/locations/${outsideLocationId}/site-360`);
+  assert.equal(outsideSite.response.status, 404);
+  assert.equal((outsideSite.body as { site?: unknown }).site, undefined);
+
+  const adminSite = await request("super_admin", `/v1/tenancy/locations/${scopedLocationId}/site-360`);
+  assert.equal(adminSite.response.status, 200, JSON.stringify(adminSite.body));
+});
+
 test("super admin can create, list, and update regions and provinces", async () => {
   const organizationResult = await request("super_admin", "/v1/tenancy/organizations", "POST", {
     organizationCode: `TEN-${runId}-ORG`,

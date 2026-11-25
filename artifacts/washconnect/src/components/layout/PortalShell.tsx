@@ -222,7 +222,7 @@ const partnerNavigation: NavigationSection[] = [
   ] },
   { title: "03. Wash Site Management", description: "Quản lý cơ sở được phân công và cấu hình vận hành.", items: [
     menuItem("My Wash Sites", "/locations", MapPinned),
-    unavailableMenuItem("Site 360", Building2),
+    menuItem("Site 360", "/site-360", Building2),
     menuItem("Site Configuration", "/location-setup", Settings2),
     unavailableMenuItem("Site Map", MapPinned),
     menuItem("Site Performance", "/reports", FileChartColumn),

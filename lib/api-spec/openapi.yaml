@@ -465,6 +465,30 @@ paths:
         "404":
           description: Station is not visible to the account or does not belong to the partner
 
+  /v1/tenancy/locations/{locationId}/site-360:
+    get:
+      operationId: getPartnerWashSite360
+      tags: [tenancy]
+      summary: Get one wash site profile and performance within the current scope
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Site profile, location configuration counts, and completed service metrics
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartnerWashSite360"
+        "403":
+          description: The account lacks tenancy read access
+        "404":
+          description: Site is not assigned to the current account
+
   /v1/tenancy/brands:
     get:
       operationId: listBrands
@@ -7518,6 +7542,49 @@ components:
         completedAt:
           type: string
           format: date-time
+
+    PartnerWashSite360:
+      type: object
+      required: [site, performance]
+      properties:
+        site:
+          $ref: "#/components/schemas/PartnerWashSiteProfile"
+        performance:
+          $ref: "#/components/schemas/PartnerWashSitePerformance"
+
+    PartnerWashSiteProfile:
+      type: object
+      required: [id, partnerId, partnerName, locationCode, locationName, address, status, brandId, brandName, provinceName, districtName, wardName, legacyBranchId, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        partnerId: { type: string, format: uuid }
+        partnerName: { type: string }
+        locationCode: { type: string }
+        locationName: { type: string }
+        address: { type: string }
+        status: { type: string }
+        brandId: { type: ["string", "null"], format: uuid }
+        brandName: { type: ["string", "null"] }
+        provinceName: { type: ["string", "null"] }
+        districtName: { type: ["string", "null"] }
+        wardName: { type: ["string", "null"] }
+        legacyBranchId: { type: ["integer", "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    PartnerWashSitePerformance:
+      type: object
+      required: [completedVisits, completedVisitsLast30Days, uniqueCustomers, uniqueVehicles, lastCompletedAt, activeBays, totalBays, activeWashModels, activeServices]
+      properties:
+        completedVisits: { type: integer }
+        completedVisitsLast30Days: { type: integer }
+        uniqueCustomers: { type: integer }
+        uniqueVehicles: { type: integer }
+        lastCompletedAt: { type: ["string", "null"], format: date-time }
+        activeBays: { type: integer }
+        totalBays: { type: integer }
+        activeWashModels: { type: integer }
+        activeServices: { type: integer }
 
     PartnerCreateInput:
       type: object

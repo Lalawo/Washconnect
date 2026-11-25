@@ -2221,6 +2221,48 @@ export interface PartnerServiceHistoryPage {
   offset: number;
 }
 
+export interface PartnerWashSiteProfile {
+  id: string;
+  partnerId: string;
+  partnerName: string;
+  locationCode: string;
+  locationName: string;
+  address: string;
+  status: string;
+  /** @nullable */
+  brandId: string | null;
+  /** @nullable */
+  brandName: string | null;
+  /** @nullable */
+  provinceName: string | null;
+  /** @nullable */
+  districtName: string | null;
+  /** @nullable */
+  wardName: string | null;
+  /** @nullable */
+  legacyBranchId: number | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PartnerWashSitePerformance {
+  completedVisits: number;
+  completedVisitsLast30Days: number;
+  uniqueCustomers: number;
+  uniqueVehicles: number;
+  /** @nullable */
+  lastCompletedAt: string | null;
+  activeBays: number;
+  totalBays: number;
+  activeWashModels: number;
+  activeServices: number;
+}
+
+export interface PartnerWashSite360 {
+  site: PartnerWashSiteProfile;
+  performance: PartnerWashSitePerformance;
+}
+
 export interface PartnerCreateInput {
   organizationId: string;
   /**

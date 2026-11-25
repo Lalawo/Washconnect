@@ -4,6 +4,7 @@ export { PartnersPage } from "./PartnersPage";
 export { Partner360Page } from "./Partner360Page";
 export { PartnerProfilePage } from "./PartnerProfilePage";
 export { LocationsPage } from "./LocationsPage";
+export { PartnerSite360Page } from "./PartnerSite360Page";
 export { AccessUsersPage } from "./AccessUsersPage";
 export { BrandsPage } from "./BrandsPage";
 export { PartnerOperationsPage } from "./PartnerOperationsPage";
