@@ -9,6 +9,53 @@ import { Module, PageHeading, Panel, QueryState, textInputClass } from "@/compon
 
 const PAGE_SIZE = 25;
 
+const AUDIT_MODULES = [
+  { value: "tenancy", label: "Đối tác & địa bàn" },
+  { value: "auth", label: "Đăng nhập & phân quyền" },
+  { value: "customers", label: "Khách hàng" },
+  { value: "vehicles", label: "Phương tiện" },
+  { value: "sales", label: "Bán hàng" },
+  { value: "incidents", label: "Sự cố" },
+  { value: "operations", label: "Vận hành" },
+  { value: "master_data_duplicates", label: "Gộp / bỏ qua hồ sơ trùng" },
+];
+
+const AUDIT_ACTIONS = [
+  { value: "create", label: "Tạo mới" },
+  { value: "update", label: "Cập nhật" },
+  { value: "delete", label: "Xóa" },
+  { value: "assign", label: "Phân quyền" },
+  { value: "login", label: "Đăng nhập" },
+  { value: "logout", label: "Đăng xuất" },
+  { value: "bootstrap", label: "Khởi tạo quyền" },
+  { value: "merged", label: "Gộp hồ sơ" },
+  { value: "ignored", label: "Bỏ qua gợi ý" },
+];
+
+const DUPLICATE_AUDIT_LABELS: Record<string, string> = {
+  sourceId: "Hồ sơ nguồn",
+  targetId: "Hồ sơ được giữ",
+  matchedPhone: "Trùng số điện thoại",
+  matchedEmail: "Trùng email",
+  matchedCurrentPlate: "Trùng biển số hiện tại",
+  sourceHadSignInIdentity: "Hồ sơ nguồn có tài khoản đăng nhập",
+  targetHadSignInIdentity: "Hồ sơ đích có tài khoản đăng nhập",
+  sourceArchived: "Đã lưu trữ hồ sơ nguồn",
+  plateHistoryTransferredToSurvivor: "Đã chuyển lịch sử biển số",
+  recognitionReferencesReassigned: "Đã chuyển liên kết nhận dạng",
+  walletCombined: "Đã cộng số dư ví",
+  pointsCombined: "Đã cộng điểm",
+  serviceHistoryReassigned: "Đã chuyển lịch sử dịch vụ",
+  voucherRedemptionsKeptOnArchivedSourceWhenAlreadyRedeemed: "Giữ nguyên voucher đã sử dụng",
+  retainedIdentityCustomerId: "Hồ sơ giữ tài khoản đăng nhập",
+  displacedIdentityMovedToRecovery: "Đã bật hướng dẫn khôi phục cho tài khoản còn lại",
+  ignored: "Đã bỏ qua gợi ý",
+  plateHistoryReassigned: "Đã chuyển lịch sử biển số",
+  visitsReassigned: "Đã chuyển lượt rửa",
+  ordersReassigned: "Đã chuyển đơn rửa",
+  sourceArchivedWithHistory: "Đã lưu trữ hồ sơ nguồn cùng lịch sử",
+};
+
 function localDateTime(value: string) {
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString("vi-VN");
@@ -16,15 +63,33 @@ function localDateTime(value: string) {
 
 function ActionLabel({ value }: { value: string }) {
   const label: Record<string, string> = {
-    create: "Tạo mới",
-    update: "Cập nhật",
-    delete: "Xóa",
-    assign: "Phân quyền",
-    login: "Đăng nhập",
-    logout: "Đăng xuất",
-    bootstrap: "Khởi tạo quyền",
+    ...Object.fromEntries(AUDIT_ACTIONS.map(({ value: action, label: text }) => [action, text])),
   };
   return <span className="rounded-full bg-[#edf5f2] px-2.5 py-1 text-[10px] font-semibold text-[#3e756d]">{label[value] ?? value}</span>;
+}
+
+function moduleLabel(value: string) {
+  return AUDIT_MODULES.find((item) => item.value === value)?.label ?? value;
+}
+
+function duplicateEntityLabel(entityType: string) {
+  if (entityType === "customer_duplicate") return "Khách hàng trùng";
+  if (entityType === "vehicle_duplicate") return "Phương tiện trùng";
+  return entityType;
+}
+
+function duplicatePairLabel(entityId: string) {
+  const match = /^(customer|vehicle):(\d+):(\d+)$/.exec(entityId);
+  if (!match) return entityId;
+  return `Hồ sơ #${match[2]} ↔ #${match[3]}`;
+}
+
+function duplicateAuditValue(key: string, value: unknown) {
+  if (value == null) return "Không có";
+  if (typeof value === "boolean") return value ? "Có" : "Không";
+  if (typeof value === "number" && /(?:Id|ID)$/.test(key)) return `#${value}`;
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
 }
 
 export default function Logs() {
@@ -68,8 +133,8 @@ export default function Logs() {
       <Panel className="mb-5 p-4">
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
           <label className="relative xl:col-span-2"><span className="mb-1 block text-[10px] font-semibold text-[#718481]">Từ khóa</span><Search className="absolute left-3 top-[31px] h-4 w-4 text-[#8ba09d]" /><input value={draft.q} onChange={(event) => setDraft({ ...draft, q: event.target.value })} onKeyDown={(event) => { if (event.key === "Enter") applyFilters(); }} className={`${textInputClass()} pl-9`} placeholder="Người thao tác, hành động, bản ghi" aria-label="Tìm nhật ký" data-testid="input-audit-search" /></label>
-          <label><span className="mb-1 block text-[10px] font-semibold text-[#718481]">Module</span><select value={draft.module} onChange={(event) => setDraft({ ...draft, module: event.target.value })} className={textInputClass()} aria-label="Lọc module" data-testid="select-audit-module"><option value="">Tất cả module</option>{["tenancy", "auth", "customers", "vehicles", "sales", "incidents", "operations"].map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
-          <label><span className="mb-1 block text-[10px] font-semibold text-[#718481]">Hành động</span><select value={draft.action} onChange={(event) => setDraft({ ...draft, action: event.target.value })} className={textInputClass()} aria-label="Lọc hành động" data-testid="select-audit-action"><option value="">Tất cả hành động</option>{["create", "update", "delete", "assign", "login", "logout"].map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+          <label><span className="mb-1 block text-[10px] font-semibold text-[#718481]">Module</span><select value={draft.module} onChange={(event) => setDraft({ ...draft, module: event.target.value })} className={textInputClass()} aria-label="Lọc module" data-testid="select-audit-module"><option value="">Tất cả module</option>{AUDIT_MODULES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+          <label><span className="mb-1 block text-[10px] font-semibold text-[#718481]">Hành động</span><select value={draft.action} onChange={(event) => setDraft({ ...draft, action: event.target.value })} className={textInputClass()} aria-label="Lọc hành động" data-testid="select-audit-action"><option value="">Tất cả hành động</option>{AUDIT_ACTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
           <label><span className="mb-1 block text-[10px] font-semibold text-[#718481]">Từ ngày</span><input type="date" value={draft.from} onChange={(event) => setDraft({ ...draft, from: event.target.value })} className={textInputClass()} aria-label="Lọc từ ngày" data-testid="input-audit-from" /></label>
           <label><span className="mb-1 block text-[10px] font-semibold text-[#718481]">Đến ngày</span><input type="date" value={draft.to} onChange={(event) => setDraft({ ...draft, to: event.target.value })} className={textInputClass()} aria-label="Lọc đến ngày" data-testid="input-audit-to" /></label>
         </div>
@@ -94,10 +159,10 @@ export default function Logs() {
                       return <tr key={item.id} className="align-top" data-testid={`audit-row-${item.id}`}>
                         <td className="whitespace-nowrap px-4 py-3 text-xs text-[#607674]">{localDateTime(item.createdAt)}</td>
                         <td className="px-4 py-3"><p className="text-xs font-semibold text-[#3c5554]">{item.actorName}</p><p className="mt-1 text-[10px] text-[#879591]">{item.portalType}{item.userId ? ` · ${item.userId.slice(0, 8)}` : ""}</p></td>
-                        <td className="px-4 py-3"><p className="text-xs font-semibold text-[#405b59]">{item.module}</p><div className="mt-1"><ActionLabel value={item.action} /></div></td>
-                        <td className="px-4 py-3"><p className="text-xs font-medium text-[#405b59]">{item.entityType}</p><p className="mt-1 font-mono text-[10px] text-[#849492]">{item.entityId}</p></td>
+                        <td className="px-4 py-3"><p className="text-xs font-semibold text-[#405b59]">{moduleLabel(item.module)}</p><div className="mt-1"><ActionLabel value={item.action} /></div></td>
+                        <td className="px-4 py-3"><p className="text-xs font-medium text-[#405b59]">{item.module === "master_data_duplicates" ? duplicateEntityLabel(item.entityType) : item.entityType}</p><p className="mt-1 font-mono text-[10px] text-[#849492]">{item.module === "master_data_duplicates" ? duplicatePairLabel(item.entityId) : item.entityId}</p></td>
                         <td className="px-4 py-3"><button type="button" onClick={() => setExpandedId(expanded ? "" : item.id)} aria-expanded={expanded} className="inline-flex items-center gap-1 text-xs font-semibold text-[#438077] hover:text-[#205d57]" data-testid={`button-audit-details-${item.id}`}>{expanded ? "Ẩn" : "Xem"}<ChevronDown className={`h-3.5 w-3.5 transition-transform ${expanded ? "rotate-180" : ""}`} /></button>
-                          {expanded && <div className="mt-3 grid gap-2 xl:grid-cols-2"><AuditSnapshot title="Giá trị trước" value={item.beforeData} /><AuditSnapshot title="Giá trị sau" value={item.afterData} /></div>}
+                          {expanded && <div className="mt-3 grid gap-2 xl:grid-cols-2"><AuditSnapshot title="Giá trị trước" value={item.beforeData} module={item.module} /><AuditSnapshot title="Giá trị sau" value={item.afterData} module={item.module} /></div>}
                         </td>
                       </tr>;
                     })}
@@ -111,6 +176,21 @@ export default function Logs() {
   );
 }
 
-function AuditSnapshot({ title, value }: { title: string; value: Record<string, unknown> | null }) {
-  return <div className="min-w-64 rounded-lg border border-[#e2ebe7] bg-[#f8fbf9] p-3"><p className="mb-2 text-[9px] font-bold uppercase tracking-[.1em] text-[#7a8d88]">{title}</p><pre className="max-h-52 overflow-auto whitespace-pre-wrap break-words text-[10px] leading-5 text-[#526c6b]" data-testid={`text-audit-snapshot-${title === "Giá trị trước" ? "before" : "after"}`}>{value ? JSON.stringify(value, null, 2) : "Không có dữ liệu"}</pre></div>;
+function AuditSnapshot({ title, value, module }: { title: string; value: Record<string, unknown> | null; module: string }) {
+  const testId = `text-audit-snapshot-${title === "Giá trị trước" ? "before" : "after"}`;
+  return <div className="min-w-64 rounded-lg border border-[#e2ebe7] bg-[#f8fbf9] p-3">
+    <p className="mb-2 text-[9px] font-bold uppercase tracking-[.1em] text-[#7a8d88]">{title}</p>
+    {module === "master_data_duplicates" && value ? (
+      <dl className="max-h-52 space-y-2 overflow-auto" data-testid={testId}>
+        {Object.entries(value).map(([key, fieldValue]) => (
+          <div key={key} className="flex items-start justify-between gap-3 border-b border-[#e7efeb] pb-1.5 text-[10px] leading-4 last:border-b-0">
+            <dt className="text-[#718481]">{DUPLICATE_AUDIT_LABELS[key] ?? key}</dt>
+            <dd className="text-right font-semibold text-[#405b59]" data-testid={`text-audit-value-${key}`}>{duplicateAuditValue(key, fieldValue)}</dd>
+          </div>
+        ))}
+      </dl>
+    ) : (
+      <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-words text-[10px] leading-5 text-[#526c6b]" data-testid={testId}>{value ? JSON.stringify(value, null, 2) : "Không có dữ liệu"}</pre>
+    )}
+  </div>;
 }
