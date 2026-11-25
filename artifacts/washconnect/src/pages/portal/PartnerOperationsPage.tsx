@@ -1,14 +1,17 @@
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useLocation } from "wouter";
+import { useQueryClient } from "@tanstack/react-query";
 import { Activity, AlertCircle, ArrowRight, Banknote, Clock3, FileCheck2, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
 import {
   getGetBranchSettlementTermsQueryKey,
   getGetDailyOperationSettlementQueryKey,
   getListOperationTransactionsQueryKey,
+  getListOperationRefundRequestsQueryKey,
   getListBranchesQueryKey,
   getListLocationsQueryKey,
   getListOperationVisitsQueryKey,
   useCloseDailyOperationSettlement,
+  useCreateOperationRefundRequest,
   useGetBranchSettlementTerms,
   useGetDailyOperationSettlement,
   useListOperationTransactions,
@@ -21,6 +24,7 @@ import {
 } from "@workspace/api-client-react";
 import { Module, PageHeading, Panel, QueryState, StatusTag, isPartner, isSuperAdmin, textInputClass, usePortalAuth } from "@/components/portal/PortalPrimitives";
 import { AnprReviewPanel } from "@/components/portal/AnprReviewPanel";
+import { PartnerCashSettingsPanel, PartnerRefundRequestsPanel } from "@/components/portal/OperationFinancePanels";
 import OperationsWorkflow from "../operations-shared";
 
 type QueueFilter = "all" | "waiting" | "active" | "completed";
@@ -73,7 +77,12 @@ export function PartnerOperationsPage({ authContext, view = "operations" }: { au
   const [payoutReference, setPayoutReference] = useState("");
   const [financeNotice, setFinanceNotice] = useState("");
   const [financeError, setFinanceError] = useState("");
+  const [refundTargetId, setRefundTargetId] = useState<number | null>(null);
+  const [refundAmount, setRefundAmount] = useState("");
+  const [refundReason, setRefundReason] = useState("");
   const branchId = branches.some((branch) => branch.id === selectedBranch) ? selectedBranch! : branches[0]?.id ?? 0;
+  const selectedLocationId = locationsQuery.data?.find((location) => location.legacyBranchId === branchId)?.id;
+  const queryClient = useQueryClient();
   const visitsQuery = useListOperationVisits(
     { branchId },
     { query: { queryKey: getListOperationVisitsQueryKey({ branchId }), enabled: branchId > 0 && (admin || partner) && view !== "finance", refetchInterval: 12000 } },
@@ -105,6 +114,7 @@ export function PartnerOperationsPage({ authContext, view = "operations" }: { au
   const closeSettlement = useCloseDailyOperationSettlement();
   const saveTerms = useSetBranchSettlementTerms();
   const markPaid = useMarkDailyOperationSettlementPaid();
+  const createRefundRequest = useCreateOperationRefundRequest();
   const branchLoading = (partner && locationsQuery.isLoading) || (admin && branchesQuery.isLoading);
   const branchError = (locationsQuery.isError && partner) || (branchesQuery.isError && admin);
   useEffect(() => {
@@ -152,6 +162,32 @@ export function PartnerOperationsPage({ authContext, view = "operations" }: { au
       onSuccess: () => { setFinanceNotice("Đã ghi nhận chi trả cho đối tác."); setPayoutReference(""); refreshFinance(); },
       onError: (error) => setFinanceError(mutationError(error)),
     });
+  };
+  const submitRefundRequest = async (transactionId: number, refundableAmount: number) => {
+    const amount = Number(refundAmount);
+    const reason = refundReason.trim();
+    if (!Number.isFinite(amount) || amount <= 0 || amount > refundableAmount || reason.length < 3) {
+      setFinanceError("Nhập số tiền không vượt số dư được hoàn và lý do từ 3 ký tự trở lên.");
+      return;
+    }
+    setFinanceError("");
+    setFinanceNotice("");
+    try {
+      await createRefundRequest.mutateAsync({
+        id: transactionId,
+        data: { branchId, amount, reason, idempotencyKey: crypto.randomUUID() },
+      });
+      setFinanceNotice("Đã gửi yêu cầu hoàn tiền cho Super Admin. Số tiền này được giữ chỗ trong lúc chờ quyết định.");
+      setRefundTargetId(null);
+      setRefundAmount("");
+      setRefundReason("");
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getListOperationTransactionsQueryKey(transactionsParams) }),
+        queryClient.invalidateQueries({ queryKey: getListOperationRefundRequestsQueryKey({ branchId }) }),
+      ]);
+    } catch (error) {
+      setFinanceError(mutationError(error));
+    }
   };
 
   if (!admin && !partner) return <Module><PageHeading eyebrow="Vận hành tại cơ sở" title="Vận hành đối tác" description="Hàng đợi lượt xe trong phạm vi được cấp quyền." /><Panel className="p-8 text-center"><p className="text-sm font-semibold text-[#334b4d]">{authQuery.isLoading ? "Đang kiểm tra quyền truy cập…" : "Bạn không có quyền truy cập vận hành"}</p><p className="mt-1 text-xs text-[#7b8e8c]">Trang này yêu cầu vai trò Quản trị viên cấp cao hoặc Đối tác.</p></Panel></Module>;
@@ -206,6 +242,10 @@ export function PartnerOperationsPage({ authContext, view = "operations" }: { au
         </>}
         <section className="mt-8" data-testid="partner-finance-section">
           {view === "finance" && partner && <div className="mb-4 rounded-lg border border-[#ead7a8] bg-[#fff8e9] px-4 py-3 text-xs leading-5 text-[#806826]" role="note">Đang kết nối giao dịch và đối soát theo ngày tại trạm. Cổng thanh toán trực tuyến và đối soát kỳ cho toàn đối tác chưa được kết nối.</div>}
+          {view === "finance" && partner && <>
+            <PartnerCashSettingsPanel locationId={selectedLocationId} />
+            <PartnerRefundRequestsPanel branchId={branchId} />
+          </>}
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#4b8179]">Tài chính chi nhánh</p><h2 className="mt-1 text-xl font-semibold tracking-tight text-[#294346]">Giao dịch & đối soát</h2><p className="mt-1 text-xs text-[#7d8f8c]">Chỉ ghi nhận sổ nội bộ; không gọi cổng thanh toán hay chuyển tiền ngân hàng.</p></div>
             <label className="flex items-center gap-2 text-xs font-semibold text-[#718481]">Ngày kinh doanh<input type="date" value={settlementDate} onChange={(event) => setSettlementDate(event.target.value)} className={`${textInputClass()} w-auto`} /></label>
@@ -233,7 +273,74 @@ export function PartnerOperationsPage({ authContext, view = "operations" }: { au
               </Panel>
               <Panel className="overflow-hidden">
                 <div className="flex items-center justify-between border-b border-[#e4ece9] px-4 py-4 sm:px-5"><div><h3 className="font-semibold text-[#2c4547]">Sổ giao dịch chi nhánh</h3><p className="mt-1 text-xs text-[#82918f]">Tối đa 200 giao dịch trong ngày đã chọn</p></div><button onClick={refreshFinance} className="rounded-lg border border-[#d5e1de] bg-white p-2 text-[#66817c]" aria-label="Làm mới giao dịch"><RefreshCw size={15} /></button></div>
-                {transactionsQuery.isLoading ? <QueryState loading onRetry={() => void transactionsQuery.refetch()} /> : transactionsQuery.isError ? <QueryState loading={false} error={transactionsQuery.error} onRetry={() => void transactionsQuery.refetch()} /> : dailyTransactions.length === 0 ? <QueryState loading={false} onRetry={() => void transactionsQuery.refetch()} empty emptyTitle="Chưa có giao dịch trong ngày" /> : <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left"><thead><tr className="bg-[#f2f7f5] text-[10px] uppercase tracking-[.14em] text-[#718481]"><th className="px-5 py-3 font-bold">Mã / thời gian</th><th className="px-5 py-3 font-bold">Loại giao dịch</th><th className="px-5 py-3 font-bold">Phương thức</th><th className="px-5 py-3 text-right font-bold">Số tiền</th><th className="px-5 py-3 font-bold">Trạng thái</th></tr></thead><tbody className="divide-y divide-[#edf1ef]">{dailyTransactions.map((transaction) => <tr key={transaction.id}><td className="px-5 py-3"><p className="font-mono text-xs font-semibold text-[#355153]">{transaction.publicId}</p><p className="mt-1 text-[10px] text-[#879693]">{new Date(transaction.createdAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</p></td><td className="px-5 py-3 text-xs text-[#5b706d]">{transaction.transactionType === "payment" ? "Thu tiền" : transaction.transactionType === "refund" ? `Hoàn tiền${transaction.reason ? ` · ${transaction.reason}` : ""}` : transaction.transactionType === "benefit_redemption" ? "Sử dụng gói" : transaction.transactionType === "corporate_credit" ? "Công nợ doanh nghiệp" : "Điều chỉnh"}</td><td className="px-5 py-3 text-xs text-[#5b706d]">{paymentNames[transaction.paymentMethod] ?? transaction.paymentMethod}</td><td className={`px-5 py-3 text-right text-xs font-semibold tabular-nums ${transaction.amount < 0 ? "text-[#a45245]" : "text-[#315b50]"}`}>{money(transaction.amount)}</td><td className="px-5 py-3"><StatusTag value={transaction.status} /></td></tr>)}</tbody></table></div>}
+                 {transactionsQuery.isLoading ? (
+                   <QueryState loading onRetry={() => void transactionsQuery.refetch()} />
+                 ) : transactionsQuery.isError ? (
+                   <QueryState loading={false} error={transactionsQuery.error} onRetry={() => void transactionsQuery.refetch()} />
+                 ) : dailyTransactions.length === 0 ? (
+                   <QueryState loading={false} onRetry={() => void transactionsQuery.refetch()} empty emptyTitle="Chưa có giao dịch trong ngày" />
+                 ) : (
+                   <div className="overflow-x-auto">
+                     <table className="w-full min-w-[940px] text-left">
+                       <thead><tr className="bg-[#f2f7f5] text-[10px] uppercase tracking-[.14em] text-[#718481]">
+                         <th className="px-5 py-3 font-bold">Mã / thời gian</th>
+                         <th className="px-5 py-3 font-bold">Loại giao dịch</th>
+                         <th className="px-5 py-3 font-bold">Phương thức</th>
+                         <th className="px-5 py-3 text-right font-bold">Số tiền</th>
+                         <th className="px-5 py-3 font-bold">Trạng thái</th>
+                         {partner && view === "finance" && <th className="px-5 py-3 font-bold">Thao tác</th>}
+                       </tr></thead>
+                       <tbody className="divide-y divide-[#edf1ef]">
+                         {dailyTransactions.map((transaction) => {
+                           const refundableAmount = transaction.refundableAmount ?? 0;
+                           const pendingRefundAmount = transaction.pendingRefundAmount ?? 0;
+                           return <Fragment key={transaction.id}>
+                             <tr data-testid={`finance-transaction-${transaction.id}`}>
+                               <td className="px-5 py-3">
+                                 <p className="font-mono text-xs font-semibold text-[#355153]">{transaction.publicId}</p>
+                                 <p className="mt-1 text-[10px] text-[#879693]">{new Date(transaction.createdAt).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</p>
+                               </td>
+                               <td className="px-5 py-3 text-xs text-[#5b706d]">
+                                 {transaction.transactionType === "payment" ? "Thu tiền"
+                                   : transaction.transactionType === "refund" ? `Hoàn tiền${transaction.reason ? ` · ${transaction.reason}` : ""}`
+                                     : transaction.transactionType === "refund_request" ? `Yêu cầu hoàn tiền${transaction.reason ? ` · ${transaction.reason}` : ""}`
+                                       : transaction.transactionType === "benefit_redemption" ? "Sử dụng gói"
+                                         : transaction.transactionType === "corporate_credit" ? "Công nợ doanh nghiệp" : "Điều chỉnh"}
+                               </td>
+                               <td className="px-5 py-3 text-xs text-[#5b706d]">{paymentNames[transaction.paymentMethod] ?? transaction.paymentMethod}</td>
+                               <td className={`px-5 py-3 text-right text-xs font-semibold tabular-nums ${transaction.amount < 0 ? "text-[#a45245]" : "text-[#315b50]"}`}>
+                                 {money(transaction.amount)}
+                                 {transaction.transactionType === "payment" && pendingRefundAmount > 0 && <p className="mt-1 text-[10px] font-normal text-[#957233]">Đang giữ chỗ {money(pendingRefundAmount)}</p>}
+                               </td>
+                               <td className="px-5 py-3"><StatusTag value={transaction.status} /></td>
+                               {partner && view === "finance" && <td className="px-5 py-3">
+                                 {transaction.transactionType === "payment" && refundableAmount > 0
+                                   ? <button type="button" onClick={() => { setRefundTargetId(transaction.id); setRefundAmount(String(refundableAmount)); setRefundReason(""); setFinanceError(""); }} className="rounded-lg border border-[#d5e1de] bg-white px-3 py-2 text-[11px] font-semibold text-[#31575a] hover:bg-[#f6faf8]" data-testid={`button-request-refund-${transaction.id}`}>Đề nghị hoàn</button>
+                                   : transaction.transactionType === "payment" && pendingRefundAmount > 0
+                                     ? <span className="text-[10px] text-[#957233]">Đang chờ quyết định</span>
+                                     : <span className="text-[10px] text-[#9aa8a5]">—</span>}
+                               </td>}
+                             </tr>
+                             {refundTargetId === transaction.id && <tr>
+                               <td colSpan={partner && view === "finance" ? 6 : 5} className="bg-[#f7faf8] px-5 py-4">
+                                 <form onSubmit={(event) => { event.preventDefault(); void submitRefundRequest(transaction.id, refundableAmount); }} className="grid gap-3 sm:grid-cols-[180px_minmax(0,1fr)_auto_auto] sm:items-end" data-testid={`form-refund-request-${transaction.id}`}>
+                                   <label className="text-[11px] font-semibold text-[#718481]">Số tiền đề nghị
+                                     <input type="number" min="0.01" max={refundableAmount} step="0.01" value={refundAmount} onChange={(event) => setRefundAmount(event.target.value)} className={`${textInputClass()} mt-1`} required />
+                                   </label>
+                                   <label className="text-[11px] font-semibold text-[#718481]">Lý do hoàn tiền
+                                     <input value={refundReason} onChange={(event) => setRefundReason(event.target.value)} maxLength={300} minLength={3} className={`${textInputClass()} mt-1`} placeholder="Nhập lý do từ 3 ký tự" required />
+                                   </label>
+                                   <button type="submit" disabled={createRefundRequest.isPending} className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#176c70] px-3 text-xs font-semibold text-white disabled:opacity-50">{createRefundRequest.isPending ? "Đang gửi…" : "Gửi yêu cầu"}</button>
+                                   <button type="button" onClick={() => setRefundTargetId(null)} className="inline-flex h-10 items-center justify-center rounded-lg border border-[#d5e1de] bg-white px-3 text-xs font-semibold text-[#66817c]">Hủy</button>
+                                 </form>
+                               </td>
+                             </tr>}
+                           </Fragment>;
+                         })}
+                       </tbody>
+                     </table>
+                   </div>
+                 )}
               </Panel>
             </>
           )}

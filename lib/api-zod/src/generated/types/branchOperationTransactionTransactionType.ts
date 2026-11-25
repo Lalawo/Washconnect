@@ -12,6 +12,7 @@ export type BranchOperationTransactionTransactionType = typeof BranchOperationTr
 export const BranchOperationTransactionTransactionType = {
   payment: 'payment',
   refund: 'refund',
+  refund_request: 'refund_request',
   adjustment: 'adjustment',
   benefit_redemption: 'benefit_redemption',
   corporate_credit: 'corporate_credit',

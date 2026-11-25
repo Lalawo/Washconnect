@@ -324,6 +324,7 @@ export type BranchOperationTransactionTransactionType = typeof BranchOperationTr
 export const BranchOperationTransactionTransactionType = {
   payment: 'payment',
   refund: 'refund',
+  refund_request: 'refund_request',
   adjustment: 'adjustment',
   benefit_redemption: 'benefit_redemption',
   corporate_credit: 'corporate_credit',
@@ -369,6 +370,98 @@ export interface BranchOperationTransaction {
   /** @nullable */
   reference: string | null;
   createdAt: string;
+  /** @minimum 0 */
+  refundableAmount?: number;
+  /** @minimum 0 */
+  pendingRefundAmount?: number;
+}
+
+export type OperationRefundRequestPaymentMethod = typeof OperationRefundRequestPaymentMethod[keyof typeof OperationRefundRequestPaymentMethod];
+
+
+export const OperationRefundRequestPaymentMethod = {
+  cash: 'cash',
+  qr: 'qr',
+  wallet: 'wallet',
+  package: 'package',
+  corporate: 'corporate',
+} as const;
+
+export type OperationRefundRequestStatus = typeof OperationRefundRequestStatus[keyof typeof OperationRefundRequestStatus];
+
+
+export const OperationRefundRequestStatus = {
+  requested: 'requested',
+  approved: 'approved',
+  rejected: 'rejected',
+  processed: 'processed',
+} as const;
+
+export interface OperationRefundRequest {
+  id: number;
+  publicId: string;
+  branchId: number;
+  originalTransactionId: number;
+  /** @nullable */
+  originalTransactionPublicId: string | null;
+  /** @nullable */
+  customerId: number | null;
+  paymentMethod: OperationRefundRequestPaymentMethod;
+  /** @exclusiveMinimum 0 */
+  amount: number;
+  reason: string;
+  status: OperationRefundRequestStatus;
+  /** @nullable */
+  requestedByName: string | null;
+  requestedAt: string;
+  /** @nullable */
+  decisionNote: string | null;
+  /** @nullable */
+  reviewedByName: string | null;
+  /** @nullable */
+  reviewedAt: string | null;
+  /** @nullable */
+  processedReference: string | null;
+}
+
+export interface OperationRefundRequestInput {
+  /** @minimum 1 */
+  branchId: number;
+  /**
+     * @minimum 0.01
+     * @maximum 1000000000
+     */
+  amount: number;
+  /**
+     * @minLength 3
+     * @maxLength 300
+     */
+  reason: string;
+  /**
+     * @minLength 8
+     * @maxLength 100
+     */
+  idempotencyKey: string;
+}
+
+export interface OperationRefundDecisionInput {
+  /** @minimum 1 */
+  branchId: number;
+  /**
+     * @minLength 1
+     * @maxLength 300
+     */
+  note?: string;
+}
+
+export interface OperationRefundProcessInput {
+  /** @minimum 1 */
+  branchId: number;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  manualReference: string;
 }
 
 export interface OperationRefundInput {
@@ -7198,6 +7291,22 @@ export interface LocationPaymentMethodInput {
   terminalReference: string;
 }
 
+export interface LocationCashSetting {
+  locationId: string;
+  locationName: string;
+  enabled: boolean;
+  effectiveEnabled: boolean;
+  canEnable: boolean;
+  /** @nullable */
+  blockedReason: string | null;
+  /** @nullable */
+  updatedAt: string | null;
+}
+
+export interface LocationCashSettingInput {
+  enabled: boolean;
+}
+
 export type ListIncidentsParams = {
 /**
  * @minimum 1
@@ -7754,6 +7863,24 @@ export type ListOperationTransactionsParams = {
 branchId: number;
 date?: string;
 };
+
+export type ListOperationRefundRequestsParams = {
+/**
+ * @minimum 1
+ */
+branchId: number;
+status?: ListOperationRefundRequestsStatus;
+};
+
+export type ListOperationRefundRequestsStatus = typeof ListOperationRefundRequestsStatus[keyof typeof ListOperationRefundRequestsStatus];
+
+
+export const ListOperationRefundRequestsStatus = {
+  requested: 'requested',
+  approved: 'approved',
+  rejected: 'rejected',
+  processed: 'processed',
+} as const;
 
 export type GetBranchSettlementTermsParams = {
 /**

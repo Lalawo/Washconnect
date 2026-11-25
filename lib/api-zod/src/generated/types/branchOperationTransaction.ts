@@ -37,4 +37,8 @@ export interface BranchOperationTransaction {
   /** @nullable */
   reference: string | null;
   createdAt: string;
+  /** @minimum 0 */
+  refundableAmount?: number;
+  /** @minimum 0 */
+  pendingRefundAmount?: number;
 }

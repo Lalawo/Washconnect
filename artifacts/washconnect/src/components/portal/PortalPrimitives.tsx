@@ -87,6 +87,10 @@ export function StatusTag({ value }: { value: string }) {
     closed: "Đã đóng",
     inactive: "Không hoạt động",
     disabled: "Đã vô hiệu hóa",
+    requested: "Chờ Super Admin duyệt",
+    approved: "Đã duyệt · chờ ghi nhận",
+    rejected: "Đã từ chối",
+    processed: "Đã ghi nhận xử lý",
     "waiting": "Đang chờ",
     "assigned": "Đã phân công",
     "washing": "Đang rửa",
@@ -95,11 +99,11 @@ export function StatusTag({ value }: { value: string }) {
     "handed over": "Đã bàn giao",
     "exited": "Đã rời trạm",
   };
-  const tone = ["active", "open", "paid", "recorded"].includes(normalized)
+  const tone = ["active", "open", "paid", "recorded", "processed"].includes(normalized)
     ? "border-[#c3e5d8] bg-[#eef8f2] text-[#237152] before:bg-[#3c9a70]"
-    : ["suspended", "maintenance", "critical", "error", "refunded"].includes(normalized)
+    : ["suspended", "maintenance", "critical", "error", "refunded", "rejected"].includes(normalized)
       ? "border-[#efd5cf] bg-[#fff3ef] text-[#a44e3d] before:bg-[#c96b58]"
-      : ["unassigned", "pending", "warning", "terms_missing", "receivable", "partially_refunded"].includes(normalized)
+      : ["unassigned", "pending", "warning", "terms_missing", "receivable", "partially_refunded", "requested", "approved"].includes(normalized)
         ? "border-[#eadcb4] bg-[#fff9e9] text-[#876a1f] before:bg-[#c39b3c]"
         : "border-[#dce4e2] bg-[#f2f6f4] text-[#627572] before:bg-[#829590]";
   return <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-semibold tracking-[.01em] before:h-1.5 before:w-1.5 before:shrink-0 before:rounded-full ${tone}`}>{labels[normalized] ?? (value || "Không xác định")}</span>;

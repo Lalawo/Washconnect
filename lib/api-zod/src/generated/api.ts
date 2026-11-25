@@ -1636,6 +1636,46 @@ export const SetLocationPaymentMethodResponse = zod.object({
 
 
 /**
+ * @summary Get the cash acceptance setting for an authorized location
+ */
+export const GetLocationCashSettingParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const GetLocationCashSettingResponse = zod.object({
+  "locationId": zod.string().uuid(),
+  "locationName": zod.string(),
+  "enabled": zod.boolean(),
+  "effectiveEnabled": zod.boolean(),
+  "canEnable": zod.boolean(),
+  "blockedReason": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Enable or disable cash acceptance at an authorized location
+ */
+export const UpdateLocationCashSettingParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const UpdateLocationCashSettingBody = zod.object({
+  "enabled": zod.boolean()
+})
+
+export const UpdateLocationCashSettingResponse = zod.object({
+  "locationId": zod.string().uuid(),
+  "locationName": zod.string(),
+  "enabled": zod.boolean(),
+  "effectiveEnabled": zod.boolean(),
+  "canEnable": zod.boolean(),
+  "blockedReason": zod.string().nullable(),
+  "updatedAt": zod.coerce.date().nullable()
+})
+
+
+/**
  * @summary List proposed franchise locations in the user's permitted partner scope
  */
 export const listFranchiseLocationProposalsQueryQMax = 160;
@@ -8825,6 +8865,12 @@ export const ListOperationTransactionsQueryParams = zod.object({
   "date": zod.date().optional()
 })
 
+export const listOperationTransactionsResponseRefundableAmountMin = 0;
+
+export const listOperationTransactionsResponsePendingRefundAmountMin = 0;
+
+
+
 export const ListOperationTransactionsResponseItem = zod.object({
   "id": zod.number(),
   "publicId": zod.string(),
@@ -8835,7 +8881,7 @@ export const ListOperationTransactionsResponseItem = zod.object({
   "sessionId": zod.number().nullable(),
   "customerId": zod.number().nullable(),
   "originalTransactionId": zod.number().nullable(),
-  "transactionType": zod.enum(['payment', 'refund', 'adjustment', 'benefit_redemption', 'corporate_credit']),
+  "transactionType": zod.enum(['payment', 'refund', 'refund_request', 'adjustment', 'benefit_redemption', 'corporate_credit']),
   "paymentMethod": zod.enum(['cash', 'qr', 'wallet', 'package', 'corporate']),
   "amount": zod.number(),
   "status": zod.string(),
@@ -8843,9 +8889,210 @@ export const ListOperationTransactionsResponseItem = zod.object({
   "actorId": zod.string().nullable(),
   "reason": zod.string().nullable(),
   "reference": zod.string().nullable(),
-  "createdAt": zod.string()
+  "createdAt": zod.string(),
+  "refundableAmount": zod.number().min(listOperationTransactionsResponseRefundableAmountMin).optional(),
+  "pendingRefundAmount": zod.number().min(listOperationTransactionsResponsePendingRefundAmountMin).optional()
 })
 export const ListOperationTransactionsResponse = zod.array(ListOperationTransactionsResponseItem)
+
+
+/**
+ * @summary List refund requests for one authorized branch
+ */
+
+
+
+export const ListOperationRefundRequestsQueryParams = zod.object({
+  "branchId": zod.coerce.number().min(1),
+  "status": zod.enum(['requested', 'approved', 'rejected', 'processed']).optional()
+})
+
+export const listOperationRefundRequestsResponseAmountExclusiveMin = 0;
+
+
+
+export const ListOperationRefundRequestsResponseItem = zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "branchId": zod.number(),
+  "originalTransactionId": zod.number(),
+  "originalTransactionPublicId": zod.string().nullable(),
+  "customerId": zod.number().nullable(),
+  "paymentMethod": zod.enum(['cash', 'qr', 'wallet', 'package', 'corporate']),
+  "amount": zod.number().gt(listOperationRefundRequestsResponseAmountExclusiveMin),
+  "reason": zod.string(),
+  "status": zod.enum(['requested', 'approved', 'rejected', 'processed']),
+  "requestedByName": zod.string().nullable(),
+  "requestedAt": zod.coerce.date(),
+  "decisionNote": zod.string().nullable(),
+  "reviewedByName": zod.string().nullable(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "processedReference": zod.string().nullable()
+})
+export const ListOperationRefundRequestsResponse = zod.array(ListOperationRefundRequestsResponseItem)
+
+
+/**
+ * @summary Submit a scoped refund request for a branch transaction
+ */
+
+
+
+export const CreateOperationRefundRequestParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+
+export const createOperationRefundRequestBodyAmountMin = 0.01;
+export const createOperationRefundRequestBodyAmountMax = 1000000000;
+
+export const createOperationRefundRequestBodyReasonMin = 3;
+export const createOperationRefundRequestBodyReasonMax = 300;
+
+export const createOperationRefundRequestBodyIdempotencyKeyMin = 8;
+export const createOperationRefundRequestBodyIdempotencyKeyMax = 100;
+
+
+
+export const CreateOperationRefundRequestBody = zod.object({
+  "branchId": zod.number().min(1),
+  "amount": zod.number().min(createOperationRefundRequestBodyAmountMin).max(createOperationRefundRequestBodyAmountMax),
+  "reason": zod.string().min(createOperationRefundRequestBodyReasonMin).max(createOperationRefundRequestBodyReasonMax),
+  "idempotencyKey": zod.string().min(createOperationRefundRequestBodyIdempotencyKeyMin).max(createOperationRefundRequestBodyIdempotencyKeyMax)
+})
+
+
+/**
+ * @summary Approve a partner refund request
+ */
+
+
+
+export const ApproveOperationRefundRequestParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+
+export const approveOperationRefundRequestBodyNoteMax = 300;
+
+
+
+export const ApproveOperationRefundRequestBody = zod.object({
+  "branchId": zod.number().min(1),
+  "note": zod.string().min(1).max(approveOperationRefundRequestBodyNoteMax).optional()
+})
+
+export const approveOperationRefundRequestResponseAmountExclusiveMin = 0;
+
+
+
+export const ApproveOperationRefundRequestResponse = zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "branchId": zod.number(),
+  "originalTransactionId": zod.number(),
+  "originalTransactionPublicId": zod.string().nullable(),
+  "customerId": zod.number().nullable(),
+  "paymentMethod": zod.enum(['cash', 'qr', 'wallet', 'package', 'corporate']),
+  "amount": zod.number().gt(approveOperationRefundRequestResponseAmountExclusiveMin),
+  "reason": zod.string(),
+  "status": zod.enum(['requested', 'approved', 'rejected', 'processed']),
+  "requestedByName": zod.string().nullable(),
+  "requestedAt": zod.coerce.date(),
+  "decisionNote": zod.string().nullable(),
+  "reviewedByName": zod.string().nullable(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "processedReference": zod.string().nullable()
+})
+
+
+/**
+ * @summary Reject a partner refund request with a reason
+ */
+
+
+
+export const RejectOperationRefundRequestParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+
+export const rejectOperationRefundRequestBodyNoteMax = 300;
+
+
+
+export const RejectOperationRefundRequestBody = zod.object({
+  "branchId": zod.number().min(1),
+  "note": zod.string().min(1).max(rejectOperationRefundRequestBodyNoteMax).optional()
+})
+
+export const rejectOperationRefundRequestResponseAmountExclusiveMin = 0;
+
+
+
+export const RejectOperationRefundRequestResponse = zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "branchId": zod.number(),
+  "originalTransactionId": zod.number(),
+  "originalTransactionPublicId": zod.string().nullable(),
+  "customerId": zod.number().nullable(),
+  "paymentMethod": zod.enum(['cash', 'qr', 'wallet', 'package', 'corporate']),
+  "amount": zod.number().gt(rejectOperationRefundRequestResponseAmountExclusiveMin),
+  "reason": zod.string(),
+  "status": zod.enum(['requested', 'approved', 'rejected', 'processed']),
+  "requestedByName": zod.string().nullable(),
+  "requestedAt": zod.coerce.date(),
+  "decisionNote": zod.string().nullable(),
+  "reviewedByName": zod.string().nullable(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "processedReference": zod.string().nullable()
+})
+
+
+/**
+ * @summary Record an approved manual refund and its external reference
+ */
+
+
+
+export const ProcessOperationRefundRequestParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+
+export const processOperationRefundRequestBodyManualReferenceMin = 2;
+export const processOperationRefundRequestBodyManualReferenceMax = 120;
+
+
+
+export const ProcessOperationRefundRequestBody = zod.object({
+  "branchId": zod.number().min(1),
+  "manualReference": zod.string().min(processOperationRefundRequestBodyManualReferenceMin).max(processOperationRefundRequestBodyManualReferenceMax)
+})
+
+export const processOperationRefundRequestResponseAmountExclusiveMin = 0;
+
+
+
+export const ProcessOperationRefundRequestResponse = zod.object({
+  "id": zod.number(),
+  "publicId": zod.string(),
+  "branchId": zod.number(),
+  "originalTransactionId": zod.number(),
+  "originalTransactionPublicId": zod.string().nullable(),
+  "customerId": zod.number().nullable(),
+  "paymentMethod": zod.enum(['cash', 'qr', 'wallet', 'package', 'corporate']),
+  "amount": zod.number().gt(processOperationRefundRequestResponseAmountExclusiveMin),
+  "reason": zod.string(),
+  "status": zod.enum(['requested', 'approved', 'rejected', 'processed']),
+  "requestedByName": zod.string().nullable(),
+  "requestedAt": zod.coerce.date(),
+  "decisionNote": zod.string().nullable(),
+  "reviewedByName": zod.string().nullable(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "processedReference": zod.string().nullable()
+})
 
 
 /**

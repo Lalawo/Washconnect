@@ -64,6 +64,7 @@ import {
   Sparkles,
   X,
 } from "lucide-react";
+import { BranchRefundReviewPanel } from "@/components/portal/OperationFinancePanels";
 
 type SalesView = "orders" | "receipts" | "refunds" | "ledger";
 type ReceiptMethod = PaymentReceiptInput["paymentMethod"];
@@ -478,15 +479,18 @@ export default function SalesPaymentsPage({ view }: { view: SalesView }) {
         {view === "ledger" ? (
           <PaymentLedgerWorkspace onOrderSelect={(id) => { setSelectedId(id); setFocusedRecord(null); }} />
         ) : view === "receipts" || view === "refunds" ? (
-          <ReviewQueueWorkspace
-            kind={view}
-            selectedOrderId={selectedId}
-            focusedRecordId={focusedRecord?.kind === view ? focusedRecord.id : null}
-            onSelect={(orderId, recordId) => {
-              setSelectedId(orderId);
-              setFocusedRecord({ kind: view, id: recordId });
-            }}
-          />
+          <div className="min-w-0">
+            <ReviewQueueWorkspace
+              kind={view}
+              selectedOrderId={selectedId}
+              focusedRecordId={focusedRecord?.kind === view ? focusedRecord.id : null}
+              onSelect={(orderId, recordId) => {
+                setSelectedId(orderId);
+                setFocusedRecord({ kind: view, id: recordId });
+              }}
+            />
+            {view === "refunds" && <BranchRefundReviewPanel />}
+          </div>
         ) : (
         <section className="min-w-0 overflow-hidden rounded-xl border border-[#dce7e3] bg-white shadow-[0_5px_18px_rgba(31,61,58,.035)]">
           <div className="border-b border-[#e8eeeb] px-4 pt-4 sm:px-5">

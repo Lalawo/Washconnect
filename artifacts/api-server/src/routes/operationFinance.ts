@@ -1,15 +1,34 @@
 import { Router, type IRouter, type Response } from "express";
+import { randomUUID } from "node:crypto";
 import {
+  ApproveOperationRefundRequestBody,
+  ApproveOperationRefundRequestParams,
+  ApproveOperationRefundRequestResponse,
+  CreateOperationRefundRequestBody,
+  CreateOperationRefundRequestParams,
+  ListOperationRefundRequestsQueryParams,
+  ListOperationRefundRequestsResponse,
+  ProcessOperationRefundRequestBody,
+  ProcessOperationRefundRequestParams,
+  ProcessOperationRefundRequestResponse,
+  RejectOperationRefundRequestBody,
+  RejectOperationRefundRequestParams,
+  RejectOperationRefundRequestResponse,
+} from "@workspace/api-zod";
+import {
+  appUsersTable,
+  auditLogsTable,
   branchSettlementTermsTable,
   branchTransactionsTable,
   dailySettlementsTable,
   db,
+  locationsTable,
   operationShiftsTable,
   transactionsTable,
   usersTable,
   washOrdersTable,
 } from "@workspace/db";
-import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { AccessContext } from "../lib/access-control";
 
@@ -63,6 +82,7 @@ function withNumericValues<T extends Record<string, unknown>>(row: T) {
     "openingCash", "expectedCash", "countedCash", "variance", "amount",
     "platformFeePercent", "partnerSharePercent", "grossCollected", "refunds",
     "adjustments", "receivables", "netCollected", "platformFee", "partnerShare", "payoutDue",
+    "refundableAmount", "pendingRefundAmount",
   ]) {
     if (key in output && output[key] !== null) output[key] = money(output[key] as string | number);
   }
@@ -71,6 +91,130 @@ function withNumericValues<T extends Record<string, unknown>>(row: T) {
     if (value instanceof Date) output[key] = value.toISOString();
   }
   return output;
+}
+
+type FinanceTransaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+function userName(res: Response) {
+  const appUser = res.locals.appUser as { displayName?: string | null } | undefined;
+  return appUser?.displayName?.trim() || null;
+}
+
+async function writeRefundAudit(
+  tx: FinanceTransaction,
+  res: Response,
+  branchId: number,
+  action: string,
+  entityId: string,
+  beforeData: Record<string, unknown> | null,
+  afterData: Record<string, unknown>,
+) {
+  const [location] = await tx.select({
+    id: locationsTable.id,
+    partnerId: locationsTable.partnerId,
+  }).from(locationsTable).where(eq(locationsTable.legacyBranchId, branchId)).limit(1);
+  const context = res.locals.accessContext as AccessContext | undefined;
+  const roleCodes = context?.roles ?? [];
+  const portalType = context?.isPlatformAdmin
+    ? "super_admin"
+    : roleCodes.some((role) => ["partner_admin", "partner_manager", "organization_admin", "brand_manager"].includes(role))
+      ? "partner"
+      : "staff";
+  const appUser = res.locals.appUser as typeof appUsersTable.$inferSelect | undefined;
+  await tx.insert(auditLogsTable).values({
+    userId: appUser?.id ?? null,
+    portalType,
+    partnerId: location?.partnerId ?? null,
+    locationId: location?.id ?? null,
+    action,
+    module: "operation_finance",
+    entityType: "branch_refund_request",
+    entityId,
+    beforeData,
+    afterData,
+  });
+}
+
+function auditData(value: unknown): Record<string, unknown> | null {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+async function serializeRefundRequests(rows: (typeof branchTransactionsTable.$inferSelect)[]) {
+  if (!rows.length) return [];
+  const originalIds = [...new Set(rows
+    .map((row) => row.originalTransactionId)
+    .filter((id): id is number => id !== null))];
+  const requestIds = rows.map((row) => String(row.id));
+  const [originals, auditRows] = await Promise.all([
+    originalIds.length
+      ? db.select({
+        id: branchTransactionsTable.id,
+        publicId: branchTransactionsTable.publicId,
+      }).from(branchTransactionsTable).where(inArray(branchTransactionsTable.id, originalIds))
+      : Promise.resolve([]),
+    db.select({
+      entityId: auditLogsTable.entityId,
+      action: auditLogsTable.action,
+      afterData: auditLogsTable.afterData,
+      createdAt: auditLogsTable.createdAt,
+      reviewerName: appUsersTable.displayName,
+    }).from(auditLogsTable)
+      .leftJoin(appUsersTable, eq(appUsersTable.id, auditLogsTable.userId))
+      .where(and(
+        eq(auditLogsTable.entityType, "branch_refund_request"),
+        inArray(auditLogsTable.entityId, requestIds),
+      ))
+      .orderBy(desc(auditLogsTable.createdAt)),
+  ]);
+  const originalPublicIds = new Map(originals.map((row) => [row.id, row.publicId]));
+  const auditsByRequest = new Map<string, typeof auditRows>();
+  for (const audit of auditRows) {
+    const list = auditsByRequest.get(audit.entityId) ?? [];
+    list.push(audit);
+    auditsByRequest.set(audit.entityId, list);
+  }
+
+  return rows.map((row) => {
+    const audit = auditsByRequest.get(String(row.id)) ?? [];
+    const createdAudit = [...audit].reverse().find((entry) => entry.action === "operation_refund_requested");
+    const decisionAudit = audit.find((entry) =>
+      entry.action === "operation_refund_approved" || entry.action === "operation_refund_rejected");
+    const decisionData = auditData(decisionAudit?.afterData);
+    const createdData = auditData(createdAudit?.afterData);
+    return {
+      id: row.id,
+      publicId: row.publicId,
+      branchId: row.branchId,
+      originalTransactionId: row.originalTransactionId ?? 0,
+      originalTransactionPublicId: row.originalTransactionId
+        ? originalPublicIds.get(row.originalTransactionId) ?? null
+        : null,
+      customerId: row.customerId,
+      paymentMethod: row.paymentMethod,
+      amount: money(row.amount),
+      reason: row.reason ?? "",
+      status: row.status,
+      requestedByName: typeof createdData?.requestedByName === "string" ? createdData.requestedByName : null,
+      requestedAt: row.createdAt,
+      decisionNote: typeof decisionData?.note === "string" ? decisionData.note : null,
+      reviewedByName: decisionAudit?.reviewerName ?? null,
+      reviewedAt: decisionAudit?.createdAt ?? null,
+      processedReference: row.reference,
+    };
+  });
+}
+
+async function loadRefundRequest(id: number, branchId: number) {
+  const [request] = await db.select().from(branchTransactionsTable).where(and(
+    eq(branchTransactionsTable.id, id),
+    eq(branchTransactionsTable.branchId, branchId),
+    eq(branchTransactionsTable.transactionType, "refund_request"),
+  )).limit(1);
+  if (!request) return null;
+  const [serialized] = await serializeRefundRequests([request]);
+  return serialized ?? null;
 }
 
 async function currentShift(branchId: number, staffUserId: string) {
@@ -326,7 +470,380 @@ router.get("/operations/transactions", async (req, res): Promise<void> => {
     : eq(branchTransactionsTable.branchId, branchId);
   const rows = await db.select().from(branchTransactionsTable).where(where)
     .orderBy(desc(branchTransactionsTable.createdAt)).limit(200);
-  res.json(rows.map((row) => withNumericValues(row)));
+  const paymentIds = rows.filter((row) => row.transactionType === "payment").map((row) => row.id);
+  const [refundRows, requestRows] = paymentIds.length
+    ? await Promise.all([
+      db.select({
+        originalTransactionId: branchTransactionsTable.originalTransactionId,
+        amount: branchTransactionsTable.amount,
+      }).from(branchTransactionsTable).where(and(
+        inArray(branchTransactionsTable.originalTransactionId, paymentIds),
+        eq(branchTransactionsTable.transactionType, "refund"),
+      )),
+      db.select({
+        originalTransactionId: branchTransactionsTable.originalTransactionId,
+        amount: branchTransactionsTable.amount,
+      }).from(branchTransactionsTable).where(and(
+        inArray(branchTransactionsTable.originalTransactionId, paymentIds),
+        eq(branchTransactionsTable.transactionType, "refund_request"),
+        inArray(branchTransactionsTable.status, ["requested", "approved"]),
+      )),
+    ])
+    : [[], []] as const;
+  const refundedByPayment = new Map<number, number>();
+  const reservedByPayment = new Map<number, number>();
+  for (const refund of refundRows) {
+    if (refund.originalTransactionId !== null) {
+      refundedByPayment.set(
+        refund.originalTransactionId,
+        (refundedByPayment.get(refund.originalTransactionId) ?? 0) + Math.abs(money(refund.amount)),
+      );
+    }
+  }
+  for (const request of requestRows) {
+    if (request.originalTransactionId !== null) {
+      reservedByPayment.set(
+        request.originalTransactionId,
+        (reservedByPayment.get(request.originalTransactionId) ?? 0) + money(request.amount),
+      );
+    }
+  }
+  res.json(rows.map((row) => {
+    const refunded = refundedByPayment.get(row.id) ?? 0;
+    const pending = reservedByPayment.get(row.id) ?? 0;
+    return withNumericValues({
+      ...row,
+      refundableAmount: row.transactionType === "payment"
+        ? Math.max(0, roundMoney(money(row.amount) - refunded - pending))
+        : 0,
+      pendingRefundAmount: pending,
+    });
+  }));
+});
+
+router.get("/operations/refund-requests", async (req, res): Promise<void> => {
+  const parsed = ListOperationRefundRequestsQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const filters = [
+    eq(branchTransactionsTable.branchId, parsed.data.branchId),
+    eq(branchTransactionsTable.transactionType, "refund_request"),
+  ];
+  if (parsed.data.status) filters.push(eq(branchTransactionsTable.status, parsed.data.status));
+  const rows = await db.select().from(branchTransactionsTable).where(and(...filters))
+    .orderBy(desc(branchTransactionsTable.createdAt)).limit(100);
+  res.json(ListOperationRefundRequestsResponse.parse(await serializeRefundRequests(rows)));
+});
+
+router.post("/operations/transactions/:id/refund-requests", async (req, res): Promise<void> => {
+  const params = CreateOperationRefundRequestParams.safeParse(req.params);
+  const parsed = CreateOperationRefundRequestBody.safeParse(req.body);
+  if (!params.success || !parsed.success) {
+    res.status(400).json({ error: !params.success ? params.error.message : (parsed as { success: false; error: { message: string } }).error.message });
+    return;
+  }
+  const requesterId = actorId(res);
+  if (!requesterId) {
+    res.status(401).json({ error: "Không xác định được người gửi yêu cầu." });
+    return;
+  }
+  const amount = roundMoney(parsed.data.amount);
+  const reason = parsed.data.reason.trim();
+  const key = `operation-refund-request:${parsed.data.idempotencyKey.trim()}`;
+  const created = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(${parsed.data.branchId}, 0)`);
+    const [replayed] = await tx.select().from(branchTransactionsTable)
+      .where(eq(branchTransactionsTable.idempotencyKey, key)).limit(1);
+    if (replayed) {
+      return replayed.branchId === parsed.data.branchId &&
+        replayed.originalTransactionId === params.data.id &&
+        money(replayed.amount) === amount &&
+        replayed.reason === reason
+        ? { id: replayed.id, replayed: true }
+        : { error: "idempotency_conflict" as const };
+    }
+    const [original] = await tx.select().from(branchTransactionsTable)
+      .where(eq(branchTransactionsTable.id, params.data.id)).for("update").limit(1);
+    if (!original || original.branchId !== parsed.data.branchId) return { error: "not_found" as const };
+    if (original.transactionType !== "payment" || !["cash", "qr", "wallet"].includes(original.paymentMethod)) {
+      return { error: "not_refundable" as const };
+    }
+    const [refunds] = await tx.select({
+      total: sql<string>`coalesce(sum(abs(${branchTransactionsTable.amount})), 0)`,
+    }).from(branchTransactionsTable).where(and(
+      eq(branchTransactionsTable.originalTransactionId, original.id),
+      eq(branchTransactionsTable.transactionType, "refund"),
+    ));
+    const [reserved] = await tx.select({
+      total: sql<string>`coalesce(sum(${branchTransactionsTable.amount}), 0)`,
+    }).from(branchTransactionsTable).where(and(
+      eq(branchTransactionsTable.originalTransactionId, original.id),
+      eq(branchTransactionsTable.transactionType, "refund_request"),
+      inArray(branchTransactionsTable.status, ["requested", "approved"]),
+    ));
+    const remaining = roundMoney(
+      money(original.amount) - money(refunds?.total) - money(reserved?.total),
+    );
+    if (amount > remaining || remaining <= 0) return { error: "amount_exceeded" as const };
+    const [request] = await tx.insert(branchTransactionsTable).values({
+      publicId: `BRQ-${randomUUID().slice(0, 12).toUpperCase()}`,
+      branchId: original.branchId,
+      shiftId: null,
+      visitId: original.visitId,
+      orderId: original.orderId,
+      customerId: original.customerId,
+      originalTransactionId: original.id,
+      transactionType: "refund_request",
+      paymentMethod: original.paymentMethod,
+      amount: amount.toFixed(2),
+      status: "requested",
+      idempotencyKey: key,
+      actorId: requesterId,
+      reason,
+    }).returning();
+    await writeRefundAudit(tx, res, original.branchId, "operation_refund_requested", String(request!.id), null, {
+      status: "requested",
+      amount,
+      reason,
+      originalTransactionId: original.id,
+      requestedByName: userName(res),
+    });
+    return { id: request!.id, replayed: false };
+  });
+  if ("error" in created) {
+    const error = created.error as "idempotency_conflict" | "not_found" | "not_refundable" | "amount_exceeded";
+    const errors = {
+      idempotency_conflict: { status: 409, message: "Mã yêu cầu đã được dùng cho nội dung khác." },
+      not_found: { status: 404, message: "Không tìm thấy giao dịch trong chi nhánh được phép." },
+      not_refundable: { status: 409, message: "Chỉ khoản thu tiền mặt, QR hoặc ví mới có thể đề nghị hoàn." },
+      amount_exceeded: { status: 409, message: "Số tiền đề nghị vượt quá số dư còn được hoàn." },
+    };
+    res.status(errors[error].status).json({ error: errors[error].message });
+    return;
+  }
+  const response = await loadRefundRequest(created.id, parsed.data.branchId);
+  if (!response) {
+    res.status(500).json({ error: "Không tải lại được yêu cầu hoàn tiền vừa tạo." });
+    return;
+  }
+  res.status(created.replayed ? 200 : 201).json(response);
+});
+
+async function decideRefundRequest(
+  id: number,
+  branchId: number,
+  decision: "approved" | "rejected",
+  note: string | undefined,
+  res: Response,
+) {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(${branchId}, 0)`);
+    const [request] = await tx.select().from(branchTransactionsTable).where(and(
+      eq(branchTransactionsTable.id, id),
+      eq(branchTransactionsTable.branchId, branchId),
+      eq(branchTransactionsTable.transactionType, "refund_request"),
+    )).for("update").limit(1);
+    if (!request) return { error: "not_found" as const };
+    if (request.status !== "requested") return { error: "not_pending" as const };
+    const [updated] = await tx.update(branchTransactionsTable).set({ status: decision })
+      .where(eq(branchTransactionsTable.id, request.id)).returning();
+    await writeRefundAudit(
+      tx,
+      res,
+      branchId,
+      decision === "approved" ? "operation_refund_approved" : "operation_refund_rejected",
+      String(request.id),
+      { status: request.status },
+      { status: decision, note: note?.trim() || null },
+    );
+    return { id: updated!.id };
+  });
+}
+
+router.post("/operations/refund-requests/:id/approve", async (req, res): Promise<void> => {
+  const params = ApproveOperationRefundRequestParams.safeParse(req.params);
+  const parsed = ApproveOperationRefundRequestBody.safeParse(req.body);
+  if (!params.success || !parsed.success) {
+    res.status(400).json({ error: !params.success ? params.error.message : (parsed as { success: false; error: { message: string } }).error.message });
+    return;
+  }
+  if (!isPlatformAdmin(res)) {
+    res.status(403).json({ error: "Chỉ Super Admin được duyệt yêu cầu hoàn tiền." });
+    return;
+  }
+  const result = await decideRefundRequest(params.data.id, parsed.data.branchId, "approved", parsed.data.note, res);
+  if ("error" in result) {
+    res.status(result.error === "not_found" ? 404 : 409).json({
+      error: result.error === "not_found" ? "Không tìm thấy yêu cầu trong chi nhánh." : "Yêu cầu này đã được xử lý.",
+    });
+    return;
+  }
+  const response = await loadRefundRequest(result.id, parsed.data.branchId);
+  res.json(response ? ApproveOperationRefundRequestResponse.parse(response) : { error: "Request not found." });
+});
+
+router.post("/operations/refund-requests/:id/reject", async (req, res): Promise<void> => {
+  const params = RejectOperationRefundRequestParams.safeParse(req.params);
+  const parsed = RejectOperationRefundRequestBody.safeParse(req.body);
+  if (!params.success || !parsed.success) {
+    res.status(400).json({ error: !params.success ? params.error.message : (parsed as { success: false; error: { message: string } }).error.message });
+    return;
+  }
+  if (!isPlatformAdmin(res)) {
+    res.status(403).json({ error: "Chỉ Super Admin được từ chối yêu cầu hoàn tiền." });
+    return;
+  }
+  const note = parsed.data.note?.trim();
+  if (!note || note.length < 3) {
+    res.status(400).json({ error: "Nhập lý do từ chối từ 3 ký tự trở lên." });
+    return;
+  }
+  const result = await decideRefundRequest(params.data.id, parsed.data.branchId, "rejected", note, res);
+  if ("error" in result) {
+    res.status(result.error === "not_found" ? 404 : 409).json({
+      error: result.error === "not_found" ? "Không tìm thấy yêu cầu trong chi nhánh." : "Yêu cầu này đã được xử lý.",
+    });
+    return;
+  }
+  const response = await loadRefundRequest(result.id, parsed.data.branchId);
+  res.json(response ? RejectOperationRefundRequestResponse.parse(response) : { error: "Request not found." });
+});
+
+router.post("/operations/refund-requests/:id/process", async (req, res): Promise<void> => {
+  const params = ProcessOperationRefundRequestParams.safeParse(req.params);
+  const parsed = ProcessOperationRefundRequestBody.safeParse(req.body);
+  if (!params.success || !parsed.success) {
+    res.status(400).json({ error: !params.success ? params.error.message : (parsed as { success: false; error: { message: string } }).error.message });
+    return;
+  }
+  if (!isPlatformAdmin(res)) {
+    res.status(403).json({ error: "Chỉ Super Admin được ghi nhận xử lý yêu cầu hoàn tiền." });
+    return;
+  }
+  const adminId = actorId(res);
+  if (!adminId) {
+    res.status(401).json({ error: "Không xác định được người xử lý." });
+    return;
+  }
+  const reference = parsed.data.manualReference.trim();
+  const result = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(${parsed.data.branchId}, 0)`);
+    const [request] = await tx.select().from(branchTransactionsTable).where(and(
+      eq(branchTransactionsTable.id, params.data.id),
+      eq(branchTransactionsTable.branchId, parsed.data.branchId),
+      eq(branchTransactionsTable.transactionType, "refund_request"),
+    )).for("update").limit(1);
+    if (!request) return { error: "not_found" as const };
+    if (request.status === "processed" && request.reference === reference) {
+      return { id: request.id, replayed: true };
+    }
+    if (request.status !== "approved" || !request.originalTransactionId) return { error: "not_approved" as const };
+    const today = parseBusinessDate(currentBusinessDate());
+    if (today) {
+      const [closedSettlement] = await tx.select({ id: dailySettlementsTable.id }).from(dailySettlementsTable).where(and(
+        eq(dailySettlementsTable.branchId, parsed.data.branchId),
+        eq(dailySettlementsTable.businessDate, today.value),
+      )).limit(1);
+      if (closedSettlement) return { error: "day_closed" as const };
+    }
+    const [original] = await tx.select().from(branchTransactionsTable)
+      .where(eq(branchTransactionsTable.id, request.originalTransactionId)).for("update").limit(1);
+    if (!original || original.branchId !== request.branchId || original.transactionType !== "payment") {
+      return { error: "original_missing" as const };
+    }
+    const [refunds] = await tx.select({
+      total: sql<string>`coalesce(sum(abs(${branchTransactionsTable.amount})), 0)`,
+    }).from(branchTransactionsTable).where(and(
+      eq(branchTransactionsTable.originalTransactionId, original.id),
+      eq(branchTransactionsTable.transactionType, "refund"),
+    ));
+    const [otherReservations] = await tx.select({
+      total: sql<string>`coalesce(sum(${branchTransactionsTable.amount}), 0)`,
+    }).from(branchTransactionsTable).where(and(
+      eq(branchTransactionsTable.originalTransactionId, original.id),
+      eq(branchTransactionsTable.transactionType, "refund_request"),
+      inArray(branchTransactionsTable.status, ["requested", "approved"]),
+      sql`${branchTransactionsTable.id} <> ${request.id}`,
+    ));
+    const totalRefunded = roundMoney(money(refunds?.total) + money(request.amount));
+    const remaining = roundMoney(money(original.amount) - money(refunds?.total) - money(otherReservations?.total));
+    if (money(request.amount) > remaining || remaining <= 0) return { error: "amount_exceeded" as const };
+
+    let balanceAfter: string | null = null;
+    if (original.paymentMethod === "wallet" && original.customerId) {
+      const [customer] = await tx.select().from(usersTable)
+        .where(eq(usersTable.id, original.customerId)).for("update").limit(1);
+      if (!customer) return { error: "customer_missing" as const };
+      balanceAfter = String(roundMoney(money(customer.walletBalance) + money(request.amount)));
+      await tx.update(usersTable).set({ walletBalance: balanceAfter }).where(eq(usersTable.id, customer.id));
+      await tx.insert(transactionsTable).values({
+        userId: customer.id,
+        type: "refund",
+        amount: String(money(request.amount)),
+        description: request.reason ?? "Hoàn tiền theo yêu cầu đã duyệt",
+        actorId: adminId,
+        idempotencyKey: `branch-refund-request-${request.id}`,
+        balanceAfter,
+      });
+    }
+    const [refund] = await tx.insert(branchTransactionsTable).values({
+      publicId: `BT-${randomUUID().slice(0, 12).toUpperCase()}`,
+      branchId: original.branchId,
+      shiftId: null,
+      visitId: original.visitId,
+      orderId: original.orderId,
+      customerId: original.customerId,
+      originalTransactionId: original.id,
+      transactionType: "refund",
+      paymentMethod: original.paymentMethod,
+      amount: String(-money(request.amount)),
+      status: "recorded",
+      idempotencyKey: `operation-refund-request-processed:${request.id}`,
+      actorId: adminId,
+      reason: request.reason,
+      reference,
+    }).returning();
+    const fullyRefunded = totalRefunded >= money(original.amount);
+    await tx.update(branchTransactionsTable).set({ status: fullyRefunded ? "refunded" : "partially_refunded" })
+      .where(eq(branchTransactionsTable.id, original.id));
+    if (original.orderId) {
+      await tx.update(washOrdersTable).set({ paymentStatus: fullyRefunded ? "refunded" : "partially_refunded" })
+        .where(eq(washOrdersTable.id, original.orderId));
+    }
+    await tx.update(branchTransactionsTable).set({ status: "processed", reference })
+      .where(eq(branchTransactionsTable.id, request.id));
+    await writeRefundAudit(
+      tx,
+      res,
+      request.branchId,
+      "operation_refund_processed",
+      String(request.id),
+      { status: "approved" },
+      { status: "processed", manualReference: reference, refundTransactionId: refund!.id },
+    );
+    return { id: request.id, replayed: false, balanceAfter };
+  });
+  if ("error" in result) {
+    const error = result.error as "not_found" | "not_approved" | "day_closed" | "original_missing" | "amount_exceeded" | "customer_missing";
+    const errors = {
+      not_found: { status: 404, message: "Không tìm thấy yêu cầu trong chi nhánh." },
+      not_approved: { status: 409, message: "Chỉ yêu cầu đã được duyệt mới được ghi nhận hoàn tiền." },
+      day_closed: { status: 409, message: "Ngày kinh doanh đã chốt, không thể ghi nhận thêm giao dịch." },
+      original_missing: { status: 409, message: "Không còn giao dịch thu tiền gốc để đối chiếu." },
+      amount_exceeded: { status: 409, message: "Số dư được hoàn đã thay đổi; cần rà soát lại yêu cầu." },
+      customer_missing: { status: 409, message: "Không tìm thấy ví khách hàng để ghi nhận hoàn tiền." },
+    };
+    res.status(errors[error].status).json({ error: errors[error].message });
+    return;
+  }
+  const response = await loadRefundRequest(result.id, parsed.data.branchId);
+  if (!response) {
+    res.status(500).json({ error: "Không tải lại được yêu cầu hoàn tiền." });
+    return;
+  }
+  res.json(ProcessOperationRefundRequestResponse.parse(response));
 });
 
 router.post("/operations/transactions/:id/refund", async (req, res): Promise<void> => {
@@ -339,6 +856,12 @@ router.post("/operations/transactions/:id/refund", async (req, res): Promise<voi
   }).safeParse(req.body);
   if (!Number.isSafeInteger(id) || id < 1 || !parsed.success) {
     res.status(400).json({ error: parsed.success ? "Mã giao dịch không hợp lệ." : parsed.error.message });
+    return;
+  }
+  const access = res.locals.accessContext as AccessContext | undefined;
+  const partnerRoles = ["partner_admin", "partner_manager", "organization_admin", "brand_manager"];
+  if (!access?.isPlatformAdmin && access?.roles.some((role) => partnerRoles.includes(role))) {
+    res.status(403).json({ error: "Đối tác cần gửi yêu cầu hoàn tiền để Super Admin duyệt." });
     return;
   }
   const staffId = actorId(res);
@@ -376,7 +899,16 @@ router.post("/operations/transactions/:id/refund", async (req, res): Promise<voi
       eq(branchTransactionsTable.originalTransactionId, original.id),
       eq(branchTransactionsTable.transactionType, "refund"),
     ));
-    const remaining = roundMoney(money(original.amount) - money(existingRefunds?.total));
+    const [reservedRequests] = await tx.select({
+      total: sql<string>`coalesce(sum(${branchTransactionsTable.amount}), 0)`,
+    }).from(branchTransactionsTable).where(and(
+      eq(branchTransactionsTable.originalTransactionId, original.id),
+      eq(branchTransactionsTable.transactionType, "refund_request"),
+      inArray(branchTransactionsTable.status, ["requested", "approved"]),
+    ));
+    const remaining = roundMoney(
+      money(original.amount) - money(existingRefunds?.total) - money(reservedRequests?.total),
+    );
     if (parsed.data.amount > remaining || remaining <= 0) return { error: "amount_exceeded" as const };
     const [shift] = await tx.select().from(operationShiftsTable).where(and(
       eq(operationShiftsTable.branchId, original.branchId),

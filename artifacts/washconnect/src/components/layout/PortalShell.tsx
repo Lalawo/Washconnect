@@ -269,8 +269,8 @@ const partnerNavigation: NavigationSection[] = [
   { title: "10. Payments & Finance", description: "Giao dịch và đối soát ngày theo địa điểm được cấp quyền.", items: [
     menuItem("Payment Transactions", "/partner-finance", ReceiptText),
     menuItem("Daily Revenue", "/partner-finance", Banknote),
-    unavailableMenuItem("Cash Management", CreditCard),
-    unavailableMenuItem("Refund Requests", Banknote),
+     menuItem("Cash Management", "/partner-finance#cash-settings", CreditCard),
+     menuItem("Refund Requests", "/partner-finance#refund-requests", Banknote),
     menuItem("Reconciliation", "/partner-finance", History),
     menuItem("Settlement", "/partner-finance", FileCheck2),
     unavailableMenuItem("Franchise Fees & Royalties", Building2),
@@ -284,7 +284,7 @@ const partnerNavigation: NavigationSection[] = [
   ] },
   { title: "12. Settings", description: "Hồ sơ đối tác và cài đặt tài khoản.", items: [
     menuItem("Partner Profile", "/partner-profile", Building2),
-    unavailableMenuItem("Payment Settings", CreditCard),
+     menuItem("Payment Settings", "/partner-finance#cash-settings", CreditCard),
     unavailableMenuItem("Notifications", Activity),
     unavailableMenuItem("Documents", FileText),
     unavailableMenuItem("Activity Log", History),

@@ -154,6 +154,7 @@ import type {
   ListIncidentAssigneesParams,
   ListIncidentsParams,
   ListMasterDataDuplicatesParams,
+  ListOperationRefundRequestsParams,
   ListOperationServicesParams,
   ListOperationTransactionsParams,
   ListOperationVisitsParams,
@@ -170,6 +171,8 @@ import type {
   ListVehiclesParams,
   ListWardsParams,
   Location,
+  LocationCashSetting,
+  LocationCashSettingInput,
   LocationConfiguration,
   LocationConfigurationInput,
   LocationCreateInput,
@@ -193,7 +196,11 @@ import type {
   OperationAdjustmentInput,
   OperationLocationContext,
   OperationOrderInput,
+  OperationRefundDecisionInput,
   OperationRefundInput,
+  OperationRefundProcessInput,
+  OperationRefundRequest,
+  OperationRefundRequestInput,
   OperationService,
   OperationServiceInput,
   OperationServiceUpdate,
@@ -4045,6 +4052,155 @@ export const useSetLocationPaymentMethod = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getSetLocationPaymentMethodMutationOptions(options));
+    }
+
+export const getGetLocationCashSettingUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/v1/payment-config/locations/${locationId}/cash`
+}
+
+/**
+ * @summary Get the cash acceptance setting for an authorized location
+ */
+export const getLocationCashSetting = async (locationId: string, options?: RequestInit): Promise<LocationCashSetting> => {
+
+  return customFetch<LocationCashSetting>(getGetLocationCashSettingUrl(locationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetLocationCashSettingQueryKey = (locationId: string,) => {
+    return [
+    `/api/v1/payment-config/locations/${locationId}/cash`
+    ] as const;
+    }
+
+
+export const getGetLocationCashSettingQueryOptions = <TData = Awaited<ReturnType<typeof getLocationCashSetting>>, TError = ErrorType<void>>(locationId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLocationCashSetting>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetLocationCashSettingQueryKey(locationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getLocationCashSetting>>> = ({ signal }) => getLocationCashSetting(locationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(locationId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getLocationCashSetting>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetLocationCashSettingQueryResult = NonNullable<Awaited<ReturnType<typeof getLocationCashSetting>>>
+export type GetLocationCashSettingQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get the cash acceptance setting for an authorized location
+ */
+
+export function useGetLocationCashSetting<TData = Awaited<ReturnType<typeof getLocationCashSetting>>, TError = ErrorType<void>>(
+ locationId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getLocationCashSetting>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetLocationCashSettingQueryOptions(locationId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateLocationCashSettingUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/v1/payment-config/locations/${locationId}/cash`
+}
+
+/**
+ * @summary Enable or disable cash acceptance at an authorized location
+ */
+export const updateLocationCashSetting = async (locationId: string,
+    locationCashSettingInput: LocationCashSettingInput, options?: RequestInit): Promise<LocationCashSetting> => {
+
+  return customFetch<LocationCashSetting>(getUpdateLocationCashSettingUrl(locationId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      locationCashSettingInput,)
+  }
+);}
+
+
+
+
+export const getUpdateLocationCashSettingMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLocationCashSetting>>, TError,{locationId: string;data: BodyType<LocationCashSettingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateLocationCashSetting>>, TError,{locationId: string;data: BodyType<LocationCashSettingInput>}, TContext> => {
+
+const mutationKey = ['updateLocationCashSetting'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateLocationCashSetting>>, {locationId: string;data: BodyType<LocationCashSettingInput>}> = (props) => {
+          const {locationId,data} = props ?? {};
+
+          return  updateLocationCashSetting(locationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateLocationCashSettingMutationResult = NonNullable<Awaited<ReturnType<typeof updateLocationCashSetting>>>
+    export type UpdateLocationCashSettingMutationBody = BodyType<LocationCashSettingInput>
+    export type UpdateLocationCashSettingMutationError = ErrorType<void>
+
+    /**
+ * @summary Enable or disable cash acceptance at an authorized location
+ */
+export const useUpdateLocationCashSetting = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateLocationCashSetting>>, TError,{locationId: string;data: BodyType<LocationCashSettingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateLocationCashSetting>>,
+        TError,
+        {locationId: string;data: BodyType<LocationCashSettingInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateLocationCashSettingMutationOptions(options));
     }
 
 export const getListFranchiseLocationProposalsUrl = (params?: ListFranchiseLocationProposalsParams,) => {
@@ -17717,6 +17873,378 @@ export function useListOperationTransactions<TData = Awaited<ReturnType<typeof l
 
 
 
+
+export const getListOperationRefundRequestsUrl = (params: ListOperationRefundRequestsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/operations/refund-requests?${stringifiedParams}` : `/api/operations/refund-requests`
+}
+
+/**
+ * @summary List refund requests for one authorized branch
+ */
+export const listOperationRefundRequests = async (params: ListOperationRefundRequestsParams, options?: RequestInit): Promise<OperationRefundRequest[]> => {
+
+  return customFetch<OperationRefundRequest[]>(getListOperationRefundRequestsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOperationRefundRequestsQueryKey = (params?: ListOperationRefundRequestsParams,) => {
+    return [
+    `/api/operations/refund-requests`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListOperationRefundRequestsQueryOptions = <TData = Awaited<ReturnType<typeof listOperationRefundRequests>>, TError = ErrorType<unknown>>(params: ListOperationRefundRequestsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOperationRefundRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOperationRefundRequestsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOperationRefundRequests>>> = ({ signal }) => listOperationRefundRequests(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOperationRefundRequests>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListOperationRefundRequestsQueryResult = NonNullable<Awaited<ReturnType<typeof listOperationRefundRequests>>>
+export type ListOperationRefundRequestsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List refund requests for one authorized branch
+ */
+
+export function useListOperationRefundRequests<TData = Awaited<ReturnType<typeof listOperationRefundRequests>>, TError = ErrorType<unknown>>(
+ params: ListOperationRefundRequestsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOperationRefundRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListOperationRefundRequestsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateOperationRefundRequestUrl = (id: number,) => {
+
+
+
+
+  return `/api/operations/transactions/${id}/refund-requests`
+}
+
+/**
+ * @summary Submit a scoped refund request for a branch transaction
+ */
+export const createOperationRefundRequest = async (id: number,
+    operationRefundRequestInput: OperationRefundRequestInput, options?: RequestInit): Promise<OperationRefundRequest> => {
+
+  return customFetch<OperationRefundRequest>(getCreateOperationRefundRequestUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      operationRefundRequestInput,)
+  }
+);}
+
+
+
+
+export const getCreateOperationRefundRequestMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOperationRefundRequest>>, TError,{id: number;data: BodyType<OperationRefundRequestInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createOperationRefundRequest>>, TError,{id: number;data: BodyType<OperationRefundRequestInput>}, TContext> => {
+
+const mutationKey = ['createOperationRefundRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createOperationRefundRequest>>, {id: number;data: BodyType<OperationRefundRequestInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createOperationRefundRequest(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateOperationRefundRequestMutationResult = NonNullable<Awaited<ReturnType<typeof createOperationRefundRequest>>>
+    export type CreateOperationRefundRequestMutationBody = BodyType<OperationRefundRequestInput>
+    export type CreateOperationRefundRequestMutationError = ErrorType<void>
+
+    /**
+ * @summary Submit a scoped refund request for a branch transaction
+ */
+export const useCreateOperationRefundRequest = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOperationRefundRequest>>, TError,{id: number;data: BodyType<OperationRefundRequestInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createOperationRefundRequest>>,
+        TError,
+        {id: number;data: BodyType<OperationRefundRequestInput>},
+        TContext
+      > => {
+      return useMutation(getCreateOperationRefundRequestMutationOptions(options));
+    }
+
+export const getApproveOperationRefundRequestUrl = (id: number,) => {
+
+
+
+
+  return `/api/operations/refund-requests/${id}/approve`
+}
+
+/**
+ * @summary Approve a partner refund request
+ */
+export const approveOperationRefundRequest = async (id: number,
+    operationRefundDecisionInput: OperationRefundDecisionInput, options?: RequestInit): Promise<OperationRefundRequest> => {
+
+  return customFetch<OperationRefundRequest>(getApproveOperationRefundRequestUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      operationRefundDecisionInput,)
+  }
+);}
+
+
+
+
+export const getApproveOperationRefundRequestMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveOperationRefundRequest>>, TError,{id: number;data: BodyType<OperationRefundDecisionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveOperationRefundRequest>>, TError,{id: number;data: BodyType<OperationRefundDecisionInput>}, TContext> => {
+
+const mutationKey = ['approveOperationRefundRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveOperationRefundRequest>>, {id: number;data: BodyType<OperationRefundDecisionInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  approveOperationRefundRequest(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveOperationRefundRequestMutationResult = NonNullable<Awaited<ReturnType<typeof approveOperationRefundRequest>>>
+    export type ApproveOperationRefundRequestMutationBody = BodyType<OperationRefundDecisionInput>
+    export type ApproveOperationRefundRequestMutationError = ErrorType<void>
+
+    /**
+ * @summary Approve a partner refund request
+ */
+export const useApproveOperationRefundRequest = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveOperationRefundRequest>>, TError,{id: number;data: BodyType<OperationRefundDecisionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof approveOperationRefundRequest>>,
+        TError,
+        {id: number;data: BodyType<OperationRefundDecisionInput>},
+        TContext
+      > => {
+      return useMutation(getApproveOperationRefundRequestMutationOptions(options));
+    }
+
+export const getRejectOperationRefundRequestUrl = (id: number,) => {
+
+
+
+
+  return `/api/operations/refund-requests/${id}/reject`
+}
+
+/**
+ * @summary Reject a partner refund request with a reason
+ */
+export const rejectOperationRefundRequest = async (id: number,
+    operationRefundDecisionInput: OperationRefundDecisionInput, options?: RequestInit): Promise<OperationRefundRequest> => {
+
+  return customFetch<OperationRefundRequest>(getRejectOperationRefundRequestUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      operationRefundDecisionInput,)
+  }
+);}
+
+
+
+
+export const getRejectOperationRefundRequestMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectOperationRefundRequest>>, TError,{id: number;data: BodyType<OperationRefundDecisionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof rejectOperationRefundRequest>>, TError,{id: number;data: BodyType<OperationRefundDecisionInput>}, TContext> => {
+
+const mutationKey = ['rejectOperationRefundRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof rejectOperationRefundRequest>>, {id: number;data: BodyType<OperationRefundDecisionInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  rejectOperationRefundRequest(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RejectOperationRefundRequestMutationResult = NonNullable<Awaited<ReturnType<typeof rejectOperationRefundRequest>>>
+    export type RejectOperationRefundRequestMutationBody = BodyType<OperationRefundDecisionInput>
+    export type RejectOperationRefundRequestMutationError = ErrorType<void>
+
+    /**
+ * @summary Reject a partner refund request with a reason
+ */
+export const useRejectOperationRefundRequest = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof rejectOperationRefundRequest>>, TError,{id: number;data: BodyType<OperationRefundDecisionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof rejectOperationRefundRequest>>,
+        TError,
+        {id: number;data: BodyType<OperationRefundDecisionInput>},
+        TContext
+      > => {
+      return useMutation(getRejectOperationRefundRequestMutationOptions(options));
+    }
+
+export const getProcessOperationRefundRequestUrl = (id: number,) => {
+
+
+
+
+  return `/api/operations/refund-requests/${id}/process`
+}
+
+/**
+ * @summary Record an approved manual refund and its external reference
+ */
+export const processOperationRefundRequest = async (id: number,
+    operationRefundProcessInput: OperationRefundProcessInput, options?: RequestInit): Promise<OperationRefundRequest> => {
+
+  return customFetch<OperationRefundRequest>(getProcessOperationRefundRequestUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      operationRefundProcessInput,)
+  }
+);}
+
+
+
+
+export const getProcessOperationRefundRequestMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof processOperationRefundRequest>>, TError,{id: number;data: BodyType<OperationRefundProcessInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof processOperationRefundRequest>>, TError,{id: number;data: BodyType<OperationRefundProcessInput>}, TContext> => {
+
+const mutationKey = ['processOperationRefundRequest'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof processOperationRefundRequest>>, {id: number;data: BodyType<OperationRefundProcessInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  processOperationRefundRequest(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ProcessOperationRefundRequestMutationResult = NonNullable<Awaited<ReturnType<typeof processOperationRefundRequest>>>
+    export type ProcessOperationRefundRequestMutationBody = BodyType<OperationRefundProcessInput>
+    export type ProcessOperationRefundRequestMutationError = ErrorType<void>
+
+    /**
+ * @summary Record an approved manual refund and its external reference
+ */
+export const useProcessOperationRefundRequest = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof processOperationRefundRequest>>, TError,{id: number;data: BodyType<OperationRefundProcessInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof processOperationRefundRequest>>,
+        TError,
+        {id: number;data: BodyType<OperationRefundProcessInput>},
+        TContext
+      > => {
+      return useMutation(getProcessOperationRefundRequestMutationOptions(options));
+    }
 
 export const getRefundOperationTransactionUrl = (id: number,) => {
 

@@ -1215,6 +1215,57 @@ paths:
           description: Location or method not found in the current scope
         "409":
           description: The method is not enabled for the partner
+  /v1/payment-config/locations/{locationId}/cash:
+    get:
+      operationId: getLocationCashSetting
+      tags: [payments]
+      summary: Get the cash acceptance setting for an authorized location
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Cash setting without payment provider details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationCashSetting"
+        "404":
+          description: Location or cash method not found in the current scope
+    put:
+      operationId: updateLocationCashSetting
+      tags: [payments]
+      summary: Enable or disable cash acceptance at an authorized location
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LocationCashSettingInput"
+      responses:
+        "200":
+          description: Cash setting updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LocationCashSetting"
+        "403":
+          description: Payment configuration permission required
+        "404":
+          description: Location or cash method not found in the current scope
+        "409":
+          description: Cash is not available to this partner
   /v1/franchise/location-proposals:
     get:
       operationId: listFranchiseLocationProposals
@@ -5645,6 +5696,157 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/BranchOperationTransaction"
+  /operations/refund-requests:
+    get:
+      operationId: listOperationRefundRequests
+      tags: [operations]
+      summary: List refund requests for one authorized branch
+      parameters:
+        - name: branchId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [requested, approved, rejected, processed]
+      responses:
+        "200":
+          description: Refund requests with reviewer audit details
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OperationRefundRequest"
+  /operations/transactions/{id}/refund-requests:
+    post:
+      operationId: createOperationRefundRequest
+      tags: [operations]
+      summary: Submit a scoped refund request for a branch transaction
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationRefundRequestInput"
+      responses:
+        "201":
+          description: Refund request created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationRefundRequest"
+        "403":
+          description: Branch scope or permission denied
+        "404":
+          description: Original transaction not found in this branch
+        "409":
+          description: Amount exceeds the refundable balance or request already exists
+  /operations/refund-requests/{id}/approve:
+    post:
+      operationId: approveOperationRefundRequest
+      tags: [operations]
+      summary: Approve a partner refund request
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationRefundDecisionInput"
+      responses:
+        "200":
+          description: Refund request approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationRefundRequest"
+        "403":
+          description: Super Admin approval required
+        "404":
+          description: Refund request not found in this branch
+        "409":
+          description: Refund request is no longer pending
+  /operations/refund-requests/{id}/reject:
+    post:
+      operationId: rejectOperationRefundRequest
+      tags: [operations]
+      summary: Reject a partner refund request with a reason
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationRefundDecisionInput"
+      responses:
+        "200":
+          description: Refund request rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationRefundRequest"
+        "403":
+          description: Super Admin approval required
+        "404":
+          description: Refund request not found in this branch
+        "409":
+          description: Refund request is no longer pending
+  /operations/refund-requests/{id}/process:
+    post:
+      operationId: processOperationRefundRequest
+      tags: [operations]
+      summary: Record an approved manual refund and its external reference
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OperationRefundProcessInput"
+      responses:
+        "200":
+          description: Approved refund recorded as processed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationRefundRequest"
+        "403":
+          description: Super Admin processing required
+        "404":
+          description: Approved refund request not found in this branch
+        "409":
+          description: Request is not approved or refund balance is no longer available
   /operations/transactions/{id}/refund:
     post:
       operationId: refundOperationTransaction
@@ -6220,7 +6422,7 @@ components:
         sessionId: { type: ["integer", "null"] }
         customerId: { type: ["integer", "null"] }
         originalTransactionId: { type: ["integer", "null"] }
-        transactionType: { type: string, enum: [payment, refund, adjustment, benefit_redemption, corporate_credit] }
+        transactionType: { type: string, enum: [payment, refund, refund_request, adjustment, benefit_redemption, corporate_credit] }
         paymentMethod: { type: string, enum: [cash, qr, wallet, package, corporate] }
         amount: { type: number }
         status: { type: string }
@@ -6229,6 +6431,48 @@ components:
         reason: { type: ["string", "null"] }
         reference: { type: ["string", "null"] }
         createdAt: { type: string }
+        refundableAmount: { type: number, minimum: 0 }
+        pendingRefundAmount: { type: number, minimum: 0 }
+    OperationRefundRequest:
+      type: object
+      required: [id, publicId, branchId, originalTransactionId, originalTransactionPublicId, customerId, paymentMethod, amount, reason, status, requestedByName, requestedAt, decisionNote, reviewedByName, reviewedAt, processedReference]
+      properties:
+        id: { type: integer }
+        publicId: { type: string }
+        branchId: { type: integer }
+        originalTransactionId: { type: integer }
+        originalTransactionPublicId: { type: ["string", "null"] }
+        customerId: { type: ["integer", "null"] }
+        paymentMethod: { type: string, enum: [cash, qr, wallet, package, corporate] }
+        amount: { type: number, exclusiveMinimum: 0 }
+        reason: { type: string }
+        status: { type: string, enum: [requested, approved, rejected, processed] }
+        requestedByName: { type: ["string", "null"] }
+        requestedAt: { type: string, format: date-time }
+        decisionNote: { type: ["string", "null"] }
+        reviewedByName: { type: ["string", "null"] }
+        reviewedAt: { type: ["string", "null"], format: date-time }
+        processedReference: { type: ["string", "null"] }
+    OperationRefundRequestInput:
+      type: object
+      required: [branchId, amount, reason, idempotencyKey]
+      properties:
+        branchId: { type: integer, minimum: 1 }
+        amount: { type: number, minimum: 0.01, maximum: 1000000000 }
+        reason: { type: string, minLength: 3, maxLength: 300 }
+        idempotencyKey: { type: string, minLength: 8, maxLength: 100 }
+    OperationRefundDecisionInput:
+      type: object
+      required: [branchId]
+      properties:
+        branchId: { type: integer, minimum: 1 }
+        note: { type: string, minLength: 1, maxLength: 300 }
+    OperationRefundProcessInput:
+      type: object
+      required: [branchId, manualReference]
+      properties:
+        branchId: { type: integer, minimum: 1 }
+        manualReference: { type: string, minLength: 2, maxLength: 120 }
     OperationRefundInput:
       type: object
       required: [branchId, amount, reason, idempotencyKey]
@@ -12050,3 +12294,21 @@ components:
         enabled: { type: boolean }
         merchantReference: { type: string, maxLength: 120 }
         terminalReference: { type: string, maxLength: 120 }
+
+    LocationCashSetting:
+      type: object
+      required: [locationId, locationName, enabled, effectiveEnabled, canEnable, blockedReason, updatedAt]
+      properties:
+        locationId: { type: string, format: uuid }
+        locationName: { type: string }
+        enabled: { type: boolean }
+        effectiveEnabled: { type: boolean }
+        canEnable: { type: boolean }
+        blockedReason: { type: ["string", "null"] }
+        updatedAt: { type: ["string", "null"], format: date-time }
+
+    LocationCashSettingInput:
+      type: object
+      required: [enabled]
+      properties:
+        enabled: { type: boolean }

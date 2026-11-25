@@ -3,6 +3,8 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import {
   CreatePaymentMethodBody,
   CreatePaymentProviderBody,
+  GetLocationCashSettingParams,
+  GetLocationCashSettingResponse,
   GetLocationPaymentConfigurationParams,
   GetLocationPaymentConfigurationResponse,
   GetPartnerPaymentConfigurationParams,
@@ -11,6 +13,9 @@ import {
   SetLocationPaymentMethodBody,
   SetLocationPaymentMethodParams,
   SetLocationPaymentMethodResponse,
+  UpdateLocationCashSettingBody,
+  UpdateLocationCashSettingParams,
+  UpdateLocationCashSettingResponse,
   SetPartnerPaymentMethodBody,
   SetPartnerPaymentMethodParams,
   SetPartnerPaymentMethodResponse,
@@ -260,6 +265,45 @@ async function buildLocationConfiguration(locationId: string) {
         updatedAt: site?.updatedAt ?? null,
       };
     }),
+  });
+}
+
+async function buildCashSetting(locationId: string, context: AccessContext) {
+  const [location] = await db.select({
+    id: locationsTable.id,
+    name: locationsTable.locationName,
+    partnerId: locationsTable.partnerId,
+  }).from(locationsTable).where(eq(locationsTable.id, locationId)).limit(1);
+  if (!location) return null;
+
+  const [method] = await db.select().from(paymentMethodsTable)
+    .where(eq(paymentMethodsTable.methodCode, "cash")).limit(1);
+  if (!method) return null;
+  const [site] = await db.select().from(locationPaymentMethodsTable).where(and(
+    eq(locationPaymentMethodsTable.locationId, location.id),
+    eq(locationPaymentMethodsTable.methodId, method.id),
+  )).limit(1);
+  const [grant] = location.partnerId
+    ? await db.select().from(partnerPaymentMethodsTable).where(and(
+      eq(partnerPaymentMethodsTable.partnerId, location.partnerId),
+      eq(partnerPaymentMethodsTable.methodId, method.id),
+    )).limit(1)
+    : [];
+  const partnerEnabled = Boolean(grant?.enabled);
+  const platformEnabled = method.status === "active";
+  const canEnable = platformEnabled && (context.isPlatformAdmin || partnerEnabled);
+  return GetLocationCashSettingResponse.parse({
+    locationId: location.id,
+    locationName: location.name,
+    enabled: Boolean(site?.enabled),
+    effectiveEnabled: Boolean(site?.enabled) && platformEnabled && (context.isPlatformAdmin || partnerEnabled),
+    canEnable,
+    blockedReason: !platformEnabled
+      ? "Phương thức tiền mặt đang bị tạm dừng ở cấp nền tảng."
+      : !context.isPlatformAdmin && !partnerEnabled
+        ? "Đối tác chưa được cấp quyền nhận thanh toán tiền mặt."
+        : null,
+    updatedAt: site?.updatedAt ?? null,
   });
 }
 
@@ -648,6 +692,102 @@ router.put(
       });
       const configuration = await buildLocationConfiguration(location.id);
       res.json(SetLocationPaymentMethodResponse.parse(configuration));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  "/v1/payment-config/locations/:locationId/cash",
+  readScoped,
+  async (req, res, next): Promise<void> => {
+    try {
+      const params = GetLocationCashSettingParams.safeParse(req.params);
+      if (!params.success) {
+        res.status(400).json({ error: params.error.message });
+        return;
+      }
+      const context = res.locals.accessContext as AccessContext | undefined ??
+        await getAccessContextForRequest(req);
+      if (!context || !(await canViewLocation(context, params.data.locationId))) {
+        res.status(404).json({ error: "Location not found in the current scope." });
+        return;
+      }
+      const setting = await buildCashSetting(params.data.locationId, context);
+      if (!setting) {
+        res.status(404).json({ error: "Location or cash payment method not found." });
+        return;
+      }
+      res.json(setting);
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.put(
+  "/v1/payment-config/locations/:locationId/cash",
+  writeScoped,
+  async (req, res, next): Promise<void> => {
+    try {
+      const params = UpdateLocationCashSettingParams.safeParse(req.params);
+      const parsed = UpdateLocationCashSettingBody.safeParse(req.body);
+      if (!params.success || !parsed.success) {
+        res.status(400).json({ error: !params.success ? params.error.message : (parsed as { success: false; error: { message: string } }).error.message });
+        return;
+      }
+      const context = res.locals.accessContext as AccessContext | undefined ??
+        await getAccessContextForRequest(req);
+      const [location] = await db.select().from(locationsTable)
+        .where(eq(locationsTable.id, params.data.locationId)).limit(1);
+      if (!context || !location || !(await canManageLocation(context, location))) {
+        res.status(404).json({ error: "Location not found in the current scope." });
+        return;
+      }
+      const [method] = await db.select().from(paymentMethodsTable)
+        .where(eq(paymentMethodsTable.methodCode, "cash")).limit(1);
+      if (!method) {
+        res.status(404).json({ error: "Cash payment method not found." });
+        return;
+      }
+      if (parsed.data.enabled) {
+        const [grant] = location.partnerId
+          ? await db.select().from(partnerPaymentMethodsTable).where(and(
+            eq(partnerPaymentMethodsTable.partnerId, location.partnerId),
+            eq(partnerPaymentMethodsTable.methodId, method.id),
+            eq(partnerPaymentMethodsTable.enabled, true),
+          )).limit(1)
+          : [];
+        if (method.status !== "active" || (!context.isPlatformAdmin && !grant)) {
+          res.status(409).json({
+            error: method.status !== "active"
+              ? "Cash payment is disabled by the platform."
+              : "Cash payment has not been granted to this partner.",
+          });
+          return;
+        }
+      }
+      const user = res.locals.appUser as typeof appUsersTable.$inferSelect | undefined;
+      await db.insert(locationPaymentMethodsTable).values({
+        locationId: location.id,
+        methodId: method.id,
+        enabled: parsed.data.enabled,
+        updatedBy: user?.id ?? null,
+      }).onConflictDoUpdate({
+        target: [locationPaymentMethodsTable.locationId, locationPaymentMethodsTable.methodId],
+        set: {
+          enabled: parsed.data.enabled,
+          updatedBy: user?.id ?? null,
+          updatedAt: new Date(),
+        },
+      });
+      const setting = await buildCashSetting(location.id, context);
+      if (!setting) {
+        res.status(404).json({ error: "Cash payment method not found." });
+        return;
+      }
+      res.json(UpdateLocationCashSettingResponse.parse(setting));
     } catch (error) {
       next(error);
     }
