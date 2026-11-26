@@ -10,8 +10,10 @@ import type { FranchiseLocationProposalDevelopmentType } from './franchiseLocati
 import type { FranchiseLocationProposalEvent } from './franchiseLocationProposalEvent';
 import type { FranchiseLocationProposalLocationStatus } from './franchiseLocationProposalLocationStatus';
 import type { FranchiseLocationProposalPlatformModelCode } from './franchiseLocationProposalPlatformModelCode';
+import type { FranchiseLocationProposalPlatformModelCodesItem } from './franchiseLocationProposalPlatformModelCodesItem';
 import type { FranchiseLocationProposalPropertyOwnership } from './franchiseLocationProposalPropertyOwnership';
 import type { FranchiseLocationProposalStatus } from './franchiseLocationProposalStatus';
+import type { FranchiseLocationProposalWashModel } from './franchiseLocationProposalWashModel';
 
 export interface FranchiseLocationProposal {
   id: string;
@@ -81,6 +83,8 @@ export interface FranchiseLocationProposal {
   washModelName: string | null;
   /** @nullable */
   platformModelCode: FranchiseLocationProposalPlatformModelCode;
+  platformModelCodes: FranchiseLocationProposalPlatformModelCodesItem[];
+  washModels: FranchiseLocationProposalWashModel[];
   provinceId: string;
   provinceName: string;
   /** @nullable */

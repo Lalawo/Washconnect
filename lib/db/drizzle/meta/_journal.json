@@ -120,6 +120,13 @@
       "when": 1795688805030,
       "tag": "0016_loving_whistler",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795699760417,
+      "tag": "0017_jazzy_jack_power",
+      "breakpoints": true
     }
   ]
 }

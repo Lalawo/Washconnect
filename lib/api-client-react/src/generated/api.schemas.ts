@@ -1821,6 +1821,14 @@ export const FranchiseLocationProposalPlatformModelCode = {
   AUTOMATIC_WASH: 'AUTOMATIC_WASH',
 } as const;
 
+export type FranchiseLocationProposalPlatformModelCodesItem = typeof FranchiseLocationProposalPlatformModelCodesItem[keyof typeof FranchiseLocationProposalPlatformModelCodesItem];
+
+
+export const FranchiseLocationProposalPlatformModelCodesItem = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
 export type FranchiseLocationProposalStatus = typeof FranchiseLocationProposalStatus[keyof typeof FranchiseLocationProposalStatus];
 
 
@@ -1843,6 +1851,36 @@ export const FranchiseLocationProposalLocationStatus = {
   suspended: 'suspended',
   maintenance: 'maintenance',
 } as const;
+
+export type FranchiseLocationProposalWashModelPlatformModelCode = typeof FranchiseLocationProposalWashModelPlatformModelCode[keyof typeof FranchiseLocationProposalWashModelPlatformModelCode];
+
+
+export const FranchiseLocationProposalWashModelPlatformModelCode = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type FranchiseLocationProposalWashModelApprovalStatus = typeof FranchiseLocationProposalWashModelApprovalStatus[keyof typeof FranchiseLocationProposalWashModelApprovalStatus];
+
+
+export const FranchiseLocationProposalWashModelApprovalStatus = {
+  submitted: 'submitted',
+  under_review: 'under_review',
+  needs_revision: 'needs_revision',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export interface FranchiseLocationProposalWashModel {
+  platformModelCode: FranchiseLocationProposalWashModelPlatformModelCode;
+  modelName: string;
+  approvalStatus: FranchiseLocationProposalWashModelApprovalStatus;
+  reviewNotes: string;
+  /** @nullable */
+  approvedAt: string | null;
+  /** @minimum 1 */
+  revisionNumber: number;
+}
 
 export type FranchiseLocationMilestoneStatus = typeof FranchiseLocationMilestoneStatus[keyof typeof FranchiseLocationMilestoneStatus];
 
@@ -1955,6 +1993,8 @@ export interface FranchiseLocationProposal {
   washModelName: string | null;
   /** @nullable */
   platformModelCode: FranchiseLocationProposalPlatformModelCode;
+  platformModelCodes: FranchiseLocationProposalPlatformModelCodesItem[];
+  washModels: FranchiseLocationProposalWashModel[];
   provinceId: string;
   provinceName: string;
   /** @nullable */
@@ -1981,6 +2021,24 @@ export interface FranchiseLocationProposal {
   updatedAt: string;
   milestones: FranchiseLocationMilestone[];
   history: FranchiseLocationProposalEvent[];
+}
+
+export type FranchiseLocationProposalWashModelReviewInputDecision = typeof FranchiseLocationProposalWashModelReviewInputDecision[keyof typeof FranchiseLocationProposalWashModelReviewInputDecision];
+
+
+export const FranchiseLocationProposalWashModelReviewInputDecision = {
+  approve: 'approve',
+  needs_revision: 'needs_revision',
+  reject: 'reject',
+} as const;
+
+export interface FranchiseLocationProposalWashModelReviewInput {
+  decision: FranchiseLocationProposalWashModelReviewInputDecision;
+  /**
+     * @minLength 3
+     * @maxLength 2000
+     */
+  reviewNotes: string;
 }
 
 export interface FranchiseLocationProposalPage {
@@ -2032,6 +2090,14 @@ export const FranchiseLocationProposalInputPropertyOwnership = {
   leased: 'leased',
   subleased: 'subleased',
   other: 'other',
+} as const;
+
+export type FranchiseLocationProposalInputPlatformModelCodesItem = typeof FranchiseLocationProposalInputPlatformModelCodesItem[keyof typeof FranchiseLocationProposalInputPlatformModelCodesItem];
+
+
+export const FranchiseLocationProposalInputPlatformModelCodesItem = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
 } as const;
 
 export interface FranchiseLocationProposalInput {
@@ -2107,7 +2173,12 @@ export interface FranchiseLocationProposalInput {
      * @nullable
      */
   longitude?: number | null;
-  washModelId: string;
+  washModelId?: string;
+  /**
+     * @minItems 1
+     * @maxItems 2
+     */
+  platformModelCodes?: FranchiseLocationProposalInputPlatformModelCodesItem[];
   provinceId: string;
   /** @nullable */
   districtId?: string | null;
@@ -2142,6 +2213,14 @@ export const FranchiseLocationProposalUpdatePropertyOwnership = {
   leased: 'leased',
   subleased: 'subleased',
   other: 'other',
+} as const;
+
+export type FranchiseLocationProposalUpdatePlatformModelCodesItem = typeof FranchiseLocationProposalUpdatePlatformModelCodesItem[keyof typeof FranchiseLocationProposalUpdatePlatformModelCodesItem];
+
+
+export const FranchiseLocationProposalUpdatePlatformModelCodesItem = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
 } as const;
 
 export interface FranchiseLocationProposalUpdate {
@@ -2211,6 +2290,11 @@ export interface FranchiseLocationProposalUpdate {
      */
   longitude?: number | null;
   washModelId?: string;
+  /**
+     * @minItems 1
+     * @maxItems 2
+     */
+  platformModelCodes?: FranchiseLocationProposalUpdatePlatformModelCodesItem[];
   provinceId?: string;
   /** @nullable */
   districtId?: string | null;
@@ -3258,6 +3342,397 @@ export interface WashModelUpdateInput {
   /** @maxLength 1000 */
   description?: string;
   status?: WashModelUpdateInputStatus;
+}
+
+export type PlatformWashModelConfigurationModelCode = typeof PlatformWashModelConfigurationModelCode[keyof typeof PlatformWashModelConfigurationModelCode];
+
+
+export const PlatformWashModelConfigurationModelCode = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type PlatformWashModelConfigurationStatus = typeof PlatformWashModelConfigurationStatus[keyof typeof PlatformWashModelConfigurationStatus];
+
+
+export const PlatformWashModelConfigurationStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export type WashModelVehicleTypeCapabilityVehicleTypeCode = typeof WashModelVehicleTypeCapabilityVehicleTypeCode[keyof typeof WashModelVehicleTypeCapabilityVehicleTypeCode];
+
+
+export const WashModelVehicleTypeCapabilityVehicleTypeCode = {
+  MOTORCYCLE: 'MOTORCYCLE',
+  CAR: 'CAR',
+} as const;
+
+export type WashModelVehicleTypeCapabilityStatus = typeof WashModelVehicleTypeCapabilityStatus[keyof typeof WashModelVehicleTypeCapabilityStatus];
+
+
+export const WashModelVehicleTypeCapabilityStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export type WashModelVehicleTypeCapabilityRequirements = { [key: string]: unknown };
+
+export interface WashModelVehicleTypeCapability {
+  vehicleTypeCode: WashModelVehicleTypeCapabilityVehicleTypeCode;
+  vehicleTypeName: string;
+  isSupported: boolean;
+  requirements: WashModelVehicleTypeCapabilityRequirements;
+  status: WashModelVehicleTypeCapabilityStatus;
+}
+
+export type WashModelEquipmentRequirementStatus = typeof WashModelEquipmentRequirementStatus[keyof typeof WashModelEquipmentRequirementStatus];
+
+
+export const WashModelEquipmentRequirementStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface WashModelEquipmentRequirement {
+  equipmentCode: string;
+  equipmentName: string;
+  required: boolean;
+  /** @minimum 1 */
+  minimumQuantity: number;
+  notes: string;
+  status: WashModelEquipmentRequirementStatus;
+}
+
+export type WashModelBayRequirementBayType = typeof WashModelBayRequirementBayType[keyof typeof WashModelBayRequirementBayType];
+
+
+export const WashModelBayRequirementBayType = {
+  MANUAL_BAY: 'MANUAL_BAY',
+  SELF_SERVICE_BAY: 'SELF_SERVICE_BAY',
+  AUTOMATIC_BAY: 'AUTOMATIC_BAY',
+  WAITING_BAY: 'WAITING_BAY',
+  DETAILING_BAY: 'DETAILING_BAY',
+} as const;
+
+export type WashModelBayRequirementStatus = typeof WashModelBayRequirementStatus[keyof typeof WashModelBayRequirementStatus];
+
+
+export const WashModelBayRequirementStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface WashModelBayRequirement {
+  bayType: WashModelBayRequirementBayType;
+  /** @minimum 0 */
+  minimumCount: number;
+  required: boolean;
+  notes: string;
+  status: WashModelBayRequirementStatus;
+}
+
+export type WashModelServiceCompatibilityVehicleTypeCode = typeof WashModelServiceCompatibilityVehicleTypeCode[keyof typeof WashModelServiceCompatibilityVehicleTypeCode];
+
+
+export const WashModelServiceCompatibilityVehicleTypeCode = {
+  MOTORCYCLE: 'MOTORCYCLE',
+  CAR: 'CAR',
+} as const;
+
+export type WashModelServiceCompatibilityStatus = typeof WashModelServiceCompatibilityStatus[keyof typeof WashModelServiceCompatibilityStatus];
+
+
+export const WashModelServiceCompatibilityStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface WashModelServiceCompatibility {
+  serviceId: string;
+  serviceCode: string;
+  serviceName: string;
+  vehicleTypeCode: WashModelServiceCompatibilityVehicleTypeCode;
+  status: WashModelServiceCompatibilityStatus;
+  notes: string;
+}
+
+export type WashModelPricingRuleCalculationMethod = typeof WashModelPricingRuleCalculationMethod[keyof typeof WashModelPricingRuleCalculationMethod];
+
+
+export const WashModelPricingRuleCalculationMethod = {
+  per_wash: 'per_wash',
+  per_minute: 'per_minute',
+  per_program: 'per_program',
+  per_vehicle: 'per_vehicle',
+} as const;
+
+/**
+ * @nullable
+ */
+export type WashModelPricingRuleVehicleTypeCode = typeof WashModelPricingRuleVehicleTypeCode[keyof typeof WashModelPricingRuleVehicleTypeCode] | null;
+
+
+export const WashModelPricingRuleVehicleTypeCode = {
+  MOTORCYCLE: 'MOTORCYCLE',
+  CAR: 'CAR',
+} as const;
+
+export type WashModelPricingRuleStatus = typeof WashModelPricingRuleStatus[keyof typeof WashModelPricingRuleStatus];
+
+
+export const WashModelPricingRuleStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface WashModelPricingRule {
+  ruleCode: string;
+  ruleName: string;
+  calculationMethod: WashModelPricingRuleCalculationMethod;
+  /** @nullable */
+  vehicleTypeCode: WashModelPricingRuleVehicleTypeCode;
+  /** @nullable */
+  serviceId: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  minimumPrice: number | null;
+  notes: string;
+  status: WashModelPricingRuleStatus;
+}
+
+export type WashModelWorkflowStepStatus = typeof WashModelWorkflowStepStatus[keyof typeof WashModelWorkflowStepStatus];
+
+
+export const WashModelWorkflowStepStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface WashModelWorkflowStep {
+  stepCode: string;
+  stepName: string;
+  /** @minimum 1 */
+  sequence: number;
+  required: boolean;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  durationMinutes: number | null;
+  instructions: string;
+  status: WashModelWorkflowStepStatus;
+}
+
+export type WashModelQcCheckStatus = typeof WashModelQcCheckStatus[keyof typeof WashModelQcCheckStatus];
+
+
+export const WashModelQcCheckStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface WashModelQcCheck {
+  checkCode: string;
+  checkName: string;
+  stage: string;
+  /** @minimum 1 */
+  sequence: number;
+  required: boolean;
+  acceptanceCriteria: string;
+  status: WashModelQcCheckStatus;
+}
+
+export interface PlatformWashModelConfiguration {
+  modelCode: PlatformWashModelConfigurationModelCode;
+  modelName: string;
+  description: string;
+  operatingMethod: string;
+  pricingMethod: string;
+  status: PlatformWashModelConfigurationStatus;
+  vehicleTypes: WashModelVehicleTypeCapability[];
+  equipmentRequirements: WashModelEquipmentRequirement[];
+  bayRequirements: WashModelBayRequirement[];
+  serviceCompatibilities: WashModelServiceCompatibility[];
+  pricingRules: WashModelPricingRule[];
+  workflowTemplates: WashModelWorkflowStep[];
+  qcTemplates: WashModelQcCheck[];
+}
+
+export type PlatformWashModelUpdateStatus = typeof PlatformWashModelUpdateStatus[keyof typeof PlatformWashModelUpdateStatus];
+
+
+export const PlatformWashModelUpdateStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface PlatformWashModelUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  modelName?: string;
+  /** @maxLength 2000 */
+  description?: string;
+  /** @maxLength 2000 */
+  operatingMethod?: string;
+  /** @maxLength 500 */
+  pricingMethod?: string;
+  status?: PlatformWashModelUpdateStatus;
+}
+
+export type WashModelVehicleTypeCapabilityInputVehicleTypeCode = typeof WashModelVehicleTypeCapabilityInputVehicleTypeCode[keyof typeof WashModelVehicleTypeCapabilityInputVehicleTypeCode];
+
+
+export const WashModelVehicleTypeCapabilityInputVehicleTypeCode = {
+  MOTORCYCLE: 'MOTORCYCLE',
+  CAR: 'CAR',
+} as const;
+
+export type WashModelVehicleTypeCapabilityInputStatus = typeof WashModelVehicleTypeCapabilityInputStatus[keyof typeof WashModelVehicleTypeCapabilityInputStatus];
+
+
+export const WashModelVehicleTypeCapabilityInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export type WashModelVehicleTypeCapabilityInputRequirements = { [key: string]: unknown };
+
+export interface WashModelVehicleTypeCapabilityInput {
+  vehicleTypeCode: WashModelVehicleTypeCapabilityInputVehicleTypeCode;
+  isSupported: boolean;
+  requirements?: WashModelVehicleTypeCapabilityInputRequirements;
+  status?: WashModelVehicleTypeCapabilityInputStatus;
+}
+
+export type WashModelEquipmentRequirementInput = WashModelEquipmentRequirement;
+
+export type WashModelBayRequirementInput = WashModelBayRequirement;
+
+export type WashModelServiceCompatibilityInputVehicleTypeCode = typeof WashModelServiceCompatibilityInputVehicleTypeCode[keyof typeof WashModelServiceCompatibilityInputVehicleTypeCode];
+
+
+export const WashModelServiceCompatibilityInputVehicleTypeCode = {
+  MOTORCYCLE: 'MOTORCYCLE',
+  CAR: 'CAR',
+} as const;
+
+export type WashModelServiceCompatibilityInputStatus = typeof WashModelServiceCompatibilityInputStatus[keyof typeof WashModelServiceCompatibilityInputStatus];
+
+
+export const WashModelServiceCompatibilityInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface WashModelServiceCompatibilityInput {
+  serviceId: string;
+  vehicleTypeCode: WashModelServiceCompatibilityInputVehicleTypeCode;
+  status?: WashModelServiceCompatibilityInputStatus;
+  /** @maxLength 1000 */
+  notes?: string;
+}
+
+export type WashModelPricingRuleInput = WashModelPricingRule;
+
+export type WashModelWorkflowStepInput = WashModelWorkflowStep;
+
+export type WashModelQcCheckInput = WashModelQcCheck;
+
+export interface PlatformWashModelConfigurationInput {
+  vehicleTypes: WashModelVehicleTypeCapabilityInput[];
+  equipmentRequirements: WashModelEquipmentRequirementInput[];
+  bayRequirements: WashModelBayRequirementInput[];
+  serviceCompatibilities: WashModelServiceCompatibilityInput[];
+  pricingRules: WashModelPricingRuleInput[];
+  workflowTemplates: WashModelWorkflowStepInput[];
+  qcTemplates: WashModelQcCheckInput[];
+}
+
+export type PartnerWashModelPermissionPlatformModelCode = typeof PartnerWashModelPermissionPlatformModelCode[keyof typeof PartnerWashModelPermissionPlatformModelCode];
+
+
+export const PartnerWashModelPermissionPlatformModelCode = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type PartnerWashModelPermissionPermissionStatus = typeof PartnerWashModelPermissionPermissionStatus[keyof typeof PartnerWashModelPermissionPermissionStatus];
+
+
+export const PartnerWashModelPermissionPermissionStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export interface PartnerWashModelPermission {
+  id: string;
+  partnerId: string;
+  partnerName: string;
+  platformModelCode: PartnerWashModelPermissionPlatformModelCode;
+  modelName: string;
+  permissionStatus: PartnerWashModelPermissionPermissionStatus;
+  validFrom: string;
+  /** @nullable */
+  validTo: string | null;
+  /** @nullable */
+  approvedAt: string | null;
+  revokedReason: string;
+}
+
+export interface PartnerWashModelPermissionList {
+  permissions: PartnerWashModelPermission[];
+}
+
+export type PartnerWashModelPermissionInputPlatformModelCode = typeof PartnerWashModelPermissionInputPlatformModelCode[keyof typeof PartnerWashModelPermissionInputPlatformModelCode];
+
+
+export const PartnerWashModelPermissionInputPlatformModelCode = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export interface PartnerWashModelPermissionInput {
+  platformModelCode: PartnerWashModelPermissionInputPlatformModelCode;
+  validFrom: string;
+  /** @nullable */
+  validTo?: string | null;
+}
+
+export type PartnerWashModelPermissionUpdatePermissionStatus = typeof PartnerWashModelPermissionUpdatePermissionStatus[keyof typeof PartnerWashModelPermissionUpdatePermissionStatus];
+
+
+export const PartnerWashModelPermissionUpdatePermissionStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export interface PartnerWashModelPermissionUpdate {
+  permissionStatus?: PartnerWashModelPermissionUpdatePermissionStatus;
+  /** @nullable */
+  validTo?: string | null;
+  /** @maxLength 1000 */
+  revokedReason?: string;
+}
+
+export type AvailableWashModelPlatformModelCode = typeof AvailableWashModelPlatformModelCode[keyof typeof AvailableWashModelPlatformModelCode];
+
+
+export const AvailableWashModelPlatformModelCode = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export interface AvailableWashModel {
+  platformModelCode: AvailableWashModelPlatformModelCode;
+  modelName: string;
+  description: string;
+  operatingMethod: string;
+  pricingMethod: string;
 }
 
 export type ServiceCatalogItemItemType = typeof ServiceCatalogItemItemType[keyof typeof ServiceCatalogItemItemType];
@@ -8222,6 +8697,10 @@ provinceId: string;
 
 export type ListWardsParams = {
 districtId: string;
+};
+
+export type ListPartnerWashModelPermissionsParams = {
+partnerId?: string;
 };
 
 export type ListServicePricingParams = {

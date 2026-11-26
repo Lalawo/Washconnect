@@ -4,6 +4,9 @@ import {
   CreateFranchiseLocationProposalBody,
   ListFranchiseLocationProposalsQueryParams,
   ListFranchiseLocationProposalsResponse,
+  ReviewFranchiseLocationProposalWashModelBody,
+  ReviewFranchiseLocationProposalWashModelParams,
+  ReviewFranchiseLocationProposalWashModelResponse,
   TransitionFranchiseLocationProposalBody,
   TransitionFranchiseLocationProposalParams,
   UpdateFranchiseLocationProposalBody,
@@ -18,17 +21,22 @@ import {
   franchiseLocationMilestonesTable,
   franchiseLocationProposalEventsTable,
   franchiseLocationProposalsTable,
+  franchiseLocationProposalWashModelsTable,
   franchiseTerritoriesTable,
   locationsTable,
   locationWashModelsTable,
   partnersTable,
   provincesTable,
   platformWashModelsTable,
+  partnerWashModelPermissionsTable,
   partnerBrandsTable,
   regionsTable,
   countriesTable,
   wardsTable,
   washModelsTable,
+  washModelVehicleTypesTable,
+  siteWashModelHistoryTable,
+  siteWashModelVehicleTypesTable,
   siteDevelopmentTaskEventsTable,
   siteDevelopmentTasksTable,
 } from "@workspace/db";
@@ -128,6 +136,93 @@ async function findActiveWashModel(washModelId: string) {
     ))
     .limit(1);
   return model;
+}
+
+async function findActivePlatformModelVariant(platformModelCode: string) {
+  const [model] = await db.select({
+    id: washModelsTable.id,
+    modelCode: washModelsTable.modelCode,
+    modelName: washModelsTable.modelName,
+    platformModelCode: washModelsTable.platformModelCode,
+  })
+    .from(washModelsTable)
+    .innerJoin(platformWashModelsTable, eq(washModelsTable.platformModelCode, platformWashModelsTable.modelCode))
+    .where(and(
+      eq(washModelsTable.platformModelCode, platformModelCode),
+      eq(washModelsTable.status, "active"),
+      eq(platformWashModelsTable.status, "active"),
+    ))
+    .orderBy(asc(washModelsTable.modelCode))
+    .limit(1);
+  return model;
+}
+
+async function partnerHasWashModelPermissions(partnerId: string, platformModelCodes: string[]) {
+  if (!platformModelCodes.length) return false;
+  const now = new Date();
+  const rows = await db.select({ code: partnerWashModelPermissionsTable.platformModelCode })
+    .from(partnerWashModelPermissionsTable)
+    .where(and(
+      eq(partnerWashModelPermissionsTable.partnerId, partnerId),
+      inArray(partnerWashModelPermissionsTable.platformModelCode, platformModelCodes),
+      eq(partnerWashModelPermissionsTable.permissionStatus, "active"),
+      lte(partnerWashModelPermissionsTable.validFrom, now),
+      or(isNull(partnerWashModelPermissionsTable.validTo), gte(partnerWashModelPermissionsTable.validTo, now)),
+    ));
+  return new Set(rows.map((row) => row.code)).size === platformModelCodes.length;
+}
+
+async function loadProposalWashModels(proposalId: string, fallbackWashModelId: string | null) {
+  const rows = await db.select({
+    platformModelCode: franchiseLocationProposalWashModelsTable.platformModelCode,
+    modelName: platformWashModelsTable.modelName,
+    approvalStatus: franchiseLocationProposalWashModelsTable.approvalStatus,
+    reviewNotes: franchiseLocationProposalWashModelsTable.reviewNotes,
+    approvedAt: franchiseLocationProposalWashModelsTable.approvedAt,
+    revisionNumber: franchiseLocationProposalWashModelsTable.revisionNumber,
+  })
+    .from(franchiseLocationProposalWashModelsTable)
+    .innerJoin(platformWashModelsTable, eq(franchiseLocationProposalWashModelsTable.platformModelCode, platformWashModelsTable.modelCode))
+    .where(eq(franchiseLocationProposalWashModelsTable.proposalId, proposalId))
+    .orderBy(asc(franchiseLocationProposalWashModelsTable.platformModelCode));
+  if (rows.length) return rows;
+  if (!fallbackWashModelId) return [];
+  const [legacy] = await db.select({
+    platformModelCode: washModelsTable.platformModelCode,
+    modelName: platformWashModelsTable.modelName,
+  })
+    .from(washModelsTable)
+    .leftJoin(platformWashModelsTable, eq(washModelsTable.platformModelCode, platformWashModelsTable.modelCode))
+    .where(eq(washModelsTable.id, fallbackWashModelId))
+    .limit(1);
+  if (!legacy?.platformModelCode) return [];
+  return [{
+    platformModelCode: legacy.platformModelCode,
+    modelName: legacy.modelName ?? legacy.platformModelCode,
+    approvalStatus: "submitted",
+    reviewNotes: "",
+    approvedAt: null,
+    revisionNumber: 1,
+  }];
+}
+
+async function selectedPlatformModelCodes(
+  requestedCodes: string[] | undefined,
+  fallbackWashModelId: string | null | undefined,
+) {
+  const codes = requestedCodes !== undefined
+    ? requestedCodes
+    : fallbackWashModelId
+      ? [((await findActiveWashModel(fallbackWashModelId))?.platformModelCode ?? "")]
+      : [];
+  const normalized = [...new Set(codes.filter(Boolean))];
+  if (normalized.length < 1 || normalized.length > 2 || normalized.length !== codes.length) return null;
+  const variants = await Promise.all(normalized.map((code) => findActivePlatformModelVariant(code)));
+  if (variants.some((variant) => !variant)) return null;
+  return {
+    codes: normalized,
+    variants: variants as NonNullable<(typeof variants)[number]>[],
+  };
 }
 
 async function partnerHasActiveBrand(partnerId: string, brandId: string) {
@@ -236,7 +331,7 @@ async function loadProposal(proposalId: string) {
     .limit(1);
   if (!row) return undefined;
 
-  const [milestones, history] = await Promise.all([
+  const [milestones, history, washModels] = await Promise.all([
     db.select({
       milestone: franchiseLocationMilestonesTable,
       actorName: appUsersTable.displayName,
@@ -253,6 +348,7 @@ async function loadProposal(proposalId: string) {
       .leftJoin(appUsersTable, eq(franchiseLocationProposalEventsTable.actorId, appUsersTable.id))
       .where(eq(franchiseLocationProposalEventsTable.proposalId, proposalId))
       .orderBy(desc(franchiseLocationProposalEventsTable.createdAt), desc(franchiseLocationProposalEventsTable.id)),
+    loadProposalWashModels(proposalId, row.proposal.washModelId),
   ]);
   return {
     ...row.proposal,
@@ -263,6 +359,8 @@ async function loadProposal(proposalId: string) {
     washModelCode: row.washModelCode,
     washModelName: row.washModelName,
     platformModelCode: row.platformModelCode,
+    platformModelCodes: washModels.map((item) => item.platformModelCode),
+    washModels,
     provinceName: row.provinceName,
     districtName: row.districtName,
     wardName: row.wardName,
@@ -372,8 +470,9 @@ router.post(
         res.status(400).json({ error: "Email liên hệ không hợp lệ." });
         return;
       }
-      if (!(await findActiveWashModel(data.washModelId))) {
-        res.status(400).json({ error: "Chọn Wash Model nền tảng đang hoạt động." });
+      const selectedModels = await selectedPlatformModelCodes(data.platformModelCodes, data.washModelId);
+      if (!selectedModels) {
+        res.status(400).json({ error: "Chọn một hoặc hai Wash Model nền tảng đang hoạt động." });
         return;
       }
       const context = contextFrom(res);
@@ -384,6 +483,11 @@ router.post(
         .then((rows) => rows[0]);
       if (!partner) {
         res.status(404).json({ error: "Không tìm thấy đối tác." });
+        return;
+      }
+      if (!context.isPlatformAdmin &&
+          !(await partnerHasWashModelPermissions(data.partnerId, selectedModels.codes))) {
+        res.status(403).json({ error: "Đối tác chưa được cấp quyền sử dụng một hoặc nhiều mô hình đã chọn." });
         return;
       }
       if (data.brandId && !(await partnerHasActiveBrand(data.partnerId, data.brandId))) {
@@ -439,12 +543,20 @@ router.post(
           provinceId: geography.provinceId,
           districtId: geography.districtId,
           wardId: geography.wardId,
-          washModelId: data.washModelId,
+          washModelId: selectedModels.variants[0]!.id,
           plannedOpeningDate: data.plannedOpeningDate,
           proposalNotes: data.proposalNotes?.trim() ?? "",
           status: "submitted",
           createdBy: context.user.id,
         }).returning();
+        await tx.insert(franchiseLocationProposalWashModelsTable).values(selectedModels.variants.map((variant) => ({
+          proposalId: proposal!.id,
+          platformModelCode: variant.platformModelCode!,
+          washModelId: variant.id,
+          approvalStatus: "submitted" as const,
+          submittedAt: new Date(),
+          revisionNumber: 1,
+        })));
         await tx.insert(franchiseLocationMilestonesTable).values(data.milestones.map((milestone) => ({
           proposalId: proposal!.id,
           name: milestone.name.trim(),
@@ -460,6 +572,7 @@ router.post(
           locationName: proposal!.locationName,
           googleMapsUrl: proposal!.googleMapsUrl,
           washModelId: proposal!.washModelId,
+          platformModelCodes: selectedModels.codes,
           developmentType: proposal!.developmentType,
           legalEntityName: proposal!.legalEntityName,
           taxCode: proposal!.taxCode,
@@ -527,8 +640,20 @@ router.patch(
         res.status(400).json({ error: "Email liên hệ không hợp lệ." });
         return;
       }
-      if (data.washModelId && !(await findActiveWashModel(data.washModelId))) {
-        res.status(400).json({ error: "Chọn Wash Model nền tảng đang hoạt động." });
+      const oldProposalModels = await db.select().from(franchiseLocationProposalWashModelsTable)
+        .where(eq(franchiseLocationProposalWashModelsTable.proposalId, before.id));
+      const oldActiveCodes = oldProposalModels.map((item) => item.platformModelCode);
+      const selectedModels = await selectedPlatformModelCodes(
+        data.platformModelCodes ?? (oldActiveCodes.length ? oldActiveCodes : undefined),
+        data.washModelId ?? before.washModelId,
+      );
+      if (!selectedModels) {
+        res.status(400).json({ error: "Chọn một hoặc hai Wash Model nền tảng đang hoạt động." });
+        return;
+      }
+      if (!context.isPlatformAdmin &&
+          !(await partnerHasWashModelPermissions(before.partnerId, selectedModels.codes))) {
+        res.status(403).json({ error: "Đối tác chưa được cấp quyền sử dụng một hoặc nhiều mô hình đã chọn." });
         return;
       }
       if (data.brandId && !(await partnerHasActiveBrand(before.partnerId, data.brandId))) {
@@ -557,7 +682,7 @@ router.patch(
         return;
       }
       const plannedOpeningDate = data.plannedOpeningDate ?? before.plannedOpeningDate;
-      const washModelId = data.washModelId ?? before.washModelId;
+      const washModelId = selectedModels.variants[0]!.id;
       if (!isValidCalendarDate(plannedOpeningDate) ||
           (data.milestones && !validateMilestones(data.milestones, plannedOpeningDate))) {
         res.status(400).json({ error: "Ngày khai trương phải hợp lệ; các mốc cần có tên riêng, ngày hợp lệ và không sau ngày khai trương." });
@@ -614,6 +739,14 @@ router.patch(
             JSON.stringify(milestoneSnapshot(oldMilestones))) {
           throw new ProposalConflictError("The development plan changed while it was being edited.");
         }
+        const currentModelRows = await tx.select().from(franchiseLocationProposalWashModelsTable)
+          .where(eq(franchiseLocationProposalWashModelsTable.proposalId, before.id));
+        const modelSnapshot = (rows: typeof currentModelRows) => rows
+          .map((item) => `${item.platformModelCode}:${item.approvalStatus}:${item.revisionNumber}`)
+          .sort();
+        if (JSON.stringify(modelSnapshot(currentModelRows)) !== JSON.stringify(modelSnapshot(oldProposalModels))) {
+          throw new ProposalConflictError("The selected wash models changed while the proposal was being edited.");
+        }
         const [proposal] = await tx.update(franchiseLocationProposalsTable).set({
           locationName: data.locationName?.trim() ?? current.locationName,
           brandId: data.brandId === undefined ? current.brandId : data.brandId,
@@ -642,6 +775,46 @@ router.patch(
           proposalNotes: data.proposalNotes?.trim() ?? current.proposalNotes,
           updatedAt: new Date(),
         }).where(eq(franchiseLocationProposalsTable.id, before.id)).returning();
+
+        const selectedCodeSet = new Set(selectedModels.codes);
+        const currentByCode = new Map(currentModelRows.map((item) => [item.platformModelCode, item]));
+        for (const currentModel of currentModelRows) {
+          if (!selectedCodeSet.has(currentModel.platformModelCode)) {
+            await tx.insert(franchiseLocationProposalEventsTable).values({
+              proposalId: before.id,
+              actorId: context.user.id,
+              action: "wash_model_withdrawn",
+              beforeData: {
+                platformModelCode: currentModel.platformModelCode,
+                approvalStatus: currentModel.approvalStatus,
+                revisionNumber: currentModel.revisionNumber,
+              },
+              afterData: { reason: "Partner removed this wash model from the proposal." },
+            });
+            await tx.delete(franchiseLocationProposalWashModelsTable)
+              .where(eq(franchiseLocationProposalWashModelsTable.id, currentModel.id));
+            currentByCode.delete(currentModel.platformModelCode);
+          }
+        }
+        for (const variant of selectedModels.variants) {
+          const code = variant.platformModelCode!;
+          const existingModel = currentByCode.get(code);
+          if (!existingModel) {
+            await tx.insert(franchiseLocationProposalWashModelsTable).values({
+              proposalId: before.id,
+              platformModelCode: code,
+              washModelId: variant.id,
+              approvalStatus: "submitted",
+              submittedAt: new Date(),
+              revisionNumber: 1,
+            });
+          } else if (existingModel.washModelId !== variant.id) {
+            await tx.update(franchiseLocationProposalWashModelsTable).set({
+              washModelId: variant.id,
+              updatedAt: new Date(),
+            }).where(eq(franchiseLocationProposalWashModelsTable.id, existingModel.id));
+          }
+        }
 
         if (data.milestones) {
           const keepIds = data.milestones.flatMap((item) => item.id ? [item.id] : []);
@@ -745,6 +918,117 @@ router.patch(
 );
 
 router.post(
+  "/v1/franchise/location-proposals/:id/wash-models/:modelCode/review",
+  requirePermission("tenancy.write"),
+  async (req, res, next): Promise<void> => {
+    try {
+      const params = ReviewFranchiseLocationProposalWashModelParams.safeParse(req.params);
+      const parsed = ReviewFranchiseLocationProposalWashModelBody.safeParse(req.body);
+      if (!params.success || !parsed.success) {
+        res.status(400).json({
+          error: !params.success
+            ? params.error.message
+            : !parsed.success
+              ? parsed.error.message
+              : "Invalid request.",
+        });
+        return;
+      }
+      const context = contextFrom(res);
+      if (!context.isPlatformAdmin) {
+        res.status(403).json({ error: "Chỉ Super Admin được rà soát Wash Model của đề xuất." });
+        return;
+      }
+      const [proposal] = await db.select().from(franchiseLocationProposalsTable)
+        .where(eq(franchiseLocationProposalsTable.id, params.data.id)).limit(1);
+      if (!proposal) {
+        res.status(404).json({ error: "Không tìm thấy đề xuất." });
+        return;
+      }
+      if (!["submitted", "needs_information"].includes(proposal.status)) {
+        res.status(409).json({ error: "Đề xuất đã có quyết định cuối hoặc không còn ở trạng thái rà soát." });
+        return;
+      }
+      const [currentModel] = await db.select({
+        model: franchiseLocationProposalWashModelsTable,
+        modelName: platformWashModelsTable.modelName,
+      })
+        .from(franchiseLocationProposalWashModelsTable)
+        .innerJoin(platformWashModelsTable, eq(franchiseLocationProposalWashModelsTable.platformModelCode, platformWashModelsTable.modelCode))
+        .where(and(
+          eq(franchiseLocationProposalWashModelsTable.proposalId, proposal.id),
+          eq(franchiseLocationProposalWashModelsTable.platformModelCode, params.data.modelCode),
+        ))
+        .limit(1);
+      if (!currentModel) {
+        res.status(404).json({ error: "Mô hình không thuộc đề xuất hiện tại." });
+        return;
+      }
+      if (["approved", "rejected"].includes(currentModel.model.approvalStatus)) {
+        res.status(409).json({ error: "Mô hình này đã được rà soát. Hãy yêu cầu đối tác cập nhật đề xuất trước khi đánh giá lại." });
+        return;
+      }
+      const nextStatus = parsed.data.decision === "approve"
+        ? "approved"
+        : parsed.data.decision === "reject"
+          ? "rejected"
+          : "needs_revision";
+      const saved = await db.transaction(async (tx) => {
+        const [currentProposal] = await tx.select({ status: franchiseLocationProposalsTable.status })
+          .from(franchiseLocationProposalsTable)
+          .where(eq(franchiseLocationProposalsTable.id, proposal.id))
+          .for("update");
+        if (!currentProposal || !["submitted", "needs_information"].includes(currentProposal.status)) {
+          throw new ProposalConflictError("The parent proposal has already been finalized.");
+        }
+        const [updated] = await tx.update(franchiseLocationProposalWashModelsTable).set({
+          approvalStatus: nextStatus,
+          reviewNotes: parsed.data.reviewNotes,
+          approvedBy: nextStatus === "approved" ? context.user.id : null,
+          approvedAt: nextStatus === "approved" ? new Date() : null,
+          updatedAt: new Date(),
+        }).where(and(
+          eq(franchiseLocationProposalWashModelsTable.id, currentModel.model.id),
+          inArray(franchiseLocationProposalWashModelsTable.approvalStatus, ["submitted", "under_review", "needs_revision"]),
+        )).returning();
+        if (!updated) throw new ProposalConflictError("The wash model review changed while it was being saved.");
+        await tx.insert(franchiseLocationProposalEventsTable).values({
+          proposalId: proposal.id,
+          actorId: context.user.id,
+          action: `wash_model_${parsed.data.decision}`,
+          beforeData: {
+            platformModelCode: currentModel.model.platformModelCode,
+            approvalStatus: currentModel.model.approvalStatus,
+          },
+          afterData: {
+            platformModelCode: currentModel.model.platformModelCode,
+            modelName: currentModel.modelName,
+            approvalStatus: updated.approvalStatus,
+            reviewNotes: updated.reviewNotes,
+            revisionNumber: updated.revisionNumber,
+          },
+        });
+        return updated;
+      });
+      res.json(ReviewFranchiseLocationProposalWashModelResponse.parse({
+        platformModelCode: saved.platformModelCode,
+        modelName: currentModel.modelName,
+        approvalStatus: saved.approvalStatus,
+        reviewNotes: saved.reviewNotes,
+        approvedAt: saved.approvedAt,
+        revisionNumber: saved.revisionNumber,
+      }));
+    } catch (error) {
+      if (error instanceof ProposalConflictError) {
+        res.status(409).json({ error: "Wash Model vừa được thay đổi. Tải lại đề xuất rồi thử lại." });
+        return;
+      }
+      next(error);
+    }
+  },
+);
+
+router.post(
   "/v1/franchise/location-proposals/:id/transition",
   requirePermission("tenancy.write"),
   async (req, res, next): Promise<void> => {
@@ -773,13 +1057,37 @@ router.post(
         res.status(403).json({ error: "Bạn không có quyền gửi lại đề xuất này." });
         return;
       }
+      const currentWashModels = await loadProposalWashModels(before.id, before.washModelId);
+      const modelSelection = await selectedPlatformModelCodes(
+        currentWashModels.map((item) => item.platformModelCode),
+        before.washModelId,
+      );
+      if (!modelSelection) {
+        res.status(409).json({ error: "Đề xuất cần có ít nhất một mô hình rửa đang hoạt động." });
+        return;
+      }
+      const approvedModelCodes = currentWashModels
+        .filter((item) => item.approvalStatus === "approved")
+        .map((item) => item.platformModelCode);
+      const unresolvedModels = currentWashModels.filter((item) =>
+        item.approvalStatus !== "approved" && item.approvalStatus !== "rejected",
+      );
+      if (nextStatus === "approved" && unresolvedModels.length) {
+        res.status(409).json({ error: "Rà soát riêng từng Wash Model trước khi duyệt địa điểm." });
+        return;
+      }
+      if (nextStatus === "approved" && !approvedModelCodes.length) {
+        res.status(409).json({ error: "Cần duyệt ít nhất một Wash Model trước khi tạo địa điểm." });
+        return;
+      }
+      if (nextStatus === "submitted" && !context.isPlatformAdmin &&
+          !(await partnerHasWashModelPermissions(before.partnerId, modelSelection.codes))) {
+        res.status(403).json({ error: "Quyền sử dụng một hoặc nhiều mô hình đã hết hiệu lực hoặc bị thu hồi." });
+        return;
+      }
       if (nextStatus === "submitted" || nextStatus === "approved") {
         if (!isGoogleMapsUrl(before.googleMapsUrl)) {
           res.status(409).json({ error: "Cần bổ sung liên kết Google Maps hợp lệ trước khi gửi hoặc duyệt đề xuất." });
-          return;
-        }
-        if (!before.washModelId || !(await findActiveWashModel(before.washModelId))) {
-          res.status(409).json({ error: "Cần chọn Wash Model nền tảng đang hoạt động trước khi gửi hoặc duyệt đề xuất." });
           return;
         }
       }
@@ -820,10 +1128,39 @@ router.post(
           throw new ProposalConflictError("The proposal was reviewed by another user.");
         }
         if ((nextStatus === "submitted" || nextStatus === "approved") &&
-            (!isGoogleMapsUrl(current.googleMapsUrl) ||
-              !current.washModelId ||
-              !(await findActiveWashModel(current.washModelId)))) {
-          throw new ProposalConflictError("The proposal needs a valid map link and active wash model.");
+            !isGoogleMapsUrl(current.googleMapsUrl)) {
+          throw new ProposalConflictError("The proposal needs a valid map link.");
+        }
+        const currentModelRows = await tx.select().from(franchiseLocationProposalWashModelsTable)
+          .where(and(
+            eq(franchiseLocationProposalWashModelsTable.proposalId, current.id),
+          ));
+        const activeModelCodes = currentModelRows.length
+          ? currentModelRows.map((item) => item.platformModelCode)
+          : modelSelection.codes;
+        if (JSON.stringify([...activeModelCodes].sort()) !== JSON.stringify([...modelSelection.codes].sort())) {
+          throw new ProposalConflictError("The selected platform models changed before review.");
+        }
+        const currentModelSelection = await selectedPlatformModelCodes(activeModelCodes, current.washModelId);
+        if (!currentModelSelection) {
+          throw new ProposalConflictError("The proposal has no active platform model.");
+        }
+        const modelCodesForSite = nextStatus === "approved"
+          ? currentModelRows.filter((item) => item.approvalStatus === "approved").map((item) => item.platformModelCode)
+          : activeModelCodes;
+        const siteModelSelection = await selectedPlatformModelCodes(modelCodesForSite, current.washModelId);
+        if (nextStatus === "approved" && (!siteModelSelection || modelCodesForSite.length === 0)) {
+          throw new ProposalConflictError("At least one model must be approved before creating the site.");
+        }
+        if (!currentModelRows.length) {
+          await tx.insert(franchiseLocationProposalWashModelsTable).values(currentModelSelection.variants.map((variant) => ({
+            proposalId: current.id,
+            platformModelCode: variant.platformModelCode!,
+            washModelId: variant.id,
+            approvalStatus: "submitted" as const,
+            submittedAt: current.submittedAt,
+            revisionNumber: 1,
+          })));
         }
         if (current.brandId) {
           const [activeBrand] = await tx.select({ id: brandsTable.id })
@@ -882,13 +1219,50 @@ router.post(
             status: "unassigned",
           }).returning({ id: locationsTable.id });
           locationId = location!.id;
-          await tx.insert(locationWashModelsTable).values({
-            locationId: locationId!,
-            washModelId: current.washModelId!,
-            enabled: true,
-            effectiveFrom: current.plannedOpeningDate,
-            status: "active",
-          });
+          for (const variant of siteModelSelection!.variants) {
+            const approvedAt = new Date();
+            const [assignment] = await tx.insert(locationWashModelsTable).values({
+              locationId: locationId!,
+              washModelId: variant.id,
+              platformModelCode: variant.platformModelCode!,
+              enabled: false,
+              effectiveFrom: current.plannedOpeningDate,
+              status: "active",
+              assignmentStatus: "approved",
+              submittedAt: current.submittedAt,
+              approvedBy: context.user.id,
+              approvedAt,
+              createdBy: context.user.id,
+            }).returning();
+            const compatibleVehicles = await tx.select({ vehicleTypeCode: washModelVehicleTypesTable.vehicleTypeCode })
+              .from(washModelVehicleTypesTable)
+              .where(and(
+                eq(washModelVehicleTypesTable.platformModelCode, variant.platformModelCode!),
+                eq(washModelVehicleTypesTable.isSupported, true),
+                eq(washModelVehicleTypesTable.status, "active"),
+              ));
+            if (compatibleVehicles.length) {
+              await tx.insert(siteWashModelVehicleTypesTable).values(compatibleVehicles.map((vehicle) => ({
+                assignmentId: assignment!.id,
+                vehicleTypeCode: vehicle.vehicleTypeCode,
+                status: "active",
+                approvedBy: context.user.id,
+                approvedAt,
+              })));
+            }
+            await tx.insert(siteWashModelHistoryTable).values({
+              assignmentId: assignment!.id,
+              locationId: locationId!,
+              actorId: context.user.id,
+              action: "approved_from_site_proposal",
+              beforeData: null,
+              afterData: {
+                platformModelCode: variant.platformModelCode,
+                assignmentStatus: "approved",
+                enabled: false,
+              },
+            });
+          }
         }
         let launchChecklistCount = 0;
         if (nextStatus === "approved" && locationId) {
@@ -920,6 +1294,22 @@ router.post(
               afterData: siteDevelopmentTaskEventSnapshot(task),
             })));
           }
+        }
+        if (nextStatus === "rejected" || nextStatus === "needs_information" || nextStatus === "submitted") {
+          const statusesToChange = nextStatus === "submitted" ? ["needs_revision"] :
+            nextStatus === "needs_information" ? ["submitted", "under_review"] : ["submitted", "under_review", "needs_revision"];
+          const approvalStatus = nextStatus === "submitted" ? "submitted" :
+            nextStatus === "needs_information" ? "needs_revision" : "rejected";
+          await tx.update(franchiseLocationProposalWashModelsTable).set({
+            approvalStatus,
+            reviewNotes: nextStatus === "submitted" ? "" : reviewNotes,
+            approvedBy: null,
+            approvedAt: null,
+            updatedAt: new Date(),
+          }).where(and(
+            eq(franchiseLocationProposalWashModelsTable.proposalId, current.id),
+            inArray(franchiseLocationProposalWashModelsTable.approvalStatus, statusesToChange),
+          ));
         }
         const [proposal] = await tx.update(franchiseLocationProposalsTable).set({
           status: nextStatus,

@@ -44,6 +44,8 @@ export const platformWashModelsTable = pgTable(
     modelCode: text("model_code").primaryKey(),
     modelName: text("model_name").notNull(),
     description: text("description").notNull().default(""),
+    operatingMethod: text("operating_method").notNull().default(""),
+    pricingMethod: text("pricing_method").notNull().default(""),
     status: text("status").notNull().default("active"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),

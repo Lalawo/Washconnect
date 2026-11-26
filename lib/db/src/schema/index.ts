@@ -25,5 +25,6 @@ export * from "./commerce";
 export * from "./paymentConfiguration";
 export * from "./franchise";
 export * from "./siteDevelopment";
+export * from "./washModelArchitecture";
 export * from "./platformMasters";
 export * from "./customerIdentityMerges";

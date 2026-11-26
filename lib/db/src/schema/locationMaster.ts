@@ -45,10 +45,18 @@ export const locationWashModelsTable = pgTable(
     id: uuid("id").primaryKey().defaultRandom(),
     locationId: uuid("location_id").notNull().references(() => locationsTable.id, { onDelete: "restrict" }),
     washModelId: uuid("wash_model_id").notNull().references(() => washModelsTable.id, { onDelete: "restrict" }),
+    platformModelCode: text("platform_model_code").references(() => platformWashModelsTable.modelCode, { onDelete: "restrict" }),
     enabled: boolean("enabled").notNull().default(true),
     effectiveFrom: date("effective_from", { mode: "string" }).notNull(),
     effectiveTo: date("effective_to", { mode: "string" }),
     status: text("status").notNull().default("active"),
+    assignmentStatus: text("assignment_status").notNull().default("active"),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }),
+    approvedBy: uuid("approved_by").references(() => appUsersTable.id, { onDelete: "set null" }),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    activatedAt: timestamp("activated_at", { withTimezone: true }),
+    revisionNumber: integer("revision_number").notNull().default(1),
+    createdBy: uuid("created_by").references(() => appUsersTable.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
   },
@@ -59,11 +67,19 @@ export const locationWashModelsTable = pgTable(
       table.effectiveFrom,
     ),
     index("location_wash_models_lookup_idx").on(table.locationId, table.status, table.enabled),
+    uniqueIndex("location_wash_models_platform_effective_unique")
+      .on(table.locationId, table.platformModelCode, table.effectiveFrom)
+      .where(sql`${table.platformModelCode} is not null`),
     check(
       "location_wash_models_effective_dates_check",
       sql`${table.effectiveTo} is null or ${table.effectiveTo} >= ${table.effectiveFrom}`,
     ),
     check("location_wash_models_status_check", sql`${table.status} in ('active', 'suspended')`),
+    check(
+      "location_wash_models_assignment_status_check",
+      sql`${table.assignmentStatus} in ('draft', 'submitted', 'under_review', 'needs_revision', 'approved', 'active', 'suspended', 'rejected', 'retired')`,
+    ),
+    check("location_wash_models_revision_check", sql`${table.revisionNumber} > 0`),
   ],
 );
 

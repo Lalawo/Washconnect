@@ -23,12 +23,9 @@ export const configurationMenuGroups: ConfigurationMenuGroup[] = [
     id: "wash-models",
     label: "Wash Models",
     items: [
-      entry("Wash Model List", "/configuration/wash-models", "Danh mục mô hình rửa dùng chung toàn mạng lưới."),
-      entry("Model Categories", "/configuration/wash-models/categories", "Phân nhóm mô hình theo cách thức và năng lực phục vụ.", ["Thủ công", "Tự động", "Tự phục vụ", "Lưu động"]),
-      entry("Model-Service Mapping", "/configuration/wash-models/service-mapping", "Khai báo dịch vụ được cung cấp trong từng mô hình.", ["Manual Wash · Rửa tiêu chuẩn", "Automatic Wash · Rửa tự động", "Detailing Wash · Chăm sóc chi tiết"]),
-      entry("Model Workflow", "/configuration/wash-models/workflow", "Sắp xếp các bước vận hành và thời lượng mục tiêu theo mô hình.", ["Tiếp nhận xe", "Tiền xử lý", "Rửa chính", "Kiểm tra chất lượng", "Bàn giao"]),
-      entry("Model Requirements", "/configuration/wash-models/requirements", "Khai báo nhân sự, thiết bị, khu vực và năng lực tối thiểu.", ["Nhân sự được đào tạo", "Thiết bị áp lực cao", "Khoang rửa phù hợp", "Nguồn nước và thoát nước"]),
-      entry("Site Assignment", "/locations", "Tra cứu trạm và mở cấu hình để phân công mô hình theo hiệu lực."),
+      entry("Mô hình chuẩn", "/configuration/wash-models", "Hai loại mô hình cố định: rửa tự phục vụ và rửa tự động."),
+      entry("Quyền mô hình đối tác", "/configuration/wash-models/permissions", "Cấp, thu hồi và xem lịch sử quyền mô hình theo đối tác."),
+      entry("Phân công tại địa điểm", "/locations", "Tra cứu trạm và mở cấu hình để phân công mô hình theo hiệu lực."),
     ],
   },
   {

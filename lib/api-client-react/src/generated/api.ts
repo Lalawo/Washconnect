@@ -27,6 +27,7 @@ import type {
   AnprReviewInput,
   AnprReviewResult,
   AuditLogPage,
+  AvailableWashModel,
   BoxUpdate,
   Branch,
   BranchCustomerDetail,
@@ -118,6 +119,8 @@ import type {
   FranchiseLocationProposalPage,
   FranchiseLocationProposalTransitionInput,
   FranchiseLocationProposalUpdate,
+  FranchiseLocationProposalWashModel,
+  FranchiseLocationProposalWashModelReviewInput,
   FranchisePartnerProfile,
   FranchiseTerritory,
   FranchiseTerritoryConflictInput,
@@ -159,6 +162,7 @@ import type {
   ListOperationTransactionsParams,
   ListOperationVisitsParams,
   ListPartnerServiceHistoryParams,
+  ListPartnerWashModelPermissionsParams,
   ListPaymentLedgerParams,
   ListProvincesParams,
   ListRecognitionCompatibleServicesParams,
@@ -227,6 +231,10 @@ import type {
   PartnerPaymentMethodInput,
   PartnerServiceHistoryPage,
   PartnerUpdateInput,
+  PartnerWashModelPermission,
+  PartnerWashModelPermissionInput,
+  PartnerWashModelPermissionList,
+  PartnerWashModelPermissionUpdate,
   PartnerWashSite360,
   PaymentLedgerList,
   PaymentMethod,
@@ -240,6 +248,9 @@ import type {
   PaymentRejectionInput,
   PaymentVerificationInput,
   PlatformPaymentConfiguration,
+  PlatformWashModelConfiguration,
+  PlatformWashModelConfigurationInput,
+  PlatformWashModelUpdate,
   PortalAuthContext,
   PortalRole,
   ProgramActionInput,
@@ -2802,6 +2813,532 @@ export const useUpdateWashModel = <TError = ErrorType<void>,
       return useMutation(getUpdateWashModelMutationOptions(options));
     }
 
+export const getGetPlatformWashModelsUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/platform-wash-models`
+}
+
+/**
+ * @summary Get fixed platform wash models and their configuration
+ */
+export const getPlatformWashModels = async ( options?: RequestInit): Promise<PlatformWashModelConfiguration[]> => {
+
+  return customFetch<PlatformWashModelConfiguration[]>(getGetPlatformWashModelsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetPlatformWashModelsQueryKey = () => {
+    return [
+    `/api/v1/tenancy/platform-wash-models`
+    ] as const;
+    }
+
+
+export const getGetPlatformWashModelsQueryOptions = <TData = Awaited<ReturnType<typeof getPlatformWashModels>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPlatformWashModels>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetPlatformWashModelsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getPlatformWashModels>>> = ({ signal }) => getPlatformWashModels({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getPlatformWashModels>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetPlatformWashModelsQueryResult = NonNullable<Awaited<ReturnType<typeof getPlatformWashModels>>>
+export type GetPlatformWashModelsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get fixed platform wash models and their configuration
+ */
+
+export function useGetPlatformWashModels<TData = Awaited<ReturnType<typeof getPlatformWashModels>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getPlatformWashModels>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetPlatformWashModelsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdatePlatformWashModelUrl = (modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH',) => {
+
+
+
+
+  return `/api/v1/tenancy/platform-wash-models/${modelCode}`
+}
+
+/**
+ * @summary Update a fixed platform wash model
+ */
+export const updatePlatformWashModel = async (modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH',
+    platformWashModelUpdate: PlatformWashModelUpdate, options?: RequestInit): Promise<PlatformWashModelConfiguration> => {
+
+  return customFetch<PlatformWashModelConfiguration>(getUpdatePlatformWashModelUrl(modelCode),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      platformWashModelUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdatePlatformWashModelMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformWashModel>>, TError,{modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePlatformWashModel>>, TError,{modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelUpdate>}, TContext> => {
+
+const mutationKey = ['updatePlatformWashModel'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePlatformWashModel>>, {modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelUpdate>}> = (props) => {
+          const {modelCode,data} = props ?? {};
+
+          return  updatePlatformWashModel(modelCode,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePlatformWashModelMutationResult = NonNullable<Awaited<ReturnType<typeof updatePlatformWashModel>>>
+    export type UpdatePlatformWashModelMutationBody = BodyType<PlatformWashModelUpdate>
+    export type UpdatePlatformWashModelMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a fixed platform wash model
+ */
+export const useUpdatePlatformWashModel = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformWashModel>>, TError,{modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePlatformWashModel>>,
+        TError,
+        {modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdatePlatformWashModelMutationOptions(options));
+    }
+
+export const getUpdatePlatformWashModelConfigurationUrl = (modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH',) => {
+
+
+
+
+  return `/api/v1/tenancy/platform-wash-models/${modelCode}`
+}
+
+/**
+ * @summary Replace the normalized configuration for a fixed wash model
+ */
+export const updatePlatformWashModelConfiguration = async (modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH',
+    platformWashModelConfigurationInput: PlatformWashModelConfigurationInput, options?: RequestInit): Promise<PlatformWashModelConfiguration> => {
+
+  return customFetch<PlatformWashModelConfiguration>(getUpdatePlatformWashModelConfigurationUrl(modelCode),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      platformWashModelConfigurationInput,)
+  }
+);}
+
+
+
+
+export const getUpdatePlatformWashModelConfigurationMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformWashModelConfiguration>>, TError,{modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelConfigurationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePlatformWashModelConfiguration>>, TError,{modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelConfigurationInput>}, TContext> => {
+
+const mutationKey = ['updatePlatformWashModelConfiguration'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePlatformWashModelConfiguration>>, {modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelConfigurationInput>}> = (props) => {
+          const {modelCode,data} = props ?? {};
+
+          return  updatePlatformWashModelConfiguration(modelCode,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePlatformWashModelConfigurationMutationResult = NonNullable<Awaited<ReturnType<typeof updatePlatformWashModelConfiguration>>>
+    export type UpdatePlatformWashModelConfigurationMutationBody = BodyType<PlatformWashModelConfigurationInput>
+    export type UpdatePlatformWashModelConfigurationMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Replace the normalized configuration for a fixed wash model
+ */
+export const useUpdatePlatformWashModelConfiguration = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformWashModelConfiguration>>, TError,{modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelConfigurationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePlatformWashModelConfiguration>>,
+        TError,
+        {modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelConfigurationInput>},
+        TContext
+      > => {
+      return useMutation(getUpdatePlatformWashModelConfigurationMutationOptions(options));
+    }
+
+export const getListPartnerWashModelPermissionsUrl = (params?: ListPartnerWashModelPermissionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/tenancy/partner-wash-model-permissions?${stringifiedParams}` : `/api/v1/tenancy/partner-wash-model-permissions`
+}
+
+/**
+ * @summary List partner permissions for platform wash models
+ */
+export const listPartnerWashModelPermissions = async (params?: ListPartnerWashModelPermissionsParams, options?: RequestInit): Promise<PartnerWashModelPermissionList> => {
+
+  return customFetch<PartnerWashModelPermissionList>(getListPartnerWashModelPermissionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPartnerWashModelPermissionsQueryKey = (params?: ListPartnerWashModelPermissionsParams,) => {
+    return [
+    `/api/v1/tenancy/partner-wash-model-permissions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPartnerWashModelPermissionsQueryOptions = <TData = Awaited<ReturnType<typeof listPartnerWashModelPermissions>>, TError = ErrorType<unknown>>(params?: ListPartnerWashModelPermissionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPartnerWashModelPermissions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPartnerWashModelPermissionsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPartnerWashModelPermissions>>> = ({ signal }) => listPartnerWashModelPermissions(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPartnerWashModelPermissions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPartnerWashModelPermissionsQueryResult = NonNullable<Awaited<ReturnType<typeof listPartnerWashModelPermissions>>>
+export type ListPartnerWashModelPermissionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List partner permissions for platform wash models
+ */
+
+export function useListPartnerWashModelPermissions<TData = Awaited<ReturnType<typeof listPartnerWashModelPermissions>>, TError = ErrorType<unknown>>(
+ params?: ListPartnerWashModelPermissionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPartnerWashModelPermissions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPartnerWashModelPermissionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreatePartnerWashModelPermissionUrl = (partnerId: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/partners/${partnerId}/wash-model-permissions`
+}
+
+/**
+ * @summary Grant a fixed wash model to a partner
+ */
+export const createPartnerWashModelPermission = async (partnerId: string,
+    partnerWashModelPermissionInput: PartnerWashModelPermissionInput, options?: RequestInit): Promise<PartnerWashModelPermission> => {
+
+  return customFetch<PartnerWashModelPermission>(getCreatePartnerWashModelPermissionUrl(partnerId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      partnerWashModelPermissionInput,)
+  }
+);}
+
+
+
+
+export const getCreatePartnerWashModelPermissionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPartnerWashModelPermission>>, TError,{partnerId: string;data: BodyType<PartnerWashModelPermissionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPartnerWashModelPermission>>, TError,{partnerId: string;data: BodyType<PartnerWashModelPermissionInput>}, TContext> => {
+
+const mutationKey = ['createPartnerWashModelPermission'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPartnerWashModelPermission>>, {partnerId: string;data: BodyType<PartnerWashModelPermissionInput>}> = (props) => {
+          const {partnerId,data} = props ?? {};
+
+          return  createPartnerWashModelPermission(partnerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePartnerWashModelPermissionMutationResult = NonNullable<Awaited<ReturnType<typeof createPartnerWashModelPermission>>>
+    export type CreatePartnerWashModelPermissionMutationBody = BodyType<PartnerWashModelPermissionInput>
+    export type CreatePartnerWashModelPermissionMutationError = ErrorType<void>
+
+    /**
+ * @summary Grant a fixed wash model to a partner
+ */
+export const useCreatePartnerWashModelPermission = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPartnerWashModelPermission>>, TError,{partnerId: string;data: BodyType<PartnerWashModelPermissionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPartnerWashModelPermission>>,
+        TError,
+        {partnerId: string;data: BodyType<PartnerWashModelPermissionInput>},
+        TContext
+      > => {
+      return useMutation(getCreatePartnerWashModelPermissionMutationOptions(options));
+    }
+
+export const getUpdatePartnerWashModelPermissionUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/partner-wash-model-permissions/${id}`
+}
+
+/**
+ * @summary Change or revoke a partner wash model permission
+ */
+export const updatePartnerWashModelPermission = async (id: string,
+    partnerWashModelPermissionUpdate: PartnerWashModelPermissionUpdate, options?: RequestInit): Promise<PartnerWashModelPermission> => {
+
+  return customFetch<PartnerWashModelPermission>(getUpdatePartnerWashModelPermissionUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      partnerWashModelPermissionUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdatePartnerWashModelPermissionMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePartnerWashModelPermission>>, TError,{id: string;data: BodyType<PartnerWashModelPermissionUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePartnerWashModelPermission>>, TError,{id: string;data: BodyType<PartnerWashModelPermissionUpdate>}, TContext> => {
+
+const mutationKey = ['updatePartnerWashModelPermission'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePartnerWashModelPermission>>, {id: string;data: BodyType<PartnerWashModelPermissionUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updatePartnerWashModelPermission(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePartnerWashModelPermissionMutationResult = NonNullable<Awaited<ReturnType<typeof updatePartnerWashModelPermission>>>
+    export type UpdatePartnerWashModelPermissionMutationBody = BodyType<PartnerWashModelPermissionUpdate>
+    export type UpdatePartnerWashModelPermissionMutationError = ErrorType<void>
+
+    /**
+ * @summary Change or revoke a partner wash model permission
+ */
+export const useUpdatePartnerWashModelPermission = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePartnerWashModelPermission>>, TError,{id: string;data: BodyType<PartnerWashModelPermissionUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePartnerWashModelPermission>>,
+        TError,
+        {id: string;data: BodyType<PartnerWashModelPermissionUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdatePartnerWashModelPermissionMutationOptions(options));
+    }
+
+export const getListAvailableWashModelsUrl = () => {
+
+
+
+
+  return `/api/v1/franchise/available-wash-models`
+}
+
+/**
+ * @summary List active wash models authorized for the current partner
+ */
+export const listAvailableWashModels = async ( options?: RequestInit): Promise<AvailableWashModel[]> => {
+
+  return customFetch<AvailableWashModel[]>(getListAvailableWashModelsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAvailableWashModelsQueryKey = () => {
+    return [
+    `/api/v1/franchise/available-wash-models`
+    ] as const;
+    }
+
+
+export const getListAvailableWashModelsQueryOptions = <TData = Awaited<ReturnType<typeof listAvailableWashModels>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAvailableWashModels>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAvailableWashModelsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAvailableWashModels>>> = ({ signal }) => listAvailableWashModels({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAvailableWashModels>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAvailableWashModelsQueryResult = NonNullable<Awaited<ReturnType<typeof listAvailableWashModels>>>
+export type ListAvailableWashModelsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List active wash models authorized for the current partner
+ */
+
+export function useListAvailableWashModels<TData = Awaited<ReturnType<typeof listAvailableWashModels>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAvailableWashModels>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAvailableWashModelsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
 export const getListStandardServiceCatalogItemsUrl = () => {
 
 
@@ -4507,6 +5044,80 @@ export const useTransitionFranchiseLocationProposal = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getTransitionFranchiseLocationProposalMutationOptions(options));
+    }
+
+export const getReviewFranchiseLocationProposalWashModelUrl = (id: string,
+    modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH',) => {
+
+
+
+
+  return `/api/v1/franchise/location-proposals/${id}/wash-models/${modelCode}/review`
+}
+
+/**
+ * @summary Review one wash model on a location proposal
+ */
+export const reviewFranchiseLocationProposalWashModel = async (id: string,
+    modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH',
+    franchiseLocationProposalWashModelReviewInput: FranchiseLocationProposalWashModelReviewInput, options?: RequestInit): Promise<FranchiseLocationProposalWashModel> => {
+
+  return customFetch<FranchiseLocationProposalWashModel>(getReviewFranchiseLocationProposalWashModelUrl(id,modelCode),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      franchiseLocationProposalWashModelReviewInput,)
+  }
+);}
+
+
+
+
+export const getReviewFranchiseLocationProposalWashModelMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewFranchiseLocationProposalWashModel>>, TError,{id: string;modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<FranchiseLocationProposalWashModelReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewFranchiseLocationProposalWashModel>>, TError,{id: string;modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<FranchiseLocationProposalWashModelReviewInput>}, TContext> => {
+
+const mutationKey = ['reviewFranchiseLocationProposalWashModel'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewFranchiseLocationProposalWashModel>>, {id: string;modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<FranchiseLocationProposalWashModelReviewInput>}> = (props) => {
+          const {id,modelCode,data} = props ?? {};
+
+          return  reviewFranchiseLocationProposalWashModel(id,modelCode,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewFranchiseLocationProposalWashModelMutationResult = NonNullable<Awaited<ReturnType<typeof reviewFranchiseLocationProposalWashModel>>>
+    export type ReviewFranchiseLocationProposalWashModelMutationBody = BodyType<FranchiseLocationProposalWashModelReviewInput>
+    export type ReviewFranchiseLocationProposalWashModelMutationError = ErrorType<void>
+
+    /**
+ * @summary Review one wash model on a location proposal
+ */
+export const useReviewFranchiseLocationProposalWashModel = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewFranchiseLocationProposalWashModel>>, TError,{id: string;modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<FranchiseLocationProposalWashModelReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reviewFranchiseLocationProposalWashModel>>,
+        TError,
+        {id: string;modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<FranchiseLocationProposalWashModelReviewInput>},
+        TContext
+      > => {
+      return useMutation(getReviewFranchiseLocationProposalWashModelMutationOptions(options));
     }
 
 export const getGetSiteDevelopmentOverviewUrl = () => {

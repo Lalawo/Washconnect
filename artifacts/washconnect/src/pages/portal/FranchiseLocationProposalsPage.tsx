@@ -11,8 +11,8 @@ import {
   getListBrandsQueryKey,
   getListPartnersQueryKey,
   getListProvincesQueryKey,
-  getListWashModelsQueryKey,
   getListWardsQueryKey,
+  getListAvailableWashModelsQueryKey,
   useCreateFranchiseLocationProposal,
   useListDistricts,
   useListFranchiseLocationProposals,
@@ -20,7 +20,8 @@ import {
   useListPartners,
   useListProvinces,
   useListWards,
-  useListWashModels,
+  useListAvailableWashModels,
+  useReviewFranchiseLocationProposalWashModel,
   useTransitionFranchiseLocationProposal,
   useUpdateFranchiseLocationProposal,
   type FranchiseLocationProposal,
@@ -67,7 +68,7 @@ const schema = z.object({
   expectedDailyCapacity: z.coerce.number().int().min(1).max(100000),
   latitude: optionalLatitudeText,
   longitude: optionalLongitudeText,
-  washModelId: z.string().min(1, "Chọn mô hình rửa chuẩn."),
+  platformModelCodes: z.array(z.enum(["SELF_WASH", "AUTOMATIC_WASH"])).min(1, "Chọn ít nhất một mô hình rửa.").max(2, "Mỗi site chỉ chọn tối đa hai mô hình chuẩn."),
   provinceId: z.string().min(1, "Chọn tỉnh / thành."),
   districtId: z.string(),
   wardId: z.string(),
@@ -90,7 +91,7 @@ const blank: ProposalForm = {
   partnerId: "", brandId: "", locationName: "", address: "", googleMapsUrl: "", contactName: "", contactPhone: "", contactEmail: "",
   developmentType: "franchise", legalEntityName: "", taxCode: "", businessRegistrationNumber: "", propertyOwnership: "leased",
   leaseExpiryDate: "", landAreaSqm: "", builtUpAreaSqm: "", plannedBayCount: 1, expectedDailyCapacity: 1, latitude: "", longitude: "",
-  washModelId: "", provinceId: "", districtId: "", wardId: "", plannedOpeningDate: "",
+  platformModelCodes: [], provinceId: "", districtId: "", wardId: "", plannedOpeningDate: "",
   proposalNotes: "", milestones: [{ name: "Khảo sát mặt bằng", plannedDate: "", status: "planned", notes: "" }],
 };
 function isGoogleMapsLink(value: string) {
@@ -106,6 +107,13 @@ function isGoogleMapsLink(value: string) {
   }
 }
 const milestoneLabel: Record<string, string> = { planned: "Dự kiến", in_progress: "Đang thực hiện", completed: "Hoàn tất" };
+const washModelApprovalLabel: Record<string, string> = {
+  submitted: "Chờ duyệt",
+  under_review: "Đang rà soát",
+  needs_revision: "Cần bổ sung",
+  approved: "Đã duyệt",
+  rejected: "Từ chối",
+};
 const compactTime = (value?: string | null) => value ? new Date(value).toLocaleString("vi-VN", { dateStyle: "medium", timeStyle: "short" }) : "—";
 
 export default function FranchiseLocationProposalsPage() {
@@ -121,6 +129,9 @@ export default function FranchiseLocationProposalsPage() {
   const [editing, setEditing] = useState<FranchiseLocationProposal | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
+  const [modelReviewTarget, setModelReviewTarget] = useState<{ proposal: FranchiseLocationProposal; model: FranchiseLocationProposal["washModels"][number] } | null>(null);
+  const [modelReviewDecision, setModelReviewDecision] = useState<"approve" | "needs_revision" | "reject">("approve");
+  const [modelReviewNotes, setModelReviewNotes] = useState("");
   const [decision, setDecision] = useState<"needs_information" | "approved" | "rejected">("needs_information");
   const [reviewNotes, setReviewNotes] = useState("");
   const [reviewTarget, setReviewTarget] = useState<FranchiseLocationProposal | null>(null);
@@ -135,10 +146,11 @@ export default function FranchiseLocationProposalsPage() {
   const partners = useListPartners({ query: { queryKey: getListPartnersQueryKey() } });
   const brands = useListBrands({ query: { queryKey: getListBrandsQueryKey() } });
   const provinces = useListProvinces(undefined, { query: { queryKey: getListProvincesQueryKey() } });
-  const washModelsQuery = useListWashModels({ query: { queryKey: getListWashModelsQueryKey() } });
+  const washModelsQuery = useListAvailableWashModels({ query: { queryKey: getListAvailableWashModelsQueryKey() } });
   const createProposal = useCreateFranchiseLocationProposal();
   const updateProposal = useUpdateFranchiseLocationProposal();
   const transitionProposal = useTransitionFranchiseLocationProposal();
+  const reviewWashModel = useReviewFranchiseLocationProposalWashModel();
   const form = useForm<ProposalForm>({ resolver: zodResolver(schema), defaultValues: blank });
   const milestones = useFieldArray({ control: form.control, name: "milestones" });
   const provinceId = form.watch("provinceId");
@@ -171,7 +183,11 @@ export default function FranchiseLocationProposalsPage() {
       builtUpAreaSqm: proposal.builtUpAreaSqm == null ? "" : String(proposal.builtUpAreaSqm),
       plannedBayCount: proposal.plannedBayCount ?? 1, expectedDailyCapacity: proposal.expectedDailyCapacity ?? 1,
       latitude: proposal.latitude == null ? "" : String(proposal.latitude), longitude: proposal.longitude == null ? "" : String(proposal.longitude),
-      washModelId: proposal.washModelId ?? "",
+      platformModelCodes: proposal.platformModelCodes?.length
+        ? proposal.platformModelCodes
+        : proposal.platformModelCode
+          ? [proposal.platformModelCode]
+          : [],
       provinceId: proposal.provinceId,
       districtId: proposal.districtId ?? "", wardId: proposal.wardId ?? "", plannedOpeningDate: proposal.plannedOpeningDate,
       proposalNotes: proposal.proposalNotes,
@@ -183,7 +199,7 @@ export default function FranchiseLocationProposalsPage() {
     const data = {
       locationName: values.locationName, address: values.address, provinceId: values.provinceId, brandId: values.brandId || null,
       googleMapsUrl: values.googleMapsUrl, contactName: values.contactName, contactPhone: values.contactPhone,
-      contactEmail: values.contactEmail, washModelId: values.washModelId,
+      contactEmail: values.contactEmail, platformModelCodes: values.platformModelCodes,
       developmentType: values.developmentType, legalEntityName: values.legalEntityName, taxCode: values.taxCode,
       businessRegistrationNumber: values.businessRegistrationNumber, propertyOwnership: values.propertyOwnership,
       leaseExpiryDate: values.leaseExpiryDate || null, landAreaSqm: values.landAreaSqm ? Number(values.landAreaSqm) : null,
@@ -215,6 +231,26 @@ export default function FranchiseLocationProposalsPage() {
     setDecision(next ?? "needs_information");
     setReviewNotes(proposal.reviewNotes ?? "");
     setReviewOpen(true);
+  };
+  const openModelReview = (proposal: FranchiseLocationProposal, model: FranchiseLocationProposal["washModels"][number]) => {
+    setModelReviewTarget({ proposal, model });
+    setModelReviewDecision("approve");
+    setModelReviewNotes("");
+  };
+  const submitModelReview = () => {
+    if (!modelReviewTarget || modelReviewNotes.trim().length < 3) return;
+    reviewWashModel.mutate({
+      id: modelReviewTarget.proposal.id,
+      modelCode: modelReviewTarget.model.platformModelCode,
+      data: { decision: modelReviewDecision, reviewNotes: modelReviewNotes.trim() },
+    }, {
+      onSuccess: () => {
+        refresh();
+        setModelReviewTarget(null);
+        setNotice({ message: "Đã lưu kết quả rà soát Wash Model." });
+      },
+      onError: error => setNotice({ message: `Không thể lưu rà soát Wash Model. ${errorText(error)}`, error: true }),
+    });
   };
   const submitReview = () => {
     if (!reviewTarget) return;
@@ -261,13 +297,13 @@ export default function FranchiseLocationProposalsPage() {
           {items.map(item => <button key={item.id} type="button" onClick={() => setSelected(item)} className={`group block w-full p-4 text-left transition-colors hover:bg-[#f6faf7] ${selected?.id === item.id ? "bg-[#f1f8f4] shadow-[inset_3px_0_#448c78]" : ""}`} data-testid={`button-select-proposal-${item.id}`}>
             <div className="flex items-start justify-between gap-3"><span className="min-w-0"><b className="block truncate text-sm text-[#304b49]" data-testid={`text-proposal-name-${item.id}`}>{item.locationName}</b><small className="mt-1 block truncate text-[10px] text-[#84948d]">{item.partnerName} · {item.locationCode || "Chưa có mã trạm"}</small></span><span className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-semibold ${statusClass[item.status]}`} data-testid={`status-proposal-${item.id}`}>{statusLabel[item.status]}</span></div>
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-[#738780]"><span className="inline-flex items-center gap-1"><MapPin size={11}/>{[item.wardName, item.districtName, item.provinceName].filter(Boolean).join(", ")}</span><span className="inline-flex items-center gap-1"><CalendarDays size={11}/>Mở dự kiến {formatDate(item.plannedOpeningDate)}</span></div>
-            <p className="mt-2 inline-flex items-center gap-1.5 text-[10px] font-medium text-[#547f73]"><Droplets size={11}/>{item.washModelName || "Thiếu Wash Model"}</p>
+             <p className="mt-2 inline-flex flex-wrap items-center gap-1.5 text-[10px] font-medium text-[#547f73]"><Droplets size={11}/>{item.washModels?.length ? item.washModels.map(model => `${model.modelName} · ${washModelApprovalLabel[model.approvalStatus] ?? model.approvalStatus}`).join(" / ") : item.washModelName || "Thiếu Wash Model"}</p>
             <div className="mt-3 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e8efeb]"><div className="h-full rounded-full bg-[#61a58a] transition-[width] duration-300" style={{ width: `${item.milestones.length ? item.milestones.filter(m => m.status === "completed").length / item.milestones.length * 100 : 0}%` }}/></div><small className="font-mono text-[9px] text-[#81928a]">{item.milestones.filter(m => m.status === "completed").length}/{item.milestones.length} mốc</small></div>
           </button>)}
           <div className="flex items-center justify-between px-4 py-3 text-[10px] text-[#80918a]"><span>{offset + 1}–{Math.min(offset + items.length, proposals.data?.total ?? 0)} / {proposals.data?.total ?? 0}</span><div className="flex gap-1"><button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))} className="rounded-md border border-[#dce7e2] px-2.5 py-1.5 disabled:opacity-40" data-testid="button-proposal-previous">Trước</button><button disabled={offset + 20 >= (proposals.data?.total ?? 0)} onClick={() => setOffset(offset + 20)} className="rounded-md border border-[#dce7e2] px-2.5 py-1.5 disabled:opacity-40" data-testid="button-proposal-next">Tiếp</button></div></div>
         </div>
         <div className="border-t border-[#e6ede9] bg-[#fbfdfb] p-4 lg:border-l lg:border-t-0" data-testid="proposal-detail-panel">
-          {selected && items.some(item => item.id === selected.id) ? <ProposalDetail proposal={items.find(item => item.id === selected.id)!} admin={admin} editable={isEditable(selected)} onEdit={() => startEdit(selected)} onReview={openReview} onResubmit={resubmitProposal}/> : <div className="grid min-h-64 place-items-center rounded-xl border border-dashed border-[#d4e2dc] bg-white px-6 text-center"><div><span className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-[#eaf4ee] text-[#528776]"><MapPin size={19}/></span><b className="mt-3 block text-sm text-[#3d5b54]">Chọn một đề xuất</b><p className="mt-1 max-w-xs text-[11px] leading-5 text-[#85958e]">Thông tin địa điểm, tiến độ và lịch sử rà soát sẽ hiển thị tại đây.</p></div></div>}
+          {selected && items.some(item => item.id === selected.id) ? <ProposalDetail proposal={items.find(item => item.id === selected.id)!} admin={admin} editable={isEditable(selected)} onEdit={() => startEdit(selected)} onReview={openReview} onReviewModel={openModelReview} onResubmit={resubmitProposal}/> : <div className="grid min-h-64 place-items-center rounded-xl border border-dashed border-[#d4e2dc] bg-white px-6 text-center"><div><span className="mx-auto grid h-11 w-11 place-items-center rounded-xl bg-[#eaf4ee] text-[#528776]"><MapPin size={19}/></span><b className="mt-3 block text-sm text-[#3d5b54]">Chọn một đề xuất</b><p className="mt-1 max-w-xs text-[11px] leading-5 text-[#85958e]">Thông tin địa điểm, tiến độ và lịch sử rà soát sẽ hiển thị tại đây.</p></div></div>}
         </div>
       </div> : <div className="grid min-h-72 place-items-center px-6 py-10 text-center" data-testid="location-proposals-empty"><div><span className="mx-auto grid h-12 w-12 place-items-center rounded-2xl border border-[#d8e8df] bg-[#f2f8f3] text-[#528b77]"><MapPin size={20}/></span><b className="mt-3 block text-sm text-[#3b5851]">{query || filterStatus ? "Không có đề xuất phù hợp" : "Chưa có đề xuất địa điểm"}</b><p className="mt-1 max-w-sm text-[11px] leading-5 text-[#83938c]">{query || filterStatus ? "Điều chỉnh bộ lọc để xem các đề xuất khác." : "Đề xuất đầu tiên sẽ mở đầu quy trình phát triển trạm mới."}</p>{canCreate && !query && !filterStatus && <button onClick={startCreate} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#176c70] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-[#105b60]" data-testid="button-create-first-location-proposal"><Plus size={14}/>Tạo đề xuất đầu tiên</button>}</div></div>}
     </Panel>
@@ -281,7 +317,38 @@ export default function FranchiseLocationProposalsPage() {
           <ShadFormField control={form.control} name="brandId" render={({ field }) => <FormItem className="wc-form-field"><FormLabel>Thương hiệu</FormLabel><FormControl><select {...field} className={textInputClass()} data-testid="select-proposal-brand"><option value="">Chưa gắn thương hiệu</option>{(brands.data ?? []).map(brand => <option key={brand.id} value={brand.id}>{brand.brandName} · {brand.brandCode}</option>)}</select></FormControl><FormMessage/></FormItem>}/>
           <ShadFormField control={form.control} name="address" render={({ field }) => <FormItem className="wc-form-field sm:col-span-2"><FormLabel>Địa chỉ chi tiết</FormLabel><FormControl><input {...field} className={textInputClass()} data-testid="input-proposal-address"/></FormControl><FormMessage/></FormItem>}/>
           <ShadFormField control={form.control} name="googleMapsUrl" render={({ field }) => <FormItem className="wc-form-field sm:col-span-2"><FormLabel>Liên kết vị trí Google Maps</FormLabel><FormControl><input {...field} type="url" required placeholder="https://maps.google.com/..." className={textInputClass()} data-testid="input-proposal-google-maps-url"/></FormControl><FormMessage/></FormItem>}/>
-          <ShadFormField control={form.control} name="washModelId" render={({ field }) => <FormItem className="wc-form-field sm:col-span-2"><FormLabel>Wash Model dự kiến</FormLabel><FormControl><select {...field} className={textInputClass()} data-testid="select-proposal-wash-model"><option value="">Chọn Wash Model</option>{(washModelsQuery.data ?? []).filter(model => model.status === "active" && model.platformModelCode).map(model => <option key={model.id} value={model.id}>{model.modelName} · {model.modelCode} — {model.platformModelCode === "SELF_WASH" ? "Tự phục vụ" : "Tự động"}</option>)}</select></FormControl><FormMessage/></FormItem>}/>
+          <ShadFormField control={form.control} name="platformModelCodes" render={({ field }) => <FormItem className="wc-form-field sm:col-span-2">
+            <FormLabel>Wash Model dự kiến</FormLabel>
+            <FormControl>
+              <div className="grid gap-2 sm:grid-cols-2" data-testid="select-proposal-wash-models">
+                {washModelsQuery.isLoading ? <div className="rounded-lg border border-[#e0e9e4] bg-white p-3 text-[11px] text-[#82918a]">Đang tải mô hình được cấp quyền…</div>
+                  : washModelsQuery.isError ? <div className="rounded-lg border border-[#efd8d2] bg-[#fff7f4] p-3 text-[11px] text-[#965d50]">Không tải được danh sách mô hình. Hãy thử tải lại trang.</div>
+                    : (washModelsQuery.data ?? []).map(model => {
+                      const selected = field.value.includes(model.platformModelCode);
+                      const lockedByLimit = !selected && field.value.length >= 2;
+                      return <label key={model.platformModelCode} className={`flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition ${selected ? "border-[#77b7a0] bg-[#f1f8f2]" : "border-[#e0e9e4] bg-white hover:border-[#b7d2c5]"} ${lockedByLimit ? "cursor-not-allowed opacity-50" : ""}`} data-testid={`checkbox-proposal-model-${model.platformModelCode}`}>
+                        <input
+                          type="checkbox"
+                          checked={selected}
+                          disabled={lockedByLimit}
+                          onChange={event => field.onChange(event.target.checked
+                            ? [...field.value, model.platformModelCode]
+                            : field.value.filter(code => code !== model.platformModelCode))}
+                          className="mt-0.5 h-4 w-4 accent-[#2d826d]"
+                        />
+                        <span className="min-w-0">
+                          <b className="block text-[11px] font-semibold text-[#3c5d52]">{model.modelName}</b>
+                          <span className="mt-1 block font-mono text-[9px] text-[#82918a]">{model.platformModelCode}</span>
+                          <span className="mt-1 block text-[10px] leading-4 text-[#788a81]">{model.description}</span>
+                        </span>
+                      </label>;
+                    })}
+                {!washModelsQuery.isLoading && !washModelsQuery.isError && !(washModelsQuery.data ?? []).length && <div className="sm:col-span-2 rounded-lg border border-dashed border-[#d8e5dd] bg-white p-4 text-[11px] leading-5 text-[#82918a]">Đối tác chưa được cấp quyền mô hình rửa. Liên hệ Super Admin để được cấp quyền trước khi gửi đề xuất.</div>}
+              </div>
+            </FormControl>
+            <p className="text-[9px] text-[#82918a]">Chọn một hoặc cả hai mô hình đã được cấp quyền cho đối tác.</p>
+            <FormMessage/>
+          </FormItem>}/>
           <ShadFormField control={form.control} name="contactName" render={({ field }) => <FormItem className="wc-form-field"><FormLabel>Người liên hệ tại trạm</FormLabel><FormControl><input {...field} required className={textInputClass()} data-testid="input-proposal-contact-name"/></FormControl><FormMessage/></FormItem>}/>
           <ShadFormField control={form.control} name="contactPhone" render={({ field }) => <FormItem className="wc-form-field"><FormLabel>Số điện thoại</FormLabel><FormControl><input {...field} required type="tel" className={textInputClass()} data-testid="input-proposal-contact-phone"/></FormControl><FormMessage/></FormItem>}/>
           <ShadFormField control={form.control} name="contactEmail" render={({ field }) => <FormItem className="wc-form-field sm:col-span-2"><FormLabel>Email liên hệ</FormLabel><FormControl><input {...field} type="email" className={textInputClass()} data-testid="input-proposal-contact-email"/></FormControl><FormMessage/></FormItem>}/>
@@ -318,8 +385,8 @@ export default function FranchiseLocationProposalsPage() {
         </section>
         {(provinces.isError || districts.isError || wards.isError) && <Feedback message="Không tải được đầy đủ địa giới hành chính. Thử tải lại trang trước khi gửi." error/>}
         {washModelsQuery.isError && <QueryState loading={false} error={washModelsQuery.error} onRetry={() => void washModelsQuery.refetch()}/>}
-        {washModelsQuery.isSuccess && !washModelsQuery.data.some(model => model.status === "active" && model.platformModelCode) && <Feedback message="Chưa có Wash Model chuẩn đang hoạt động. Tạo hoặc phân loại model trước khi gửi đề xuất." error/>}
-        <div className="flex justify-end gap-2"><ActionButton kind="secondary" onClick={() => setDialogOpen(false)} testId="button-cancel-location-proposal">Hủy</ActionButton><ActionButton type="submit" disabled={busy || washModelsQuery.isLoading || washModelsQuery.isError} testId="button-save-location-proposal"><SubmitLabel pending={busy}>{editing ? "Lưu cập nhật" : "Gửi đề xuất"}</SubmitLabel></ActionButton></div>
+        {washModelsQuery.isSuccess && !washModelsQuery.data.length && <Feedback message="Đối tác chưa có quyền sử dụng mô hình rửa nào. Liên hệ Super Admin để được cấp quyền." error/>}
+        <div className="flex justify-end gap-2"><ActionButton kind="secondary" onClick={() => setDialogOpen(false)} testId="button-cancel-location-proposal">Hủy</ActionButton><ActionButton type="submit" disabled={busy || washModelsQuery.isLoading || washModelsQuery.isError || !washModelsQuery.data?.length} testId="button-save-location-proposal"><SubmitLabel pending={busy}>{editing ? "Lưu cập nhật" : "Gửi đề xuất"}</SubmitLabel></ActionButton></div>
       </form></Form>
     </Dialog>}
     {reviewOpen && reviewTarget && <Dialog title={`Rà soát · ${reviewTarget.locationName}`} onClose={() => setReviewOpen(false)}>
@@ -330,13 +397,31 @@ export default function FranchiseLocationProposalsPage() {
         <div className="flex justify-end gap-2"><ActionButton kind="secondary" onClick={() => setReviewOpen(false)} testId="button-cancel-proposal-review">Đóng</ActionButton><ActionButton onClick={submitReview} disabled={transitionProposal.isPending} testId="button-submit-proposal-review"><SubmitLabel pending={transitionProposal.isPending}>Lưu quyết định</SubmitLabel></ActionButton></div>
       </div>
     </Dialog>}
+    {modelReviewTarget && <Dialog title={`Rà soát · ${modelReviewTarget.model.modelName}`} onClose={() => setModelReviewTarget(null)}>
+      <div className="space-y-4" data-testid="form-proposal-wash-model-review">
+        <div className="rounded-lg border border-[#dce9e1] bg-[#f5faf6] p-3 text-[11px] leading-5 text-[#637a70]"><b className="text-[#36564d]">{modelReviewTarget.proposal.locationName}</b><br/>Đánh giá riêng mô hình {modelReviewTarget.model.platformModelCode}. Chỉ các mô hình được duyệt sẽ được gắn cho địa điểm.</div>
+        <label className="wc-form-field"><span>Quyết định cho mô hình này</span><select value={modelReviewDecision} onChange={event => setModelReviewDecision(event.target.value as typeof modelReviewDecision)} className={textInputClass()} data-testid="select-proposal-model-review-decision"><option value="approve">Duyệt mô hình</option><option value="needs_revision">Yêu cầu bổ sung</option><option value="reject">Từ chối mô hình</option></select></label>
+        <label className="wc-form-field"><span>Căn cứ rà soát</span><textarea value={modelReviewNotes} onChange={event => setModelReviewNotes(event.target.value)} rows={4} className={textInputClass()} placeholder="Ghi rõ căn cứ duyệt hoặc nội dung cần bổ sung" data-testid="input-proposal-model-review-notes"/></label>
+        {modelReviewNotes.trim().length > 0 && modelReviewNotes.trim().length < 3 && <p className="text-[10px] text-[#a44e3d]" role="alert">Ghi chú cần có ít nhất 3 ký tự.</p>}
+        <div className="flex justify-end gap-2"><ActionButton kind="secondary" onClick={() => setModelReviewTarget(null)} testId="button-cancel-proposal-model-review">Đóng</ActionButton><ActionButton onClick={submitModelReview} disabled={reviewWashModel.isPending || modelReviewNotes.trim().length < 3} testId="button-submit-proposal-model-review"><SubmitLabel pending={reviewWashModel.isPending}>Lưu rà soát</SubmitLabel></ActionButton></div>
+      </div>
+    </Dialog>}
   </Module>;
 }
 
-function ProposalDetail({ proposal, admin, editable, onEdit, onReview, onResubmit }: { proposal: FranchiseLocationProposal; admin: boolean; editable: boolean; onEdit: () => void; onReview: (proposal: FranchiseLocationProposal, next?: "needs_information" | "approved" | "rejected") => void; onResubmit: (proposal: FranchiseLocationProposal) => void }) {
+function ProposalDetail({ proposal, admin, editable, onEdit, onReview, onReviewModel, onResubmit }: { proposal: FranchiseLocationProposal; admin: boolean; editable: boolean; onEdit: () => void; onReview: (proposal: FranchiseLocationProposal, next?: "needs_information" | "approved" | "rejected") => void; onReviewModel: (proposal: FranchiseLocationProposal, model: FranchiseLocationProposal["washModels"][number]) => void; onResubmit: (proposal: FranchiseLocationProposal) => void }) {
+  const allModelsReviewed = proposal.washModels.length > 0 && proposal.washModels.every(model => ["approved", "rejected"].includes(model.approvalStatus));
+  const hasApprovedModel = proposal.washModels.some(model => model.approvalStatus === "approved");
   return <article className="animate-in fade-in duration-200" data-testid={`proposal-detail-${proposal.id}`}>
     <div className="flex items-start justify-between gap-3"><div><span className="font-mono text-[8px] font-bold tracking-[.13em] text-[#6b9384]">PROPOSAL / {proposal.id.slice(0, 8).toUpperCase()}</span><h2 className="mt-1 text-lg font-semibold tracking-[-.035em] text-[#304d49]" data-testid={`text-proposal-detail-name-${proposal.id}`}>{proposal.locationName}</h2><p className="mt-1 text-[10px] text-[#82938c]">{proposal.partnerName} · Gửi {compactTime(proposal.submittedAt)}</p></div><span className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-semibold ${statusClass[proposal.status]}`}>{statusLabel[proposal.status]}</span></div>
-    <div className="mt-4 grid grid-cols-2 gap-2"><DetailCell label="ĐỊA CHỈ" value={proposal.address} wide/><DetailCell label="ĐỊA GIỚI" value={[proposal.wardName, proposal.districtName, proposal.provinceName].filter(Boolean).join(" / ")}/><DetailCell label="THƯƠNG HIỆU" value={proposal.brandName || "Chưa gắn thương hiệu"}/><DetailCell label="HÌNH THỨC PHÁT TRIỂN" value={(proposal.developmentType ?? "franchise").replaceAll("_", " ")}/><DetailCell label="CHỦ THỂ PHÁP LÝ" value={proposal.legalEntityName || "Chưa cập nhật"}/><DetailCell label="MÃ SỐ THUẾ" value={proposal.taxCode || "Chưa cập nhật"}/><DetailCell label="ĐĂNG KÝ KINH DOANH" value={proposal.businessRegistrationNumber || "Chưa cập nhật"}/><DetailCell label="QUYỀN MẶT BẰNG" value={(proposal.propertyOwnership ?? "other").replaceAll("_", " ")}/><DetailCell label="HẾT HẠN THUÊ" value={formatDate(proposal.leaseExpiryDate)}/><DetailCell label="DIỆN TÍCH ĐẤT" value={proposal.landAreaSqm == null ? "Chưa cập nhật" : `${proposal.landAreaSqm} m²`}/><DetailCell label="DIỆN TÍCH XÂY DỰNG" value={proposal.builtUpAreaSqm == null ? "Chưa cập nhật" : `${proposal.builtUpAreaSqm} m²`}/><DetailCell label="KHOANG DỰ KIẾN" value={proposal.plannedBayCount == null ? "Chưa cập nhật" : String(proposal.plannedBayCount)}/><DetailCell label="CÔNG SUẤT / NGÀY" value={proposal.expectedDailyCapacity == null ? "Chưa cập nhật" : String(proposal.expectedDailyCapacity)}/><DetailCell label="TỌA ĐỘ" value={proposal.latitude == null || proposal.longitude == null ? "Chưa cập nhật" : `${proposal.latitude}, ${proposal.longitude}`}/><DetailCell label="KHAI TRƯƠNG DỰ KIẾN" value={formatDate(proposal.plannedOpeningDate)}/><DetailCell label="MÃ ĐỊA ĐIỂM" value={proposal.locationCode || "Chưa cấp"}/><DetailCell label="NGƯỜI LIÊN HỆ" value={proposal.contactName || "Chưa cập nhật"}/><DetailCell label="ĐIỆN THOẠI" value={proposal.contactPhone || "Chưa cập nhật"}/><DetailCell label="EMAIL" value={proposal.contactEmail || "Chưa cập nhật"} wide/><DetailCell label="WASH MODEL" value={proposal.washModelName ? `${proposal.washModelName} · ${proposal.washModelCode}` : "Chưa cấu hình"} wide/></div>
+    <div className="mt-4 grid grid-cols-2 gap-2"><DetailCell label="ĐỊA CHỈ" value={proposal.address} wide/><DetailCell label="ĐỊA GIỚI" value={[proposal.wardName, proposal.districtName, proposal.provinceName].filter(Boolean).join(" / ")}/><DetailCell label="THƯƠNG HIỆU" value={proposal.brandName || "Chưa gắn thương hiệu"}/><DetailCell label="HÌNH THỨC PHÁT TRIỂN" value={(proposal.developmentType ?? "franchise").replaceAll("_", " ")}/><DetailCell label="CHỦ THỂ PHÁP LÝ" value={proposal.legalEntityName || "Chưa cập nhật"}/><DetailCell label="MÃ SỐ THUẾ" value={proposal.taxCode || "Chưa cập nhật"}/><DetailCell label="ĐĂNG KÝ KINH DOANH" value={proposal.businessRegistrationNumber || "Chưa cập nhật"}/><DetailCell label="QUYỀN MẶT BẰNG" value={(proposal.propertyOwnership ?? "other").replaceAll("_", " ")}/><DetailCell label="HẾT HẠN THUÊ" value={formatDate(proposal.leaseExpiryDate)}/><DetailCell label="DIỆN TÍCH ĐẤT" value={proposal.landAreaSqm == null ? "Chưa cập nhật" : `${proposal.landAreaSqm} m²`}/><DetailCell label="DIỆN TÍCH XÂY DỰNG" value={proposal.builtUpAreaSqm == null ? "Chưa cập nhật" : `${proposal.builtUpAreaSqm} m²`}/><DetailCell label="KHOANG DỰ KIẾN" value={proposal.plannedBayCount == null ? "Chưa cập nhật" : String(proposal.plannedBayCount)}/><DetailCell label="CÔNG SUẤT / NGÀY" value={proposal.expectedDailyCapacity == null ? "Chưa cập nhật" : String(proposal.expectedDailyCapacity)}/><DetailCell label="TỌA ĐỘ" value={proposal.latitude == null || proposal.longitude == null ? "Chưa cập nhật" : `${proposal.latitude}, ${proposal.longitude}`}/><DetailCell label="KHAI TRƯƠNG DỰ KIẾN" value={formatDate(proposal.plannedOpeningDate)}/><DetailCell label="MÃ ĐỊA ĐIỂM" value={proposal.locationCode || "Chưa cấp"}/><DetailCell label="NGƯỜI LIÊN HỆ" value={proposal.contactName || "Chưa cập nhật"}/><DetailCell label="ĐIỆN THOẠI" value={proposal.contactPhone || "Chưa cập nhật"}/><DetailCell label="EMAIL" value={proposal.contactEmail || "Chưa cập nhật"} wide/><DetailCell label="WASH MODELS" value={proposal.washModels?.length ? proposal.washModels.map(model => `${model.modelName} · ${washModelApprovalLabel[model.approvalStatus] ?? model.approvalStatus}`).join(" / ") : proposal.washModelName ? `${proposal.washModelName} · ${proposal.washModelCode}` : "Chưa cấu hình"} wide/></div>
+    <section className="mt-3 rounded-xl border border-[#dfeae3] bg-[#f8fbf8] p-3" data-testid={`proposal-wash-model-review-${proposal.id}`}>
+      <div className="mb-2 flex items-center justify-between"><div><h3 className="text-[11px] font-bold text-[#46645a]">Rà soát từng Wash Model</h3><p className="mt-0.5 text-[9px] text-[#82928a]">Mỗi mô hình được duyệt hoặc yêu cầu bổ sung độc lập.</p></div><span className="font-mono text-[9px] text-[#82928a]">{proposal.washModels.filter(model => ["approved", "rejected"].includes(model.approvalStatus)).length}/{proposal.washModels.length}</span></div>
+      <div className="space-y-2">{proposal.washModels.map(model => <div key={model.platformModelCode} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#e4ece7] bg-white p-3" data-testid={`proposal-model-${model.platformModelCode}`}>
+        <div className="min-w-0"><b className="block text-[10px] text-[#3d5c51]">{model.modelName}</b><span className="mt-1 block font-mono text-[8px] text-[#87968e]">{model.platformModelCode} · {washModelApprovalLabel[model.approvalStatus] ?? model.approvalStatus}</span>{model.reviewNotes && <p className="mt-1 text-[9px] leading-4 text-[#788980]">{model.reviewNotes}</p>}</div>
+        {admin && ["submitted", "under_review", "needs_revision"].includes(model.approvalStatus) && ["submitted", "needs_information"].includes(proposal.status) && <ActionButton kind="secondary" onClick={() => onReviewModel(proposal, model)} testId={`button-review-model-${model.platformModelCode}`}>Rà soát mô hình</ActionButton>}
+      </div>)}</div>
+    </section>
     {proposal.googleMapsUrl && <a href={proposal.googleMapsUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[#cfe0d6] bg-white px-3 py-2 text-[10px] font-semibold text-[#477b6d] hover:bg-[#f1f8f3]" data-testid={`link-proposal-map-${proposal.id}`}>Mở vị trí Google Maps <ExternalLink size={12}/></a>}
     {proposal.proposalNotes && <div className="mt-3 rounded-lg border border-[#e4ece7] bg-white p-3"><b className="text-[9px] uppercase tracking-[.08em] text-[#7e9388]">Ghi chú đối tác</b><p className="mt-1 whitespace-pre-wrap text-[10px] leading-5 text-[#61766d]" data-testid={`text-proposal-notes-${proposal.id}`}>{proposal.proposalNotes}</p></div>}
     {proposal.reviewNotes && <div className="mt-2 rounded-lg border border-[#eadfbd] bg-[#fffaf0] p-3"><b className="text-[9px] uppercase tracking-[.08em] text-[#8c7543]">Ghi chú rà soát · {proposal.reviewerName || "Quản trị viên"}</b><p className="mt-1 whitespace-pre-wrap text-[10px] leading-5 text-[#756b52]" data-testid={`text-proposal-review-notes-${proposal.id}`}>{proposal.reviewNotes}</p></div>}
@@ -345,7 +430,7 @@ function ProposalDetail({ proposal, admin, editable, onEdit, onReview, onResubmi
     {proposal.status !== "approved" && <div className="mt-3 flex flex-wrap gap-2">
       {editable && <ActionButton kind="secondary" onClick={onEdit} testId={`button-edit-proposal-${proposal.id}`}><Pencil size={13}/>Cập nhật đề xuất</ActionButton>}
       {editable && proposal.status !== "submitted" && <ActionButton onClick={() => onResubmit(proposal)} testId={`button-resubmit-proposal-${proposal.id}`}>Gửi lại để rà soát<ArrowRight size={13}/></ActionButton>}
-      {admin && proposal.status === "submitted" && <><ActionButton kind="secondary" onClick={() => onReview(proposal, "needs_information")} testId={`button-request-information-${proposal.id}`}>Yêu cầu bổ sung</ActionButton><ActionButton onClick={() => onReview(proposal, "approved")} testId={`button-approve-proposal-${proposal.id}`}><Check size={13}/>Duyệt</ActionButton><ActionButton kind="secondary" onClick={() => onReview(proposal, "rejected")} testId={`button-reject-proposal-${proposal.id}`}>Từ chối</ActionButton></>}
+       {admin && proposal.status === "submitted" && <><ActionButton kind="secondary" onClick={() => onReview(proposal, "needs_information")} testId={`button-request-information-${proposal.id}`}>Yêu cầu bổ sung</ActionButton><ActionButton onClick={() => onReview(proposal, "approved")} disabled={!allModelsReviewed || !hasApprovedModel} testId={`button-approve-proposal-${proposal.id}`}><Check size={13}/>{allModelsReviewed ? "Duyệt địa điểm" : "Duyệt sau khi rà soát"}</ActionButton><ActionButton kind="secondary" onClick={() => onReview(proposal, "rejected")} testId={`button-reject-proposal-${proposal.id}`}>Từ chối</ActionButton></>}
     </div>}
     <section className="mt-5 border-t border-[#e5ede9] pt-4" data-testid={`proposal-history-${proposal.id}`}><div className="mb-3 flex items-center gap-2"><History size={13} className="text-[#668f7e]"/><h3 className="text-[11px] font-bold text-[#49645a]">Lịch sử thay đổi</h3><span className="ml-auto font-mono text-[9px] text-[#87968e]">{proposal.history.length} sự kiện</span></div>{proposal.history.length ? <ol className="space-y-3">{proposal.history.slice().reverse().map(event => <li key={event.id} className="flex gap-2.5" data-testid={`proposal-history-event-${event.id}`}><span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-[#70a58e]"/><div className="min-w-0 flex-1"><div className="flex flex-wrap items-baseline justify-between gap-x-2"><b className="text-[10px] text-[#4e685e]">{event.action.replaceAll("_", " ")}</b><time className="text-[9px] text-[#98a59e]">{compactTime(event.createdAt)}</time></div><p className="mt-0.5 text-[9px] text-[#829189]">{event.actorName || "Hệ thống"}</p>{(event.afterData || event.beforeData) && <details className="mt-1"><summary className="cursor-pointer text-[9px] text-[#719283]">Xem dữ liệu thay đổi</summary><pre className="mt-1 max-h-28 overflow-auto whitespace-pre-wrap break-words rounded-md bg-[#f5f8f5] p-2 font-mono text-[8px] leading-4 text-[#73847b]">{JSON.stringify(event.afterData ?? event.beforeData, null, 2)}</pre></details>}</div></li>)}</ol> : <p className="text-[10px] text-[#87968e]">Chưa có lịch sử thay đổi được ghi nhận.</p>}</section>
   </article>;
