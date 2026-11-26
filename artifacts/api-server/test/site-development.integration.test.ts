@@ -22,6 +22,7 @@ let partnerId: string | undefined;
 let outsidePartnerId: string | undefined;
 let locationId: string | undefined;
 let outsideLocationId: string | undefined;
+let activeChecklistLocationId: string | undefined;
 let createdPartnerId: string | undefined;
 let outsideCreatedPartnerId: string | undefined;
 let createdOrganizationId: string | undefined;
@@ -64,14 +65,19 @@ async function createPartner(suffix: string) {
   return { organizationId: organization.id, partnerId: partner.id };
 }
 
-async function createLocation(ownerPartnerId: string, suffix: string) {
+async function createLocation(
+  ownerPartnerId: string,
+  suffix: string,
+  status: "active" | "unassigned" = "unassigned",
+  plannedOpeningDate: string | null = "2099-01-01",
+) {
   const [location] = await db.insert(locationsTable).values({
     partnerId: ownerPartnerId,
     locationCode: `SITEDEV-${runId}-${suffix}`,
     locationName: `Site Development ${suffix}`,
     address: "Integration test location",
-    status: "unassigned",
-    plannedOpeningDate: "2099-01-01",
+    status,
+    plannedOpeningDate,
   }).returning({ id: locationsTable.id });
   return location.id;
 }
@@ -99,6 +105,7 @@ before(async () => {
   outsidePartnerId = outside.partnerId;
   locationId = await createLocation(partnerId, "IN");
   outsideLocationId = await createLocation(outsidePartnerId, "OUT");
+  activeChecklistLocationId = await createLocation(partnerId, "ACTIVE-CHECKLIST", "active", null);
 
   const app = express();
   app.use(express.json());
@@ -113,7 +120,7 @@ after(async () => {
     server.close();
     await once(server, "close");
   }
-  const locationIds = [locationId, outsideLocationId].filter((id): id is string => Boolean(id));
+  const locationIds = [locationId, outsideLocationId, activeChecklistLocationId].filter((id): id is string => Boolean(id));
   if (locationIds.length) {
     const tasks = await db.select({ id: siteDevelopmentTasksTable.id })
       .from(siteDevelopmentTasksTable)
@@ -197,8 +204,10 @@ test("Site Development persists scoped tasks, idempotent opening checklists, and
 
   const firstInitialize = await request("partner", `/v1/franchise/locations/${locationId}/launch-checklist/initialize`, "POST");
   const secondInitialize = await request("partner", `/v1/franchise/locations/${locationId}/launch-checklist/initialize`, "POST");
+  const activeInitialize = await request("partner", `/v1/franchise/locations/${activeChecklistLocationId}/launch-checklist/initialize`, "POST");
   assert.equal(firstInitialize.response.status, 200, JSON.stringify(firstInitialize.body));
   assert.equal(secondInitialize.response.status, 200);
+  assert.equal(activeInitialize.response.status, 200, JSON.stringify(activeInitialize.body));
   assert.equal((firstInitialize.body as Array<{ code: string }>).length, 13);
   assert.equal((secondInitialize.body as Array<{ code: string }>).length, 13);
 
@@ -209,6 +218,10 @@ test("Site Development persists scoped tasks, idempotent opening checklists, and
   assert.equal(summary.response.status, 200, JSON.stringify(summary.body));
   const readiness = (summary.body as { launchReadiness: Array<{ locationId: string; totalRequired: number; completionPercent: number }> })
     .launchReadiness.find((site) => site.locationId === locationId);
+  const activeReadiness = (summary.body as { launchReadiness: Array<{ locationId: string; totalRequired: number; completionPercent: number }> })
+    .launchReadiness.find((site) => site.locationId === activeChecklistLocationId);
+  assert.equal(activeReadiness?.locationId, activeChecklistLocationId);
+  assert.equal(activeReadiness?.completionPercent, 0);
   assert.deepEqual(readiness && { totalRequired: readiness.totalRequired, completionPercent: readiness.completionPercent }, {
     totalRequired: 13,
     completionPercent: 0,

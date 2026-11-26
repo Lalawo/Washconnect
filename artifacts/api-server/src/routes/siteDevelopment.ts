@@ -331,8 +331,21 @@ router.get(
         .where(milestoneWhere)
         .orderBy(asc(franchiseLocationMilestonesTable.plannedDate), asc(franchiseLocationMilestonesTable.createdAt))
         .limit(8);
+      const checklistLocationIds = db.select({
+        locationId: siteDevelopmentTasksTable.locationId,
+      })
+        .from(siteDevelopmentTasksTable)
+        .where(and(
+          eq(siteDevelopmentTasksTable.taskType, "launch_checklist"),
+          isNotNull(siteDevelopmentTasksTable.locationId),
+          ...(partnerIds ? [inArray(siteDevelopmentTasksTable.partnerId, partnerIds)] : []),
+        ));
       const locationConditions = [
-        or(eq(locationsTable.status, "unassigned"), isNotNull(locationsTable.plannedOpeningDate))!,
+        or(
+          eq(locationsTable.status, "unassigned"),
+          isNotNull(locationsTable.plannedOpeningDate),
+          inArray(locationsTable.id, checklistLocationIds),
+        )!,
         ...(partnerIds ? [inArray(locationsTable.partnerId, partnerIds)] : []),
       ];
       const candidateLocations = await db.select({
