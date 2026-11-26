@@ -82,7 +82,7 @@ const adminNavigation: NavigationSection[] = [
     menuItem("Site Status & Activation", "/locations?view=status", ShieldCheck),
   ] },
   { title: "06. Customer & Vehicle", description: "Quản lý hồ sơ khách, phương tiện, quan hệ sở hữu và chất lượng dữ liệu trong cùng một không gian.", items: [
-    menuItem("Customer & Vehicle Workspace", "/customer-vehicle?view=customers", UsersRound),
+    menuItem("Customer & Vehicle", "/customer-vehicle?view=customers", UsersRound),
   ] },
   { title: "07. Service & Product Configuration", description: "Mô hình rửa, dịch vụ chuẩn và phạm vi áp dụng.", items: [
     menuItem("Wash Models", "/configuration/wash-models", Droplets),
