@@ -36,6 +36,7 @@ export const configurationMenuGroups: ConfigurationMenuGroup[] = [
       entry("Service Categories", "/configuration/services/categories", "Phân loại dịch vụ theo nhóm vận hành.", ["Rửa ngoại thất", "Chăm sóc nội thất", "Đánh bóng và phủ bảo vệ"]),
       entry("Service Details", "/configuration/services/details", "Thông tin mã dịch vụ, thời lượng, phương tiện và hình thức áp dụng.", ["Mã dịch vụ", "Thời lượng chuẩn", "Loại xe áp dụng", "Mô hình rửa"]),
       entry("Add-on Services", "/configuration/services/add-ons", "Dịch vụ bổ sung có thể ghép vào một lượt rửa.", ["Khử mùi cabin", "Vệ sinh khoang máy", "Phủ bảo vệ kính"]),
+      entry("Add-on Compatibility", "/configuration/services/compatibility", "Kiểm tra các dịch vụ, mô hình rửa và loại xe được phép ghép add-on."),
     ],
   },
   {
@@ -56,6 +57,8 @@ export const configurationMenuGroups: ConfigurationMenuGroup[] = [
     items: [
       entry("Program List", "/configuration/programs-packages/programs", "Quản lý chương trình thành viên và chương trình ưu đãi."),
       entry("Package List", "/configuration/programs-packages/packages", "Quản lý gói dịch vụ, số lượt, giá và phạm vi sử dụng."),
+      entry("Package Items", "/configuration/programs-packages/package-items", "Cấu hình từng dịch vụ hoặc add-on, định mức, số lượt và giá phân bổ."),
+      entry("Partner & Site Assignment", "/configuration/programs-packages/assignments", "Gán quyền bán và đổi gói riêng cho từng đối tác, sau đó đến từng trạm."),
       entry("Combo Management", "/configuration/programs-packages/combos", "Kết hợp nhiều dịch vụ trong một gói bán."),
       entry("Program Rules", "/configuration/programs-packages/program-rules", "Điều kiện tham gia và phạm vi áp dụng chương trình.", ["Đối tượng khách hàng", "Loại xe", "Đối tác / trạm", "Thời gian áp dụng"]),
       entry("Redemption Rules", "/configuration/programs-packages/redemption-rules", "Quy tắc đổi và sử dụng quyền lợi.", ["Giới hạn lượt đổi", "Trạm đủ điều kiện", "Thời hạn sử dụng"]),

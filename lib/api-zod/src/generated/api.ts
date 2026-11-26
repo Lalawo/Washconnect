@@ -1435,6 +1435,624 @@ export const UpdateStandardServiceCatalogItemResponse = zod.object({
 
 
 /**
+ * @summary List service categories
+ */
+export const ListServiceCategoriesResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "categoryCode": zod.string(),
+  "categoryName": zod.string(),
+  "description": zod.string(),
+  "parentId": zod.string().uuid().nullable(),
+  "sortOrder": zod.number(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListServiceCategoriesResponse = zod.array(ListServiceCategoriesResponseItem)
+
+
+/**
+ * @summary Create a service category
+ */
+export const createServiceCategoryBodyCategoryCodeMin = 2;
+export const createServiceCategoryBodyCategoryCodeMax = 40;
+
+export const createServiceCategoryBodyCategoryNameMin = 2;
+export const createServiceCategoryBodyCategoryNameMax = 120;
+
+export const createServiceCategoryBodyDescriptionMax = 1000;
+
+export const createServiceCategoryBodySortOrderMin = 0;
+
+
+
+export const CreateServiceCategoryBody = zod.object({
+  "categoryCode": zod.string().min(createServiceCategoryBodyCategoryCodeMin).max(createServiceCategoryBodyCategoryCodeMax),
+  "categoryName": zod.string().min(createServiceCategoryBodyCategoryNameMin).max(createServiceCategoryBodyCategoryNameMax),
+  "description": zod.string().max(createServiceCategoryBodyDescriptionMax).optional(),
+  "parentId": zod.string().uuid().nullish(),
+  "sortOrder": zod.number().min(createServiceCategoryBodySortOrderMin).optional()
+})
+
+
+/**
+ * @summary Update a service category
+ */
+export const UpdateServiceCategoryParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateServiceCategoryBodyCategoryNameMin = 2;
+export const updateServiceCategoryBodyCategoryNameMax = 120;
+
+export const updateServiceCategoryBodyDescriptionMax = 1000;
+
+export const updateServiceCategoryBodySortOrderMin = 0;
+
+
+
+export const UpdateServiceCategoryBody = zod.object({
+  "categoryName": zod.string().min(updateServiceCategoryBodyCategoryNameMin).max(updateServiceCategoryBodyCategoryNameMax).optional(),
+  "description": zod.string().max(updateServiceCategoryBodyDescriptionMax).optional(),
+  "parentId": zod.string().uuid().nullish(),
+  "sortOrder": zod.number().min(updateServiceCategoryBodySortOrderMin).optional(),
+  "status": zod.enum(['active', 'suspended']).optional()
+})
+
+export const UpdateServiceCategoryResponse = zod.object({
+  "id": zod.string().uuid(),
+  "categoryCode": zod.string(),
+  "categoryName": zod.string(),
+  "description": zod.string(),
+  "parentId": zod.string().uuid().nullable(),
+  "sortOrder": zod.number(),
+  "status": zod.enum(['active', 'suspended']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List detailed shared service masters
+ */
+export const listServiceMasterResponseOneCodeMin = 2;
+export const listServiceMasterResponseOneCodeMax = 50;
+
+export const listServiceMasterResponseOneNameMin = 2;
+export const listServiceMasterResponseOneNameMax = 200;
+
+export const listServiceMasterResponseOneDescriptionMax = 1000;
+
+export const listServiceMasterResponseOneEnglishNameMax = 200;
+
+export const listServiceMasterResponseOneShortNameMax = 100;
+
+export const listServiceMasterResponseOneCustomerDescriptionMax = 1000;
+
+export const listServiceMasterResponseOneImageUrlMax = 1000;
+
+
+
+
+export const listServiceMasterResponseOneRequiredStaffCountMin = 0;
+
+export const listServiceMasterResponseOneRequiredSkillLevelMax = 40;
+
+export const listServiceMasterResponseOneSafetyInstructionsMax = 2000;
+
+export const listServiceMasterResponseOneCustomerInstructionsMax = 2000;
+
+export const listServiceMasterResponseOneDisplayOrderMin = 0;
+
+export const listServiceMasterResponseOneTagsItemMax = 40;
+
+export const listServiceMasterResponseOneEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listServiceMasterResponseOneEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listServiceMasterResponseOneCompatibilitiesItemNotesMax = 500;
+
+
+
+export const ListServiceMasterResponseItem = zod.object({
+  "code": zod.string().min(listServiceMasterResponseOneCodeMin).max(listServiceMasterResponseOneCodeMax),
+  "name": zod.string().min(listServiceMasterResponseOneNameMin).max(listServiceMasterResponseOneNameMax),
+  "description": zod.string().max(listServiceMasterResponseOneDescriptionMax),
+  "status": zod.enum(['active', 'suspended']),
+  "categoryId": zod.string().uuid().nullable(),
+  "englishName": zod.string().max(listServiceMasterResponseOneEnglishNameMax),
+  "shortName": zod.string().max(listServiceMasterResponseOneShortNameMax),
+  "customerDescription": zod.string().max(listServiceMasterResponseOneCustomerDescriptionMax),
+  "imageUrl": zod.string().max(listServiceMasterResponseOneImageUrlMax),
+  "serviceType": zod.enum(['primary', 'add_on', 'other']),
+  "serviceGroup": zod.enum(['wash', 'care', 'detailing', 'other']),
+  "isStandalone": zod.boolean(),
+  "isPackageEligible": zod.boolean(),
+  "isCustomerSelectable": zod.boolean(),
+  "requiresStaff": zod.boolean(),
+  "requiresBay": zod.boolean(),
+  "requiresEquipment": zod.boolean(),
+  "requiresAppointment": zod.boolean(),
+  "requiresQc": zod.boolean(),
+  "standardDurationMinutes": zod.number().min(1).nullable(),
+  "minimumDurationMinutes": zod.number().min(1).nullable(),
+  "maximumDurationMinutes": zod.number().min(1).nullable(),
+  "requiredStaffCount": zod.number().min(listServiceMasterResponseOneRequiredStaffCountMin),
+  "requiredSkillLevel": zod.string().max(listServiceMasterResponseOneRequiredSkillLevelMax),
+  "operationMethod": zod.enum(['manual', 'automatic', 'mixed']),
+  "safetyInstructions": zod.string().max(listServiceMasterResponseOneSafetyInstructionsMax),
+  "customerInstructions": zod.string().max(listServiceMasterResponseOneCustomerInstructionsMax),
+  "displayOrder": zod.number().min(listServiceMasterResponseOneDisplayOrderMin),
+  "tags": zod.array(zod.string().max(listServiceMasterResponseOneTagsItemMax)),
+  "effectiveFrom": zod.string().regex(listServiceMasterResponseOneEffectiveFromRegExp).nullable(),
+  "effectiveTo": zod.string().regex(listServiceMasterResponseOneEffectiveToRegExp).nullable(),
+  "compatibilities": zod.array(zod.object({
+  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "status": zod.enum(['active', 'suspended']),
+  "notes": zod.string().max(listServiceMasterResponseOneCompatibilitiesItemNotesMax)
+}))
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "itemType": zod.enum(['service']),
+  "status": zod.enum(['active', 'suspended']),
+  "version": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+export const ListServiceMasterResponse = zod.array(ListServiceMasterResponseItem)
+
+
+/**
+ * @summary Create a detailed shared service master
+ */
+export const createServiceMasterBodyCodeMin = 2;
+export const createServiceMasterBodyCodeMax = 50;
+
+export const createServiceMasterBodyNameMin = 2;
+export const createServiceMasterBodyNameMax = 200;
+
+export const createServiceMasterBodyDescriptionMax = 1000;
+
+export const createServiceMasterBodyEnglishNameMax = 200;
+
+export const createServiceMasterBodyShortNameMax = 100;
+
+export const createServiceMasterBodyCustomerDescriptionMax = 1000;
+
+export const createServiceMasterBodyImageUrlMax = 1000;
+
+
+
+
+export const createServiceMasterBodyRequiredStaffCountMin = 0;
+
+export const createServiceMasterBodyRequiredSkillLevelMax = 40;
+
+export const createServiceMasterBodySafetyInstructionsMax = 2000;
+
+export const createServiceMasterBodyCustomerInstructionsMax = 2000;
+
+export const createServiceMasterBodyDisplayOrderMin = 0;
+
+export const createServiceMasterBodyTagsItemMax = 40;
+
+export const createServiceMasterBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createServiceMasterBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createServiceMasterBodyCompatibilitiesItemNotesMax = 500;
+
+
+
+export const CreateServiceMasterBody = zod.object({
+  "code": zod.string().min(createServiceMasterBodyCodeMin).max(createServiceMasterBodyCodeMax),
+  "name": zod.string().min(createServiceMasterBodyNameMin).max(createServiceMasterBodyNameMax),
+  "description": zod.string().max(createServiceMasterBodyDescriptionMax),
+  "status": zod.enum(['active', 'suspended']),
+  "categoryId": zod.string().uuid().nullable(),
+  "englishName": zod.string().max(createServiceMasterBodyEnglishNameMax),
+  "shortName": zod.string().max(createServiceMasterBodyShortNameMax),
+  "customerDescription": zod.string().max(createServiceMasterBodyCustomerDescriptionMax),
+  "imageUrl": zod.string().max(createServiceMasterBodyImageUrlMax),
+  "serviceType": zod.enum(['primary', 'add_on', 'other']),
+  "serviceGroup": zod.enum(['wash', 'care', 'detailing', 'other']),
+  "isStandalone": zod.boolean(),
+  "isPackageEligible": zod.boolean(),
+  "isCustomerSelectable": zod.boolean(),
+  "requiresStaff": zod.boolean(),
+  "requiresBay": zod.boolean(),
+  "requiresEquipment": zod.boolean(),
+  "requiresAppointment": zod.boolean(),
+  "requiresQc": zod.boolean(),
+  "standardDurationMinutes": zod.number().min(1).nullable(),
+  "minimumDurationMinutes": zod.number().min(1).nullable(),
+  "maximumDurationMinutes": zod.number().min(1).nullable(),
+  "requiredStaffCount": zod.number().min(createServiceMasterBodyRequiredStaffCountMin),
+  "requiredSkillLevel": zod.string().max(createServiceMasterBodyRequiredSkillLevelMax),
+  "operationMethod": zod.enum(['manual', 'automatic', 'mixed']),
+  "safetyInstructions": zod.string().max(createServiceMasterBodySafetyInstructionsMax),
+  "customerInstructions": zod.string().max(createServiceMasterBodyCustomerInstructionsMax),
+  "displayOrder": zod.number().min(createServiceMasterBodyDisplayOrderMin),
+  "tags": zod.array(zod.string().max(createServiceMasterBodyTagsItemMax)),
+  "effectiveFrom": zod.string().regex(createServiceMasterBodyEffectiveFromRegExp).nullable(),
+  "effectiveTo": zod.string().regex(createServiceMasterBodyEffectiveToRegExp).nullable(),
+  "compatibilities": zod.array(zod.object({
+  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "status": zod.enum(['active', 'suspended']),
+  "notes": zod.string().max(createServiceMasterBodyCompatibilitiesItemNotesMax)
+}))
+})
+
+
+/**
+ * @summary Update a shared service master
+ */
+export const UpdateServiceMasterParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateServiceMasterBodyCodeMin = 2;
+export const updateServiceMasterBodyCodeMax = 50;
+
+export const updateServiceMasterBodyNameMin = 2;
+export const updateServiceMasterBodyNameMax = 200;
+
+export const updateServiceMasterBodyDescriptionMax = 1000;
+
+export const updateServiceMasterBodyEnglishNameMax = 200;
+
+export const updateServiceMasterBodyShortNameMax = 100;
+
+export const updateServiceMasterBodyCustomerDescriptionMax = 1000;
+
+export const updateServiceMasterBodyImageUrlMax = 1000;
+
+
+
+
+export const updateServiceMasterBodyRequiredStaffCountMin = 0;
+
+export const updateServiceMasterBodyRequiredSkillLevelMax = 40;
+
+export const updateServiceMasterBodySafetyInstructionsMax = 2000;
+
+export const updateServiceMasterBodyCustomerInstructionsMax = 2000;
+
+export const updateServiceMasterBodyDisplayOrderMin = 0;
+
+export const updateServiceMasterBodyTagsItemMax = 40;
+
+export const updateServiceMasterBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateServiceMasterBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateServiceMasterBodyCompatibilitiesItemNotesMax = 500;
+
+
+
+export const UpdateServiceMasterBody = zod.object({
+  "code": zod.string().min(updateServiceMasterBodyCodeMin).max(updateServiceMasterBodyCodeMax),
+  "name": zod.string().min(updateServiceMasterBodyNameMin).max(updateServiceMasterBodyNameMax),
+  "description": zod.string().max(updateServiceMasterBodyDescriptionMax),
+  "status": zod.enum(['active', 'suspended']),
+  "categoryId": zod.string().uuid().nullable(),
+  "englishName": zod.string().max(updateServiceMasterBodyEnglishNameMax),
+  "shortName": zod.string().max(updateServiceMasterBodyShortNameMax),
+  "customerDescription": zod.string().max(updateServiceMasterBodyCustomerDescriptionMax),
+  "imageUrl": zod.string().max(updateServiceMasterBodyImageUrlMax),
+  "serviceType": zod.enum(['primary', 'add_on', 'other']),
+  "serviceGroup": zod.enum(['wash', 'care', 'detailing', 'other']),
+  "isStandalone": zod.boolean(),
+  "isPackageEligible": zod.boolean(),
+  "isCustomerSelectable": zod.boolean(),
+  "requiresStaff": zod.boolean(),
+  "requiresBay": zod.boolean(),
+  "requiresEquipment": zod.boolean(),
+  "requiresAppointment": zod.boolean(),
+  "requiresQc": zod.boolean(),
+  "standardDurationMinutes": zod.number().min(1).nullable(),
+  "minimumDurationMinutes": zod.number().min(1).nullable(),
+  "maximumDurationMinutes": zod.number().min(1).nullable(),
+  "requiredStaffCount": zod.number().min(updateServiceMasterBodyRequiredStaffCountMin),
+  "requiredSkillLevel": zod.string().max(updateServiceMasterBodyRequiredSkillLevelMax),
+  "operationMethod": zod.enum(['manual', 'automatic', 'mixed']),
+  "safetyInstructions": zod.string().max(updateServiceMasterBodySafetyInstructionsMax),
+  "customerInstructions": zod.string().max(updateServiceMasterBodyCustomerInstructionsMax),
+  "displayOrder": zod.number().min(updateServiceMasterBodyDisplayOrderMin),
+  "tags": zod.array(zod.string().max(updateServiceMasterBodyTagsItemMax)),
+  "effectiveFrom": zod.string().regex(updateServiceMasterBodyEffectiveFromRegExp).nullable(),
+  "effectiveTo": zod.string().regex(updateServiceMasterBodyEffectiveToRegExp).nullable(),
+  "compatibilities": zod.array(zod.object({
+  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "status": zod.enum(['active', 'suspended']),
+  "notes": zod.string().max(updateServiceMasterBodyCompatibilitiesItemNotesMax)
+}))
+})
+
+export const updateServiceMasterResponseOneCodeMin = 2;
+export const updateServiceMasterResponseOneCodeMax = 50;
+
+export const updateServiceMasterResponseOneNameMin = 2;
+export const updateServiceMasterResponseOneNameMax = 200;
+
+export const updateServiceMasterResponseOneDescriptionMax = 1000;
+
+export const updateServiceMasterResponseOneEnglishNameMax = 200;
+
+export const updateServiceMasterResponseOneShortNameMax = 100;
+
+export const updateServiceMasterResponseOneCustomerDescriptionMax = 1000;
+
+export const updateServiceMasterResponseOneImageUrlMax = 1000;
+
+
+
+
+export const updateServiceMasterResponseOneRequiredStaffCountMin = 0;
+
+export const updateServiceMasterResponseOneRequiredSkillLevelMax = 40;
+
+export const updateServiceMasterResponseOneSafetyInstructionsMax = 2000;
+
+export const updateServiceMasterResponseOneCustomerInstructionsMax = 2000;
+
+export const updateServiceMasterResponseOneDisplayOrderMin = 0;
+
+export const updateServiceMasterResponseOneTagsItemMax = 40;
+
+export const updateServiceMasterResponseOneEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateServiceMasterResponseOneEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateServiceMasterResponseOneCompatibilitiesItemNotesMax = 500;
+
+
+
+export const UpdateServiceMasterResponse = zod.object({
+  "code": zod.string().min(updateServiceMasterResponseOneCodeMin).max(updateServiceMasterResponseOneCodeMax),
+  "name": zod.string().min(updateServiceMasterResponseOneNameMin).max(updateServiceMasterResponseOneNameMax),
+  "description": zod.string().max(updateServiceMasterResponseOneDescriptionMax),
+  "status": zod.enum(['active', 'suspended']),
+  "categoryId": zod.string().uuid().nullable(),
+  "englishName": zod.string().max(updateServiceMasterResponseOneEnglishNameMax),
+  "shortName": zod.string().max(updateServiceMasterResponseOneShortNameMax),
+  "customerDescription": zod.string().max(updateServiceMasterResponseOneCustomerDescriptionMax),
+  "imageUrl": zod.string().max(updateServiceMasterResponseOneImageUrlMax),
+  "serviceType": zod.enum(['primary', 'add_on', 'other']),
+  "serviceGroup": zod.enum(['wash', 'care', 'detailing', 'other']),
+  "isStandalone": zod.boolean(),
+  "isPackageEligible": zod.boolean(),
+  "isCustomerSelectable": zod.boolean(),
+  "requiresStaff": zod.boolean(),
+  "requiresBay": zod.boolean(),
+  "requiresEquipment": zod.boolean(),
+  "requiresAppointment": zod.boolean(),
+  "requiresQc": zod.boolean(),
+  "standardDurationMinutes": zod.number().min(1).nullable(),
+  "minimumDurationMinutes": zod.number().min(1).nullable(),
+  "maximumDurationMinutes": zod.number().min(1).nullable(),
+  "requiredStaffCount": zod.number().min(updateServiceMasterResponseOneRequiredStaffCountMin),
+  "requiredSkillLevel": zod.string().max(updateServiceMasterResponseOneRequiredSkillLevelMax),
+  "operationMethod": zod.enum(['manual', 'automatic', 'mixed']),
+  "safetyInstructions": zod.string().max(updateServiceMasterResponseOneSafetyInstructionsMax),
+  "customerInstructions": zod.string().max(updateServiceMasterResponseOneCustomerInstructionsMax),
+  "displayOrder": zod.number().min(updateServiceMasterResponseOneDisplayOrderMin),
+  "tags": zod.array(zod.string().max(updateServiceMasterResponseOneTagsItemMax)),
+  "effectiveFrom": zod.string().regex(updateServiceMasterResponseOneEffectiveFromRegExp).nullable(),
+  "effectiveTo": zod.string().regex(updateServiceMasterResponseOneEffectiveToRegExp).nullable(),
+  "compatibilities": zod.array(zod.object({
+  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "status": zod.enum(['active', 'suspended']),
+  "notes": zod.string().max(updateServiceMasterResponseOneCompatibilitiesItemNotesMax)
+}))
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "itemType": zod.enum(['service']),
+  "status": zod.enum(['active', 'suspended']),
+  "version": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+
+
+/**
+ * @summary List service add-ons and compatibility
+ */
+export const listServiceAddonsResponseOneAddonCodeMin = 2;
+export const listServiceAddonsResponseOneAddonCodeMax = 50;
+
+export const listServiceAddonsResponseOneAddonNameMin = 2;
+export const listServiceAddonsResponseOneAddonNameMax = 200;
+
+export const listServiceAddonsResponseOneEnglishNameMax = 200;
+
+export const listServiceAddonsResponseOneDescriptionMax = 1000;
+
+export const listServiceAddonsResponseOneImageUrlMax = 1000;
+
+
+export const listServiceAddonsResponseOneDefaultPriceMin = 0;
+
+
+
+
+export const ListServiceAddonsResponseItem = zod.object({
+  "addonCode": zod.string().min(listServiceAddonsResponseOneAddonCodeMin).max(listServiceAddonsResponseOneAddonCodeMax),
+  "addonName": zod.string().min(listServiceAddonsResponseOneAddonNameMin).max(listServiceAddonsResponseOneAddonNameMax),
+  "englishName": zod.string().max(listServiceAddonsResponseOneEnglishNameMax),
+  "categoryId": zod.string().uuid().nullable(),
+  "description": zod.string().max(listServiceAddonsResponseOneDescriptionMax),
+  "imageUrl": zod.string().max(listServiceAddonsResponseOneImageUrlMax),
+  "status": zod.enum(['active', 'suspended']),
+  "durationMinutes": zod.number().min(1).nullable(),
+  "requiresStaff": zod.boolean(),
+  "requiresBay": zod.boolean(),
+  "requiresEquipment": zod.boolean(),
+  "requiresQc": zod.boolean(),
+  "defaultPrice": zod.number().min(listServiceAddonsResponseOneDefaultPriceMin),
+  "pricingMethod": zod.enum(['fixed', 'per_minute', 'per_unit']),
+  "allowDiscount": zod.boolean(),
+  "packageEligible": zod.boolean(),
+  "isOptional": zod.boolean(),
+  "isMandatory": zod.boolean(),
+  "maxQuantity": zod.number().min(1),
+  "selectionStage": zod.enum(['checkin', 'order', 'operation']),
+  "compatibleServiceIds": zod.array(zod.string().uuid()),
+  "washModelCodes": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])),
+  "vehicleTypeCodes": zod.array(zod.enum(['MOTORCYCLE', 'CAR']))
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+export const ListServiceAddonsResponse = zod.array(ListServiceAddonsResponseItem)
+
+
+/**
+ * @summary Create a service add-on master
+ */
+export const createServiceAddonBodyAddonCodeMin = 2;
+export const createServiceAddonBodyAddonCodeMax = 50;
+
+export const createServiceAddonBodyAddonNameMin = 2;
+export const createServiceAddonBodyAddonNameMax = 200;
+
+export const createServiceAddonBodyEnglishNameMax = 200;
+
+export const createServiceAddonBodyDescriptionMax = 1000;
+
+export const createServiceAddonBodyImageUrlMax = 1000;
+
+
+export const createServiceAddonBodyDefaultPriceMin = 0;
+
+
+
+
+export const CreateServiceAddonBody = zod.object({
+  "addonCode": zod.string().min(createServiceAddonBodyAddonCodeMin).max(createServiceAddonBodyAddonCodeMax),
+  "addonName": zod.string().min(createServiceAddonBodyAddonNameMin).max(createServiceAddonBodyAddonNameMax),
+  "englishName": zod.string().max(createServiceAddonBodyEnglishNameMax),
+  "categoryId": zod.string().uuid().nullable(),
+  "description": zod.string().max(createServiceAddonBodyDescriptionMax),
+  "imageUrl": zod.string().max(createServiceAddonBodyImageUrlMax),
+  "status": zod.enum(['active', 'suspended']),
+  "durationMinutes": zod.number().min(1).nullable(),
+  "requiresStaff": zod.boolean(),
+  "requiresBay": zod.boolean(),
+  "requiresEquipment": zod.boolean(),
+  "requiresQc": zod.boolean(),
+  "defaultPrice": zod.number().min(createServiceAddonBodyDefaultPriceMin),
+  "pricingMethod": zod.enum(['fixed', 'per_minute', 'per_unit']),
+  "allowDiscount": zod.boolean(),
+  "packageEligible": zod.boolean(),
+  "isOptional": zod.boolean(),
+  "isMandatory": zod.boolean(),
+  "maxQuantity": zod.number().min(1),
+  "selectionStage": zod.enum(['checkin', 'order', 'operation']),
+  "compatibleServiceIds": zod.array(zod.string().uuid()),
+  "washModelCodes": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])),
+  "vehicleTypeCodes": zod.array(zod.enum(['MOTORCYCLE', 'CAR']))
+})
+
+
+/**
+ * @summary Update a service add-on master
+ */
+export const UpdateServiceAddonParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateServiceAddonBodyAddonCodeMin = 2;
+export const updateServiceAddonBodyAddonCodeMax = 50;
+
+export const updateServiceAddonBodyAddonNameMin = 2;
+export const updateServiceAddonBodyAddonNameMax = 200;
+
+export const updateServiceAddonBodyEnglishNameMax = 200;
+
+export const updateServiceAddonBodyDescriptionMax = 1000;
+
+export const updateServiceAddonBodyImageUrlMax = 1000;
+
+
+export const updateServiceAddonBodyDefaultPriceMin = 0;
+
+
+
+
+export const UpdateServiceAddonBody = zod.object({
+  "addonCode": zod.string().min(updateServiceAddonBodyAddonCodeMin).max(updateServiceAddonBodyAddonCodeMax),
+  "addonName": zod.string().min(updateServiceAddonBodyAddonNameMin).max(updateServiceAddonBodyAddonNameMax),
+  "englishName": zod.string().max(updateServiceAddonBodyEnglishNameMax),
+  "categoryId": zod.string().uuid().nullable(),
+  "description": zod.string().max(updateServiceAddonBodyDescriptionMax),
+  "imageUrl": zod.string().max(updateServiceAddonBodyImageUrlMax),
+  "status": zod.enum(['active', 'suspended']),
+  "durationMinutes": zod.number().min(1).nullable(),
+  "requiresStaff": zod.boolean(),
+  "requiresBay": zod.boolean(),
+  "requiresEquipment": zod.boolean(),
+  "requiresQc": zod.boolean(),
+  "defaultPrice": zod.number().min(updateServiceAddonBodyDefaultPriceMin),
+  "pricingMethod": zod.enum(['fixed', 'per_minute', 'per_unit']),
+  "allowDiscount": zod.boolean(),
+  "packageEligible": zod.boolean(),
+  "isOptional": zod.boolean(),
+  "isMandatory": zod.boolean(),
+  "maxQuantity": zod.number().min(1),
+  "selectionStage": zod.enum(['checkin', 'order', 'operation']),
+  "compatibleServiceIds": zod.array(zod.string().uuid()),
+  "washModelCodes": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])),
+  "vehicleTypeCodes": zod.array(zod.enum(['MOTORCYCLE', 'CAR']))
+})
+
+export const updateServiceAddonResponseOneAddonCodeMin = 2;
+export const updateServiceAddonResponseOneAddonCodeMax = 50;
+
+export const updateServiceAddonResponseOneAddonNameMin = 2;
+export const updateServiceAddonResponseOneAddonNameMax = 200;
+
+export const updateServiceAddonResponseOneEnglishNameMax = 200;
+
+export const updateServiceAddonResponseOneDescriptionMax = 1000;
+
+export const updateServiceAddonResponseOneImageUrlMax = 1000;
+
+
+export const updateServiceAddonResponseOneDefaultPriceMin = 0;
+
+
+
+
+export const UpdateServiceAddonResponse = zod.object({
+  "addonCode": zod.string().min(updateServiceAddonResponseOneAddonCodeMin).max(updateServiceAddonResponseOneAddonCodeMax),
+  "addonName": zod.string().min(updateServiceAddonResponseOneAddonNameMin).max(updateServiceAddonResponseOneAddonNameMax),
+  "englishName": zod.string().max(updateServiceAddonResponseOneEnglishNameMax),
+  "categoryId": zod.string().uuid().nullable(),
+  "description": zod.string().max(updateServiceAddonResponseOneDescriptionMax),
+  "imageUrl": zod.string().max(updateServiceAddonResponseOneImageUrlMax),
+  "status": zod.enum(['active', 'suspended']),
+  "durationMinutes": zod.number().min(1).nullable(),
+  "requiresStaff": zod.boolean(),
+  "requiresBay": zod.boolean(),
+  "requiresEquipment": zod.boolean(),
+  "requiresQc": zod.boolean(),
+  "defaultPrice": zod.number().min(updateServiceAddonResponseOneDefaultPriceMin),
+  "pricingMethod": zod.enum(['fixed', 'per_minute', 'per_unit']),
+  "allowDiscount": zod.boolean(),
+  "packageEligible": zod.boolean(),
+  "isOptional": zod.boolean(),
+  "isMandatory": zod.boolean(),
+  "maxQuantity": zod.number().min(1),
+  "selectionStage": zod.enum(['checkin', 'order', 'operation']),
+  "compatibleServiceIds": zod.array(zod.string().uuid()),
+  "washModelCodes": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])),
+  "vehicleTypeCodes": zod.array(zod.enum(['MOTORCYCLE', 'CAR']))
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+
+
+/**
  * @summary List service prices and their scope history
  */
 export const ListServicePricingQueryParams = zod.object({
@@ -6493,6 +7111,321 @@ export const UpdateServicePackageResponse = zod.object({
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date()
 }))
+
+
+/**
+ * @summary List structured items in a package
+ */
+
+
+
+export const ListServicePackageItemsParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+
+export const listServicePackageItemsResponseOneQuantityUnitMax = 30;
+
+
+
+export const listServicePackageItemsResponseOnePriceAllocationMin = 0;
+
+export const listServicePackageItemsResponseOneSortOrderMin = 0;
+
+
+
+export const ListServicePackageItemsResponseItem = zod.object({
+  "serviceId": zod.string().uuid().nullable(),
+  "addonId": zod.string().uuid().nullable(),
+  "quantity": zod.number().min(1),
+  "quantityUnit": zod.string().min(1).max(listServicePackageItemsResponseOneQuantityUnitMax),
+  "redemptionMode": zod.enum(['per_service', 'per_order', 'unlimited']),
+  "maxQuantityPerOrder": zod.number().min(1),
+  "isOptional": zod.boolean(),
+  "isRequired": zod.boolean(),
+  "validityDays": zod.number().min(1).nullable(),
+  "priceAllocation": zod.number().min(listServicePackageItemsResponseOnePriceAllocationMin),
+  "sortOrder": zod.number().min(listServicePackageItemsResponseOneSortOrderMin)
+}).and(zod.object({
+  "id": zod.number(),
+  "packageId": zod.number(),
+  "itemCode": zod.string(),
+  "itemNameSnapshot": zod.string(),
+  "itemType": zod.enum(['service', 'addon']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+export const ListServicePackageItemsResponse = zod.array(ListServicePackageItemsResponseItem)
+
+
+/**
+ * @summary Replace structured items on a draft package
+ */
+
+
+
+export const UpdateServicePackageItemsParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+
+export const updateServicePackageItemsBodyItemsItemQuantityUnitMax = 30;
+
+
+
+export const updateServicePackageItemsBodyItemsItemPriceAllocationMin = 0;
+
+export const updateServicePackageItemsBodyItemsItemSortOrderMin = 0;
+
+
+
+export const UpdateServicePackageItemsBody = zod.object({
+  "items": zod.array(zod.object({
+  "serviceId": zod.string().uuid().nullable(),
+  "addonId": zod.string().uuid().nullable(),
+  "quantity": zod.number().min(1),
+  "quantityUnit": zod.string().min(1).max(updateServicePackageItemsBodyItemsItemQuantityUnitMax),
+  "redemptionMode": zod.enum(['per_service', 'per_order', 'unlimited']),
+  "maxQuantityPerOrder": zod.number().min(1),
+  "isOptional": zod.boolean(),
+  "isRequired": zod.boolean(),
+  "validityDays": zod.number().min(1).nullable(),
+  "priceAllocation": zod.number().min(updateServicePackageItemsBodyItemsItemPriceAllocationMin),
+  "sortOrder": zod.number().min(updateServicePackageItemsBodyItemsItemSortOrderMin)
+}))
+})
+
+
+export const updateServicePackageItemsResponseOneQuantityUnitMax = 30;
+
+
+
+export const updateServicePackageItemsResponseOnePriceAllocationMin = 0;
+
+export const updateServicePackageItemsResponseOneSortOrderMin = 0;
+
+
+
+export const UpdateServicePackageItemsResponseItem = zod.object({
+  "serviceId": zod.string().uuid().nullable(),
+  "addonId": zod.string().uuid().nullable(),
+  "quantity": zod.number().min(1),
+  "quantityUnit": zod.string().min(1).max(updateServicePackageItemsResponseOneQuantityUnitMax),
+  "redemptionMode": zod.enum(['per_service', 'per_order', 'unlimited']),
+  "maxQuantityPerOrder": zod.number().min(1),
+  "isOptional": zod.boolean(),
+  "isRequired": zod.boolean(),
+  "validityDays": zod.number().min(1).nullable(),
+  "priceAllocation": zod.number().min(updateServicePackageItemsResponseOnePriceAllocationMin),
+  "sortOrder": zod.number().min(updateServicePackageItemsResponseOneSortOrderMin)
+}).and(zod.object({
+  "id": zod.number(),
+  "packageId": zod.number(),
+  "itemCode": zod.string(),
+  "itemNameSnapshot": zod.string(),
+  "itemType": zod.enum(['service', 'addon']),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+export const UpdateServicePackageItemsResponse = zod.array(UpdateServicePackageItemsResponseItem)
+
+
+/**
+ * @summary List immutable package price history
+ */
+
+
+
+export const ListServicePackagePriceHistoryParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const listServicePackagePriceHistoryResponsePriceMin = 0;
+
+export const listServicePackagePriceHistoryResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listServicePackagePriceHistoryResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const ListServicePackagePriceHistoryResponseItem = zod.object({
+  "id": zod.number(),
+  "packageId": zod.number(),
+  "price": zod.number().min(listServicePackagePriceHistoryResponsePriceMin),
+  "currency": zod.string(),
+  "effectiveFrom": zod.string().regex(listServicePackagePriceHistoryResponseEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(listServicePackagePriceHistoryResponseEffectiveToRegExp).nullable(),
+  "changeReason": zod.string(),
+  "changedBy": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+})
+export const ListServicePackagePriceHistoryResponse = zod.array(ListServicePackagePriceHistoryResponseItem)
+
+
+/**
+ * @summary List partner and site package assignments
+ */
+export const listPackageAssignmentsResponseSellingPriceOverrideMin = 0;
+
+export const listPackageAssignmentsResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listPackageAssignmentsResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const ListPackageAssignmentsResponseItem = zod.object({
+  "id": zod.number(),
+  "scopeType": zod.enum(['partner', 'site']),
+  "packageId": zod.number(),
+  "packageCode": zod.string(),
+  "packageName": zod.string(),
+  "partnerId": zod.string().uuid(),
+  "partnerName": zod.string(),
+  "locationId": zod.string().uuid().nullable(),
+  "locationName": zod.string().nullable(),
+  "salesEnabled": zod.boolean(),
+  "redemptionEnabled": zod.boolean(),
+  "sellingPriceOverride": zod.number().min(listPackageAssignmentsResponseSellingPriceOverrideMin).nullable(),
+  "status": zod.enum(['draft', 'submitted', 'under_review', 'needs_revision', 'approved', 'active', 'suspended', 'rejected', 'expired']),
+  "effectiveFrom": zod.string().regex(listPackageAssignmentsResponseEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(listPackageAssignmentsResponseEffectiveToRegExp).nullable(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "approvedAt": zod.coerce.date().nullable(),
+  "reviewReason": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+})
+export const ListPackageAssignmentsResponse = zod.array(ListPackageAssignmentsResponseItem)
+
+
+/**
+ * @summary Submit a package assignment to a partner
+ */
+
+export const createPartnerPackageAssignmentBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createPartnerPackageAssignmentBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const CreatePartnerPackageAssignmentBody = zod.object({
+  "packageId": zod.number().min(1),
+  "partnerId": zod.string().uuid(),
+  "salesEnabled": zod.boolean(),
+  "redemptionEnabled": zod.boolean(),
+  "effectiveFrom": zod.string().regex(createPartnerPackageAssignmentBodyEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(createPartnerPackageAssignmentBodyEffectiveToRegExp).nullable()
+})
+
+
+/**
+ * @summary Approve, reject, or suspend a partner package assignment
+ */
+
+
+
+export const ReviewPartnerPackageAssignmentParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const reviewPartnerPackageAssignmentBodyReasonMax = 500;
+
+
+
+export const ReviewPartnerPackageAssignmentBody = zod.object({
+  "decision": zod.enum(['approve', 'reject', 'suspend']),
+  "reason": zod.string().max(reviewPartnerPackageAssignmentBodyReasonMax)
+})
+
+export const reviewPartnerPackageAssignmentResponseSellingPriceOverrideMin = 0;
+
+export const reviewPartnerPackageAssignmentResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const reviewPartnerPackageAssignmentResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const ReviewPartnerPackageAssignmentResponse = zod.object({
+  "id": zod.number(),
+  "scopeType": zod.enum(['partner', 'site']),
+  "packageId": zod.number(),
+  "packageCode": zod.string(),
+  "packageName": zod.string(),
+  "partnerId": zod.string().uuid(),
+  "partnerName": zod.string(),
+  "locationId": zod.string().uuid().nullable(),
+  "locationName": zod.string().nullable(),
+  "salesEnabled": zod.boolean(),
+  "redemptionEnabled": zod.boolean(),
+  "sellingPriceOverride": zod.number().min(reviewPartnerPackageAssignmentResponseSellingPriceOverrideMin).nullable(),
+  "status": zod.enum(['draft', 'submitted', 'under_review', 'needs_revision', 'approved', 'active', 'suspended', 'rejected', 'expired']),
+  "effectiveFrom": zod.string().regex(reviewPartnerPackageAssignmentResponseEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(reviewPartnerPackageAssignmentResponseEffectiveToRegExp).nullable(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "approvedAt": zod.coerce.date().nullable(),
+  "reviewReason": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Submit a package assignment to a wash site
+ */
+
+export const createSitePackageAssignmentBodySellingPriceOverrideMin = 0;
+
+export const createSitePackageAssignmentBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createSitePackageAssignmentBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const CreateSitePackageAssignmentBody = zod.object({
+  "partnerAssignmentId": zod.number().min(1),
+  "locationId": zod.string().uuid(),
+  "salesEnabled": zod.boolean(),
+  "redemptionEnabled": zod.boolean(),
+  "sellingPriceOverride": zod.number().min(createSitePackageAssignmentBodySellingPriceOverrideMin).nullable(),
+  "effectiveFrom": zod.string().regex(createSitePackageAssignmentBodyEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(createSitePackageAssignmentBodyEffectiveToRegExp).nullable()
+})
+
+
+/**
+ * @summary Approve, reject, or suspend a site package assignment
+ */
+
+
+
+export const ReviewSitePackageAssignmentParams = zod.object({
+  "id": zod.coerce.number().min(1)
+})
+
+export const reviewSitePackageAssignmentBodyReasonMax = 500;
+
+
+
+export const ReviewSitePackageAssignmentBody = zod.object({
+  "decision": zod.enum(['approve', 'reject', 'suspend']),
+  "reason": zod.string().max(reviewSitePackageAssignmentBodyReasonMax)
+})
+
+export const reviewSitePackageAssignmentResponseSellingPriceOverrideMin = 0;
+
+export const reviewSitePackageAssignmentResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const reviewSitePackageAssignmentResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const ReviewSitePackageAssignmentResponse = zod.object({
+  "id": zod.number(),
+  "scopeType": zod.enum(['partner', 'site']),
+  "packageId": zod.number(),
+  "packageCode": zod.string(),
+  "packageName": zod.string(),
+  "partnerId": zod.string().uuid(),
+  "partnerName": zod.string(),
+  "locationId": zod.string().uuid().nullable(),
+  "locationName": zod.string().nullable(),
+  "salesEnabled": zod.boolean(),
+  "redemptionEnabled": zod.boolean(),
+  "sellingPriceOverride": zod.number().min(reviewSitePackageAssignmentResponseSellingPriceOverrideMin).nullable(),
+  "status": zod.enum(['draft', 'submitted', 'under_review', 'needs_revision', 'approved', 'active', 'suspended', 'rejected', 'expired']),
+  "effectiveFrom": zod.string().regex(reviewSitePackageAssignmentResponseEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(reviewSitePackageAssignmentResponseEffectiveToRegExp).nullable(),
+  "submittedAt": zod.coerce.date().nullable(),
+  "approvedAt": zod.coerce.date().nullable(),
+  "reviewReason": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+})
 
 
 /**

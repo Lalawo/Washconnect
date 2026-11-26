@@ -18,6 +18,7 @@ import {
   FilePlus2,
   History,
   LayoutDashboard,
+  Layers3,
   MapPinned,
   ReceiptText,
   ShieldCheck,
@@ -87,10 +88,10 @@ const adminNavigation: NavigationSection[] = [
   { title: "07. Service & Product Configuration", description: "Mô hình rửa, dịch vụ chuẩn và phạm vi áp dụng.", items: [
     menuItem("Wash Models", "/configuration/wash-models", Droplets),
     unavailableMenuItem("Vehicle Types", CarFront),
-    unavailableMenuItem("Service Categories", Tags),
-    menuItem("Services & Applicability", "/service-catalog", Tags),
-    unavailableMenuItem("Service Add-ons", Tags),
-    unavailableMenuItem("Add-on Compatibility", Wrench),
+    menuItem("Service Categories", "/configuration/services/categories", Tags),
+    menuItem("Services & Applicability", "/configuration/services/details", Tags),
+    menuItem("Service Add-ons", "/configuration/services/add-ons", Tags),
+    menuItem("Add-on Compatibility", "/configuration/services/compatibility", Wrench),
     menuItem("Site Service Assignment", "/location-setup?tab=services", Settings2),
   ] },
   { title: "08. Pricing Management", description: "Giá nền tảng, giá theo trạm và các quy tắc áp dụng.", items: [
@@ -106,6 +107,8 @@ const adminNavigation: NavigationSection[] = [
   { title: "09. Programs & Packages", description: "Chương trình, gói dịch vụ, bán hàng và đổi quyền lợi.", items: [
     menuItem("Programs & Eligibility", "/configuration/programs-packages/programs", Tags),
     menuItem("Packages & Items", "/configuration/programs-packages/packages", FileText),
+    menuItem("Package Items", "/configuration/programs-packages/package-items", Layers3),
+    menuItem("Partner & Site Assignment", "/configuration/programs-packages/assignments", Settings2),
     unavailableMenuItem("Combo Management", Tags),
     menuItem("Package Sales", "/sales/orders", ReceiptText),
     menuItem("Customer Packages", "/customers/360?tab=programs", UserRoundSearch),

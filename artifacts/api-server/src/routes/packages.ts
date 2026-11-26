@@ -54,11 +54,12 @@ import {
   packageVoucherRedemptionsTable,
   packageVouchersTable,
   servicePackageBranchesTable,
+  servicePackagePriceHistoryTable,
   servicePackagesTable,
   usersTable,
   partnersTable,
 } from "@workspace/db";
-import { asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
 import { getEntitlementStatus, entitlementFitsVisit, issueCustomerPackage, lockIdempotencyKey } from "../lib/customer-packages";
 import { requirePermission } from "../lib/access-control";
 import type { DbTransaction } from "../lib/customer-packages";
@@ -483,6 +484,14 @@ router.post("/packages", writePlatform, async (req, res): Promise<void> => {
         benefits: parsed.data.benefits,
         status: parsed.data.status,
       }).returning({ id: servicePackagesTable.id });
+      await tx.insert(servicePackagePriceHistoryTable).values({
+        packageId: created!.id,
+        price: parsed.data.price.toString(),
+        currency: "VND",
+        effectiveFrom: new Date().toISOString().slice(0, 10),
+        changeReason: "Giá khởi tạo",
+        changedBy: actorId(res),
+      });
       if (parsed.data.branchIds.length) {
         await tx.insert(servicePackageBranchesTable).values(
           parsed.data.branchIds.map((branchId) => ({ packageId: created!.id, branchId })),
@@ -518,6 +527,14 @@ router.patch("/packages/:id", writePlatform, async (req, res): Promise<void> => 
   }
   try {
     const found = await db.transaction(async (tx) => {
+      const [current] = await tx.select({
+        id: servicePackagesTable.id,
+        price: servicePackagesTable.price,
+      }).from(servicePackagesTable)
+        .where(eq(servicePackagesTable.id, params.data.id))
+        .limit(1);
+      if (!current) return false;
+      const priceChanged = Number(current.price) !== parsed.data.price;
       const [updated] = await tx.update(servicePackagesTable).set({
         programId: parsed.data.programId ?? null,
         packageCode: parsed.data.packageCode,
@@ -536,6 +553,23 @@ router.patch("/packages/:id", writePlatform, async (req, res): Promise<void> => 
         updatedAt: new Date(),
       }).where(eq(servicePackagesTable.id, params.data.id)).returning({ id: servicePackagesTable.id });
       if (!updated) return false;
+      if (priceChanged) {
+        const effectiveFrom = new Date().toISOString().slice(0, 10);
+        await tx.update(servicePackagePriceHistoryTable)
+          .set({ effectiveTo: effectiveFrom })
+          .where(and(
+            eq(servicePackagePriceHistoryTable.packageId, updated.id),
+            isNull(servicePackagePriceHistoryTable.effectiveTo),
+          ));
+        await tx.insert(servicePackagePriceHistoryTable).values({
+          packageId: updated.id,
+          price: parsed.data.price.toString(),
+          currency: "VND",
+          effectiveFrom,
+          changeReason: "Cập nhật giá gói",
+          changedBy: actorId(res),
+        });
+      }
       await tx.delete(servicePackageBranchesTable).where(eq(servicePackageBranchesTable.packageId, updated.id));
       if (parsed.data.branchIds.length) {
         await tx.insert(servicePackageBranchesTable).values(

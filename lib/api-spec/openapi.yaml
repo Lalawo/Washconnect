@@ -1024,6 +1024,168 @@ paths:
         "409":
           description: Item is still enabled at a location
 
+  /v1/tenancy/service-categories:
+    get:
+      operationId: listServiceCategories
+      tags: [tenancy]
+      summary: List service categories
+      responses:
+        "200":
+          description: Shared service categories
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ServiceCategory" }
+    post:
+      operationId: createServiceCategory
+      tags: [tenancy]
+      summary: Create a service category
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ServiceCategoryInput" }
+      responses:
+        "201":
+          description: Category created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceCategory" }
+        "409": { description: Category code already exists }
+
+  /v1/tenancy/service-categories/{id}:
+    patch:
+      operationId: updateServiceCategory
+      tags: [tenancy]
+      summary: Update a service category
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ServiceCategoryUpdate" }
+      responses:
+        "200":
+          description: Category updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceCategory" }
+        "404": { description: Category not found }
+        "409": { description: Category is still in use }
+
+  /v1/tenancy/service-master:
+    get:
+      operationId: listServiceMaster
+      tags: [tenancy]
+      summary: List detailed shared service masters
+      responses:
+        "200":
+          description: Shared service masters with compatibility
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ServiceMaster" }
+    post:
+      operationId: createServiceMaster
+      tags: [tenancy]
+      summary: Create a detailed shared service master
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ServiceMasterInput" }
+      responses:
+        "201":
+          description: Service master created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceMaster" }
+        "409": { description: Service code already exists }
+
+  /v1/tenancy/service-master/{id}:
+    patch:
+      operationId: updateServiceMaster
+      tags: [tenancy]
+      summary: Update a shared service master
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ServiceMasterInput" }
+      responses:
+        "200":
+          description: Service master updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceMaster" }
+        "404": { description: Service not found }
+        "409": { description: Service code already exists }
+
+  /v1/tenancy/service-addons:
+    get:
+      operationId: listServiceAddons
+      tags: [tenancy]
+      summary: List service add-ons and compatibility
+      responses:
+        "200":
+          description: Shared add-on masters
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ServiceAddon" }
+    post:
+      operationId: createServiceAddon
+      tags: [tenancy]
+      summary: Create a service add-on master
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ServiceAddonInput" }
+      responses:
+        "201":
+          description: Add-on created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceAddon" }
+        "409": { description: Add-on code already exists }
+
+  /v1/tenancy/service-addons/{id}:
+    patch:
+      operationId: updateServiceAddon
+      tags: [tenancy]
+      summary: Update a service add-on master
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ServiceAddonInput" }
+      responses:
+        "200":
+          description: Add-on updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ServiceAddon" }
+        "404": { description: Add-on not found }
+        "409": { description: Add-on code already exists }
+
   /v1/tenancy/service-pricing:
     get:
       operationId: listServicePricing
@@ -3933,6 +4095,169 @@ paths:
                 $ref: "#/components/schemas/ServicePackage"
         "404":
           description: Package not found
+
+  /packages/{id}/items:
+    get:
+      operationId: listServicePackageItems
+      tags: [membership]
+      summary: List structured items in a package
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Package items
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ServicePackageItem" }
+        "404": { description: Package not found }
+    put:
+      operationId: updateServicePackageItems
+      tags: [membership]
+      summary: Replace structured items on a draft package
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ServicePackageItemsInput" }
+      responses:
+        "200":
+          description: Package items saved
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ServicePackageItem" }
+        "404": { description: Package not found }
+        "409": { description: Package is already published or has invalid items }
+
+  /packages/{id}/price-history:
+    get:
+      operationId: listServicePackagePriceHistory
+      tags: [membership]
+      summary: List immutable package price history
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Price history
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ServicePackagePriceHistory" }
+        "404": { description: Package not found }
+
+  /package-assignments:
+    get:
+      operationId: listPackageAssignments
+      tags: [membership]
+      summary: List partner and site package assignments
+      responses:
+        "200":
+          description: Package assignments and separate permissions
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/PackageAssignment" }
+
+  /partner-package-assignments:
+    post:
+      operationId: createPartnerPackageAssignment
+      tags: [membership]
+      summary: Submit a package assignment to a partner
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PartnerPackageAssignmentInput" }
+      responses:
+        "201":
+          description: Partner assignment submitted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PackageAssignment" }
+        "409": { description: Package or assignment is not eligible }
+
+  /partner-package-assignments/{id}/review:
+    post:
+      operationId: reviewPartnerPackageAssignment
+      tags: [membership]
+      summary: Approve, reject, or suspend a partner package assignment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PackageAssignmentReviewInput" }
+      responses:
+        "200":
+          description: Partner assignment reviewed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PackageAssignment" }
+        "404": { description: Assignment not found }
+        "409": { description: Assignment status does not allow this review }
+
+  /site-package-assignments:
+    post:
+      operationId: createSitePackageAssignment
+      tags: [membership]
+      summary: Submit a package assignment to a wash site
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SitePackageAssignmentInput" }
+      responses:
+        "201":
+          description: Site assignment submitted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PackageAssignment" }
+        "400": { description: "Site, partner, or service compatibility is invalid" }
+        "409": { description: Partner assignment is not active }
+
+  /site-package-assignments/{id}/review:
+    post:
+      operationId: reviewSitePackageAssignment
+      tags: [membership]
+      summary: Approve, reject, or suspend a site package assignment
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PackageAssignmentReviewInput" }
+      responses:
+        "200":
+          description: Site assignment reviewed
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PackageAssignment" }
+        "404": { description: Assignment not found }
+        "409": { description: Assignment status does not allow this review }
 
   /sales/orders:
     get:
@@ -8998,6 +9323,156 @@ components:
         description: { type: string, maxLength: 1000 }
         status: { type: string, enum: [active, suspended] }
 
+    ServiceCategory:
+      type: object
+      required: [id, categoryCode, categoryName, description, parentId, sortOrder, status, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        categoryCode: { type: string }
+        categoryName: { type: string }
+        description: { type: string }
+        parentId: { type: ["string", "null"], format: uuid }
+        sortOrder: { type: integer }
+        status: { type: string, enum: [active, suspended] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    ServiceCategoryInput:
+      type: object
+      required: [categoryCode, categoryName]
+      properties:
+        categoryCode: { type: string, minLength: 2, maxLength: 40 }
+        categoryName: { type: string, minLength: 2, maxLength: 120 }
+        description: { type: string, maxLength: 1000 }
+        parentId: { type: ["string", "null"], format: uuid }
+        sortOrder: { type: integer, minimum: 0 }
+
+    ServiceCategoryUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        categoryName: { type: string, minLength: 2, maxLength: 120 }
+        description: { type: string, maxLength: 1000 }
+        parentId: { type: ["string", "null"], format: uuid }
+        sortOrder: { type: integer, minimum: 0 }
+        status: { type: string, enum: [active, suspended] }
+
+    ServiceCompatibilityInput:
+      type: object
+      required: [platformModelCode, vehicleTypeCode, status, notes]
+      properties:
+        platformModelCode: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+        vehicleTypeCode: { type: string, enum: [MOTORCYCLE, CAR] }
+        status: { type: string, enum: [active, suspended] }
+        notes: { type: string, maxLength: 500 }
+
+    ServiceCompatibility:
+      allOf:
+        - $ref: "#/components/schemas/ServiceCompatibilityInput"
+        - type: object
+          required: [id, serviceId, createdAt, updatedAt]
+          properties:
+            id: { type: string, format: uuid }
+            serviceId: { type: string, format: uuid }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+
+    ServiceMasterInput:
+      type: object
+      required: [code, name, description, status, categoryId, englishName, shortName, customerDescription, imageUrl, serviceType, serviceGroup, isStandalone, isPackageEligible, isCustomerSelectable, requiresStaff, requiresBay, requiresEquipment, requiresAppointment, requiresQc, standardDurationMinutes, minimumDurationMinutes, maximumDurationMinutes, requiredStaffCount, requiredSkillLevel, operationMethod, safetyInstructions, customerInstructions, displayOrder, tags, effectiveFrom, effectiveTo, compatibilities]
+      properties:
+        code: { type: string, minLength: 2, maxLength: 50 }
+        name: { type: string, minLength: 2, maxLength: 200 }
+        description: { type: string, maxLength: 1000 }
+        status: { type: string, enum: [active, suspended] }
+        categoryId: { type: ["string", "null"], format: uuid }
+        englishName: { type: string, maxLength: 200 }
+        shortName: { type: string, maxLength: 100 }
+        customerDescription: { type: string, maxLength: 1000 }
+        imageUrl: { type: string, maxLength: 1000 }
+        serviceType: { type: string, enum: [primary, add_on, other] }
+        serviceGroup: { type: string, enum: [wash, care, detailing, other] }
+        isStandalone: { type: boolean }
+        isPackageEligible: { type: boolean }
+        isCustomerSelectable: { type: boolean }
+        requiresStaff: { type: boolean }
+        requiresBay: { type: boolean }
+        requiresEquipment: { type: boolean }
+        requiresAppointment: { type: boolean }
+        requiresQc: { type: boolean }
+        standardDurationMinutes: { type: ["integer", "null"], minimum: 1 }
+        minimumDurationMinutes: { type: ["integer", "null"], minimum: 1 }
+        maximumDurationMinutes: { type: ["integer", "null"], minimum: 1 }
+        requiredStaffCount: { type: integer, minimum: 0 }
+        requiredSkillLevel: { type: string, maxLength: 40 }
+        operationMethod: { type: string, enum: [manual, automatic, mixed] }
+        safetyInstructions: { type: string, maxLength: 2000 }
+        customerInstructions: { type: string, maxLength: 2000 }
+        displayOrder: { type: integer, minimum: 0 }
+        tags: { type: array, items: { type: string, maxLength: 40 } }
+        effectiveFrom: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        effectiveTo: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        compatibilities:
+          type: array
+          items: { $ref: "#/components/schemas/ServiceCompatibilityInput" }
+
+    ServiceMaster:
+      allOf:
+        - $ref: "#/components/schemas/ServiceMasterInput"
+        - type: object
+          required: [id, itemType, status, version, createdAt, updatedAt]
+          properties:
+            id: { type: string, format: uuid }
+            itemType: { type: string, enum: [service] }
+            status: { type: string, enum: [active, suspended] }
+            version: { type: integer }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+
+    ServiceAddonInput:
+      type: object
+      required: [addonCode, addonName, englishName, categoryId, description, imageUrl, status, durationMinutes, requiresStaff, requiresBay, requiresEquipment, requiresQc, defaultPrice, pricingMethod, allowDiscount, packageEligible, isOptional, isMandatory, maxQuantity, selectionStage, compatibleServiceIds, washModelCodes, vehicleTypeCodes]
+      properties:
+        addonCode: { type: string, minLength: 2, maxLength: 50 }
+        addonName: { type: string, minLength: 2, maxLength: 200 }
+        englishName: { type: string, maxLength: 200 }
+        categoryId: { type: ["string", "null"], format: uuid }
+        description: { type: string, maxLength: 1000 }
+        imageUrl: { type: string, maxLength: 1000 }
+        status: { type: string, enum: [active, suspended] }
+        durationMinutes: { type: ["integer", "null"], minimum: 1 }
+        requiresStaff: { type: boolean }
+        requiresBay: { type: boolean }
+        requiresEquipment: { type: boolean }
+        requiresQc: { type: boolean }
+        defaultPrice: { type: number, minimum: 0 }
+        pricingMethod: { type: string, enum: [fixed, per_minute, per_unit] }
+        allowDiscount: { type: boolean }
+        packageEligible: { type: boolean }
+        isOptional: { type: boolean }
+        isMandatory: { type: boolean }
+        maxQuantity: { type: integer, minimum: 1 }
+        selectionStage: { type: string, enum: [checkin, order, operation] }
+        compatibleServiceIds:
+          type: array
+          items: { type: string, format: uuid }
+        washModelCodes:
+          type: array
+          items: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+        vehicleTypeCodes:
+          type: array
+          items: { type: string, enum: [MOTORCYCLE, CAR] }
+
+    ServiceAddon:
+      allOf:
+        - $ref: "#/components/schemas/ServiceAddonInput"
+        - type: object
+          required: [id, createdAt, updatedAt]
+          properties:
+            id: { type: string, format: uuid }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+
     ServicePriceRecord:
       type: object
       required: [id, catalogItemId, itemCode, itemName, scopeType, scopeId, scopeName, price, effectiveFrom, effectiveTo, status, reason, requestedBy, requestedByName, createdAt, reviewedBy, reviewedByName, reviewedAt, reviewReason]
@@ -10666,6 +11141,112 @@ components:
             updatedAt:
               type: string
               format: date-time
+
+    ServicePackageItemInput:
+      type: object
+      required: [serviceId, addonId, quantity, quantityUnit, redemptionMode, maxQuantityPerOrder, isOptional, isRequired, validityDays, priceAllocation, sortOrder]
+      properties:
+        serviceId: { type: ["string", "null"], format: uuid }
+        addonId: { type: ["string", "null"], format: uuid }
+        quantity: { type: integer, minimum: 1 }
+        quantityUnit: { type: string, minLength: 1, maxLength: 30 }
+        redemptionMode: { type: string, enum: [per_service, per_order, unlimited] }
+        maxQuantityPerOrder: { type: integer, minimum: 1 }
+        isOptional: { type: boolean }
+        isRequired: { type: boolean }
+        validityDays: { type: ["integer", "null"], minimum: 1 }
+        priceAllocation: { type: number, minimum: 0 }
+        sortOrder: { type: integer, minimum: 0 }
+
+    ServicePackageItemsInput:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/ServicePackageItemInput" }
+
+    ServicePackageItem:
+      allOf:
+        - $ref: "#/components/schemas/ServicePackageItemInput"
+        - type: object
+          required: [id, packageId, itemCode, itemNameSnapshot, itemType, createdAt, updatedAt]
+          properties:
+            id: { type: integer }
+            packageId: { type: integer }
+            itemCode: { type: string }
+            itemNameSnapshot: { type: string }
+            itemType: { type: string, enum: [service, addon] }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+
+    ServicePackagePriceHistory:
+      type: object
+      required: [id, packageId, price, currency, effectiveFrom, effectiveTo, changeReason, changedBy, createdAt]
+      properties:
+        id: { type: integer }
+        packageId: { type: integer }
+        price: { type: number, minimum: 0 }
+        currency: { type: string }
+        effectiveFrom: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        effectiveTo: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        changeReason: { type: string }
+        changedBy: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+
+    PartnerPackageAssignmentInput:
+      type: object
+      required: [packageId, partnerId, salesEnabled, redemptionEnabled, effectiveFrom, effectiveTo]
+      properties:
+        packageId: { type: integer, minimum: 1 }
+        partnerId: { type: string, format: uuid }
+        salesEnabled: { type: boolean }
+        redemptionEnabled: { type: boolean }
+        effectiveFrom: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        effectiveTo: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+
+    SitePackageAssignmentInput:
+      type: object
+      required: [partnerAssignmentId, locationId, salesEnabled, redemptionEnabled, sellingPriceOverride, effectiveFrom, effectiveTo]
+      properties:
+        partnerAssignmentId: { type: integer, minimum: 1 }
+        locationId: { type: string, format: uuid }
+        salesEnabled: { type: boolean }
+        redemptionEnabled: { type: boolean }
+        sellingPriceOverride: { type: ["number", "null"], minimum: 0 }
+        effectiveFrom: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        effectiveTo: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+
+    PackageAssignmentReviewInput:
+      type: object
+      required: [decision, reason]
+      properties:
+        decision: { type: string, enum: [approve, reject, suspend] }
+        reason: { type: string, maxLength: 500 }
+
+    PackageAssignment:
+      type: object
+      required: [id, scopeType, packageId, packageCode, packageName, partnerId, partnerName, locationId, locationName, salesEnabled, redemptionEnabled, sellingPriceOverride, status, effectiveFrom, effectiveTo, submittedAt, approvedAt, reviewReason, createdAt]
+      properties:
+        id: { type: integer }
+        scopeType: { type: string, enum: [partner, site] }
+        packageId: { type: integer }
+        packageCode: { type: string }
+        packageName: { type: string }
+        partnerId: { type: string, format: uuid }
+        partnerName: { type: string }
+        locationId: { type: ["string", "null"], format: uuid }
+        locationName: { type: ["string", "null"] }
+        salesEnabled: { type: boolean }
+        redemptionEnabled: { type: boolean }
+        sellingPriceOverride: { type: ["number", "null"], minimum: 0 }
+        status: { type: string, enum: [draft, submitted, under_review, needs_revision, approved, active, suspended, rejected, expired] }
+        effectiveFrom: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        effectiveTo: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        submittedAt: { type: ["string", "null"], format: date-time }
+        approvedAt: { type: ["string", "null"], format: date-time }
+        reviewReason: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
 
     SalesOrderInput:
       type: object

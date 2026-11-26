@@ -3805,6 +3805,334 @@ export interface ServiceCatalogItemUpdate {
   status?: ServiceCatalogItemUpdateStatus;
 }
 
+export type ServiceCategoryStatus = typeof ServiceCategoryStatus[keyof typeof ServiceCategoryStatus];
+
+
+export const ServiceCategoryStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface ServiceCategory {
+  id: string;
+  categoryCode: string;
+  categoryName: string;
+  description: string;
+  /** @nullable */
+  parentId: string | null;
+  sortOrder: number;
+  status: ServiceCategoryStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ServiceCategoryInput {
+  /**
+     * @minLength 2
+     * @maxLength 40
+     */
+  categoryCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  categoryName: string;
+  /** @maxLength 1000 */
+  description?: string;
+  /** @nullable */
+  parentId?: string | null;
+  /** @minimum 0 */
+  sortOrder?: number;
+}
+
+export type ServiceCategoryUpdateStatus = typeof ServiceCategoryUpdateStatus[keyof typeof ServiceCategoryUpdateStatus];
+
+
+export const ServiceCategoryUpdateStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface ServiceCategoryUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  categoryName?: string;
+  /** @maxLength 1000 */
+  description?: string;
+  /** @nullable */
+  parentId?: string | null;
+  /** @minimum 0 */
+  sortOrder?: number;
+  status?: ServiceCategoryUpdateStatus;
+}
+
+export type ServiceCompatibilityInputPlatformModelCode = typeof ServiceCompatibilityInputPlatformModelCode[keyof typeof ServiceCompatibilityInputPlatformModelCode];
+
+
+export const ServiceCompatibilityInputPlatformModelCode = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type ServiceCompatibilityInputVehicleTypeCode = typeof ServiceCompatibilityInputVehicleTypeCode[keyof typeof ServiceCompatibilityInputVehicleTypeCode];
+
+
+export const ServiceCompatibilityInputVehicleTypeCode = {
+  MOTORCYCLE: 'MOTORCYCLE',
+  CAR: 'CAR',
+} as const;
+
+export type ServiceCompatibilityInputStatus = typeof ServiceCompatibilityInputStatus[keyof typeof ServiceCompatibilityInputStatus];
+
+
+export const ServiceCompatibilityInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface ServiceCompatibilityInput {
+  platformModelCode: ServiceCompatibilityInputPlatformModelCode;
+  vehicleTypeCode: ServiceCompatibilityInputVehicleTypeCode;
+  status: ServiceCompatibilityInputStatus;
+  /** @maxLength 500 */
+  notes: string;
+}
+
+export type ServiceCompatibility = ServiceCompatibilityInput & {
+  id: string;
+  serviceId: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ServiceMasterInputStatus = typeof ServiceMasterInputStatus[keyof typeof ServiceMasterInputStatus];
+
+
+export const ServiceMasterInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export type ServiceMasterInputServiceType = typeof ServiceMasterInputServiceType[keyof typeof ServiceMasterInputServiceType];
+
+
+export const ServiceMasterInputServiceType = {
+  primary: 'primary',
+  add_on: 'add_on',
+  other: 'other',
+} as const;
+
+export type ServiceMasterInputServiceGroup = typeof ServiceMasterInputServiceGroup[keyof typeof ServiceMasterInputServiceGroup];
+
+
+export const ServiceMasterInputServiceGroup = {
+  wash: 'wash',
+  care: 'care',
+  detailing: 'detailing',
+  other: 'other',
+} as const;
+
+export type ServiceMasterInputOperationMethod = typeof ServiceMasterInputOperationMethod[keyof typeof ServiceMasterInputOperationMethod];
+
+
+export const ServiceMasterInputOperationMethod = {
+  manual: 'manual',
+  automatic: 'automatic',
+  mixed: 'mixed',
+} as const;
+
+export interface ServiceMasterInput {
+  /**
+     * @minLength 2
+     * @maxLength 50
+     */
+  code: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  name: string;
+  /** @maxLength 1000 */
+  description: string;
+  status: ServiceMasterInputStatus;
+  /** @nullable */
+  categoryId: string | null;
+  /** @maxLength 200 */
+  englishName: string;
+  /** @maxLength 100 */
+  shortName: string;
+  /** @maxLength 1000 */
+  customerDescription: string;
+  /** @maxLength 1000 */
+  imageUrl: string;
+  serviceType: ServiceMasterInputServiceType;
+  serviceGroup: ServiceMasterInputServiceGroup;
+  isStandalone: boolean;
+  isPackageEligible: boolean;
+  isCustomerSelectable: boolean;
+  requiresStaff: boolean;
+  requiresBay: boolean;
+  requiresEquipment: boolean;
+  requiresAppointment: boolean;
+  requiresQc: boolean;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  standardDurationMinutes: number | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  minimumDurationMinutes: number | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  maximumDurationMinutes: number | null;
+  /** @minimum 0 */
+  requiredStaffCount: number;
+  /** @maxLength 40 */
+  requiredSkillLevel: string;
+  operationMethod: ServiceMasterInputOperationMethod;
+  /** @maxLength 2000 */
+  safetyInstructions: string;
+  /** @maxLength 2000 */
+  customerInstructions: string;
+  /** @minimum 0 */
+  displayOrder: number;
+  tags: string[];
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveFrom: string | null;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo: string | null;
+  compatibilities: ServiceCompatibilityInput[];
+}
+
+export type ServiceMasterItemType = typeof ServiceMasterItemType[keyof typeof ServiceMasterItemType];
+
+
+export const ServiceMasterItemType = {
+  service: 'service',
+} as const;
+
+export type ServiceMasterStatus = typeof ServiceMasterStatus[keyof typeof ServiceMasterStatus];
+
+
+export const ServiceMasterStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export type ServiceMaster = ServiceMasterInput & {
+  id: string;
+  itemType: ServiceMasterItemType;
+  status: ServiceMasterStatus;
+  version: number;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type ServiceAddonInputStatus = typeof ServiceAddonInputStatus[keyof typeof ServiceAddonInputStatus];
+
+
+export const ServiceAddonInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export type ServiceAddonInputPricingMethod = typeof ServiceAddonInputPricingMethod[keyof typeof ServiceAddonInputPricingMethod];
+
+
+export const ServiceAddonInputPricingMethod = {
+  fixed: 'fixed',
+  per_minute: 'per_minute',
+  per_unit: 'per_unit',
+} as const;
+
+export type ServiceAddonInputSelectionStage = typeof ServiceAddonInputSelectionStage[keyof typeof ServiceAddonInputSelectionStage];
+
+
+export const ServiceAddonInputSelectionStage = {
+  checkin: 'checkin',
+  order: 'order',
+  operation: 'operation',
+} as const;
+
+export type ServiceAddonInputWashModelCodesItem = typeof ServiceAddonInputWashModelCodesItem[keyof typeof ServiceAddonInputWashModelCodesItem];
+
+
+export const ServiceAddonInputWashModelCodesItem = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type ServiceAddonInputVehicleTypeCodesItem = typeof ServiceAddonInputVehicleTypeCodesItem[keyof typeof ServiceAddonInputVehicleTypeCodesItem];
+
+
+export const ServiceAddonInputVehicleTypeCodesItem = {
+  MOTORCYCLE: 'MOTORCYCLE',
+  CAR: 'CAR',
+} as const;
+
+export interface ServiceAddonInput {
+  /**
+     * @minLength 2
+     * @maxLength 50
+     */
+  addonCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  addonName: string;
+  /** @maxLength 200 */
+  englishName: string;
+  /** @nullable */
+  categoryId: string | null;
+  /** @maxLength 1000 */
+  description: string;
+  /** @maxLength 1000 */
+  imageUrl: string;
+  status: ServiceAddonInputStatus;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  durationMinutes: number | null;
+  requiresStaff: boolean;
+  requiresBay: boolean;
+  requiresEquipment: boolean;
+  requiresQc: boolean;
+  /** @minimum 0 */
+  defaultPrice: number;
+  pricingMethod: ServiceAddonInputPricingMethod;
+  allowDiscount: boolean;
+  packageEligible: boolean;
+  isOptional: boolean;
+  isMandatory: boolean;
+  /** @minimum 1 */
+  maxQuantity: number;
+  selectionStage: ServiceAddonInputSelectionStage;
+  compatibleServiceIds: string[];
+  washModelCodes: ServiceAddonInputWashModelCodesItem[];
+  vehicleTypeCodes: ServiceAddonInputVehicleTypeCodesItem[];
+}
+
+export type ServiceAddon = ServiceAddonInput & {
+  id: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type ServicePriceRecordScopeType = typeof ServicePriceRecordScopeType[keyof typeof ServicePriceRecordScopeType];
 
 
@@ -5861,6 +6189,193 @@ export type ServicePackage = ServicePackageInput & {
   createdAt: string;
   updatedAt: string;
 };
+
+export type ServicePackageItemInputRedemptionMode = typeof ServicePackageItemInputRedemptionMode[keyof typeof ServicePackageItemInputRedemptionMode];
+
+
+export const ServicePackageItemInputRedemptionMode = {
+  per_service: 'per_service',
+  per_order: 'per_order',
+  unlimited: 'unlimited',
+} as const;
+
+export interface ServicePackageItemInput {
+  /** @nullable */
+  serviceId: string | null;
+  /** @nullable */
+  addonId: string | null;
+  /** @minimum 1 */
+  quantity: number;
+  /**
+     * @minLength 1
+     * @maxLength 30
+     */
+  quantityUnit: string;
+  redemptionMode: ServicePackageItemInputRedemptionMode;
+  /** @minimum 1 */
+  maxQuantityPerOrder: number;
+  isOptional: boolean;
+  isRequired: boolean;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  validityDays: number | null;
+  /** @minimum 0 */
+  priceAllocation: number;
+  /** @minimum 0 */
+  sortOrder: number;
+}
+
+export interface ServicePackageItemsInput {
+  items: ServicePackageItemInput[];
+}
+
+export type ServicePackageItemItemType = typeof ServicePackageItemItemType[keyof typeof ServicePackageItemItemType];
+
+
+export const ServicePackageItemItemType = {
+  service: 'service',
+  addon: 'addon',
+} as const;
+
+export type ServicePackageItem = ServicePackageItemInput & {
+  id: number;
+  packageId: number;
+  itemCode: string;
+  itemNameSnapshot: string;
+  itemType: ServicePackageItemItemType;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export interface ServicePackagePriceHistory {
+  id: number;
+  packageId: number;
+  /** @minimum 0 */
+  price: number;
+  currency: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo: string | null;
+  changeReason: string;
+  /** @nullable */
+  changedBy: string | null;
+  createdAt: string;
+}
+
+export interface PartnerPackageAssignmentInput {
+  /** @minimum 1 */
+  packageId: number;
+  partnerId: string;
+  salesEnabled: boolean;
+  redemptionEnabled: boolean;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo: string | null;
+}
+
+export interface SitePackageAssignmentInput {
+  /** @minimum 1 */
+  partnerAssignmentId: number;
+  locationId: string;
+  salesEnabled: boolean;
+  redemptionEnabled: boolean;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  sellingPriceOverride: number | null;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo: string | null;
+}
+
+export type PackageAssignmentReviewInputDecision = typeof PackageAssignmentReviewInputDecision[keyof typeof PackageAssignmentReviewInputDecision];
+
+
+export const PackageAssignmentReviewInputDecision = {
+  approve: 'approve',
+  reject: 'reject',
+  suspend: 'suspend',
+} as const;
+
+export interface PackageAssignmentReviewInput {
+  decision: PackageAssignmentReviewInputDecision;
+  /** @maxLength 500 */
+  reason: string;
+}
+
+export type PackageAssignmentScopeType = typeof PackageAssignmentScopeType[keyof typeof PackageAssignmentScopeType];
+
+
+export const PackageAssignmentScopeType = {
+  partner: 'partner',
+  site: 'site',
+} as const;
+
+export type PackageAssignmentStatus = typeof PackageAssignmentStatus[keyof typeof PackageAssignmentStatus];
+
+
+export const PackageAssignmentStatus = {
+  draft: 'draft',
+  submitted: 'submitted',
+  under_review: 'under_review',
+  needs_revision: 'needs_revision',
+  approved: 'approved',
+  active: 'active',
+  suspended: 'suspended',
+  rejected: 'rejected',
+  expired: 'expired',
+} as const;
+
+export interface PackageAssignment {
+  id: number;
+  scopeType: PackageAssignmentScopeType;
+  packageId: number;
+  packageCode: string;
+  packageName: string;
+  partnerId: string;
+  partnerName: string;
+  /** @nullable */
+  locationId: string | null;
+  /** @nullable */
+  locationName: string | null;
+  salesEnabled: boolean;
+  redemptionEnabled: boolean;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  sellingPriceOverride: number | null;
+  status: PackageAssignmentStatus;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo: string | null;
+  /** @nullable */
+  submittedAt: string | null;
+  /** @nullable */
+  approvedAt: string | null;
+  /** @nullable */
+  reviewReason: string | null;
+  createdAt: string;
+}
 
 export type SalesOrderInputOrderType = typeof SalesOrderInputOrderType[keyof typeof SalesOrderInputOrderType];
 

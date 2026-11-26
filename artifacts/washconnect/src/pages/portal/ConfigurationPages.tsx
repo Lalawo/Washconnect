@@ -9,6 +9,9 @@ import PackagesPage from "./PackagesPage";
 import { BrandsPage } from "./BrandsPage";
 import ServiceCatalogPage from "@/pages/service-catalog";
 import { PartnerModelPermissionsPage, WashModelListPage, WashModelsRoute } from "./WashModelMaster";
+import ServiceConfigurationPage from "./ServiceConfigurationPage";
+import PackageItemsPage from "./PackageItemsPage";
+import PackageAssignmentsPage from "./PackageAssignmentsPage";
 
 export { PartnerModelPermissionsPage, WashModelListPage, WashModelsRoute };
 
@@ -21,11 +24,16 @@ export function ConfigurationModulePage({ category, slug }: { category: string; 
     return <Module><PageHeading eyebrow="Configuration" title="Menu chưa được cấu hình" description="Không tìm thấy màn hình cấu hình này." /><Link href="/configuration/wash-models" className="text-sm font-semibold text-[#28776d]">Quay lại Configuration</Link></Module>;
   }
   if (category === "wash-models") return <WashModelListPage />;
-  if (category === "services") return <ServiceCatalogPage />;
+  if (category === "services") {
+    const initialTab = slug === "categories" ? "categories" : ["add-ons", "compatibility"].includes(slug) ? "addons" : "services";
+    return <ServiceConfigurationPage initialTab={initialTab} />;
+  }
   if (category === "service-pricing" && slug === "site-pricing") return <LocationSetupPage initialTab="pricing" />;
   if (category === "service-pricing" && ["service-pricing", "partner-pricing"].includes(slug)) return <ServiceCatalogPage />;
   if (category === "programs-packages" && ["program-rules", "programs"].includes(slug)) return <PackagesPage initialTab="programs" />;
   if (category === "programs-packages" && ["packages", "combos"].includes(slug)) return <PackagesPage initialTab="packages" />;
+  if (category === "programs-packages" && slug === "package-items") return <PackageItemsPage />;
+  if (category === "programs-packages" && slug === "assignments") return <PackageAssignmentsPage />;
   if (category === "programs-packages" && slug === "redemption-rules") return <PackagesPage initialTab="vouchers" />;
   if (category === "vehicle-configuration" && slug === "brands") return <BrandsPage />;
   if (category === "system-configuration" && slug === "payment-methods") return <PaymentConfigurationPage />;
