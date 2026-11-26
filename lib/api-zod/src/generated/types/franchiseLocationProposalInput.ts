@@ -19,6 +19,15 @@ export interface FranchiseLocationProposalInput {
      * @maxLength 500
      */
   address: string;
+  /** @maxLength 2000 */
+  googleMapsUrl: string;
+  /** @maxLength 200 */
+  contactName?: string;
+  /** @maxLength 40 */
+  contactPhone?: string;
+  /** @maxLength 320 */
+  contactEmail?: string;
+  washModelId: string;
   provinceId: string;
   /** @nullable */
   districtId?: string | null;

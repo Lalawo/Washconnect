@@ -844,6 +844,7 @@ export const UpdateWardResponse = zod.object({
 export const ListWashModelsResponseItem = zod.object({
   "id": zod.string().uuid(),
   "modelCode": zod.string(),
+  "platformModelCode": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable(),
   "modelName": zod.string(),
   "description": zod.string(),
   "status": zod.enum(['active', 'suspended']),
@@ -868,6 +869,7 @@ export const createWashModelBodyDescriptionMax = 1000;
 
 export const CreateWashModelBody = zod.object({
   "modelCode": zod.string().min(createWashModelBodyModelCodeMin).max(createWashModelBodyModelCodeMax),
+  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
   "modelName": zod.string().min(createWashModelBodyModelNameMin).max(createWashModelBodyModelNameMax),
   "description": zod.string().max(createWashModelBodyDescriptionMax).optional()
 })
@@ -888,6 +890,7 @@ export const updateWashModelBodyDescriptionMax = 1000;
 
 
 export const UpdateWashModelBody = zod.object({
+  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']).optional(),
   "modelName": zod.string().min(updateWashModelBodyModelNameMin).max(updateWashModelBodyModelNameMax).optional(),
   "description": zod.string().max(updateWashModelBodyDescriptionMax).optional(),
   "status": zod.enum(['active', 'suspended']).optional()
@@ -896,6 +899,7 @@ export const UpdateWashModelBody = zod.object({
 export const UpdateWashModelResponse = zod.object({
   "id": zod.string().uuid(),
   "modelCode": zod.string(),
+  "platformModelCode": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable(),
   "modelName": zod.string(),
   "description": zod.string(),
   "status": zod.enum(['active', 'suspended']),
@@ -1709,6 +1713,14 @@ export const ListFranchiseLocationProposalsResponse = zod.object({
   "locationCode": zod.string().nullable(),
   "locationName": zod.string(),
   "address": zod.string(),
+  "googleMapsUrl": zod.string(),
+  "contactName": zod.string(),
+  "contactPhone": zod.string(),
+  "contactEmail": zod.string(),
+  "washModelId": zod.string().uuid().nullable(),
+  "washModelCode": zod.string().nullable(),
+  "washModelName": zod.string().nullable(),
+  "platformModelCode": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable(),
   "provinceId": zod.string().uuid(),
   "provinceName": zod.string(),
   "districtId": zod.string().uuid().nullable(),
@@ -1758,6 +1770,14 @@ export const createFranchiseLocationProposalBodyLocationNameMax = 200;
 export const createFranchiseLocationProposalBodyAddressMin = 3;
 export const createFranchiseLocationProposalBodyAddressMax = 500;
 
+export const createFranchiseLocationProposalBodyGoogleMapsUrlMax = 2000;
+
+export const createFranchiseLocationProposalBodyContactNameMax = 200;
+
+export const createFranchiseLocationProposalBodyContactPhoneMax = 40;
+
+export const createFranchiseLocationProposalBodyContactEmailMax = 320;
+
 export const createFranchiseLocationProposalBodyPlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const createFranchiseLocationProposalBodyProposalNotesMax = 4000;
 
@@ -1775,6 +1795,11 @@ export const CreateFranchiseLocationProposalBody = zod.object({
   "partnerId": zod.string().uuid(),
   "locationName": zod.string().min(createFranchiseLocationProposalBodyLocationNameMin).max(createFranchiseLocationProposalBodyLocationNameMax),
   "address": zod.string().min(createFranchiseLocationProposalBodyAddressMin).max(createFranchiseLocationProposalBodyAddressMax),
+  "googleMapsUrl": zod.string().url().max(createFranchiseLocationProposalBodyGoogleMapsUrlMax),
+  "contactName": zod.string().max(createFranchiseLocationProposalBodyContactNameMax).optional(),
+  "contactPhone": zod.string().max(createFranchiseLocationProposalBodyContactPhoneMax).optional(),
+  "contactEmail": zod.string().max(createFranchiseLocationProposalBodyContactEmailMax).optional(),
+  "washModelId": zod.string().uuid(),
   "provinceId": zod.string().uuid(),
   "districtId": zod.string().uuid().nullish(),
   "wardId": zod.string().uuid().nullish(),
@@ -1803,6 +1828,14 @@ export const updateFranchiseLocationProposalBodyLocationNameMax = 200;
 export const updateFranchiseLocationProposalBodyAddressMin = 3;
 export const updateFranchiseLocationProposalBodyAddressMax = 500;
 
+export const updateFranchiseLocationProposalBodyGoogleMapsUrlMax = 2000;
+
+export const updateFranchiseLocationProposalBodyContactNameMax = 200;
+
+export const updateFranchiseLocationProposalBodyContactPhoneMax = 40;
+
+export const updateFranchiseLocationProposalBodyContactEmailMax = 320;
+
 export const updateFranchiseLocationProposalBodyPlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const updateFranchiseLocationProposalBodyProposalNotesMax = 4000;
 
@@ -1819,6 +1852,11 @@ export const updateFranchiseLocationProposalBodyMilestonesMax = 20;
 export const UpdateFranchiseLocationProposalBody = zod.object({
   "locationName": zod.string().min(updateFranchiseLocationProposalBodyLocationNameMin).max(updateFranchiseLocationProposalBodyLocationNameMax).optional(),
   "address": zod.string().min(updateFranchiseLocationProposalBodyAddressMin).max(updateFranchiseLocationProposalBodyAddressMax).optional(),
+  "googleMapsUrl": zod.string().url().max(updateFranchiseLocationProposalBodyGoogleMapsUrlMax).optional(),
+  "contactName": zod.string().max(updateFranchiseLocationProposalBodyContactNameMax).optional(),
+  "contactPhone": zod.string().max(updateFranchiseLocationProposalBodyContactPhoneMax).optional(),
+  "contactEmail": zod.string().max(updateFranchiseLocationProposalBodyContactEmailMax).optional(),
+  "washModelId": zod.string().uuid().optional(),
   "provinceId": zod.string().uuid().optional(),
   "districtId": zod.string().uuid().nullish(),
   "wardId": zod.string().uuid().nullish(),
@@ -1845,6 +1883,14 @@ export const UpdateFranchiseLocationProposalResponse = zod.object({
   "locationCode": zod.string().nullable(),
   "locationName": zod.string(),
   "address": zod.string(),
+  "googleMapsUrl": zod.string(),
+  "contactName": zod.string(),
+  "contactPhone": zod.string(),
+  "contactEmail": zod.string(),
+  "washModelId": zod.string().uuid().nullable(),
+  "washModelCode": zod.string().nullable(),
+  "washModelName": zod.string().nullable(),
+  "platformModelCode": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable(),
   "provinceId": zod.string().uuid(),
   "provinceName": zod.string(),
   "districtId": zod.string().uuid().nullable(),
@@ -1909,6 +1955,14 @@ export const TransitionFranchiseLocationProposalResponse = zod.object({
   "locationCode": zod.string().nullable(),
   "locationName": zod.string(),
   "address": zod.string(),
+  "googleMapsUrl": zod.string(),
+  "contactName": zod.string(),
+  "contactPhone": zod.string(),
+  "contactEmail": zod.string(),
+  "washModelId": zod.string().uuid().nullable(),
+  "washModelCode": zod.string().nullable(),
+  "washModelName": zod.string().nullable(),
+  "platformModelCode": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable(),
   "provinceId": zod.string().uuid(),
   "provinceName": zod.string(),
   "districtId": zod.string().uuid().nullable(),
@@ -2670,6 +2724,10 @@ export const ListLocationsResponseItem = zod.object({
   "locationCode": zod.string(),
   "locationName": zod.string(),
   "address": zod.string(),
+  "googleMapsUrl": zod.string(),
+  "contactName": zod.string(),
+  "contactPhone": zod.string(),
+  "contactEmail": zod.string(),
   "status": zod.string(),
   "createdAt": zod.coerce.date().optional()
 })
@@ -2685,7 +2743,16 @@ export const createLocationBodyLocationCodeMax = 50;
 export const createLocationBodyLocationNameMin = 2;
 export const createLocationBodyLocationNameMax = 200;
 
+export const createLocationBodyAddressMin = 3;
 export const createLocationBodyAddressMax = 500;
+
+export const createLocationBodyGoogleMapsUrlMax = 2000;
+
+export const createLocationBodyContactNameMax = 200;
+
+export const createLocationBodyContactPhoneMax = 40;
+
+export const createLocationBodyContactEmailMax = 320;
 
 
 
@@ -2695,9 +2762,14 @@ export const CreateLocationBody = zod.object({
   "provinceId": zod.string().uuid().nullish(),
   "districtId": zod.string().uuid().nullish(),
   "wardId": zod.string().uuid().nullish(),
+  "washModelId": zod.string().uuid(),
   "locationCode": zod.string().min(createLocationBodyLocationCodeMin).max(createLocationBodyLocationCodeMax),
   "locationName": zod.string().min(createLocationBodyLocationNameMin).max(createLocationBodyLocationNameMax),
-  "address": zod.string().max(createLocationBodyAddressMax).optional()
+  "address": zod.string().min(createLocationBodyAddressMin).max(createLocationBodyAddressMax),
+  "googleMapsUrl": zod.string().max(createLocationBodyGoogleMapsUrlMax),
+  "contactName": zod.string().max(createLocationBodyContactNameMax).optional(),
+  "contactPhone": zod.string().max(createLocationBodyContactPhoneMax).optional(),
+  "contactEmail": zod.string().max(createLocationBodyContactEmailMax).optional()
 })
 
 
@@ -2721,6 +2793,14 @@ export const updateLocationBodyLocationNameMax = 200;
 
 export const updateLocationBodyAddressMax = 500;
 
+export const updateLocationBodyGoogleMapsUrlMax = 2000;
+
+export const updateLocationBodyContactNameMax = 200;
+
+export const updateLocationBodyContactPhoneMax = 40;
+
+export const updateLocationBodyContactEmailMax = 320;
+
 export const updateLocationBodyStatusReasonMax = 500;
 
 
@@ -2733,6 +2813,10 @@ export const UpdateLocationBody = zod.object({
   "wardId": zod.string().uuid().nullish(),
   "locationName": zod.string().min(updateLocationBodyLocationNameMin).max(updateLocationBodyLocationNameMax).optional(),
   "address": zod.string().max(updateLocationBodyAddressMax).optional(),
+  "googleMapsUrl": zod.string().url().max(updateLocationBodyGoogleMapsUrlMax).optional(),
+  "contactName": zod.string().max(updateLocationBodyContactNameMax).optional(),
+  "contactPhone": zod.string().max(updateLocationBodyContactPhoneMax).optional(),
+  "contactEmail": zod.string().max(updateLocationBodyContactEmailMax).optional(),
   "status": zod.enum(['unassigned', 'active', 'suspended', 'maintenance']).optional(),
   "statusReason": zod.string().max(updateLocationBodyStatusReasonMax).optional()
 })
@@ -2748,6 +2832,10 @@ export const UpdateLocationResponse = zod.object({
   "locationCode": zod.string(),
   "locationName": zod.string(),
   "address": zod.string(),
+  "googleMapsUrl": zod.string(),
+  "contactName": zod.string(),
+  "contactPhone": zod.string(),
+  "contactEmail": zod.string(),
   "status": zod.string(),
   "createdAt": zod.coerce.date().optional()
 })

@@ -7371,7 +7371,7 @@ components:
 
     FranchiseLocationProposal:
       type: object
-      required: [id, partnerId, partnerName, locationId, locationCode, locationName, address, provinceId, provinceName, districtId, districtName, wardId, wardName, plannedOpeningDate, status, proposalNotes, reviewNotes, submittedAt, reviewedAt, reviewerName, locationStatus, createdAt, updatedAt, milestones, history]
+      required: [id, partnerId, partnerName, locationId, locationCode, locationName, address, googleMapsUrl, contactName, contactPhone, contactEmail, washModelId, washModelCode, washModelName, platformModelCode, provinceId, provinceName, districtId, districtName, wardId, wardName, plannedOpeningDate, status, proposalNotes, reviewNotes, submittedAt, reviewedAt, reviewerName, locationStatus, createdAt, updatedAt, milestones, history]
       properties:
         id: { type: string, format: uuid }
         partnerId: { type: string, format: uuid }
@@ -7380,6 +7380,14 @@ components:
         locationCode: { type: ["string", "null"] }
         locationName: { type: string }
         address: { type: string }
+        googleMapsUrl: { type: string }
+        contactName: { type: string }
+        contactPhone: { type: string }
+        contactEmail: { type: string }
+        washModelId: { type: ["string", "null"], format: uuid }
+        washModelCode: { type: ["string", "null"] }
+        washModelName: { type: ["string", "null"] }
+        platformModelCode: { type: [string, "null"], enum: [SELF_WASH, AUTOMATIC_WASH, null] }
         provinceId: { type: string, format: uuid }
         provinceName: { type: string }
         districtId: { type: ["string", "null"], format: uuid }
@@ -7464,11 +7472,16 @@ components:
 
     FranchiseLocationProposalInput:
       type: object
-      required: [partnerId, locationName, address, provinceId, plannedOpeningDate, milestones]
+      required: [partnerId, locationName, address, googleMapsUrl, washModelId, provinceId, plannedOpeningDate, milestones]
       properties:
         partnerId: { type: string, format: uuid }
         locationName: { type: string, minLength: 2, maxLength: 200 }
         address: { type: string, minLength: 3, maxLength: 500 }
+        googleMapsUrl: { type: string, format: uri, maxLength: 2000 }
+        contactName: { type: string, maxLength: 200 }
+        contactPhone: { type: string, maxLength: 40 }
+        contactEmail: { type: string, maxLength: 320 }
+        washModelId: { type: string, format: uuid }
         provinceId: { type: string, format: uuid }
         districtId: { type: ["string", "null"], format: uuid }
         wardId: { type: ["string", "null"], format: uuid }
@@ -7486,6 +7499,11 @@ components:
       properties:
         locationName: { type: string, minLength: 2, maxLength: 200 }
         address: { type: string, minLength: 3, maxLength: 500 }
+        googleMapsUrl: { type: string, format: uri, maxLength: 2000 }
+        contactName: { type: string, maxLength: 200 }
+        contactPhone: { type: string, maxLength: 40 }
+        contactEmail: { type: string, maxLength: 320 }
+        washModelId: { type: string, format: uuid }
         provinceId: { type: string, format: uuid }
         districtId: { type: ["string", "null"], format: uuid }
         wardId: { type: ["string", "null"], format: uuid }
@@ -8006,10 +8024,13 @@ components:
 
     WashModel:
       type: object
-      required: [id, modelCode, modelName, description, status]
+      required: [id, modelCode, platformModelCode, modelName, description, status]
       properties:
         id: { type: string, format: uuid }
         modelCode: { type: string }
+        platformModelCode:
+          type: [string, "null"]
+          enum: [SELF_WASH, AUTOMATIC_WASH, null]
         modelName: { type: string }
         description: { type: string }
         status: { type: string, enum: [active, suspended] }
@@ -8018,9 +8039,10 @@ components:
 
     WashModelCreateInput:
       type: object
-      required: [modelCode, modelName]
+      required: [modelCode, platformModelCode, modelName]
       properties:
         modelCode: { type: string, minLength: 2, maxLength: 50 }
+        platformModelCode: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
         modelName: { type: string, minLength: 2, maxLength: 200 }
         description: { type: string, maxLength: 1000 }
 
@@ -8028,6 +8050,7 @@ components:
       type: object
       minProperties: 1
       properties:
+        platformModelCode: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
         modelName: { type: string, minLength: 2, maxLength: 200 }
         description: { type: string, maxLength: 1000 }
         status: { type: string, enum: [active, suspended] }
@@ -8438,7 +8461,7 @@ components:
 
     Location:
       type: object
-      required: [id, locationCode, locationName, address, status]
+      required: [id, locationCode, locationName, address, googleMapsUrl, contactName, contactPhone, contactEmail, status]
       properties:
         id:
           type: string
@@ -8466,6 +8489,14 @@ components:
           type: string
         address:
           type: string
+        googleMapsUrl:
+          type: string
+        contactName:
+          type: string
+        contactPhone:
+          type: string
+        contactEmail:
+          type: string
         status:
           type: string
         createdAt:
@@ -8474,7 +8505,7 @@ components:
 
     LocationCreateInput:
       type: object
-      required: [locationCode, locationName]
+      required: [locationCode, locationName, address, googleMapsUrl, washModelId]
       properties:
         partnerId:
           type: ["string", "null"]
@@ -8491,6 +8522,9 @@ components:
         wardId:
           type: ["string", "null"]
           format: uuid
+        washModelId:
+          type: string
+          format: uuid
         locationCode:
           type: string
           minLength: 2
@@ -8501,7 +8535,20 @@ components:
           maxLength: 200
         address:
           type: string
+          minLength: 3
           maxLength: 500
+        googleMapsUrl:
+          type: string
+          maxLength: 2000
+        contactName:
+          type: string
+          maxLength: 200
+        contactPhone:
+          type: string
+          maxLength: 40
+        contactEmail:
+          type: string
+          maxLength: 320
 
     LocationUpdateInput:
       type: object
@@ -8528,6 +8575,19 @@ components:
         address:
           type: string
           maxLength: 500
+        googleMapsUrl:
+          type: string
+          format: uri
+          maxLength: 2000
+        contactName:
+          type: string
+          maxLength: 200
+        contactPhone:
+          type: string
+          maxLength: 40
+        contactEmail:
+          type: string
+          maxLength: 320
         status:
           type: string
           enum: [unassigned, active, suspended, maintenance]

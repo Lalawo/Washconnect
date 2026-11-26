@@ -5,7 +5,7 @@ import { Module, PageHeading, Panel } from "@/components/portal/PortalPrimitives
 
 type DuplicateKind = "customer" | "vehicle";
 
-export default function MasterDataDuplicatesPage() {
+export default function MasterDataDuplicatesPage({ embedded = false }: { embedded?: boolean } = {}) {
   const search = useSearch();
   const [, setLocation] = useLocation();
   const params = new URLSearchParams(search);
@@ -13,7 +13,9 @@ export default function MasterDataDuplicatesPage() {
   const activeLabel = kind === "customer" ? "Khách hàng" : "Phương tiện";
 
   const selectKind = (next: DuplicateKind) => {
-    setLocation(`/master-data/duplicates?kind=${next}`);
+    setLocation(embedded
+      ? `/customer-vehicle?view=duplicates&kind=${next}`
+      : `/master-data/duplicates?kind=${next}`);
   };
 
   return (

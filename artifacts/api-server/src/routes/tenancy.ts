@@ -57,6 +57,7 @@ import {
   organizationsTable,
   partnerBrandsTable,
   partnersTable,
+  platformWashModelsTable,
   provincesTable,
   regionsTable,
   serviceCatalogItemsTable,
@@ -67,6 +68,7 @@ import {
   wardsTable,
 } from "@workspace/db";
 import { requirePermission, type AccessContext } from "../lib/access-control";
+import { isGoogleMapsUrl } from "../lib/googleMapsUrlPolicy";
 
 const router: IRouter = Router();
 
@@ -1223,6 +1225,23 @@ router.post(
         res.status(400).json({ error: parsed.error.message });
         return;
       }
+      if (!isGoogleMapsUrl(parsed.data.googleMapsUrl)) {
+        res.status(400).json({ error: "Nhập liên kết Google Maps HTTPS hợp lệ." });
+        return;
+      }
+      const [selectedWashModel] = await db.select({ id: washModelsTable.id })
+        .from(washModelsTable)
+        .innerJoin(platformWashModelsTable, eq(washModelsTable.platformModelCode, platformWashModelsTable.modelCode))
+        .where(and(
+          eq(washModelsTable.id, parsed.data.washModelId),
+          eq(washModelsTable.status, "active"),
+          eq(platformWashModelsTable.status, "active"),
+        ))
+        .limit(1);
+      if (!selectedWashModel) {
+        res.status(400).json({ error: "Chọn một Wash Model đã chuẩn hóa và đang hoạt động." });
+        return;
+      }
       if (parsed.data.partnerId) {
         const [partner] = await db.select({ id: partnersTable.id }).from(partnersTable)
           .where(eq(partnersTable.id, parsed.data.partnerId)).limit(1);
@@ -1249,9 +1268,10 @@ router.post(
         return;
       }
       const context = res.locals.accessContext as AccessContext;
+      const { washModelId, ...locationData } = parsed.data;
       const [location] = await db.transaction(async (tx) => {
         const [created] = await tx.insert(locationsTable).values({
-          ...parsed.data,
+          ...locationData,
           partnerId: parsed.data.partnerId ?? null,
           brandId: parsed.data.brandId ?? null,
           provinceId: parsed.data.provinceId ?? null,
@@ -1260,6 +1280,13 @@ router.post(
           address: parsed.data.address ?? "",
           status: parsed.data.partnerId ? "active" : "unassigned",
         }).returning();
+        await tx.insert(locationWashModelsTable).values({
+          locationId: created.id,
+          washModelId,
+          enabled: true,
+          effectiveFrom: new Date().toISOString().slice(0, 10),
+          status: "active",
+        });
         await tx.insert(locationStatusHistoriesTable).values({
           locationId: created.id,
           previousStatus: null,
@@ -1332,6 +1359,12 @@ router.patch(
         res.status(400).json({ error: !params.success ? params.error.message : !parsed.success ? parsed.error.message : "No fields to update." });
         return;
       }
+      if (parsed.data.googleMapsUrl !== undefined &&
+          parsed.data.googleMapsUrl !== "" &&
+          !isGoogleMapsUrl(parsed.data.googleMapsUrl)) {
+        res.status(400).json({ error: "Nhập liên kết Google Maps HTTPS hợp lệ." });
+        return;
+      }
       if (parsed.data.partnerId) {
         const [partner] = await db.select({ id: partnersTable.id }).from(partnersTable)
           .where(eq(partnersTable.id, parsed.data.partnerId)).limit(1);
@@ -1360,7 +1393,10 @@ router.patch(
           res.status(404).json({ error: "Location not found in the current scope.", code: "RESOURCE_NOT_FOUND" });
           return;
         }
-        const editableProfileFields = ["locationName", "address", "provinceId", "districtId", "wardId"];
+        const editableProfileFields = [
+          "locationName", "address", "provinceId", "districtId", "wardId",
+          "googleMapsUrl", "contactName", "contactPhone", "contactEmail",
+        ];
         if (Object.keys(parsed.data).some((key) => !editableProfileFields.includes(key))) {
           res.status(403).json({ error: "Partner users can only update location details within their assigned scope.", code: "SCOPE_DENIED" });
           return;

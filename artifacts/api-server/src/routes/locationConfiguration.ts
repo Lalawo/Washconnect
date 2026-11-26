@@ -29,6 +29,7 @@ import {
   locationWashModelsTable,
   locationZonesTable,
   locationsTable,
+  platformWashModelsTable,
   serviceCatalogItemsTable,
   washModelsTable,
 } from "@workspace/db";
@@ -190,8 +191,20 @@ router.post(
         res.status(400).json({ error: parsed.error.message });
         return;
       }
+      const [platformModel] = await db.select({ modelCode: platformWashModelsTable.modelCode })
+        .from(platformWashModelsTable)
+        .where(and(
+          eq(platformWashModelsTable.modelCode, parsed.data.platformModelCode),
+          eq(platformWashModelsTable.status, "active"),
+        ))
+        .limit(1);
+      if (!platformModel) {
+        res.status(400).json({ error: "Chọn một mô hình nền tảng đang hoạt động." });
+        return;
+      }
       const [model] = await db.insert(washModelsTable).values({
         modelCode: parsed.data.modelCode.trim().toUpperCase(),
+        platformModelCode: parsed.data.platformModelCode,
         modelName: parsed.data.modelName.trim(),
         description: parsed.data.description?.trim() ?? "",
       }).returning();
@@ -200,7 +213,7 @@ router.post(
         "create",
         "wash_model",
         model.id,
-        { modelCode: model.modelCode, modelName: model.modelName },
+        { modelCode: model.modelCode, platformModelCode: model.platformModelCode, modelName: model.modelName },
       );
       res.status(201).json(model);
     } catch (error) {
@@ -226,7 +239,21 @@ router.patch(
         res.status(404).json({ error: "Wash model not found." });
         return;
       }
-      if (parsed.data.status === "suspended") {
+      if (parsed.data.platformModelCode) {
+        const [platformModel] = await db.select({ modelCode: platformWashModelsTable.modelCode })
+          .from(platformWashModelsTable)
+          .where(and(
+            eq(platformWashModelsTable.modelCode, parsed.data.platformModelCode),
+            eq(platformWashModelsTable.status, "active"),
+          ))
+          .limit(1);
+        if (!platformModel) {
+          res.status(400).json({ error: "Chọn một mô hình nền tảng đang hoạt động." });
+          return;
+        }
+      }
+      if (parsed.data.status === "suspended" ||
+          (parsed.data.platformModelCode && parsed.data.platformModelCode !== before.platformModelCode)) {
         const [activeAssignment] = await db.select({ id: locationWashModelsTable.id })
           .from(locationWashModelsTable)
           .where(and(
@@ -236,7 +263,9 @@ router.patch(
           ))
           .limit(1);
         if (activeAssignment) {
-          res.status(409).json({ error: "Disable this wash model at each assigned location before suspending it." });
+          res.status(409).json({ error: parsed.data.status === "suspended"
+            ? "Tắt mô hình tại các trạm đang sử dụng trước khi tạm ngưng."
+            : "Không thể đổi loại nền tảng khi mô hình còn được gắn vào trạm đang hoạt động." });
           return;
         }
       }
@@ -254,8 +283,8 @@ router.patch(
         "update",
         "wash_model",
         model.id,
-        { modelName: model.modelName, description: model.description, status: model.status },
-        { modelName: before.modelName, description: before.description, status: before.status },
+        { platformModelCode: model.platformModelCode, modelName: model.modelName, description: model.description, status: model.status },
+        { platformModelCode: before.platformModelCode, modelName: before.modelName, description: before.description, status: before.status },
       );
       res.json(UpdateWashModelResponse.parse(model));
     } catch (error) {

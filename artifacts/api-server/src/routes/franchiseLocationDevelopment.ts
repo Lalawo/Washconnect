@@ -19,11 +19,14 @@ import {
   franchiseLocationProposalsTable,
   franchiseTerritoriesTable,
   locationsTable,
+  locationWashModelsTable,
   partnersTable,
   provincesTable,
+  platformWashModelsTable,
   regionsTable,
   countriesTable,
   wardsTable,
+  washModelsTable,
 } from "@workspace/db";
 import { requirePermission, type AccessContext } from "../lib/access-control";
 import {
@@ -34,6 +37,7 @@ import {
   validMilestonePlan,
 } from "../lib/franchiseLocationDevelopmentPolicy";
 import { canManagePartnerProfile, scopedPartnerIds } from "./tenancy";
+import { isGoogleMapsUrl } from "../lib/googleMapsUrlPolicy";
 
 const router: IRouter = Router();
 type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -100,6 +104,28 @@ async function validateActiveGeography(geography: Geography) {
     if (!ward) return "Phường/xã không thuộc quận/huyện đã chọn hoặc đã ngừng hoạt động.";
   }
   return null;
+}
+
+async function findActiveWashModel(washModelId: string) {
+  const [model] = await db.select({
+    id: washModelsTable.id,
+    modelCode: washModelsTable.modelCode,
+    modelName: washModelsTable.modelName,
+    platformModelCode: washModelsTable.platformModelCode,
+  })
+    .from(washModelsTable)
+    .innerJoin(platformWashModelsTable, eq(washModelsTable.platformModelCode, platformWashModelsTable.modelCode))
+    .where(and(
+      eq(washModelsTable.id, washModelId),
+      eq(washModelsTable.status, "active"),
+      eq(platformWashModelsTable.status, "active"),
+    ))
+    .limit(1);
+  return model;
+}
+
+function validContactEmail(value: string) {
+  return !value.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 
 async function partnerHasCurrentDevelopmentRight(partnerId: string, geography: Geography) {
@@ -173,6 +199,9 @@ async function loadProposal(proposalId: string) {
     provinceName: provincesTable.provinceName,
     districtName: districtsTable.districtName,
     wardName: wardsTable.wardName,
+    washModelCode: washModelsTable.modelCode,
+    washModelName: washModelsTable.modelName,
+    platformModelCode: washModelsTable.platformModelCode,
     reviewerName: appUsersTable.displayName,
     locationCode: locationsTable.locationCode,
     locationStatus: locationsTable.status,
@@ -182,6 +211,7 @@ async function loadProposal(proposalId: string) {
     .innerJoin(provincesTable, eq(franchiseLocationProposalsTable.provinceId, provincesTable.id))
     .leftJoin(districtsTable, eq(franchiseLocationProposalsTable.districtId, districtsTable.id))
     .leftJoin(wardsTable, eq(franchiseLocationProposalsTable.wardId, wardsTable.id))
+    .leftJoin(washModelsTable, eq(franchiseLocationProposalsTable.washModelId, washModelsTable.id))
     .leftJoin(appUsersTable, eq(franchiseLocationProposalsTable.reviewedBy, appUsersTable.id))
     .leftJoin(locationsTable, eq(franchiseLocationProposalsTable.locationId, locationsTable.id))
     .where(eq(franchiseLocationProposalsTable.id, proposalId))
@@ -211,6 +241,9 @@ async function loadProposal(proposalId: string) {
     partnerName: row.partnerName,
     locationCode: row.locationCode,
     locationStatus: row.locationStatus,
+    washModelCode: row.washModelCode,
+    washModelName: row.washModelName,
+    platformModelCode: row.platformModelCode,
     provinceName: row.provinceName,
     districtName: row.districtName,
     wardName: row.wardName,
@@ -308,6 +341,18 @@ router.post(
         return;
       }
       const data = parsed.data;
+      if (!isGoogleMapsUrl(data.googleMapsUrl)) {
+        res.status(400).json({ error: "Nhập liên kết Google Maps HTTPS hợp lệ." });
+        return;
+      }
+      if (!validContactEmail(data.contactEmail ?? "")) {
+        res.status(400).json({ error: "Email liên hệ không hợp lệ." });
+        return;
+      }
+      if (!(await findActiveWashModel(data.washModelId))) {
+        res.status(400).json({ error: "Chọn Wash Model nền tảng đang hoạt động." });
+        return;
+      }
       const context = contextFrom(res);
       const partner = await db.select({ id: partnersTable.id })
         .from(partnersTable)
@@ -347,9 +392,14 @@ router.post(
           partnerId: data.partnerId,
           locationName: data.locationName.trim(),
           address: data.address.trim(),
+          googleMapsUrl: data.googleMapsUrl.trim(),
+          contactName: data.contactName?.trim() ?? "",
+          contactPhone: data.contactPhone?.trim() ?? "",
+          contactEmail: data.contactEmail?.trim() ?? "",
           provinceId: geography.provinceId,
           districtId: geography.districtId,
           wardId: geography.wardId,
+          washModelId: data.washModelId,
           plannedOpeningDate: data.plannedOpeningDate,
           proposalNotes: data.proposalNotes?.trim() ?? "",
           status: "submitted",
@@ -367,6 +417,8 @@ router.post(
           status: "submitted",
           partnerId: data.partnerId,
           locationName: proposal!.locationName,
+          googleMapsUrl: proposal!.googleMapsUrl,
+          washModelId: proposal!.washModelId,
           provinceId: geography.provinceId,
           districtId: geography.districtId,
           wardId: geography.wardId,
@@ -414,6 +466,18 @@ router.patch(
         return;
       }
       const data = parsed.data;
+      if (data.googleMapsUrl !== undefined && !isGoogleMapsUrl(data.googleMapsUrl)) {
+        res.status(400).json({ error: "Nhập liên kết Google Maps HTTPS hợp lệ." });
+        return;
+      }
+      if (data.contactEmail !== undefined && !validContactEmail(data.contactEmail)) {
+        res.status(400).json({ error: "Email liên hệ không hợp lệ." });
+        return;
+      }
+      if (data.washModelId && !(await findActiveWashModel(data.washModelId))) {
+        res.status(400).json({ error: "Chọn Wash Model nền tảng đang hoạt động." });
+        return;
+      }
       const geography: Geography = {
         provinceId: data.provinceId ?? before.provinceId,
         districtId: data.districtId === undefined ? before.districtId : data.districtId,
@@ -429,6 +493,7 @@ router.patch(
         return;
       }
       const plannedOpeningDate = data.plannedOpeningDate ?? before.plannedOpeningDate;
+      const washModelId = data.washModelId ?? before.washModelId;
       if (!isValidCalendarDate(plannedOpeningDate) ||
           (data.milestones && !validateMilestones(data.milestones, plannedOpeningDate))) {
         res.status(400).json({ error: "Ngày khai trương phải hợp lệ; các mốc cần có tên riêng, ngày hợp lệ và không sau ngày khai trương." });
@@ -455,6 +520,11 @@ router.patch(
             current.provinceId !== before.provinceId ||
             current.districtId !== before.districtId ||
             current.wardId !== before.wardId ||
+            current.googleMapsUrl !== before.googleMapsUrl ||
+            current.contactName !== before.contactName ||
+            current.contactPhone !== before.contactPhone ||
+            current.contactEmail !== before.contactEmail ||
+            current.washModelId !== before.washModelId ||
             current.plannedOpeningDate !== before.plannedOpeningDate ||
             current.proposalNotes !== before.proposalNotes) {
           throw new ProposalConflictError("The proposal changed while it was being edited.");
@@ -470,9 +540,14 @@ router.patch(
         const [proposal] = await tx.update(franchiseLocationProposalsTable).set({
           locationName: data.locationName?.trim() ?? current.locationName,
           address: data.address?.trim() ?? current.address,
+          googleMapsUrl: data.googleMapsUrl?.trim() ?? current.googleMapsUrl,
+          contactName: data.contactName?.trim() ?? current.contactName,
+          contactPhone: data.contactPhone?.trim() ?? current.contactPhone,
+          contactEmail: data.contactEmail?.trim() ?? current.contactEmail,
           provinceId: geography.provinceId,
           districtId: geography.districtId,
           wardId: geography.wardId,
+          washModelId,
           plannedOpeningDate,
           proposalNotes: data.proposalNotes?.trim() ?? current.proposalNotes,
           updatedAt: new Date(),
@@ -514,6 +589,11 @@ router.patch(
         await recordProposalEvent(tx, context, before.id, "updated", {
           locationName: current.locationName,
           address: current.address,
+          googleMapsUrl: current.googleMapsUrl,
+          contactName: current.contactName,
+          contactPhone: current.contactPhone,
+          contactEmail: current.contactEmail,
+          washModelId: current.washModelId,
           provinceId: current.provinceId,
           districtId: current.districtId,
           wardId: current.wardId,
@@ -523,6 +603,11 @@ router.patch(
         }, {
           locationName: proposal!.locationName,
           address: proposal!.address,
+          googleMapsUrl: proposal!.googleMapsUrl,
+          contactName: proposal!.contactName,
+          contactPhone: proposal!.contactPhone,
+          contactEmail: proposal!.contactEmail,
+          washModelId: proposal!.washModelId,
           provinceId: proposal!.provinceId,
           districtId: proposal!.districtId,
           wardId: proposal!.wardId,
@@ -572,6 +657,16 @@ router.post(
         res.status(403).json({ error: "Bạn không có quyền gửi lại đề xuất này." });
         return;
       }
+      if (nextStatus === "submitted" || nextStatus === "approved") {
+        if (!isGoogleMapsUrl(before.googleMapsUrl)) {
+          res.status(409).json({ error: "Cần bổ sung liên kết Google Maps hợp lệ trước khi gửi hoặc duyệt đề xuất." });
+          return;
+        }
+        if (!before.washModelId || !(await findActiveWashModel(before.washModelId))) {
+          res.status(409).json({ error: "Cần chọn Wash Model nền tảng đang hoạt động trước khi gửi hoặc duyệt đề xuất." });
+          return;
+        }
+      }
       const reviewNotes = parsed.data.reviewNotes?.trim() ?? before.reviewNotes;
       if ((nextStatus === "needs_information" || nextStatus === "rejected") && reviewNotes.length < 3) {
         res.status(400).json({ error: "Cần ghi lý do ít nhất 3 ký tự khi yêu cầu bổ sung hoặc từ chối." });
@@ -604,6 +699,12 @@ router.post(
         )) {
           throw new ProposalConflictError("The proposal was reviewed by another user.");
         }
+        if ((nextStatus === "submitted" || nextStatus === "approved") &&
+            (!isGoogleMapsUrl(current.googleMapsUrl) ||
+              !current.washModelId ||
+              !(await findActiveWashModel(current.washModelId)))) {
+          throw new ProposalConflictError("The proposal needs a valid map link and active wash model.");
+        }
         const currentGeography = {
           provinceId: current.provinceId,
           districtId: current.districtId,
@@ -624,12 +725,23 @@ router.post(
             locationCode: `FR-${current.id.replaceAll("-", "").toUpperCase()}`,
             locationName: current.locationName,
             address: current.address,
+            googleMapsUrl: current.googleMapsUrl,
+            contactName: current.contactName,
+            contactPhone: current.contactPhone,
+            contactEmail: current.contactEmail,
             provinceId: current.provinceId,
             districtId: current.districtId,
             wardId: current.wardId,
             status: "unassigned",
           }).returning({ id: locationsTable.id });
           locationId = location!.id;
+          await tx.insert(locationWashModelsTable).values({
+            locationId: locationId!,
+            washModelId: current.washModelId!,
+            enabled: true,
+            effectiveFrom: current.plannedOpeningDate,
+            status: "active",
+          });
         }
         const [proposal] = await tx.update(franchiseLocationProposalsTable).set({
           status: nextStatus,

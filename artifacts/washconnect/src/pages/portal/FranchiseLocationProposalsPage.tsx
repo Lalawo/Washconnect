@@ -3,13 +3,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
-import { ArrowRight, CalendarDays, Check, Clock3, FilePlus2, History, MapPin, Pencil, Plus, Search, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, Clock3, Droplets, ExternalLink, FilePlus2, History, MapPin, Pencil, Plus, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { Link } from "wouter";
 import {
   getListDistrictsQueryKey,
   getListFranchiseLocationProposalsQueryKey,
   getListPartnersQueryKey,
   getListProvincesQueryKey,
+  getListWashModelsQueryKey,
   getListWardsQueryKey,
   useCreateFranchiseLocationProposal,
   useListDistricts,
@@ -17,6 +18,7 @@ import {
   useListPartners,
   useListProvinces,
   useListWards,
+  useListWashModels,
   useTransitionFranchiseLocationProposal,
   useUpdateFranchiseLocationProposal,
   type FranchiseLocationProposal,
@@ -43,6 +45,11 @@ const schema = z.object({
   partnerId: z.string().min(1, "Chọn đối tác."),
   locationName: z.string().trim().min(2, "Nhập ít nhất 2 ký tự.").max(200),
   address: z.string().trim().min(3, "Nhập địa chỉ đầy đủ.").max(500),
+  googleMapsUrl: z.string().trim().url("Nhập liên kết Google Maps hợp lệ.").max(2000).refine(isGoogleMapsLink, "Chỉ dùng liên kết Google Maps HTTPS."),
+  contactName: z.string().max(200),
+  contactPhone: z.string().max(40),
+  contactEmail: z.union([z.string().email("Email không hợp lệ.").max(320), z.literal("")]),
+  washModelId: z.string().min(1, "Chọn mô hình rửa chuẩn."),
   provinceId: z.string().min(1, "Chọn tỉnh / thành."),
   districtId: z.string(),
   wardId: z.string(),
@@ -58,9 +65,22 @@ const schema = z.object({
 });
 type ProposalForm = z.infer<typeof schema>;
 const blank: ProposalForm = {
-  partnerId: "", locationName: "", address: "", provinceId: "", districtId: "", wardId: "", plannedOpeningDate: "",
+  partnerId: "", locationName: "", address: "", googleMapsUrl: "", contactName: "", contactPhone: "", contactEmail: "",
+  washModelId: "", provinceId: "", districtId: "", wardId: "", plannedOpeningDate: "",
   proposalNotes: "", milestones: [{ name: "Khảo sát mặt bằng", plannedDate: "", status: "planned", notes: "" }],
 };
+function isGoogleMapsLink(value: string) {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return false;
+    if (host === "google.com" || host === "www.google.com") return url.pathname.startsWith("/maps");
+    if (host === "maps.google.com") return url.pathname.length > 1 || url.search.length > 0;
+    return ["maps.app.goo.gl", "goo.gl"].includes(host) && url.pathname.length > 1;
+  } catch {
+    return false;
+  }
+}
 const milestoneLabel: Record<string, string> = { planned: "Dự kiến", in_progress: "Đang thực hiện", completed: "Hoàn tất" };
 const compactTime = (value?: string | null) => value ? new Date(value).toLocaleString("vi-VN", { dateStyle: "medium", timeStyle: "short" }) : "—";
 
@@ -90,6 +110,7 @@ export default function FranchiseLocationProposalsPage() {
   const proposals = useListFranchiseLocationProposals(params, { query: { queryKey: getListFranchiseLocationProposalsQueryKey(params) } });
   const partners = useListPartners({ query: { queryKey: getListPartnersQueryKey() } });
   const provinces = useListProvinces(undefined, { query: { queryKey: getListProvincesQueryKey() } });
+  const washModelsQuery = useListWashModels({ query: { queryKey: getListWashModelsQueryKey() } });
   const createProposal = useCreateFranchiseLocationProposal();
   const updateProposal = useUpdateFranchiseLocationProposal();
   const transitionProposal = useTransitionFranchiseLocationProposal();
@@ -115,7 +136,10 @@ export default function FranchiseLocationProposalsPage() {
     setEditing(proposal);
     form.reset({
       partnerId: proposal.partnerId,
-      locationName: proposal.locationName, address: proposal.address, provinceId: proposal.provinceId,
+      locationName: proposal.locationName, address: proposal.address,
+      googleMapsUrl: proposal.googleMapsUrl, contactName: proposal.contactName, contactPhone: proposal.contactPhone,
+      contactEmail: proposal.contactEmail, washModelId: proposal.washModelId ?? "",
+      provinceId: proposal.provinceId,
       districtId: proposal.districtId ?? "", wardId: proposal.wardId ?? "", plannedOpeningDate: proposal.plannedOpeningDate,
       proposalNotes: proposal.proposalNotes,
       milestones: proposal.milestones.map(m => ({ milestoneId: m.id, name: m.name, plannedDate: m.plannedDate, status: m.status, notes: m.notes })),
@@ -125,6 +149,8 @@ export default function FranchiseLocationProposalsPage() {
   const save = (values: ProposalForm) => {
     const data = {
       locationName: values.locationName, address: values.address, provinceId: values.provinceId,
+      googleMapsUrl: values.googleMapsUrl, contactName: values.contactName, contactPhone: values.contactPhone,
+      contactEmail: values.contactEmail, washModelId: values.washModelId,
       districtId: values.districtId || null, wardId: values.wardId || null,
       plannedOpeningDate: values.plannedOpeningDate, proposalNotes: values.proposalNotes,
       milestones: values.milestones.map(m => ({
@@ -196,6 +222,7 @@ export default function FranchiseLocationProposalsPage() {
           {items.map(item => <button key={item.id} type="button" onClick={() => setSelected(item)} className={`group block w-full p-4 text-left transition-colors hover:bg-[#f6faf7] ${selected?.id === item.id ? "bg-[#f1f8f4] shadow-[inset_3px_0_#448c78]" : ""}`} data-testid={`button-select-proposal-${item.id}`}>
             <div className="flex items-start justify-between gap-3"><span className="min-w-0"><b className="block truncate text-sm text-[#304b49]" data-testid={`text-proposal-name-${item.id}`}>{item.locationName}</b><small className="mt-1 block truncate text-[10px] text-[#84948d]">{item.partnerName} · {item.locationCode || "Chưa có mã trạm"}</small></span><span className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-semibold ${statusClass[item.status]}`} data-testid={`status-proposal-${item.id}`}>{statusLabel[item.status]}</span></div>
             <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-[#738780]"><span className="inline-flex items-center gap-1"><MapPin size={11}/>{[item.wardName, item.districtName, item.provinceName].filter(Boolean).join(", ")}</span><span className="inline-flex items-center gap-1"><CalendarDays size={11}/>Mở dự kiến {formatDate(item.plannedOpeningDate)}</span></div>
+            <p className="mt-2 inline-flex items-center gap-1.5 text-[10px] font-medium text-[#547f73]"><Droplets size={11}/>{item.washModelName || "Thiếu Wash Model"}</p>
             <div className="mt-3 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e8efeb]"><div className="h-full rounded-full bg-[#61a58a] transition-[width] duration-300" style={{ width: `${item.milestones.length ? item.milestones.filter(m => m.status === "completed").length / item.milestones.length * 100 : 0}%` }}/></div><small className="font-mono text-[9px] text-[#81928a]">{item.milestones.filter(m => m.status === "completed").length}/{item.milestones.length} mốc</small></div>
           </button>)}
           <div className="flex items-center justify-between px-4 py-3 text-[10px] text-[#80918a]"><span>{offset + 1}–{Math.min(offset + items.length, proposals.data?.total ?? 0)} / {proposals.data?.total ?? 0}</span><div className="flex gap-1"><button disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - 20))} className="rounded-md border border-[#dce7e2] px-2.5 py-1.5 disabled:opacity-40" data-testid="button-proposal-previous">Trước</button><button disabled={offset + 20 >= (proposals.data?.total ?? 0)} onClick={() => setOffset(offset + 20)} className="rounded-md border border-[#dce7e2] px-2.5 py-1.5 disabled:opacity-40" data-testid="button-proposal-next">Tiếp</button></div></div>
@@ -213,6 +240,11 @@ export default function FranchiseLocationProposalsPage() {
           <ShadFormField control={form.control} name="locationName" render={({ field }) => <FormItem className="wc-form-field"><FormLabel>Tên trạm dự kiến</FormLabel><FormControl><input {...field} className={textInputClass()} data-testid="input-proposal-location-name"/></FormControl><FormMessage/></FormItem>}/>
           <ShadFormField control={form.control} name="plannedOpeningDate" render={({ field }) => <FormItem className="wc-form-field"><FormLabel>Ngày khai trương dự kiến</FormLabel><FormControl><input {...field} type="date" className={textInputClass()} data-testid="input-proposal-opening-date"/></FormControl><FormMessage/></FormItem>}/>
           <ShadFormField control={form.control} name="address" render={({ field }) => <FormItem className="wc-form-field sm:col-span-2"><FormLabel>Địa chỉ chi tiết</FormLabel><FormControl><input {...field} className={textInputClass()} data-testid="input-proposal-address"/></FormControl><FormMessage/></FormItem>}/>
+          <ShadFormField control={form.control} name="googleMapsUrl" render={({ field }) => <FormItem className="wc-form-field sm:col-span-2"><FormLabel>Liên kết vị trí Google Maps</FormLabel><FormControl><input {...field} type="url" required placeholder="https://maps.google.com/..." className={textInputClass()} data-testid="input-proposal-google-maps-url"/></FormControl><FormMessage/></FormItem>}/>
+          <ShadFormField control={form.control} name="washModelId" render={({ field }) => <FormItem className="wc-form-field sm:col-span-2"><FormLabel>Wash Model dự kiến</FormLabel><FormControl><select {...field} className={textInputClass()} data-testid="select-proposal-wash-model"><option value="">Chọn Wash Model</option>{(washModelsQuery.data ?? []).filter(model => model.status === "active" && model.platformModelCode).map(model => <option key={model.id} value={model.id}>{model.modelName} · {model.modelCode} — {model.platformModelCode === "SELF_WASH" ? "Tự phục vụ" : "Tự động"}</option>)}</select></FormControl><FormMessage/></FormItem>}/>
+          <ShadFormField control={form.control} name="contactName" render={({ field }) => <FormItem className="wc-form-field"><FormLabel>Người liên hệ tại trạm</FormLabel><FormControl><input {...field} className={textInputClass()} data-testid="input-proposal-contact-name"/></FormControl><FormMessage/></FormItem>}/>
+          <ShadFormField control={form.control} name="contactPhone" render={({ field }) => <FormItem className="wc-form-field"><FormLabel>Số điện thoại</FormLabel><FormControl><input {...field} type="tel" className={textInputClass()} data-testid="input-proposal-contact-phone"/></FormControl><FormMessage/></FormItem>}/>
+          <ShadFormField control={form.control} name="contactEmail" render={({ field }) => <FormItem className="wc-form-field sm:col-span-2"><FormLabel>Email liên hệ</FormLabel><FormControl><input {...field} type="email" className={textInputClass()} data-testid="input-proposal-contact-email"/></FormControl><FormMessage/></FormItem>}/>
           <ShadFormField control={form.control} name="provinceId" render={({ field }) => <FormItem className="wc-form-field"><FormLabel>Tỉnh / thành</FormLabel><FormControl><select {...field} className={textInputClass()} onChange={event => { field.onChange(event); form.setValue("districtId", ""); form.setValue("wardId", ""); }} data-testid="select-proposal-province"><option value="">Chọn tỉnh / thành</option>{(provinces.data ?? []).map(p => <option key={p.id} value={p.id}>{p.provinceName}</option>)}</select></FormControl><FormMessage/></FormItem>}/>
           <ShadFormField control={form.control} name="districtId" render={({ field }) => <FormItem className="wc-form-field"><FormLabel>Quận / huyện</FormLabel><FormControl><select {...field} className={textInputClass()} disabled={!provinceId} onChange={event => { field.onChange(event); form.setValue("wardId", ""); }} data-testid="select-proposal-district"><option value="">Chọn quận / huyện</option>{(districts.data ?? []).map(d => <option key={d.id} value={d.id}>{d.districtName}</option>)}</select></FormControl><FormMessage/></FormItem>}/>
           <ShadFormField control={form.control} name="wardId" render={({ field }) => <FormItem className="wc-form-field"><FormLabel>Phường / xã</FormLabel><FormControl><select {...field} className={textInputClass()} disabled={!districtId} data-testid="select-proposal-ward"><option value="">Chọn phường / xã</option>{(wards.data ?? []).map(w => <option key={w.id} value={w.id}>{w.wardName}</option>)}</select></FormControl><FormMessage/></FormItem>}/>
@@ -227,7 +259,9 @@ export default function FranchiseLocationProposalsPage() {
           </div></div>)}</div>{form.formState.errors.milestones?.root?.message && <p className="text-[10px] text-[#a44e3d]" role="alert">{form.formState.errors.milestones.root.message}</p>}
         </section>
         {(provinces.isError || districts.isError || wards.isError) && <Feedback message="Không tải được đầy đủ địa giới hành chính. Thử tải lại trang trước khi gửi." error/>}
-        <div className="flex justify-end gap-2"><ActionButton kind="secondary" onClick={() => setDialogOpen(false)} testId="button-cancel-location-proposal">Hủy</ActionButton><ActionButton type="submit" disabled={busy} testId="button-save-location-proposal"><SubmitLabel pending={busy}>{editing ? "Lưu cập nhật" : "Gửi đề xuất"}</SubmitLabel></ActionButton></div>
+        {washModelsQuery.isError && <QueryState loading={false} error={washModelsQuery.error} onRetry={() => void washModelsQuery.refetch()}/>}
+        {washModelsQuery.isSuccess && !washModelsQuery.data.some(model => model.status === "active" && model.platformModelCode) && <Feedback message="Chưa có Wash Model chuẩn đang hoạt động. Tạo hoặc phân loại model trước khi gửi đề xuất." error/>}
+        <div className="flex justify-end gap-2"><ActionButton kind="secondary" onClick={() => setDialogOpen(false)} testId="button-cancel-location-proposal">Hủy</ActionButton><ActionButton type="submit" disabled={busy || washModelsQuery.isLoading || washModelsQuery.isError} testId="button-save-location-proposal"><SubmitLabel pending={busy}>{editing ? "Lưu cập nhật" : "Gửi đề xuất"}</SubmitLabel></ActionButton></div>
       </form></Form>
     </Dialog>}
     {reviewOpen && reviewTarget && <Dialog title={`Rà soát · ${reviewTarget.locationName}`} onClose={() => setReviewOpen(false)}>
@@ -244,11 +278,12 @@ export default function FranchiseLocationProposalsPage() {
 function ProposalDetail({ proposal, admin, editable, onEdit, onReview, onResubmit }: { proposal: FranchiseLocationProposal; admin: boolean; editable: boolean; onEdit: () => void; onReview: (proposal: FranchiseLocationProposal, next?: "needs_information" | "approved" | "rejected") => void; onResubmit: (proposal: FranchiseLocationProposal) => void }) {
   return <article className="animate-in fade-in duration-200" data-testid={`proposal-detail-${proposal.id}`}>
     <div className="flex items-start justify-between gap-3"><div><span className="font-mono text-[8px] font-bold tracking-[.13em] text-[#6b9384]">PROPOSAL / {proposal.id.slice(0, 8).toUpperCase()}</span><h2 className="mt-1 text-lg font-semibold tracking-[-.035em] text-[#304d49]" data-testid={`text-proposal-detail-name-${proposal.id}`}>{proposal.locationName}</h2><p className="mt-1 text-[10px] text-[#82938c]">{proposal.partnerName} · Gửi {compactTime(proposal.submittedAt)}</p></div><span className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-semibold ${statusClass[proposal.status]}`}>{statusLabel[proposal.status]}</span></div>
-    <div className="mt-4 grid grid-cols-2 gap-2"><DetailCell label="ĐỊA CHỈ" value={proposal.address} wide/><DetailCell label="ĐỊA GIỚI" value={[proposal.wardName, proposal.districtName, proposal.provinceName].filter(Boolean).join(" / ")}/><DetailCell label="KHAI TRƯƠNG DỰ KIẾN" value={formatDate(proposal.plannedOpeningDate)}/><DetailCell label="MÃ ĐỊA ĐIỂM" value={proposal.locationCode || "Chưa cấp"}/></div>
+    <div className="mt-4 grid grid-cols-2 gap-2"><DetailCell label="ĐỊA CHỈ" value={proposal.address} wide/><DetailCell label="ĐỊA GIỚI" value={[proposal.wardName, proposal.districtName, proposal.provinceName].filter(Boolean).join(" / ")}/><DetailCell label="KHAI TRƯƠNG DỰ KIẾN" value={formatDate(proposal.plannedOpeningDate)}/><DetailCell label="MÃ ĐỊA ĐIỂM" value={proposal.locationCode || "Chưa cấp"}/><DetailCell label="NGƯỜI LIÊN HỆ" value={proposal.contactName || "Chưa cập nhật"}/><DetailCell label="ĐIỆN THOẠI" value={proposal.contactPhone || "Chưa cập nhật"}/><DetailCell label="WASH MODEL" value={proposal.washModelName ? `${proposal.washModelName} · ${proposal.washModelCode}` : "Chưa cấu hình"} wide/></div>
+    {proposal.googleMapsUrl && <a href={proposal.googleMapsUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-[#cfe0d6] bg-white px-3 py-2 text-[10px] font-semibold text-[#477b6d] hover:bg-[#f1f8f3]" data-testid={`link-proposal-map-${proposal.id}`}>Mở vị trí Google Maps <ExternalLink size={12}/></a>}
     {proposal.proposalNotes && <div className="mt-3 rounded-lg border border-[#e4ece7] bg-white p-3"><b className="text-[9px] uppercase tracking-[.08em] text-[#7e9388]">Ghi chú đối tác</b><p className="mt-1 whitespace-pre-wrap text-[10px] leading-5 text-[#61766d]" data-testid={`text-proposal-notes-${proposal.id}`}>{proposal.proposalNotes}</p></div>}
     {proposal.reviewNotes && <div className="mt-2 rounded-lg border border-[#eadfbd] bg-[#fffaf0] p-3"><b className="text-[9px] uppercase tracking-[.08em] text-[#8c7543]">Ghi chú rà soát · {proposal.reviewerName || "Quản trị viên"}</b><p className="mt-1 whitespace-pre-wrap text-[10px] leading-5 text-[#756b52]" data-testid={`text-proposal-review-notes-${proposal.id}`}>{proposal.reviewNotes}</p></div>}
     <section className="mt-4" data-testid={`proposal-milestones-${proposal.id}`}><div className="mb-2 flex items-center justify-between"><h3 className="text-[11px] font-bold text-[#46625a]">Tiến độ triển khai</h3><span className="font-mono text-[9px] text-[#87978e]">{proposal.milestones.filter(m => m.status === "completed").length} / {proposal.milestones.length} xong</span></div><div className="space-y-2">{proposal.milestones.map((milestone, index) => <div key={milestone.id} className="relative flex gap-3 rounded-lg border border-[#e5ede8] bg-white p-3" data-testid={`proposal-milestone-${milestone.id}`}><span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full ${milestone.status === "completed" ? "bg-[#e6f3eb] text-[#4c9677]" : milestone.status === "in_progress" ? "bg-[#eef5f5] text-[#538b89]" : "bg-[#f2f5f2] text-[#98a69e]"}`}>{milestone.status === "completed" ? <Check size={12}/> : milestone.status === "in_progress" ? <Clock3 size={12}/> : <span className="font-mono text-[8px]">{String(index + 1).padStart(2, "0")}</span>}</span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-1"><b className="text-[10px] text-[#3f5b52]">{milestone.name}</b><span className="text-[9px] text-[#819189]">{milestoneLabel[milestone.status]}</span></div><p className="mt-1 text-[9px] text-[#8a9991]">Dự kiến {formatDate(milestone.plannedDate)}{milestone.actorName ? ` · cập nhật bởi ${milestone.actorName}` : ""}</p>{milestone.notes && <p className="mt-1 text-[9px] leading-4 text-[#75877e]">{milestone.notes}</p>}</div></div>)}</div></section>
-    {proposal.status === "approved" && <div className="mt-4 rounded-xl border border-[#cde3d5] bg-[#f0f8f2] p-3.5" data-testid={`approved-location-next-step-${proposal.id}`}><div className="flex items-start gap-2"><span className="mt-0.5 text-[#428465]"><ShieldCheck size={16}/></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><b className="text-[11px] text-[#37664f]">Địa điểm đã tạo</b><span className="rounded-full border border-[#e7d9b4] bg-[#fff9e9] px-2 py-0.5 text-[8px] font-bold text-[#816c32]" data-testid={`status-created-location-${proposal.id}`}>Chưa phân công · {proposal.locationStatus ?? "unassigned"}</span></div><p className="mt-1 text-[10px] leading-4 text-[#71877a]">Trạm chưa thể hoạt động. Hoàn tất cấu hình tại trang thiết lập trước khi đưa vào vận hành.</p>{proposal.locationId && <><p className="mt-1 font-mono text-[8px] text-[#8b9a91]" data-testid={`text-created-location-id-${proposal.id}`}>{proposal.locationCode || proposal.locationId}</p><Link href={`/location-setup?locationId=${encodeURIComponent(proposal.locationId)}`} className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-[#176c70] px-2.5 py-1.5 text-[10px] font-semibold text-white transition hover:bg-[#105b60]" data-testid={`link-setup-approved-location-${proposal.id}`}>Thiết lập địa điểm<ArrowRight size={12}/></Link></>}</div></div></div>}
+    {proposal.status === "approved" && <div className="mt-4 rounded-xl border border-[#cde3d5] bg-[#f0f8f2] p-3.5" data-testid={`approved-location-next-step-${proposal.id}`}><div className="flex items-start gap-2"><span className="mt-0.5 text-[#428465]"><ShieldCheck size={16}/></span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><b className="text-[11px] text-[#37664f]">Địa điểm đã tạo</b><span className="rounded-full border border-[#e7d9b4] bg-[#fff9e9] px-2 py-0.5 text-[8px] font-bold text-[#816c32]" data-testid={`status-created-location-${proposal.id}`}>Chưa phân công · {proposal.locationStatus ?? "unassigned"}</span></div><p className="mt-1 text-[10px] leading-4 text-[#71877a]">Wash Model đã được gắn theo ngày khai trương. Hoàn tất cấu hình trạm trước khi vận hành.</p>{proposal.locationId && <><p className="mt-1 font-mono text-[8px] text-[#8b9a91]" data-testid={`text-created-location-id-${proposal.id}`}>{proposal.locationCode || proposal.locationId}</p><Link href={`/location-setup?locationId=${encodeURIComponent(proposal.locationId)}`} className="mt-2 inline-flex items-center gap-1.5 rounded-md bg-[#176c70] px-2.5 py-1.5 text-[10px] font-semibold text-white transition hover:bg-[#105b60]" data-testid={`link-setup-approved-location-${proposal.id}`}>Thiết lập địa điểm<ArrowRight size={12}/></Link></>}</div></div></div>}
     {proposal.status !== "approved" && <div className="mt-3 flex flex-wrap gap-2">
       {editable && <ActionButton kind="secondary" onClick={onEdit} testId={`button-edit-proposal-${proposal.id}`}><Pencil size={13}/>Cập nhật đề xuất</ActionButton>}
       {editable && proposal.status !== "submitted" && <ActionButton onClick={() => onResubmit(proposal)} testId={`button-resubmit-proposal-${proposal.id}`}>Gửi lại để rà soát<ArrowRight size={13}/></ActionButton>}

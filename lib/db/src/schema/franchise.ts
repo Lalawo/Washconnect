@@ -16,6 +16,7 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { appUsersTable } from "./accessControl";
 import { districtsTable, locationsTable, partnersTable, provincesTable, wardsTable } from "./tenancy";
+import { washModelsTable } from "./locationMaster";
 
 export const franchiseApplicationsTable = pgTable(
   "franchise_applications",
@@ -155,9 +156,14 @@ export const franchiseLocationProposalsTable = pgTable(
     locationId: uuid("location_id").references(() => locationsTable.id, { onDelete: "restrict" }),
     locationName: text("location_name").notNull(),
     address: text("address").notNull(),
+    googleMapsUrl: text("google_maps_url").notNull().default(""),
+    contactName: text("contact_name").notNull().default(""),
+    contactPhone: text("contact_phone").notNull().default(""),
+    contactEmail: text("contact_email").notNull().default(""),
     provinceId: uuid("province_id").notNull().references(() => provincesTable.id, { onDelete: "restrict" }),
     districtId: uuid("district_id"),
     wardId: uuid("ward_id"),
+    washModelId: uuid("wash_model_id").references(() => washModelsTable.id, { onDelete: "restrict" }),
     plannedOpeningDate: date("planned_opening_date", { mode: "string" }).notNull(),
     status: text("status").notNull().default("submitted"),
     proposalNotes: text("proposal_notes").notNull().default(""),
@@ -172,6 +178,7 @@ export const franchiseLocationProposalsTable = pgTable(
   (table) => [
     index("franchise_location_proposals_partner_status_idx").on(table.partnerId, table.status, table.createdAt),
     index("franchise_location_proposals_province_status_idx").on(table.provinceId, table.status),
+    index("franchise_location_proposals_wash_model_idx").on(table.washModelId, table.status),
     uniqueIndex("franchise_location_proposals_location_unique").on(table.locationId),
     foreignKey({
       columns: [table.districtId, table.provinceId],

@@ -81,33 +81,10 @@ const adminNavigation: NavigationSection[] = [
     menuItem("Operating Hours", "/location-setup?tab=hours", Activity),
     menuItem("Site Status & Activation", "/locations?view=status", ShieldCheck),
   ] },
-  { title: "06. Customer Management", description: "Hồ sơ, quan hệ, liên hệ và quyền riêng tư khách hàng.", items: [
-    menuItem("Customer Master", "/customers", UserRoundSearch),
-    menuItem("Customer 360 & Profile Details", "/customers/360", UserRoundSearch),
-    menuItem("Individual Customers", "/customers?segment=individual", UsersRound),
-    menuItem("Business Customers", "/customers?segment=business", Building2),
-    menuItem("Customer Tags & Segmentation", "/customers?view=segments", Tags),
-    menuItem("Customer Status", "/customers?view=status", ShieldCheck),
-    menuItem("Duplicate Detection & Merge", "/master-data/duplicates?kind=customer", UsersRound),
-    menuItem("Customer Data Import / Export", "/customers?view=import", FileText),
+  { title: "06. Customer & Vehicle", description: "Quản lý hồ sơ khách, phương tiện, quan hệ sở hữu và chất lượng dữ liệu trong cùng một không gian.", items: [
+    menuItem("Customer & Vehicle Workspace", "/customer-vehicle?view=customers", UsersRound),
   ] },
-  { title: "07. Vehicle Management", description: "Hồ sơ xe, biển số, quan hệ khách hàng và nhận dạng.", items: [
-    menuItem("Vehicle Master", "/vehicles", CarFront),
-    menuItem("Vehicle 360", "/vehicles/360", CarFront),
-    menuItem("Motorcycle", "/vehicles?type=motorcycle", CarFront),
-    menuItem("Car", "/vehicles?type=car", CarFront),
-    menuItem("Vehicle Brands", "/brands", Tags),
-    unavailableMenuItem("Vehicle Models", Tags),
-    unavailableMenuItem("Vehicle Colors", Tags),
-    unavailableMenuItem("License Plates", CarFront),
-    menuItem("Customer–Vehicle Relationships", "/vehicles/360?tab=owner", UsersRound),
-    unavailableMenuItem("Business Fleet", Building2),
-    menuItem("Vehicle Identification", "/vehicles/360?tab=anpr", UserRoundSearch),
-    menuItem("ANPR Events", "/anpr/events", Activity),
-    menuItem("Duplicate Detection & Merge", "/master-data/duplicates?kind=vehicle", CarFront),
-    menuItem("Vehicle Data Import / Export", "/vehicles?view=import", FileText),
-  ] },
-  { title: "08. Service & Product Configuration", description: "Mô hình rửa, dịch vụ chuẩn và phạm vi áp dụng.", items: [
+  { title: "07. Service & Product Configuration", description: "Mô hình rửa, dịch vụ chuẩn và phạm vi áp dụng.", items: [
     menuItem("Wash Models", "/configuration/wash-models", Droplets),
     unavailableMenuItem("Vehicle Types", CarFront),
     unavailableMenuItem("Service Categories", Tags),
@@ -116,7 +93,7 @@ const adminNavigation: NavigationSection[] = [
     unavailableMenuItem("Add-on Compatibility", Wrench),
     menuItem("Site Service Assignment", "/location-setup?tab=services", Settings2),
   ] },
-  { title: "09. Pricing Management", description: "Giá nền tảng, giá theo trạm và các quy tắc áp dụng.", items: [
+  { title: "08. Pricing Management", description: "Giá nền tảng, giá theo trạm và các quy tắc áp dụng.", items: [
     unavailableMenuItem("Price Lists", Banknote),
     menuItem("Platform Pricing", "/service-catalog?scope=global", CreditCard),
     unavailableMenuItem("Partner Pricing", UsersRound),
@@ -126,7 +103,7 @@ const adminNavigation: NavigationSection[] = [
     unavailableMenuItem("Approval Requests", ShieldCheck),
     unavailableMenuItem("Price History", History),
   ] },
-  { title: "10. Programs & Packages", description: "Chương trình, gói dịch vụ, bán hàng và đổi quyền lợi.", items: [
+  { title: "09. Programs & Packages", description: "Chương trình, gói dịch vụ, bán hàng và đổi quyền lợi.", items: [
     menuItem("Programs & Eligibility", "/configuration/programs-packages/programs", Tags),
     menuItem("Packages & Items", "/configuration/programs-packages/packages", FileText),
     unavailableMenuItem("Combo Management", Tags),
@@ -136,7 +113,7 @@ const adminNavigation: NavigationSection[] = [
     unavailableMenuItem("Package Expiry", History),
     unavailableMenuItem("Refund & Transfer Rules", Banknote),
   ] },
-  { title: "11. Payment Management", description: "Phương thức, nhà cung cấp, giao dịch và đối soát.", items: [
+  { title: "10. Payment Management", description: "Phương thức, nhà cung cấp, giao dịch và đối soát.", items: [
     menuItem("Payment Ledger", "/sales/ledger", LayoutDashboard),
     menuItem("Payment Methods", "/payment-configuration?tab=methods", CreditCard),
     menuItem("Payment Providers", "/payment-configuration?tab=providers", Banknote),
@@ -150,7 +127,7 @@ const adminNavigation: NavigationSection[] = [
     unavailableMenuItem("Discrepancy Management", TriangleAlert),
     unavailableMenuItem("Cash Management", Banknote),
   ] },
-  { title: "12. Operations Control", description: "Giám sát lượt xe, hàng đợi, khoang rửa và sự cố.", items: [
+  { title: "11. Operations Control", description: "Giám sát lượt xe, hàng đợi, khoang rửa và sự cố.", items: [
     menuItem("Live Operations Dashboard", "/operations", Activity),
     menuItem("Wash Order Monitoring", "/wash-orders", ReceiptText),
     unavailableMenuItem("Queue Monitoring", Activity),
@@ -161,14 +138,14 @@ const adminNavigation: NavigationSection[] = [
     unavailableMenuItem("Rework Monitoring", Wrench),
     menuItem("Incidents & Exceptions", "/incidents", TriangleAlert),
   ] },
-  { title: "13. Finance & Franchise Accounting", description: "Doanh thu, sổ giao dịch và đối soát đối tác.", items: [
+  { title: "12. Finance & Franchise Accounting", description: "Doanh thu, sổ giao dịch và đối soát đối tác.", items: [
     menuItem("Network Revenue", "/reports?view=revenue", Banknote),
     unavailableMenuItem("Gateway Fees", CreditCard),
     unavailableMenuItem("Franchise Fees", ReceiptText),
     unavailableMenuItem("Royalty Management", ReceiptText),
     unavailableMenuItem("Marketing Fees", ReceiptText),
   ] },
-  { title: "14. Reports & Analytics", description: "Báo cáo mạng lưới, đối tác, trạm, khách hàng và doanh thu.", items: [
+  { title: "13. Reports & Analytics", description: "Báo cáo mạng lưới, đối tác, trạm, khách hàng và doanh thu.", items: [
     menuItem("Network Analytics", "/reports?view=platform", FileChartColumn),
     menuItem("Partner Analytics", "/reports?view=partners", UsersRound),
     menuItem("Site Analytics", "/reports?view=sites", MapPinned),
@@ -181,10 +158,10 @@ const adminNavigation: NavigationSection[] = [
     unavailableMenuItem("Map Analytics", MapPinned),
     unavailableMenuItem("Custom Reports", FileChartColumn),
   ] },
-  { title: "15. User & Access Management", description: "Người dùng, vai trò, quyền và phạm vi truy cập.", items: [
+  { title: "14. User & Access Management", description: "Người dùng, vai trò, quyền và phạm vi truy cập.", items: [
     menuItem("Users, Roles & Scopes", "/access", UsersRound),
   ] },
-  { title: "16. System & Integration", description: "Thiết lập quy trình và quản lý tích hợp nền tảng.", items: [
+  { title: "15. System & Integration", description: "Thiết lập quy trình và quản lý tích hợp nền tảng.", items: [
     unavailableMenuItem("General Settings", Settings2),
     menuItem("Workflow Configuration", "/location-setup?tab=workflow", Settings2),
     unavailableMenuItem("Notification Center", Activity),
@@ -197,7 +174,7 @@ const adminNavigation: NavigationSection[] = [
     unavailableMenuItem("Integration Logs", History),
     unavailableMenuItem("System Monitoring", Activity),
   ] },
-  { title: "17. Audit & Data Governance", description: "Nhật ký kiểm toán và quản trị chất lượng dữ liệu.", items: [
+  { title: "16. Audit & Data Governance", description: "Nhật ký kiểm toán và quản trị chất lượng dữ liệu.", items: [
     menuItem("Audit & Change History", "/logs", History),
     unavailableMenuItem("Customer Data Requests", UserRoundSearch),
     unavailableMenuItem("Data Quality", ShieldCheck),

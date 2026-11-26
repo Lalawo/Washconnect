@@ -38,6 +38,7 @@ import { PartnerCustomerVehiclePage } from "@/pages/portal/PartnerCustomerVehicl
 import StationsDirectory from "@/pages/modules/StationsDirectory";
 import TransactionsPage from "@/pages/modules/Transactions";
 import SuperAdminQualityControlPage from "@/pages/portal/SuperAdminQualityControlPage";
+import CustomerVehicleManagementPage from "@/pages/portal/CustomerVehicleManagementPage";
 
 const queryClient = new QueryClient();
 const clerkPubKey = publishableKeyFromHost(
@@ -224,6 +225,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/operations/sessions"><PortalGate adminOnly><TransactionsPage /></PortalGate></Route>
             <Route path="/operations/qc"><PortalGate adminOnly><SuperAdminQualityControlPage /></PortalGate></Route>
             <Route path="/operations"><PortalGate><PartnerOperationsPage /></PortalGate></Route>
+            <Route path="/customer-vehicle"><PortalGate adminOnly><CustomerVehicleManagementPage /></PortalGate></Route>
             <Route path="/finance/settlements"><PortalGate adminOnly><PartnerOperationsPage view="finance" /></PortalGate></Route>
             <Route path="/anpr/events"><PortalGate adminOnly><AnprEventsPage /></PortalGate></Route>
             <Route path="/wash-orders"><PortalGate><PartnerOperationsPage view="orders" /></PortalGate></Route>

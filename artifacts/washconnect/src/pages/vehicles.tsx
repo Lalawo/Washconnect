@@ -246,7 +246,7 @@ export default function VehiclesPage() {
         description="Tra cứu biển số, quản lý hồ sơ xe, chủ sở hữu, người sử dụng và lịch sử phương tiện từ dữ liệu hệ thống."
         actions={
           <>
-            <Link href="/vehicles/360" className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent">Vehicle 360</Link>
+            <Link href="/customer-vehicle?view=vehicle360" className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent">Vehicle 360</Link>
             <Button variant="outline" onClick={exportVehicles} disabled={!vehicles.length} data-testid="button-export-vehicles">
               <Download className="mr-2 h-4 w-4" />Xuất CSV
             </Button>
@@ -387,7 +387,7 @@ export function Vehicle360Page() {
         description="Tra cứu hồ sơ xe trên toàn mạng lưới: chủ xe, biển số cũ, lượt rửa, giao dịch, trạm và sự kiện ANPR được ghi nhận."
         actions={<div className="flex flex-wrap gap-2">
           {returnTo && <Link href={returnTo} className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent" data-testid="link-return-to-station">Quay lại trạm</Link>}
-          <Link href="/vehicles" className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent">Vehicle List</Link>
+          <Link href="/customer-vehicle?view=vehicles" className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent">Vehicle List</Link>
         </div>}
       />
       <div className="grid gap-3 xl:grid-cols-[280px_minmax(0,1fr)]">

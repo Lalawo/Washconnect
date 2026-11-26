@@ -23,6 +23,10 @@ export interface Location {
   locationCode: string;
   locationName: string;
   address: string;
+  googleMapsUrl: string;
+  contactName: string;
+  contactPhone: string;
+  contactEmail: string;
   status: string;
   createdAt?: Date;
 }

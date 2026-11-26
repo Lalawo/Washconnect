@@ -160,6 +160,7 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
   const [modelEffectiveFrom, setModelEffectiveFrom] = useState(today());
   const [catalogDialog, setCatalogDialog] = useState<"create" | WashModel | null>(null);
   const [catalogCode, setCatalogCode] = useState("");
+  const [catalogPlatformModelCode, setCatalogPlatformModelCode] = useState("");
   const [catalogName, setCatalogName] = useState("");
   const [catalogDescription, setCatalogDescription] = useState("");
   const [catalogStatus, setCatalogStatus] = useState<"active" | "suspended">("active");
@@ -224,7 +225,7 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
 
   const washModels = washModelsQuery.data ?? [];
   const serviceCatalogItems = serviceCatalogQuery.data ?? [];
-  const activeWashModels = washModels.filter((model) => model.status === "active");
+  const activeWashModels = washModels.filter((model) => model.status === "active" && model.platformModelCode);
   const devices = deviceQuery.data ?? [];
   const assignedModelIds = useMemo(() => new Set(modelAssignments.map((item) => item.washModelId)), [modelAssignments]);
   const assignedServiceCatalogItemIds = useMemo(
@@ -330,6 +331,7 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
   const openCatalogEditor = (model: WashModel | null = null) => {
     setNotice({ message: "" });
     setCatalogCode(model?.modelCode ?? "");
+    setCatalogPlatformModelCode(model?.platformModelCode ?? "");
     setCatalogName(model?.modelName ?? "");
     setCatalogDescription(model?.description ?? "");
     setCatalogStatus(model?.status === "suspended" ? "suspended" : "active");
@@ -337,6 +339,10 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
   };
   const submitCatalog = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!catalogPlatformModelCode) {
+      setNotice({ message: "Chọn loại Wash Model nền tảng để phân loại chuẩn.", error: true });
+      return;
+    }
     const common = { modelName: catalogName.trim(), description: catalogDescription.trim() };
     const onSuccess = () => {
       void client.invalidateQueries({ queryKey: getListWashModelsQueryKey() });
@@ -345,9 +351,9 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
     };
     const onError = (error: unknown) => setNotice({ message: `Không thể lưu mẫu rửa. ${errorText(error)}`, error: true });
     if (catalogDialog === "create") {
-      createWashModel.mutate({ data: { modelCode: catalogCode.trim().toUpperCase(), ...common } }, { onSuccess, onError });
+      createWashModel.mutate({ data: { modelCode: catalogCode.trim().toUpperCase(), platformModelCode: catalogPlatformModelCode as "SELF_WASH" | "AUTOMATIC_WASH", ...common } }, { onSuccess, onError });
     } else if (catalogDialog) {
-      updateWashModel.mutate({ id: catalogDialog.id, data: { ...common, status: catalogStatus } }, { onSuccess, onError });
+      updateWashModel.mutate({ id: catalogDialog.id, data: { ...common, platformModelCode: catalogPlatformModelCode as "SELF_WASH" | "AUTOMATIC_WASH", status: catalogStatus } }, { onSuccess, onError });
     }
   };
 
@@ -520,6 +526,7 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
 
       {catalogDialog && <Dialog title={catalogDialog === "create" ? "Tạo mô hình rửa" : "Cập nhật mô hình rửa"} onClose={() => setCatalogDialog(null)}><form noValidate onSubmit={submitCatalog} className="space-y-4">
         {catalogDialog === "create" && <FormField label="Mã mô hình"><input value={catalogCode} onChange={(event) => setCatalogCode(event.target.value)} required minLength={2} maxLength={50} className={`${textInputClass()} font-mono uppercase`} /></FormField>}
+        <FormField label="Loại mô hình nền tảng"><select value={catalogPlatformModelCode} onChange={(event) => setCatalogPlatformModelCode(event.target.value)} required className={textInputClass()}><option value="">Chọn loại mô hình</option><option value="SELF_WASH">Rửa tự phục vụ</option><option value="AUTOMATIC_WASH">Rửa tự động</option></select></FormField>
         <FormField label="Tên mô hình"><input value={catalogName} onChange={(event) => setCatalogName(event.target.value)} required minLength={2} maxLength={200} className={textInputClass()} /></FormField>
         <FormField label="Mô tả"><textarea value={catalogDescription} onChange={(event) => setCatalogDescription(event.target.value)} maxLength={1000} className={`${textInputClass()} min-h-24 py-2`} /></FormField>
         {catalogDialog !== "create" && <FormField label="Trạng thái"><select value={catalogStatus} onChange={(event) => setCatalogStatus(event.target.value as typeof catalogStatus)} className={textInputClass()}><option value="active">Đang hoạt động</option><option value="suspended">Tạm ngưng</option></select></FormField>}

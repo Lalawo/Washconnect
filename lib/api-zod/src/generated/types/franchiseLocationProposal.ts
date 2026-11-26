@@ -8,6 +8,7 @@
 import type { FranchiseLocationMilestone } from './franchiseLocationMilestone';
 import type { FranchiseLocationProposalEvent } from './franchiseLocationProposalEvent';
 import type { FranchiseLocationProposalLocationStatus } from './franchiseLocationProposalLocationStatus';
+import type { FranchiseLocationProposalPlatformModelCode } from './franchiseLocationProposalPlatformModelCode';
 import type { FranchiseLocationProposalStatus } from './franchiseLocationProposalStatus';
 
 export interface FranchiseLocationProposal {
@@ -20,6 +21,18 @@ export interface FranchiseLocationProposal {
   locationCode: string | null;
   locationName: string;
   address: string;
+  googleMapsUrl: string;
+  contactName: string;
+  contactPhone: string;
+  contactEmail: string;
+  /** @nullable */
+  washModelId: string | null;
+  /** @nullable */
+  washModelCode: string | null;
+  /** @nullable */
+  washModelName: string | null;
+  /** @nullable */
+  platformModelCode: FranchiseLocationProposalPlatformModelCode;
   provinceId: string;
   provinceName: string;
   /** @nullable */

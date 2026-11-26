@@ -1521,6 +1521,17 @@ export interface FranchiseApplicationPage {
   offset: number;
 }
 
+/**
+ * @nullable
+ */
+export type FranchiseLocationProposalPlatformModelCode = typeof FranchiseLocationProposalPlatformModelCode[keyof typeof FranchiseLocationProposalPlatformModelCode] | null;
+
+
+export const FranchiseLocationProposalPlatformModelCode = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
 export type FranchiseLocationProposalStatus = typeof FranchiseLocationProposalStatus[keyof typeof FranchiseLocationProposalStatus];
 
 
@@ -1597,6 +1608,18 @@ export interface FranchiseLocationProposal {
   locationCode: string | null;
   locationName: string;
   address: string;
+  googleMapsUrl: string;
+  contactName: string;
+  contactPhone: string;
+  contactEmail: string;
+  /** @nullable */
+  washModelId: string | null;
+  /** @nullable */
+  washModelCode: string | null;
+  /** @nullable */
+  washModelName: string | null;
+  /** @nullable */
+  platformModelCode: FranchiseLocationProposalPlatformModelCode;
   provinceId: string;
   provinceName: string;
   /** @nullable */
@@ -1668,6 +1691,15 @@ export interface FranchiseLocationProposalInput {
      * @maxLength 500
      */
   address: string;
+  /** @maxLength 2000 */
+  googleMapsUrl: string;
+  /** @maxLength 200 */
+  contactName?: string;
+  /** @maxLength 40 */
+  contactPhone?: string;
+  /** @maxLength 320 */
+  contactEmail?: string;
+  washModelId: string;
   provinceId: string;
   /** @nullable */
   districtId?: string | null;
@@ -1695,6 +1727,15 @@ export interface FranchiseLocationProposalUpdate {
      * @maxLength 500
      */
   address?: string;
+  /** @maxLength 2000 */
+  googleMapsUrl?: string;
+  /** @maxLength 200 */
+  contactName?: string;
+  /** @maxLength 40 */
+  contactPhone?: string;
+  /** @maxLength 320 */
+  contactEmail?: string;
+  washModelId?: string;
   provinceId?: string;
   /** @nullable */
   districtId?: string | null;
@@ -2590,6 +2631,17 @@ export interface WardUpdateInput {
   status?: WardUpdateInputStatus;
 }
 
+/**
+ * @nullable
+ */
+export type WashModelPlatformModelCode = typeof WashModelPlatformModelCode[keyof typeof WashModelPlatformModelCode] | null;
+
+
+export const WashModelPlatformModelCode = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
 export type WashModelStatus = typeof WashModelStatus[keyof typeof WashModelStatus];
 
 
@@ -2601,6 +2653,8 @@ export const WashModelStatus = {
 export interface WashModel {
   id: string;
   modelCode: string;
+  /** @nullable */
+  platformModelCode: WashModelPlatformModelCode;
   modelName: string;
   description: string;
   status: WashModelStatus;
@@ -2608,12 +2662,21 @@ export interface WashModel {
   updatedAt?: string;
 }
 
+export type WashModelCreateInputPlatformModelCode = typeof WashModelCreateInputPlatformModelCode[keyof typeof WashModelCreateInputPlatformModelCode];
+
+
+export const WashModelCreateInputPlatformModelCode = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
 export interface WashModelCreateInput {
   /**
      * @minLength 2
      * @maxLength 50
      */
   modelCode: string;
+  platformModelCode: WashModelCreateInputPlatformModelCode;
   /**
      * @minLength 2
      * @maxLength 200
@@ -2622,6 +2685,14 @@ export interface WashModelCreateInput {
   /** @maxLength 1000 */
   description?: string;
 }
+
+export type WashModelUpdateInputPlatformModelCode = typeof WashModelUpdateInputPlatformModelCode[keyof typeof WashModelUpdateInputPlatformModelCode];
+
+
+export const WashModelUpdateInputPlatformModelCode = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
 
 export type WashModelUpdateInputStatus = typeof WashModelUpdateInputStatus[keyof typeof WashModelUpdateInputStatus];
 
@@ -2632,6 +2703,7 @@ export const WashModelUpdateInputStatus = {
 } as const;
 
 export interface WashModelUpdateInput {
+  platformModelCode?: WashModelUpdateInputPlatformModelCode;
   /**
      * @minLength 2
      * @maxLength 200
@@ -3324,6 +3396,10 @@ export interface Location {
   locationCode: string;
   locationName: string;
   address: string;
+  googleMapsUrl: string;
+  contactName: string;
+  contactPhone: string;
+  contactEmail: string;
   status: string;
   createdAt?: string;
 }
@@ -3339,6 +3415,7 @@ export interface LocationCreateInput {
   districtId?: string | null;
   /** @nullable */
   wardId?: string | null;
+  washModelId: string;
   /**
      * @minLength 2
      * @maxLength 50
@@ -3349,8 +3426,19 @@ export interface LocationCreateInput {
      * @maxLength 200
      */
   locationName: string;
-  /** @maxLength 500 */
-  address?: string;
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  address: string;
+  /** @maxLength 2000 */
+  googleMapsUrl: string;
+  /** @maxLength 200 */
+  contactName?: string;
+  /** @maxLength 40 */
+  contactPhone?: string;
+  /** @maxLength 320 */
+  contactEmail?: string;
 }
 
 export type LocationUpdateInputStatus = typeof LocationUpdateInputStatus[keyof typeof LocationUpdateInputStatus];
@@ -3381,6 +3469,14 @@ export interface LocationUpdateInput {
   locationName?: string;
   /** @maxLength 500 */
   address?: string;
+  /** @maxLength 2000 */
+  googleMapsUrl?: string;
+  /** @maxLength 200 */
+  contactName?: string;
+  /** @maxLength 40 */
+  contactPhone?: string;
+  /** @maxLength 320 */
+  contactEmail?: string;
   status?: LocationUpdateInputStatus;
   /** @maxLength 500 */
   statusReason?: string;
