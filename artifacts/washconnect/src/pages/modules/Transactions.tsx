@@ -9,7 +9,7 @@ import { csvDownload, formatDateTime, formatMoney, getApiError } from "./shared-
 
 type TransactionScope = "all" | Extract<WashBox["boxType"], "self_service" | "automatic">;
 const scopeTitle: Record<TransactionScope, string> = {
-  all: "Giao dịch rửa xe",
+  all: "Wash Session Monitoring",
   self_service: "Giao dịch tự phục vụ",
   automatic: "Giao dịch buồng rửa tự động",
 };
@@ -65,9 +65,9 @@ export default function TransactionsPage({ scope = "all" }: { scope?: Transactio
   return (
     <div className="wc-module space-y-5 pb-6">
       <ModuleHeader
-        eyebrow="Giao dịch · Lịch sử phiên"
+        eyebrow="Vận hành mạng lưới · Phiên rửa"
         title={scopeTitle[scope]}
-        description="Lịch sử được lấy từ phiên rửa đã ghi nhận trên máy chủ; có thể lọc, đối soát và xuất CSV."
+        description="Theo dõi phiên rửa từ máy chủ, lọc theo trạm và trạng thái, hoặc tìm bằng biển số và mã phiên."
         actions={<Button variant="outline" onClick={exportCsv} disabled={!filtered.length} className="gap-2" data-testid="button-export-transactions"><Download className="h-4 w-4" />Xuất CSV</Button>}
       />
       <div className="grid gap-3 sm:grid-cols-3">
@@ -107,7 +107,7 @@ export default function TransactionsPage({ scope = "all" }: { scope?: Transactio
           </div>
         )}
       </Card>
-      <p className="text-[11px] leading-relaxed text-slate-500">Số tiền và thời lượng phản ánh dữ liệu trong phiên rửa. Báo cáo này không thay thế đối soát cổng thanh toán.</p>
+      <p className="text-[11px] leading-relaxed text-slate-500">Các trường cảm biến và doanh thu chỉ hiển thị đúng theo dữ liệu phiên được lưu; màn hình này không tự điều khiển máy rửa.</p>
     </div>
   );
 }

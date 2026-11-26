@@ -35,6 +35,9 @@ import VehiclesPage, { Vehicle360Page } from "@/pages/vehicles";
 import { ArrowRight, Droplets, LockKeyhole, Network, ShieldCheck } from "lucide-react";
 import { PartnerModuleStatusPage } from "@/pages/portal/PartnerModuleStatusPage";
 import { PartnerCustomerVehiclePage } from "@/pages/portal/PartnerCustomerVehiclePage";
+import StationsDirectory from "@/pages/modules/StationsDirectory";
+import TransactionsPage from "@/pages/modules/Transactions";
+import SuperAdminQualityControlPage from "@/pages/portal/SuperAdminQualityControlPage";
 
 const queryClient = new QueryClient();
 const clerkPubKey = publishableKeyFromHost(
@@ -217,6 +220,9 @@ function ClerkProviderWithRoutes() {
             <Route path="/location-setup"><PortalGate><LocationSetupPage /></PortalGate></Route>
             <Route path="/payment-configuration"><PortalGate adminOnly><PaymentConfigurationPage /></PortalGate></Route>
             <Route path="/access"><PortalGate adminOnly><AccessUsersPage /></PortalGate></Route>
+            <Route path="/operations/bays"><PortalGate adminOnly><StationsDirectory /></PortalGate></Route>
+            <Route path="/operations/sessions"><PortalGate adminOnly><TransactionsPage /></PortalGate></Route>
+            <Route path="/operations/qc"><PortalGate adminOnly><SuperAdminQualityControlPage /></PortalGate></Route>
             <Route path="/operations"><PortalGate><PartnerOperationsPage /></PortalGate></Route>
             <Route path="/finance/settlements"><PortalGate adminOnly><PartnerOperationsPage view="finance" /></PortalGate></Route>
             <Route path="/anpr/events"><PortalGate adminOnly><AnprEventsPage /></PortalGate></Route>
