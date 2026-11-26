@@ -1,5 +1,7 @@
 import {
   check,
+  date,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -169,6 +171,19 @@ export const locationsTable = pgTable(
     contactName: text("contact_name").notNull().default(""),
     contactPhone: text("contact_phone").notNull().default(""),
     contactEmail: text("contact_email").notNull().default(""),
+    developmentType: text("development_type").notNull().default("franchise"),
+    legalEntityName: text("legal_entity_name").notNull().default(""),
+    taxCode: text("tax_code").notNull().default(""),
+    businessRegistrationNumber: text("business_registration_number").notNull().default(""),
+    propertyOwnership: text("property_ownership").notNull().default("other"),
+    leaseExpiryDate: date("lease_expiry_date", { mode: "string" }),
+    landAreaSqm: integer("land_area_sqm"),
+    builtUpAreaSqm: integer("built_up_area_sqm"),
+    plannedBayCount: integer("planned_bay_count"),
+    expectedDailyCapacity: integer("expected_daily_capacity"),
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
+    plannedOpeningDate: date("planned_opening_date", { mode: "string" }),
     status: text("status").notNull().default("unassigned"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
@@ -181,6 +196,22 @@ export const locationsTable = pgTable(
     check(
       "locations_status_check",
       sql`${table.status} in ('unassigned', 'active', 'suspended', 'maintenance')`,
+    ),
+    check(
+      "locations_development_type_check",
+      sql`${table.developmentType} in ('company_owned', 'franchise', 'licensed', 'joint_venture')`,
+    ),
+    check(
+      "locations_property_ownership_check",
+      sql`${table.propertyOwnership} in ('owned', 'leased', 'subleased', 'other')`,
+    ),
+    check(
+      "locations_coordinate_pair_check",
+      sql`(${table.latitude} is null and ${table.longitude} is null) or (${table.latitude} between -90 and 90 and ${table.longitude} between -180 and 180)`,
+    ),
+    check(
+      "locations_nonnegative_site_capacity_check",
+      sql`(${table.landAreaSqm} is null or ${table.landAreaSqm} >= 0) and (${table.builtUpAreaSqm} is null or ${table.builtUpAreaSqm} >= 0) and (${table.plannedBayCount} is null or ${table.plannedBayCount} >= 0) and (${table.expectedDailyCapacity} is null or ${table.expectedDailyCapacity} >= 0)`,
     ),
     check(
       "locations_district_requires_province_check",

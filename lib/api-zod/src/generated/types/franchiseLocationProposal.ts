@@ -6,15 +6,21 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { FranchiseLocationMilestone } from './franchiseLocationMilestone';
+import type { FranchiseLocationProposalDevelopmentType } from './franchiseLocationProposalDevelopmentType';
 import type { FranchiseLocationProposalEvent } from './franchiseLocationProposalEvent';
 import type { FranchiseLocationProposalLocationStatus } from './franchiseLocationProposalLocationStatus';
 import type { FranchiseLocationProposalPlatformModelCode } from './franchiseLocationProposalPlatformModelCode';
+import type { FranchiseLocationProposalPropertyOwnership } from './franchiseLocationProposalPropertyOwnership';
 import type { FranchiseLocationProposalStatus } from './franchiseLocationProposalStatus';
 
 export interface FranchiseLocationProposal {
   id: string;
   partnerId: string;
   partnerName: string;
+  /** @nullable */
+  brandId: string | null;
+  /** @nullable */
+  brandName: string | null;
   /** @nullable */
   locationId: string | null;
   /** @nullable */
@@ -25,6 +31,48 @@ export interface FranchiseLocationProposal {
   contactName: string;
   contactPhone: string;
   contactEmail: string;
+  developmentType: FranchiseLocationProposalDevelopmentType;
+  legalEntityName: string;
+  taxCode: string;
+  businessRegistrationNumber: string;
+  propertyOwnership: FranchiseLocationProposalPropertyOwnership;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  leaseExpiryDate: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  landAreaSqm: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  builtUpAreaSqm: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  plannedBayCount: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  expectedDailyCapacity: number | null;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude: number | null;
   /** @nullable */
   washModelId: string | null;
   /** @nullable */

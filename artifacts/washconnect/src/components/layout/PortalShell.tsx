@@ -74,7 +74,7 @@ const adminNavigation: NavigationSection[] = [
   ] },
   { title: "05. Wash Site Management", description: "Danh sách trạm, cấu hình và trạng thái hoạt động.", items: [
     menuItem("Site List", "/locations", MapPinned),
-    unavailableMenuItem("Site 360", Building2),
+     menuItem("Site 360", "/site-360", Building2),
     menuItem("Site Configuration", "/location-setup", Settings2),
     menuItem("Bays & Equipment", "/location-setup?tab=bays", Cpu),
     menuItem("Site Staff", "/location-setup?tab=staff", UsersRound),

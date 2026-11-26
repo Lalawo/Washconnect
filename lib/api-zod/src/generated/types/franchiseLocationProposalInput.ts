@@ -6,9 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { FranchiseLocationMilestoneInput } from './franchiseLocationMilestoneInput';
+import type { FranchiseLocationProposalInputDevelopmentType } from './franchiseLocationProposalInputDevelopmentType';
+import type { FranchiseLocationProposalInputPropertyOwnership } from './franchiseLocationProposalInputPropertyOwnership';
 
 export interface FranchiseLocationProposalInput {
   partnerId: string;
+  /** @nullable */
+  brandId?: string | null;
   /**
      * @minLength 2
      * @maxLength 200
@@ -21,12 +25,63 @@ export interface FranchiseLocationProposalInput {
   address: string;
   /** @maxLength 2000 */
   googleMapsUrl: string;
-  /** @maxLength 200 */
-  contactName?: string;
-  /** @maxLength 40 */
-  contactPhone?: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  contactName: string;
+  /**
+     * @minLength 8
+     * @maxLength 40
+     */
+  contactPhone: string;
   /** @maxLength 320 */
   contactEmail?: string;
+  developmentType: FranchiseLocationProposalInputDevelopmentType;
+  /** @maxLength 200 */
+  legalEntityName?: string;
+  /** @maxLength 40 */
+  taxCode?: string;
+  /** @maxLength 80 */
+  businessRegistrationNumber?: string;
+  propertyOwnership: FranchiseLocationProposalInputPropertyOwnership;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  leaseExpiryDate?: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  landAreaSqm?: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  builtUpAreaSqm?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  plannedBayCount: number;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     */
+  expectedDailyCapacity: number;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude?: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude?: number | null;
   washModelId: string;
   provinceId: string;
   /** @nullable */

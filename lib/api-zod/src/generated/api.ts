@@ -562,6 +562,24 @@ export const GetPartnerWashSite360Params = zod.object({
   "locationId": zod.coerce.string().uuid()
 })
 
+export const getPartnerWashSite360ResponseSiteLeaseExpiryDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getPartnerWashSite360ResponseSiteLandAreaSqmMin = 0;
+
+export const getPartnerWashSite360ResponseSiteBuiltUpAreaSqmMin = 0;
+
+export const getPartnerWashSite360ResponseSitePlannedBayCountMin = 0;
+
+export const getPartnerWashSite360ResponseSiteExpectedDailyCapacityMin = 0;
+
+export const getPartnerWashSite360ResponseSiteLatitudeMin = -90;
+export const getPartnerWashSite360ResponseSiteLatitudeMax = 90;
+
+export const getPartnerWashSite360ResponseSiteLongitudeMin = -180;
+export const getPartnerWashSite360ResponseSiteLongitudeMax = 180;
+
+export const getPartnerWashSite360ResponseSitePlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
 export const GetPartnerWashSite360Response = zod.object({
   "site": zod.object({
   "id": zod.string().uuid(),
@@ -570,6 +588,23 @@ export const GetPartnerWashSite360Response = zod.object({
   "locationCode": zod.string(),
   "locationName": zod.string(),
   "address": zod.string(),
+  "googleMapsUrl": zod.string(),
+  "contactName": zod.string(),
+  "contactPhone": zod.string(),
+  "contactEmail": zod.string(),
+  "developmentType": zod.enum(['company_owned', 'franchise', 'licensed', 'joint_venture']),
+  "legalEntityName": zod.string(),
+  "taxCode": zod.string(),
+  "businessRegistrationNumber": zod.string(),
+  "propertyOwnership": zod.enum(['owned', 'leased', 'subleased', 'other']),
+  "leaseExpiryDate": zod.string().regex(getPartnerWashSite360ResponseSiteLeaseExpiryDateRegExp).nullable(),
+  "landAreaSqm": zod.number().min(getPartnerWashSite360ResponseSiteLandAreaSqmMin).nullable(),
+  "builtUpAreaSqm": zod.number().min(getPartnerWashSite360ResponseSiteBuiltUpAreaSqmMin).nullable(),
+  "plannedBayCount": zod.number().min(getPartnerWashSite360ResponseSitePlannedBayCountMin).nullable(),
+  "expectedDailyCapacity": zod.number().min(getPartnerWashSite360ResponseSiteExpectedDailyCapacityMin).nullable(),
+  "latitude": zod.number().min(getPartnerWashSite360ResponseSiteLatitudeMin).max(getPartnerWashSite360ResponseSiteLatitudeMax).nullable(),
+  "longitude": zod.number().min(getPartnerWashSite360ResponseSiteLongitudeMin).max(getPartnerWashSite360ResponseSiteLongitudeMax).nullable(),
+  "plannedOpeningDate": zod.string().regex(getPartnerWashSite360ResponseSitePlannedOpeningDateRegExp).nullable(),
   "status": zod.string(),
   "brandId": zod.string().uuid().nullable(),
   "brandName": zod.string().nullable(),
@@ -1700,6 +1735,21 @@ export const ListFranchiseLocationProposalsQueryParams = zod.object({
   "offset": zod.coerce.number().min(listFranchiseLocationProposalsQueryOffsetMin).default(listFranchiseLocationProposalsQueryOffsetDefault)
 })
 
+export const listFranchiseLocationProposalsResponseItemsItemLeaseExpiryDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listFranchiseLocationProposalsResponseItemsItemLandAreaSqmMin = 0;
+
+export const listFranchiseLocationProposalsResponseItemsItemBuiltUpAreaSqmMin = 0;
+
+export const listFranchiseLocationProposalsResponseItemsItemPlannedBayCountMin = 0;
+
+export const listFranchiseLocationProposalsResponseItemsItemExpectedDailyCapacityMin = 0;
+
+export const listFranchiseLocationProposalsResponseItemsItemLatitudeMin = -90;
+export const listFranchiseLocationProposalsResponseItemsItemLatitudeMax = 90;
+
+export const listFranchiseLocationProposalsResponseItemsItemLongitudeMin = -180;
+export const listFranchiseLocationProposalsResponseItemsItemLongitudeMax = 180;
+
 export const listFranchiseLocationProposalsResponseItemsItemPlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const listFranchiseLocationProposalsResponseItemsItemMilestonesItemPlannedDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 
@@ -1709,6 +1759,8 @@ export const ListFranchiseLocationProposalsResponse = zod.object({
   "id": zod.string().uuid(),
   "partnerId": zod.string().uuid(),
   "partnerName": zod.string(),
+  "brandId": zod.string().uuid().nullable(),
+  "brandName": zod.string().nullable(),
   "locationId": zod.string().uuid().nullable(),
   "locationCode": zod.string().nullable(),
   "locationName": zod.string(),
@@ -1717,6 +1769,18 @@ export const ListFranchiseLocationProposalsResponse = zod.object({
   "contactName": zod.string(),
   "contactPhone": zod.string(),
   "contactEmail": zod.string(),
+  "developmentType": zod.enum(['company_owned', 'franchise', 'licensed', 'joint_venture']),
+  "legalEntityName": zod.string(),
+  "taxCode": zod.string(),
+  "businessRegistrationNumber": zod.string(),
+  "propertyOwnership": zod.enum(['owned', 'leased', 'subleased', 'other']),
+  "leaseExpiryDate": zod.string().regex(listFranchiseLocationProposalsResponseItemsItemLeaseExpiryDateRegExp).nullable(),
+  "landAreaSqm": zod.number().min(listFranchiseLocationProposalsResponseItemsItemLandAreaSqmMin).nullable(),
+  "builtUpAreaSqm": zod.number().min(listFranchiseLocationProposalsResponseItemsItemBuiltUpAreaSqmMin).nullable(),
+  "plannedBayCount": zod.number().min(listFranchiseLocationProposalsResponseItemsItemPlannedBayCountMin).nullable(),
+  "expectedDailyCapacity": zod.number().min(listFranchiseLocationProposalsResponseItemsItemExpectedDailyCapacityMin).nullable(),
+  "latitude": zod.number().min(listFranchiseLocationProposalsResponseItemsItemLatitudeMin).max(listFranchiseLocationProposalsResponseItemsItemLatitudeMax).nullable(),
+  "longitude": zod.number().min(listFranchiseLocationProposalsResponseItemsItemLongitudeMin).max(listFranchiseLocationProposalsResponseItemsItemLongitudeMax).nullable(),
   "washModelId": zod.string().uuid().nullable(),
   "washModelCode": zod.string().nullable(),
   "washModelName": zod.string().nullable(),
@@ -1772,11 +1836,34 @@ export const createFranchiseLocationProposalBodyAddressMax = 500;
 
 export const createFranchiseLocationProposalBodyGoogleMapsUrlMax = 2000;
 
+export const createFranchiseLocationProposalBodyContactNameMin = 2;
 export const createFranchiseLocationProposalBodyContactNameMax = 200;
 
+export const createFranchiseLocationProposalBodyContactPhoneMin = 8;
 export const createFranchiseLocationProposalBodyContactPhoneMax = 40;
 
 export const createFranchiseLocationProposalBodyContactEmailMax = 320;
+
+export const createFranchiseLocationProposalBodyLegalEntityNameMax = 200;
+
+export const createFranchiseLocationProposalBodyTaxCodeMax = 40;
+
+export const createFranchiseLocationProposalBodyBusinessRegistrationNumberMax = 80;
+
+export const createFranchiseLocationProposalBodyLeaseExpiryDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createFranchiseLocationProposalBodyLandAreaSqmMin = 0;
+
+export const createFranchiseLocationProposalBodyBuiltUpAreaSqmMin = 0;
+
+export const createFranchiseLocationProposalBodyPlannedBayCountMax = 500;
+
+export const createFranchiseLocationProposalBodyExpectedDailyCapacityMax = 100000;
+
+export const createFranchiseLocationProposalBodyLatitudeMin = -90;
+export const createFranchiseLocationProposalBodyLatitudeMax = 90;
+
+export const createFranchiseLocationProposalBodyLongitudeMin = -180;
+export const createFranchiseLocationProposalBodyLongitudeMax = 180;
 
 export const createFranchiseLocationProposalBodyPlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const createFranchiseLocationProposalBodyProposalNotesMax = 4000;
@@ -1793,12 +1880,25 @@ export const createFranchiseLocationProposalBodyMilestonesMax = 20;
 
 export const CreateFranchiseLocationProposalBody = zod.object({
   "partnerId": zod.string().uuid(),
+  "brandId": zod.string().uuid().nullish(),
   "locationName": zod.string().min(createFranchiseLocationProposalBodyLocationNameMin).max(createFranchiseLocationProposalBodyLocationNameMax),
   "address": zod.string().min(createFranchiseLocationProposalBodyAddressMin).max(createFranchiseLocationProposalBodyAddressMax),
   "googleMapsUrl": zod.string().url().max(createFranchiseLocationProposalBodyGoogleMapsUrlMax),
-  "contactName": zod.string().max(createFranchiseLocationProposalBodyContactNameMax).optional(),
-  "contactPhone": zod.string().max(createFranchiseLocationProposalBodyContactPhoneMax).optional(),
+  "contactName": zod.string().min(createFranchiseLocationProposalBodyContactNameMin).max(createFranchiseLocationProposalBodyContactNameMax),
+  "contactPhone": zod.string().min(createFranchiseLocationProposalBodyContactPhoneMin).max(createFranchiseLocationProposalBodyContactPhoneMax),
   "contactEmail": zod.string().max(createFranchiseLocationProposalBodyContactEmailMax).optional(),
+  "developmentType": zod.enum(['company_owned', 'franchise', 'licensed', 'joint_venture']),
+  "legalEntityName": zod.string().max(createFranchiseLocationProposalBodyLegalEntityNameMax).optional(),
+  "taxCode": zod.string().max(createFranchiseLocationProposalBodyTaxCodeMax).optional(),
+  "businessRegistrationNumber": zod.string().max(createFranchiseLocationProposalBodyBusinessRegistrationNumberMax).optional(),
+  "propertyOwnership": zod.enum(['owned', 'leased', 'subleased', 'other']),
+  "leaseExpiryDate": zod.string().regex(createFranchiseLocationProposalBodyLeaseExpiryDateRegExp).nullish(),
+  "landAreaSqm": zod.number().min(createFranchiseLocationProposalBodyLandAreaSqmMin).nullish(),
+  "builtUpAreaSqm": zod.number().min(createFranchiseLocationProposalBodyBuiltUpAreaSqmMin).nullish(),
+  "plannedBayCount": zod.number().min(1).max(createFranchiseLocationProposalBodyPlannedBayCountMax),
+  "expectedDailyCapacity": zod.number().min(1).max(createFranchiseLocationProposalBodyExpectedDailyCapacityMax),
+  "latitude": zod.number().min(createFranchiseLocationProposalBodyLatitudeMin).max(createFranchiseLocationProposalBodyLatitudeMax).nullish(),
+  "longitude": zod.number().min(createFranchiseLocationProposalBodyLongitudeMin).max(createFranchiseLocationProposalBodyLongitudeMax).nullish(),
   "washModelId": zod.string().uuid(),
   "provinceId": zod.string().uuid(),
   "districtId": zod.string().uuid().nullish(),
@@ -1836,6 +1936,27 @@ export const updateFranchiseLocationProposalBodyContactPhoneMax = 40;
 
 export const updateFranchiseLocationProposalBodyContactEmailMax = 320;
 
+export const updateFranchiseLocationProposalBodyLegalEntityNameMax = 200;
+
+export const updateFranchiseLocationProposalBodyTaxCodeMax = 40;
+
+export const updateFranchiseLocationProposalBodyBusinessRegistrationNumberMax = 80;
+
+export const updateFranchiseLocationProposalBodyLeaseExpiryDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateFranchiseLocationProposalBodyLandAreaSqmMin = 0;
+
+export const updateFranchiseLocationProposalBodyBuiltUpAreaSqmMin = 0;
+
+export const updateFranchiseLocationProposalBodyPlannedBayCountMax = 500;
+
+export const updateFranchiseLocationProposalBodyExpectedDailyCapacityMax = 100000;
+
+export const updateFranchiseLocationProposalBodyLatitudeMin = -90;
+export const updateFranchiseLocationProposalBodyLatitudeMax = 90;
+
+export const updateFranchiseLocationProposalBodyLongitudeMin = -180;
+export const updateFranchiseLocationProposalBodyLongitudeMax = 180;
+
 export const updateFranchiseLocationProposalBodyPlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const updateFranchiseLocationProposalBodyProposalNotesMax = 4000;
 
@@ -1851,11 +1972,24 @@ export const updateFranchiseLocationProposalBodyMilestonesMax = 20;
 
 export const UpdateFranchiseLocationProposalBody = zod.object({
   "locationName": zod.string().min(updateFranchiseLocationProposalBodyLocationNameMin).max(updateFranchiseLocationProposalBodyLocationNameMax).optional(),
+  "brandId": zod.string().uuid().nullish(),
   "address": zod.string().min(updateFranchiseLocationProposalBodyAddressMin).max(updateFranchiseLocationProposalBodyAddressMax).optional(),
   "googleMapsUrl": zod.string().url().max(updateFranchiseLocationProposalBodyGoogleMapsUrlMax).optional(),
   "contactName": zod.string().max(updateFranchiseLocationProposalBodyContactNameMax).optional(),
   "contactPhone": zod.string().max(updateFranchiseLocationProposalBodyContactPhoneMax).optional(),
   "contactEmail": zod.string().max(updateFranchiseLocationProposalBodyContactEmailMax).optional(),
+  "developmentType": zod.enum(['company_owned', 'franchise', 'licensed', 'joint_venture']).optional(),
+  "legalEntityName": zod.string().max(updateFranchiseLocationProposalBodyLegalEntityNameMax).optional(),
+  "taxCode": zod.string().max(updateFranchiseLocationProposalBodyTaxCodeMax).optional(),
+  "businessRegistrationNumber": zod.string().max(updateFranchiseLocationProposalBodyBusinessRegistrationNumberMax).optional(),
+  "propertyOwnership": zod.enum(['owned', 'leased', 'subleased', 'other']).optional(),
+  "leaseExpiryDate": zod.string().regex(updateFranchiseLocationProposalBodyLeaseExpiryDateRegExp).nullish(),
+  "landAreaSqm": zod.number().min(updateFranchiseLocationProposalBodyLandAreaSqmMin).nullish(),
+  "builtUpAreaSqm": zod.number().min(updateFranchiseLocationProposalBodyBuiltUpAreaSqmMin).nullish(),
+  "plannedBayCount": zod.number().min(1).max(updateFranchiseLocationProposalBodyPlannedBayCountMax).optional(),
+  "expectedDailyCapacity": zod.number().min(1).max(updateFranchiseLocationProposalBodyExpectedDailyCapacityMax).optional(),
+  "latitude": zod.number().min(updateFranchiseLocationProposalBodyLatitudeMin).max(updateFranchiseLocationProposalBodyLatitudeMax).nullish(),
+  "longitude": zod.number().min(updateFranchiseLocationProposalBodyLongitudeMin).max(updateFranchiseLocationProposalBodyLongitudeMax).nullish(),
   "washModelId": zod.string().uuid().optional(),
   "provinceId": zod.string().uuid().optional(),
   "districtId": zod.string().uuid().nullish(),
@@ -1871,6 +2005,21 @@ export const UpdateFranchiseLocationProposalBody = zod.object({
 })).min(1).max(updateFranchiseLocationProposalBodyMilestonesMax).optional()
 })
 
+export const updateFranchiseLocationProposalResponseLeaseExpiryDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateFranchiseLocationProposalResponseLandAreaSqmMin = 0;
+
+export const updateFranchiseLocationProposalResponseBuiltUpAreaSqmMin = 0;
+
+export const updateFranchiseLocationProposalResponsePlannedBayCountMin = 0;
+
+export const updateFranchiseLocationProposalResponseExpectedDailyCapacityMin = 0;
+
+export const updateFranchiseLocationProposalResponseLatitudeMin = -90;
+export const updateFranchiseLocationProposalResponseLatitudeMax = 90;
+
+export const updateFranchiseLocationProposalResponseLongitudeMin = -180;
+export const updateFranchiseLocationProposalResponseLongitudeMax = 180;
+
 export const updateFranchiseLocationProposalResponsePlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const updateFranchiseLocationProposalResponseMilestonesItemPlannedDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 
@@ -1879,6 +2028,8 @@ export const UpdateFranchiseLocationProposalResponse = zod.object({
   "id": zod.string().uuid(),
   "partnerId": zod.string().uuid(),
   "partnerName": zod.string(),
+  "brandId": zod.string().uuid().nullable(),
+  "brandName": zod.string().nullable(),
   "locationId": zod.string().uuid().nullable(),
   "locationCode": zod.string().nullable(),
   "locationName": zod.string(),
@@ -1887,6 +2038,18 @@ export const UpdateFranchiseLocationProposalResponse = zod.object({
   "contactName": zod.string(),
   "contactPhone": zod.string(),
   "contactEmail": zod.string(),
+  "developmentType": zod.enum(['company_owned', 'franchise', 'licensed', 'joint_venture']),
+  "legalEntityName": zod.string(),
+  "taxCode": zod.string(),
+  "businessRegistrationNumber": zod.string(),
+  "propertyOwnership": zod.enum(['owned', 'leased', 'subleased', 'other']),
+  "leaseExpiryDate": zod.string().regex(updateFranchiseLocationProposalResponseLeaseExpiryDateRegExp).nullable(),
+  "landAreaSqm": zod.number().min(updateFranchiseLocationProposalResponseLandAreaSqmMin).nullable(),
+  "builtUpAreaSqm": zod.number().min(updateFranchiseLocationProposalResponseBuiltUpAreaSqmMin).nullable(),
+  "plannedBayCount": zod.number().min(updateFranchiseLocationProposalResponsePlannedBayCountMin).nullable(),
+  "expectedDailyCapacity": zod.number().min(updateFranchiseLocationProposalResponseExpectedDailyCapacityMin).nullable(),
+  "latitude": zod.number().min(updateFranchiseLocationProposalResponseLatitudeMin).max(updateFranchiseLocationProposalResponseLatitudeMax).nullable(),
+  "longitude": zod.number().min(updateFranchiseLocationProposalResponseLongitudeMin).max(updateFranchiseLocationProposalResponseLongitudeMax).nullable(),
   "washModelId": zod.string().uuid().nullable(),
   "washModelCode": zod.string().nullable(),
   "washModelName": zod.string().nullable(),
@@ -1943,6 +2106,21 @@ export const TransitionFranchiseLocationProposalBody = zod.object({
   "reviewNotes": zod.string().max(transitionFranchiseLocationProposalBodyReviewNotesMax).optional()
 })
 
+export const transitionFranchiseLocationProposalResponseLeaseExpiryDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const transitionFranchiseLocationProposalResponseLandAreaSqmMin = 0;
+
+export const transitionFranchiseLocationProposalResponseBuiltUpAreaSqmMin = 0;
+
+export const transitionFranchiseLocationProposalResponsePlannedBayCountMin = 0;
+
+export const transitionFranchiseLocationProposalResponseExpectedDailyCapacityMin = 0;
+
+export const transitionFranchiseLocationProposalResponseLatitudeMin = -90;
+export const transitionFranchiseLocationProposalResponseLatitudeMax = 90;
+
+export const transitionFranchiseLocationProposalResponseLongitudeMin = -180;
+export const transitionFranchiseLocationProposalResponseLongitudeMax = 180;
+
 export const transitionFranchiseLocationProposalResponsePlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const transitionFranchiseLocationProposalResponseMilestonesItemPlannedDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 
@@ -1951,6 +2129,8 @@ export const TransitionFranchiseLocationProposalResponse = zod.object({
   "id": zod.string().uuid(),
   "partnerId": zod.string().uuid(),
   "partnerName": zod.string(),
+  "brandId": zod.string().uuid().nullable(),
+  "brandName": zod.string().nullable(),
   "locationId": zod.string().uuid().nullable(),
   "locationCode": zod.string().nullable(),
   "locationName": zod.string(),
@@ -1959,6 +2139,18 @@ export const TransitionFranchiseLocationProposalResponse = zod.object({
   "contactName": zod.string(),
   "contactPhone": zod.string(),
   "contactEmail": zod.string(),
+  "developmentType": zod.enum(['company_owned', 'franchise', 'licensed', 'joint_venture']),
+  "legalEntityName": zod.string(),
+  "taxCode": zod.string(),
+  "businessRegistrationNumber": zod.string(),
+  "propertyOwnership": zod.enum(['owned', 'leased', 'subleased', 'other']),
+  "leaseExpiryDate": zod.string().regex(transitionFranchiseLocationProposalResponseLeaseExpiryDateRegExp).nullable(),
+  "landAreaSqm": zod.number().min(transitionFranchiseLocationProposalResponseLandAreaSqmMin).nullable(),
+  "builtUpAreaSqm": zod.number().min(transitionFranchiseLocationProposalResponseBuiltUpAreaSqmMin).nullable(),
+  "plannedBayCount": zod.number().min(transitionFranchiseLocationProposalResponsePlannedBayCountMin).nullable(),
+  "expectedDailyCapacity": zod.number().min(transitionFranchiseLocationProposalResponseExpectedDailyCapacityMin).nullable(),
+  "latitude": zod.number().min(transitionFranchiseLocationProposalResponseLatitudeMin).max(transitionFranchiseLocationProposalResponseLatitudeMax).nullable(),
+  "longitude": zod.number().min(transitionFranchiseLocationProposalResponseLongitudeMin).max(transitionFranchiseLocationProposalResponseLongitudeMax).nullable(),
   "washModelId": zod.string().uuid().nullable(),
   "washModelCode": zod.string().nullable(),
   "washModelName": zod.string().nullable(),
@@ -2713,6 +2905,24 @@ export const UpdateProvinceResponse = zod.object({
 /**
  * @summary List locations visible to the current user
  */
+export const listLocationsResponseLeaseExpiryDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listLocationsResponseLandAreaSqmMin = 0;
+
+export const listLocationsResponseBuiltUpAreaSqmMin = 0;
+
+export const listLocationsResponsePlannedBayCountMin = 0;
+
+export const listLocationsResponseExpectedDailyCapacityMin = 0;
+
+export const listLocationsResponseLatitudeMin = -90;
+export const listLocationsResponseLatitudeMax = 90;
+
+export const listLocationsResponseLongitudeMin = -180;
+export const listLocationsResponseLongitudeMax = 180;
+
+export const listLocationsResponsePlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
 export const ListLocationsResponseItem = zod.object({
   "id": zod.string().uuid(),
   "partnerId": zod.string().uuid().nullish(),
@@ -2728,8 +2938,21 @@ export const ListLocationsResponseItem = zod.object({
   "contactName": zod.string(),
   "contactPhone": zod.string(),
   "contactEmail": zod.string(),
+  "developmentType": zod.enum(['company_owned', 'franchise', 'licensed', 'joint_venture']),
+  "legalEntityName": zod.string(),
+  "taxCode": zod.string(),
+  "businessRegistrationNumber": zod.string(),
+  "propertyOwnership": zod.enum(['owned', 'leased', 'subleased', 'other']),
+  "leaseExpiryDate": zod.string().regex(listLocationsResponseLeaseExpiryDateRegExp).nullable(),
+  "landAreaSqm": zod.number().min(listLocationsResponseLandAreaSqmMin).nullable(),
+  "builtUpAreaSqm": zod.number().min(listLocationsResponseBuiltUpAreaSqmMin).nullable(),
+  "plannedBayCount": zod.number().min(listLocationsResponsePlannedBayCountMin).nullable(),
+  "expectedDailyCapacity": zod.number().min(listLocationsResponseExpectedDailyCapacityMin).nullable(),
+  "latitude": zod.number().min(listLocationsResponseLatitudeMin).max(listLocationsResponseLatitudeMax).nullable(),
+  "longitude": zod.number().min(listLocationsResponseLongitudeMin).max(listLocationsResponseLongitudeMax).nullable(),
+  "plannedOpeningDate": zod.string().regex(listLocationsResponsePlannedOpeningDateRegExp).nullable(),
   "status": zod.string(),
-  "createdAt": zod.coerce.date().optional()
+  "createdAt": zod.coerce.date()
 })
 export const ListLocationsResponse = zod.array(ListLocationsResponseItem)
 
@@ -2748,18 +2971,42 @@ export const createLocationBodyAddressMax = 500;
 
 export const createLocationBodyGoogleMapsUrlMax = 2000;
 
+export const createLocationBodyContactNameMin = 2;
 export const createLocationBodyContactNameMax = 200;
 
+export const createLocationBodyContactPhoneMin = 8;
 export const createLocationBodyContactPhoneMax = 40;
 
 export const createLocationBodyContactEmailMax = 320;
 
+export const createLocationBodyLegalEntityNameMax = 200;
+
+export const createLocationBodyTaxCodeMax = 40;
+
+export const createLocationBodyBusinessRegistrationNumberMax = 80;
+
+export const createLocationBodyLeaseExpiryDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createLocationBodyLandAreaSqmMin = 0;
+
+export const createLocationBodyBuiltUpAreaSqmMin = 0;
+
+export const createLocationBodyPlannedBayCountMax = 500;
+
+export const createLocationBodyExpectedDailyCapacityMax = 100000;
+
+export const createLocationBodyLatitudeMin = -90;
+export const createLocationBodyLatitudeMax = 90;
+
+export const createLocationBodyLongitudeMin = -180;
+export const createLocationBodyLongitudeMax = 180;
+
+export const createLocationBodyPlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 
 
 export const CreateLocationBody = zod.object({
   "partnerId": zod.string().uuid().nullish(),
   "brandId": zod.string().uuid().nullish(),
-  "provinceId": zod.string().uuid().nullish(),
+  "provinceId": zod.string().uuid(),
   "districtId": zod.string().uuid().nullish(),
   "wardId": zod.string().uuid().nullish(),
   "washModelId": zod.string().uuid(),
@@ -2767,9 +3014,22 @@ export const CreateLocationBody = zod.object({
   "locationName": zod.string().min(createLocationBodyLocationNameMin).max(createLocationBodyLocationNameMax),
   "address": zod.string().min(createLocationBodyAddressMin).max(createLocationBodyAddressMax),
   "googleMapsUrl": zod.string().max(createLocationBodyGoogleMapsUrlMax),
-  "contactName": zod.string().max(createLocationBodyContactNameMax).optional(),
-  "contactPhone": zod.string().max(createLocationBodyContactPhoneMax).optional(),
-  "contactEmail": zod.string().max(createLocationBodyContactEmailMax).optional()
+  "contactName": zod.string().min(createLocationBodyContactNameMin).max(createLocationBodyContactNameMax),
+  "contactPhone": zod.string().min(createLocationBodyContactPhoneMin).max(createLocationBodyContactPhoneMax),
+  "contactEmail": zod.string().max(createLocationBodyContactEmailMax).optional(),
+  "developmentType": zod.enum(['company_owned', 'franchise', 'licensed', 'joint_venture']),
+  "legalEntityName": zod.string().max(createLocationBodyLegalEntityNameMax).optional(),
+  "taxCode": zod.string().max(createLocationBodyTaxCodeMax).optional(),
+  "businessRegistrationNumber": zod.string().max(createLocationBodyBusinessRegistrationNumberMax).optional(),
+  "propertyOwnership": zod.enum(['owned', 'leased', 'subleased', 'other']),
+  "leaseExpiryDate": zod.string().regex(createLocationBodyLeaseExpiryDateRegExp).nullish(),
+  "landAreaSqm": zod.number().min(createLocationBodyLandAreaSqmMin).nullish(),
+  "builtUpAreaSqm": zod.number().min(createLocationBodyBuiltUpAreaSqmMin).nullish(),
+  "plannedBayCount": zod.number().min(1).max(createLocationBodyPlannedBayCountMax),
+  "expectedDailyCapacity": zod.number().min(1).max(createLocationBodyExpectedDailyCapacityMax),
+  "latitude": zod.number().min(createLocationBodyLatitudeMin).max(createLocationBodyLatitudeMax).nullish(),
+  "longitude": zod.number().min(createLocationBodyLongitudeMin).max(createLocationBodyLongitudeMax).nullish(),
+  "plannedOpeningDate": zod.string().regex(createLocationBodyPlannedOpeningDateRegExp).nullish()
 })
 
 
@@ -2801,6 +3061,28 @@ export const updateLocationBodyContactPhoneMax = 40;
 
 export const updateLocationBodyContactEmailMax = 320;
 
+export const updateLocationBodyLegalEntityNameMax = 200;
+
+export const updateLocationBodyTaxCodeMax = 40;
+
+export const updateLocationBodyBusinessRegistrationNumberMax = 80;
+
+export const updateLocationBodyLeaseExpiryDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateLocationBodyLandAreaSqmMin = 0;
+
+export const updateLocationBodyBuiltUpAreaSqmMin = 0;
+
+export const updateLocationBodyPlannedBayCountMax = 500;
+
+export const updateLocationBodyExpectedDailyCapacityMax = 100000;
+
+export const updateLocationBodyLatitudeMin = -90;
+export const updateLocationBodyLatitudeMax = 90;
+
+export const updateLocationBodyLongitudeMin = -180;
+export const updateLocationBodyLongitudeMax = 180;
+
+export const updateLocationBodyPlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const updateLocationBodyStatusReasonMax = 500;
 
 
@@ -2817,9 +3099,40 @@ export const UpdateLocationBody = zod.object({
   "contactName": zod.string().max(updateLocationBodyContactNameMax).optional(),
   "contactPhone": zod.string().max(updateLocationBodyContactPhoneMax).optional(),
   "contactEmail": zod.string().max(updateLocationBodyContactEmailMax).optional(),
+  "developmentType": zod.enum(['company_owned', 'franchise', 'licensed', 'joint_venture']).optional(),
+  "legalEntityName": zod.string().max(updateLocationBodyLegalEntityNameMax).optional(),
+  "taxCode": zod.string().max(updateLocationBodyTaxCodeMax).optional(),
+  "businessRegistrationNumber": zod.string().max(updateLocationBodyBusinessRegistrationNumberMax).optional(),
+  "propertyOwnership": zod.enum(['owned', 'leased', 'subleased', 'other']).optional(),
+  "leaseExpiryDate": zod.string().regex(updateLocationBodyLeaseExpiryDateRegExp).nullish(),
+  "landAreaSqm": zod.number().min(updateLocationBodyLandAreaSqmMin).nullish(),
+  "builtUpAreaSqm": zod.number().min(updateLocationBodyBuiltUpAreaSqmMin).nullish(),
+  "plannedBayCount": zod.number().min(1).max(updateLocationBodyPlannedBayCountMax).optional(),
+  "expectedDailyCapacity": zod.number().min(1).max(updateLocationBodyExpectedDailyCapacityMax).optional(),
+  "latitude": zod.number().min(updateLocationBodyLatitudeMin).max(updateLocationBodyLatitudeMax).nullish(),
+  "longitude": zod.number().min(updateLocationBodyLongitudeMin).max(updateLocationBodyLongitudeMax).nullish(),
+  "plannedOpeningDate": zod.string().regex(updateLocationBodyPlannedOpeningDateRegExp).nullish(),
   "status": zod.enum(['unassigned', 'active', 'suspended', 'maintenance']).optional(),
   "statusReason": zod.string().max(updateLocationBodyStatusReasonMax).optional()
 })
+
+export const updateLocationResponseLeaseExpiryDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateLocationResponseLandAreaSqmMin = 0;
+
+export const updateLocationResponseBuiltUpAreaSqmMin = 0;
+
+export const updateLocationResponsePlannedBayCountMin = 0;
+
+export const updateLocationResponseExpectedDailyCapacityMin = 0;
+
+export const updateLocationResponseLatitudeMin = -90;
+export const updateLocationResponseLatitudeMax = 90;
+
+export const updateLocationResponseLongitudeMin = -180;
+export const updateLocationResponseLongitudeMax = 180;
+
+export const updateLocationResponsePlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
 
 export const UpdateLocationResponse = zod.object({
   "id": zod.string().uuid(),
@@ -2836,8 +3149,21 @@ export const UpdateLocationResponse = zod.object({
   "contactName": zod.string(),
   "contactPhone": zod.string(),
   "contactEmail": zod.string(),
+  "developmentType": zod.enum(['company_owned', 'franchise', 'licensed', 'joint_venture']),
+  "legalEntityName": zod.string(),
+  "taxCode": zod.string(),
+  "businessRegistrationNumber": zod.string(),
+  "propertyOwnership": zod.enum(['owned', 'leased', 'subleased', 'other']),
+  "leaseExpiryDate": zod.string().regex(updateLocationResponseLeaseExpiryDateRegExp).nullable(),
+  "landAreaSqm": zod.number().min(updateLocationResponseLandAreaSqmMin).nullable(),
+  "builtUpAreaSqm": zod.number().min(updateLocationResponseBuiltUpAreaSqmMin).nullable(),
+  "plannedBayCount": zod.number().min(updateLocationResponsePlannedBayCountMin).nullable(),
+  "expectedDailyCapacity": zod.number().min(updateLocationResponseExpectedDailyCapacityMin).nullable(),
+  "latitude": zod.number().min(updateLocationResponseLatitudeMin).max(updateLocationResponseLatitudeMax).nullable(),
+  "longitude": zod.number().min(updateLocationResponseLongitudeMin).max(updateLocationResponseLongitudeMax).nullable(),
+  "plannedOpeningDate": zod.string().regex(updateLocationResponsePlannedOpeningDateRegExp).nullable(),
   "status": zod.string(),
-  "createdAt": zod.coerce.date().optional()
+  "createdAt": zod.coerce.date()
 })
 
 

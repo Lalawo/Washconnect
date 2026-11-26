@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   check,
   date,
+  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -15,7 +16,7 @@ import {
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { appUsersTable } from "./accessControl";
-import { districtsTable, locationsTable, partnersTable, provincesTable, wardsTable } from "./tenancy";
+import { brandsTable, districtsTable, locationsTable, partnersTable, provincesTable, wardsTable } from "./tenancy";
 import { washModelsTable } from "./locationMaster";
 
 export const franchiseApplicationsTable = pgTable(
@@ -153,6 +154,7 @@ export const franchiseLocationProposalsTable = pgTable(
   {
     id: uuid("id").primaryKey().defaultRandom(),
     partnerId: uuid("partner_id").notNull().references(() => partnersTable.id, { onDelete: "restrict" }),
+    brandId: uuid("brand_id").references(() => brandsTable.id, { onDelete: "restrict" }),
     locationId: uuid("location_id").references(() => locationsTable.id, { onDelete: "restrict" }),
     locationName: text("location_name").notNull(),
     address: text("address").notNull(),
@@ -160,6 +162,18 @@ export const franchiseLocationProposalsTable = pgTable(
     contactName: text("contact_name").notNull().default(""),
     contactPhone: text("contact_phone").notNull().default(""),
     contactEmail: text("contact_email").notNull().default(""),
+    developmentType: text("development_type").notNull().default("franchise"),
+    legalEntityName: text("legal_entity_name").notNull().default(""),
+    taxCode: text("tax_code").notNull().default(""),
+    businessRegistrationNumber: text("business_registration_number").notNull().default(""),
+    propertyOwnership: text("property_ownership").notNull().default("other"),
+    leaseExpiryDate: date("lease_expiry_date", { mode: "string" }),
+    landAreaSqm: integer("land_area_sqm"),
+    builtUpAreaSqm: integer("built_up_area_sqm"),
+    plannedBayCount: integer("planned_bay_count"),
+    expectedDailyCapacity: integer("expected_daily_capacity"),
+    latitude: doublePrecision("latitude"),
+    longitude: doublePrecision("longitude"),
     provinceId: uuid("province_id").notNull().references(() => provincesTable.id, { onDelete: "restrict" }),
     districtId: uuid("district_id"),
     wardId: uuid("ward_id"),
@@ -193,6 +207,22 @@ export const franchiseLocationProposalsTable = pgTable(
     check(
       "franchise_location_proposals_status_check",
       sql`${table.status} in ('submitted', 'needs_information', 'approved', 'rejected')`,
+    ),
+    check(
+      "franchise_location_proposals_development_type_check",
+      sql`${table.developmentType} in ('company_owned', 'franchise', 'licensed', 'joint_venture')`,
+    ),
+    check(
+      "franchise_location_proposals_property_ownership_check",
+      sql`${table.propertyOwnership} in ('owned', 'leased', 'subleased', 'other')`,
+    ),
+    check(
+      "franchise_location_proposals_coordinate_pair_check",
+      sql`(${table.latitude} is null and ${table.longitude} is null) or (${table.latitude} between -90 and 90 and ${table.longitude} between -180 and 180)`,
+    ),
+    check(
+      "franchise_location_proposals_nonnegative_site_capacity_check",
+      sql`(${table.landAreaSqm} is null or ${table.landAreaSqm} >= 0) and (${table.builtUpAreaSqm} is null or ${table.builtUpAreaSqm} >= 0) and (${table.plannedBayCount} is null or ${table.plannedBayCount} >= 0) and (${table.expectedDailyCapacity} is null or ${table.expectedDailyCapacity} >= 0)`,
     ),
     check(
       "franchise_location_proposals_district_required_for_ward_check",

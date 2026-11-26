@@ -28,6 +28,10 @@ import {
 import { ActionButton, Dialog, errorText, Feedback, FormField, Module, PageHeading, Panel, QueryState, StatusTag, SubmitLabel, isPartner, isSuperAdmin, textInputClass, useNotice, usePortalAuth } from "@/components/portal/PortalPrimitives";
 
 const locationStatuses = ["unassigned", "active", "suspended", "maintenance"] as const;
+const optionalNonnegativeInteger = (value: string) => value === "" || (Number.isSafeInteger(Number(value)) && Number(value) >= 0);
+const optionalLatitude = (value: string) => value === "" || (Number.isFinite(Number(value)) && Number(value) >= -90 && Number(value) <= 90);
+const optionalLongitude = (value: string) => value === "" || (Number.isFinite(Number(value)) && Number(value) >= -180 && Number(value) <= 180);
+const validContactPhone = (value: string) => value.replace(/\D/g, "").length >= 8;
 const isGoogleMapsLink = (value: string) => {
   try {
     const url = new URL(value.trim());
@@ -78,6 +82,19 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
   const [wardId, setWardId] = useState("");
   const [partnerId, setPartnerId] = useState("");
   const [brandId, setBrandId] = useState("");
+  const [developmentType, setDevelopmentType] = useState<"company_owned" | "franchise" | "licensed" | "joint_venture">("franchise");
+  const [legalEntityName, setLegalEntityName] = useState("");
+  const [taxCode, setTaxCode] = useState("");
+  const [businessRegistrationNumber, setBusinessRegistrationNumber] = useState("");
+  const [propertyOwnership, setPropertyOwnership] = useState<"owned" | "leased" | "subleased" | "other">("leased");
+  const [leaseExpiryDate, setLeaseExpiryDate] = useState("");
+  const [landAreaSqm, setLandAreaSqm] = useState("");
+  const [builtUpAreaSqm, setBuiltUpAreaSqm] = useState("");
+  const [plannedBayCount, setPlannedBayCount] = useState("1");
+  const [expectedDailyCapacity, setExpectedDailyCapacity] = useState("1");
+  const [latitude, setLatitude] = useState("");
+  const [longitude, setLongitude] = useState("");
+  const [plannedOpeningDate, setPlannedOpeningDate] = useState("");
   const [editPartnerId, setEditPartnerId] = useState("");
   const [editBrandId, setEditBrandId] = useState("");
   const [editStatus, setEditStatus] = useState("unassigned");
@@ -91,6 +108,19 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
   const [editProvinceId, setEditProvinceId] = useState("");
   const [editDistrictId, setEditDistrictId] = useState("");
   const [editWardId, setEditWardId] = useState("");
+  const [editDevelopmentType, setEditDevelopmentType] = useState<"company_owned" | "franchise" | "licensed" | "joint_venture">("franchise");
+  const [editLegalEntityName, setEditLegalEntityName] = useState("");
+  const [editTaxCode, setEditTaxCode] = useState("");
+  const [editBusinessRegistrationNumber, setEditBusinessRegistrationNumber] = useState("");
+  const [editPropertyOwnership, setEditPropertyOwnership] = useState<"owned" | "leased" | "subleased" | "other">("leased");
+  const [editLeaseExpiryDate, setEditLeaseExpiryDate] = useState("");
+  const [editLandAreaSqm, setEditLandAreaSqm] = useState("");
+  const [editBuiltUpAreaSqm, setEditBuiltUpAreaSqm] = useState("");
+  const [editPlannedBayCount, setEditPlannedBayCount] = useState("");
+  const [editExpectedDailyCapacity, setEditExpectedDailyCapacity] = useState("");
+  const [editLatitude, setEditLatitude] = useState("");
+  const [editLongitude, setEditLongitude] = useState("");
+  const [editPlannedOpeningDate, setEditPlannedOpeningDate] = useState("");
   const addressProvinceId = editing ? editProvinceId : createOpen ? provinceId : "";
   const addressDistrictId = editing ? editDistrictId : createOpen ? districtId : "";
   const districtsQuery = useListDistricts(
@@ -107,7 +137,7 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
   const activeProvinces = provinces.filter((province) => province.status === "active" && activeRegionIds.has(province.regionId));
   const locations = (locationsQuery.data ?? []).filter((location) =>
     (!statusFilter || location.status === statusFilter) &&
-    `${location.locationName} ${location.locationCode} ${location.address} ${provinces.find((item) => item.id === location.provinceId)?.provinceName ?? ""} ${districtsQuery.data?.find((item) => item.id === location.districtId)?.districtName ?? ""} ${wardsQuery.data?.find((item) => item.id === location.wardId)?.wardName ?? ""}`.toLowerCase().includes(search.toLowerCase()),
+    `${location.locationName} ${location.locationCode} ${location.address} ${location.legalEntityName} ${location.taxCode} ${partnersQuery.data?.find(item => item.id === location.partnerId)?.partnerName ?? ""} ${brandsQuery.data?.find(item => item.id === location.brandId)?.brandName ?? ""} ${provinces.find((item) => item.id === location.provinceId)?.provinceName ?? ""} ${districtsQuery.data?.find((item) => item.id === location.districtId)?.districtName ?? ""} ${wardsQuery.data?.find((item) => item.id === location.wardId)?.wardName ?? ""}`.toLowerCase().includes(search.toLowerCase()),
   );
   const statusCounts = locationStatuses.map((status) => ({
     status,
@@ -142,17 +172,35 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
       setNotice({ message: "Tên và mã địa điểm phải có ít nhất 2 ký tự.", error: true });
       return;
     }
+    if (address.trim().length < 3 || !provinceId) {
+      setNotice({ message: "Nhập địa chỉ chi tiết và chọn tỉnh/thành của trạm.", error: true });
+      return;
+    }
+    if (contactName.trim().length < 2 || !validContactPhone(contactPhone.trim())) {
+      setNotice({ message: "Nhập tên và số điện thoại hợp lệ của người phụ trách trạm.", error: true });
+      return;
+    }
     if (!washModelId || !isGoogleMapsLink(googleMapsUrl)) {
       setNotice({ message: "Chọn Wash Model chuẩn và nhập liên kết Google Maps hợp lệ.", error: true });
+      return;
+    }
+    if (!Number.isInteger(Number(plannedBayCount)) || Number(plannedBayCount) < 1 || Number(plannedBayCount) > 500 ||
+      !Number.isInteger(Number(expectedDailyCapacity)) || Number(expectedDailyCapacity) < 1 || Number(expectedDailyCapacity) > 100000 ||
+      !optionalNonnegativeInteger(landAreaSqm) || !optionalNonnegativeInteger(builtUpAreaSqm) ||
+      (Boolean(latitude) !== Boolean(longitude)) ||
+      !optionalLatitude(latitude) || !optionalLongitude(longitude) ||
+      (latitude !== "" && (!Number.isFinite(Number(latitude)) || Number(latitude) < -90 || Number(latitude) > 90)) ||
+      (longitude !== "" && (!Number.isFinite(Number(longitude)) || Number(longitude) < -180 || Number(longitude) > 180))) {
+      setNotice({ message: "Kiểm tra diện tích, số khoang, công suất và cặp tọa độ trong giới hạn cho phép.", error: true });
       return;
     }
     if (contactEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail.trim())) {
       setNotice({ message: "Email liên hệ không hợp lệ.", error: true });
       return;
     }
-    create.mutate({ data: { locationName: name.trim(), locationCode: code.trim(), address: address.trim(), googleMapsUrl: googleMapsUrl.trim(), contactName: contactName.trim(), contactPhone: contactPhone.trim(), contactEmail: contactEmail.trim(), washModelId, provinceId: provinceId || null, districtId: districtId || null, wardId: wardId || null, ...(partnerId ? { partnerId } : {}), ...(brandId ? { brandId } : {}) } }, {
+    create.mutate({ data: { locationName: name.trim(), locationCode: code.trim(), address: address.trim(), googleMapsUrl: googleMapsUrl.trim(), contactName: contactName.trim(), contactPhone: contactPhone.trim(), contactEmail: contactEmail.trim(), washModelId, provinceId, districtId: districtId || null, wardId: wardId || null, partnerId: partnerId || null, brandId: brandId || null, developmentType, legalEntityName, taxCode, businessRegistrationNumber, propertyOwnership, leaseExpiryDate: leaseExpiryDate || null, landAreaSqm: landAreaSqm ? Number(landAreaSqm) : null, builtUpAreaSqm: builtUpAreaSqm ? Number(builtUpAreaSqm) : null, plannedBayCount: Number(plannedBayCount), expectedDailyCapacity: Number(expectedDailyCapacity), latitude: latitude ? Number(latitude) : null, longitude: longitude ? Number(longitude) : null, plannedOpeningDate: plannedOpeningDate || null } }, {
       onSuccess: () => {
-        refreshLocations(); setCreateOpen(false); setName(""); setCode(""); setAddress(""); setGoogleMapsUrl(""); setContactName(""); setContactPhone(""); setContactEmail(""); setWashModelId(""); setProvinceId(""); setDistrictId(""); setWardId(""); setPartnerId(""); setBrandId("");
+        refreshLocations(); setCreateOpen(false); setName(""); setCode(""); setAddress(""); setGoogleMapsUrl(""); setContactName(""); setContactPhone(""); setContactEmail(""); setWashModelId(""); setProvinceId(""); setDistrictId(""); setWardId(""); setPartnerId(""); setBrandId(""); setLegalEntityName(""); setTaxCode(""); setBusinessRegistrationNumber(""); setLeaseExpiryDate(""); setLandAreaSqm(""); setBuiltUpAreaSqm(""); setPlannedBayCount("1"); setExpectedDailyCapacity("1"); setLatitude(""); setLongitude(""); setPlannedOpeningDate("");
         setNotice({ message: "Đã tạo địa điểm." });
       },
       onError: (error) => setNotice({ message: `Không thể tạo địa điểm. ${errorText(error)}`, error: true }),
@@ -161,8 +209,8 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
 
   const saveAssignment = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!editing || editName.trim().length < 2) {
-      setNotice({ message: "Tên địa điểm phải có ít nhất 2 ký tự.", error: true });
+    if (!editing || editName.trim().length < 2 || editAddress.trim().length < 3 || !editProvinceId) {
+      setNotice({ message: "Tên, địa chỉ chi tiết và tỉnh/thành là bắt buộc.", error: true });
       return;
     }
     if (!isGoogleMapsLink(editGoogleMapsUrl)) {
@@ -171,6 +219,15 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
     }
     if (editContactEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(editContactEmail.trim())) {
       setNotice({ message: "Email liên hệ không hợp lệ.", error: true });
+      return;
+    }
+    if ((editContactName.trim() && editContactName.trim().length < 2) ||
+      (editContactPhone.trim() && !validContactPhone(editContactPhone.trim())) ||
+      !optionalNonnegativeInteger(editLandAreaSqm) || !optionalNonnegativeInteger(editBuiltUpAreaSqm) ||
+      (editPlannedBayCount !== "" && (!Number.isInteger(Number(editPlannedBayCount)) || Number(editPlannedBayCount) < 1 || Number(editPlannedBayCount) > 500)) ||
+      (editExpectedDailyCapacity !== "" && (!Number.isInteger(Number(editExpectedDailyCapacity)) || Number(editExpectedDailyCapacity) < 1 || Number(editExpectedDailyCapacity) > 100000)) ||
+      (Boolean(editLatitude) !== Boolean(editLongitude)) || !optionalLatitude(editLatitude) || !optionalLongitude(editLongitude)) {
+      setNotice({ message: "Kiểm tra liên hệ, diện tích, công suất và cặp tọa độ trước khi lưu.", error: true });
       return;
     }
     if (admin && editStatus !== editing.status && editStatusReason.trim().length < 3) {
@@ -187,6 +244,19 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
       provinceId: editProvinceId || null,
       districtId: editDistrictId || null,
       wardId: editWardId || null,
+      developmentType: editDevelopmentType,
+      legalEntityName: editLegalEntityName,
+      taxCode: editTaxCode,
+      businessRegistrationNumber: editBusinessRegistrationNumber,
+      propertyOwnership: editPropertyOwnership,
+      leaseExpiryDate: editLeaseExpiryDate || null,
+      landAreaSqm: editLandAreaSqm ? Number(editLandAreaSqm) : null,
+      builtUpAreaSqm: editBuiltUpAreaSqm ? Number(editBuiltUpAreaSqm) : null,
+      plannedBayCount: editPlannedBayCount ? Number(editPlannedBayCount) : undefined,
+      expectedDailyCapacity: editExpectedDailyCapacity ? Number(editExpectedDailyCapacity) : undefined,
+      latitude: editLatitude ? Number(editLatitude) : null,
+      longitude: editLongitude ? Number(editLongitude) : null,
+      plannedOpeningDate: editPlannedOpeningDate || null,
       ...(admin ? {
         partnerId: editPartnerId || null,
         brandId: editBrandId || null,
@@ -213,6 +283,19 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
     setEditProvinceId(location.provinceId ?? "");
     setEditDistrictId(location.districtId ?? "");
     setEditWardId(location.wardId ?? "");
+    setEditDevelopmentType(location.developmentType ?? "franchise");
+    setEditLegalEntityName(location.legalEntityName);
+    setEditTaxCode(location.taxCode);
+    setEditBusinessRegistrationNumber(location.businessRegistrationNumber);
+    setEditPropertyOwnership(location.propertyOwnership ?? "other");
+    setEditLeaseExpiryDate(location.leaseExpiryDate ?? "");
+    setEditLandAreaSqm(location.landAreaSqm == null ? "" : String(location.landAreaSqm));
+    setEditBuiltUpAreaSqm(location.builtUpAreaSqm == null ? "" : String(location.builtUpAreaSqm));
+    setEditPlannedBayCount(location.plannedBayCount == null ? "" : String(location.plannedBayCount));
+    setEditExpectedDailyCapacity(location.expectedDailyCapacity == null ? "" : String(location.expectedDailyCapacity));
+    setEditLatitude(location.latitude == null ? "" : String(location.latitude));
+    setEditLongitude(location.longitude == null ? "" : String(location.longitude));
+    setEditPlannedOpeningDate(location.plannedOpeningDate?.slice(0, 10) ?? "");
     setEditPartnerId(location.partnerId ?? "");
     setEditBrandId(location.brandId ?? "");
     setEditStatus(location.status);
@@ -244,19 +327,34 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
     {!admin && !partner ? <Panel className="p-8 text-center"><p className="text-sm font-semibold text-[#334b4d]">{authQuery.isLoading ? "Đang kiểm tra quyền truy cập…" : "Bạn không có quyền xem địa điểm"}</p><p className="mt-1 text-xs text-[#7b8e8c]">Địa điểm chỉ hiển thị với Quản trị viên cấp cao và đối tác được phân công.</p></Panel> : (
         <Panel className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-[#e4ece9] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"><div><h2 className="font-semibold text-[#2c4547]">{statusView ? "Danh sách theo trạng thái" : "Danh mục địa điểm"}</h2><p className="mt-1 text-xs text-[#82918f]">{locations.length} bản ghi trong phạm vi hiện tại</p></div><div className="flex w-full flex-col gap-2 sm:max-w-xl sm:flex-row">{statusView && <select value={statusFilter} onChange={(event) => updateStatusFilter(event.target.value)} className={textInputClass()} aria-label="Lọc trạng thái địa điểm" data-testid="select-location-status-filter"><option value="">Mọi trạng thái</option>{locationStatuses.map((status) => <option key={status} value={status}>{status === "unassigned" ? "Chưa phân công" : status === "active" ? "Đang hoạt động" : status === "suspended" ? "Tạm ngưng" : "Bảo trì"}</option>)}</select>}<label className="relative w-full sm:max-w-xs"><Search className="absolute left-3 top-2.5 h-4 w-4 text-[#8ba09d]" /><input value={search} onChange={(event) => setSearch(event.target.value)} className={`${textInputClass()} pl-9`} placeholder="Tìm địa điểm" aria-label="Tìm địa điểm" data-testid="input-search-locations" /></label></div></div>
-        {locationsQuery.isLoading ? <QueryState loading onRetry={() => void locationsQuery.refetch()} /> : locationsQuery.isError ? <QueryState loading={false} error={locationsQuery.error} onRetry={() => void locationsQuery.refetch()} /> : locations.length ? <div className="overflow-x-auto"><table className="w-full min-w-[1180px] text-left"><thead><tr className="bg-[#f2f7f5] text-[10px] uppercase tracking-[.14em] text-[#718481]"><th className="px-5 py-3 font-bold">Địa điểm</th><th className="px-5 py-3 font-bold">Đối tác</th><th className="px-5 py-3 font-bold">Thương hiệu</th><th className="px-5 py-3 font-bold">Địa chỉ / bản đồ</th><th className="px-5 py-3 font-bold">Tỉnh / thành</th><th className="px-5 py-3 font-bold">Khu vực</th><th className="px-5 py-3 font-bold">Trạng thái</th><th className="px-5 py-3 font-bold">Mã chi nhánh cũ</th><th className="px-5 py-3" /></tr></thead><tbody className="divide-y divide-[#edf1ef]">{locations.map((location) => <tr key={location.id} data-testid={`location-row-${location.id}`}><td className="px-5 py-4"><p className="font-semibold text-[#2e4648]">{location.locationName}</p><p className="mt-1 font-mono text-[10px] text-[#839492]">{location.locationCode}</p></td><td className="px-5 py-4 text-sm text-[#526c6b]">{partnerName(location.partnerId)}</td><td className="px-5 py-4 text-sm text-[#526c6b]">{brandName(location.brandId)}</td><td className="max-w-[260px] px-5 py-4 text-xs text-[#718481]"><p className="truncate">{location.address || "Chưa có địa chỉ"}</p>{location.googleMapsUrl && <a href={location.googleMapsUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#478173] hover:underline">Mở Google Maps <Link2 className="h-3 w-3" /></a>}</td><td className="px-5 py-4 text-sm text-[#526c6b]">{provinceName(location.provinceId)}</td><td className="px-5 py-4 text-sm text-[#526c6b]">{regionName(location.provinceId)}</td><td className="px-5 py-4"><StatusTag value={location.status} /></td><td className="px-5 py-4 font-mono text-xs text-[#718481]">{location.legacyBranchId ?? "—"}</td><td className="px-5 py-4 text-right"><div className="flex justify-end gap-1">{partner && <Link href={`/site-360/${location.id}`} className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] hover:bg-[#eef6f3]">Site 360</Link>}<Link href={`/location-setup?locationId=${location.id}`} className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] hover:bg-[#eef6f3]"><Settings2 className="h-3.5 w-3.5" />Cấu hình</Link>{(admin || canEditScopedLocations) && <button type="button" className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] hover:bg-[#eef6f3]" onClick={() => openEdit(location)} data-testid={`button-edit-assignment-${location.id}`}>{admin ? <Settings2 className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}{admin ? "Phân công" : "Sửa hồ sơ"}</button>}</div></td></tr>)}</tbody></table></div> : <QueryState loading={false} onRetry={() => void locationsQuery.refetch()} empty emptyTitle={search || statusFilter ? "Không tìm thấy địa điểm phù hợp" : "Chưa có địa điểm trong phạm vi này"} />}
+         {locationsQuery.isLoading ? <QueryState loading onRetry={() => void locationsQuery.refetch()} /> : locationsQuery.isError ? <QueryState loading={false} error={locationsQuery.error} onRetry={() => void locationsQuery.refetch()} /> : locations.length ? <div className="overflow-x-auto"><table className="w-full min-w-[1180px] text-left"><thead><tr className="bg-[#f2f7f5] text-[10px] uppercase tracking-[.14em] text-[#718481]"><th className="px-5 py-3 font-bold">Địa điểm</th><th className="px-5 py-3 font-bold">Đối tác</th><th className="px-5 py-3 font-bold">Thương hiệu</th><th className="px-5 py-3 font-bold">Địa chỉ / bản đồ</th><th className="px-5 py-3 font-bold">Tỉnh / thành</th><th className="px-5 py-3 font-bold">Khu vực</th><th className="px-5 py-3 font-bold">Trạng thái</th><th className="px-5 py-3 font-bold">Mã chi nhánh cũ</th><th className="px-5 py-3" /></tr></thead><tbody className="divide-y divide-[#edf1ef]">{locations.map((location) => <tr key={location.id} data-testid={`location-row-${location.id}`}><td className="px-5 py-4"><p className="font-semibold text-[#2e4648]">{location.locationName}</p><p className="mt-1 font-mono text-[10px] text-[#839492]">{location.locationCode}</p></td><td className="px-5 py-4 text-sm text-[#526c6b]">{partnerName(location.partnerId)}</td><td className="px-5 py-4 text-sm text-[#526c6b]">{brandName(location.brandId)}</td><td className="max-w-[260px] px-5 py-4 text-xs text-[#718481]"><p className="truncate">{location.address || "Chưa có địa chỉ"}</p>{location.googleMapsUrl && <a href={location.googleMapsUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#478173] hover:underline">Mở Google Maps <Link2 className="h-3 w-3" /></a>}</td><td className="px-5 py-4 text-sm text-[#526c6b]">{provinceName(location.provinceId)}</td><td className="px-5 py-4 text-sm text-[#526c6b]">{regionName(location.provinceId)}</td><td className="px-5 py-4"><StatusTag value={location.status} /></td><td className="px-5 py-4 font-mono text-xs text-[#718481]">{location.legacyBranchId ?? "—"}</td><td className="px-5 py-4 text-right"><div className="flex justify-end gap-1">{(partner || admin) && <Link href={`/site-360/${location.id}`} className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] hover:bg-[#eef6f3]">Site 360</Link>}<Link href={`/location-setup?locationId=${location.id}`} className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] hover:bg-[#eef6f3]"><Settings2 className="h-3.5 w-3.5" />Cấu hình</Link>{(admin || canEditScopedLocations) && <button type="button" className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] hover:bg-[#eef6f3]" onClick={() => openEdit(location)} data-testid={`button-edit-assignment-${location.id}`}>{admin ? <Settings2 className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}{admin ? "Phân công" : "Sửa hồ sơ"}</button>}</div></td></tr>)}</tbody></table></div> : <QueryState loading={false} onRetry={() => void locationsQuery.refetch()} empty emptyTitle={search || statusFilter ? "Không tìm thấy địa điểm phù hợp" : "Chưa có địa điểm trong phạm vi này"} />}
       </Panel>
     )}
     {createOpen && <Dialog title="Tạo địa điểm" onClose={() => setCreateOpen(false)}><form noValidate onSubmit={submitCreate} className="space-y-4">
       <p className="text-sm leading-6 text-[#718381]">Thêm hồ sơ địa điểm vào mạng lưới và chọn tỉnh/thành để tổng hợp theo khu vực.</p>
       <FormField label="Tên địa điểm"><input required minLength={2} maxLength={200} value={name} onChange={(event) => setName(event.target.value)} className={textInputClass()} placeholder="Tên cơ sở" data-testid="input-location-name" /></FormField>
       <FormField label="Mã địa điểm"><input required minLength={2} maxLength={50} value={code} onChange={(event) => setCode(event.target.value)} className={`${textInputClass()} font-mono uppercase`} placeholder="MA-DIA-DIEM" data-testid="input-location-code" /></FormField>
-      <FormField label="Địa chỉ"><input maxLength={500} value={address} onChange={(event) => setAddress(event.target.value)} className={textInputClass()} placeholder="Đường, quận/huyện, tỉnh/thành phố" data-testid="input-location-address" /></FormField>
+       <FormField label="Địa chỉ chi tiết"><input required minLength={3} maxLength={500} value={address} onChange={(event) => setAddress(event.target.value)} className={textInputClass()} placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố" data-testid="input-location-address" /></FormField>
       <FormField label="Liên kết vị trí Google Maps" hint="Dán liên kết chia sẻ vị trí từ Google Maps."><input type="url" required maxLength={2000} value={googleMapsUrl} onChange={(event) => setGoogleMapsUrl(event.target.value)} className={textInputClass()} placeholder="https://maps.google.com/..." data-testid="input-location-google-maps-url" /></FormField>
       <FormField label="Wash Model chuẩn"><select required value={washModelId} onChange={(event) => setWashModelId(event.target.value)} className={textInputClass()} data-testid="select-location-wash-model"><option value="">Chọn Wash Model</option>{(washModelsQuery.data ?? []).filter((model) => model.status === "active" && model.platformModelCode).map((model) => <option key={model.id} value={model.id}>{model.modelName} · {model.modelCode} ({model.platformModelCode === "SELF_WASH" ? "Tự phục vụ" : "Tự động"})</option>)}</select></FormField>
-      <div className="grid gap-3 sm:grid-cols-2"><FormField label="Người liên hệ"><input maxLength={200} value={contactName} onChange={(event) => setContactName(event.target.value)} className={textInputClass()} data-testid="input-location-contact-name" /></FormField><FormField label="Điện thoại liên hệ"><input type="tel" maxLength={40} value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} className={textInputClass()} data-testid="input-location-contact-phone" /></FormField></div>
+       <div className="grid gap-3 sm:grid-cols-2"><FormField label="Người liên hệ"><input required minLength={2} maxLength={200} value={contactName} onChange={(event) => setContactName(event.target.value)} className={textInputClass()} data-testid="input-location-contact-name" /></FormField><FormField label="Điện thoại liên hệ"><input required type="tel" minLength={8} maxLength={40} value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} className={textInputClass()} data-testid="input-location-contact-phone" /></FormField></div>
       <FormField label="Email liên hệ"><input type="email" maxLength={320} value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} className={textInputClass()} data-testid="input-location-contact-email" /></FormField>
-      <FormField label="Tỉnh / thành phố"><select value={provinceId} onChange={(event) => { setProvinceId(event.target.value); setDistrictId(""); setWardId(""); }} className={textInputClass()} data-testid="select-location-province"><option value="">Chưa xác định</option>{activeProvinces.map((province) => <option key={province.id} value={province.id}>{province.provinceName} · {regionsQuery.data?.find((item) => item.id === province.regionId)?.regionName ?? "Khu vực"}</option>)}</select></FormField>
+      <section className="rounded-xl border border-[#dce8e1] bg-[#f8fbf8] p-4"><h3 className="mb-3 text-xs font-bold uppercase tracking-[.08em] text-[#47796d]">Master data · pháp lý & năng lực</h3><div className="grid gap-3 sm:grid-cols-2">
+        <FormField label="Hình thức phát triển"><select value={developmentType} onChange={event => setDevelopmentType(event.target.value as typeof developmentType)} className={textInputClass()} data-testid="select-location-development-type"><option value="company_owned">Công ty sở hữu</option><option value="franchise">Nhượng quyền</option><option value="licensed">Cấp phép</option><option value="joint_venture">Liên doanh</option></select></FormField>
+        <FormField label="Chủ thể pháp lý"><input value={legalEntityName} onChange={event => setLegalEntityName(event.target.value)} className={textInputClass()} data-testid="input-location-legal-entity"/></FormField>
+        <FormField label="Mã số thuế"><input value={taxCode} onChange={event => setTaxCode(event.target.value)} className={textInputClass()} data-testid="input-location-tax-code"/></FormField>
+        <FormField label="Số đăng ký kinh doanh"><input value={businessRegistrationNumber} onChange={event => setBusinessRegistrationNumber(event.target.value)} className={textInputClass()} data-testid="input-location-registration-number"/></FormField>
+        <FormField label="Quyền sở hữu"><select value={propertyOwnership} onChange={event => setPropertyOwnership(event.target.value as typeof propertyOwnership)} className={textInputClass()} data-testid="select-location-ownership"><option value="owned">Sở hữu</option><option value="leased">Thuê</option><option value="subleased">Thuê lại</option><option value="other">Khác</option></select></FormField>
+        <FormField label="Ngày hết hạn thuê"><input type="date" value={leaseExpiryDate} onChange={event => setLeaseExpiryDate(event.target.value)} className={textInputClass()} data-testid="input-location-lease-expiry"/></FormField>
+         <FormField label="Diện tích đất (m²)"><input type="number" min="0" step="1" value={landAreaSqm} onChange={event => setLandAreaSqm(event.target.value)} className={textInputClass()} data-testid="input-location-land-area"/></FormField>
+         <FormField label="Diện tích xây dựng (m²)"><input type="number" min="0" step="1" value={builtUpAreaSqm} onChange={event => setBuiltUpAreaSqm(event.target.value)} className={textInputClass()} data-testid="input-location-built-area"/></FormField>
+        <FormField label="Số khoang dự kiến"><input required type="number" min="1" max="500" value={plannedBayCount} onChange={event => setPlannedBayCount(event.target.value)} className={textInputClass()} data-testid="input-location-planned-bays"/></FormField>
+        <FormField label="Công suất dự kiến / ngày"><input required type="number" min="1" max="100000" value={expectedDailyCapacity} onChange={event => setExpectedDailyCapacity(event.target.value)} className={textInputClass()} data-testid="input-location-daily-capacity"/></FormField>
+        <FormField label="Vĩ độ"><input type="number" min="-90" max="90" step="any" value={latitude} onChange={event => setLatitude(event.target.value)} className={textInputClass()} data-testid="input-location-latitude"/></FormField>
+        <FormField label="Kinh độ"><input type="number" min="-180" max="180" step="any" value={longitude} onChange={event => setLongitude(event.target.value)} className={textInputClass()} data-testid="input-location-longitude"/></FormField>
+        <FormField label="Ngày khai trương dự kiến"><input type="date" value={plannedOpeningDate} onChange={event => setPlannedOpeningDate(event.target.value)} className={textInputClass()} data-testid="input-location-opening-date"/></FormField>
+      </div></section>
+       <FormField label="Tỉnh / thành phố"><select required value={provinceId} onChange={(event) => { setProvinceId(event.target.value); setDistrictId(""); setWardId(""); }} className={textInputClass()} data-testid="select-location-province"><option value="">Chọn tỉnh/thành</option>{activeProvinces.map((province) => <option key={province.id} value={province.id}>{province.provinceName} · {regionsQuery.data?.find((item) => item.id === province.regionId)?.regionName ?? "Khu vực"}</option>)}</select></FormField>
       {provinceId && <FormField label="Quận / huyện"><select value={districtId} onChange={(event) => { setDistrictId(event.target.value); setWardId(""); }} className={textInputClass()} disabled={districtsQuery.isLoading || districtsQuery.isError} data-testid="select-location-district"><option value="">Chưa chọn</option>{(districtsQuery.data ?? []).map((district) => <option key={district.id} value={district.id}>{district.districtName}</option>)}</select></FormField>}
       {districtId && <FormField label="Phường / xã"><select value={wardId} onChange={(event) => setWardId(event.target.value)} className={textInputClass()} disabled={wardsQuery.isLoading || wardsQuery.isError} data-testid="select-location-ward"><option value="">Chưa chọn</option>{(wardsQuery.data ?? []).map((ward) => <option key={ward.id} value={ward.id}>{ward.wardName}</option>)}</select></FormField>}
       {districtsQuery.isError && provinceId && <Feedback message="Không thể tải quận/huyện của tỉnh đã chọn." error />}
@@ -275,8 +373,23 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
       <FormField label="Tên địa điểm"><input value={editName} onChange={(event) => setEditName(event.target.value)} required minLength={2} maxLength={200} className={textInputClass()} data-testid="input-edit-location-name" /></FormField>
       <FormField label="Địa chỉ"><input value={editAddress} onChange={(event) => setEditAddress(event.target.value)} maxLength={500} className={textInputClass()} data-testid="input-edit-location-address" /></FormField>
       <FormField label="Liên kết Google Maps"><input type="url" required maxLength={2000} value={editGoogleMapsUrl} onChange={(event) => setEditGoogleMapsUrl(event.target.value)} className={textInputClass()} data-testid="input-edit-location-google-maps-url" /></FormField>
-      <div className="grid gap-3 sm:grid-cols-2"><FormField label="Người liên hệ"><input maxLength={200} value={editContactName} onChange={(event) => setEditContactName(event.target.value)} className={textInputClass()} data-testid="input-edit-location-contact-name" /></FormField><FormField label="Điện thoại liên hệ"><input type="tel" maxLength={40} value={editContactPhone} onChange={(event) => setEditContactPhone(event.target.value)} className={textInputClass()} data-testid="input-edit-location-contact-phone" /></FormField></div>
+       <div className="grid gap-3 sm:grid-cols-2"><FormField label="Người liên hệ"><input minLength={2} maxLength={200} value={editContactName} onChange={(event) => setEditContactName(event.target.value)} className={textInputClass()} data-testid="input-edit-location-contact-name" /></FormField><FormField label="Điện thoại liên hệ"><input type="tel" minLength={8} maxLength={40} value={editContactPhone} onChange={(event) => setEditContactPhone(event.target.value)} className={textInputClass()} data-testid="input-edit-location-contact-phone" /></FormField></div>
       <FormField label="Email liên hệ"><input type="email" maxLength={320} value={editContactEmail} onChange={(event) => setEditContactEmail(event.target.value)} className={textInputClass()} data-testid="input-edit-location-contact-email" /></FormField>
+      <section className="rounded-xl border border-[#dce8e1] bg-[#f8fbf8] p-4"><h3 className="mb-3 text-xs font-bold uppercase tracking-[.08em] text-[#47796d]">Master data · pháp lý & năng lực</h3><div className="grid gap-3 sm:grid-cols-2">
+        <FormField label="Hình thức phát triển"><select value={editDevelopmentType} onChange={event => setEditDevelopmentType(event.target.value as typeof editDevelopmentType)} className={textInputClass()} data-testid="select-edit-location-development-type"><option value="company_owned">Công ty sở hữu</option><option value="franchise">Nhượng quyền</option><option value="licensed">Cấp phép</option><option value="joint_venture">Liên doanh</option></select></FormField>
+        <FormField label="Chủ thể pháp lý"><input value={editLegalEntityName} onChange={event => setEditLegalEntityName(event.target.value)} className={textInputClass()} data-testid="input-edit-location-legal-entity"/></FormField>
+        <FormField label="Mã số thuế"><input value={editTaxCode} onChange={event => setEditTaxCode(event.target.value)} className={textInputClass()} data-testid="input-edit-location-tax-code"/></FormField>
+        <FormField label="Số đăng ký kinh doanh"><input value={editBusinessRegistrationNumber} onChange={event => setEditBusinessRegistrationNumber(event.target.value)} className={textInputClass()} data-testid="input-edit-location-registration-number"/></FormField>
+        <FormField label="Quyền sở hữu"><select value={editPropertyOwnership} onChange={event => setEditPropertyOwnership(event.target.value as typeof editPropertyOwnership)} className={textInputClass()} data-testid="select-edit-location-ownership"><option value="owned">Sở hữu</option><option value="leased">Thuê</option><option value="subleased">Thuê lại</option><option value="other">Khác</option></select></FormField>
+        <FormField label="Ngày hết hạn thuê"><input type="date" value={editLeaseExpiryDate} onChange={event => setEditLeaseExpiryDate(event.target.value)} className={textInputClass()} data-testid="input-edit-location-lease-expiry"/></FormField>
+         <FormField label="Diện tích đất (m²)"><input type="number" min="0" step="1" value={editLandAreaSqm} onChange={event => setEditLandAreaSqm(event.target.value)} className={textInputClass()} data-testid="input-edit-location-land-area"/></FormField>
+         <FormField label="Diện tích xây dựng (m²)"><input type="number" min="0" step="1" value={editBuiltUpAreaSqm} onChange={event => setEditBuiltUpAreaSqm(event.target.value)} className={textInputClass()} data-testid="input-edit-location-built-area"/></FormField>
+        <FormField label="Số khoang dự kiến"><input type="number" min="1" max="500" value={editPlannedBayCount} onChange={event => setEditPlannedBayCount(event.target.value)} className={textInputClass()} data-testid="input-edit-location-planned-bays"/></FormField>
+        <FormField label="Công suất dự kiến / ngày"><input type="number" min="1" max="100000" value={editExpectedDailyCapacity} onChange={event => setEditExpectedDailyCapacity(event.target.value)} className={textInputClass()} data-testid="input-edit-location-daily-capacity"/></FormField>
+        <FormField label="Vĩ độ"><input type="number" min="-90" max="90" step="any" value={editLatitude} onChange={event => setEditLatitude(event.target.value)} className={textInputClass()} data-testid="input-edit-location-latitude"/></FormField>
+        <FormField label="Kinh độ"><input type="number" min="-180" max="180" step="any" value={editLongitude} onChange={event => setEditLongitude(event.target.value)} className={textInputClass()} data-testid="input-edit-location-longitude"/></FormField>
+        <FormField label="Ngày khai trương dự kiến"><input type="date" value={editPlannedOpeningDate} onChange={event => setEditPlannedOpeningDate(event.target.value)} className={textInputClass()} data-testid="input-edit-location-opening-date"/></FormField>
+      </div></section>
       <FormField label="Tỉnh / thành phố"><select value={editProvinceId} onChange={(event) => { setEditProvinceId(event.target.value); setEditDistrictId(""); setEditWardId(""); }} className={textInputClass()} data-testid="select-edit-location-province"><option value="">Chưa xác định</option>{activeProvinces.map((province) => <option key={province.id} value={province.id}>{province.provinceName} · {regionsQuery.data?.find((item) => item.id === province.regionId)?.regionName ?? "Khu vực"}</option>)}</select></FormField>
       {editProvinceId && <FormField label="Quận / huyện"><select value={editDistrictId} onChange={(event) => { setEditDistrictId(event.target.value); setEditWardId(""); }} className={textInputClass()} disabled={districtsQuery.isLoading || districtsQuery.isError} data-testid="select-edit-location-district"><option value="">Chưa chọn</option>{(districtsQuery.data ?? []).map((district) => <option key={district.id} value={district.id}>{district.districtName}</option>)}</select></FormField>}
       {editDistrictId && <FormField label="Phường / xã"><select value={editWardId} onChange={(event) => setEditWardId(event.target.value)} className={textInputClass()} disabled={wardsQuery.isLoading || wardsQuery.isError} data-testid="select-edit-location-ward"><option value="">Chưa chọn</option>{(wardsQuery.data ?? []).map((ward) => <option key={ward.id} value={ward.id}>{ward.wardName}</option>)}</select></FormField>}

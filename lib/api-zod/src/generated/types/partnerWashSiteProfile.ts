@@ -5,6 +5,8 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { PartnerWashSiteProfileDevelopmentType } from './partnerWashSiteProfileDevelopmentType';
+import type { PartnerWashSiteProfilePropertyOwnership } from './partnerWashSiteProfilePropertyOwnership';
 
 export interface PartnerWashSiteProfile {
   id: string;
@@ -13,6 +15,57 @@ export interface PartnerWashSiteProfile {
   locationCode: string;
   locationName: string;
   address: string;
+  googleMapsUrl: string;
+  contactName: string;
+  contactPhone: string;
+  contactEmail: string;
+  developmentType: PartnerWashSiteProfileDevelopmentType;
+  legalEntityName: string;
+  taxCode: string;
+  businessRegistrationNumber: string;
+  propertyOwnership: PartnerWashSiteProfilePropertyOwnership;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  leaseExpiryDate: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  landAreaSqm: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  builtUpAreaSqm: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  plannedBayCount: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  expectedDailyCapacity: number | null;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude: number | null;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  plannedOpeningDate: string | null;
   status: string;
   /** @nullable */
   brandId: string | null;

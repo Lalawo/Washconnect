@@ -1,16 +1,20 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
-import { Clock3, Plus, Save, Settings2, Trash2 } from "lucide-react";
+import { Clock3, MapPin, Plus, Save, Settings2, Trash2 } from "lucide-react";
 import {
   getGetLocationConfigurationQueryKey,
   getListDevicesQueryKey,
   getListLocationsQueryKey,
+  getListPartnersQueryKey,
+  getListBrandsQueryKey,
   getListWashModelsQueryKey,
   useCreateWashModel,
   useGetLocationConfiguration,
   useListDevices,
   useListLocations,
+  useListPartners,
+  useListBrands,
   useListWashModels,
   useUpdateLocationConfiguration,
   useUpdateWashModel,
@@ -110,6 +114,8 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
   const admin = isSuperAdmin(auth);
   const partner = isPartner(auth);
   const locationsQuery = useListLocations({ query: { queryKey: getListLocationsQueryKey(), enabled: admin || partner } });
+  const partnersQuery = useListPartners({ query: { queryKey: getListPartnersQueryKey(), enabled: admin || partner } });
+  const brandsQuery = useListBrands({ query: { queryKey: getListBrandsQueryKey(), enabled: admin || partner } });
   const locations = locationsQuery.data ?? [];
   const initialLocationId = new URLSearchParams(window.location.search).get("locationId") ?? "";
   const [locationId, setLocationId] = useState(initialLocationId);
@@ -429,10 +435,28 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
                                ["Mã địa điểm", selectedLocation.locationCode],
                                ["Tên địa điểm", selectedLocation.locationName],
                                ["Địa chỉ", selectedLocation.address || "Chưa có địa chỉ"],
+                                ["Người liên hệ", selectedLocation.contactName || "Chưa cập nhật"],
+                                ["Điện thoại", selectedLocation.contactPhone || "Chưa cập nhật"],
+                                ["Email", selectedLocation.contactEmail || "Chưa cập nhật"],
+                                ["Đối tác", partnersQuery.data?.find((item) => item.id === selectedLocation.partnerId)?.partnerName ?? "Chưa phân công"],
+                                ["Thương hiệu", brandsQuery.data?.find((item) => item.id === selectedLocation.brandId)?.brandName ?? "Chưa gắn thương hiệu"],
+                                ["Hình thức phát triển", (selectedLocation.developmentType ?? "franchise").replaceAll("_", " ")],
+                                ["Chủ thể pháp lý", selectedLocation.legalEntityName || "Chưa cập nhật"],
+                                ["Mã số thuế", selectedLocation.taxCode || "Chưa cập nhật"],
+                                ["Đăng ký kinh doanh", selectedLocation.businessRegistrationNumber || "Chưa cập nhật"],
+                                ["Quyền mặt bằng", (selectedLocation.propertyOwnership ?? "other").replaceAll("_", " ")],
+                                ["Ngày hết hạn thuê", selectedLocation.leaseExpiryDate ?? "Chưa cập nhật"],
+                                ["Diện tích đất", selectedLocation.landAreaSqm == null ? "Chưa cập nhật" : `${selectedLocation.landAreaSqm} m²`],
+                                ["Diện tích xây dựng", selectedLocation.builtUpAreaSqm == null ? "Chưa cập nhật" : `${selectedLocation.builtUpAreaSqm} m²`],
+                                ["Khoang dự kiến", selectedLocation.plannedBayCount == null ? "Chưa cập nhật" : String(selectedLocation.plannedBayCount)],
+                                ["Công suất dự kiến / ngày", selectedLocation.expectedDailyCapacity == null ? "Chưa cập nhật" : String(selectedLocation.expectedDailyCapacity)],
+                                ["Khai trương dự kiến", selectedLocation.plannedOpeningDate?.slice(0, 10) ?? "Chưa cập nhật"],
+                                ["Tọa độ", selectedLocation.latitude == null || selectedLocation.longitude == null ? "Chưa cập nhật" : `${selectedLocation.latitude}, ${selectedLocation.longitude}`],
                                ["Trạng thái", selectedLocation.status],
                                ["Mã hồ sơ", selectedLocation.id],
                                ["Mã chi nhánh thiết bị", selectedLocation.legacyBranchId ? String(selectedLocation.legacyBranchId) : "Chưa liên kết"],
                              ].map(([label, value]) => <div key={label} className="rounded-xl border border-[#e2ebe7] bg-[#fbfdfb] p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-[#82918f]">{label}</p><p className="mt-2 break-words text-sm font-semibold text-[#354b4d]" data-testid={`site-info-${label.toLowerCase().replaceAll(" ", "-")}`}>{value}</p></div>)}</div>}
+                              {selectedLocation?.googleMapsUrl && <a href={selectedLocation.googleMapsUrl} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#cfe0d9] bg-white px-3 py-2 text-xs font-semibold text-[#3f8277] hover:bg-[#eef7f2]"><MapPin className="h-3.5 w-3.5"/>Mở vị trí Google Maps</a>}
                            </section>}
                            {tab === "services" && <section data-testid="setup-group-services">
                              <SectionIntro title="Dịch vụ và tiện ích được cung cấp tại trạm" description="Danh mục tên và mô tả do Super Admin quản lý tập trung. Tại đây, đối tác chỉ gán, bật/tắt và đặt ngày hiệu lực cho địa điểm đang được cấp quyền; giá được quản lý ở phần riêng." />

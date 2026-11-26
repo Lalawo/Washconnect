@@ -1521,6 +1521,26 @@ export interface FranchiseApplicationPage {
   offset: number;
 }
 
+export type FranchiseLocationProposalDevelopmentType = typeof FranchiseLocationProposalDevelopmentType[keyof typeof FranchiseLocationProposalDevelopmentType];
+
+
+export const FranchiseLocationProposalDevelopmentType = {
+  company_owned: 'company_owned',
+  franchise: 'franchise',
+  licensed: 'licensed',
+  joint_venture: 'joint_venture',
+} as const;
+
+export type FranchiseLocationProposalPropertyOwnership = typeof FranchiseLocationProposalPropertyOwnership[keyof typeof FranchiseLocationProposalPropertyOwnership];
+
+
+export const FranchiseLocationProposalPropertyOwnership = {
+  owned: 'owned',
+  leased: 'leased',
+  subleased: 'subleased',
+  other: 'other',
+} as const;
+
 /**
  * @nullable
  */
@@ -1603,6 +1623,10 @@ export interface FranchiseLocationProposal {
   partnerId: string;
   partnerName: string;
   /** @nullable */
+  brandId: string | null;
+  /** @nullable */
+  brandName: string | null;
+  /** @nullable */
   locationId: string | null;
   /** @nullable */
   locationCode: string | null;
@@ -1612,6 +1636,48 @@ export interface FranchiseLocationProposal {
   contactName: string;
   contactPhone: string;
   contactEmail: string;
+  developmentType: FranchiseLocationProposalDevelopmentType;
+  legalEntityName: string;
+  taxCode: string;
+  businessRegistrationNumber: string;
+  propertyOwnership: FranchiseLocationProposalPropertyOwnership;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  leaseExpiryDate: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  landAreaSqm: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  builtUpAreaSqm: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  plannedBayCount: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  expectedDailyCapacity: number | null;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude: number | null;
   /** @nullable */
   washModelId: string | null;
   /** @nullable */
@@ -1679,8 +1745,30 @@ export interface FranchiseLocationMilestoneInput {
   notes?: string;
 }
 
+export type FranchiseLocationProposalInputDevelopmentType = typeof FranchiseLocationProposalInputDevelopmentType[keyof typeof FranchiseLocationProposalInputDevelopmentType];
+
+
+export const FranchiseLocationProposalInputDevelopmentType = {
+  company_owned: 'company_owned',
+  franchise: 'franchise',
+  licensed: 'licensed',
+  joint_venture: 'joint_venture',
+} as const;
+
+export type FranchiseLocationProposalInputPropertyOwnership = typeof FranchiseLocationProposalInputPropertyOwnership[keyof typeof FranchiseLocationProposalInputPropertyOwnership];
+
+
+export const FranchiseLocationProposalInputPropertyOwnership = {
+  owned: 'owned',
+  leased: 'leased',
+  subleased: 'subleased',
+  other: 'other',
+} as const;
+
 export interface FranchiseLocationProposalInput {
   partnerId: string;
+  /** @nullable */
+  brandId?: string | null;
   /**
      * @minLength 2
      * @maxLength 200
@@ -1693,12 +1781,63 @@ export interface FranchiseLocationProposalInput {
   address: string;
   /** @maxLength 2000 */
   googleMapsUrl: string;
-  /** @maxLength 200 */
-  contactName?: string;
-  /** @maxLength 40 */
-  contactPhone?: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  contactName: string;
+  /**
+     * @minLength 8
+     * @maxLength 40
+     */
+  contactPhone: string;
   /** @maxLength 320 */
   contactEmail?: string;
+  developmentType: FranchiseLocationProposalInputDevelopmentType;
+  /** @maxLength 200 */
+  legalEntityName?: string;
+  /** @maxLength 40 */
+  taxCode?: string;
+  /** @maxLength 80 */
+  businessRegistrationNumber?: string;
+  propertyOwnership: FranchiseLocationProposalInputPropertyOwnership;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  leaseExpiryDate?: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  landAreaSqm?: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  builtUpAreaSqm?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  plannedBayCount: number;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     */
+  expectedDailyCapacity: number;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude?: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude?: number | null;
   washModelId: string;
   provinceId: string;
   /** @nullable */
@@ -1716,12 +1855,34 @@ export interface FranchiseLocationProposalInput {
   milestones: FranchiseLocationMilestoneInput[];
 }
 
+export type FranchiseLocationProposalUpdateDevelopmentType = typeof FranchiseLocationProposalUpdateDevelopmentType[keyof typeof FranchiseLocationProposalUpdateDevelopmentType];
+
+
+export const FranchiseLocationProposalUpdateDevelopmentType = {
+  company_owned: 'company_owned',
+  franchise: 'franchise',
+  licensed: 'licensed',
+  joint_venture: 'joint_venture',
+} as const;
+
+export type FranchiseLocationProposalUpdatePropertyOwnership = typeof FranchiseLocationProposalUpdatePropertyOwnership[keyof typeof FranchiseLocationProposalUpdatePropertyOwnership];
+
+
+export const FranchiseLocationProposalUpdatePropertyOwnership = {
+  owned: 'owned',
+  leased: 'leased',
+  subleased: 'subleased',
+  other: 'other',
+} as const;
+
 export interface FranchiseLocationProposalUpdate {
   /**
      * @minLength 2
      * @maxLength 200
      */
   locationName?: string;
+  /** @nullable */
+  brandId?: string | null;
   /**
      * @minLength 3
      * @maxLength 500
@@ -1735,6 +1896,51 @@ export interface FranchiseLocationProposalUpdate {
   contactPhone?: string;
   /** @maxLength 320 */
   contactEmail?: string;
+  developmentType?: FranchiseLocationProposalUpdateDevelopmentType;
+  /** @maxLength 200 */
+  legalEntityName?: string;
+  /** @maxLength 40 */
+  taxCode?: string;
+  /** @maxLength 80 */
+  businessRegistrationNumber?: string;
+  propertyOwnership?: FranchiseLocationProposalUpdatePropertyOwnership;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  leaseExpiryDate?: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  landAreaSqm?: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  builtUpAreaSqm?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  plannedBayCount?: number;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     */
+  expectedDailyCapacity?: number;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude?: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude?: number | null;
   washModelId?: string;
   provinceId?: string;
   /** @nullable */
@@ -2355,6 +2561,26 @@ export interface PartnerServiceHistoryPage {
   offset: number;
 }
 
+export type PartnerWashSiteProfileDevelopmentType = typeof PartnerWashSiteProfileDevelopmentType[keyof typeof PartnerWashSiteProfileDevelopmentType];
+
+
+export const PartnerWashSiteProfileDevelopmentType = {
+  company_owned: 'company_owned',
+  franchise: 'franchise',
+  licensed: 'licensed',
+  joint_venture: 'joint_venture',
+} as const;
+
+export type PartnerWashSiteProfilePropertyOwnership = typeof PartnerWashSiteProfilePropertyOwnership[keyof typeof PartnerWashSiteProfilePropertyOwnership];
+
+
+export const PartnerWashSiteProfilePropertyOwnership = {
+  owned: 'owned',
+  leased: 'leased',
+  subleased: 'subleased',
+  other: 'other',
+} as const;
+
 export interface PartnerWashSiteProfile {
   id: string;
   partnerId: string;
@@ -2362,6 +2588,57 @@ export interface PartnerWashSiteProfile {
   locationCode: string;
   locationName: string;
   address: string;
+  googleMapsUrl: string;
+  contactName: string;
+  contactPhone: string;
+  contactEmail: string;
+  developmentType: PartnerWashSiteProfileDevelopmentType;
+  legalEntityName: string;
+  taxCode: string;
+  businessRegistrationNumber: string;
+  propertyOwnership: PartnerWashSiteProfilePropertyOwnership;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  leaseExpiryDate: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  landAreaSqm: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  builtUpAreaSqm: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  plannedBayCount: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  expectedDailyCapacity: number | null;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude: number | null;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  plannedOpeningDate: string | null;
   status: string;
   /** @nullable */
   brandId: string | null;
@@ -3379,6 +3656,26 @@ export interface ProvinceUpdateInput {
   status?: ProvinceUpdateInputStatus;
 }
 
+export type LocationDevelopmentType = typeof LocationDevelopmentType[keyof typeof LocationDevelopmentType];
+
+
+export const LocationDevelopmentType = {
+  company_owned: 'company_owned',
+  franchise: 'franchise',
+  licensed: 'licensed',
+  joint_venture: 'joint_venture',
+} as const;
+
+export type LocationPropertyOwnership = typeof LocationPropertyOwnership[keyof typeof LocationPropertyOwnership];
+
+
+export const LocationPropertyOwnership = {
+  owned: 'owned',
+  leased: 'leased',
+  subleased: 'subleased',
+  other: 'other',
+} as const;
+
 export interface Location {
   id: string;
   /** @nullable */
@@ -3400,17 +3697,83 @@ export interface Location {
   contactName: string;
   contactPhone: string;
   contactEmail: string;
+  developmentType: LocationDevelopmentType;
+  legalEntityName: string;
+  taxCode: string;
+  businessRegistrationNumber: string;
+  propertyOwnership: LocationPropertyOwnership;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  leaseExpiryDate: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  landAreaSqm: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  builtUpAreaSqm: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  plannedBayCount: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  expectedDailyCapacity: number | null;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude: number | null;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  plannedOpeningDate: string | null;
   status: string;
-  createdAt?: string;
+  createdAt: string;
 }
+
+export type LocationCreateInputDevelopmentType = typeof LocationCreateInputDevelopmentType[keyof typeof LocationCreateInputDevelopmentType];
+
+
+export const LocationCreateInputDevelopmentType = {
+  company_owned: 'company_owned',
+  franchise: 'franchise',
+  licensed: 'licensed',
+  joint_venture: 'joint_venture',
+} as const;
+
+export type LocationCreateInputPropertyOwnership = typeof LocationCreateInputPropertyOwnership[keyof typeof LocationCreateInputPropertyOwnership];
+
+
+export const LocationCreateInputPropertyOwnership = {
+  owned: 'owned',
+  leased: 'leased',
+  subleased: 'subleased',
+  other: 'other',
+} as const;
 
 export interface LocationCreateInput {
   /** @nullable */
   partnerId?: string | null;
   /** @nullable */
   brandId?: string | null;
-  /** @nullable */
-  provinceId?: string | null;
+  provinceId: string;
   /** @nullable */
   districtId?: string | null;
   /** @nullable */
@@ -3433,13 +3796,89 @@ export interface LocationCreateInput {
   address: string;
   /** @maxLength 2000 */
   googleMapsUrl: string;
-  /** @maxLength 200 */
-  contactName?: string;
-  /** @maxLength 40 */
-  contactPhone?: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  contactName: string;
+  /**
+     * @minLength 8
+     * @maxLength 40
+     */
+  contactPhone: string;
   /** @maxLength 320 */
   contactEmail?: string;
+  developmentType: LocationCreateInputDevelopmentType;
+  /** @maxLength 200 */
+  legalEntityName?: string;
+  /** @maxLength 40 */
+  taxCode?: string;
+  /** @maxLength 80 */
+  businessRegistrationNumber?: string;
+  propertyOwnership: LocationCreateInputPropertyOwnership;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  leaseExpiryDate?: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  landAreaSqm?: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  builtUpAreaSqm?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  plannedBayCount: number;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     */
+  expectedDailyCapacity: number;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude?: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude?: number | null;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  plannedOpeningDate?: string | null;
 }
+
+export type LocationUpdateInputDevelopmentType = typeof LocationUpdateInputDevelopmentType[keyof typeof LocationUpdateInputDevelopmentType];
+
+
+export const LocationUpdateInputDevelopmentType = {
+  company_owned: 'company_owned',
+  franchise: 'franchise',
+  licensed: 'licensed',
+  joint_venture: 'joint_venture',
+} as const;
+
+export type LocationUpdateInputPropertyOwnership = typeof LocationUpdateInputPropertyOwnership[keyof typeof LocationUpdateInputPropertyOwnership];
+
+
+export const LocationUpdateInputPropertyOwnership = {
+  owned: 'owned',
+  leased: 'leased',
+  subleased: 'subleased',
+  other: 'other',
+} as const;
 
 export type LocationUpdateInputStatus = typeof LocationUpdateInputStatus[keyof typeof LocationUpdateInputStatus];
 
@@ -3477,6 +3916,56 @@ export interface LocationUpdateInput {
   contactPhone?: string;
   /** @maxLength 320 */
   contactEmail?: string;
+  developmentType?: LocationUpdateInputDevelopmentType;
+  /** @maxLength 200 */
+  legalEntityName?: string;
+  /** @maxLength 40 */
+  taxCode?: string;
+  /** @maxLength 80 */
+  businessRegistrationNumber?: string;
+  propertyOwnership?: LocationUpdateInputPropertyOwnership;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  leaseExpiryDate?: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  landAreaSqm?: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  builtUpAreaSqm?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  plannedBayCount?: number;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     */
+  expectedDailyCapacity?: number;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude?: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude?: number | null;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  plannedOpeningDate?: string | null;
   status?: LocationUpdateInputStatus;
   /** @maxLength 500 */
   statusReason?: string;

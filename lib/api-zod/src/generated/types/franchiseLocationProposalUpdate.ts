@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { FranchiseLocationMilestoneInput } from './franchiseLocationMilestoneInput';
+import type { FranchiseLocationProposalUpdateDevelopmentType } from './franchiseLocationProposalUpdateDevelopmentType';
+import type { FranchiseLocationProposalUpdatePropertyOwnership } from './franchiseLocationProposalUpdatePropertyOwnership';
 
 export interface FranchiseLocationProposalUpdate {
   /**
@@ -13,6 +15,8 @@ export interface FranchiseLocationProposalUpdate {
      * @maxLength 200
      */
   locationName?: string;
+  /** @nullable */
+  brandId?: string | null;
   /**
      * @minLength 3
      * @maxLength 500
@@ -26,6 +30,51 @@ export interface FranchiseLocationProposalUpdate {
   contactPhone?: string;
   /** @maxLength 320 */
   contactEmail?: string;
+  developmentType?: FranchiseLocationProposalUpdateDevelopmentType;
+  /** @maxLength 200 */
+  legalEntityName?: string;
+  /** @maxLength 40 */
+  taxCode?: string;
+  /** @maxLength 80 */
+  businessRegistrationNumber?: string;
+  propertyOwnership?: FranchiseLocationProposalUpdatePropertyOwnership;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  leaseExpiryDate?: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  landAreaSqm?: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  builtUpAreaSqm?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  plannedBayCount?: number;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     */
+  expectedDailyCapacity?: number;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude?: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude?: number | null;
   washModelId?: string;
   provinceId?: string;
   /** @nullable */

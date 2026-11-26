@@ -6110,7 +6110,7 @@
           "name": "wash_model_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "enabled": {
           "name": "enabled",
@@ -13836,7 +13836,7 @@
           "name": "wash_model_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "planned_opening_date": {
           "name": "planned_opening_date",

@@ -11,6 +11,7 @@ import {
 } from "@workspace/api-zod";
 import {
   appUsersTable,
+  brandsTable,
   db,
   districtsTable,
   franchiseContractsTable,
@@ -23,6 +24,7 @@ import {
   partnersTable,
   provincesTable,
   platformWashModelsTable,
+  partnerBrandsTable,
   regionsTable,
   countriesTable,
   wardsTable,
@@ -38,6 +40,7 @@ import {
 } from "../lib/franchiseLocationDevelopmentPolicy";
 import { canManagePartnerProfile, scopedPartnerIds } from "./tenancy";
 import { isGoogleMapsUrl } from "../lib/googleMapsUrlPolicy";
+import { isCoordinatePairComplete, isValidContactEmail } from "../lib/siteMasterPolicy";
 
 const router: IRouter = Router();
 type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -124,8 +127,18 @@ async function findActiveWashModel(washModelId: string) {
   return model;
 }
 
-function validContactEmail(value: string) {
-  return !value.trim() || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+async function partnerHasActiveBrand(partnerId: string, brandId: string) {
+  const [brand] = await db.select({ id: brandsTable.id })
+    .from(partnerBrandsTable)
+    .innerJoin(brandsTable, eq(partnerBrandsTable.brandId, brandsTable.id))
+    .where(and(
+      eq(partnerBrandsTable.partnerId, partnerId),
+      eq(partnerBrandsTable.brandId, brandId),
+      eq(partnerBrandsTable.status, "active"),
+      eq(brandsTable.status, "active"),
+    ))
+    .limit(1);
+  return Boolean(brand);
 }
 
 async function partnerHasCurrentDevelopmentRight(partnerId: string, geography: Geography) {
@@ -196,6 +209,7 @@ async function loadProposal(proposalId: string) {
   const [row] = await db.select({
     proposal: franchiseLocationProposalsTable,
     partnerName: partnersTable.partnerName,
+    brandName: brandsTable.brandName,
     provinceName: provincesTable.provinceName,
     districtName: districtsTable.districtName,
     wardName: wardsTable.wardName,
@@ -208,6 +222,7 @@ async function loadProposal(proposalId: string) {
   })
     .from(franchiseLocationProposalsTable)
     .innerJoin(partnersTable, eq(franchiseLocationProposalsTable.partnerId, partnersTable.id))
+    .leftJoin(brandsTable, eq(franchiseLocationProposalsTable.brandId, brandsTable.id))
     .innerJoin(provincesTable, eq(franchiseLocationProposalsTable.provinceId, provincesTable.id))
     .leftJoin(districtsTable, eq(franchiseLocationProposalsTable.districtId, districtsTable.id))
     .leftJoin(wardsTable, eq(franchiseLocationProposalsTable.wardId, wardsTable.id))
@@ -239,6 +254,7 @@ async function loadProposal(proposalId: string) {
   return {
     ...row.proposal,
     partnerName: row.partnerName,
+    brandName: row.brandName,
     locationCode: row.locationCode,
     locationStatus: row.locationStatus,
     washModelCode: row.washModelCode,
@@ -345,7 +361,11 @@ router.post(
         res.status(400).json({ error: "Nhập liên kết Google Maps HTTPS hợp lệ." });
         return;
       }
-      if (!validContactEmail(data.contactEmail ?? "")) {
+      if (!isCoordinatePairComplete(data.latitude, data.longitude)) {
+        res.status(400).json({ error: "Cần nhập cả vĩ độ và kinh độ để định vị chính xác." });
+        return;
+      }
+      if (!isValidContactEmail(data.contactEmail ?? "")) {
         res.status(400).json({ error: "Email liên hệ không hợp lệ." });
         return;
       }
@@ -361,6 +381,10 @@ router.post(
         .then((rows) => rows[0]);
       if (!partner) {
         res.status(404).json({ error: "Không tìm thấy đối tác." });
+        return;
+      }
+      if (data.brandId && !(await partnerHasActiveBrand(data.partnerId, data.brandId))) {
+        res.status(400).json({ error: "Thương hiệu chưa được kích hoạt cho đối tác đã chọn." });
         return;
       }
       if (!(await canManagePartnerProfile(context, data.partnerId))) {
@@ -390,12 +414,25 @@ router.post(
       const [created] = await db.transaction(async (tx) => {
         const [proposal] = await tx.insert(franchiseLocationProposalsTable).values({
           partnerId: data.partnerId,
+          brandId: data.brandId ?? null,
           locationName: data.locationName.trim(),
           address: data.address.trim(),
           googleMapsUrl: data.googleMapsUrl.trim(),
           contactName: data.contactName?.trim() ?? "",
           contactPhone: data.contactPhone?.trim() ?? "",
           contactEmail: data.contactEmail?.trim() ?? "",
+          developmentType: data.developmentType,
+          legalEntityName: data.legalEntityName?.trim() ?? "",
+          taxCode: data.taxCode?.trim() ?? "",
+          businessRegistrationNumber: data.businessRegistrationNumber?.trim() ?? "",
+          propertyOwnership: data.propertyOwnership,
+          leaseExpiryDate: data.leaseExpiryDate ?? null,
+          landAreaSqm: data.landAreaSqm ?? null,
+          builtUpAreaSqm: data.builtUpAreaSqm ?? null,
+          plannedBayCount: data.plannedBayCount,
+          expectedDailyCapacity: data.expectedDailyCapacity,
+          latitude: data.latitude ?? null,
+          longitude: data.longitude ?? null,
           provinceId: geography.provinceId,
           districtId: geography.districtId,
           wardId: geography.wardId,
@@ -416,9 +453,22 @@ router.post(
         await recordProposalEvent(tx, context, proposal!.id, "submitted", null, {
           status: "submitted",
           partnerId: data.partnerId,
+          brandId: proposal!.brandId,
           locationName: proposal!.locationName,
           googleMapsUrl: proposal!.googleMapsUrl,
           washModelId: proposal!.washModelId,
+          developmentType: proposal!.developmentType,
+          legalEntityName: proposal!.legalEntityName,
+          taxCode: proposal!.taxCode,
+          businessRegistrationNumber: proposal!.businessRegistrationNumber,
+          propertyOwnership: proposal!.propertyOwnership,
+          leaseExpiryDate: proposal!.leaseExpiryDate,
+          landAreaSqm: proposal!.landAreaSqm,
+          builtUpAreaSqm: proposal!.builtUpAreaSqm,
+          plannedBayCount: proposal!.plannedBayCount,
+          expectedDailyCapacity: proposal!.expectedDailyCapacity,
+          latitude: proposal!.latitude,
+          longitude: proposal!.longitude,
           provinceId: geography.provinceId,
           districtId: geography.districtId,
           wardId: geography.wardId,
@@ -470,12 +520,23 @@ router.patch(
         res.status(400).json({ error: "Nhập liên kết Google Maps HTTPS hợp lệ." });
         return;
       }
-      if (data.contactEmail !== undefined && !validContactEmail(data.contactEmail)) {
+      if (data.contactEmail !== undefined && !isValidContactEmail(data.contactEmail)) {
         res.status(400).json({ error: "Email liên hệ không hợp lệ." });
         return;
       }
       if (data.washModelId && !(await findActiveWashModel(data.washModelId))) {
         res.status(400).json({ error: "Chọn Wash Model nền tảng đang hoạt động." });
+        return;
+      }
+      if (data.brandId && !(await partnerHasActiveBrand(before.partnerId, data.brandId))) {
+        res.status(400).json({ error: "Thương hiệu chưa được kích hoạt cho đối tác này." });
+        return;
+      }
+      if (!isCoordinatePairComplete(
+        data.latitude === undefined ? before.latitude : data.latitude,
+        data.longitude === undefined ? before.longitude : data.longitude,
+      )) {
+        res.status(400).json({ error: "Cần nhập cả vĩ độ và kinh độ để định vị chính xác." });
         return;
       }
       const geography: Geography = {
@@ -516,6 +577,7 @@ router.patch(
           .for("update");
         if (!current || current.status === "approved" || current.status === "rejected" ||
             current.locationName !== before.locationName ||
+            current.brandId !== before.brandId ||
             current.address !== before.address ||
             current.provinceId !== before.provinceId ||
             current.districtId !== before.districtId ||
@@ -524,6 +586,18 @@ router.patch(
             current.contactName !== before.contactName ||
             current.contactPhone !== before.contactPhone ||
             current.contactEmail !== before.contactEmail ||
+            current.developmentType !== before.developmentType ||
+            current.legalEntityName !== before.legalEntityName ||
+            current.taxCode !== before.taxCode ||
+            current.businessRegistrationNumber !== before.businessRegistrationNumber ||
+            current.propertyOwnership !== before.propertyOwnership ||
+            current.leaseExpiryDate !== before.leaseExpiryDate ||
+            current.landAreaSqm !== before.landAreaSqm ||
+            current.builtUpAreaSqm !== before.builtUpAreaSqm ||
+            current.plannedBayCount !== before.plannedBayCount ||
+            current.expectedDailyCapacity !== before.expectedDailyCapacity ||
+            current.latitude !== before.latitude ||
+            current.longitude !== before.longitude ||
             current.washModelId !== before.washModelId ||
             current.plannedOpeningDate !== before.plannedOpeningDate ||
             current.proposalNotes !== before.proposalNotes) {
@@ -539,11 +613,24 @@ router.patch(
         }
         const [proposal] = await tx.update(franchiseLocationProposalsTable).set({
           locationName: data.locationName?.trim() ?? current.locationName,
+          brandId: data.brandId === undefined ? current.brandId : data.brandId,
           address: data.address?.trim() ?? current.address,
           googleMapsUrl: data.googleMapsUrl?.trim() ?? current.googleMapsUrl,
           contactName: data.contactName?.trim() ?? current.contactName,
           contactPhone: data.contactPhone?.trim() ?? current.contactPhone,
           contactEmail: data.contactEmail?.trim() ?? current.contactEmail,
+          developmentType: data.developmentType ?? current.developmentType,
+          legalEntityName: data.legalEntityName?.trim() ?? current.legalEntityName,
+          taxCode: data.taxCode?.trim() ?? current.taxCode,
+          businessRegistrationNumber: data.businessRegistrationNumber?.trim() ?? current.businessRegistrationNumber,
+          propertyOwnership: data.propertyOwnership ?? current.propertyOwnership,
+          leaseExpiryDate: data.leaseExpiryDate === undefined ? current.leaseExpiryDate : data.leaseExpiryDate,
+          landAreaSqm: data.landAreaSqm === undefined ? current.landAreaSqm : data.landAreaSqm,
+          builtUpAreaSqm: data.builtUpAreaSqm === undefined ? current.builtUpAreaSqm : data.builtUpAreaSqm,
+          plannedBayCount: data.plannedBayCount ?? current.plannedBayCount,
+          expectedDailyCapacity: data.expectedDailyCapacity ?? current.expectedDailyCapacity,
+          latitude: data.latitude === undefined ? current.latitude : data.latitude,
+          longitude: data.longitude === undefined ? current.longitude : data.longitude,
           provinceId: geography.provinceId,
           districtId: geography.districtId,
           wardId: geography.wardId,
@@ -588,11 +675,24 @@ router.patch(
         }
         await recordProposalEvent(tx, context, before.id, "updated", {
           locationName: current.locationName,
+          brandId: current.brandId,
           address: current.address,
           googleMapsUrl: current.googleMapsUrl,
           contactName: current.contactName,
           contactPhone: current.contactPhone,
           contactEmail: current.contactEmail,
+          developmentType: current.developmentType,
+          legalEntityName: current.legalEntityName,
+          taxCode: current.taxCode,
+          businessRegistrationNumber: current.businessRegistrationNumber,
+          propertyOwnership: current.propertyOwnership,
+          leaseExpiryDate: current.leaseExpiryDate,
+          landAreaSqm: current.landAreaSqm,
+          builtUpAreaSqm: current.builtUpAreaSqm,
+          plannedBayCount: current.plannedBayCount,
+          expectedDailyCapacity: current.expectedDailyCapacity,
+          latitude: current.latitude,
+          longitude: current.longitude,
           washModelId: current.washModelId,
           provinceId: current.provinceId,
           districtId: current.districtId,
@@ -602,11 +702,24 @@ router.patch(
           ...(data.milestones ? { milestones: milestoneSnapshot(currentMilestones) } : {}),
         }, {
           locationName: proposal!.locationName,
+          brandId: proposal!.brandId,
           address: proposal!.address,
           googleMapsUrl: proposal!.googleMapsUrl,
           contactName: proposal!.contactName,
           contactPhone: proposal!.contactPhone,
           contactEmail: proposal!.contactEmail,
+          developmentType: proposal!.developmentType,
+          legalEntityName: proposal!.legalEntityName,
+          taxCode: proposal!.taxCode,
+          businessRegistrationNumber: proposal!.businessRegistrationNumber,
+          propertyOwnership: proposal!.propertyOwnership,
+          leaseExpiryDate: proposal!.leaseExpiryDate,
+          landAreaSqm: proposal!.landAreaSqm,
+          builtUpAreaSqm: proposal!.builtUpAreaSqm,
+          plannedBayCount: proposal!.plannedBayCount,
+          expectedDailyCapacity: proposal!.expectedDailyCapacity,
+          latitude: proposal!.latitude,
+          longitude: proposal!.longitude,
           washModelId: proposal!.washModelId,
           provinceId: proposal!.provinceId,
           districtId: proposal!.districtId,
@@ -667,6 +780,10 @@ router.post(
           return;
         }
       }
+      if (before.brandId && !(await partnerHasActiveBrand(before.partnerId, before.brandId))) {
+        res.status(409).json({ error: "Thương hiệu không còn được kích hoạt cho đối tác này." });
+        return;
+      }
       const reviewNotes = parsed.data.reviewNotes?.trim() ?? before.reviewNotes;
       if ((nextStatus === "needs_information" || nextStatus === "rejected") && reviewNotes.length < 3) {
         res.status(400).json({ error: "Cần ghi lý do ít nhất 3 ký tự khi yêu cầu bổ sung hoặc từ chối." });
@@ -705,6 +822,19 @@ router.post(
               !(await findActiveWashModel(current.washModelId)))) {
           throw new ProposalConflictError("The proposal needs a valid map link and active wash model.");
         }
+        if (current.brandId) {
+          const [activeBrand] = await tx.select({ id: brandsTable.id })
+            .from(partnerBrandsTable)
+            .innerJoin(brandsTable, eq(partnerBrandsTable.brandId, brandsTable.id))
+            .where(and(
+              eq(partnerBrandsTable.partnerId, current.partnerId),
+              eq(partnerBrandsTable.brandId, current.brandId),
+              eq(partnerBrandsTable.status, "active"),
+              eq(brandsTable.status, "active"),
+            ))
+            .limit(1);
+          if (!activeBrand) throw new ProposalConflictError("The proposal brand is no longer active for this partner.");
+        }
         const currentGeography = {
           provinceId: current.provinceId,
           districtId: current.districtId,
@@ -722,6 +852,7 @@ router.post(
         if (nextStatus === "approved" && !locationId) {
           const [location] = await tx.insert(locationsTable).values({
             partnerId: current.partnerId,
+            brandId: current.brandId,
             locationCode: `FR-${current.id.replaceAll("-", "").toUpperCase()}`,
             locationName: current.locationName,
             address: current.address,
@@ -729,6 +860,19 @@ router.post(
             contactName: current.contactName,
             contactPhone: current.contactPhone,
             contactEmail: current.contactEmail,
+            developmentType: current.developmentType,
+            legalEntityName: current.legalEntityName,
+            taxCode: current.taxCode,
+            businessRegistrationNumber: current.businessRegistrationNumber,
+            propertyOwnership: current.propertyOwnership,
+            leaseExpiryDate: current.leaseExpiryDate,
+            landAreaSqm: current.landAreaSqm,
+            builtUpAreaSqm: current.builtUpAreaSqm,
+            plannedBayCount: current.plannedBayCount,
+            expectedDailyCapacity: current.expectedDailyCapacity,
+            latitude: current.latitude,
+            longitude: current.longitude,
+            plannedOpeningDate: current.plannedOpeningDate,
             provinceId: current.provinceId,
             districtId: current.districtId,
             wardId: current.wardId,
@@ -756,11 +900,17 @@ router.post(
           status: current.status,
           reviewNotes: current.reviewNotes,
           locationId: current.locationId,
+          brandId: current.brandId,
+          washModelId: current.washModelId,
+          plannedOpeningDate: current.plannedOpeningDate,
         }, {
           status: nextStatus,
           reviewNotes,
           locationId,
           locationStatus: nextStatus === "approved" ? "unassigned" : null,
+          brandId: current.brandId,
+          washModelId: current.washModelId,
+          plannedOpeningDate: current.plannedOpeningDate,
           milestones: nextStatus === "approved" ? milestoneSnapshot(currentMilestones) : undefined,
         });
         return proposal!;

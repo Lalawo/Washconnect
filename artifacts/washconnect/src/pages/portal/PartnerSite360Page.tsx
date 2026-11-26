@@ -30,6 +30,7 @@ import {
   QueryState,
   StatusTag,
   isPartner,
+  isSuperAdmin,
   usePortalAuth,
 } from "@/components/portal/PortalPrimitives";
 
@@ -45,6 +46,13 @@ function dateTime(value: Date | string | null | undefined) {
   return Number.isNaN(date.getTime())
     ? "—"
     : date.toLocaleString("vi-VN", { dateStyle: "medium", timeStyle: "short" });
+}
+
+function dateOnly(value: Date | string | null | undefined) {
+  if (!value) return "Chưa cập nhật";
+  const raw = typeof value === "string" ? value.slice(0, 10) : value.toISOString().slice(0, 10);
+  const parsed = new Date(`${raw}T00:00:00.000Z`);
+  return Number.isNaN(parsed.getTime()) ? "—" : parsed.toLocaleDateString("vi-VN", { dateStyle: "medium", timeZone: "UTC" });
 }
 
 function washModeLabel(mode: string) {
@@ -97,24 +105,25 @@ export function PartnerSite360Page() {
   const locationId = routeParams?.id ?? "";
   const { auth, query: authQuery } = usePortalAuth();
   const partner = isPartner(auth);
+  const admin = isSuperAdmin(auth);
 
   const locationsQuery = useListLocations({
     query: {
       queryKey: getListLocationsQueryKey(),
-      enabled: partner && !locationId,
+      enabled: (partner || admin) && !locationId,
     },
   });
   const siteQuery = useGetPartnerWashSite360(locationId, {
     query: {
       queryKey: getGetPartnerWashSite360QueryKey(locationId),
-      enabled: partner && Boolean(locationId),
+      enabled: (partner || admin) && Boolean(locationId),
     },
   });
   const siteForQueries = siteQuery.data?.site;
   const configurationQuery = useGetLocationConfiguration(locationId, {
     query: {
       queryKey: getGetLocationConfigurationQueryKey(locationId),
-      enabled: partner && Boolean(siteForQueries),
+      enabled: (partner || admin) && Boolean(siteForQueries),
     },
   });
   const historyParams = useMemo(
@@ -137,13 +146,13 @@ export function PartnerSite360Page() {
     return <Module><Panel><LoadingRows rows={5} /></Panel></Module>;
   }
 
-  if (!partner) {
+  if (!partner && !admin) {
     return (
       <Module>
         <Panel className="p-8 text-center" data-testid="partner-site-360-access-denied">
           <ShieldCheck className="mx-auto h-8 w-8 text-[#8aa6a0]" />
-          <h1 className="mt-4 text-lg font-semibold text-[#30484a]">Chỉ đối tác được phân công mới xem được Site 360.</h1>
-          <p className="mt-2 text-sm text-[#718481]">Hồ sơ trạm và lượt dịch vụ được kiểm tra lại theo phạm vi ở máy chủ.</p>
+          <h1 className="mt-4 text-lg font-semibold text-[#30484a]">Không có quyền xem Site 360.</h1>
+          <p className="mt-2 text-sm text-[#718481]">Hồ sơ trạm chỉ hiển thị cho Super Admin và đối tác trong phạm vi được cấp.</p>
         </Panel>
       </Module>
     );
@@ -154,14 +163,14 @@ export function PartnerSite360Page() {
     return (
       <Module>
         <PageHeading
-          eyebrow="Partner Portal / Quản lý trạm"
+          eyebrow={admin ? "Super Admin / Quản lý trạm" : "Partner Portal / Quản lý trạm"}
           title="Site 360"
-          description="Chọn một trạm đã được phân công để xem hồ sơ, cấu hình, lịch sử phục vụ và hiệu suất."
+          description={admin ? "Chọn một trạm trong mạng lưới để xem hồ sơ, cấu hình và hiệu suất." : "Chọn một trạm đã được phân công để xem hồ sơ, cấu hình, lịch sử phục vụ và hiệu suất."}
         />
         <Panel className="overflow-hidden">
           <div className="flex items-center justify-between border-b border-[#e5eeea] px-5 py-4">
             <div>
-              <h2 className="font-semibold text-[#30484a]">Trạm của đối tác</h2>
+              <h2 className="font-semibold text-[#30484a]">{admin ? "Danh mục trạm toàn mạng lưới" : "Trạm của đối tác"}</h2>
               <p className="mt-1 text-xs text-[#82918f]">{number(locations.length)} trạm trong phạm vi hiện tại</p>
             </div>
             <MapPin className="h-5 w-5 text-[#5b9588]" />
@@ -192,7 +201,7 @@ export function PartnerSite360Page() {
                   ))}
                 </div>
               ) : (
-                <QueryState loading={false} empty emptyTitle="Chưa có trạm được phân công" onRetry={() => void locationsQuery.refetch()} />
+              <QueryState loading={false} empty emptyTitle={admin ? "Chưa có trạm trong mạng lưới" : "Chưa có trạm được phân công"} onRetry={() => void locationsQuery.refetch()} />
               )}
         </Panel>
       </Module>
@@ -216,9 +225,7 @@ export function PartnerSite360Page() {
   const site = siteQuery.data.site;
   const { performance } = siteQuery.data;
   const fullAddress = [site.address, site.wardName, site.districtName, site.provinceName].filter(Boolean).join(", ");
-  const mapUrl = fullAddress
-    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}`
-    : null;
+  const mapUrl = site.googleMapsUrl || (fullAddress ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(fullAddress)}` : null);
   const configuration = configurationQuery.data;
   const currentWashModels = (configuration?.washModels ?? []).filter((model) => model.enabled && model.status === "active");
   const history = historyQuery.data?.items ?? [];
@@ -249,7 +256,7 @@ export function PartnerSite360Page() {
       <div className="mb-5 grid gap-4 xl:grid-cols-[1.1fr_.9fr]">
         <Panel className="overflow-hidden">
           <div className="flex items-center justify-between border-b border-[#e5eeea] px-5 py-4">
-            <div><h2 className="font-semibold text-[#30484a]">Hồ sơ & vị trí</h2><p className="mt-1 text-xs text-[#82918f]">Thông tin trạm trong phạm vi đối tác</p></div>
+            <div><h2 className="font-semibold text-[#30484a]">Hồ sơ & vị trí</h2><p className="mt-1 text-xs text-[#82918f]">{admin ? "Thông tin master data và nhận dạng trong mạng lưới" : "Thông tin trạm trong phạm vi đối tác"}</p></div>
             <MapPin className="h-5 w-5 text-[#5b9588]" />
           </div>
           <div className="grid gap-4 p-5 sm:grid-cols-2">
@@ -257,6 +264,21 @@ export function PartnerSite360Page() {
             <Info label="Đối tác" value={site.partnerName} />
             <Info label="Thương hiệu" value={site.brandName || "Chưa gắn thương hiệu"} />
             <Info label="Địa chỉ" value={fullAddress || "Chưa cập nhật địa chỉ"} />
+            <Info label="Hình thức phát triển" value={(site.developmentType ?? "franchise").replaceAll("_", " ")} />
+            <Info label="Chủ thể pháp lý" value={site.legalEntityName || "Chưa cập nhật"} />
+            <Info label="Mã số thuế" value={site.taxCode || "Chưa cập nhật"} />
+            <Info label="Đăng ký kinh doanh" value={site.businessRegistrationNumber || "Chưa cập nhật"} />
+            <Info label="Quyền mặt bằng" value={(site.propertyOwnership ?? "other").replaceAll("_", " ")} />
+            <Info label="Hết hạn thuê" value={site.leaseExpiryDate ? dateOnly(site.leaseExpiryDate) : "Không có dữ liệu"} />
+            <Info label="Diện tích đất" value={site.landAreaSqm == null ? "Chưa cập nhật" : `${number(site.landAreaSqm)} m²`} />
+            <Info label="Diện tích xây dựng" value={site.builtUpAreaSqm == null ? "Chưa cập nhật" : `${number(site.builtUpAreaSqm)} m²`} />
+            <Info label="Khoang dự kiến" value={site.plannedBayCount == null ? "Chưa cập nhật" : number(site.plannedBayCount)} />
+            <Info label="Công suất/ngày" value={site.expectedDailyCapacity == null ? "Chưa cập nhật" : number(site.expectedDailyCapacity)} />
+            <Info label="Khai trương dự kiến" value={site.plannedOpeningDate ? dateOnly(site.plannedOpeningDate) : "Chưa cập nhật"} />
+            <Info label="Tọa độ" value={site.latitude == null || site.longitude == null ? "Chưa cập nhật" : `${site.latitude}, ${site.longitude}`} />
+            <Info label="Người liên hệ" value={site.contactName || "Chưa cập nhật"} />
+            <Info label="Điện thoại" value={site.contactPhone || "Chưa cập nhật"} />
+            <Info label="Email" value={site.contactEmail || "Chưa cập nhật"} />
             <Info label="Mã chi nhánh cũ" value={site.legacyBranchId ? String(site.legacyBranchId) : "Chưa liên kết"} />
             <Info label="Hoạt động gần nhất" value={dateTime(performance.lastCompletedAt)} />
           </div>
@@ -311,7 +333,7 @@ export function PartnerSite360Page() {
         </Panel>
       </div>
 
-      <Panel className="overflow-hidden">
+      {partner && <Panel className="overflow-hidden">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#e5eeea] px-5 py-4">
           <div><h2 className="font-semibold text-[#30484a]">Lịch sử phục vụ gần đây</h2><p className="mt-1 text-xs text-[#82918f]">Khách, xe và chế độ rửa đã được ghi nhận tại trạm này</p></div>
           {site && <Link href={`/partner-modules/customer-vehicle?locationId=${encodeURIComponent(site.id)}`} className="text-xs font-semibold text-[#477b77] hover:text-[#245e59]">Mở toàn bộ lịch sử →</Link>}
@@ -336,7 +358,7 @@ export function PartnerSite360Page() {
                 </table>
               </div>
             ) : <QueryState loading={false} empty emptyTitle="Chưa có lượt dịch vụ hoàn tất tại trạm" onRetry={() => void historyQuery.refetch()} />}
-      </Panel>
+      </Panel>}
 
       {configuration?.statusHistory.length ? (
         <Panel className="mt-5 overflow-hidden">

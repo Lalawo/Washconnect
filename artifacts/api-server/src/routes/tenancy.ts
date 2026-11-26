@@ -69,6 +69,7 @@ import {
 } from "@workspace/db";
 import { requirePermission, type AccessContext } from "../lib/access-control";
 import { isGoogleMapsUrl } from "../lib/googleMapsUrlPolicy";
+import { isCoordinatePairComplete, isValidContactEmail } from "../lib/siteMasterPolicy";
 
 const router: IRouter = Router();
 
@@ -815,6 +816,23 @@ router.get(
         locationCode: locationsTable.locationCode,
         locationName: locationsTable.locationName,
         address: locationsTable.address,
+        googleMapsUrl: locationsTable.googleMapsUrl,
+        contactName: locationsTable.contactName,
+        contactPhone: locationsTable.contactPhone,
+        contactEmail: locationsTable.contactEmail,
+        developmentType: locationsTable.developmentType,
+        legalEntityName: locationsTable.legalEntityName,
+        taxCode: locationsTable.taxCode,
+        businessRegistrationNumber: locationsTable.businessRegistrationNumber,
+        propertyOwnership: locationsTable.propertyOwnership,
+        leaseExpiryDate: locationsTable.leaseExpiryDate,
+        landAreaSqm: locationsTable.landAreaSqm,
+        builtUpAreaSqm: locationsTable.builtUpAreaSqm,
+        plannedBayCount: locationsTable.plannedBayCount,
+        expectedDailyCapacity: locationsTable.expectedDailyCapacity,
+        latitude: locationsTable.latitude,
+        longitude: locationsTable.longitude,
+        plannedOpeningDate: locationsTable.plannedOpeningDate,
         status: locationsTable.status,
         brandId: locationsTable.brandId,
         brandName: brandsTable.brandName,
@@ -1229,6 +1247,14 @@ router.post(
         res.status(400).json({ error: "Nhập liên kết Google Maps HTTPS hợp lệ." });
         return;
       }
+      if (!isCoordinatePairComplete(parsed.data.latitude, parsed.data.longitude)) {
+        res.status(400).json({ error: "Cần nhập cả vĩ độ và kinh độ để định vị chính xác." });
+        return;
+      }
+      if (!isValidContactEmail(parsed.data.contactEmail ?? "")) {
+        res.status(400).json({ error: "Email liên hệ không hợp lệ." });
+        return;
+      }
       const [selectedWashModel] = await db.select({ id: washModelsTable.id })
         .from(washModelsTable)
         .innerJoin(platformWashModelsTable, eq(washModelsTable.platformModelCode, platformWashModelsTable.modelCode))
@@ -1251,10 +1277,24 @@ router.post(
         }
       }
       if (parsed.data.brandId) {
-        const [brand] = await db.select({ id: brandsTable.id }).from(brandsTable)
-          .where(eq(brandsTable.id, parsed.data.brandId)).limit(1);
+        const [brand] = await db.select({ id: brandsTable.id })
+          .from(brandsTable)
+          .leftJoin(
+            partnerBrandsTable,
+            and(
+              eq(partnerBrandsTable.brandId, brandsTable.id),
+              parsed.data.partnerId ? eq(partnerBrandsTable.partnerId, parsed.data.partnerId) : sql`true`,
+              eq(partnerBrandsTable.status, "active"),
+            ),
+          )
+          .where(and(
+            eq(brandsTable.id, parsed.data.brandId),
+            eq(brandsTable.status, "active"),
+            parsed.data.partnerId ? isNotNull(partnerBrandsTable.id) : sql`true`,
+          ))
+          .limit(1);
         if (!brand) {
-          res.status(404).json({ error: "Brand not found." });
+          res.status(400).json({ error: "Thương hiệu chưa được kích hoạt cho đối tác đã chọn." });
           return;
         }
       }
@@ -1301,7 +1341,16 @@ router.post(
         "create",
         "location",
         location.id,
-        { partnerId: location.partnerId, brandId: location.brandId, locationCode: location.locationCode, locationName: location.locationName },
+        {
+          partnerId: location.partnerId,
+          brandId: location.brandId,
+          locationCode: location.locationCode,
+          locationName: location.locationName,
+          developmentType: location.developmentType,
+          propertyOwnership: location.propertyOwnership,
+          plannedBayCount: location.plannedBayCount,
+          expectedDailyCapacity: location.expectedDailyCapacity,
+        },
       );
       res.status(201).json(location);
     } catch (error) {
@@ -1365,6 +1414,10 @@ router.patch(
         res.status(400).json({ error: "Nhập liên kết Google Maps HTTPS hợp lệ." });
         return;
       }
+      if (parsed.data.contactEmail !== undefined && !isValidContactEmail(parsed.data.contactEmail)) {
+        res.status(400).json({ error: "Email liên hệ không hợp lệ." });
+        return;
+      }
       if (parsed.data.partnerId) {
         const [partner] = await db.select({ id: partnersTable.id }).from(partnersTable)
           .where(eq(partnersTable.id, parsed.data.partnerId)).limit(1);
@@ -1373,18 +1426,40 @@ router.patch(
           return;
         }
       }
-      if (parsed.data.brandId) {
-        const [brand] = await db.select({ id: brandsTable.id }).from(brandsTable)
-          .where(eq(brandsTable.id, parsed.data.brandId)).limit(1);
-        if (!brand) {
-          res.status(404).json({ error: "Brand not found." });
-          return;
-        }
-      }
       const [before] = await db.select().from(locationsTable)
         .where(eq(locationsTable.id, params.data.id)).limit(1);
       if (!before) {
         res.status(404).json({ error: "Location not found." });
+        return;
+      }
+      const nextPartnerId = parsed.data.partnerId === undefined ? before.partnerId : parsed.data.partnerId;
+      const nextBrandId = parsed.data.brandId === undefined ? before.brandId : parsed.data.brandId;
+      if (nextBrandId) {
+        const [brand] = await db.select({ id: brandsTable.id })
+          .from(brandsTable)
+          .leftJoin(
+            partnerBrandsTable,
+            and(
+              eq(partnerBrandsTable.brandId, brandsTable.id),
+              nextPartnerId ? eq(partnerBrandsTable.partnerId, nextPartnerId) : sql`true`,
+              eq(partnerBrandsTable.status, "active"),
+            ),
+          )
+          .where(and(
+            eq(brandsTable.id, nextBrandId),
+            eq(brandsTable.status, "active"),
+            nextPartnerId ? isNotNull(partnerBrandsTable.id) : sql`true`,
+          ))
+          .limit(1);
+        if (!brand) {
+          res.status(400).json({ error: "Thương hiệu chưa được kích hoạt cho đối tác đã chọn." });
+          return;
+        }
+      }
+      const nextLatitude = parsed.data.latitude === undefined ? before.latitude : parsed.data.latitude;
+      const nextLongitude = parsed.data.longitude === undefined ? before.longitude : parsed.data.longitude;
+      if (!isCoordinatePairComplete(nextLatitude, nextLongitude)) {
+        res.status(400).json({ error: "Cần nhập cả vĩ độ và kinh độ để định vị chính xác." });
         return;
       }
       const context = res.locals.accessContext as AccessContext;
@@ -1396,6 +1471,9 @@ router.patch(
         const editableProfileFields = [
           "locationName", "address", "provinceId", "districtId", "wardId",
           "googleMapsUrl", "contactName", "contactPhone", "contactEmail",
+          "developmentType", "legalEntityName", "taxCode", "businessRegistrationNumber",
+          "propertyOwnership", "leaseExpiryDate", "landAreaSqm", "builtUpAreaSqm",
+          "plannedBayCount", "expectedDailyCapacity", "latitude", "longitude", "plannedOpeningDate",
         ];
         if (Object.keys(parsed.data).some((key) => !editableProfileFields.includes(key))) {
           res.status(403).json({ error: "Partner users can only update location details within their assigned scope.", code: "SCOPE_DENIED" });
@@ -1466,8 +1544,20 @@ router.patch(
         "update",
         "location",
         location.id,
-        { partnerId: location.partnerId, brandId: location.brandId, provinceId: location.provinceId, districtId: location.districtId, wardId: location.wardId, locationName: location.locationName, address: location.address, status: location.status },
-        { partnerId: before.partnerId, brandId: before.brandId, provinceId: before.provinceId, districtId: before.districtId, wardId: before.wardId, locationName: before.locationName, address: before.address, status: before.status },
+        {
+          partnerId: location.partnerId, brandId: location.brandId, provinceId: location.provinceId,
+          districtId: location.districtId, wardId: location.wardId, locationName: location.locationName,
+          address: location.address, developmentType: location.developmentType,
+          propertyOwnership: location.propertyOwnership, plannedBayCount: location.plannedBayCount,
+          expectedDailyCapacity: location.expectedDailyCapacity, status: location.status,
+        },
+        {
+          partnerId: before.partnerId, brandId: before.brandId, provinceId: before.provinceId,
+          districtId: before.districtId, wardId: before.wardId, locationName: before.locationName,
+          address: before.address, developmentType: before.developmentType,
+          propertyOwnership: before.propertyOwnership, plannedBayCount: before.plannedBayCount,
+          expectedDailyCapacity: before.expectedDailyCapacity, status: before.status,
+        },
       );
       res.json(UpdateLocationResponse.parse(location));
     } catch (error) {

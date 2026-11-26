@@ -5,6 +5,8 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { LocationDevelopmentType } from './locationDevelopmentType';
+import type { LocationPropertyOwnership } from './locationPropertyOwnership';
 
 export interface Location {
   id: string;
@@ -27,6 +29,53 @@ export interface Location {
   contactName: string;
   contactPhone: string;
   contactEmail: string;
+  developmentType: LocationDevelopmentType;
+  legalEntityName: string;
+  taxCode: string;
+  businessRegistrationNumber: string;
+  propertyOwnership: LocationPropertyOwnership;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  leaseExpiryDate: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  landAreaSqm: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  builtUpAreaSqm: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  plannedBayCount: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  expectedDailyCapacity: number | null;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude: number | null;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  plannedOpeningDate: string | null;
   status: string;
-  createdAt?: Date;
+  createdAt: Date;
 }

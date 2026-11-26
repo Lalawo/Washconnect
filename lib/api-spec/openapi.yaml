@@ -7371,11 +7371,13 @@ components:
 
     FranchiseLocationProposal:
       type: object
-      required: [id, partnerId, partnerName, locationId, locationCode, locationName, address, googleMapsUrl, contactName, contactPhone, contactEmail, washModelId, washModelCode, washModelName, platformModelCode, provinceId, provinceName, districtId, districtName, wardId, wardName, plannedOpeningDate, status, proposalNotes, reviewNotes, submittedAt, reviewedAt, reviewerName, locationStatus, createdAt, updatedAt, milestones, history]
+      required: [id, partnerId, partnerName, brandId, brandName, locationId, locationCode, locationName, address, googleMapsUrl, contactName, contactPhone, contactEmail, developmentType, legalEntityName, taxCode, businessRegistrationNumber, propertyOwnership, leaseExpiryDate, landAreaSqm, builtUpAreaSqm, plannedBayCount, expectedDailyCapacity, latitude, longitude, washModelId, washModelCode, washModelName, platformModelCode, provinceId, provinceName, districtId, districtName, wardId, wardName, plannedOpeningDate, status, proposalNotes, reviewNotes, submittedAt, reviewedAt, reviewerName, locationStatus, createdAt, updatedAt, milestones, history]
       properties:
         id: { type: string, format: uuid }
         partnerId: { type: string, format: uuid }
         partnerName: { type: string }
+        brandId: { type: ["string", "null"], format: uuid }
+        brandName: { type: ["string", "null"] }
         locationId: { type: ["string", "null"], format: uuid }
         locationCode: { type: ["string", "null"] }
         locationName: { type: string }
@@ -7384,6 +7386,22 @@ components:
         contactName: { type: string }
         contactPhone: { type: string }
         contactEmail: { type: string }
+        developmentType:
+          type: string
+          enum: [company_owned, franchise, licensed, joint_venture]
+        legalEntityName: { type: string }
+        taxCode: { type: string }
+        businessRegistrationNumber: { type: string }
+        propertyOwnership:
+          type: string
+          enum: [owned, leased, subleased, other]
+        leaseExpiryDate: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        landAreaSqm: { type: ["integer", "null"], minimum: 0 }
+        builtUpAreaSqm: { type: ["integer", "null"], minimum: 0 }
+        plannedBayCount: { type: ["integer", "null"], minimum: 0 }
+        expectedDailyCapacity: { type: ["integer", "null"], minimum: 0 }
+        latitude: { type: ["number", "null"], minimum: -90, maximum: 90 }
+        longitude: { type: ["number", "null"], minimum: -180, maximum: 180 }
         washModelId: { type: ["string", "null"], format: uuid }
         washModelCode: { type: ["string", "null"] }
         washModelName: { type: ["string", "null"] }
@@ -7472,15 +7490,50 @@ components:
 
     FranchiseLocationProposalInput:
       type: object
-      required: [partnerId, locationName, address, googleMapsUrl, washModelId, provinceId, plannedOpeningDate, milestones]
+      required: [partnerId, locationName, address, googleMapsUrl, contactName, contactPhone, washModelId, provinceId, plannedOpeningDate, milestones, developmentType, propertyOwnership, plannedBayCount, expectedDailyCapacity]
       properties:
         partnerId: { type: string, format: uuid }
+        brandId: { type: ["string", "null"], format: uuid }
         locationName: { type: string, minLength: 2, maxLength: 200 }
         address: { type: string, minLength: 3, maxLength: 500 }
         googleMapsUrl: { type: string, format: uri, maxLength: 2000 }
-        contactName: { type: string, maxLength: 200 }
-        contactPhone: { type: string, maxLength: 40 }
+        contactName: { type: string, minLength: 2, maxLength: 200 }
+        contactPhone: { type: string, minLength: 8, maxLength: 40 }
         contactEmail: { type: string, maxLength: 320 }
+        developmentType:
+          type: string
+          enum: [company_owned, franchise, licensed, joint_venture]
+        legalEntityName: { type: string, maxLength: 200 }
+        taxCode: { type: string, maxLength: 40 }
+        businessRegistrationNumber: { type: string, maxLength: 80 }
+        propertyOwnership:
+          type: string
+          enum: [owned, leased, subleased, other]
+        leaseExpiryDate:
+          type: ["string", "null"]
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+        landAreaSqm:
+          type: ["integer", "null"]
+          minimum: 0
+        builtUpAreaSqm:
+          type: ["integer", "null"]
+          minimum: 0
+        plannedBayCount:
+          type: integer
+          minimum: 1
+          maximum: 500
+        expectedDailyCapacity:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        latitude:
+          type: ["number", "null"]
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: ["number", "null"]
+          minimum: -180
+          maximum: 180
         washModelId: { type: string, format: uuid }
         provinceId: { type: string, format: uuid }
         districtId: { type: ["string", "null"], format: uuid }
@@ -7498,11 +7551,46 @@ components:
       type: object
       properties:
         locationName: { type: string, minLength: 2, maxLength: 200 }
+        brandId: { type: ["string", "null"], format: uuid }
         address: { type: string, minLength: 3, maxLength: 500 }
         googleMapsUrl: { type: string, format: uri, maxLength: 2000 }
         contactName: { type: string, maxLength: 200 }
         contactPhone: { type: string, maxLength: 40 }
         contactEmail: { type: string, maxLength: 320 }
+        developmentType:
+          type: string
+          enum: [company_owned, franchise, licensed, joint_venture]
+        legalEntityName: { type: string, maxLength: 200 }
+        taxCode: { type: string, maxLength: 40 }
+        businessRegistrationNumber: { type: string, maxLength: 80 }
+        propertyOwnership:
+          type: string
+          enum: [owned, leased, subleased, other]
+        leaseExpiryDate:
+          type: ["string", "null"]
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+        landAreaSqm:
+          type: ["integer", "null"]
+          minimum: 0
+        builtUpAreaSqm:
+          type: ["integer", "null"]
+          minimum: 0
+        plannedBayCount:
+          type: integer
+          minimum: 1
+          maximum: 500
+        expectedDailyCapacity:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        latitude:
+          type: ["number", "null"]
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: ["number", "null"]
+          minimum: -180
+          maximum: 180
         washModelId: { type: string, format: uuid }
         provinceId: { type: string, format: uuid }
         districtId: { type: ["string", "null"], format: uuid }
@@ -7816,7 +7904,7 @@ components:
 
     PartnerWashSiteProfile:
       type: object
-      required: [id, partnerId, partnerName, locationCode, locationName, address, status, brandId, brandName, provinceName, districtName, wardName, legacyBranchId, createdAt, updatedAt]
+      required: [id, partnerId, partnerName, locationCode, locationName, address, googleMapsUrl, contactName, contactPhone, contactEmail, developmentType, legalEntityName, taxCode, businessRegistrationNumber, propertyOwnership, leaseExpiryDate, landAreaSqm, builtUpAreaSqm, plannedBayCount, expectedDailyCapacity, latitude, longitude, plannedOpeningDate, status, brandId, brandName, provinceName, districtName, wardName, legacyBranchId, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         partnerId: { type: string, format: uuid }
@@ -7824,6 +7912,27 @@ components:
         locationCode: { type: string }
         locationName: { type: string }
         address: { type: string }
+        googleMapsUrl: { type: string }
+        contactName: { type: string }
+        contactPhone: { type: string }
+        contactEmail: { type: string }
+        developmentType:
+          type: string
+          enum: [company_owned, franchise, licensed, joint_venture]
+        legalEntityName: { type: string }
+        taxCode: { type: string }
+        businessRegistrationNumber: { type: string }
+        propertyOwnership:
+          type: string
+          enum: [owned, leased, subleased, other]
+        leaseExpiryDate: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        landAreaSqm: { type: ["integer", "null"], minimum: 0 }
+        builtUpAreaSqm: { type: ["integer", "null"], minimum: 0 }
+        plannedBayCount: { type: ["integer", "null"], minimum: 0 }
+        expectedDailyCapacity: { type: ["integer", "null"], minimum: 0 }
+        latitude: { type: ["number", "null"], minimum: -90, maximum: 90 }
+        longitude: { type: ["number", "null"], minimum: -180, maximum: 180 }
+        plannedOpeningDate: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
         status: { type: string }
         brandId: { type: ["string", "null"], format: uuid }
         brandName: { type: ["string", "null"] }
@@ -8461,7 +8570,7 @@ components:
 
     Location:
       type: object
-      required: [id, locationCode, locationName, address, googleMapsUrl, contactName, contactPhone, contactEmail, status]
+      required: [id, locationCode, locationName, address, googleMapsUrl, contactName, contactPhone, contactEmail, developmentType, legalEntityName, taxCode, businessRegistrationNumber, propertyOwnership, leaseExpiryDate, landAreaSqm, builtUpAreaSqm, plannedBayCount, expectedDailyCapacity, latitude, longitude, plannedOpeningDate, status, createdAt]
       properties:
         id:
           type: string
@@ -8497,6 +8606,44 @@ components:
           type: string
         contactEmail:
           type: string
+        developmentType:
+          type: string
+          enum: [company_owned, franchise, licensed, joint_venture]
+        legalEntityName:
+          type: string
+        taxCode:
+          type: string
+        businessRegistrationNumber:
+          type: string
+        propertyOwnership:
+          type: string
+          enum: [owned, leased, subleased, other]
+        leaseExpiryDate:
+          type: ["string", "null"]
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+        landAreaSqm:
+          type: ["integer", "null"]
+          minimum: 0
+        builtUpAreaSqm:
+          type: ["integer", "null"]
+          minimum: 0
+        plannedBayCount:
+          type: ["integer", "null"]
+          minimum: 0
+        expectedDailyCapacity:
+          type: ["integer", "null"]
+          minimum: 0
+        latitude:
+          type: ["number", "null"]
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: ["number", "null"]
+          minimum: -180
+          maximum: 180
+        plannedOpeningDate:
+          type: ["string", "null"]
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
         status:
           type: string
         createdAt:
@@ -8505,7 +8652,7 @@ components:
 
     LocationCreateInput:
       type: object
-      required: [locationCode, locationName, address, googleMapsUrl, washModelId]
+      required: [locationCode, locationName, address, googleMapsUrl, contactName, contactPhone, provinceId, washModelId, developmentType, propertyOwnership, plannedBayCount, expectedDailyCapacity]
       properties:
         partnerId:
           type: ["string", "null"]
@@ -8514,7 +8661,7 @@ components:
           type: ["string", "null"]
           format: uuid
         provinceId:
-          type: ["string", "null"]
+          type: string
           format: uuid
         districtId:
           type: ["string", "null"]
@@ -8542,13 +8689,58 @@ components:
           maxLength: 2000
         contactName:
           type: string
+          minLength: 2
           maxLength: 200
         contactPhone:
           type: string
+          minLength: 8
           maxLength: 40
         contactEmail:
           type: string
           maxLength: 320
+        developmentType:
+          type: string
+          enum: [company_owned, franchise, licensed, joint_venture]
+        legalEntityName:
+          type: string
+          maxLength: 200
+        taxCode:
+          type: string
+          maxLength: 40
+        businessRegistrationNumber:
+          type: string
+          maxLength: 80
+        propertyOwnership:
+          type: string
+          enum: [owned, leased, subleased, other]
+        leaseExpiryDate:
+          type: ["string", "null"]
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+        landAreaSqm:
+          type: ["integer", "null"]
+          minimum: 0
+        builtUpAreaSqm:
+          type: ["integer", "null"]
+          minimum: 0
+        plannedBayCount:
+          type: integer
+          minimum: 1
+          maximum: 500
+        expectedDailyCapacity:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        latitude:
+          type: ["number", "null"]
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: ["number", "null"]
+          minimum: -180
+          maximum: 180
+        plannedOpeningDate:
+          type: ["string", "null"]
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
 
     LocationUpdateInput:
       type: object
@@ -8588,6 +8780,49 @@ components:
         contactEmail:
           type: string
           maxLength: 320
+        developmentType:
+          type: string
+          enum: [company_owned, franchise, licensed, joint_venture]
+        legalEntityName:
+          type: string
+          maxLength: 200
+        taxCode:
+          type: string
+          maxLength: 40
+        businessRegistrationNumber:
+          type: string
+          maxLength: 80
+        propertyOwnership:
+          type: string
+          enum: [owned, leased, subleased, other]
+        leaseExpiryDate:
+          type: ["string", "null"]
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+        landAreaSqm:
+          type: ["integer", "null"]
+          minimum: 0
+        builtUpAreaSqm:
+          type: ["integer", "null"]
+          minimum: 0
+        plannedBayCount:
+          type: integer
+          minimum: 1
+          maximum: 500
+        expectedDailyCapacity:
+          type: integer
+          minimum: 1
+          maximum: 100000
+        latitude:
+          type: ["number", "null"]
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: ["number", "null"]
+          minimum: -180
+          maximum: 180
+        plannedOpeningDate:
+          type: ["string", "null"]
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
         status:
           type: string
           enum: [unassigned, active, suspended, maintenance]
