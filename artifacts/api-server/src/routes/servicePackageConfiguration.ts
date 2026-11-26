@@ -909,6 +909,11 @@ router.put("/packages/:id/items", writePackages, async (req, res): Promise<void>
       sortOrder: item.sortOrder ?? index,
     };
   });
+  const itemCodes = rows.map((item) => item.itemCode.toUpperCase());
+  if (new Set(itemCodes).size !== itemCodes.length) {
+    res.status(400).json({ error: "Mã dịch vụ và add-on trong cùng một gói phải khác nhau." });
+    return;
+  }
   await db.transaction(async (tx) => {
     await tx.delete(servicePackageItemsTable)
       .where(eq(servicePackageItemsTable.packageId, servicePackage.id));
