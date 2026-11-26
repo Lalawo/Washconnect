@@ -167,6 +167,7 @@ import type {
   ListSalesRefundsParams,
   ListServicePackagesParams,
   ListServicePricingParams,
+  ListSiteDevelopmentTasksParams,
   ListVehicleRecognitionEventsParams,
   ListVehiclesParams,
   ListWardsParams,
@@ -276,6 +277,12 @@ import type {
   ServiceStepInput,
   ServiceStepUpdate,
   SessionInput,
+  SiteDevelopmentOverview,
+  SiteDevelopmentTask,
+  SiteDevelopmentTaskDetail,
+  SiteDevelopmentTaskInput,
+  SiteDevelopmentTaskPage,
+  SiteDevelopmentTaskUpdate,
   StaffInput,
   StaffListItem,
   StaffUpdate,
@@ -4500,6 +4507,457 @@ export const useTransitionFranchiseLocationProposal = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getTransitionFranchiseLocationProposalMutationOptions(options));
+    }
+
+export const getGetSiteDevelopmentOverviewUrl = () => {
+
+
+
+
+  return `/api/v1/franchise/site-development/overview`
+}
+
+/**
+ * @summary Summarize proposal, project task, milestone, and launch readiness data in the user's scope
+ */
+export const getSiteDevelopmentOverview = async ( options?: RequestInit): Promise<SiteDevelopmentOverview> => {
+
+  return customFetch<SiteDevelopmentOverview>(getGetSiteDevelopmentOverviewUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSiteDevelopmentOverviewQueryKey = () => {
+    return [
+    `/api/v1/franchise/site-development/overview`
+    ] as const;
+    }
+
+
+export const getGetSiteDevelopmentOverviewQueryOptions = <TData = Awaited<ReturnType<typeof getSiteDevelopmentOverview>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSiteDevelopmentOverview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSiteDevelopmentOverviewQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSiteDevelopmentOverview>>> = ({ signal }) => getSiteDevelopmentOverview({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSiteDevelopmentOverview>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSiteDevelopmentOverviewQueryResult = NonNullable<Awaited<ReturnType<typeof getSiteDevelopmentOverview>>>
+export type GetSiteDevelopmentOverviewQueryError = ErrorType<void>
+
+
+/**
+ * @summary Summarize proposal, project task, milestone, and launch readiness data in the user's scope
+ */
+
+export function useGetSiteDevelopmentOverview<TData = Awaited<ReturnType<typeof getSiteDevelopmentOverview>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSiteDevelopmentOverview>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSiteDevelopmentOverviewQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListSiteDevelopmentTasksUrl = (params?: ListSiteDevelopmentTasksParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/franchise/site-development/tasks?${stringifiedParams}` : `/api/v1/franchise/site-development/tasks`
+}
+
+/**
+ * @summary List development and launch checklist tasks in the user's partner scope
+ */
+export const listSiteDevelopmentTasks = async (params?: ListSiteDevelopmentTasksParams, options?: RequestInit): Promise<SiteDevelopmentTaskPage> => {
+
+  return customFetch<SiteDevelopmentTaskPage>(getListSiteDevelopmentTasksUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSiteDevelopmentTasksQueryKey = (params?: ListSiteDevelopmentTasksParams,) => {
+    return [
+    `/api/v1/franchise/site-development/tasks`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListSiteDevelopmentTasksQueryOptions = <TData = Awaited<ReturnType<typeof listSiteDevelopmentTasks>>, TError = ErrorType<void>>(params?: ListSiteDevelopmentTasksParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSiteDevelopmentTasks>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSiteDevelopmentTasksQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSiteDevelopmentTasks>>> = ({ signal }) => listSiteDevelopmentTasks(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSiteDevelopmentTasks>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSiteDevelopmentTasksQueryResult = NonNullable<Awaited<ReturnType<typeof listSiteDevelopmentTasks>>>
+export type ListSiteDevelopmentTasksQueryError = ErrorType<void>
+
+
+/**
+ * @summary List development and launch checklist tasks in the user's partner scope
+ */
+
+export function useListSiteDevelopmentTasks<TData = Awaited<ReturnType<typeof listSiteDevelopmentTasks>>, TError = ErrorType<void>>(
+ params?: ListSiteDevelopmentTasksParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSiteDevelopmentTasks>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSiteDevelopmentTasksQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateSiteDevelopmentTaskUrl = () => {
+
+
+
+
+  return `/api/v1/franchise/site-development/tasks`
+}
+
+/**
+ * @summary Create a development or launch checklist task for a proposal or site
+ */
+export const createSiteDevelopmentTask = async (siteDevelopmentTaskInput: SiteDevelopmentTaskInput, options?: RequestInit): Promise<SiteDevelopmentTask> => {
+
+  return customFetch<SiteDevelopmentTask>(getCreateSiteDevelopmentTaskUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      siteDevelopmentTaskInput,)
+  }
+);}
+
+
+
+
+export const getCreateSiteDevelopmentTaskMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSiteDevelopmentTask>>, TError,{data: BodyType<SiteDevelopmentTaskInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSiteDevelopmentTask>>, TError,{data: BodyType<SiteDevelopmentTaskInput>}, TContext> => {
+
+const mutationKey = ['createSiteDevelopmentTask'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSiteDevelopmentTask>>, {data: BodyType<SiteDevelopmentTaskInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createSiteDevelopmentTask(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSiteDevelopmentTaskMutationResult = NonNullable<Awaited<ReturnType<typeof createSiteDevelopmentTask>>>
+    export type CreateSiteDevelopmentTaskMutationBody = BodyType<SiteDevelopmentTaskInput>
+    export type CreateSiteDevelopmentTaskMutationError = ErrorType<void>
+
+    /**
+ * @summary Create a development or launch checklist task for a proposal or site
+ */
+export const useCreateSiteDevelopmentTask = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSiteDevelopmentTask>>, TError,{data: BodyType<SiteDevelopmentTaskInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createSiteDevelopmentTask>>,
+        TError,
+        {data: BodyType<SiteDevelopmentTaskInput>},
+        TContext
+      > => {
+      return useMutation(getCreateSiteDevelopmentTaskMutationOptions(options));
+    }
+
+export const getGetSiteDevelopmentTaskUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/franchise/site-development/tasks/${id}`
+}
+
+/**
+ * @summary Get a development task with its change history
+ */
+export const getSiteDevelopmentTask = async (id: string, options?: RequestInit): Promise<SiteDevelopmentTaskDetail> => {
+
+  return customFetch<SiteDevelopmentTaskDetail>(getGetSiteDevelopmentTaskUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSiteDevelopmentTaskQueryKey = (id: string,) => {
+    return [
+    `/api/v1/franchise/site-development/tasks/${id}`
+    ] as const;
+    }
+
+
+export const getGetSiteDevelopmentTaskQueryOptions = <TData = Awaited<ReturnType<typeof getSiteDevelopmentTask>>, TError = ErrorType<void>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSiteDevelopmentTask>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSiteDevelopmentTaskQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSiteDevelopmentTask>>> = ({ signal }) => getSiteDevelopmentTask(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSiteDevelopmentTask>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSiteDevelopmentTaskQueryResult = NonNullable<Awaited<ReturnType<typeof getSiteDevelopmentTask>>>
+export type GetSiteDevelopmentTaskQueryError = ErrorType<void>
+
+
+/**
+ * @summary Get a development task with its change history
+ */
+
+export function useGetSiteDevelopmentTask<TData = Awaited<ReturnType<typeof getSiteDevelopmentTask>>, TError = ErrorType<void>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSiteDevelopmentTask>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSiteDevelopmentTaskQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateSiteDevelopmentTaskUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/franchise/site-development/tasks/${id}`
+}
+
+/**
+ * @summary Update task ownership, due date, status, or completion note
+ */
+export const updateSiteDevelopmentTask = async (id: string,
+    siteDevelopmentTaskUpdate: SiteDevelopmentTaskUpdate, options?: RequestInit): Promise<SiteDevelopmentTaskDetail> => {
+
+  return customFetch<SiteDevelopmentTaskDetail>(getUpdateSiteDevelopmentTaskUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      siteDevelopmentTaskUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateSiteDevelopmentTaskMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSiteDevelopmentTask>>, TError,{id: string;data: BodyType<SiteDevelopmentTaskUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSiteDevelopmentTask>>, TError,{id: string;data: BodyType<SiteDevelopmentTaskUpdate>}, TContext> => {
+
+const mutationKey = ['updateSiteDevelopmentTask'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSiteDevelopmentTask>>, {id: string;data: BodyType<SiteDevelopmentTaskUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateSiteDevelopmentTask(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSiteDevelopmentTaskMutationResult = NonNullable<Awaited<ReturnType<typeof updateSiteDevelopmentTask>>>
+    export type UpdateSiteDevelopmentTaskMutationBody = BodyType<SiteDevelopmentTaskUpdate>
+    export type UpdateSiteDevelopmentTaskMutationError = ErrorType<void>
+
+    /**
+ * @summary Update task ownership, due date, status, or completion note
+ */
+export const useUpdateSiteDevelopmentTask = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSiteDevelopmentTask>>, TError,{id: string;data: BodyType<SiteDevelopmentTaskUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateSiteDevelopmentTask>>,
+        TError,
+        {id: string;data: BodyType<SiteDevelopmentTaskUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateSiteDevelopmentTaskMutationOptions(options));
+    }
+
+export const getInitializeSiteLaunchChecklistUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/v1/franchise/locations/${locationId}/launch-checklist/initialize`
+}
+
+/**
+ * @summary Add any missing standard opening checklist items for a location
+ */
+export const initializeSiteLaunchChecklist = async (locationId: string, options?: RequestInit): Promise<SiteDevelopmentTask[]> => {
+
+  return customFetch<SiteDevelopmentTask[]>(getInitializeSiteLaunchChecklistUrl(locationId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getInitializeSiteLaunchChecklistMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof initializeSiteLaunchChecklist>>, TError,{locationId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof initializeSiteLaunchChecklist>>, TError,{locationId: string}, TContext> => {
+
+const mutationKey = ['initializeSiteLaunchChecklist'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof initializeSiteLaunchChecklist>>, {locationId: string}> = (props) => {
+          const {locationId} = props ?? {};
+
+          return  initializeSiteLaunchChecklist(locationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type InitializeSiteLaunchChecklistMutationResult = NonNullable<Awaited<ReturnType<typeof initializeSiteLaunchChecklist>>>
+
+    export type InitializeSiteLaunchChecklistMutationError = ErrorType<void>
+
+    /**
+ * @summary Add any missing standard opening checklist items for a location
+ */
+export const useInitializeSiteLaunchChecklist = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof initializeSiteLaunchChecklist>>, TError,{locationId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof initializeSiteLaunchChecklist>>,
+        TError,
+        {locationId: string},
+        TContext
+      > => {
+      return useMutation(getInitializeSiteLaunchChecklistMutationOptions(options));
     }
 
 export const getListFranchiseApplicationsUrl = (params?: ListFranchiseApplicationsParams,) => {

@@ -2192,6 +2192,315 @@ export const TransitionFranchiseLocationProposalResponse = zod.object({
 
 
 /**
+ * @summary Summarize proposal, project task, milestone, and launch readiness data in the user's scope
+ */
+export const getSiteDevelopmentOverviewResponseUpcomingTasksItemDueDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getSiteDevelopmentOverviewResponseUpcomingMilestonesItemPlannedDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getSiteDevelopmentOverviewResponseLaunchReadinessItemPlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getSiteDevelopmentOverviewResponseLaunchReadinessItemCompletionPercentMin = 0;
+export const getSiteDevelopmentOverviewResponseLaunchReadinessItemCompletionPercentMax = 100;
+
+
+
+export const GetSiteDevelopmentOverviewResponse = zod.object({
+  "proposalCounts": zod.array(zod.object({
+  "status": zod.enum(['submitted', 'needs_information', 'approved', 'rejected']),
+  "count": zod.number()
+})),
+  "projectCount": zod.number(),
+  "openTaskCount": zod.number(),
+  "overdueTaskCount": zod.number(),
+  "blockedChecklistCount": zod.number(),
+  "activeLaunchSiteCount": zod.number(),
+  "readyLaunchSiteCount": zod.number(),
+  "upcomingTasks": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "partnerName": zod.string(),
+  "proposalId": zod.string().uuid().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "proposalLocationName": zod.string().nullable(),
+  "locationName": zod.string().nullable(),
+  "taskType": zod.enum(['development', 'launch_checklist']),
+  "code": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['not_started', 'in_progress', 'blocked', 'completed', 'cancelled']),
+  "priority": zod.enum(['low', 'normal', 'high', 'urgent']),
+  "required": zod.boolean(),
+  "assignedToName": zod.string(),
+  "dueDate": zod.string().regex(getSiteDevelopmentOverviewResponseUpcomingTasksItemDueDateRegExp).nullable(),
+  "completedAt": zod.coerce.date().nullable(),
+  "completionNote": zod.string(),
+  "sortOrder": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "upcomingMilestones": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "proposalId": zod.string().uuid(),
+  "locationId": zod.string().uuid().nullable(),
+  "partnerName": zod.string(),
+  "locationName": zod.string(),
+  "name": zod.string(),
+  "plannedDate": zod.string().regex(getSiteDevelopmentOverviewResponseUpcomingMilestonesItemPlannedDateRegExp),
+  "status": zod.enum(['planned', 'in_progress', 'completed'])
+})),
+  "launchReadiness": zod.array(zod.object({
+  "locationId": zod.string().uuid(),
+  "partnerId": zod.string().uuid().nullable(),
+  "partnerName": zod.string(),
+  "locationName": zod.string(),
+  "plannedOpeningDate": zod.string().regex(getSiteDevelopmentOverviewResponseLaunchReadinessItemPlannedOpeningDateRegExp).nullable(),
+  "totalRequired": zod.number(),
+  "completedRequired": zod.number(),
+  "blockedRequired": zod.number(),
+  "completionPercent": zod.number().min(getSiteDevelopmentOverviewResponseLaunchReadinessItemCompletionPercentMin).max(getSiteDevelopmentOverviewResponseLaunchReadinessItemCompletionPercentMax)
+}))
+})
+
+
+/**
+ * @summary List development and launch checklist tasks in the user's partner scope
+ */
+export const listSiteDevelopmentTasksQueryQMax = 120;
+
+export const listSiteDevelopmentTasksQueryLimitDefault = 50;
+export const listSiteDevelopmentTasksQueryLimitMax = 100;
+
+export const listSiteDevelopmentTasksQueryOffsetDefault = 0;
+export const listSiteDevelopmentTasksQueryOffsetMin = 0;
+
+
+
+export const ListSiteDevelopmentTasksQueryParams = zod.object({
+  "partnerId": zod.coerce.string().uuid().optional(),
+  "proposalId": zod.coerce.string().uuid().optional(),
+  "locationId": zod.coerce.string().uuid().optional(),
+  "taskType": zod.enum(['development', 'launch_checklist']).optional(),
+  "status": zod.enum(['not_started', 'in_progress', 'blocked', 'completed', 'cancelled']).optional(),
+  "q": zod.coerce.string().max(listSiteDevelopmentTasksQueryQMax).optional(),
+  "limit": zod.coerce.number().min(1).max(listSiteDevelopmentTasksQueryLimitMax).default(listSiteDevelopmentTasksQueryLimitDefault),
+  "offset": zod.coerce.number().min(listSiteDevelopmentTasksQueryOffsetMin).default(listSiteDevelopmentTasksQueryOffsetDefault)
+})
+
+export const listSiteDevelopmentTasksResponseItemsItemDueDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const ListSiteDevelopmentTasksResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "partnerName": zod.string(),
+  "proposalId": zod.string().uuid().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "proposalLocationName": zod.string().nullable(),
+  "locationName": zod.string().nullable(),
+  "taskType": zod.enum(['development', 'launch_checklist']),
+  "code": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['not_started', 'in_progress', 'blocked', 'completed', 'cancelled']),
+  "priority": zod.enum(['low', 'normal', 'high', 'urgent']),
+  "required": zod.boolean(),
+  "assignedToName": zod.string(),
+  "dueDate": zod.string().regex(listSiteDevelopmentTasksResponseItemsItemDueDateRegExp).nullable(),
+  "completedAt": zod.coerce.date().nullable(),
+  "completionNote": zod.string(),
+  "sortOrder": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "total": zod.number(),
+  "limit": zod.number(),
+  "offset": zod.number()
+})
+
+
+/**
+ * @summary Create a development or launch checklist task for a proposal or site
+ */
+export const createSiteDevelopmentTaskBodyTitleMin = 2;
+export const createSiteDevelopmentTaskBodyTitleMax = 200;
+
+export const createSiteDevelopmentTaskBodyDescriptionMax = 2000;
+
+export const createSiteDevelopmentTaskBodyAssignedToNameMax = 160;
+
+export const createSiteDevelopmentTaskBodyDueDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createSiteDevelopmentTaskBodyCompletionNoteMax = 2000;
+
+export const createSiteDevelopmentTaskBodySortOrderMin = 0;
+
+
+
+export const CreateSiteDevelopmentTaskBody = zod.object({
+  "proposalId": zod.string().uuid().nullish(),
+  "locationId": zod.string().uuid().nullish(),
+  "taskType": zod.enum(['development', 'launch_checklist']),
+  "title": zod.string().min(createSiteDevelopmentTaskBodyTitleMin).max(createSiteDevelopmentTaskBodyTitleMax),
+  "description": zod.string().max(createSiteDevelopmentTaskBodyDescriptionMax).optional(),
+  "status": zod.enum(['not_started', 'in_progress', 'blocked', 'completed', 'cancelled']).optional(),
+  "priority": zod.enum(['low', 'normal', 'high', 'urgent']).optional(),
+  "required": zod.boolean().optional(),
+  "assignedToName": zod.string().max(createSiteDevelopmentTaskBodyAssignedToNameMax).optional(),
+  "dueDate": zod.string().regex(createSiteDevelopmentTaskBodyDueDateRegExp).nullish(),
+  "completionNote": zod.string().max(createSiteDevelopmentTaskBodyCompletionNoteMax).optional(),
+  "sortOrder": zod.number().min(createSiteDevelopmentTaskBodySortOrderMin).optional()
+})
+
+
+/**
+ * @summary Get a development task with its change history
+ */
+export const GetSiteDevelopmentTaskParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const getSiteDevelopmentTaskResponseOneDueDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GetSiteDevelopmentTaskResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "partnerName": zod.string(),
+  "proposalId": zod.string().uuid().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "proposalLocationName": zod.string().nullable(),
+  "locationName": zod.string().nullable(),
+  "taskType": zod.enum(['development', 'launch_checklist']),
+  "code": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['not_started', 'in_progress', 'blocked', 'completed', 'cancelled']),
+  "priority": zod.enum(['low', 'normal', 'high', 'urgent']),
+  "required": zod.boolean(),
+  "assignedToName": zod.string(),
+  "dueDate": zod.string().regex(getSiteDevelopmentTaskResponseOneDueDateRegExp).nullable(),
+  "completedAt": zod.coerce.date().nullable(),
+  "completionNote": zod.string(),
+  "sortOrder": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "history": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "action": zod.string(),
+  "actorName": zod.string().nullable(),
+  "beforeData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "afterData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "createdAt": zod.coerce.date()
+}))
+}))
+
+
+/**
+ * @summary Update task ownership, due date, status, or completion note
+ */
+export const UpdateSiteDevelopmentTaskParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateSiteDevelopmentTaskBodyTitleMin = 2;
+export const updateSiteDevelopmentTaskBodyTitleMax = 200;
+
+export const updateSiteDevelopmentTaskBodyDescriptionMax = 2000;
+
+export const updateSiteDevelopmentTaskBodyAssignedToNameMax = 160;
+
+export const updateSiteDevelopmentTaskBodyDueDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateSiteDevelopmentTaskBodyCompletionNoteMax = 2000;
+
+export const updateSiteDevelopmentTaskBodySortOrderMin = 0;
+
+
+
+export const UpdateSiteDevelopmentTaskBody = zod.object({
+  "title": zod.string().min(updateSiteDevelopmentTaskBodyTitleMin).max(updateSiteDevelopmentTaskBodyTitleMax).optional(),
+  "description": zod.string().max(updateSiteDevelopmentTaskBodyDescriptionMax).optional(),
+  "status": zod.enum(['not_started', 'in_progress', 'blocked', 'completed', 'cancelled']).optional(),
+  "priority": zod.enum(['low', 'normal', 'high', 'urgent']).optional(),
+  "required": zod.boolean().optional(),
+  "assignedToName": zod.string().max(updateSiteDevelopmentTaskBodyAssignedToNameMax).optional(),
+  "dueDate": zod.string().regex(updateSiteDevelopmentTaskBodyDueDateRegExp).nullish(),
+  "completionNote": zod.string().max(updateSiteDevelopmentTaskBodyCompletionNoteMax).optional(),
+  "sortOrder": zod.number().min(updateSiteDevelopmentTaskBodySortOrderMin).optional()
+})
+
+export const updateSiteDevelopmentTaskResponseOneDueDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const UpdateSiteDevelopmentTaskResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "partnerName": zod.string(),
+  "proposalId": zod.string().uuid().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "proposalLocationName": zod.string().nullable(),
+  "locationName": zod.string().nullable(),
+  "taskType": zod.enum(['development', 'launch_checklist']),
+  "code": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['not_started', 'in_progress', 'blocked', 'completed', 'cancelled']),
+  "priority": zod.enum(['low', 'normal', 'high', 'urgent']),
+  "required": zod.boolean(),
+  "assignedToName": zod.string(),
+  "dueDate": zod.string().regex(updateSiteDevelopmentTaskResponseOneDueDateRegExp).nullable(),
+  "completedAt": zod.coerce.date().nullable(),
+  "completionNote": zod.string(),
+  "sortOrder": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}).and(zod.object({
+  "history": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "action": zod.string(),
+  "actorName": zod.string().nullable(),
+  "beforeData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "afterData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "createdAt": zod.coerce.date()
+}))
+}))
+
+
+/**
+ * @summary Add any missing standard opening checklist items for a location
+ */
+export const InitializeSiteLaunchChecklistParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const initializeSiteLaunchChecklistResponseDueDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const InitializeSiteLaunchChecklistResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "partnerName": zod.string(),
+  "proposalId": zod.string().uuid().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "proposalLocationName": zod.string().nullable(),
+  "locationName": zod.string().nullable(),
+  "taskType": zod.enum(['development', 'launch_checklist']),
+  "code": zod.string(),
+  "title": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['not_started', 'in_progress', 'blocked', 'completed', 'cancelled']),
+  "priority": zod.enum(['low', 'normal', 'high', 'urgent']),
+  "required": zod.boolean(),
+  "assignedToName": zod.string(),
+  "dueDate": zod.string().regex(initializeSiteLaunchChecklistResponseDueDateRegExp).nullable(),
+  "completedAt": zod.coerce.date().nullable(),
+  "completionNote": zod.string(),
+  "sortOrder": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const InitializeSiteLaunchChecklistResponse = zod.array(InitializeSiteLaunchChecklistResponseItem)
+
+
+/**
  * @summary List franchise applications for platform review
  */
 export const listFranchiseApplicationsQueryQMax = 160;

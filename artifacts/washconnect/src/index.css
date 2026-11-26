@@ -446,6 +446,48 @@
   --pay-mint: #dff2e9;
   color: var(--pay-ink);
 }
+.wc-development {
+  --dev-ink: #203b3c;
+  --dev-muted: #718783;
+  --dev-line: #d9e6e0;
+  --dev-deep: #153c3d;
+  --dev-teal: #176c70;
+  --dev-mint: #dff1e8;
+  color: var(--dev-ink);
+}
+.wc-development .dev-surface {
+  border: 1px solid var(--dev-line);
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 2px 8px rgb(28 65 54 / 3%);
+}
+.wc-development .dev-kicker {
+  color: #548579;
+  font: 700 9px/1.4 'IBM Plex Mono', monospace;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.wc-development .dev-input {
+  min-height: 36px;
+  width: 100%;
+  border: 1px solid #d6e3dc;
+  border-radius: 8px;
+  background: #fff;
+  padding: 7px 10px;
+  color: #2d4a48;
+  font-size: 11px;
+  outline: none;
+}
+.wc-development .dev-input:focus-visible {
+  border-color: #71aa9a;
+  box-shadow: 0 0 0 3px #e5f2eb;
+}
+.wc-development .dev-input:disabled { background: #f4f7f4; color: #8b9c95; }
+.wc-development :is(button, a) { transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease, transform 140ms ease; }
+.wc-development :is(button, a):not(:disabled):active { transform: translateY(1px); }
+.wc-development :is(button, a):focus-visible { outline: 2px solid #6eaa98; outline-offset: 2px; }
+.dev-reveal { animation: dev-reveal 240ms ease-out both; }
+@keyframes dev-reveal { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
 .wc-pay-hero {
   position: relative; display:flex; align-items:center; justify-content:space-between; gap:24px;
   min-height:168px; overflow:hidden; padding:25px 30px; border:1px solid #d5e5dc; border-radius:16px;

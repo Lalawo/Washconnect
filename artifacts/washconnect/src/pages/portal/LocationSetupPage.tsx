@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { useSearch } from "wouter";
+import { Link, useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { Clock3, MapPin, Plus, Save, Settings2, Trash2 } from "lucide-react";
 import {
@@ -364,20 +364,6 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
   };
 
   const updatePending = updateConfiguration.isPending;
-  const savedConfiguration = configurationQuery.data;
-  const savedHours = savedConfiguration?.operatingHours ?? [];
-  const savedZones = savedConfiguration?.zones ?? [];
-  const savedLanes = savedConfiguration?.lanes ?? [];
-  const savedBays = savedConfiguration?.bays ?? [];
-  const launchChecks = [
-    { label: "Hồ sơ cấu hình địa điểm", ready: savedConfiguration?.locationId === locationId, detail: savedConfiguration?.locationId === locationId ? "Đã tải cấu hình cho địa điểm đang chọn" : "Chưa có hồ sơ cấu hình từ API" },
-    { label: "Mô hình rửa", ready: Boolean(savedConfiguration?.washModels.some((item) => item.enabled && item.status === "active")), detail: `${savedConfiguration?.washModels.filter((item) => item.enabled && item.status === "active").length ?? 0} mô hình đang bật` },
-    { label: "Giờ hoạt động", ready: savedHours.length === 7 && savedHours.every((item) => validDate(dateInput(item.effectiveFrom)) && (item.isClosed || (validTime(item.opensAt) && validTime(item.closesAt)))), detail: `${savedHours.length}/7 ngày có cấu hình` },
-    { label: "Khu vực", ready: savedZones.some((item) => item.status === "active"), detail: `${savedZones.filter((item) => item.status === "active").length} khu vực hoạt động` },
-    { label: "Làn xe", ready: savedLanes.some((item) => item.status === "active"), detail: `${savedLanes.filter((item) => item.status === "active").length} làn hoạt động` },
-    { label: "Khoang rửa", ready: savedBays.some((item) => item.status === "active"), detail: `${savedBays.filter((item) => item.status === "active").length} khoang hoạt động` },
-    { label: "Thiết bị gắn với khoang", ready: savedBays.some((item) => item.machineId !== null), detail: `${savedBays.filter((item) => item.machineId !== null).length} khoang có mã máy` },
-  ];
   const tabItems: Array<{ id: Tab; label: string; count?: number }> = [
     { id: "site", label: "01 · Thông tin trạm" },
     { id: "models", label: "02 · Mô hình & loại xe", count: modelAssignments.length },
@@ -495,10 +481,11 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
                            {tab === "staff" && <UnavailableSetupGroup title="Nhân sự & vai trò" description="Phân công nhân sự và vai trò theo trạm chưa có API trong cấu hình hiện tại." />}
                            {tab === "workflow" && <UnavailableSetupGroup title="Quy trình & kiểm tra chất lượng" description="Mẫu quy trình và checklist QC được quản lý tập trung; cấu hình gắn mẫu theo trạm chưa được API hỗ trợ." />}
                            {tab === "launch" && <section data-testid="setup-group-launch-checklist">
-                             <SectionIntro title="Checklist khai trương" description="Các mục bên dưới chỉ được suy ra từ trường API cấu hình địa điểm: mã địa điểm, mô hình rửa, giờ hoạt động, khu vực, làn và khoang." />
-                             <div className="mb-4 rounded-xl border border-[#eadcb4] bg-[#fff9e9] p-4 text-xs leading-5 text-[#806826]">Trạng thái khai trương và kích hoạt trạm chưa được API hỗ trợ. Các mục chưa có cấu hình thật sẽ không được đánh dấu hoàn tất; không thể chuyển trạm sang hoạt động từ màn hình này.</div>
-                             <div className="divide-y divide-[#e8efeb] rounded-xl border border-[#e2ebe7] bg-white">{launchChecks.map((check, index) => <div key={check.label} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center"><span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${check.ready ? "bg-[#e8f4ed] text-[#378260]" : "bg-[#f5eee0] text-[#9a7530]"}`}>{check.ready ? "✓" : "—"}</span><div className="min-w-0 flex-1"><p className="text-xs font-semibold text-[#3b5450]">{check.label}</p><p className="mt-0.5 text-[10px] text-[#859591]">{check.detail}</p></div><span className={`text-[10px] font-bold ${check.ready ? "text-[#378260]" : "text-[#9a7530]"}`} data-testid={`launch-check-${index}`}>{check.ready ? "Đã có dữ liệu" : "Chưa hoàn tất"}</span></div>)}</div>
-                             <div className="mt-4 grid gap-2 sm:grid-cols-2">{["Dịch vụ & bổ sung", "Giá dịch vụ", "Thanh toán", "Nhân sự & vai trò", "Quy trình & QC"].map((name) => <div key={name} className="flex items-center justify-between rounded-lg border border-dashed border-[#d8e3de] bg-[#fafcfb] px-3 py-2.5"><span className="text-xs text-[#657a75]">{name}</span><span className="rounded-full border border-[#dfe6e2] px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-[#81918c]">Chưa kết nối</span></div>)}</div>
+                              <SectionIntro title="Checklist khai trương" description="Checklist từng mục, người phụ trách, hạn và lịch sử được lưu trong Site Development." />
+                              <div className="mt-4 rounded-xl border border-[#cfe1dc] bg-[#f4faf7] p-4">
+                                <p className="text-xs leading-5 text-[#617773]">Mở checklist vận hành để xem điều kiện mô hình rửa, thiết bị, dịch vụ, giá, thanh toán, giờ hoạt động, nhân sự, quy trình QC và kết nối nền tảng.</p>
+                                <Link href="/site-development?view=launch" className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#176c70] px-3.5 text-xs font-semibold text-white hover:bg-[#125e61]" data-testid="link-open-site-development-checklist">Mở checklist Site Development</Link>
+                              </div>
                            </section>}
                            {(tab === "models" || tab === "hours") && <section>
                              {tab === "models" && <>

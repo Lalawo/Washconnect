@@ -29,6 +29,8 @@ import {
   countriesTable,
   wardsTable,
   washModelsTable,
+  siteDevelopmentTaskEventsTable,
+  siteDevelopmentTasksTable,
 } from "@workspace/db";
 import { requirePermission, type AccessContext } from "../lib/access-control";
 import {
@@ -41,6 +43,7 @@ import {
 import { canManagePartnerProfile, scopedPartnerIds } from "./tenancy";
 import { isGoogleMapsUrl } from "../lib/googleMapsUrlPolicy";
 import { isCoordinatePairComplete, isValidContactEmail } from "../lib/siteMasterPolicy";
+import { siteDevelopmentTaskEventSnapshot, standardLaunchChecklist } from "../lib/siteDevelopmentPolicy";
 
 const router: IRouter = Router();
 type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -887,6 +890,37 @@ router.post(
             status: "active",
           });
         }
+        let launchChecklistCount = 0;
+        if (nextStatus === "approved" && locationId) {
+          const checklistTasks = await tx.insert(siteDevelopmentTasksTable).values(
+            standardLaunchChecklist.map((item, index) => ({
+              partnerId: current.partnerId,
+              proposalId: current.id,
+              locationId: locationId!,
+              taskType: "launch_checklist" as const,
+              code: item.code,
+              title: item.title,
+              description: item.description,
+              status: "not_started" as const,
+              priority: "normal" as const,
+              required: true,
+              dueDate: current.plannedOpeningDate,
+              sortOrder: (index + 1) * 10,
+              createdBy: context.user.id,
+              updatedBy: context.user.id,
+            })),
+          ).onConflictDoNothing().returning();
+          launchChecklistCount = checklistTasks.length;
+          if (checklistTasks.length) {
+            await tx.insert(siteDevelopmentTaskEventsTable).values(checklistTasks.map((task) => ({
+              taskId: task.id,
+              actorId: context.user.id,
+              action: "checklist_item_added",
+              beforeData: null,
+              afterData: siteDevelopmentTaskEventSnapshot(task),
+            })));
+          }
+        }
         const [proposal] = await tx.update(franchiseLocationProposalsTable).set({
           status: nextStatus,
           reviewNotes,
@@ -912,6 +946,7 @@ router.post(
           washModelId: current.washModelId,
           plannedOpeningDate: current.plannedOpeningDate,
           milestones: nextStatus === "approved" ? milestoneSnapshot(currentMilestones) : undefined,
+          launchChecklistCount: nextStatus === "approved" ? launchChecklistCount : undefined,
         });
         return proposal!;
       });

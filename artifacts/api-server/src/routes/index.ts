@@ -28,6 +28,7 @@ import locationConfigurationRouter from "./locationConfiguration";
 import paymentConfigurationRouter from "./paymentConfiguration";
 import franchiseRouter from "./franchise";
 import franchiseLocationDevelopmentRouter from "./franchiseLocationDevelopment";
+import siteDevelopmentRouter from "./siteDevelopment";
 import customerPortalRouter from "./customerPortal";
 import incidentsRouter from "./incidents";
 import masterDataDuplicatesRouter from "./masterDataDuplicates";
@@ -47,6 +48,7 @@ router.use(locationConfigurationRouter);
 router.use(paymentConfigurationRouter);
 router.use(franchiseRouter);
 router.use(franchiseLocationDevelopmentRouter);
+router.use(siteDevelopmentRouter);
 router.use(incidentsRouter);
 router.use(
   "/branches",

@@ -1521,6 +1521,275 @@ export interface FranchiseApplicationPage {
   offset: number;
 }
 
+export type SiteDevelopmentTaskTaskType = typeof SiteDevelopmentTaskTaskType[keyof typeof SiteDevelopmentTaskTaskType];
+
+
+export const SiteDevelopmentTaskTaskType = {
+  development: 'development',
+  launch_checklist: 'launch_checklist',
+} as const;
+
+export type SiteDevelopmentTaskStatus = typeof SiteDevelopmentTaskStatus[keyof typeof SiteDevelopmentTaskStatus];
+
+
+export const SiteDevelopmentTaskStatus = {
+  not_started: 'not_started',
+  in_progress: 'in_progress',
+  blocked: 'blocked',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export type SiteDevelopmentTaskPriority = typeof SiteDevelopmentTaskPriority[keyof typeof SiteDevelopmentTaskPriority];
+
+
+export const SiteDevelopmentTaskPriority = {
+  low: 'low',
+  normal: 'normal',
+  high: 'high',
+  urgent: 'urgent',
+} as const;
+
+export interface SiteDevelopmentTask {
+  id: string;
+  partnerId: string;
+  partnerName: string;
+  /** @nullable */
+  proposalId: string | null;
+  /** @nullable */
+  locationId: string | null;
+  /** @nullable */
+  proposalLocationName: string | null;
+  /** @nullable */
+  locationName: string | null;
+  taskType: SiteDevelopmentTaskTaskType;
+  code: string;
+  title: string;
+  description: string;
+  status: SiteDevelopmentTaskStatus;
+  priority: SiteDevelopmentTaskPriority;
+  required: boolean;
+  assignedToName: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  dueDate: string | null;
+  /** @nullable */
+  completedAt: string | null;
+  completionNote: string;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/**
+ * @nullable
+ */
+export type SiteDevelopmentTaskEventBeforeData = { [key: string]: unknown } | null;
+
+/**
+ * @nullable
+ */
+export type SiteDevelopmentTaskEventAfterData = { [key: string]: unknown } | null;
+
+export interface SiteDevelopmentTaskEvent {
+  id: string;
+  action: string;
+  /** @nullable */
+  actorName: string | null;
+  /** @nullable */
+  beforeData: SiteDevelopmentTaskEventBeforeData;
+  /** @nullable */
+  afterData: SiteDevelopmentTaskEventAfterData;
+  createdAt: string;
+}
+
+export type SiteDevelopmentTaskDetail = SiteDevelopmentTask & {
+  history: SiteDevelopmentTaskEvent[];
+};
+
+export interface SiteDevelopmentTaskPage {
+  items: SiteDevelopmentTask[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export type SiteDevelopmentTaskInputTaskType = typeof SiteDevelopmentTaskInputTaskType[keyof typeof SiteDevelopmentTaskInputTaskType];
+
+
+export const SiteDevelopmentTaskInputTaskType = {
+  development: 'development',
+  launch_checklist: 'launch_checklist',
+} as const;
+
+export type SiteDevelopmentTaskInputStatus = typeof SiteDevelopmentTaskInputStatus[keyof typeof SiteDevelopmentTaskInputStatus];
+
+
+export const SiteDevelopmentTaskInputStatus = {
+  not_started: 'not_started',
+  in_progress: 'in_progress',
+  blocked: 'blocked',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export type SiteDevelopmentTaskInputPriority = typeof SiteDevelopmentTaskInputPriority[keyof typeof SiteDevelopmentTaskInputPriority];
+
+
+export const SiteDevelopmentTaskInputPriority = {
+  low: 'low',
+  normal: 'normal',
+  high: 'high',
+  urgent: 'urgent',
+} as const;
+
+export interface SiteDevelopmentTaskInput {
+  /** @nullable */
+  proposalId?: string | null;
+  /** @nullable */
+  locationId?: string | null;
+  taskType: SiteDevelopmentTaskInputTaskType;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  title: string;
+  /** @maxLength 2000 */
+  description?: string;
+  status?: SiteDevelopmentTaskInputStatus;
+  priority?: SiteDevelopmentTaskInputPriority;
+  required?: boolean;
+  /** @maxLength 160 */
+  assignedToName?: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  dueDate?: string | null;
+  /** @maxLength 2000 */
+  completionNote?: string;
+  /** @minimum 0 */
+  sortOrder?: number;
+}
+
+export type SiteDevelopmentTaskUpdateStatus = typeof SiteDevelopmentTaskUpdateStatus[keyof typeof SiteDevelopmentTaskUpdateStatus];
+
+
+export const SiteDevelopmentTaskUpdateStatus = {
+  not_started: 'not_started',
+  in_progress: 'in_progress',
+  blocked: 'blocked',
+  completed: 'completed',
+  cancelled: 'cancelled',
+} as const;
+
+export type SiteDevelopmentTaskUpdatePriority = typeof SiteDevelopmentTaskUpdatePriority[keyof typeof SiteDevelopmentTaskUpdatePriority];
+
+
+export const SiteDevelopmentTaskUpdatePriority = {
+  low: 'low',
+  normal: 'normal',
+  high: 'high',
+  urgent: 'urgent',
+} as const;
+
+export interface SiteDevelopmentTaskUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  title?: string;
+  /** @maxLength 2000 */
+  description?: string;
+  status?: SiteDevelopmentTaskUpdateStatus;
+  priority?: SiteDevelopmentTaskUpdatePriority;
+  required?: boolean;
+  /** @maxLength 160 */
+  assignedToName?: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  dueDate?: string | null;
+  /** @maxLength 2000 */
+  completionNote?: string;
+  /** @minimum 0 */
+  sortOrder?: number;
+}
+
+export type SiteDevelopmentMilestoneSummaryStatus = typeof SiteDevelopmentMilestoneSummaryStatus[keyof typeof SiteDevelopmentMilestoneSummaryStatus];
+
+
+export const SiteDevelopmentMilestoneSummaryStatus = {
+  planned: 'planned',
+  in_progress: 'in_progress',
+  completed: 'completed',
+} as const;
+
+export interface SiteDevelopmentMilestoneSummary {
+  id: string;
+  proposalId: string;
+  /** @nullable */
+  locationId: string | null;
+  partnerName: string;
+  locationName: string;
+  name: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  plannedDate: string;
+  status: SiteDevelopmentMilestoneSummaryStatus;
+}
+
+export interface SiteDevelopmentLaunchReadiness {
+  locationId: string;
+  /** @nullable */
+  partnerId: string | null;
+  partnerName: string;
+  locationName: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  plannedOpeningDate: string | null;
+  totalRequired: number;
+  completedRequired: number;
+  blockedRequired: number;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  completionPercent: number;
+}
+
+export type SiteDevelopmentOverviewProposalCountsItemStatus = typeof SiteDevelopmentOverviewProposalCountsItemStatus[keyof typeof SiteDevelopmentOverviewProposalCountsItemStatus];
+
+
+export const SiteDevelopmentOverviewProposalCountsItemStatus = {
+  submitted: 'submitted',
+  needs_information: 'needs_information',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export type SiteDevelopmentOverviewProposalCountsItem = {
+  status: SiteDevelopmentOverviewProposalCountsItemStatus;
+  count: number;
+};
+
+export interface SiteDevelopmentOverview {
+  proposalCounts: SiteDevelopmentOverviewProposalCountsItem[];
+  projectCount: number;
+  openTaskCount: number;
+  overdueTaskCount: number;
+  blockedChecklistCount: number;
+  activeLaunchSiteCount: number;
+  readyLaunchSiteCount: number;
+  upcomingTasks: SiteDevelopmentTask[];
+  upcomingMilestones: SiteDevelopmentMilestoneSummary[];
+  launchReadiness: SiteDevelopmentLaunchReadiness[];
+}
+
 export type FranchiseLocationProposalDevelopmentType = typeof FranchiseLocationProposalDevelopmentType[keyof typeof FranchiseLocationProposalDevelopmentType];
 
 
@@ -7985,6 +8254,46 @@ export const ListFranchiseLocationProposalsStatus = {
   needs_information: 'needs_information',
   approved: 'approved',
   rejected: 'rejected',
+} as const;
+
+export type ListSiteDevelopmentTasksParams = {
+partnerId?: string;
+proposalId?: string;
+locationId?: string;
+taskType?: ListSiteDevelopmentTasksTaskType;
+status?: ListSiteDevelopmentTasksStatus;
+/**
+ * @maxLength 120
+ */
+q?: string;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
+};
+
+export type ListSiteDevelopmentTasksTaskType = typeof ListSiteDevelopmentTasksTaskType[keyof typeof ListSiteDevelopmentTasksTaskType];
+
+
+export const ListSiteDevelopmentTasksTaskType = {
+  development: 'development',
+  launch_checklist: 'launch_checklist',
+} as const;
+
+export type ListSiteDevelopmentTasksStatus = typeof ListSiteDevelopmentTasksStatus[keyof typeof ListSiteDevelopmentTasksStatus];
+
+
+export const ListSiteDevelopmentTasksStatus = {
+  not_started: 'not_started',
+  in_progress: 'in_progress',
+  blocked: 'blocked',
+  completed: 'completed',
+  cancelled: 'cancelled',
 } as const;
 
 export type ListFranchiseApplicationsParams = {

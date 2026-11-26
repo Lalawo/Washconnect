@@ -68,9 +68,9 @@ const adminNavigation: NavigationSection[] = [
   ] },
   { title: "04. Site Development", description: "Theo dõi đề xuất, mốc phát triển và checklist khai trương.", items: [
     menuItem("Development Pipeline & Proposals", "/franchise/location-proposals", LayoutDashboard),
-    unavailableMenuItem("Development Projects", Building2),
-    unavailableMenuItem("Development Tasks", FileCheck2),
-    menuItem("Opening & Launch Checklist", "/location-setup?tab=launch", ShieldCheck),
+    menuItem("Development Projects", "/site-development?view=projects", Building2),
+    menuItem("Development Tasks", "/site-development?view=tasks", FileCheck2),
+    menuItem("Opening & Launch Checklist", "/site-development?view=launch", ShieldCheck),
   ] },
   { title: "05. Wash Site Management", description: "Danh sách trạm, cấu hình và trạng thái hoạt động.", items: [
     menuItem("Site List", "/locations", MapPinned),
@@ -191,11 +191,12 @@ const partnerNavigation: NavigationSection[] = [
     menuItem("Live Operations", "/operations", Activity),
   ] },
   { title: "02. Site Development", description: "Theo dõi đề xuất, tiến độ và điều kiện khai trương.", items: [
-    menuItem("Development Dashboard", "/franchise/location-proposals", LayoutDashboard),
+    menuItem("Development Dashboard", "/site-development", LayoutDashboard),
     menuItem("New Site Proposal", "/franchise/location-proposals", FilePlus2),
     menuItem("Site Proposal Tracking", "/franchise/location-proposals", FileText),
-    menuItem("Development Progress", "/franchise/location-proposals", Activity),
-    menuItem("Opening Checklist", "/location-setup?tab=launch", ShieldCheck),
+    menuItem("Development Progress", "/site-development?view=projects", Activity),
+    menuItem("Development Tasks", "/site-development?view=tasks", FileCheck2),
+    menuItem("Opening Checklist", "/site-development?view=launch", ShieldCheck),
   ] },
   { title: "03. Wash Site Management", description: "Quản lý cơ sở được phân công và cấu hình vận hành.", items: [
     menuItem("My Wash Sites", "/locations", MapPinned),

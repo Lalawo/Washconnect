@@ -1400,6 +1400,179 @@ paths:
           description: Proposal not found in the user's scope
         "409":
           description: Transition is not allowed or development rights are unavailable
+  /v1/franchise/site-development/overview:
+    get:
+      operationId: getSiteDevelopmentOverview
+      tags: [franchise]
+      summary: Summarize proposal, project task, milestone, and launch readiness data in the user's scope
+      responses:
+        "200":
+          description: Persisted development pipeline and launch readiness summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteDevelopmentOverview"
+        "403":
+          description: Franchise read permission is required
+  /v1/franchise/site-development/tasks:
+    get:
+      operationId: listSiteDevelopmentTasks
+      tags: [franchise]
+      summary: List development and launch checklist tasks in the user's partner scope
+      parameters:
+        - name: partnerId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: proposalId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: locationId
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: taskType
+          in: query
+          schema:
+            type: string
+            enum: [development, launch_checklist]
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [not_started, in_progress, blocked, completed, cancelled]
+        - name: q
+          in: query
+          schema:
+            type: string
+            maxLength: 120
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        "200":
+          description: Scoped development tasks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteDevelopmentTaskPage"
+        "403":
+          description: Franchise read permission is required
+    post:
+      operationId: createSiteDevelopmentTask
+      tags: [franchise]
+      summary: Create a development or launch checklist task for a proposal or site
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteDevelopmentTaskInput"
+      responses:
+        "201":
+          description: Persisted task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteDevelopmentTask"
+        "400":
+          description: Invalid task or target
+        "403":
+          description: Write permission is required for the target partner or site
+        "404":
+          description: Proposal or site not found in the user's scope
+  /v1/franchise/site-development/tasks/{id}:
+    get:
+      operationId: getSiteDevelopmentTask
+      tags: [franchise]
+      summary: Get a development task with its change history
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Scoped task and immutable task history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteDevelopmentTaskDetail"
+        "403":
+          description: Franchise read permission is required
+        "404":
+          description: Task not found in the user's scope
+    patch:
+      operationId: updateSiteDevelopmentTask
+      tags: [franchise]
+      summary: Update task ownership, due date, status, or completion note
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SiteDevelopmentTaskUpdate"
+      responses:
+        "200":
+          description: Updated task with change history
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SiteDevelopmentTaskDetail"
+        "400":
+          description: Invalid task update
+        "403":
+          description: Write permission is required for the task's partner or site
+        "404":
+          description: Task not found in the user's scope
+  /v1/franchise/locations/{locationId}/launch-checklist/initialize:
+    post:
+      operationId: initializeSiteLaunchChecklist
+      tags: [franchise]
+      summary: Add any missing standard opening checklist items for a location
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Existing and newly created persisted checklist tasks
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SiteDevelopmentTask"
+        "403":
+          description: Write permission is required for the location
+        "404":
+          description: Location not found in the user's scope
   /v1/franchise/applications:
     get:
       operationId: listFranchiseApplications
@@ -7368,6 +7541,182 @@ components:
         total: { type: integer }
         limit: { type: integer }
         offset: { type: integer }
+
+    SiteDevelopmentTask:
+      type: object
+      required: [id, partnerId, partnerName, proposalId, locationId, proposalLocationName, locationName, taskType, code, title, description, status, priority, required, assignedToName, dueDate, completedAt, completionNote, sortOrder, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        partnerId: { type: string, format: uuid }
+        partnerName: { type: string }
+        proposalId: { type: ["string", "null"], format: uuid }
+        locationId: { type: ["string", "null"], format: uuid }
+        proposalLocationName: { type: ["string", "null"] }
+        locationName: { type: ["string", "null"] }
+        taskType:
+          type: string
+          enum: [development, launch_checklist]
+        code: { type: string }
+        title: { type: string }
+        description: { type: string }
+        status:
+          type: string
+          enum: [not_started, in_progress, blocked, completed, cancelled]
+        priority:
+          type: string
+          enum: [low, normal, high, urgent]
+        required: { type: boolean }
+        assignedToName: { type: string }
+        dueDate: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        completedAt: { type: ["string", "null"], format: date-time }
+        completionNote: { type: string }
+        sortOrder: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    SiteDevelopmentTaskEvent:
+      type: object
+      required: [id, action, actorName, beforeData, afterData, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        action: { type: string }
+        actorName: { type: ["string", "null"] }
+        beforeData:
+          type: ["object", "null"]
+          additionalProperties: true
+        afterData:
+          type: ["object", "null"]
+          additionalProperties: true
+        createdAt: { type: string, format: date-time }
+
+    SiteDevelopmentTaskDetail:
+      allOf:
+        - $ref: "#/components/schemas/SiteDevelopmentTask"
+        - type: object
+          required: [history]
+          properties:
+            history:
+              type: array
+              items:
+                $ref: "#/components/schemas/SiteDevelopmentTaskEvent"
+
+    SiteDevelopmentTaskPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/SiteDevelopmentTask"
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+
+    SiteDevelopmentTaskInput:
+      type: object
+      required: [taskType, title]
+      properties:
+        proposalId: { type: ["string", "null"], format: uuid }
+        locationId: { type: ["string", "null"], format: uuid }
+        taskType:
+          type: string
+          enum: [development, launch_checklist]
+        title: { type: string, minLength: 2, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        status:
+          type: string
+          enum: [not_started, in_progress, blocked, completed, cancelled]
+        priority:
+          type: string
+          enum: [low, normal, high, urgent]
+        required: { type: boolean }
+        assignedToName: { type: string, maxLength: 160 }
+        dueDate:
+          type: ["string", "null"]
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+        completionNote: { type: string, maxLength: 2000 }
+        sortOrder: { type: integer, minimum: 0 }
+
+    SiteDevelopmentTaskUpdate:
+      type: object
+      properties:
+        title: { type: string, minLength: 2, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        status:
+          type: string
+          enum: [not_started, in_progress, blocked, completed, cancelled]
+        priority:
+          type: string
+          enum: [low, normal, high, urgent]
+        required: { type: boolean }
+        assignedToName: { type: string, maxLength: 160 }
+        dueDate:
+          type: ["string", "null"]
+          pattern: "^\\d{4}-\\d{2}-\\d{2}$"
+        completionNote: { type: string, maxLength: 2000 }
+        sortOrder: { type: integer, minimum: 0 }
+
+    SiteDevelopmentMilestoneSummary:
+      type: object
+      required: [id, proposalId, locationId, partnerName, locationName, name, plannedDate, status]
+      properties:
+        id: { type: string, format: uuid }
+        proposalId: { type: string, format: uuid }
+        locationId: { type: ["string", "null"], format: uuid }
+        partnerName: { type: string }
+        locationName: { type: string }
+        name: { type: string }
+        plannedDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        status:
+          type: string
+          enum: [planned, in_progress, completed]
+
+    SiteDevelopmentLaunchReadiness:
+      type: object
+      required: [locationId, partnerId, partnerName, locationName, plannedOpeningDate, totalRequired, completedRequired, blockedRequired, completionPercent]
+      properties:
+        locationId: { type: string, format: uuid }
+        partnerId: { type: ["string", "null"], format: uuid }
+        partnerName: { type: string }
+        locationName: { type: string }
+        plannedOpeningDate: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        totalRequired: { type: integer }
+        completedRequired: { type: integer }
+        blockedRequired: { type: integer }
+        completionPercent: { type: integer, minimum: 0, maximum: 100 }
+
+    SiteDevelopmentOverview:
+      type: object
+      required: [proposalCounts, projectCount, openTaskCount, overdueTaskCount, blockedChecklistCount, activeLaunchSiteCount, readyLaunchSiteCount, upcomingTasks, upcomingMilestones, launchReadiness]
+      properties:
+        proposalCounts:
+          type: array
+          items:
+            type: object
+            required: [status, count]
+            properties:
+              status:
+                type: string
+                enum: [submitted, needs_information, approved, rejected]
+              count: { type: integer }
+        projectCount: { type: integer }
+        openTaskCount: { type: integer }
+        overdueTaskCount: { type: integer }
+        blockedChecklistCount: { type: integer }
+        activeLaunchSiteCount: { type: integer }
+        readyLaunchSiteCount: { type: integer }
+        upcomingTasks:
+          type: array
+          items:
+            $ref: "#/components/schemas/SiteDevelopmentTask"
+        upcomingMilestones:
+          type: array
+          items:
+            $ref: "#/components/schemas/SiteDevelopmentMilestoneSummary"
+        launchReadiness:
+          type: array
+          items:
+            $ref: "#/components/schemas/SiteDevelopmentLaunchReadiness"
 
     FranchiseLocationProposal:
       type: object
