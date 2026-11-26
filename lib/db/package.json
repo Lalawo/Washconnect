@@ -13,6 +13,7 @@
     "verify:migrations": "node ./scripts/verify-migrations.mjs",
     "migration:status": "node ./scripts/migrations.mjs status",
     "migration:run": "node ./scripts/migrations.mjs migrate",
+    "seed:super-admin-test-data": "DB_SEED_TARGET=development DB_SEED_DATABASE_NAME=heliumdb node ./scripts/seed-super-admin-test-data.mjs",
     "migration:baseline": "node ./scripts/migrations.mjs baseline",
     "push": "node ./scripts/migrations.mjs push"
   },
