@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:site-dossiers": "esbuild test/site-dossier-policy.test.ts test/site-dossiers.integration.test.ts test/site-document-storage.integration.test.ts --bundle --platform=node --format=cjs --outdir=node_modules/.cache/dossier-tests --external:@clerk/express --external:@google-cloud/storage --external:google-auth-library --external:express --external:pino --external:pino-http && NODE_ENV=development node --test node_modules/.cache/dossier-tests/*.js",
+    "test:site-dossiers": "esbuild test/site-dossier-policy.test.ts test/site-dossiers.integration.test.ts test/site-document-storage.integration.test.ts --bundle --platform=node --format=cjs --outdir=node_modules/.cache/dossier-tests --external:@clerk/express --external:@google-cloud/storage --external:google-auth-library --external:express --external:pino --external:pino-http && NODE_ENV=development node --test node_modules/.cache/dossier-tests/site-dossier-policy.test.js node_modules/.cache/dossier-tests/site-dossiers.integration.test.js node_modules/.cache/dossier-tests/site-document-storage.integration.test.js",
     "dev": "export NODE_ENV=development && pnpm run build && pnpm run start",
     "build": "node ./build.mjs",
     "start": "node --enable-source-maps ./dist/index.mjs",
