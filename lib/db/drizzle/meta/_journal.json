@@ -134,6 +134,13 @@
       "when": 1795705006886,
       "tag": "0018_service_package_configuration",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795779454503,
+      "tag": "0019_site-dossiers",
+      "breakpoints": true
     }
   ]
 }

@@ -30,6 +30,7 @@ import paymentConfigurationRouter from "./paymentConfiguration";
 import franchiseRouter from "./franchise";
 import franchiseLocationDevelopmentRouter from "./franchiseLocationDevelopment";
 import siteDevelopmentRouter from "./siteDevelopment";
+import siteDossiersRouter from "./siteDossiers";
 import washModelsRouter from "./washModels";
 import customerPortalRouter from "./customerPortal";
 import incidentsRouter from "./incidents";
@@ -51,6 +52,7 @@ router.use(paymentConfigurationRouter);
 router.use(franchiseRouter);
 router.use(franchiseLocationDevelopmentRouter);
 router.use(siteDevelopmentRouter);
+router.use(siteDossiersRouter);
 router.use(washModelsRouter);
 router.use(incidentsRouter);
 router.use(

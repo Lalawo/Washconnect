@@ -172,6 +172,7 @@ import type {
   ListServicePackagesParams,
   ListServicePricingParams,
   ListSiteDevelopmentTasksParams,
+  ListSiteDossierTargetsParams,
   ListVehicleRecognitionEventsParams,
   ListVehiclesParams,
   ListWardsParams,
@@ -301,13 +302,24 @@ import type {
   ServiceStepInput,
   ServiceStepUpdate,
   SessionInput,
+  SiteCost,
+  SiteCostInput,
+  SiteCostUpdate,
   SiteDevelopmentOverview,
   SiteDevelopmentTask,
   SiteDevelopmentTaskDetail,
   SiteDevelopmentTaskInput,
   SiteDevelopmentTaskPage,
   SiteDevelopmentTaskUpdate,
+  SiteDocument,
+  SiteDocumentInput,
+  SiteDocumentUpload,
+  SiteDossier,
+  SiteDossierDetail,
+  SiteDossierTargetInput,
+  SiteDossierTargetPage,
   SitePackageAssignmentInput,
+  SiteReviewInput,
   StaffInput,
   StaffListItem,
   StaffUpdate,
@@ -21329,6 +21341,698 @@ export function useListAuditLogs<TData = Awaited<ReturnType<typeof listAuditLogs
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListAuditLogsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListSiteDossierTargetsUrl = (params?: ListSiteDossierTargetsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/franchise/site-development/dossier-targets?${stringifiedParams}` : `/api/v1/franchise/site-development/dossier-targets`
+}
+
+export const listSiteDossierTargets = async (params?: ListSiteDossierTargetsParams, options?: RequestInit): Promise<SiteDossierTargetPage> => {
+
+  return customFetch<SiteDossierTargetPage>(getListSiteDossierTargetsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSiteDossierTargetsQueryKey = (params?: ListSiteDossierTargetsParams,) => {
+    return [
+    `/api/v1/franchise/site-development/dossier-targets`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListSiteDossierTargetsQueryOptions = <TData = Awaited<ReturnType<typeof listSiteDossierTargets>>, TError = ErrorType<unknown>>(params?: ListSiteDossierTargetsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSiteDossierTargets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSiteDossierTargetsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSiteDossierTargets>>> = ({ signal }) => listSiteDossierTargets(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSiteDossierTargets>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSiteDossierTargetsQueryResult = NonNullable<Awaited<ReturnType<typeof listSiteDossierTargets>>>
+export type ListSiteDossierTargetsQueryError = ErrorType<unknown>
+
+
+
+export function useListSiteDossierTargets<TData = Awaited<ReturnType<typeof listSiteDossierTargets>>, TError = ErrorType<unknown>>(
+ params?: ListSiteDossierTargetsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSiteDossierTargets>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSiteDossierTargetsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getOpenSiteDossierUrl = () => {
+
+
+
+
+  return `/api/v1/franchise/site-development/dossiers`
+}
+
+export const openSiteDossier = async (siteDossierTargetInput: SiteDossierTargetInput, options?: RequestInit): Promise<SiteDossier> => {
+
+  return customFetch<SiteDossier>(getOpenSiteDossierUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      siteDossierTargetInput,)
+  }
+);}
+
+
+
+
+export const getOpenSiteDossierMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openSiteDossier>>, TError,{data: BodyType<SiteDossierTargetInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof openSiteDossier>>, TError,{data: BodyType<SiteDossierTargetInput>}, TContext> => {
+
+const mutationKey = ['openSiteDossier'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof openSiteDossier>>, {data: BodyType<SiteDossierTargetInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  openSiteDossier(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type OpenSiteDossierMutationResult = NonNullable<Awaited<ReturnType<typeof openSiteDossier>>>
+    export type OpenSiteDossierMutationBody = BodyType<SiteDossierTargetInput>
+    export type OpenSiteDossierMutationError = ErrorType<unknown>
+
+    export const useOpenSiteDossier = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof openSiteDossier>>, TError,{data: BodyType<SiteDossierTargetInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof openSiteDossier>>,
+        TError,
+        {data: BodyType<SiteDossierTargetInput>},
+        TContext
+      > => {
+      return useMutation(getOpenSiteDossierMutationOptions(options));
+    }
+
+export const getGetSiteDossierUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/franchise/site-development/dossiers/${id}`
+}
+
+export const getSiteDossier = async (id: string, options?: RequestInit): Promise<SiteDossierDetail> => {
+
+  return customFetch<SiteDossierDetail>(getGetSiteDossierUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSiteDossierQueryKey = (id: string,) => {
+    return [
+    `/api/v1/franchise/site-development/dossiers/${id}`
+    ] as const;
+    }
+
+
+export const getGetSiteDossierQueryOptions = <TData = Awaited<ReturnType<typeof getSiteDossier>>, TError = ErrorType<unknown>>(id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSiteDossier>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSiteDossierQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSiteDossier>>> = ({ signal }) => getSiteDossier(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSiteDossier>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSiteDossierQueryResult = NonNullable<Awaited<ReturnType<typeof getSiteDossier>>>
+export type GetSiteDossierQueryError = ErrorType<unknown>
+
+
+
+export function useGetSiteDossier<TData = Awaited<ReturnType<typeof getSiteDossier>>, TError = ErrorType<unknown>>(
+ id: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSiteDossier>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSiteDossierQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateSiteCostUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/franchise/site-development/dossiers/${id}/costs`
+}
+
+export const createSiteCost = async (id: string,
+    siteCostInput: SiteCostInput, options?: RequestInit): Promise<SiteCost> => {
+
+  return customFetch<SiteCost>(getCreateSiteCostUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      siteCostInput,)
+  }
+);}
+
+
+
+
+export const getCreateSiteCostMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSiteCost>>, TError,{id: string;data: BodyType<SiteCostInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createSiteCost>>, TError,{id: string;data: BodyType<SiteCostInput>}, TContext> => {
+
+const mutationKey = ['createSiteCost'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createSiteCost>>, {id: string;data: BodyType<SiteCostInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createSiteCost(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateSiteCostMutationResult = NonNullable<Awaited<ReturnType<typeof createSiteCost>>>
+    export type CreateSiteCostMutationBody = BodyType<SiteCostInput>
+    export type CreateSiteCostMutationError = ErrorType<unknown>
+
+    export const useCreateSiteCost = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createSiteCost>>, TError,{id: string;data: BodyType<SiteCostInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createSiteCost>>,
+        TError,
+        {id: string;data: BodyType<SiteCostInput>},
+        TContext
+      > => {
+      return useMutation(getCreateSiteCostMutationOptions(options));
+    }
+
+export const getUpdateSiteCostUrl = (id: string,
+    costId: string,) => {
+
+
+
+
+  return `/api/v1/franchise/site-development/dossiers/${id}/costs/${costId}`
+}
+
+export const updateSiteCost = async (id: string,
+    costId: string,
+    siteCostUpdate: SiteCostUpdate, options?: RequestInit): Promise<SiteCost> => {
+
+  return customFetch<SiteCost>(getUpdateSiteCostUrl(id,costId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      siteCostUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateSiteCostMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSiteCost>>, TError,{id: string;costId: string;data: BodyType<SiteCostUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSiteCost>>, TError,{id: string;costId: string;data: BodyType<SiteCostUpdate>}, TContext> => {
+
+const mutationKey = ['updateSiteCost'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSiteCost>>, {id: string;costId: string;data: BodyType<SiteCostUpdate>}> = (props) => {
+          const {id,costId,data} = props ?? {};
+
+          return  updateSiteCost(id,costId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSiteCostMutationResult = NonNullable<Awaited<ReturnType<typeof updateSiteCost>>>
+    export type UpdateSiteCostMutationBody = BodyType<SiteCostUpdate>
+    export type UpdateSiteCostMutationError = ErrorType<unknown>
+
+    export const useUpdateSiteCost = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSiteCost>>, TError,{id: string;costId: string;data: BodyType<SiteCostUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateSiteCost>>,
+        TError,
+        {id: string;costId: string;data: BodyType<SiteCostUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateSiteCostMutationOptions(options));
+    }
+
+export const getActOnSiteCostUrl = (id: string,
+    costId: string,) => {
+
+
+
+
+  return `/api/v1/franchise/site-development/dossiers/${id}/costs/${costId}/action`
+}
+
+export const actOnSiteCost = async (id: string,
+    costId: string,
+    siteReviewInput: SiteReviewInput, options?: RequestInit): Promise<SiteCost> => {
+
+  return customFetch<SiteCost>(getActOnSiteCostUrl(id,costId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      siteReviewInput,)
+  }
+);}
+
+
+
+
+export const getActOnSiteCostMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof actOnSiteCost>>, TError,{id: string;costId: string;data: BodyType<SiteReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof actOnSiteCost>>, TError,{id: string;costId: string;data: BodyType<SiteReviewInput>}, TContext> => {
+
+const mutationKey = ['actOnSiteCost'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof actOnSiteCost>>, {id: string;costId: string;data: BodyType<SiteReviewInput>}> = (props) => {
+          const {id,costId,data} = props ?? {};
+
+          return  actOnSiteCost(id,costId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ActOnSiteCostMutationResult = NonNullable<Awaited<ReturnType<typeof actOnSiteCost>>>
+    export type ActOnSiteCostMutationBody = BodyType<SiteReviewInput>
+    export type ActOnSiteCostMutationError = ErrorType<unknown>
+
+    export const useActOnSiteCost = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof actOnSiteCost>>, TError,{id: string;costId: string;data: BodyType<SiteReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof actOnSiteCost>>,
+        TError,
+        {id: string;costId: string;data: BodyType<SiteReviewInput>},
+        TContext
+      > => {
+      return useMutation(getActOnSiteCostMutationOptions(options));
+    }
+
+export const getRequestSiteDocumentUploadUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/franchise/site-development/dossiers/${id}/documents`
+}
+
+export const requestSiteDocumentUpload = async (id: string,
+    siteDocumentInput: SiteDocumentInput, options?: RequestInit): Promise<SiteDocumentUpload> => {
+
+  return customFetch<SiteDocumentUpload>(getRequestSiteDocumentUploadUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      siteDocumentInput,)
+  }
+);}
+
+
+
+
+export const getRequestSiteDocumentUploadMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestSiteDocumentUpload>>, TError,{id: string;data: BodyType<SiteDocumentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestSiteDocumentUpload>>, TError,{id: string;data: BodyType<SiteDocumentInput>}, TContext> => {
+
+const mutationKey = ['requestSiteDocumentUpload'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestSiteDocumentUpload>>, {id: string;data: BodyType<SiteDocumentInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  requestSiteDocumentUpload(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestSiteDocumentUploadMutationResult = NonNullable<Awaited<ReturnType<typeof requestSiteDocumentUpload>>>
+    export type RequestSiteDocumentUploadMutationBody = BodyType<SiteDocumentInput>
+    export type RequestSiteDocumentUploadMutationError = ErrorType<unknown>
+
+    export const useRequestSiteDocumentUpload = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestSiteDocumentUpload>>, TError,{id: string;data: BodyType<SiteDocumentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof requestSiteDocumentUpload>>,
+        TError,
+        {id: string;data: BodyType<SiteDocumentInput>},
+        TContext
+      > => {
+      return useMutation(getRequestSiteDocumentUploadMutationOptions(options));
+    }
+
+export const getCompleteSiteDocumentUrl = (id: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/franchise/site-development/dossiers/${id}/documents/${documentId}/complete`
+}
+
+export const completeSiteDocument = async (id: string,
+    documentId: string, options?: RequestInit): Promise<SiteDocument> => {
+
+  return customFetch<SiteDocument>(getCompleteSiteDocumentUrl(id,documentId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCompleteSiteDocumentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeSiteDocument>>, TError,{id: string;documentId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof completeSiteDocument>>, TError,{id: string;documentId: string}, TContext> => {
+
+const mutationKey = ['completeSiteDocument'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof completeSiteDocument>>, {id: string;documentId: string}> = (props) => {
+          const {id,documentId} = props ?? {};
+
+          return  completeSiteDocument(id,documentId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CompleteSiteDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof completeSiteDocument>>>
+
+    export type CompleteSiteDocumentMutationError = ErrorType<unknown>
+
+    export const useCompleteSiteDocument = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof completeSiteDocument>>, TError,{id: string;documentId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof completeSiteDocument>>,
+        TError,
+        {id: string;documentId: string},
+        TContext
+      > => {
+      return useMutation(getCompleteSiteDocumentMutationOptions(options));
+    }
+
+export const getReviewSiteDocumentUrl = (id: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/franchise/site-development/dossiers/${id}/documents/${documentId}/review`
+}
+
+export const reviewSiteDocument = async (id: string,
+    documentId: string,
+    siteReviewInput: SiteReviewInput, options?: RequestInit): Promise<SiteDocument> => {
+
+  return customFetch<SiteDocument>(getReviewSiteDocumentUrl(id,documentId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      siteReviewInput,)
+  }
+);}
+
+
+
+
+export const getReviewSiteDocumentMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewSiteDocument>>, TError,{id: string;documentId: string;data: BodyType<SiteReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewSiteDocument>>, TError,{id: string;documentId: string;data: BodyType<SiteReviewInput>}, TContext> => {
+
+const mutationKey = ['reviewSiteDocument'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewSiteDocument>>, {id: string;documentId: string;data: BodyType<SiteReviewInput>}> = (props) => {
+          const {id,documentId,data} = props ?? {};
+
+          return  reviewSiteDocument(id,documentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReviewSiteDocumentMutationResult = NonNullable<Awaited<ReturnType<typeof reviewSiteDocument>>>
+    export type ReviewSiteDocumentMutationBody = BodyType<SiteReviewInput>
+    export type ReviewSiteDocumentMutationError = ErrorType<unknown>
+
+    export const useReviewSiteDocument = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewSiteDocument>>, TError,{id: string;documentId: string;data: BodyType<SiteReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof reviewSiteDocument>>,
+        TError,
+        {id: string;documentId: string;data: BodyType<SiteReviewInput>},
+        TContext
+      > => {
+      return useMutation(getReviewSiteDocumentMutationOptions(options));
+    }
+
+export const getDownloadSiteDocumentUrl = (id: string,
+    documentId: string,) => {
+
+
+
+
+  return `/api/v1/franchise/site-development/dossiers/${id}/documents/${documentId}/download`
+}
+
+export const downloadSiteDocument = async (id: string,
+    documentId: string, options?: RequestInit): Promise<Blob> => {
+
+  return customFetch<Blob>(getDownloadSiteDocumentUrl(id,documentId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDownloadSiteDocumentQueryKey = (id: string,
+    documentId: string,) => {
+    return [
+    `/api/v1/franchise/site-development/dossiers/${id}/documents/${documentId}/download`
+    ] as const;
+    }
+
+
+export const getDownloadSiteDocumentQueryOptions = <TData = Awaited<ReturnType<typeof downloadSiteDocument>>, TError = ErrorType<unknown>>(id: string,
+    documentId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadSiteDocument>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDownloadSiteDocumentQueryKey(id,documentId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof downloadSiteDocument>>> = ({ signal }) => downloadSiteDocument(id,documentId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id && documentId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof downloadSiteDocument>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DownloadSiteDocumentQueryResult = NonNullable<Awaited<ReturnType<typeof downloadSiteDocument>>>
+export type DownloadSiteDocumentQueryError = ErrorType<unknown>
+
+
+
+export function useDownloadSiteDocument<TData = Awaited<ReturnType<typeof downloadSiteDocument>>, TError = ErrorType<unknown>>(
+ id: string,
+    documentId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof downloadSiteDocument>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDownloadSiteDocumentQueryOptions(id,documentId,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

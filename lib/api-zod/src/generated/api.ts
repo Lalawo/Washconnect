@@ -11555,3 +11555,385 @@ export const ListAuditLogsResponse = zod.object({
 })
 
 
+export const listSiteDossierTargetsQueryQMax = 160;
+
+export const listSiteDossierTargetsQueryOffsetDefault = 0;
+export const listSiteDossierTargetsQueryOffsetMin = 0;
+export const listSiteDossierTargetsQueryOffsetMax = 10000;
+
+
+
+export const ListSiteDossierTargetsQueryParams = zod.object({
+  "q": zod.coerce.string().max(listSiteDossierTargetsQueryQMax).optional(),
+  "offset": zod.coerce.number().min(listSiteDossierTargetsQueryOffsetMin).max(listSiteDossierTargetsQueryOffsetMax).default(listSiteDossierTargetsQueryOffsetDefault)
+})
+
+export const ListSiteDossierTargetsResponse = zod.object({
+  "items": zod.array(zod.object({
+  "targetType": zod.enum(['proposal', 'site']),
+  "targetId": zod.string().uuid()
+}).and(zod.object({
+  "name": zod.string(),
+  "partnerName": zod.string()
+}))),
+  "hasMore": zod.boolean()
+})
+
+
+export const OpenSiteDossierBody = zod.object({
+  "targetType": zod.enum(['proposal', 'site']),
+  "targetId": zod.string().uuid()
+})
+
+export const OpenSiteDossierResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "proposalId": zod.string().uuid().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "name": zod.string(),
+  "canWrite": zod.boolean(),
+  "canReview": zod.boolean(),
+  "createdAt": zod.coerce.date()
+})
+
+
+export const GetSiteDossierParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const getSiteDossierResponseCostsItemOneTitleMin = 2;
+export const getSiteDossierResponseCostsItemOneTitleMax = 200;
+
+export const getSiteDossierResponseCostsItemOnePlannedAmountMin = 0;
+export const getSiteDossierResponseCostsItemOnePlannedAmountMax = 1000000000000;
+
+export const getSiteDossierResponseCostsItemOneActualAmountMin = 0;
+export const getSiteDossierResponseCostsItemOneActualAmountMax = 1000000000000;
+
+export const getSiteDossierResponseCostsItemOneNotesMax = 2000;
+
+export const getSiteDossierResponseDocumentsItemOneNameMax = 200;
+
+export const getSiteDossierResponseDocumentsItemOneSizeMax = 10485760;
+
+
+
+export const GetSiteDossierResponse = zod.object({
+  "dossier": zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "proposalId": zod.string().uuid().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "name": zod.string(),
+  "canWrite": zod.boolean(),
+  "canReview": zod.boolean(),
+  "createdAt": zod.coerce.date()
+}),
+  "costs": zod.array(zod.object({
+  "title": zod.string().min(getSiteDossierResponseCostsItemOneTitleMin).max(getSiteDossierResponseCostsItemOneTitleMax),
+  "category": zod.enum(['land', 'legal', 'construction', 'equipment', 'technology', 'staffing', 'other']),
+  "plannedAmount": zod.number().min(getSiteDossierResponseCostsItemOnePlannedAmountMin).max(getSiteDossierResponseCostsItemOnePlannedAmountMax),
+  "actualAmount": zod.number().min(getSiteDossierResponseCostsItemOneActualAmountMin).max(getSiteDossierResponseCostsItemOneActualAmountMax),
+  "milestoneId": zod.string().uuid().nullish(),
+  "notes": zod.string().max(getSiteDossierResponseCostsItemOneNotesMax).optional()
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "dossierId": zod.string().uuid(),
+  "status": zod.enum(['draft', 'submitted', 'approved', 'rejected']),
+  "version": zod.number(),
+  "reviewNote": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))),
+  "documents": zod.array(zod.object({
+  "name": zod.string().min(1).max(getSiteDossierResponseDocumentsItemOneNameMax),
+  "contentType": zod.enum(['application/pdf', 'image/jpeg', 'image/png']),
+  "size": zod.number().min(1).max(getSiteDossierResponseDocumentsItemOneSizeMax),
+  "category": zod.enum(['legal', 'construction', 'quotation', 'permit', 'other']),
+  "milestoneId": zod.string().uuid().nullish()
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "dossierId": zod.string().uuid(),
+  "status": zod.enum(['uploading', 'submitted', 'approved', 'rejected']),
+  "version": zod.number(),
+  "reviewNote": zod.string(),
+  "createdAt": zod.coerce.date()
+}))),
+  "history": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "action": zod.string(),
+  "entityId": zod.string(),
+  "actorName": zod.string().nullable(),
+  "note": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "milestones": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string()
+})),
+  "plannedTotal": zod.number(),
+  "actualTotal": zod.number(),
+  "approvedBudget": zod.number()
+})
+
+
+export const CreateSiteCostParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const createSiteCostBodyTitleMin = 2;
+export const createSiteCostBodyTitleMax = 200;
+
+export const createSiteCostBodyPlannedAmountMin = 0;
+export const createSiteCostBodyPlannedAmountMax = 1000000000000;
+
+export const createSiteCostBodyActualAmountMin = 0;
+export const createSiteCostBodyActualAmountMax = 1000000000000;
+
+export const createSiteCostBodyNotesMax = 2000;
+
+
+
+export const CreateSiteCostBody = zod.object({
+  "title": zod.string().min(createSiteCostBodyTitleMin).max(createSiteCostBodyTitleMax),
+  "category": zod.enum(['land', 'legal', 'construction', 'equipment', 'technology', 'staffing', 'other']),
+  "plannedAmount": zod.number().min(createSiteCostBodyPlannedAmountMin).max(createSiteCostBodyPlannedAmountMax),
+  "actualAmount": zod.number().min(createSiteCostBodyActualAmountMin).max(createSiteCostBodyActualAmountMax),
+  "milestoneId": zod.string().uuid().nullish(),
+  "notes": zod.string().max(createSiteCostBodyNotesMax).optional()
+})
+
+export const createSiteCostResponseOneTitleMin = 2;
+export const createSiteCostResponseOneTitleMax = 200;
+
+export const createSiteCostResponseOnePlannedAmountMin = 0;
+export const createSiteCostResponseOnePlannedAmountMax = 1000000000000;
+
+export const createSiteCostResponseOneActualAmountMin = 0;
+export const createSiteCostResponseOneActualAmountMax = 1000000000000;
+
+export const createSiteCostResponseOneNotesMax = 2000;
+
+
+
+export const CreateSiteCostResponse = zod.object({
+  "title": zod.string().min(createSiteCostResponseOneTitleMin).max(createSiteCostResponseOneTitleMax),
+  "category": zod.enum(['land', 'legal', 'construction', 'equipment', 'technology', 'staffing', 'other']),
+  "plannedAmount": zod.number().min(createSiteCostResponseOnePlannedAmountMin).max(createSiteCostResponseOnePlannedAmountMax),
+  "actualAmount": zod.number().min(createSiteCostResponseOneActualAmountMin).max(createSiteCostResponseOneActualAmountMax),
+  "milestoneId": zod.string().uuid().nullish(),
+  "notes": zod.string().max(createSiteCostResponseOneNotesMax).optional()
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "dossierId": zod.string().uuid(),
+  "status": zod.enum(['draft', 'submitted', 'approved', 'rejected']),
+  "version": zod.number(),
+  "reviewNote": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+
+
+export const UpdateSiteCostParams = zod.object({
+  "id": zod.coerce.string().uuid(),
+  "costId": zod.coerce.string().uuid()
+})
+
+export const updateSiteCostBodyOneTitleMin = 2;
+export const updateSiteCostBodyOneTitleMax = 200;
+
+export const updateSiteCostBodyOnePlannedAmountMin = 0;
+export const updateSiteCostBodyOnePlannedAmountMax = 1000000000000;
+
+export const updateSiteCostBodyOneActualAmountMin = 0;
+export const updateSiteCostBodyOneActualAmountMax = 1000000000000;
+
+export const updateSiteCostBodyOneNotesMax = 2000;
+
+
+
+
+export const UpdateSiteCostBody = zod.object({
+  "title": zod.string().min(updateSiteCostBodyOneTitleMin).max(updateSiteCostBodyOneTitleMax),
+  "category": zod.enum(['land', 'legal', 'construction', 'equipment', 'technology', 'staffing', 'other']),
+  "plannedAmount": zod.number().min(updateSiteCostBodyOnePlannedAmountMin).max(updateSiteCostBodyOnePlannedAmountMax),
+  "actualAmount": zod.number().min(updateSiteCostBodyOneActualAmountMin).max(updateSiteCostBodyOneActualAmountMax),
+  "milestoneId": zod.string().uuid().nullish(),
+  "notes": zod.string().max(updateSiteCostBodyOneNotesMax).optional()
+}).and(zod.object({
+  "version": zod.number().min(1)
+}))
+
+export const updateSiteCostResponseOneTitleMin = 2;
+export const updateSiteCostResponseOneTitleMax = 200;
+
+export const updateSiteCostResponseOnePlannedAmountMin = 0;
+export const updateSiteCostResponseOnePlannedAmountMax = 1000000000000;
+
+export const updateSiteCostResponseOneActualAmountMin = 0;
+export const updateSiteCostResponseOneActualAmountMax = 1000000000000;
+
+export const updateSiteCostResponseOneNotesMax = 2000;
+
+
+
+export const UpdateSiteCostResponse = zod.object({
+  "title": zod.string().min(updateSiteCostResponseOneTitleMin).max(updateSiteCostResponseOneTitleMax),
+  "category": zod.enum(['land', 'legal', 'construction', 'equipment', 'technology', 'staffing', 'other']),
+  "plannedAmount": zod.number().min(updateSiteCostResponseOnePlannedAmountMin).max(updateSiteCostResponseOnePlannedAmountMax),
+  "actualAmount": zod.number().min(updateSiteCostResponseOneActualAmountMin).max(updateSiteCostResponseOneActualAmountMax),
+  "milestoneId": zod.string().uuid().nullish(),
+  "notes": zod.string().max(updateSiteCostResponseOneNotesMax).optional()
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "dossierId": zod.string().uuid(),
+  "status": zod.enum(['draft', 'submitted', 'approved', 'rejected']),
+  "version": zod.number(),
+  "reviewNote": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+
+
+export const ActOnSiteCostParams = zod.object({
+  "id": zod.coerce.string().uuid(),
+  "costId": zod.coerce.string().uuid()
+})
+
+
+export const actOnSiteCostBodyNoteMax = 2000;
+
+
+
+export const ActOnSiteCostBody = zod.object({
+  "action": zod.enum(['submit', 'approve', 'reject']),
+  "version": zod.number().min(1),
+  "note": zod.string().max(actOnSiteCostBodyNoteMax).optional()
+})
+
+export const actOnSiteCostResponseOneTitleMin = 2;
+export const actOnSiteCostResponseOneTitleMax = 200;
+
+export const actOnSiteCostResponseOnePlannedAmountMin = 0;
+export const actOnSiteCostResponseOnePlannedAmountMax = 1000000000000;
+
+export const actOnSiteCostResponseOneActualAmountMin = 0;
+export const actOnSiteCostResponseOneActualAmountMax = 1000000000000;
+
+export const actOnSiteCostResponseOneNotesMax = 2000;
+
+
+
+export const ActOnSiteCostResponse = zod.object({
+  "title": zod.string().min(actOnSiteCostResponseOneTitleMin).max(actOnSiteCostResponseOneTitleMax),
+  "category": zod.enum(['land', 'legal', 'construction', 'equipment', 'technology', 'staffing', 'other']),
+  "plannedAmount": zod.number().min(actOnSiteCostResponseOnePlannedAmountMin).max(actOnSiteCostResponseOnePlannedAmountMax),
+  "actualAmount": zod.number().min(actOnSiteCostResponseOneActualAmountMin).max(actOnSiteCostResponseOneActualAmountMax),
+  "milestoneId": zod.string().uuid().nullish(),
+  "notes": zod.string().max(actOnSiteCostResponseOneNotesMax).optional()
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "dossierId": zod.string().uuid(),
+  "status": zod.enum(['draft', 'submitted', 'approved', 'rejected']),
+  "version": zod.number(),
+  "reviewNote": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}))
+
+
+export const RequestSiteDocumentUploadParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const requestSiteDocumentUploadBodyNameMax = 200;
+
+export const requestSiteDocumentUploadBodySizeMax = 10485760;
+
+
+
+export const RequestSiteDocumentUploadBody = zod.object({
+  "name": zod.string().min(1).max(requestSiteDocumentUploadBodyNameMax),
+  "contentType": zod.enum(['application/pdf', 'image/jpeg', 'image/png']),
+  "size": zod.number().min(1).max(requestSiteDocumentUploadBodySizeMax),
+  "category": zod.enum(['legal', 'construction', 'quotation', 'permit', 'other']),
+  "milestoneId": zod.string().uuid().nullish()
+})
+
+export const RequestSiteDocumentUploadResponse = zod.object({
+  "documentId": zod.string().uuid(),
+  "uploadURL": zod.string()
+})
+
+
+export const CompleteSiteDocumentParams = zod.object({
+  "id": zod.coerce.string().uuid(),
+  "documentId": zod.coerce.string().uuid()
+})
+
+export const completeSiteDocumentResponseOneNameMax = 200;
+
+export const completeSiteDocumentResponseOneSizeMax = 10485760;
+
+
+
+export const CompleteSiteDocumentResponse = zod.object({
+  "name": zod.string().min(1).max(completeSiteDocumentResponseOneNameMax),
+  "contentType": zod.enum(['application/pdf', 'image/jpeg', 'image/png']),
+  "size": zod.number().min(1).max(completeSiteDocumentResponseOneSizeMax),
+  "category": zod.enum(['legal', 'construction', 'quotation', 'permit', 'other']),
+  "milestoneId": zod.string().uuid().nullish()
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "dossierId": zod.string().uuid(),
+  "status": zod.enum(['uploading', 'submitted', 'approved', 'rejected']),
+  "version": zod.number(),
+  "reviewNote": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+
+
+export const ReviewSiteDocumentParams = zod.object({
+  "id": zod.coerce.string().uuid(),
+  "documentId": zod.coerce.string().uuid()
+})
+
+
+export const reviewSiteDocumentBodyNoteMax = 2000;
+
+
+
+export const ReviewSiteDocumentBody = zod.object({
+  "action": zod.enum(['submit', 'approve', 'reject']),
+  "version": zod.number().min(1),
+  "note": zod.string().max(reviewSiteDocumentBodyNoteMax).optional()
+})
+
+export const reviewSiteDocumentResponseOneNameMax = 200;
+
+export const reviewSiteDocumentResponseOneSizeMax = 10485760;
+
+
+
+export const ReviewSiteDocumentResponse = zod.object({
+  "name": zod.string().min(1).max(reviewSiteDocumentResponseOneNameMax),
+  "contentType": zod.enum(['application/pdf', 'image/jpeg', 'image/png']),
+  "size": zod.number().min(1).max(reviewSiteDocumentResponseOneSizeMax),
+  "category": zod.enum(['legal', 'construction', 'quotation', 'permit', 'other']),
+  "milestoneId": zod.string().uuid().nullish()
+}).and(zod.object({
+  "id": zod.string().uuid(),
+  "dossierId": zod.string().uuid(),
+  "status": zod.enum(['uploading', 'submitted', 'approved', 'rejected']),
+  "version": zod.number(),
+  "reviewNote": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+
+
+export const DownloadSiteDocumentParams = zod.object({
+  "id": zod.coerce.string().uuid(),
+  "documentId": zod.coerce.string().uuid()
+})
+
+

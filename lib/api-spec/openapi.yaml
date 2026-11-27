@@ -6763,8 +6763,296 @@ paths:
         "403":
           description: Super Admin access is required
 
+  /v1/franchise/site-development/dossier-targets:
+    get:
+      operationId: listSiteDossierTargets
+      tags: [SiteDevelopment]
+      parameters:
+        - { name: q, in: query, schema: { type: string, maxLength: 160 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, maximum: 10000, default: 0 } }
+      responses:
+        "200":
+          description: Accessible proposals and sites, paged in groups of 50
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteDossierTargetPage" }
+  /v1/franchise/site-development/dossiers:
+    post:
+      operationId: openSiteDossier
+      tags: [SiteDevelopment]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SiteDossierTargetInput" }
+      responses:
+        "200":
+          description: Canonical dossier, created if necessary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteDossier" }
+  /v1/franchise/site-development/dossiers/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: getSiteDossier
+      tags: [SiteDevelopment]
+      responses:
+        "200":
+          description: Dossier with budget, documents and audit history
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteDossierDetail" }
+  /v1/franchise/site-development/dossiers/{id}/costs:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: createSiteCost
+      tags: [SiteDevelopment]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SiteCostInput" }
+      responses:
+        "200":
+          description: Cost item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteCost" }
+        "201":
+          description: Draft cost item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteCost" }
+  /v1/franchise/site-development/dossiers/{id}/costs/{costId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: costId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: updateSiteCost
+      tags: [SiteDevelopment]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SiteCostUpdate" }
+      responses:
+        "200":
+          description: Updated draft or rejected item
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteCost" }
+  /v1/franchise/site-development/dossiers/{id}/costs/{costId}/action:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: costId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: actOnSiteCost
+      tags: [SiteDevelopment]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SiteReviewInput" }
+      responses:
+        "200":
+          description: Submitted or reviewed cost
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteCost" }
+  /v1/franchise/site-development/dossiers/{id}/documents:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: requestSiteDocumentUpload
+      tags: [SiteDevelopment]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SiteDocumentInput" }
+      responses:
+        "200":
+          description: Upload reservation
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteDocumentUpload" }
+        "201":
+          description: Upload reservation. PUT file bytes directly to uploadURL, then complete.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteDocumentUpload" }
+  /v1/franchise/site-development/dossiers/{id}/documents/{documentId}/complete:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: completeSiteDocument
+      tags: [SiteDevelopment]
+      responses:
+        "200":
+          description: Verified immutable upload submitted for review
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteDocument" }
+  /v1/franchise/site-development/dossiers/{id}/documents/{documentId}/review:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: reviewSiteDocument
+      tags: [SiteDevelopment]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SiteReviewInput" }
+      responses:
+        "200":
+          description: Reviewed document
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteDocument" }
+  /v1/franchise/site-development/dossiers/{id}/documents/{documentId}/download:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: documentId, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      operationId: downloadSiteDocument
+      tags: [SiteDevelopment]
+      responses:
+        "200":
+          description: Private attachment, checked against current dossier scope
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
 components:
   schemas:
+    SiteDossierTargetInput:
+      type: object
+      required: [targetType, targetId]
+      properties:
+        targetType: { type: string, enum: [proposal, site] }
+        targetId: { type: string, format: uuid }
+    SiteDossierTarget:
+      allOf:
+        - $ref: "#/components/schemas/SiteDossierTargetInput"
+        - type: object
+          required: [name, partnerName]
+          properties:
+            name: { type: string }
+            partnerName: { type: string }
+    SiteDossierTargetPage:
+      type: object
+      required: [items, hasMore]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/SiteDossierTarget" } }
+        hasMore: { type: boolean }
+    SiteDossier:
+      type: object
+      required: [id, partnerId, proposalId, locationId, name, canWrite, canReview, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        partnerId: { type: string, format: uuid }
+        proposalId: { type: [string, "null"], format: uuid }
+        locationId: { type: [string, "null"], format: uuid }
+        name: { type: string }
+        canWrite: { type: boolean }
+        canReview: { type: boolean }
+        createdAt: { type: string, format: date-time }
+    SiteCostInput:
+      type: object
+      required: [title, category, plannedAmount, actualAmount]
+      properties:
+        title: { type: string, minLength: 2, maxLength: 200 }
+        category: { type: string, enum: [land, legal, construction, equipment, technology, staffing, other] }
+        plannedAmount: { type: integer, minimum: 0, maximum: 1000000000000 }
+        actualAmount: { type: integer, minimum: 0, maximum: 1000000000000 }
+        milestoneId: { type: [string, "null"], format: uuid }
+        notes: { type: string, maxLength: 2000 }
+    SiteCostUpdate:
+      allOf:
+        - $ref: "#/components/schemas/SiteCostInput"
+        - type: object
+          required: [version]
+          properties:
+            version: { type: integer, minimum: 1 }
+    SiteReviewInput:
+      type: object
+      required: [action, version]
+      properties:
+        action: { type: string, enum: [submit, approve, reject] }
+        version: { type: integer, minimum: 1 }
+        note: { type: string, maxLength: 2000 }
+    SiteCost:
+      allOf:
+        - $ref: "#/components/schemas/SiteCostInput"
+        - type: object
+          required: [id, dossierId, status, version, reviewNote, createdAt, updatedAt]
+          properties:
+            id: { type: string, format: uuid }
+            dossierId: { type: string, format: uuid }
+            status: { type: string, enum: [draft, submitted, approved, rejected] }
+            version: { type: integer }
+            reviewNote: { type: string }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    SiteDocumentInput:
+      type: object
+      required: [name, contentType, size, category]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 200 }
+        contentType: { type: string, enum: [application/pdf, image/jpeg, image/png] }
+        size: { type: integer, minimum: 1, maximum: 10485760 }
+        category: { type: string, enum: [legal, construction, quotation, permit, other] }
+        milestoneId: { type: [string, "null"], format: uuid }
+    SiteDocument:
+      allOf:
+        - $ref: "#/components/schemas/SiteDocumentInput"
+        - type: object
+          required: [id, dossierId, status, version, reviewNote, createdAt]
+          properties:
+            id: { type: string, format: uuid }
+            dossierId: { type: string, format: uuid }
+            status: { type: string, enum: [uploading, submitted, approved, rejected] }
+            version: { type: integer }
+            reviewNote: { type: string }
+            createdAt: { type: string, format: date-time }
+    SiteDocumentUpload:
+      type: object
+      required: [documentId, uploadURL]
+      properties:
+        documentId: { type: string, format: uuid }
+        uploadURL: { type: string }
+    SiteDossierEvent:
+      type: object
+      required: [id, action, entityId, actorName, note, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        action: { type: string }
+        entityId: { type: string }
+        actorName: { type: [string, "null"] }
+        note: { type: string }
+        createdAt: { type: string, format: date-time }
+    SiteDossierMilestone:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    SiteDossierDetail:
+      type: object
+      required: [dossier, costs, documents, history, milestones, plannedTotal, actualTotal, approvedBudget]
+      properties:
+        dossier: { $ref: "#/components/schemas/SiteDossier" }
+        costs: { type: array, items: { $ref: "#/components/schemas/SiteCost" } }
+        documents: { type: array, items: { $ref: "#/components/schemas/SiteDocument" } }
+        history: { type: array, items: { $ref: "#/components/schemas/SiteDossierEvent" } }
+        milestones: { type: array, items: { $ref: "#/components/schemas/SiteDossierMilestone" } }
+        plannedTotal: { type: number }
+        actualTotal: { type: number }
+        approvedBudget: { type: number }
     DuplicateRecordSnapshot:
       type: object
       required: [id, label, primary, secondary, details, createdAt, linkedCount, hasSignInIdentity]

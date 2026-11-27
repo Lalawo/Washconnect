@@ -5,6 +5,207 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+export type SiteDossierTargetInputTargetType = typeof SiteDossierTargetInputTargetType[keyof typeof SiteDossierTargetInputTargetType];
+
+
+export const SiteDossierTargetInputTargetType = {
+  proposal: 'proposal',
+  site: 'site',
+} as const;
+
+export interface SiteDossierTargetInput {
+  targetType: SiteDossierTargetInputTargetType;
+  targetId: string;
+}
+
+export type SiteDossierTarget = SiteDossierTargetInput & {
+  name: string;
+  partnerName: string;
+};
+
+export interface SiteDossierTargetPage {
+  items: SiteDossierTarget[];
+  hasMore: boolean;
+}
+
+export interface SiteDossier {
+  id: string;
+  partnerId: string;
+  /** @nullable */
+  proposalId: string | null;
+  /** @nullable */
+  locationId: string | null;
+  name: string;
+  canWrite: boolean;
+  canReview: boolean;
+  createdAt: string;
+}
+
+export type SiteCostInputCategory = typeof SiteCostInputCategory[keyof typeof SiteCostInputCategory];
+
+
+export const SiteCostInputCategory = {
+  land: 'land',
+  legal: 'legal',
+  construction: 'construction',
+  equipment: 'equipment',
+  technology: 'technology',
+  staffing: 'staffing',
+  other: 'other',
+} as const;
+
+export interface SiteCostInput {
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  title: string;
+  category: SiteCostInputCategory;
+  /**
+     * @minimum 0
+     * @maximum 1000000000000
+     */
+  plannedAmount: number;
+  /**
+     * @minimum 0
+     * @maximum 1000000000000
+     */
+  actualAmount: number;
+  /** @nullable */
+  milestoneId?: string | null;
+  /** @maxLength 2000 */
+  notes?: string;
+}
+
+export type SiteCostUpdate = SiteCostInput & {
+  /** @minimum 1 */
+  version: number;
+};
+
+export type SiteReviewInputAction = typeof SiteReviewInputAction[keyof typeof SiteReviewInputAction];
+
+
+export const SiteReviewInputAction = {
+  submit: 'submit',
+  approve: 'approve',
+  reject: 'reject',
+} as const;
+
+export interface SiteReviewInput {
+  action: SiteReviewInputAction;
+  /** @minimum 1 */
+  version: number;
+  /** @maxLength 2000 */
+  note?: string;
+}
+
+export type SiteCostStatus = typeof SiteCostStatus[keyof typeof SiteCostStatus];
+
+
+export const SiteCostStatus = {
+  draft: 'draft',
+  submitted: 'submitted',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export type SiteCost = SiteCostInput & {
+  id: string;
+  dossierId: string;
+  status: SiteCostStatus;
+  version: number;
+  reviewNote: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type SiteDocumentInputContentType = typeof SiteDocumentInputContentType[keyof typeof SiteDocumentInputContentType];
+
+
+export const SiteDocumentInputContentType = {
+  'application/pdf': 'application/pdf',
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+} as const;
+
+export type SiteDocumentInputCategory = typeof SiteDocumentInputCategory[keyof typeof SiteDocumentInputCategory];
+
+
+export const SiteDocumentInputCategory = {
+  legal: 'legal',
+  construction: 'construction',
+  quotation: 'quotation',
+  permit: 'permit',
+  other: 'other',
+} as const;
+
+export interface SiteDocumentInput {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  name: string;
+  contentType: SiteDocumentInputContentType;
+  /**
+     * @minimum 1
+     * @maximum 10485760
+     */
+  size: number;
+  category: SiteDocumentInputCategory;
+  /** @nullable */
+  milestoneId?: string | null;
+}
+
+export type SiteDocumentStatus = typeof SiteDocumentStatus[keyof typeof SiteDocumentStatus];
+
+
+export const SiteDocumentStatus = {
+  uploading: 'uploading',
+  submitted: 'submitted',
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export type SiteDocument = SiteDocumentInput & {
+  id: string;
+  dossierId: string;
+  status: SiteDocumentStatus;
+  version: number;
+  reviewNote: string;
+  createdAt: string;
+};
+
+export interface SiteDocumentUpload {
+  documentId: string;
+  uploadURL: string;
+}
+
+export interface SiteDossierEvent {
+  id: string;
+  action: string;
+  entityId: string;
+  /** @nullable */
+  actorName: string | null;
+  note: string;
+  createdAt: string;
+}
+
+export interface SiteDossierMilestone {
+  id: string;
+  name: string;
+}
+
+export interface SiteDossierDetail {
+  dossier: SiteDossier;
+  costs: SiteCost[];
+  documents: SiteDocument[];
+  history: SiteDossierEvent[];
+  milestones: SiteDossierMilestone[];
+  plannedTotal: number;
+  actualTotal: number;
+  approvedBudget: number;
+}
+
 export interface DuplicateRecordSnapshot {
   id: number;
   label: string;
@@ -9811,6 +10012,18 @@ to?: string;
  * @maximum 100
  */
 limit?: number;
+/**
+ * @minimum 0
+ * @maximum 10000
+ */
+offset?: number;
+};
+
+export type ListSiteDossierTargetsParams = {
+/**
+ * @maxLength 160
+ */
+q?: string;
 /**
  * @minimum 0
  * @maximum 10000

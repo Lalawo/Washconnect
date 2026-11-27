@@ -72,6 +72,7 @@ const adminNavigation: NavigationSection[] = [
     menuItem("Development Projects", "/site-development?view=projects", Building2),
     menuItem("Development Tasks", "/site-development?view=tasks", FileCheck2),
     menuItem("Opening & Launch Checklist", "/site-development?view=launch", ShieldCheck),
+    menuItem("Ngân sách & hồ sơ", "/site-development/dossier", Banknote),
   ] },
   { title: "05. Wash Site Management", description: "Danh sách trạm, cấu hình và trạng thái hoạt động.", items: [
     menuItem("Site List", "/locations", MapPinned),
@@ -200,6 +201,7 @@ const partnerNavigation: NavigationSection[] = [
     menuItem("Development Progress", "/site-development?view=projects", Activity),
     menuItem("Development Tasks", "/site-development?view=tasks", FileCheck2),
     menuItem("Opening Checklist", "/site-development?view=launch", ShieldCheck),
+    menuItem("Ngân sách & hồ sơ", "/site-development/dossier", Banknote),
   ] },
   { title: "03. Wash Site Management", description: "Quản lý cơ sở được phân công và cấu hình vận hành.", items: [
     menuItem("My Wash Sites", "/locations", MapPinned),
