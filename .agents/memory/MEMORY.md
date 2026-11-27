@@ -4,3 +4,4 @@
 - [Network-wide package redemption](network-wide-package-redemption.md) — Purchased benefits belong to the customer or vehicle and can be redeemed at any explicitly eligible partner site.
 - [OpenAPI date query strings](openapi-date-query-strings.md) — Use string patterns for date-only query parameters so generated validation accepts URL strings.
 - [App Storage client compatibility](object-storage-client-compatibility.md) — Verify metadata reads and private copies on Google SDK upgrades; successful signed PUTs alone are insufficient.
+- [Node test runner paths](node-test-runner-paths.md) — In pnpm package scripts, pass absolute test-file paths to Node 24's `--test` runner.
