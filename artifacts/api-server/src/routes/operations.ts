@@ -1,3 +1,4 @@
+import { siteCanOperate } from "../lib/siteLaunchApproval";
 import { Router, type IRouter, type Response } from "express";
 import {
   ApplyOperationVisitActionBody,
@@ -499,6 +500,10 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
     .from(locationsTable)
     .where(eq(locationsTable.legacyBranchId, parsed.data.branchId))
     .limit(1);
+  if (!location || !await siteCanOperate(location.id)) {
+    res.status(409).json({ error: "Trạm chưa hoạt động hoặc chưa có phê duyệt khai trương hợp lệ.", code: "SITE_LAUNCH_NOT_APPROVED" });
+    return;
+  }
   let customerId: number | null = null;
   let customerName = parsed.data.customer;
   if (parsed.data.customerKind === "customer") {
@@ -773,6 +778,7 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
   }
 
   type ConfirmOrderError =
+    | "launch_not_approved"
     | "not_found"
     | "already_confirmed"
     | "low_confidence"
@@ -794,6 +800,9 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
       .where(eq(washVisitsTable.id, params.data.id))
       .for("update");
     if (!visit) return { error: "not_found" as const };
+    const [operatingLocation] = await tx.select({ id: locationsTable.id }).from(locationsTable)
+      .where(eq(locationsTable.legacyBranchId, visit.branchId));
+    if (!operatingLocation || !await siteCanOperate(operatingLocation.id, tx)) return { error: "launch_not_approved" as const };
     const [existingOrder] = await tx
       .select({ id: washOrdersTable.id })
       .from(washOrdersTable)
@@ -1015,6 +1024,7 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
   if ("error" in result) {
     const messages: Record<ConfirmOrderError, string> = {
       not_found: "Không tìm thấy lượt xe.",
+      launch_not_approved: "Trạm chưa có phê duyệt khai trương hợp lệ.",
       already_confirmed: "Lượt xe đã có đơn hoặc không còn ở trạng thái chờ tiếp nhận.",
       low_confidence: "Cần xác nhận biển số trước khi tạo đơn.",
       duplicate_services: "Không thể thêm cùng một dịch vụ nhiều lần.",

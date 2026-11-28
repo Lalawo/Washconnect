@@ -1,3 +1,4 @@
+import { siteCanOperate } from "../lib/siteLaunchApproval";
 import { Router, type IRouter, type Response } from "express";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import {
@@ -307,6 +308,9 @@ router.post("/operations/anpr/events/:id/review", async (req, res): Promise<void
     if (!location || location.branchId !== parsed.data.branchId) {
       return { kind: "event_missing" as const };
     }
+    if (parsed.data.decision === "accepted" && !await siteCanOperate(location.id, tx)) {
+      return { kind: "launch_not_approved" as const };
+    }
 
     const [existingDecision] = await tx
       .select()
@@ -475,6 +479,10 @@ router.post("/operations/anpr/events/:id/review", async (req, res): Promise<void
 
   if (result.kind === "event_missing") {
     res.status(404).json({ error: "Không tìm thấy sự kiện tại cơ sở đã chọn." });
+    return;
+  }
+  if (result.kind === "launch_not_approved") {
+    res.status(409).json({ error: "Trạm chưa có phê duyệt khai trương hợp lệ.", code: "SITE_LAUNCH_NOT_APPROVED" });
     return;
   }
   if (result.kind === "conflicting_review") {

@@ -1,5 +1,6 @@
 import { Router, type IRouter } from "express";
-import { db, washSessionsTable, washBoxesTable, usersTable, membershipsTable, transactionsTable } from "@workspace/db";
+import { db, washSessionsTable, washBoxesTable, usersTable, membershipsTable, transactionsTable, locationsTable } from "@workspace/db";
+import { siteCanOperate } from "../lib/siteLaunchApproval";
 import { eq, desc } from "drizzle-orm";
 import { z } from "zod";
 
@@ -39,6 +40,12 @@ router.post("/sessions", async (req, res): Promise<void> => {
   const [box] = await db.select().from(washBoxesTable).where(eq(washBoxesTable.id, boxId));
   if (!box) {
     res.status(404).json({ error: "Box not found" });
+    return;
+  }
+  const [location] = await db.select({ id: locationsTable.id }).from(locationsTable)
+    .where(eq(locationsTable.legacyBranchId, box.branchId));
+  if (!location || !await siteCanOperate(location.id)) {
+    res.status(409).json({ error: "Trạm chưa có phê duyệt khai trương hợp lệ.", code: "SITE_LAUNCH_NOT_APPROVED" });
     return;
   }
   // Determine user from token

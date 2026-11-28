@@ -25,9 +25,13 @@ import {
   UpdateSiteDevelopmentTaskBody,
   UpdateSiteDevelopmentTaskParams,
   UpdateSiteDevelopmentTaskResponse,
+  GetSiteLaunchApprovalParams,
+  GetSiteLaunchApprovalResponse,
+  DecideSiteLaunchApprovalBody,
 } from "@workspace/api-zod";
 import {
   appUsersTable,
+  auditLogsTable,
   db,
   franchiseLocationMilestonesTable,
   franchiseLocationProposalsTable,
@@ -42,6 +46,7 @@ import {
   standardLaunchChecklist,
 } from "../lib/siteDevelopmentPolicy";
 import { isValidCalendarDate } from "../lib/franchiseLocationDevelopmentPolicy";
+import { siteLaunchState } from "../lib/siteLaunchApproval";
 import {
   canManageLocation,
   canManagePartnerProfile,
@@ -52,6 +57,55 @@ const router: IRouter = Router();
 type DbTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type TaskStatus = "not_started" | "in_progress" | "blocked" | "completed" | "cancelled";
 type TaskType = "development" | "launch_checklist";
+
+router.get("/v1/franchise/locations/:locationId/launch-approval", requirePermission("franchise.read"), async (req, res): Promise<void> => {
+  const params = GetSiteLaunchApprovalParams.safeParse(req.params);
+  if (!params.success) { res.status(400).json({ error: params.error.message }); return; }
+  const [location] = await db.select().from(locationsTable).where(eq(locationsTable.id, params.data.locationId));
+  if (!location || !await canManageLocation(contextFrom(res), location)) {
+    res.status(404).json({ error: "Không tìm thấy địa điểm trong phạm vi được cấp." }); return;
+  }
+  res.json(GetSiteLaunchApprovalResponse.parse(await siteLaunchState(location.id)));
+});
+
+router.post("/v1/franchise/locations/:locationId/launch-approval", requirePermission("tenancy.write"), async (req, res): Promise<void> => {
+  const params = GetSiteLaunchApprovalParams.safeParse(req.params);
+  const parsed = DecideSiteLaunchApprovalBody.safeParse(req.body);
+  if (!params.success || !parsed.success || parsed.data.note.trim().length < 3) {
+    res.status(400).json({ error: "Chọn hành động và nhập ghi chú từ 3 ký tự." }); return;
+  }
+  const context = contextFrom(res);
+  const [location] = await db.select().from(locationsTable).where(eq(locationsTable.id, params.data.locationId));
+  if (!location || !await canManageLocation(context, location)) {
+    res.status(404).json({ error: "Không tìm thấy địa điểm trong phạm vi được cấp." }); return;
+  }
+  if (parsed.data.action !== "submit" && !context.isPlatformAdmin) {
+    res.status(403).json({ error: "Chỉ Super Admin được duyệt hoặc trả lại yêu cầu khai trương." }); return;
+  }
+  const result = await db.transaction(async tx => {
+    await tx.select().from(locationsTable).where(eq(locationsTable.id, location.id)).for("update");
+    const state = await siteLaunchState(location.id, tx);
+    if (!state) return "Không tìm thấy địa điểm.";
+    const action = parsed.data.action;
+    if (action === "submit" && state.status === "submitted") return "Yêu cầu đang chờ duyệt.";
+    if (action === "submit" && state.approvalValid) return "Trạm đã có phê duyệt hợp lệ.";
+    if (action !== "submit" && state.status !== "submitted") return "Cần yêu cầu khai trương đang chờ duyệt.";
+    if (action === "approve") {
+      if (!state.ready) return `Chưa đủ điều kiện: ${state.checks.filter(check => !check.passed).map(check => check.title).join(", ")}.`;
+    }
+    await tx.insert(auditLogsTable).values({
+      userId: context.user.id, portalType: context.isPlatformAdmin ? "super_admin" : "partner",
+      partnerId: location.partnerId, locationId: location.id, module: "site_development",
+      entityType: "site_launch", entityId: location.id,
+      action: action === "submit" ? "submitted" : action === "approve" ? "approved" : "returned",
+      beforeData: { status: state.status },
+      afterData: { note: parsed.data.note.trim(), fingerprint: state.fingerprint, checks: state.checks },
+    });
+    return null;
+  });
+  if (result) { res.status(409).json({ error: result }); return; }
+  res.json(GetSiteLaunchApprovalResponse.parse(await siteLaunchState(location.id)));
+});
 
 function contextFrom(res: Parameters<Parameters<typeof router.get>[1]>[1]) {
   return res.locals.accessContext as AccessContext;

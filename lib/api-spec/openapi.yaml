@@ -42,6 +42,38 @@ tags:
     description: Franchise applications, contracts, and territory rights
 
 paths:
+  /v1/franchise/locations/{locationId}/launch-approval:
+    get:
+      operationId: getSiteLaunchApproval
+      tags: [franchise]
+      summary: Get launch readiness and decision history for a scoped site
+      parameters:
+        - { name: locationId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: Current readiness and immutable launch decisions
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteLaunchApproval" }
+    post:
+      operationId: decideSiteLaunchApproval
+      tags: [franchise]
+      summary: Submit a launch request or record the Super Admin decision
+      parameters:
+        - { name: locationId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SiteLaunchDecisionInput" }
+      responses:
+        "200":
+          description: Saved launch decision and refreshed readiness
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteLaunchApproval" }
+        "403": { description: Only Super Admin can approve or return requests }
+        "409": { description: Invalid state or readiness conditions changed }
   /incidents:
     get:
       operationId: listIncidents
@@ -6964,6 +6996,43 @@ paths:
               schema: { type: string, format: binary }
 components:
   schemas:
+    SiteLaunchDecisionInput:
+      type: object
+      required: [action, note]
+      properties:
+        action: { type: string, enum: [submit, approve, return] }
+        note: { type: string, minLength: 3, maxLength: 2000 }
+    SiteLaunchCheck:
+      type: object
+      required: [code, title, passed, detail]
+      properties:
+        code: { type: string }
+        title: { type: string }
+        passed: { type: boolean }
+        detail: { type: string }
+    SiteLaunchEvent:
+      type: object
+      required: [id, action, note, actorName, createdAt]
+      properties:
+        id: { type: string }
+        action: { type: string }
+        note: { type: string }
+        actorName: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+    SiteLaunchApproval:
+      type: object
+      required: [locationId, status, ready, approvalValid, checks, history]
+      properties:
+        locationId: { type: string }
+        status: { type: string, enum: [not_submitted, submitted, approved, returned] }
+        ready: { type: boolean }
+        approvalValid: { type: boolean }
+        checks:
+          type: array
+          items: { $ref: "#/components/schemas/SiteLaunchCheck" }
+        history:
+          type: array
+          items: { $ref: "#/components/schemas/SiteLaunchEvent" }
     SiteDossierTargetInput:
       type: object
       required: [targetType, targetId]

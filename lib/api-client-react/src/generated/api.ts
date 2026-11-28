@@ -319,6 +319,8 @@ import type {
   SiteDossierDetail,
   SiteDossierTargetInput,
   SiteDossierTargetPage,
+  SiteLaunchApproval,
+  SiteLaunchDecisionInput,
   SitePackageAssignmentInput,
   SiteReviewInput,
   StaffInput,
@@ -363,6 +365,155 @@ type AwaitedInput<T> = PromiseLike<T> | T;
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
 
 
+
+export const getGetSiteLaunchApprovalUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/v1/franchise/locations/${locationId}/launch-approval`
+}
+
+/**
+ * @summary Get launch readiness and decision history for a scoped site
+ */
+export const getSiteLaunchApproval = async (locationId: string, options?: RequestInit): Promise<SiteLaunchApproval> => {
+
+  return customFetch<SiteLaunchApproval>(getGetSiteLaunchApprovalUrl(locationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSiteLaunchApprovalQueryKey = (locationId: string,) => {
+    return [
+    `/api/v1/franchise/locations/${locationId}/launch-approval`
+    ] as const;
+    }
+
+
+export const getGetSiteLaunchApprovalQueryOptions = <TData = Awaited<ReturnType<typeof getSiteLaunchApproval>>, TError = ErrorType<unknown>>(locationId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSiteLaunchApproval>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSiteLaunchApprovalQueryKey(locationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSiteLaunchApproval>>> = ({ signal }) => getSiteLaunchApproval(locationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(locationId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSiteLaunchApproval>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSiteLaunchApprovalQueryResult = NonNullable<Awaited<ReturnType<typeof getSiteLaunchApproval>>>
+export type GetSiteLaunchApprovalQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Get launch readiness and decision history for a scoped site
+ */
+
+export function useGetSiteLaunchApproval<TData = Awaited<ReturnType<typeof getSiteLaunchApproval>>, TError = ErrorType<unknown>>(
+ locationId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSiteLaunchApproval>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSiteLaunchApprovalQueryOptions(locationId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getDecideSiteLaunchApprovalUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/v1/franchise/locations/${locationId}/launch-approval`
+}
+
+/**
+ * @summary Submit a launch request or record the Super Admin decision
+ */
+export const decideSiteLaunchApproval = async (locationId: string,
+    siteLaunchDecisionInput: SiteLaunchDecisionInput, options?: RequestInit): Promise<SiteLaunchApproval> => {
+
+  return customFetch<SiteLaunchApproval>(getDecideSiteLaunchApprovalUrl(locationId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      siteLaunchDecisionInput,)
+  }
+);}
+
+
+
+
+export const getDecideSiteLaunchApprovalMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideSiteLaunchApproval>>, TError,{locationId: string;data: BodyType<SiteLaunchDecisionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideSiteLaunchApproval>>, TError,{locationId: string;data: BodyType<SiteLaunchDecisionInput>}, TContext> => {
+
+const mutationKey = ['decideSiteLaunchApproval'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideSiteLaunchApproval>>, {locationId: string;data: BodyType<SiteLaunchDecisionInput>}> = (props) => {
+          const {locationId,data} = props ?? {};
+
+          return  decideSiteLaunchApproval(locationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideSiteLaunchApprovalMutationResult = NonNullable<Awaited<ReturnType<typeof decideSiteLaunchApproval>>>
+    export type DecideSiteLaunchApprovalMutationBody = BodyType<SiteLaunchDecisionInput>
+    export type DecideSiteLaunchApprovalMutationError = ErrorType<void>
+
+    /**
+ * @summary Submit a launch request or record the Super Admin decision
+ */
+export const useDecideSiteLaunchApproval = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideSiteLaunchApproval>>, TError,{locationId: string;data: BodyType<SiteLaunchDecisionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof decideSiteLaunchApproval>>,
+        TError,
+        {locationId: string;data: BodyType<SiteLaunchDecisionInput>},
+        TContext
+      > => {
+      return useMutation(getDecideSiteLaunchApprovalMutationOptions(options));
+    }
 
 export const getListIncidentsUrl = (params?: ListIncidentsParams,) => {
   const normalizedParams = new URLSearchParams();

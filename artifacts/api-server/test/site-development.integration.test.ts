@@ -11,9 +11,20 @@ import {
   partnersTable,
   siteDevelopmentTaskEventsTable,
   siteDevelopmentTasksTable,
+  auditLogsTable, appUsersTable, branchesTable, locationWashModelsTable, washModelsTable,
+  platformWashModelsTable, locationServiceAssignmentsTable, serviceCatalogItemsTable,
+  servicePriceRecordsTable, locationOperatingHoursTable, locationBaysTable, locationZonesTable,
+  locationPaymentMethodsTable, partnerPaymentMethodsTable, paymentMethodsTable,
+  userDataScopesTable, userRoleAssignmentsTable, rolesTable, washModelWorkflowTemplatesTable,
+  locationStatusHistoriesTable, washVisitsTable, washVisitEventsTable, washVisitStatusHistoriesTable,
+  devicesTable, washModelQcTemplatesTable, washBoxesTable,
 } from "@workspace/db";
 import siteDevelopmentRouter from "../src/routes/siteDevelopment";
 import { syncBuiltInAccessControl } from "../src/routes/auth";
+import tenancyRouter from "../src/routes/tenancy";
+import operationsRouter from "../src/routes/operations";
+import sessionsRouter from "../src/routes/sessions";
+import { siteCanOperate } from "../src/lib/siteLaunchApproval";
 
 let server: ReturnType<ReturnType<typeof express>["listen"]> | undefined;
 let baseUrl = "";
@@ -110,9 +121,202 @@ before(async () => {
   const app = express();
   app.use(express.json());
   app.use("/api", siteDevelopmentRouter);
+  app.use("/api", tenancyRouter);
+  app.use("/api", operationsRouter);
+  app.use("/api", sessionsRouter);
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
+});
+
+test("launch approval checks real configuration, enforces roles and invalidates on drift", async () => {
+  assert.ok(locationId && outsideLocationId && partnerId);
+  const launchPath = `/v1/franchise/locations/${locationId}/launch-approval`;
+  const outside = await request("partner", `/v1/franchise/locations/${outsideLocationId}/launch-approval`);
+  assert.equal(outside.response.status, 404);
+  const initial = await request("partner", launchPath);
+  assert.equal(initial.response.status, 200);
+  assert.equal((initial.body as { ready: boolean }).ready, false);
+  const prematureActivation = await request("super_admin", `/v1/tenancy/locations/${locationId}`, "PATCH", {
+    status: "active", statusReason: "Attempt without final approval",
+  });
+  assert.equal(prematureActivation.response.status, 409);
+  const submit = await request("partner", launchPath, "POST", { action: "submit", note: "Please review opening readiness." });
+  assert.equal(submit.response.status, 200);
+  assert.equal((submit.body as { status: string }).status, "submitted");
+  const forbidden = await request("partner", launchPath, "POST", { action: "approve", note: "Must not approve myself." });
+  assert.equal(forbidden.response.status, 403);
+  const missingConfiguration = await request("super_admin", launchPath, "POST", { action: "approve", note: "Attempt incomplete approval." });
+  assert.equal(missingConfiguration.response.status, 409);
+  const returned = await request("super_admin", launchPath, "POST", { action: "return", note: "Complete missing configuration." });
+  assert.equal(returned.response.status, 200);
+  assert.equal((returned.body as { status: string }).status, "returned");
+  const returnTwice = await request("super_admin", launchPath, "POST", { action: "return", note: "Cannot decide twice." });
+  assert.equal(returnTwice.response.status, 409);
+
+  const [branch] = await db.insert(branchesTable).values({ name: `Launch ${runId}`, address: "Launch test" }).returning();
+  const [actor] = await db.select().from(appUsersTable).limit(1);
+  assert.ok(actor);
+  const [role] = await db.select().from(rolesTable).where(eq(rolesTable.roleCode, "location_manager"));
+  const [staff] = await db.insert(appUsersTable).values({
+    clerkUserId: `launch-staff-${runId}`, email: `launch-${runId}@example.test`, displayName: "Launch Manager", status: "active",
+  }).returning();
+  let modelId = "", catalogId = "", zoneId = "", methodId = "", workflowId = "", qcId = "", unrelatedCatalogId = "";
+  const [platformBefore] = await db.select().from(platformWashModelsTable).where(eq(platformWashModelsTable.modelCode, "SELF_WASH"));
+  if (!platformBefore) await db.insert(platformWashModelsTable).values({ modelCode: "SELF_WASH", modelName: "Self wash" });
+  try {
+    await db.update(locationsTable).set({
+      legacyBranchId: branch.id, googleMapsUrl: "https://maps.google.com/?q=10,106", contactName: "Launch owner",
+      contactPhone: "0900000000",
+    }).where(eq(locationsTable.id, locationId));
+    const initialized = await request("partner", `/v1/franchise/locations/${locationId}/launch-checklist/initialize`, "POST");
+    assert.equal(initialized.response.status, 200);
+    await db.update(siteDevelopmentTasksTable).set({ status: "completed", completionNote: "Verified operational test" })
+      .where(eq(siteDevelopmentTasksTable.locationId, locationId));
+    const [model] = await db.insert(washModelsTable).values({
+      modelCode: `LAUNCH-${runId}`, modelName: "Launch model", platformModelCode: "SELF_WASH",
+    }).returning();
+    modelId = model.id;
+    await db.insert(locationWashModelsTable).values({ locationId, washModelId: modelId, effectiveFrom: "2020-01-01" });
+    const [catalog] = await db.insert(serviceCatalogItemsTable).values({ code: `LAUNCH-${runId}`, name: "Launch wash", itemType: "service" }).returning();
+    catalogId = catalog.id;
+    await db.insert(locationServiceAssignmentsTable).values({ locationId, catalogItemId: catalogId, effectiveFrom: "2020-01-01" });
+    await db.insert(servicePriceRecordsTable).values({
+      catalogItemId: catalogId, scopeType: "location", locationId, price: "100", effectiveFrom: "2020-01-01",
+      status: "approved", reason: "Launch test", requestedBy: actor.id,
+    });
+    await db.insert(locationOperatingHoursTable).values(Array.from({ length: 7 }, (_, dayOfWeek) => ({
+      locationId: locationId!, dayOfWeek, opensAt: "07:00", closesAt: "19:00", effectiveFrom: "2020-01-01",
+    })));
+    const [zone] = await db.insert(locationZonesTable).values({ locationId, zoneCode: "LAUNCH", zoneName: "Launch zone" }).returning();
+    zoneId = zone.id;
+    const [device] = await db.insert(devicesTable).values({
+      branchId: branch.id, deviceType: "controller", iotTopic: `launch/${runId}`, status: "online",
+    }).returning();
+    await db.insert(locationBaysTable).values({
+      locationId, zoneId, bayCode: "LAUNCH", bayName: "Launch bay", bayType: "SELF_SERVICE_BAY", washModelId: modelId, machineId: device.id,
+    });
+    const [method] = await db.insert(paymentMethodsTable).values({ methodCode: `launch_${runId}`, methodName: "Launch cash", category: "offline" }).returning();
+    methodId = method.id;
+    await db.insert(partnerPaymentMethodsTable).values({ partnerId, methodId, enabled: true });
+    await db.insert(locationPaymentMethodsTable).values({ locationId, methodId, enabled: true });
+    await db.insert(userRoleAssignmentsTable).values({ userId: staff.id, roleId: role!.id });
+    await db.insert(userDataScopesTable).values({ userId: staff.id, scopeType: "LOCATION", scopeId: locationId, accessLevel: "MANAGE" });
+    const [workflow] = await db.insert(washModelWorkflowTemplatesTable).values({
+      platformModelCode: "SELF_WASH", stepCode: `QC_${runId}`, stepName: "QC test", sequence: 900,
+    }).returning();
+    workflowId = workflow.id;
+    const [qc] = await db.insert(washModelQcTemplatesTable).values({
+      platformModelCode: "SELF_WASH", checkCode: `LAUNCH_${runId}`, checkName: "Launch QC", stage: "handover", sequence: 900,
+    }).returning();
+    qcId = qc.id;
+    const readiness = await request("partner", launchPath);
+    assert.equal((readiness.body as { ready: boolean }).ready, true, JSON.stringify(readiness.body));
+    await request("partner", launchPath, "POST", { action: "submit", note: "All settings completed." });
+    const approved = await request("super_admin", launchPath, "POST", { action: "approve", note: "Verified full configuration." });
+    assert.equal(approved.response.status, 200, JSON.stringify(approved.body));
+    assert.equal((approved.body as { approvalValid: boolean }).approvalValid, true);
+    assert.ok((approved.body as { history: { actorName: string | null; createdAt: string }[] }).history.every(event => event.actorName && event.createdAt));
+    const activated = await request("super_admin", `/v1/tenancy/locations/${locationId}`, "PATCH", {
+      status: "active", statusReason: "Launch signed off",
+    });
+    assert.equal(activated.response.status, 200, JSON.stringify(activated.body));
+    assert.equal(await siteCanOperate(locationId), true);
+    const acceptedVisit = await request("super_admin", "/operations/visits", "POST", {
+      branchId: branch.id, plate: "51A-12345", type: "car", mode: "manual", customer: "Launch test",
+      lane: "LAUNCH", confidence: 99, customerKind: "walkin",
+    });
+    assert.equal(acceptedVisit.response.status, 201, JSON.stringify(acceptedVisit.body));
+    const [unrelatedCatalog] = await db.insert(serviceCatalogItemsTable).values({
+      code: `UNRELATED-${runId}`, name: "Service not offered at this site", itemType: "service",
+    }).returning();
+    unrelatedCatalogId = unrelatedCatalog.id;
+    await db.insert(servicePriceRecordsTable).values({
+      catalogItemId: unrelatedCatalogId, scopeType: "platform", price: "999", effectiveFrom: "2020-01-01",
+      status: "approved", reason: "Unrelated price must not stop this site", requestedBy: actor.id,
+    });
+    assert.equal(await siteCanOperate(locationId), true, "unrelated platform prices cannot invalidate approval");
+    await db.update(servicePriceRecordsTable).set({ price: "1000" })
+      .where(eq(servicePriceRecordsTable.catalogItemId, unrelatedCatalogId));
+    assert.equal(await siteCanOperate(locationId), true, "editing unrelated prices cannot invalidate approval");
+    await db.insert(servicePriceRecordsTable).values({
+      catalogItemId: catalogId, scopeType: "platform", price: "50", effectiveFrom: "2020-01-01",
+      status: "approved", reason: "Overridden by the approved site price", requestedBy: actor.id,
+    });
+    assert.equal(await siteCanOperate(locationId), true, "an overridden platform price is not an applied price dependency");
+    const profileChanged = await request("partner", `/v1/tenancy/locations/${locationId}`, "PATCH", {
+      legalEntityName: "Changed legal entity", businessRegistrationNumber: "NEW-REGISTRATION",
+      propertyOwnership: "leased", leaseExpiryDate: "2099-12-31", latitude: 10.5, longitude: 106.5,
+    });
+    assert.equal(profileChanged.response.status, 200, JSON.stringify(profileChanged.body));
+    assert.equal(await siteCanOperate(locationId), false, "legal, premises and location changes require renewed review");
+    const profileState = await request("partner", launchPath);
+    assert.equal((profileState.body as { ready: boolean; approvalValid: boolean }).ready, true);
+    assert.equal((profileState.body as { approvalValid: boolean }).approvalValid, false);
+    const resubmitted = await request("partner", launchPath, "POST", { action: "submit", note: "Review changed legal and premises profile." });
+    assert.equal(resubmitted.response.status, 200);
+    const reapproved = await request("super_admin", launchPath, "POST", { action: "approve", note: "Legal and premises changes reviewed." });
+    assert.equal(reapproved.response.status, 200, JSON.stringify(reapproved.body));
+    assert.equal(await siteCanOperate(locationId), true);
+    // A real configuration change must invalidate the old signature even if it remains otherwise ready.
+    await db.update(servicePriceRecordsTable).set({ price: "200" }).where(eq(servicePriceRecordsTable.catalogItemId, catalogId));
+    const drifted = await request("partner", launchPath);
+    assert.equal((drifted.body as { approvalValid: boolean }).approvalValid, false);
+    assert.equal(await siteCanOperate(locationId), false);
+    const blockedVisit = await request("super_admin", "/operations/visits", "POST", {
+      branchId: branch.id, plate: "51A-99999", type: "car", mode: "manual", customer: "Blocked test",
+      lane: "LAUNCH", confidence: 99, customerKind: "walkin",
+    });
+    assert.equal(blockedVisit.response.status, 409, JSON.stringify(blockedVisit.body));
+    const blockedOrder = await request("super_admin", `/operations/visits/${(acceptedVisit.body as { id: number }).id}/confirm-order`, "POST", {
+      services: ["test-service"], paymentMethod: "cash",
+    });
+    assert.equal(blockedOrder.response.status, 409, JSON.stringify(blockedOrder.body));
+    const [box] = await db.insert(washBoxesTable).values({ branchId: branch.id, boxCode: `LAUNCH-${runId}` }).returning();
+    const blockedSession = await request("super_admin", "/sessions", "POST", { boxId: box.id });
+    assert.equal(blockedSession.response.status, 409, JSON.stringify(blockedSession.body));
+    const fractional = await request("partner", launchPath, "POST", { action: "approve", note: "Partner still cannot approve." });
+    assert.equal(fractional.response.status, 403);
+  } finally {
+    const taskRows = await db.select({ id: siteDevelopmentTasksTable.id }).from(siteDevelopmentTasksTable)
+      .where(eq(siteDevelopmentTasksTable.locationId, locationId));
+    if (taskRows.length) {
+      await db.delete(siteDevelopmentTaskEventsTable).where(inArray(siteDevelopmentTaskEventsTable.taskId, taskRows.map(task => task.id)));
+      await db.delete(siteDevelopmentTasksTable).where(eq(siteDevelopmentTasksTable.locationId, locationId));
+    }
+    const visits = await db.select({ id: washVisitsTable.id }).from(washVisitsTable).where(eq(washVisitsTable.branchId, branch.id));
+    if (visits.length) {
+      await db.delete(washVisitStatusHistoriesTable).where(inArray(washVisitStatusHistoriesTable.visitId, visits.map(visit => visit.id)));
+      await db.delete(washVisitEventsTable).where(inArray(washVisitEventsTable.visitId, visits.map(visit => visit.id)));
+    }
+    await db.delete(washVisitsTable).where(eq(washVisitsTable.branchId, branch.id));
+    await db.delete(locationStatusHistoriesTable).where(eq(locationStatusHistoriesTable.locationId, locationId));
+    await db.delete(auditLogsTable).where(eq(auditLogsTable.entityId, locationId));
+    await db.delete(locationWashModelsTable).where(eq(locationWashModelsTable.locationId, locationId));
+    await db.delete(locationServiceAssignmentsTable).where(eq(locationServiceAssignmentsTable.locationId, locationId));
+    const catalogIds = [catalogId, unrelatedCatalogId].filter(Boolean);
+    if (catalogIds.length) await db.delete(servicePriceRecordsTable).where(inArray(servicePriceRecordsTable.catalogItemId, catalogIds));
+    await db.delete(locationOperatingHoursTable).where(eq(locationOperatingHoursTable.locationId, locationId));
+    await db.delete(locationBaysTable).where(eq(locationBaysTable.locationId, locationId));
+    await db.delete(devicesTable).where(eq(devicesTable.branchId, branch.id));
+    await db.delete(washBoxesTable).where(eq(washBoxesTable.branchId, branch.id));
+    if (zoneId) await db.delete(locationZonesTable).where(eq(locationZonesTable.id, zoneId));
+    await db.delete(locationPaymentMethodsTable).where(eq(locationPaymentMethodsTable.locationId, locationId));
+    if (methodId) {
+      await db.delete(partnerPaymentMethodsTable).where(eq(partnerPaymentMethodsTable.methodId, methodId));
+      await db.delete(paymentMethodsTable).where(eq(paymentMethodsTable.id, methodId));
+    }
+    if (catalogIds.length) await db.delete(serviceCatalogItemsTable).where(inArray(serviceCatalogItemsTable.id, catalogIds));
+    if (workflowId) await db.delete(washModelWorkflowTemplatesTable).where(eq(washModelWorkflowTemplatesTable.id, workflowId));
+    if (qcId) await db.delete(washModelQcTemplatesTable).where(eq(washModelQcTemplatesTable.id, qcId));
+    if (modelId) await db.delete(washModelsTable).where(eq(washModelsTable.id, modelId));
+    await db.delete(userDataScopesTable).where(eq(userDataScopesTable.userId, staff.id));
+    await db.delete(userRoleAssignmentsTable).where(eq(userRoleAssignmentsTable.userId, staff.id));
+    await db.delete(appUsersTable).where(eq(appUsersTable.id, staff.id));
+    await db.update(locationsTable).set({ legacyBranchId: null }).where(eq(locationsTable.id, locationId));
+    await db.delete(branchesTable).where(eq(branchesTable.id, branch.id));
+    if (!platformBefore) await db.delete(platformWashModelsTable).where(eq(platformWashModelsTable.modelCode, "SELF_WASH"));
+  }
 });
 
 after(async () => {

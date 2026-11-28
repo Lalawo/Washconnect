@@ -1,3 +1,4 @@
+import { SiteLaunchApprovalPanel } from "@/components/portal/SiteLaunchApprovalPanel";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link, useSearch } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
@@ -481,6 +482,7 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
                            {tab === "staff" && <UnavailableSetupGroup title="Nhân sự & vai trò" description="Phân công nhân sự và vai trò theo trạm chưa có API trong cấu hình hiện tại." />}
                            {tab === "workflow" && <UnavailableSetupGroup title="Quy trình & kiểm tra chất lượng" description="Mẫu quy trình và checklist QC được quản lý tập trung; cấu hình gắn mẫu theo trạm chưa được API hỗ trợ." />}
                            {tab === "launch" && <section data-testid="setup-group-launch-checklist">
+                              <SiteLaunchApprovalPanel key={locationId} locationId={locationId} admin={admin} />
                               <SectionIntro title="Checklist khai trương" description="Checklist từng mục, người phụ trách, hạn và lịch sử được lưu trong Site Development." />
                               <div className="mt-4 rounded-xl border border-[#cfe1dc] bg-[#f4faf7] p-4">
                                 <p className="text-xs leading-5 text-[#617773]">Mở checklist vận hành để xem điều kiện mô hình rửa, thiết bị, dịch vụ, giá, thanh toán, giờ hoạt động, nhân sự, quy trình QC và kết nối nền tảng.</p>

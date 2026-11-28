@@ -9,6 +9,72 @@ import * as zod from 'zod';
 
 
 /**
+ * @summary Get launch readiness and decision history for a scoped site
+ */
+export const GetSiteLaunchApprovalParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const GetSiteLaunchApprovalResponse = zod.object({
+  "locationId": zod.string(),
+  "status": zod.enum(['not_submitted', 'submitted', 'approved', 'returned']),
+  "ready": zod.boolean(),
+  "approvalValid": zod.boolean(),
+  "checks": zod.array(zod.object({
+  "code": zod.string(),
+  "title": zod.string(),
+  "passed": zod.boolean(),
+  "detail": zod.string()
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string(),
+  "action": zod.string(),
+  "note": zod.string(),
+  "actorName": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Submit a launch request or record the Super Admin decision
+ */
+export const DecideSiteLaunchApprovalParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const decideSiteLaunchApprovalBodyNoteMin = 3;
+export const decideSiteLaunchApprovalBodyNoteMax = 2000;
+
+
+
+export const DecideSiteLaunchApprovalBody = zod.object({
+  "action": zod.enum(['submit', 'approve', 'return']),
+  "note": zod.string().min(decideSiteLaunchApprovalBodyNoteMin).max(decideSiteLaunchApprovalBodyNoteMax)
+})
+
+export const DecideSiteLaunchApprovalResponse = zod.object({
+  "locationId": zod.string(),
+  "status": zod.enum(['not_submitted', 'submitted', 'approved', 'returned']),
+  "ready": zod.boolean(),
+  "approvalValid": zod.boolean(),
+  "checks": zod.array(zod.object({
+  "code": zod.string(),
+  "title": zod.string(),
+  "passed": zod.boolean(),
+  "detail": zod.string()
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string(),
+  "action": zod.string(),
+  "note": zod.string(),
+  "actorName": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
  * @summary List incidents visible to the current user's organization and location scopes
  */
 

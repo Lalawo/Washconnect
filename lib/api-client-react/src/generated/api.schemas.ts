@@ -5,6 +5,59 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+export type SiteLaunchDecisionInputAction = typeof SiteLaunchDecisionInputAction[keyof typeof SiteLaunchDecisionInputAction];
+
+
+export const SiteLaunchDecisionInputAction = {
+  submit: 'submit',
+  approve: 'approve',
+  return: 'return',
+} as const;
+
+export interface SiteLaunchDecisionInput {
+  action: SiteLaunchDecisionInputAction;
+  /**
+     * @minLength 3
+     * @maxLength 2000
+     */
+  note: string;
+}
+
+export interface SiteLaunchCheck {
+  code: string;
+  title: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface SiteLaunchEvent {
+  id: string;
+  action: string;
+  note: string;
+  /** @nullable */
+  actorName: string | null;
+  createdAt: string;
+}
+
+export type SiteLaunchApprovalStatus = typeof SiteLaunchApprovalStatus[keyof typeof SiteLaunchApprovalStatus];
+
+
+export const SiteLaunchApprovalStatus = {
+  not_submitted: 'not_submitted',
+  submitted: 'submitted',
+  approved: 'approved',
+  returned: 'returned',
+} as const;
+
+export interface SiteLaunchApproval {
+  locationId: string;
+  status: SiteLaunchApprovalStatus;
+  ready: boolean;
+  approvalValid: boolean;
+  checks: SiteLaunchCheck[];
+  history: SiteLaunchEvent[];
+}
+
 export type SiteDossierTargetInputTargetType = typeof SiteDossierTargetInputTargetType[keyof typeof SiteDossierTargetInputTargetType];
 
 

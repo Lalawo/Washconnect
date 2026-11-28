@@ -1,4 +1,5 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { SiteLaunchApprovalPanel } from "@/components/portal/SiteLaunchApprovalPanel";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearch } from "wouter";
 import {
@@ -8,6 +9,7 @@ import {
 } from "lucide-react";
 import {
   getGetSiteDevelopmentOverviewQueryKey,
+  getGetSiteLaunchApprovalQueryKey,
   getGetSiteDevelopmentTaskQueryKey,
   getListFranchiseLocationProposalsQueryKey,
   getListLocationsQueryKey,
@@ -161,6 +163,7 @@ export default function SiteDevelopmentPage() {
   const refresh = () => {
     void cache.invalidateQueries({ queryKey: getGetSiteDevelopmentOverviewQueryKey() });
     void cache.invalidateQueries({ queryKey: getListSiteDevelopmentTasksQueryKey() });
+    if (selectedLaunchId) void cache.invalidateQueries({ queryKey: getGetSiteLaunchApprovalQueryKey(selectedLaunchId) });
   };
   const create = (data: SiteDevelopmentTaskInput) => createTask.mutate({ data }, {
     onSuccess: () => { refresh(); setCreateOpen(false); setNotice({ message: "Công việc đã được tạo." }); },
@@ -255,6 +258,7 @@ export default function SiteDevelopmentPage() {
             </Panel>
             <Panel className="overflow-hidden">
               <PanelTitle label="Checklist / active location" title={selectedLaunch?.locationName ?? "Chọn địa điểm"} detail={selectedLaunch ? `${selectedLaunch.partnerName} · dự kiến mở ${formatDate(selectedLaunch.plannedOpeningDate)}` : "Các mục checklist được ghi nhận theo từng địa điểm."} action={selectedLaunch && <ActionButton kind="secondary" onClick={initializeChecklist} disabled={initialize.isPending || !selectedLaunchId} testId="button-initialize-launch-checklist"><Sparkles size={13} /><SubmitLabel pending={initialize.isPending}>Khởi tạo mục thiếu</SubmitLabel></ActionButton>} />
+              {selectedLaunchId && <SiteLaunchApprovalPanel key={selectedLaunchId} locationId={selectedLaunchId} admin={isSuperAdmin(auth)} />}
               {tasks.isLoading ? <Skeleton /> : tasks.isError ? <QueryState loading={false} error={tasks.error} onRetry={() => void tasks.refetch()} /> : !selectedLaunch ? <EmptyState title="Chọn một địa điểm" detail="Checklist và trạng thái sẵn sàng hiển thị tại đây." /> : locationTasks.length ? <div className="divide-y divide-[#edf2ee]">{locationTasks.map(task => <div key={task.id} className="flex items-center gap-3 px-4 py-3" data-testid={`launch-task-${task.id}`}><span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${task.status === "completed" ? "bg-[#e6f4eb] text-[#3e886c]" : task.status === "blocked" ? "bg-[#fbefe7] text-[#ae6848]" : "bg-[#f0f4f1] text-[#87978f]"}`}>{task.status === "completed" ? <Check size={13} /> : task.status === "blocked" ? <AlertCircle size={13} /> : <Circle size={11} />}</span><span className="min-w-0 flex-1"><b className="block text-[11px] font-semibold text-[#3f5a55]">{task.title}</b><small className="mt-1 block text-[9px] text-[#89978f]">{task.required ? "Bắt buộc" : "Không bắt buộc"} · {task.assignedToName || "Chưa phân công"}</small></span><Badge value={task.status} /><button type="button" onClick={() => setModalTask(task)} className="rounded-md border border-[#dce6e0] px-2 py-1.5 text-[9px] font-semibold text-[#54786d] hover:bg-[#f1f7f3]" data-testid={`button-edit-launch-task-${task.id}`}>Cập nhật</button></div>)}</div> : <EmptyState title="Chưa có mục checklist" detail="Khởi tạo checklist để tạo các mục còn thiếu cho địa điểm này." action={<ActionButton onClick={initializeChecklist} disabled={initialize.isPending} testId="button-initialize-first-checklist"><SubmitLabel pending={initialize.isPending}>Khởi tạo checklist</SubmitLabel></ActionButton>} />}
             </Panel>
           </div>}

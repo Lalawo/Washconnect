@@ -1,3 +1,4 @@
+import { siteLaunchState } from "../lib/siteLaunchApproval";
 import { Router, type IRouter } from "express";
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import {
@@ -1318,7 +1319,7 @@ router.post(
           districtId: parsed.data.districtId ?? null,
           wardId: parsed.data.wardId ?? null,
           address: parsed.data.address ?? "",
-          status: parsed.data.partnerId ? "active" : "unassigned",
+          status: "unassigned",
         }).returning();
         await tx.insert(locationWashModelsTable).values({
           locationId: created.id,
@@ -1508,12 +1509,23 @@ router.patch(
         return;
       }
       const { statusReason, ...locationUpdate } = parsed.data;
+      let launchBlocked = false;
       const [location] = await db.transaction(async (tx) => {
         const [current] = await tx.select().from(locationsTable)
           .where(eq(locationsTable.id, params.data.id))
           .for("update")
           .limit(1);
         if (!current) return [];
+        if (locationUpdate.status === "active") {
+          const launch = await siteLaunchState(current.id, tx);
+          // Do not allow a profile/ownership change to piggyback on activation.
+          const changesConfiguration = Object.entries(locationUpdate).some(([key, value]) =>
+            key !== "status" && value !== current[key as keyof typeof current]);
+          if (!launch?.approvalValid || changesConfiguration) {
+            launchBlocked = true;
+            return [];
+          }
+        }
         const [updated] = await tx.update(locationsTable)
           .set({
             ...locationUpdate,
@@ -1535,6 +1547,10 @@ router.patch(
         }
         return updated ? [updated] : [];
       });
+      if (launchBlocked) {
+        res.status(409).json({ error: "Cần phê duyệt khai trương hợp lệ với cấu hình hiện tại trước khi kích hoạt. Lưu thay đổi hồ sơ riêng rồi gửi duyệt lại.", code: "SITE_LAUNCH_NOT_APPROVED" });
+        return;
+      }
       if (!location) {
         res.status(404).json({ error: "Location not found." });
         return;
