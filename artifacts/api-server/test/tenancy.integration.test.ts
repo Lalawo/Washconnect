@@ -846,7 +846,7 @@ test("vehicle type master validates wash compatibility and is restricted to Supe
   assert.equal(created.response.status, 201, JSON.stringify(created.body));
   const profile = created.body as { id: string; typeCode: string };
   testVehicleTypeProfileIds.push(profile.id);
-  assert.equal(profile.typeCode, typeCode);
+  assert.equal(profile.typeCode, typeCode.toUpperCase());
 
   const listed = await request("super_admin", "/v1/tenancy/vehicle-types");
   assert.equal(listed.response.status, 200);
