@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { and, asc, count, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gte, ilike, isNull, lt, lte, or, sql, sum } from "drizzle-orm";
 import {
   CheckFranchiseTerritoryConflictsBody,
   CheckFranchiseTerritoryConflictsResponse,
@@ -8,10 +8,17 @@ import {
   CreateFranchiseContractParams,
   CreateFranchiseTerritoryBody,
   CreateFranchiseTerritoryParams,
+  GenerateFranchiseFeeChargeBody,
   GetFranchisePartnerProfileParams,
   GetFranchisePartnerProfileResponse,
+  ListFranchiseFeeChargesQueryParams,
+  ListFranchiseFeeChargesResponse,
+  ListFranchiseFeePartnersResponse,
   ListFranchiseApplicationsQueryParams,
   ListFranchiseApplicationsResponse,
+  SaveFranchiseFeeScheduleBody,
+  SaveFranchiseFeeScheduleParams,
+  SaveFranchiseFeeScheduleResponse,
   TransitionFranchiseApplicationBody,
   TransitionFranchiseApplicationParams,
   UpdateFranchiseApplicationBody,
@@ -21,6 +28,8 @@ import {
   UpdateFranchiseTerritoryBody,
   UpdateFranchiseTerritoryParams,
   UpdateFranchiseTerritoryResponse,
+  TransitionFranchiseFeeChargeParams,
+  TransitionFranchiseFeeChargeBody,
 } from "@workspace/api-zod";
 import {
   appUsersTable,
@@ -28,15 +37,21 @@ import {
   db,
   districtsTable,
   franchiseApplicationsTable,
+  franchiseFeeChargesTable,
+  franchiseFeeSchedulesTable,
   franchiseContractsTable,
   franchiseTerritoriesTable,
+  locationsTable,
   partnersTable,
   provincesTable,
   regionsTable,
   countriesTable,
   wardsTable,
+  washOrdersTable,
+  washVisitsTable,
 } from "@workspace/db";
 import { requirePermission, type AccessContext } from "../lib/access-control";
+import { calculateFranchiseFeeAmounts, dateIsValid, periodMatchesCadence } from "../lib/franchiseFeePolicy";
 import {
   canTransitionFranchiseApplication,
   franchiseDateRangesOverlap,
@@ -1002,6 +1017,339 @@ router.patch(
       }
       const updated = result.territory;
       res.json(UpdateFranchiseTerritoryResponse.parse({ ...updated, ...geography }));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+function feeChargeResponse(row: Record<string, unknown>) {
+  return {
+    ...row,
+    serviceValueBase: Number(row.serviceValueBase ?? 0),
+    royaltyRatePercent: Number(row.royaltyRatePercent ?? 0),
+    royaltyAmount: Number(row.royaltyAmount ?? 0),
+    annualFeePerSite: Number(row.annualFeePerSite ?? 0),
+    fixedFeeAmount: Number(row.fixedFeeAmount ?? 0),
+    totalAmount: Number(row.totalAmount ?? 0),
+  };
+}
+
+router.get(
+  "/v1/franchise/fees/partners",
+  requirePermission("franchise.read", { platformOnly: true }),
+  async (_req, res, next): Promise<void> => {
+    try {
+      const [partners, siteCounts] = await Promise.all([
+        db.select({
+          partnerId: partnersTable.id,
+          partnerCode: partnersTable.partnerCode,
+          partnerName: partnersTable.partnerName,
+          status: partnersTable.status,
+          schedule: franchiseFeeSchedulesTable,
+        }).from(partnersTable)
+          .leftJoin(franchiseFeeSchedulesTable, eq(franchiseFeeSchedulesTable.partnerId, partnersTable.id))
+          .orderBy(asc(partnersTable.partnerName)),
+        db.select({
+          partnerId: locationsTable.partnerId,
+          activeSiteCount: count(),
+        }).from(locationsTable)
+          .where(eq(locationsTable.status, "active"))
+          .groupBy(locationsTable.partnerId),
+      ]);
+      const siteCountByPartner = new Map(siteCounts.map((row) => [row.partnerId, row.activeSiteCount]));
+      res.json(ListFranchiseFeePartnersResponse.parse(partners.map((row) => ({
+        partnerId: row.partnerId,
+        partnerCode: row.partnerCode,
+        partnerName: row.partnerName,
+        status: row.status,
+        activeSiteCount: siteCountByPartner.get(row.partnerId) ?? 0,
+        schedule: row.schedule ? {
+          ...row.schedule,
+          royaltyRatePercent: Number(row.schedule.royaltyRatePercent),
+          annualFeePerSite: Number(row.schedule.annualFeePerSite),
+        } : null,
+      }))));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.put(
+  "/v1/franchise/fees/partners/:partnerId/schedule",
+  requirePermission("franchise.write", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    try {
+      const params = SaveFranchiseFeeScheduleParams.safeParse(req.params);
+      const parsed = SaveFranchiseFeeScheduleBody.safeParse(req.body);
+      if (!params.success || !parsed.success || !dateIsValid(parsed.data.effectiveFrom) ||
+          (parsed.data.effectiveTo && !dateIsValid(parsed.data.effectiveTo)) ||
+          (parsed.data.effectiveTo !== null && parsed.data.effectiveTo < parsed.data.effectiveFrom)) {
+        res.status(400).json({ error: !params.success ? params.error.message : !parsed.success ? parsed.error.message : "Khoảng hiệu lực không hợp lệ." });
+        return;
+      }
+      const [partner] = await db.select().from(partnersTable)
+        .where(eq(partnersTable.id, params.data.partnerId)).limit(1);
+      if (!partner) {
+        res.status(404).json({ error: "Không tìm thấy đối tác." });
+        return;
+      }
+      const context = contextFrom(res);
+      const saved = await db.transaction(async (tx) => {
+        const [before] = await tx.select().from(franchiseFeeSchedulesTable)
+          .where(eq(franchiseFeeSchedulesTable.partnerId, partner.id)).limit(1);
+        const [schedule] = await tx.insert(franchiseFeeSchedulesTable).values({
+          partnerId: partner.id,
+          royaltyRatePercent: String(parsed.data.royaltyRatePercent),
+          royaltyPeriod: parsed.data.royaltyPeriod,
+          annualFeePerSite: String(parsed.data.annualFeePerSite),
+          effectiveFrom: parsed.data.effectiveFrom,
+          effectiveTo: parsed.data.effectiveTo,
+          status: parsed.data.status,
+          notes: parsed.data.notes.trim(),
+          createdBy: context.user.id,
+          updatedBy: context.user.id,
+        }).onConflictDoUpdate({
+          target: franchiseFeeSchedulesTable.partnerId,
+          set: {
+            royaltyRatePercent: String(parsed.data.royaltyRatePercent),
+            royaltyPeriod: parsed.data.royaltyPeriod,
+            annualFeePerSite: String(parsed.data.annualFeePerSite),
+            effectiveFrom: parsed.data.effectiveFrom,
+            effectiveTo: parsed.data.effectiveTo,
+            status: parsed.data.status,
+            notes: parsed.data.notes.trim(),
+            updatedBy: context.user.id,
+            updatedAt: new Date(),
+          },
+        }).returning();
+        await recordFranchiseAudit(tx, context, before ? "update" : "create",
+          "franchise_fee_schedule", schedule!.id, partner.id,
+          before ? { ...before } : null,
+          { ...schedule!, royaltyRatePercent: Number(schedule!.royaltyRatePercent), annualFeePerSite: Number(schedule!.annualFeePerSite) });
+        return schedule!;
+      });
+      res.json(SaveFranchiseFeeScheduleResponse.parse({
+        ...saved,
+        royaltyRatePercent: Number(saved.royaltyRatePercent),
+        annualFeePerSite: Number(saved.annualFeePerSite),
+      }));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.get(
+  "/v1/franchise/fees/charges",
+  requirePermission("franchise.read", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    try {
+      const parsed = ListFranchiseFeeChargesQueryParams.safeParse(req.query);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.message });
+        return;
+      }
+      const limit = parsed.data.limit ?? 25;
+      const offset = parsed.data.offset ?? 0;
+      const conditions = [];
+      if (parsed.data.partnerId) conditions.push(eq(franchiseFeeChargesTable.partnerId, parsed.data.partnerId));
+      if (parsed.data.status) conditions.push(eq(franchiseFeeChargesTable.status, parsed.data.status));
+      const where = conditions.length ? and(...conditions) : undefined;
+      const [countRows, rows] = await Promise.all([
+        db.select({ total: count() }).from(franchiseFeeChargesTable).where(where),
+        db.select({
+          charge: franchiseFeeChargesTable,
+          partnerCode: partnersTable.partnerCode,
+          partnerName: partnersTable.partnerName,
+        }).from(franchiseFeeChargesTable)
+          .innerJoin(partnersTable, eq(franchiseFeeChargesTable.partnerId, partnersTable.id))
+          .where(where)
+          .orderBy(desc(franchiseFeeChargesTable.periodStart), desc(franchiseFeeChargesTable.createdAt))
+          .limit(limit).offset(offset),
+      ]);
+      res.json(ListFranchiseFeeChargesResponse.parse({
+        items: rows.map(({ charge, partnerCode, partnerName }) => feeChargeResponse({
+          ...charge,
+          partnerCode,
+          partnerName,
+        })),
+        total: countRows[0]?.total ?? 0,
+        limit,
+        offset,
+      }));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.post(
+  "/v1/franchise/fees/charges/generate",
+  requirePermission("franchise.write", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    try {
+      const parsed = GenerateFranchiseFeeChargeBody.safeParse(req.body);
+      if (!parsed.success || !dateIsValid(parsed.data.periodStart) || !dateIsValid(parsed.data.periodEnd) ||
+          parsed.data.periodEnd < parsed.data.periodStart) {
+        res.status(400).json({ error: parsed.success ? "Khoảng kỳ tính phí không hợp lệ." : parsed.error.message });
+        return;
+      }
+      const input = parsed.data;
+      const [partner] = await db.select().from(partnersTable)
+        .where(eq(partnersTable.id, input.partnerId)).limit(1);
+      const [schedule] = await db.select().from(franchiseFeeSchedulesTable)
+        .where(and(eq(franchiseFeeSchedulesTable.partnerId, input.partnerId), eq(franchiseFeeSchedulesTable.status, "active")))
+        .limit(1);
+      if (!partner || !schedule) {
+        res.status(404).json({ error: partner ? "Đối tác chưa có biểu phí đang hoạt động." : "Không tìm thấy đối tác." });
+        return;
+      }
+      if (input.periodStart < schedule.effectiveFrom || (schedule.effectiveTo && input.periodEnd > schedule.effectiveTo)) {
+        res.status(409).json({ error: "Kỳ tính phí nằm ngoài ngày hiệu lực của biểu phí." });
+        return;
+      }
+      if (input.feeType === "royalty" && !periodMatchesCadence(input.periodStart, input.periodEnd, schedule.royaltyPeriod as "monthly" | "quarterly" | "annual")) {
+        res.status(400).json({ error: `Kỳ royalty phải khớp chu kỳ ${schedule.royaltyPeriod} của biểu phí.` });
+        return;
+      }
+      if (input.feeType === "annual_site_fee" && !periodMatchesCadence(input.periodStart, input.periodEnd, "annual")) {
+        res.status(400).json({ error: "Phí cố định theo trạm được tính theo năm dương lịch." });
+        return;
+      }
+      const startAt = new Date(`${input.periodStart}T00:00:00+07:00`);
+      const endExclusive = new Date(new Date(`${input.periodEnd}T00:00:00+07:00`).getTime() + 24 * 60 * 60 * 1000);
+      const context = contextFrom(res);
+      const generated = await db.transaction(async (tx) => {
+        await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${input.partnerId}), hashtext(${input.feeType}))`);
+        const [overlap] = await tx.select({ id: franchiseFeeChargesTable.id })
+          .from(franchiseFeeChargesTable)
+          .where(and(
+            eq(franchiseFeeChargesTable.partnerId, input.partnerId),
+            eq(franchiseFeeChargesTable.feeType, input.feeType),
+            lte(franchiseFeeChargesTable.periodStart, input.periodEnd),
+            gte(franchiseFeeChargesTable.periodEnd, input.periodStart),
+          )).limit(1);
+        if (overlap) return { error: "period_exists" as const };
+
+        let serviceValueBase = 0;
+        let siteCount = 0;
+        if (input.feeType === "royalty") {
+          const [serviceValue] = await tx.select({
+            total: sum(washOrdersTable.totalAmount),
+          }).from(washOrdersTable)
+            .innerJoin(washVisitsTable, eq(washOrdersTable.visitId, washVisitsTable.id))
+            .where(and(
+              eq(washVisitsTable.status, "exited"),
+              gte(washVisitsTable.exitedAt, startAt),
+              lt(washVisitsTable.exitedAt, endExclusive),
+              exists(tx.select({ id: locationsTable.id }).from(locationsTable).where(and(
+                eq(locationsTable.partnerId, input.partnerId),
+                or(
+                  eq(locationsTable.id, washVisitsTable.locationId),
+                  and(isNull(washVisitsTable.locationId), eq(locationsTable.legacyBranchId, washVisitsTable.branchId)),
+                ),
+              )).limit(1)),
+            ));
+          serviceValueBase = Number(serviceValue?.total ?? 0);
+        } else {
+          const [sites] = await tx.select({ count: count() }).from(locationsTable)
+            .where(and(eq(locationsTable.partnerId, input.partnerId), eq(locationsTable.status, "active")));
+          siteCount = sites?.count ?? 0;
+        }
+        const amounts = calculateFranchiseFeeAmounts({
+          feeType: input.feeType,
+          serviceValueBase,
+          royaltyRatePercent: Number(schedule.royaltyRatePercent),
+          annualFeePerSite: Number(schedule.annualFeePerSite),
+          siteCount,
+        });
+        const [charge] = await tx.insert(franchiseFeeChargesTable).values({
+          partnerId: input.partnerId,
+          scheduleId: schedule.id,
+          feeType: input.feeType,
+          periodStart: input.periodStart,
+          periodEnd: input.periodEnd,
+          serviceValueBase: String(amounts.serviceValueBase),
+          royaltyRatePercent: String(amounts.royaltyRatePercent),
+          royaltyAmount: String(amounts.royaltyAmount),
+          annualFeePerSite: String(amounts.annualFeePerSite),
+          siteCount: amounts.siteCount,
+          fixedFeeAmount: String(amounts.fixedFeeAmount),
+          totalAmount: String(amounts.totalAmount),
+          status: "draft",
+          notes: input.feeType === "annual_site_fee" ? "Số trạm hoạt động được chụp tại thời điểm tạo kỳ." : "Căn cứ là tổng giá trị dịch vụ của lượt rửa đã hoàn tất trong kỳ.",
+          createdBy: context.user.id,
+        }).returning();
+        await recordFranchiseAudit(tx, context, "create", "franchise_fee_charge", charge!.id,
+          input.partnerId, null, feeChargeResponse({ ...charge!, partnerCode: partner.partnerCode, partnerName: partner.partnerName }));
+        return { charge };
+      });
+      if (generated.error) {
+        res.status(409).json({ error: "Đã có khoản phí cho kỳ này. Không tạo trùng để giữ nguyên sổ lịch sử." });
+        return;
+      }
+      res.status(201).json(ListFranchiseFeeChargesResponse.shape.items.element.parse({
+        ...feeChargeResponse(generated.charge!),
+        partnerCode: partner.partnerCode,
+        partnerName: partner.partnerName,
+      }));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.post(
+  "/v1/franchise/fees/charges/:id/action",
+  requirePermission("franchise.write", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    try {
+      const params = TransitionFranchiseFeeChargeParams.safeParse(req.params);
+      const parsed = TransitionFranchiseFeeChargeBody.safeParse(req.body);
+      if (!params.success || !parsed.success ||
+          (parsed.data.action === "mark_paid" && parsed.data.paymentReference.trim().length < 2) ||
+          (parsed.data.action === "void" && parsed.data.note.trim().length < 3)) {
+        res.status(400).json({ error: !params.success ? params.error.message : !parsed.success ? parsed.error.message : "Payment reference or void note is required." });
+        return;
+      }
+      const action = parsed.data.action;
+      const context = contextFrom(res);
+      const transition = await db.transaction(async (tx) => {
+        const [before] = await tx.select().from(franchiseFeeChargesTable)
+          .where(eq(franchiseFeeChargesTable.id, params.data.id)).for("update").limit(1);
+        if (!before) return { error: "not_found" as const };
+        const allowed = action === "approve" ? before.status === "draft"
+          : action === "mark_paid" ? before.status === "approved"
+            : ["draft", "approved"].includes(before.status);
+        if (!allowed) return { error: "invalid_state" as const };
+        const [updated] = await tx.update(franchiseFeeChargesTable).set({
+          status: action === "approve" ? "approved" : action === "mark_paid" ? "paid" : "void",
+          ...(action === "approve" ? { approvedBy: context.user.id, approvedAt: new Date() } : {}),
+          ...(action === "mark_paid" ? { paidBy: context.user.id, paidAt: new Date(), paymentReference: parsed.data.paymentReference.trim() } : {}),
+          ...(action === "void" ? { notes: [before.notes, parsed.data.note.trim()].filter(Boolean).join(" · ") } : {}),
+        }).where(eq(franchiseFeeChargesTable.id, before.id)).returning();
+        await recordFranchiseAudit(tx, context, action, "franchise_fee_charge", before.id, before.partnerId,
+          { ...before }, { ...updated!, paymentReference: action === "mark_paid" ? parsed.data.paymentReference.trim() : before.paymentReference });
+        return { updated };
+      });
+      if (transition.error === "not_found") {
+        res.status(404).json({ error: "Không tìm thấy khoản phí." });
+        return;
+      }
+      if (transition.error === "invalid_state") {
+        res.status(409).json({ error: "Không thể chuyển khoản phí từ trạng thái hiện tại." });
+        return;
+      }
+      const { updated } = transition;
+      const [partner] = await db.select({ partnerCode: partnersTable.partnerCode, partnerName: partnersTable.partnerName })
+        .from(partnersTable).where(eq(partnersTable.id, updated.partnerId)).limit(1);
+      res.json(ListFranchiseFeeChargesResponse.shape.items.element.parse({
+        ...feeChargeResponse(updated),
+        partnerCode: partner?.partnerCode ?? "",
+        partnerName: partner?.partnerName ?? "",
+      }));
     } catch (error) {
       next(error);
     }

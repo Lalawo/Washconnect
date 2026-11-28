@@ -4185,6 +4185,231 @@ export const UpdateFranchiseTerritoryResponse = zod.object({
 
 
 /**
+ * @summary List partners with annual service-fee rules and active sites
+ */
+export const listFranchiseFeePartnersResponseActiveSiteCountMin = 0;
+
+export const listFranchiseFeePartnersResponseScheduleOneRoyaltyRatePercentMin = 0;
+export const listFranchiseFeePartnersResponseScheduleOneRoyaltyRatePercentMax = 100;
+
+export const listFranchiseFeePartnersResponseScheduleOneAnnualFeePerSiteMin = 0;
+
+
+
+export const ListFranchiseFeePartnersResponseItem = zod.object({
+  "partnerId": zod.string().uuid(),
+  "partnerCode": zod.string(),
+  "partnerName": zod.string(),
+  "status": zod.string(),
+  "activeSiteCount": zod.number().min(listFranchiseFeePartnersResponseActiveSiteCountMin),
+  "schedule": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "royaltyRatePercent": zod.number().min(listFranchiseFeePartnersResponseScheduleOneRoyaltyRatePercentMin).max(listFranchiseFeePartnersResponseScheduleOneRoyaltyRatePercentMax),
+  "royaltyPeriod": zod.enum(['monthly', 'quarterly', 'annual']),
+  "annualFeePerSite": zod.number().min(listFranchiseFeePartnersResponseScheduleOneAnnualFeePerSiteMin),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullable(),
+  "status": zod.enum(['active', 'suspended']),
+  "notes": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),zod.null()])
+})
+export const ListFranchiseFeePartnersResponse = zod.array(ListFranchiseFeePartnersResponseItem)
+
+
+/**
+ * @summary Create or update a partner royalty and annual site-fee schedule
+ */
+export const SaveFranchiseFeeScheduleParams = zod.object({
+  "partnerId": zod.coerce.string().uuid()
+})
+
+export const saveFranchiseFeeScheduleBodyRoyaltyRatePercentMin = 0;
+export const saveFranchiseFeeScheduleBodyRoyaltyRatePercentMax = 100;
+
+export const saveFranchiseFeeScheduleBodyAnnualFeePerSiteMin = 0;
+export const saveFranchiseFeeScheduleBodyAnnualFeePerSiteMax = 1000000000;
+
+export const saveFranchiseFeeScheduleBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const saveFranchiseFeeScheduleBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const saveFranchiseFeeScheduleBodyNotesMax = 2000;
+
+
+
+export const SaveFranchiseFeeScheduleBody = zod.object({
+  "royaltyRatePercent": zod.number().min(saveFranchiseFeeScheduleBodyRoyaltyRatePercentMin).max(saveFranchiseFeeScheduleBodyRoyaltyRatePercentMax),
+  "royaltyPeriod": zod.enum(['monthly', 'quarterly', 'annual']),
+  "annualFeePerSite": zod.number().min(saveFranchiseFeeScheduleBodyAnnualFeePerSiteMin).max(saveFranchiseFeeScheduleBodyAnnualFeePerSiteMax),
+  "effectiveFrom": zod.string().regex(saveFranchiseFeeScheduleBodyEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(saveFranchiseFeeScheduleBodyEffectiveToRegExp).nullable(),
+  "status": zod.enum(['active', 'suspended']),
+  "notes": zod.string().max(saveFranchiseFeeScheduleBodyNotesMax)
+})
+
+export const saveFranchiseFeeScheduleResponseRoyaltyRatePercentMin = 0;
+export const saveFranchiseFeeScheduleResponseRoyaltyRatePercentMax = 100;
+
+export const saveFranchiseFeeScheduleResponseAnnualFeePerSiteMin = 0;
+
+
+
+export const SaveFranchiseFeeScheduleResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "royaltyRatePercent": zod.number().min(saveFranchiseFeeScheduleResponseRoyaltyRatePercentMin).max(saveFranchiseFeeScheduleResponseRoyaltyRatePercentMax),
+  "royaltyPeriod": zod.enum(['monthly', 'quarterly', 'annual']),
+  "annualFeePerSite": zod.number().min(saveFranchiseFeeScheduleResponseAnnualFeePerSiteMin),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullable(),
+  "status": zod.enum(['active', 'suspended']),
+  "notes": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary List immutable fee-period snapshots for review
+ */
+export const listFranchiseFeeChargesQueryLimitMax = 100;
+
+export const listFranchiseFeeChargesQueryOffsetMin = 0;
+
+
+
+export const ListFranchiseFeeChargesQueryParams = zod.object({
+  "partnerId": zod.coerce.string().uuid().optional(),
+  "status": zod.enum(['draft', 'approved', 'paid', 'void']).optional(),
+  "limit": zod.coerce.number().min(1).max(listFranchiseFeeChargesQueryLimitMax).optional(),
+  "offset": zod.coerce.number().min(listFranchiseFeeChargesQueryOffsetMin).optional()
+})
+
+export const listFranchiseFeeChargesResponseItemsItemServiceValueBaseMin = 0;
+
+export const listFranchiseFeeChargesResponseItemsItemRoyaltyRatePercentMin = 0;
+export const listFranchiseFeeChargesResponseItemsItemRoyaltyRatePercentMax = 100;
+
+export const listFranchiseFeeChargesResponseItemsItemRoyaltyAmountMin = 0;
+
+export const listFranchiseFeeChargesResponseItemsItemAnnualFeePerSiteMin = 0;
+
+export const listFranchiseFeeChargesResponseItemsItemSiteCountMin = 0;
+
+export const listFranchiseFeeChargesResponseItemsItemFixedFeeAmountMin = 0;
+
+export const listFranchiseFeeChargesResponseItemsItemTotalAmountMin = 0;
+
+
+
+export const ListFranchiseFeeChargesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "partnerCode": zod.string(),
+  "partnerName": zod.string(),
+  "scheduleId": zod.string().uuid(),
+  "feeType": zod.enum(['royalty', 'annual_site_fee']),
+  "periodStart": zod.coerce.date(),
+  "periodEnd": zod.coerce.date(),
+  "serviceValueBase": zod.number().min(listFranchiseFeeChargesResponseItemsItemServiceValueBaseMin),
+  "royaltyRatePercent": zod.number().min(listFranchiseFeeChargesResponseItemsItemRoyaltyRatePercentMin).max(listFranchiseFeeChargesResponseItemsItemRoyaltyRatePercentMax),
+  "royaltyAmount": zod.number().min(listFranchiseFeeChargesResponseItemsItemRoyaltyAmountMin),
+  "annualFeePerSite": zod.number().min(listFranchiseFeeChargesResponseItemsItemAnnualFeePerSiteMin),
+  "siteCount": zod.number().min(listFranchiseFeeChargesResponseItemsItemSiteCountMin),
+  "fixedFeeAmount": zod.number().min(listFranchiseFeeChargesResponseItemsItemFixedFeeAmountMin),
+  "totalAmount": zod.number().min(listFranchiseFeeChargesResponseItemsItemTotalAmountMin),
+  "status": zod.enum(['draft', 'approved', 'paid', 'void']),
+  "notes": zod.string(),
+  "paymentReference": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "approvedAt": zod.coerce.date().nullable(),
+  "paidAt": zod.coerce.date().nullable()
+})),
+  "total": zod.number(),
+  "limit": zod.number(),
+  "offset": zod.number()
+})
+
+
+/**
+ * @summary Calculate a draft royalty or annual site-fee charge
+ */
+export const generateFranchiseFeeChargeBodyPeriodStartRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const generateFranchiseFeeChargeBodyPeriodEndRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const GenerateFranchiseFeeChargeBody = zod.object({
+  "partnerId": zod.string().uuid(),
+  "feeType": zod.enum(['royalty', 'annual_site_fee']),
+  "periodStart": zod.string().regex(generateFranchiseFeeChargeBodyPeriodStartRegExp),
+  "periodEnd": zod.string().regex(generateFranchiseFeeChargeBodyPeriodEndRegExp)
+})
+
+
+/**
+ * @summary Approve, record payment for, or void a franchise fee charge
+ */
+export const TransitionFranchiseFeeChargeParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const transitionFranchiseFeeChargeBodyPaymentReferenceMax = 160;
+
+export const transitionFranchiseFeeChargeBodyNoteMax = 1000;
+
+
+
+export const TransitionFranchiseFeeChargeBody = zod.object({
+  "action": zod.enum(['approve', 'mark_paid', 'void']),
+  "paymentReference": zod.string().max(transitionFranchiseFeeChargeBodyPaymentReferenceMax),
+  "note": zod.string().max(transitionFranchiseFeeChargeBodyNoteMax)
+})
+
+export const transitionFranchiseFeeChargeResponseServiceValueBaseMin = 0;
+
+export const transitionFranchiseFeeChargeResponseRoyaltyRatePercentMin = 0;
+export const transitionFranchiseFeeChargeResponseRoyaltyRatePercentMax = 100;
+
+export const transitionFranchiseFeeChargeResponseRoyaltyAmountMin = 0;
+
+export const transitionFranchiseFeeChargeResponseAnnualFeePerSiteMin = 0;
+
+export const transitionFranchiseFeeChargeResponseSiteCountMin = 0;
+
+export const transitionFranchiseFeeChargeResponseFixedFeeAmountMin = 0;
+
+export const transitionFranchiseFeeChargeResponseTotalAmountMin = 0;
+
+
+
+export const TransitionFranchiseFeeChargeResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "partnerCode": zod.string(),
+  "partnerName": zod.string(),
+  "scheduleId": zod.string().uuid(),
+  "feeType": zod.enum(['royalty', 'annual_site_fee']),
+  "periodStart": zod.coerce.date(),
+  "periodEnd": zod.coerce.date(),
+  "serviceValueBase": zod.number().min(transitionFranchiseFeeChargeResponseServiceValueBaseMin),
+  "royaltyRatePercent": zod.number().min(transitionFranchiseFeeChargeResponseRoyaltyRatePercentMin).max(transitionFranchiseFeeChargeResponseRoyaltyRatePercentMax),
+  "royaltyAmount": zod.number().min(transitionFranchiseFeeChargeResponseRoyaltyAmountMin),
+  "annualFeePerSite": zod.number().min(transitionFranchiseFeeChargeResponseAnnualFeePerSiteMin),
+  "siteCount": zod.number().min(transitionFranchiseFeeChargeResponseSiteCountMin),
+  "fixedFeeAmount": zod.number().min(transitionFranchiseFeeChargeResponseFixedFeeAmountMin),
+  "totalAmount": zod.number().min(transitionFranchiseFeeChargeResponseTotalAmountMin),
+  "status": zod.enum(['draft', 'approved', 'paid', 'void']),
+  "notes": zod.string(),
+  "paymentReference": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "approvedAt": zod.coerce.date().nullable(),
+  "paidAt": zod.coerce.date().nullable()
+})
+
+
+/**
  * @summary Get shared services and amenities assigned to a location
  */
 export const GetLocationServiceAssignmentsParams = zod.object({

@@ -41,6 +41,7 @@ import SuperAdminQualityControlPage from "@/pages/portal/SuperAdminQualityContro
 import CustomerVehicleManagementPage from "@/pages/portal/CustomerVehicleManagementPage";
 import SiteDevelopmentPage from "@/pages/portal/SiteDevelopmentPage";
 import SiteDossierPage from "@/pages/portal/SiteDossierPage";
+import FranchiseFeesPage from "@/pages/portal/FranchiseFeesPage";
 
 const queryClient = new QueryClient();
 const clerkPubKey = publishableKeyFromHost(
@@ -211,6 +212,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/organizations"><PortalGate adminOnly><OrganizationsPage /></PortalGate></Route>
             <Route path="/partners"><PortalGate adminOnly><PartnersPage /></PortalGate></Route>
             <Route path="/franchise/applications"><PortalGate adminOnly><FranchiseApplicationsPage /></PortalGate></Route>
+            <Route path="/franchise/fees"><PortalGate adminOnly><FranchiseFeesPage /></PortalGate></Route>
             <Route path="/franchise/location-proposals"><PortalGate><FranchiseLocationProposalsPage /></PortalGate></Route>
             <Route path="/site-development/dossier"><PortalGate><SiteDossierPage /></PortalGate></Route>
             <Route path="/site-development"><PortalGate><SiteDevelopmentPage /></PortalGate></Route>

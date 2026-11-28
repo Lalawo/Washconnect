@@ -7,6 +7,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgTable,
   text,
   timestamp,
@@ -266,6 +267,73 @@ export const franchiseLocationProposalEventsTable = pgTable(
   ],
 );
 
+export const franchiseFeeSchedulesTable = pgTable(
+  "franchise_fee_schedules",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    partnerId: uuid("partner_id").notNull().unique().references(() => partnersTable.id, { onDelete: "restrict" }),
+    royaltyRatePercent: numeric("royalty_rate_percent", { precision: 5, scale: 2 }).notNull(),
+    royaltyPeriod: text("royalty_period").notNull().default("monthly"),
+    annualFeePerSite: numeric("annual_fee_per_site", { precision: 15, scale: 2 }).notNull(),
+    effectiveFrom: date("effective_from", { mode: "string" }).notNull(),
+    effectiveTo: date("effective_to", { mode: "string" }),
+    status: text("status").notNull().default("active"),
+    notes: text("notes").notNull().default(""),
+    createdBy: uuid("created_by").references(() => appUsersTable.id, { onDelete: "set null" }),
+    updatedBy: uuid("updated_by").references(() => appUsersTable.id, { onDelete: "set null" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+  },
+  (table) => [
+    index("franchise_fee_schedules_status_effective_idx").on(table.status, table.effectiveFrom, table.effectiveTo),
+    check("franchise_fee_schedules_royalty_rate_check", sql`${table.royaltyRatePercent} between 0 and 100`),
+    check("franchise_fee_schedules_annual_site_fee_check", sql`${table.annualFeePerSite} >= 0`),
+    check("franchise_fee_schedules_period_check", sql`${table.royaltyPeriod} in ('monthly', 'quarterly', 'annual')`),
+    check("franchise_fee_schedules_status_check", sql`${table.status} in ('active', 'suspended')`),
+    check("franchise_fee_schedules_date_range_check", sql`${table.effectiveTo} is null or ${table.effectiveTo} >= ${table.effectiveFrom}`),
+  ],
+);
+
+export const franchiseFeeChargesTable = pgTable(
+  "franchise_fee_charges",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    partnerId: uuid("partner_id").notNull().references(() => partnersTable.id, { onDelete: "restrict" }),
+    scheduleId: uuid("schedule_id").notNull().references(() => franchiseFeeSchedulesTable.id, { onDelete: "restrict" }),
+    feeType: text("fee_type").notNull(),
+    periodStart: date("period_start", { mode: "string" }).notNull(),
+    periodEnd: date("period_end", { mode: "string" }).notNull(),
+    serviceValueBase: numeric("service_value_base", { precision: 15, scale: 2 }).notNull().default("0"),
+    royaltyRatePercent: numeric("royalty_rate_percent", { precision: 5, scale: 2 }).notNull().default("0"),
+    royaltyAmount: numeric("royalty_amount", { precision: 15, scale: 2 }).notNull().default("0"),
+    annualFeePerSite: numeric("annual_fee_per_site", { precision: 15, scale: 2 }).notNull().default("0"),
+    siteCount: integer("site_count").notNull().default(0),
+    fixedFeeAmount: numeric("fixed_fee_amount", { precision: 15, scale: 2 }).notNull().default("0"),
+    totalAmount: numeric("total_amount", { precision: 15, scale: 2 }).notNull(),
+    status: text("status").notNull().default("draft"),
+    notes: text("notes").notNull().default(""),
+    paymentReference: text("payment_reference").notNull().default(""),
+    createdBy: uuid("created_by").references(() => appUsersTable.id, { onDelete: "set null" }),
+    approvedBy: uuid("approved_by").references(() => appUsersTable.id, { onDelete: "set null" }),
+    approvedAt: timestamp("approved_at", { withTimezone: true }),
+    paidBy: uuid("paid_by").references(() => appUsersTable.id, { onDelete: "set null" }),
+    paidAt: timestamp("paid_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("franchise_fee_charges_period_unique").on(table.partnerId, table.feeType, table.periodStart, table.periodEnd),
+    index("franchise_fee_charges_partner_status_period_idx").on(table.partnerId, table.status, table.periodStart),
+    check("franchise_fee_charges_type_check", sql`${table.feeType} in ('royalty', 'annual_site_fee')`),
+    check("franchise_fee_charges_status_check", sql`${table.status} in ('draft', 'approved', 'paid', 'void')`),
+    check("franchise_fee_charges_period_check", sql`${table.periodEnd} >= ${table.periodStart}`),
+    check("franchise_fee_charges_amounts_check", sql`
+      ${table.serviceValueBase} >= 0 and ${table.royaltyRatePercent} between 0 and 100 and
+      ${table.royaltyAmount} >= 0 and ${table.annualFeePerSite} >= 0 and
+      ${table.siteCount} >= 0 and ${table.fixedFeeAmount} >= 0 and ${table.totalAmount} >= 0
+    `),
+  ],
+);
+
 export const insertFranchiseApplicationSchema = createInsertSchema(franchiseApplicationsTable).omit({
   id: true,
   submittedAt: true,
@@ -299,3 +367,5 @@ export type FranchiseTerritory = typeof franchiseTerritoriesTable.$inferSelect;
 export type FranchiseLocationProposal = typeof franchiseLocationProposalsTable.$inferSelect;
 export type FranchiseLocationMilestone = typeof franchiseLocationMilestonesTable.$inferSelect;
 export type FranchiseLocationProposalEvent = typeof franchiseLocationProposalEventsTable.$inferSelect;
+export type FranchiseFeeSchedule = typeof franchiseFeeSchedulesTable.$inferSelect;
+export type FranchiseFeeCharge = typeof franchiseFeeChargesTable.$inferSelect;

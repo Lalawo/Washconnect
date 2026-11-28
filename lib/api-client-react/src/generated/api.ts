@@ -114,6 +114,13 @@ import type {
   FranchiseContract,
   FranchiseContractInput,
   FranchiseContractUpdate,
+  FranchiseFeeCharge,
+  FranchiseFeeChargeActionInput,
+  FranchiseFeeChargeGenerateInput,
+  FranchiseFeeChargePage,
+  FranchiseFeePartner,
+  FranchiseFeeSchedule,
+  FranchiseFeeScheduleInput,
   FranchiseLocationProposal,
   FranchiseLocationProposalInput,
   FranchiseLocationProposalPage,
@@ -153,6 +160,7 @@ import type {
   ListDistrictsParams,
   ListEligibleCustomerPackagesParams,
   ListFranchiseApplicationsParams,
+  ListFranchiseFeeChargesParams,
   ListFranchiseLocationProposalsParams,
   ListIncidentAssigneesParams,
   ListIncidentsParams,
@@ -7142,6 +7150,382 @@ export const useUpdateFranchiseTerritory = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateFranchiseTerritoryMutationOptions(options));
+    }
+
+export const getListFranchiseFeePartnersUrl = () => {
+
+
+
+
+  return `/api/v1/franchise/fees/partners`
+}
+
+/**
+ * @summary List partners with annual service-fee rules and active sites
+ */
+export const listFranchiseFeePartners = async ( options?: RequestInit): Promise<FranchiseFeePartner[]> => {
+
+  return customFetch<FranchiseFeePartner[]>(getListFranchiseFeePartnersUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListFranchiseFeePartnersQueryKey = () => {
+    return [
+    `/api/v1/franchise/fees/partners`
+    ] as const;
+    }
+
+
+export const getListFranchiseFeePartnersQueryOptions = <TData = Awaited<ReturnType<typeof listFranchiseFeePartners>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listFranchiseFeePartners>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFranchiseFeePartnersQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFranchiseFeePartners>>> = ({ signal }) => listFranchiseFeePartners({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFranchiseFeePartners>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListFranchiseFeePartnersQueryResult = NonNullable<Awaited<ReturnType<typeof listFranchiseFeePartners>>>
+export type ListFranchiseFeePartnersQueryError = ErrorType<void>
+
+
+/**
+ * @summary List partners with annual service-fee rules and active sites
+ */
+
+export function useListFranchiseFeePartners<TData = Awaited<ReturnType<typeof listFranchiseFeePartners>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listFranchiseFeePartners>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListFranchiseFeePartnersQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSaveFranchiseFeeScheduleUrl = (partnerId: string,) => {
+
+
+
+
+  return `/api/v1/franchise/fees/partners/${partnerId}/schedule`
+}
+
+/**
+ * @summary Create or update a partner royalty and annual site-fee schedule
+ */
+export const saveFranchiseFeeSchedule = async (partnerId: string,
+    franchiseFeeScheduleInput: FranchiseFeeScheduleInput, options?: RequestInit): Promise<FranchiseFeeSchedule> => {
+
+  return customFetch<FranchiseFeeSchedule>(getSaveFranchiseFeeScheduleUrl(partnerId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      franchiseFeeScheduleInput,)
+  }
+);}
+
+
+
+
+export const getSaveFranchiseFeeScheduleMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveFranchiseFeeSchedule>>, TError,{partnerId: string;data: BodyType<FranchiseFeeScheduleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof saveFranchiseFeeSchedule>>, TError,{partnerId: string;data: BodyType<FranchiseFeeScheduleInput>}, TContext> => {
+
+const mutationKey = ['saveFranchiseFeeSchedule'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof saveFranchiseFeeSchedule>>, {partnerId: string;data: BodyType<FranchiseFeeScheduleInput>}> = (props) => {
+          const {partnerId,data} = props ?? {};
+
+          return  saveFranchiseFeeSchedule(partnerId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SaveFranchiseFeeScheduleMutationResult = NonNullable<Awaited<ReturnType<typeof saveFranchiseFeeSchedule>>>
+    export type SaveFranchiseFeeScheduleMutationBody = BodyType<FranchiseFeeScheduleInput>
+    export type SaveFranchiseFeeScheduleMutationError = ErrorType<void>
+
+    /**
+ * @summary Create or update a partner royalty and annual site-fee schedule
+ */
+export const useSaveFranchiseFeeSchedule = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof saveFranchiseFeeSchedule>>, TError,{partnerId: string;data: BodyType<FranchiseFeeScheduleInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof saveFranchiseFeeSchedule>>,
+        TError,
+        {partnerId: string;data: BodyType<FranchiseFeeScheduleInput>},
+        TContext
+      > => {
+      return useMutation(getSaveFranchiseFeeScheduleMutationOptions(options));
+    }
+
+export const getListFranchiseFeeChargesUrl = (params?: ListFranchiseFeeChargesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/franchise/fees/charges?${stringifiedParams}` : `/api/v1/franchise/fees/charges`
+}
+
+/**
+ * @summary List immutable fee-period snapshots for review
+ */
+export const listFranchiseFeeCharges = async (params?: ListFranchiseFeeChargesParams, options?: RequestInit): Promise<FranchiseFeeChargePage> => {
+
+  return customFetch<FranchiseFeeChargePage>(getListFranchiseFeeChargesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListFranchiseFeeChargesQueryKey = (params?: ListFranchiseFeeChargesParams,) => {
+    return [
+    `/api/v1/franchise/fees/charges`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListFranchiseFeeChargesQueryOptions = <TData = Awaited<ReturnType<typeof listFranchiseFeeCharges>>, TError = ErrorType<void>>(params?: ListFranchiseFeeChargesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listFranchiseFeeCharges>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListFranchiseFeeChargesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listFranchiseFeeCharges>>> = ({ signal }) => listFranchiseFeeCharges(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listFranchiseFeeCharges>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListFranchiseFeeChargesQueryResult = NonNullable<Awaited<ReturnType<typeof listFranchiseFeeCharges>>>
+export type ListFranchiseFeeChargesQueryError = ErrorType<void>
+
+
+/**
+ * @summary List immutable fee-period snapshots for review
+ */
+
+export function useListFranchiseFeeCharges<TData = Awaited<ReturnType<typeof listFranchiseFeeCharges>>, TError = ErrorType<void>>(
+ params?: ListFranchiseFeeChargesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listFranchiseFeeCharges>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListFranchiseFeeChargesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGenerateFranchiseFeeChargeUrl = () => {
+
+
+
+
+  return `/api/v1/franchise/fees/charges/generate`
+}
+
+/**
+ * @summary Calculate a draft royalty or annual site-fee charge
+ */
+export const generateFranchiseFeeCharge = async (franchiseFeeChargeGenerateInput: FranchiseFeeChargeGenerateInput, options?: RequestInit): Promise<FranchiseFeeCharge> => {
+
+  return customFetch<FranchiseFeeCharge>(getGenerateFranchiseFeeChargeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      franchiseFeeChargeGenerateInput,)
+  }
+);}
+
+
+
+
+export const getGenerateFranchiseFeeChargeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateFranchiseFeeCharge>>, TError,{data: BodyType<FranchiseFeeChargeGenerateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateFranchiseFeeCharge>>, TError,{data: BodyType<FranchiseFeeChargeGenerateInput>}, TContext> => {
+
+const mutationKey = ['generateFranchiseFeeCharge'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateFranchiseFeeCharge>>, {data: BodyType<FranchiseFeeChargeGenerateInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  generateFranchiseFeeCharge(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateFranchiseFeeChargeMutationResult = NonNullable<Awaited<ReturnType<typeof generateFranchiseFeeCharge>>>
+    export type GenerateFranchiseFeeChargeMutationBody = BodyType<FranchiseFeeChargeGenerateInput>
+    export type GenerateFranchiseFeeChargeMutationError = ErrorType<void>
+
+    /**
+ * @summary Calculate a draft royalty or annual site-fee charge
+ */
+export const useGenerateFranchiseFeeCharge = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateFranchiseFeeCharge>>, TError,{data: BodyType<FranchiseFeeChargeGenerateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generateFranchiseFeeCharge>>,
+        TError,
+        {data: BodyType<FranchiseFeeChargeGenerateInput>},
+        TContext
+      > => {
+      return useMutation(getGenerateFranchiseFeeChargeMutationOptions(options));
+    }
+
+export const getTransitionFranchiseFeeChargeUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/franchise/fees/charges/${id}/action`
+}
+
+/**
+ * @summary Approve, record payment for, or void a franchise fee charge
+ */
+export const transitionFranchiseFeeCharge = async (id: string,
+    franchiseFeeChargeActionInput: FranchiseFeeChargeActionInput, options?: RequestInit): Promise<FranchiseFeeCharge> => {
+
+  return customFetch<FranchiseFeeCharge>(getTransitionFranchiseFeeChargeUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      franchiseFeeChargeActionInput,)
+  }
+);}
+
+
+
+
+export const getTransitionFranchiseFeeChargeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transitionFranchiseFeeCharge>>, TError,{id: string;data: BodyType<FranchiseFeeChargeActionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof transitionFranchiseFeeCharge>>, TError,{id: string;data: BodyType<FranchiseFeeChargeActionInput>}, TContext> => {
+
+const mutationKey = ['transitionFranchiseFeeCharge'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof transitionFranchiseFeeCharge>>, {id: string;data: BodyType<FranchiseFeeChargeActionInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  transitionFranchiseFeeCharge(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TransitionFranchiseFeeChargeMutationResult = NonNullable<Awaited<ReturnType<typeof transitionFranchiseFeeCharge>>>
+    export type TransitionFranchiseFeeChargeMutationBody = BodyType<FranchiseFeeChargeActionInput>
+    export type TransitionFranchiseFeeChargeMutationError = ErrorType<void>
+
+    /**
+ * @summary Approve, record payment for, or void a franchise fee charge
+ */
+export const useTransitionFranchiseFeeCharge = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof transitionFranchiseFeeCharge>>, TError,{id: string;data: BodyType<FranchiseFeeChargeActionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof transitionFranchiseFeeCharge>>,
+        TError,
+        {id: string;data: BodyType<FranchiseFeeChargeActionInput>},
+        TContext
+      > => {
+      return useMutation(getTransitionFranchiseFeeChargeMutationOptions(options));
     }
 
 export const getGetLocationServiceAssignmentsUrl = (locationId: string,) => {

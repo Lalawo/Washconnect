@@ -3162,6 +3162,189 @@ export interface FranchisePartnerProfile {
   history: FranchiseAuditEvent[];
 }
 
+export type FranchiseFeeScheduleRoyaltyPeriod = typeof FranchiseFeeScheduleRoyaltyPeriod[keyof typeof FranchiseFeeScheduleRoyaltyPeriod];
+
+
+export const FranchiseFeeScheduleRoyaltyPeriod = {
+  monthly: 'monthly',
+  quarterly: 'quarterly',
+  annual: 'annual',
+} as const;
+
+export type FranchiseFeeScheduleStatus = typeof FranchiseFeeScheduleStatus[keyof typeof FranchiseFeeScheduleStatus];
+
+
+export const FranchiseFeeScheduleStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface FranchiseFeeSchedule {
+  id: string;
+  partnerId: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  royaltyRatePercent: number;
+  royaltyPeriod: FranchiseFeeScheduleRoyaltyPeriod;
+  /** @minimum 0 */
+  annualFeePerSite: number;
+  effectiveFrom: string;
+  /** @nullable */
+  effectiveTo: string | null;
+  status: FranchiseFeeScheduleStatus;
+  notes: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type FranchiseFeeScheduleInputRoyaltyPeriod = typeof FranchiseFeeScheduleInputRoyaltyPeriod[keyof typeof FranchiseFeeScheduleInputRoyaltyPeriod];
+
+
+export const FranchiseFeeScheduleInputRoyaltyPeriod = {
+  monthly: 'monthly',
+  quarterly: 'quarterly',
+  annual: 'annual',
+} as const;
+
+export type FranchiseFeeScheduleInputStatus = typeof FranchiseFeeScheduleInputStatus[keyof typeof FranchiseFeeScheduleInputStatus];
+
+
+export const FranchiseFeeScheduleInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface FranchiseFeeScheduleInput {
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  royaltyRatePercent: number;
+  royaltyPeriod: FranchiseFeeScheduleInputRoyaltyPeriod;
+  /**
+     * @minimum 0
+     * @maximum 1000000000
+     */
+  annualFeePerSite: number;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo: string | null;
+  status: FranchiseFeeScheduleInputStatus;
+  /** @maxLength 2000 */
+  notes: string;
+}
+
+export interface FranchiseFeePartner {
+  partnerId: string;
+  partnerCode: string;
+  partnerName: string;
+  status: string;
+  /** @minimum 0 */
+  activeSiteCount: number;
+  schedule: FranchiseFeeSchedule | null;
+}
+
+export type FranchiseFeeChargeFeeType = typeof FranchiseFeeChargeFeeType[keyof typeof FranchiseFeeChargeFeeType];
+
+
+export const FranchiseFeeChargeFeeType = {
+  royalty: 'royalty',
+  annual_site_fee: 'annual_site_fee',
+} as const;
+
+export type FranchiseFeeChargeStatus = typeof FranchiseFeeChargeStatus[keyof typeof FranchiseFeeChargeStatus];
+
+
+export const FranchiseFeeChargeStatus = {
+  draft: 'draft',
+  approved: 'approved',
+  paid: 'paid',
+  void: 'void',
+} as const;
+
+export interface FranchiseFeeCharge {
+  id: string;
+  partnerId: string;
+  partnerCode: string;
+  partnerName: string;
+  scheduleId: string;
+  feeType: FranchiseFeeChargeFeeType;
+  periodStart: string;
+  periodEnd: string;
+  /** @minimum 0 */
+  serviceValueBase: number;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  royaltyRatePercent: number;
+  /** @minimum 0 */
+  royaltyAmount: number;
+  /** @minimum 0 */
+  annualFeePerSite: number;
+  /** @minimum 0 */
+  siteCount: number;
+  /** @minimum 0 */
+  fixedFeeAmount: number;
+  /** @minimum 0 */
+  totalAmount: number;
+  status: FranchiseFeeChargeStatus;
+  notes: string;
+  paymentReference: string;
+  createdAt: string;
+  /** @nullable */
+  approvedAt: string | null;
+  /** @nullable */
+  paidAt: string | null;
+}
+
+export interface FranchiseFeeChargePage {
+  items: FranchiseFeeCharge[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+export type FranchiseFeeChargeGenerateInputFeeType = typeof FranchiseFeeChargeGenerateInputFeeType[keyof typeof FranchiseFeeChargeGenerateInputFeeType];
+
+
+export const FranchiseFeeChargeGenerateInputFeeType = {
+  royalty: 'royalty',
+  annual_site_fee: 'annual_site_fee',
+} as const;
+
+export interface FranchiseFeeChargeGenerateInput {
+  partnerId: string;
+  feeType: FranchiseFeeChargeGenerateInputFeeType;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  periodStart: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  periodEnd: string;
+}
+
+export type FranchiseFeeChargeActionInputAction = typeof FranchiseFeeChargeActionInputAction[keyof typeof FranchiseFeeChargeActionInputAction];
+
+
+export const FranchiseFeeChargeActionInputAction = {
+  approve: 'approve',
+  mark_paid: 'mark_paid',
+  void: 'void',
+} as const;
+
+export interface FranchiseFeeChargeActionInput {
+  action: FranchiseFeeChargeActionInputAction;
+  /** @maxLength 160 */
+  paymentReference: string;
+  /** @maxLength 1000 */
+  note: string;
+}
+
 export interface PartnerServiceHistoryItem {
   visitId: number;
   publicId: string;
@@ -9622,6 +9805,30 @@ export const ListFranchiseApplicationsStatus = {
   needs_information: 'needs_information',
   approved: 'approved',
   rejected: 'rejected',
+} as const;
+
+export type ListFranchiseFeeChargesParams = {
+partnerId?: string;
+status?: ListFranchiseFeeChargesStatus;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
+};
+
+export type ListFranchiseFeeChargesStatus = typeof ListFranchiseFeeChargesStatus[keyof typeof ListFranchiseFeeChargesStatus];
+
+
+export const ListFranchiseFeeChargesStatus = {
+  draft: 'draft',
+  approved: 'approved',
+  paid: 'paid',
+  void: 'void',
 } as const;
 
 export type ListProvincesParams = {

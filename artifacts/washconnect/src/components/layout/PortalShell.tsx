@@ -60,12 +60,11 @@ const adminNavigation: NavigationSection[] = [
   ] },
   { title: "03. Partner & Franchise", description: "Quản lý đối tác, hồ sơ nhượng quyền và quyền phát triển.", items: [
     menuItem("Partner Management", "/partners", UsersRound),
-    unavailableMenuItem("Partner Applications", FileText),
-    menuItem("Franchise Applications", "/franchise/applications", FileText),
+    menuItem("Partner & Franchise Applications", "/franchise/applications", FileText),
     menuItem("Franchise Agreements", "/partners?view=agreements", FileCheck2),
     menuItem("Territory Assignment", "/partners?view=territories", MapPinned),
-    unavailableMenuItem("Development Plans", FilePlus2),
-    unavailableMenuItem("Franchise Fees & Royalties", Banknote),
+    menuItem("Development Plans", "/site-development?view=projects", FilePlus2),
+    menuItem("Franchise Fees & Royalties", "/franchise/fees", Banknote),
   ] },
   { title: "04. Site Development", description: "Theo dõi đề xuất, mốc phát triển và checklist khai trương.", items: [
     menuItem("Development Pipeline & Proposals", "/franchise/location-proposals", LayoutDashboard),
@@ -145,8 +144,7 @@ const adminNavigation: NavigationSection[] = [
   { title: "12. Finance & Franchise Accounting", description: "Doanh thu, sổ giao dịch và đối soát đối tác.", items: [
     menuItem("Network Revenue", "/reports?view=revenue", Banknote),
     unavailableMenuItem("Gateway Fees", CreditCard),
-    unavailableMenuItem("Franchise Fees", ReceiptText),
-    unavailableMenuItem("Royalty Management", ReceiptText),
+    menuItem("Franchise Fees", "/franchise/fees?view=charges", ReceiptText),
     unavailableMenuItem("Marketing Fees", ReceiptText),
   ] },
   { title: "13. Reports & Analytics", description: "Báo cáo mạng lưới, đối tác, trạm, khách hàng và doanh thu.", items: [

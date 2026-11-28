@@ -2260,6 +2260,154 @@ paths:
           description: Territory not found
         "409":
           description: Overlapping territory warnings must be reviewed and acknowledged
+  /v1/franchise/fees/partners:
+    get:
+      operationId: listFranchiseFeePartners
+      tags: [franchise]
+      summary: List partners with annual service-fee rules and active sites
+      responses:
+        "200":
+          description: Franchise fee configuration by partner
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/FranchiseFeePartner"
+        "403":
+          description: Super Admin access required
+  /v1/franchise/fees/partners/{partnerId}/schedule:
+    put:
+      operationId: saveFranchiseFeeSchedule
+      tags: [franchise]
+      summary: Create or update a partner royalty and annual site-fee schedule
+      parameters:
+        - name: partnerId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FranchiseFeeScheduleInput"
+      responses:
+        "200":
+          description: Fee schedule saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FranchiseFeeSchedule"
+        "400":
+          description: Invalid fee schedule
+        "403":
+          description: Super Admin access required
+        "404":
+          description: Partner not found
+  /v1/franchise/fees/charges:
+    get:
+      operationId: listFranchiseFeeCharges
+      tags: [franchise]
+      summary: List immutable fee-period snapshots for review
+      parameters:
+        - name: partnerId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [draft, approved, paid, void]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+      responses:
+        "200":
+          description: Fee charges
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FranchiseFeeChargePage"
+        "400":
+          description: Invalid filters
+        "403":
+          description: Super Admin access required
+  /v1/franchise/fees/charges/generate:
+    post:
+      operationId: generateFranchiseFeeCharge
+      tags: [franchise]
+      summary: Calculate a draft royalty or annual site-fee charge
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FranchiseFeeChargeGenerateInput"
+      responses:
+        "201":
+          description: Draft charge generated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FranchiseFeeCharge"
+        "400":
+          description: Invalid charge period
+        "403":
+          description: Super Admin access required
+        "404":
+          description: Partner or schedule not found
+        "409":
+          description: Period overlaps an existing charge or has no billable sites
+  /v1/franchise/fees/charges/{id}/action:
+    post:
+      operationId: transitionFranchiseFeeCharge
+      tags: [franchise]
+      summary: Approve, record payment for, or void a franchise fee charge
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FranchiseFeeChargeActionInput"
+      responses:
+        "200":
+          description: Charge status updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FranchiseFeeCharge"
+        "400":
+          description: Invalid action or payment reference
+        "403":
+          description: Super Admin access required
+        "404":
+          description: Charge not found
+        "409":
+          description: Invalid charge state transition
   /v1/tenancy/locations/{locationId}/service-assignments:
     get:
       operationId: getLocationServiceAssignments
@@ -9150,6 +9298,102 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/FranchiseAuditEvent"
+
+    FranchiseFeeSchedule:
+      type: object
+      required: [id, partnerId, royaltyRatePercent, royaltyPeriod, annualFeePerSite, effectiveFrom, effectiveTo, status, notes, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        partnerId: { type: string, format: uuid }
+        royaltyRatePercent: { type: number, minimum: 0, maximum: 100 }
+        royaltyPeriod: { type: string, enum: [monthly, quarterly, annual] }
+        annualFeePerSite: { type: number, minimum: 0 }
+        effectiveFrom: { type: string, format: date }
+        effectiveTo: { type: ["string", "null"], format: date }
+        status: { type: string, enum: [active, suspended] }
+        notes: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    FranchiseFeeScheduleInput:
+      type: object
+      required: [royaltyRatePercent, royaltyPeriod, annualFeePerSite, effectiveFrom, effectiveTo, status, notes]
+      properties:
+        royaltyRatePercent: { type: number, minimum: 0, maximum: 100 }
+        royaltyPeriod: { type: string, enum: [monthly, quarterly, annual] }
+        annualFeePerSite: { type: number, minimum: 0, maximum: 1000000000 }
+        effectiveFrom: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        effectiveTo: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        status: { type: string, enum: [active, suspended] }
+        notes: { type: string, maxLength: 2000 }
+
+    FranchiseFeePartner:
+      type: object
+      required: [partnerId, partnerCode, partnerName, status, activeSiteCount, schedule]
+      properties:
+        partnerId: { type: string, format: uuid }
+        partnerCode: { type: string }
+        partnerName: { type: string }
+        status: { type: string }
+        activeSiteCount: { type: integer, minimum: 0 }
+        schedule:
+          anyOf:
+            - $ref: "#/components/schemas/FranchiseFeeSchedule"
+            - type: "null"
+
+    FranchiseFeeCharge:
+      type: object
+      required: [id, partnerId, partnerCode, partnerName, scheduleId, feeType, periodStart, periodEnd, serviceValueBase, royaltyRatePercent, royaltyAmount, annualFeePerSite, siteCount, fixedFeeAmount, totalAmount, status, notes, paymentReference, createdAt, approvedAt, paidAt]
+      properties:
+        id: { type: string, format: uuid }
+        partnerId: { type: string, format: uuid }
+        partnerCode: { type: string }
+        partnerName: { type: string }
+        scheduleId: { type: string, format: uuid }
+        feeType: { type: string, enum: [royalty, annual_site_fee] }
+        periodStart: { type: string, format: date }
+        periodEnd: { type: string, format: date }
+        serviceValueBase: { type: number, minimum: 0 }
+        royaltyRatePercent: { type: number, minimum: 0, maximum: 100 }
+        royaltyAmount: { type: number, minimum: 0 }
+        annualFeePerSite: { type: number, minimum: 0 }
+        siteCount: { type: integer, minimum: 0 }
+        fixedFeeAmount: { type: number, minimum: 0 }
+        totalAmount: { type: number, minimum: 0 }
+        status: { type: string, enum: [draft, approved, paid, void] }
+        notes: { type: string }
+        paymentReference: { type: string }
+        createdAt: { type: string, format: date-time }
+        approvedAt: { type: ["string", "null"], format: date-time }
+        paidAt: { type: ["string", "null"], format: date-time }
+
+    FranchiseFeeChargePage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/FranchiseFeeCharge" }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+
+    FranchiseFeeChargeGenerateInput:
+      type: object
+      required: [partnerId, feeType, periodStart, periodEnd]
+      properties:
+        partnerId: { type: string, format: uuid }
+        feeType: { type: string, enum: [royalty, annual_site_fee] }
+        periodStart: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        periodEnd: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+
+    FranchiseFeeChargeActionInput:
+      type: object
+      required: [action, paymentReference, note]
+      properties:
+        action: { type: string, enum: [approve, mark_paid, void] }
+        paymentReference: { type: string, maxLength: 160 }
+        note: { type: string, maxLength: 1000 }
 
     PartnerServiceHistoryPage:
       type: object
