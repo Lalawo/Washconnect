@@ -708,28 +708,38 @@ test("super admin can create, list, and update regions and provinces", async () 
   assert.equal(listedWards.response.status, 200);
   assert.ok((listedWards.body as Array<{ id: string }>).some(({ id }) => id === ward.id));
 
+  const washModelResult = await request("super_admin", "/v1/tenancy/wash-models", "POST", {
+    modelCode: `TEN-${runId}-WASH`,
+    platformModelCode: "SELF_WASH",
+    modelName: "Tenancy test wash model",
+    description: "Temporary integration fixture",
+  });
+  assert.equal(washModelResult.response.status, 201, JSON.stringify(washModelResult.body));
+  const washModel = washModelResult.body as { id: string };
+  testWashModelIds.push(washModel.id);
+
   const locationResult = await request("super_admin", "/v1/tenancy/locations", "POST", {
     partnerId: scopedPartnerId,
     locationCode: `TEN-${runId}-SETUP`,
     locationName: "Location setup integration test",
+    washModelId: washModel.id,
     provinceId: province.id,
     districtId: district.id,
     wardId: ward.id,
+    address: "123 Integration Test Street, Test Ward",
+    googleMapsUrl: "https://maps.google.com/?q=10.5,106.7",
+    contactName: "Integration Test Contact",
+    contactPhone: "0901234567",
+    developmentType: "franchise",
+    propertyOwnership: "leased",
+    plannedBayCount: 2,
+    expectedDailyCapacity: 80,
   });
   assert.equal(locationResult.response.status, 201, JSON.stringify(locationResult.body));
   const location = locationResult.body as { id: string; districtId: string; wardId: string };
   testLocationIds.push(location.id);
   assert.equal(location.districtId, district.id);
   assert.equal(location.wardId, ward.id);
-
-  const washModelResult = await request("super_admin", "/v1/tenancy/wash-models", "POST", {
-    modelCode: `TEN-${runId}-WASH`,
-    modelName: "Tenancy test wash model",
-    description: "Temporary integration fixture",
-  });
-  assert.equal(washModelResult.response.status, 201);
-  const washModel = washModelResult.body as { id: string };
-  testWashModelIds.push(washModel.id);
 
   const configurationInput = {
     washModels: [{ washModelId: washModel.id, enabled: true, effectiveFrom: new Date().toISOString().slice(0, 10) }],
@@ -768,7 +778,7 @@ test("super admin can create, list, and update regions and provinces", async () 
   assert.equal(configuration.operatingHours.length, 7);
   assert.equal(configuration.zones[0]?.zoneCode, "WASH");
   assert.equal(configuration.bays[0]?.bayCode, "BAY-01");
-  assert.equal(configuration.statusHistory[0]?.nextStatus, "active");
+  assert.equal(configuration.statusHistory[0]?.nextStatus, "unassigned");
 
   const outOfScopeConfig = await request(
     "partner",
