@@ -18,6 +18,8 @@ export function isPartner(auth?: PortalAuthContext) {
 }
 
 export function errorText(error: unknown) {
+  const schemaNotice = schemaReadinessNotice(error);
+  if (schemaNotice) return `${schemaNotice.message} ${schemaNotice.action}`;
   if (error instanceof Error) {
     const status = error.message.match(/^HTTP\s+(\d+)/)?.[1];
     return status
@@ -25,6 +27,22 @@ export function errorText(error: unknown) {
       : "Không thể hoàn tất yêu cầu. Vui lòng thử lại sau.";
   }
   return "Đã xảy ra lỗi khi xử lý yêu cầu. Vui lòng thử lại.";
+}
+
+function schemaReadinessNotice(error: unknown) {
+  if (!error || typeof error !== "object" || !("data" in error)) return null;
+  const data = (error as { data?: unknown }).data;
+  if (!data || typeof data !== "object" || !("code" in data) ||
+      (data as { code?: unknown }).code !== "schema_not_ready") return null;
+  const response = data as { error?: unknown; action?: unknown };
+  return {
+    message: typeof response.error === "string"
+      ? response.error
+      : "Cấu trúc database development chưa sẵn sàng.",
+    action: typeof response.action === "string"
+      ? response.action
+      : "Áp dụng migration đang chờ trong Replit rồi thử tải lại.",
+  };
 }
 
 export function PageHeading({
@@ -134,11 +152,12 @@ export function QueryState({
 }) {
   if (loading) return <LoadingRows />;
   if (error) {
+    const schemaNotice = schemaReadinessNotice(error);
     return (
-      <div className="m-4 flex flex-col items-start gap-3 rounded-lg border border-[#efcfca] bg-[#fff5f2] p-5 text-sm text-[#8c493e]" role="alert">
-        <div className="flex items-center gap-2 font-semibold"><AlertCircle className="h-4 w-4" />Không thể tải dữ liệu</div>
+      <div className={`m-4 flex flex-col items-start gap-3 rounded-lg border p-5 text-sm ${schemaNotice ? "border-[#eadcb4] bg-[#fff9e9] text-[#765f2d]" : "border-[#efcfca] bg-[#fff5f2] text-[#8c493e]"}`} role="alert" data-testid={schemaNotice ? "database-schema-not-ready" : undefined}>
+        <div className="flex items-center gap-2 font-semibold"><AlertCircle className="h-4 w-4" />{schemaNotice ? "Đang chờ cập nhật database" : "Không thể tải dữ liệu"}</div>
         <p className="break-words text-xs leading-5">{errorText(error)}</p>
-        <button onClick={onRetry} className="rounded-md border border-[#d9aaa1] px-3 py-1.5 text-xs font-semibold hover:bg-white" data-testid="button-retry-query">Thử lại</button>
+        <button onClick={onRetry} className={`rounded-md border px-3 py-1.5 text-xs font-semibold hover:bg-white ${schemaNotice ? "border-[#d8c68b]" : "border-[#d9aaa1]"}`} data-testid="button-retry-query">{schemaNotice ? "Thử tải lại sau khi cập nhật" : "Thử lại"}</button>
       </div>
     );
   }

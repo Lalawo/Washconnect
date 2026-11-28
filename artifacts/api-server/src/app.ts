@@ -5,6 +5,7 @@ import { clerkMiddleware } from "@clerk/express";
 import { publishableKeyFromHost } from "@clerk/shared/keys";
 import router from "./routes";
 import { logger } from "./lib/logger";
+import { schemaReadinessErrorHandler } from "./lib/schemaReadiness";
 import {
   CLERK_PROXY_PATH,
   clerkProxyMiddleware,
@@ -47,5 +48,6 @@ app.use(
 );
 
 app.use("/api", router);
+app.use("/api", schemaReadinessErrorHandler);
 
 export default app;

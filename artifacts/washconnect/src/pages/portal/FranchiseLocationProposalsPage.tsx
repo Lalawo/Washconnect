@@ -322,7 +322,7 @@ export default function FranchiseLocationProposalsPage() {
             <FormControl>
               <div className="grid gap-2 sm:grid-cols-2" data-testid="select-proposal-wash-models">
                 {washModelsQuery.isLoading ? <div className="rounded-lg border border-[#e0e9e4] bg-white p-3 text-[11px] text-[#82918a]">Đang tải mô hình được cấp quyền…</div>
-                  : washModelsQuery.isError ? <div className="rounded-lg border border-[#efd8d2] bg-[#fff7f4] p-3 text-[11px] text-[#965d50]">Không tải được danh sách mô hình. Hãy thử tải lại trang.</div>
+                   : washModelsQuery.isError ? <QueryState loading={false} error={washModelsQuery.error} onRetry={() => void washModelsQuery.refetch()} />
                     : (washModelsQuery.data ?? []).map(model => {
                       const selected = field.value.includes(model.platformModelCode);
                       const lockedByLimit = !selected && field.value.length >= 2;
