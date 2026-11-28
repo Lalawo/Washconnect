@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "wouter";
+import { Link, useParams, useSearch } from "wouter";
 import {
   getGetPlatformWashModelsQueryKey,
   getListStandardServiceCatalogItemsQueryKey,
@@ -401,13 +401,15 @@ export function WashModelsRoute() {
 
 function WashModelProfilePage({ modelCode }: { modelCode: string }) {
   const client = useQueryClient();
+  const search = useSearch();
+  const requestedSection = new URLSearchParams(search).get("section");
   const query = useGetPlatformWashModels({ query: { queryKey: getGetPlatformWashModelsQueryKey() } });
   const servicesQuery = useListStandardServiceCatalogItems({
     query: { queryKey: getListStandardServiceCatalogItemsQueryKey() },
   });
   const profileUpdate = useUpdatePlatformWashModel();
   const configurationUpdate = useUpdatePlatformWashModelConfiguration();
-  const [section, setSection] = useState<SectionKey>("profile");
+  const [section, setSection] = useState<SectionKey>(requestedSection === "pricingRules" ? "pricingRules" : "profile");
   const [profile, setProfile] = useState<PlatformWashModelUpdate | null>(null);
   const [drafts, setDrafts] = useState<ModelEditorData | null>(null);
   const [feedback, setFeedback] = useState("");

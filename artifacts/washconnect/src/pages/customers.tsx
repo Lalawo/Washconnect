@@ -8,7 +8,9 @@ import {
   getGetVehicleQueryKey,
   getGetMeQueryKey,
   getListCustomersQueryKey,
+  getListCustomerPackageLedgerQueryKey,
   getListServicePackagesQueryKey,
+  useListCustomerPackageLedger,
   useAdjustCustomerPackage,
   useAdjustCustomerWallet,
   useCreateCustomerAddress,
@@ -49,7 +51,7 @@ import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Download, Edit3, Eye, Plus, Search, Upload, UsersRound, Wallet } from "lucide-react";
+import { Download, Edit3, Eye, Plus, Search, Upload, UsersRound, Wallet, History } from "lucide-react";
 import { ModuleHeader, MetricCard } from "./modules/shared";
 import { csvDownload, formatDateTime, formatMoney, getApiError } from "./modules/shared-utils";
 import { MasterDataImportDialog } from "@/components/MasterDataImportDialog";
@@ -1059,6 +1061,13 @@ function PackageBalanceRow({ customerId, item, onSaved }: {
 }) {
   const cache = useQueryClient();
   const adjust = useAdjustCustomerPackage();
+  const [showLedger, setShowLedger] = useState(false);
+  const ledgerQuery = useListCustomerPackageLedger(item.id, {
+    query: {
+      queryKey: getListCustomerPackageLedgerQueryKey(item.id),
+      enabled: showLedger,
+    },
+  });
   const [delta, setDelta] = useState("");
   const [reason, setReason] = useState("");
   const [action, setAction] = useState<PackageAdjustmentInput["action"]>("adjustment");
@@ -1082,6 +1091,7 @@ function PackageBalanceRow({ customerId, item, onSaved }: {
       setReason("");
       setNotice("Đã ghi điều chỉnh vào sổ gói.");
       await cache.invalidateQueries({ queryKey: getGetCustomerQueryKey(customerId) });
+      await cache.invalidateQueries({ queryKey: getListCustomerPackageLedgerQueryKey(item.id) });
       onSaved();
     } catch (caught) { setError(errorMessage(caught)); }
   };
@@ -1091,6 +1101,18 @@ function PackageBalanceRow({ customerId, item, onSaved }: {
         <div><p className="font-semibold text-slate-800">{item.packageName} <span className="font-mono text-xs text-slate-500">({item.packageCode})</span></p><p className="mt-1 text-xs text-slate-500">{item.remainingUses} lượt còn lại · {item.reservedUses} lượt đang giữ · {item.totalUses} lượt ban đầu</p><p className="mt-1 text-[10px] text-slate-400">{item.branchIds.length ? `Áp dụng tại ${item.branchIds.length} cơ sở` : "Áp dụng toàn mạng lưới"} · hết hạn {item.expiresAt ? new Date(item.expiresAt).toLocaleDateString("vi-VN") : "không giới hạn"}{item.voucherCode ? ` · voucher ${item.voucherCode}` : ""}</p></div>
         <Badge variant="outline">{item.status}</Badge>
       </div>
+      <button type="button" onClick={() => setShowLedger((visible) => !visible)} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#176c70] hover:underline" aria-expanded={showLedger}>
+        <History className="h-3.5 w-3.5" />{showLedger ? "Ẩn lịch sử gói" : "Xem lịch sử bán, giữ lượt và đổi lượt"}
+      </button>
+      {showLedger && <div className="mt-2 rounded-lg border bg-slate-50/70">
+        {ledgerQuery.isLoading ? <p className="p-3 text-xs text-slate-500">Đang tải sổ quyền lợi…</p> :
+          ledgerQuery.isError ? <button type="button" onClick={() => void ledgerQuery.refetch()} className="p-3 text-xs text-rose-700">Không tải được sổ gói. Thử lại</button> :
+            !ledgerQuery.data?.length ? <p className="p-3 text-xs text-slate-500">Chưa phát sinh giao dịch quyền lợi.</p> :
+              <div className="divide-y">{ledgerQuery.data.map((entry) => <div key={entry.id} className="flex flex-wrap justify-between gap-2 px-3 py-2 text-xs">
+                <div><p className="font-medium text-slate-700">{entry.action} · {new Date(entry.createdAt).toLocaleString("vi-VN")}</p><p className="mt-0.5 text-[10px] text-slate-500">{entry.reason || "Không có ghi chú"}{entry.visitId ? ` · lượt rửa #${entry.visitId}` : ""}{entry.branchId ? ` · cơ sở #${entry.branchId}` : ""}</p></div>
+                <div className="text-right"><p className="font-semibold text-slate-700">{entry.remainingDelta > 0 ? "+" : ""}{entry.remainingDelta} lượt · còn {entry.remainingAfter}</p><p className="text-[10px] text-slate-500">Đang giữ: {entry.reservedAfter}</p></div>
+              </div>)}</div>}
+      </div>}
       <form onSubmit={submit} className="mt-3 grid gap-2 sm:grid-cols-[.45fr_.65fr_1.4fr_auto]">
         <Input type="number" step="1" value={delta} onChange={(e) => setDelta(e.target.value)} placeholder="+1 / -1" aria-label="Số lượt điều chỉnh" />
         <select value={action} onChange={(e) => setAction(e.target.value as PackageAdjustmentInput["action"])} className="h-10 rounded-md border border-input bg-white px-3 text-sm"><option value="adjustment">Điều chỉnh</option><option value="refund">Hoàn lượt</option></select>

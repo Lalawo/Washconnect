@@ -183,6 +183,85 @@ async function programExists(programId: number | null | undefined) {
   return Boolean(program);
 }
 
+async function programIsCurrentlyActive(programId: number | null | undefined) {
+  if (programId == null) return true;
+  const [program] = await db.select({
+    status: loyaltyProgramsTable.status,
+    startsAt: loyaltyProgramsTable.startsAt,
+    endsAt: loyaltyProgramsTable.endsAt,
+  }).from(loyaltyProgramsTable).where(eq(loyaltyProgramsTable.id, programId)).limit(1);
+  const now = new Date();
+  return Boolean(
+    program?.status === "active" &&
+    (!program.startsAt || program.startsAt <= now) &&
+    (!program.endsAt || program.endsAt > now),
+  );
+}
+
+function stableValue(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableValue).join(",")}]`;
+  if (value && typeof value === "object") {
+    const object = value as Record<string, unknown>;
+    return `{${Object.keys(object).sort().map((key) => `${JSON.stringify(key)}:${stableValue(object[key])}`).join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function samePackageConfiguration(
+  current: typeof servicePackagesTable.$inferSelect,
+  currentBranchIds: number[],
+  next: {
+    programId?: number | null;
+    packageCode: string;
+    packageName: string;
+    description: string;
+    commerceType: string;
+    price: number;
+    includedUses: number;
+    validDays?: number | null;
+    coveredVehicleTypes: string[];
+    coveredModes: string[];
+    branchIds: number[];
+    targetAudience: string[];
+    salesChannels: string[];
+    benefits: unknown[];
+  },
+) {
+  const currentConfiguration = {
+    programId: current.programId,
+    packageCode: current.packageCode,
+    packageName: current.packageName,
+    description: current.description,
+    commerceType: current.commerceType,
+    price: Number(current.price),
+    includedUses: current.includedUses,
+    validDays: current.validDays,
+    coveredVehicleTypes: current.coveredVehicleTypes,
+    coveredModes: current.coveredModes,
+    branchIds: [...currentBranchIds].sort((a, b) => a - b),
+    targetAudience: current.targetAudience,
+    salesChannels: current.salesChannels,
+    benefits: current.benefits,
+  };
+  const nextConfiguration = {
+    programId: next.programId ?? null,
+    packageCode: next.packageCode,
+    packageName: next.packageName,
+    description: next.description,
+    commerceType: next.commerceType,
+    price: next.price,
+    includedUses: next.includedUses,
+    validDays: next.validDays ?? null,
+    coveredVehicleTypes: next.coveredVehicleTypes,
+    coveredModes: next.coveredModes,
+    branchIds: [...next.branchIds].sort((a, b) => a - b),
+    targetAudience: next.targetAudience,
+    salesChannels: next.salesChannels,
+    benefits: next.benefits,
+  };
+  return stableValue(currentConfiguration) === stableValue(nextConfiguration);
+}
+
 async function servicePackageExists(packageId: number) {
   const [servicePackage] = await db.select({ id: servicePackagesTable.id })
     .from(servicePackagesTable).where(eq(servicePackagesTable.id, packageId)).limit(1);
@@ -466,6 +545,14 @@ router.post("/packages", writePlatform, async (req, res): Promise<void> => {
     res.status(400).json({ error: "Không tìm thấy chương trình." });
     return;
   }
+  if (parsed.data.status === "active" && !await programIsCurrentlyActive(parsed.data.programId)) {
+    res.status(409).json({ error: "Chỉ được mở bán gói khi chương trình đã công bố và đang trong thời hạn áp dụng." });
+    return;
+  }
+  if (parsed.data.status !== "draft" && parsed.data.status !== "active") {
+    res.status(400).json({ error: "Gói mới chỉ được tạo ở trạng thái nháp hoặc đang bán." });
+    return;
+  }
   try {
     const id = await db.transaction(async (tx) => {
       const [created] = await tx.insert(servicePackagesTable).values({
@@ -527,13 +614,31 @@ router.patch("/packages/:id", writePlatform, async (req, res): Promise<void> => 
   }
   try {
     const found = await db.transaction(async (tx) => {
-      const [current] = await tx.select({
-        id: servicePackagesTable.id,
-        price: servicePackagesTable.price,
-      }).from(servicePackagesTable)
+      const [current] = await tx.select().from(servicePackagesTable)
         .where(eq(servicePackagesTable.id, params.data.id))
+        .for("update")
         .limit(1);
-      if (!current) return false;
+      if (!current) return { error: "not_found" as const };
+      const currentBranchRows = await tx.select({ branchId: servicePackageBranchesTable.branchId })
+        .from(servicePackageBranchesTable)
+        .where(eq(servicePackageBranchesTable.packageId, current.id));
+      const currentBranchIds = currentBranchRows.map(({ branchId }) => branchId);
+      const configurationUnchanged = samePackageConfiguration(current, currentBranchIds, parsed.data);
+      if (current.status !== "draft" && !configurationUnchanged) {
+        return { error: "immutable" as const };
+      }
+      const allowedStatuses: Record<string, string[]> = {
+        draft: ["draft", "active", "archived"],
+        active: ["active", "suspended", "archived"],
+        suspended: ["suspended", "active", "archived"],
+        archived: ["archived"],
+      };
+      if (!allowedStatuses[current.status]?.includes(parsed.data.status)) {
+        return { error: "invalid_state" as const };
+      }
+      if (parsed.data.status === "active" && !await programIsCurrentlyActive(parsed.data.programId)) {
+        return { error: "program_inactive" as const };
+      }
       const priceChanged = Number(current.price) !== parsed.data.price;
       const [updated] = await tx.update(servicePackagesTable).set({
         programId: parsed.data.programId ?? null,
@@ -552,7 +657,7 @@ router.patch("/packages/:id", writePlatform, async (req, res): Promise<void> => 
         status: parsed.data.status,
         updatedAt: new Date(),
       }).where(eq(servicePackagesTable.id, params.data.id)).returning({ id: servicePackagesTable.id });
-      if (!updated) return false;
+      if (!updated) return { error: "not_found" as const };
       if (priceChanged) {
         const effectiveFrom = new Date().toISOString().slice(0, 10);
         await tx.update(servicePackagePriceHistoryTable)
@@ -576,9 +681,22 @@ router.patch("/packages/:id", writePlatform, async (req, res): Promise<void> => 
           parsed.data.branchIds.map((branchId) => ({ packageId: updated.id, branchId })),
         );
       }
-      return true;
+      return { ok: true as const };
     });
-    if (!found) {
+    if ("error" in found) {
+      if (found.error === "not_found") {
+        res.status(404).json({ error: "Không tìm thấy gói dịch vụ." });
+        return;
+      }
+      const message = found.error === "immutable"
+        ? "Gói đã phát hành không thể sửa điều kiện, giá hoặc quyền lợi. Hãy tạo gói phiên bản mới."
+        : found.error === "program_inactive"
+          ? "Chỉ được mở bán gói khi chương trình đã công bố và đang trong thời hạn áp dụng."
+          : "Trạng thái hiện tại không cho phép chuyển sang trạng thái đã chọn.";
+      res.status(409).json({ error: message });
+      return;
+    }
+    if (!found.ok) {
       res.status(404).json({ error: "Không tìm thấy gói dịch vụ." });
       return;
     }

@@ -26,6 +26,7 @@ import {
 } from "@/components/portal/PortalPrimitives";
 
 type ScopeType = ServicePriceInput["scopeType"];
+type PricingFocus = "manage" | "approvals" | "history";
 
 function today() {
   const now = new Date();
@@ -50,15 +51,21 @@ export function ServicePricingPanel({
   locationId = null,
   partnerId = null,
   standalone = false,
+  initialScopeType,
+  focus = "manage",
+  showAllScopes = false,
 }: {
   locationId?: string | null;
   partnerId?: string | null;
   standalone?: boolean;
+  initialScopeType?: ScopeType;
+  focus?: PricingFocus;
+  showAllScopes?: boolean;
 }) {
   const cache = useQueryClient();
   const { auth } = usePortalAuth();
   const admin = isSuperAdmin(auth);
-  const [scopeType, setScopeType] = useState<ScopeType>(admin ? "platform" : "partner");
+  const [scopeType, setScopeType] = useState<ScopeType>(initialScopeType ?? (admin ? "platform" : "partner"));
   const [selectedPartnerId, setSelectedPartnerId] = useState("");
   const [selectedLocationId, setSelectedLocationId] = useState("");
   const [catalogItemId, setCatalogItemId] = useState("");
@@ -70,8 +77,8 @@ export function ServicePricingPanel({
   const [feedback, setFeedback] = useState("");
   const [busyId, setBusyId] = useState("");
   useEffect(() => {
-    setScopeType(admin ? "platform" : "partner");
-  }, [admin]);
+    setScopeType(initialScopeType ?? (admin ? "platform" : "partner"));
+  }, [admin, initialScopeType]);
   const locationList = useListLocations({
     query: { queryKey: getListLocationsQueryKey(), enabled: standalone && admin },
   });
@@ -114,7 +121,20 @@ export function ServicePricingPanel({
     : scopeType === "partner" ? resolvedPartnerId
       : resolvedLocationId;
   const mutationBusy = propose.isPending || review.isPending;
-  const pendingRecords = records.filter((record) => record.status === "pending");
+  const matchesSelectedScope = (record: ServicePriceRecord) => {
+    if (!standalone || showAllScopes) return true;
+    if (scopeType === "platform") return record.scopeType === "platform";
+    if (scopeType === "partner") return record.scopeType === "partner" && record.scopeId === selectedPartnerId;
+    return record.scopeType === "location" && record.scopeId === selectedLocationId;
+  };
+  const visibleRecords = focus === "history" || showAllScopes
+    ? records
+    : records.filter(matchesSelectedScope);
+  const pendingRecords = records.filter((record) => record.status === "pending" &&
+    (focus === "approvals" || matchesSelectedScope(record)));
+  const showEditor = focus === "manage";
+  const showApprovalQueue = focus === "manage" || focus === "approvals";
+  const showHistory = focus === "manage" || focus === "history";
 
   const invalidate = async () => {
     await Promise.all([
@@ -176,11 +196,11 @@ export function ServicePricingPanel({
 
   return (
     <div className="space-y-4" data-testid="service-pricing-panel">
-      <Panel className="overflow-hidden">
+       <Panel className="overflow-hidden">
         <div className="border-b border-[#e4ece9] p-4 sm:p-5">
-          <h2 className="text-sm font-semibold text-[#304649]">Bảng giá theo phạm vi</h2>
+          <h2 className="text-sm font-semibold text-[#304649]">{focus === "approvals" ? "Hàng đợi duyệt giá" : focus === "history" ? "Lịch sử thay đổi giá" : "Bảng giá theo phạm vi"}</h2>
           <p className="mt-1 text-xs leading-5 text-[#82918f]">
-            Giá nền tảng được kế thừa xuống đối tác rồi đến trạm. Giá gần nhất theo thứ tự Trạm → Đối tác → Nền tảng sẽ được áp dụng; giá đang chờ duyệt chưa có hiệu lực.
+            Giá nền tảng được kế thừa xuống đối tác rồi đến trạm. Mức gần nhất theo thứ tự Trạm → Đối tác → Nền tảng được áp dụng; giá chờ duyệt chưa có hiệu lực.
           </p>
         </div>
         {catalogQuery.isLoading || pricesQuery.isLoading ? <QueryState loading onRetry={() => void pricesQuery.refetch()} />
@@ -188,7 +208,7 @@ export function ServicePricingPanel({
             : pricesQuery.isError ? <QueryState loading={false} error={pricesQuery.error} onRetry={() => void pricesQuery.refetch()} />
               : (
                 <div className="p-4 sm:p-5">
-      {queryLocationId && (
+                   {showEditor && queryLocationId && (
                     <div className="mb-4 grid gap-2 sm:grid-cols-2">
                       {activeItems.map((item) => {
                         const applied = effectiveByItem.get(item.id);
@@ -201,7 +221,7 @@ export function ServicePricingPanel({
                     </div>
                   )}
 
-                  <div className="mb-4 grid gap-3 rounded-xl border border-[#e2ebe7] bg-[#fbfdfb] p-4 md:grid-cols-2 xl:grid-cols-4">
+                   {showEditor && <div className="mb-4 grid gap-3 rounded-xl border border-[#e2ebe7] bg-[#fbfdfb] p-4 md:grid-cols-2 xl:grid-cols-4">
                     <FormField label="Phạm vi giá">
                       <select value={scopeType} onChange={(event) => setScopeType(event.target.value as ScopeType)} className="h-10 w-full rounded-lg border border-[#d6e2de] bg-white px-3 text-sm" data-testid="select-price-scope">
                         {admin && <option value="platform">Nền tảng</option>}
@@ -209,7 +229,7 @@ export function ServicePricingPanel({
                         {resolvedLocationId || standalone ? <option value="location">Trạm</option> : null}
                       </select>
                     </FormField>
-                    {standalone && admin && scopeType === "partner" && <FormField label="Đối tác">
+                    {standalone && admin && (scopeType === "partner" || scopeType === "location") && <FormField label="Đối tác">
                       <select value={selectedPartnerId} onChange={(event) => { setSelectedPartnerId(event.target.value); setSelectedLocationId(""); }} className="h-10 w-full rounded-lg border border-[#d6e2de] bg-white px-3 text-sm">
                         <option value="">Chọn đối tác</option>
                         {(partnerList.data ?? []).map((partner) => <option key={partner.id} value={partner.id}>{partner.partnerName}</option>)}
@@ -217,8 +237,8 @@ export function ServicePricingPanel({
                     </FormField>}
                     {standalone && admin && scopeType === "location" && <FormField label="Trạm">
                       <select value={selectedLocationId} onChange={(event) => setSelectedLocationId(event.target.value)} className="h-10 w-full rounded-lg border border-[#d6e2de] bg-white px-3 text-sm">
-                        <option value="">Chọn trạm</option>
-                        {(locationList.data ?? []).map((location) => <option key={location.id} value={location.id}>{location.locationName}</option>)}
+                        <option value="">Chọn đối tác trước</option>
+                        {scopedLocations.map((location) => <option key={location.id} value={location.id}>{location.locationName}</option>)}
                       </select>
                     </FormField>}
                     {standalone && admin && scopeType === "partner" && selectedPartnerId && <FormField label="Trạm (không bắt buộc)">
@@ -250,10 +270,10 @@ export function ServicePricingPanel({
                         <Check className="h-4 w-4" />{admin && scopeType === "platform" ? "Lưu giá nền tảng" : "Gửi duyệt"}
                       </ActionButton>
                     </div>
-                  </div>
-                  {feedback && <p role="status" className="mb-4 rounded-lg border border-[#dce7e5] bg-[#f5faf7] px-3 py-2 text-xs text-[#47645f]">{feedback}</p>}
+                   </div>}
+                   {feedback && <p role="status" className="mb-4 rounded-lg border border-[#dce7e5] bg-[#f5faf7] px-3 py-2 text-xs text-[#47645f]">{feedback}</p>}
 
-                  {admin && pendingRecords.length > 0 && <div className="mb-5">
+                   {admin && showApprovalQueue && pendingRecords.length > 0 && <div className="mb-5">
                     <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-[#876a1f]"><Clock3 className="h-4 w-4" />Đang chờ duyệt ({pendingRecords.length})</div>
                     <div className="space-y-2">{pendingRecords.map((record) => <div key={record.id} className="grid gap-3 rounded-lg border border-[#eadcb4] bg-[#fffdf6] p-3 lg:grid-cols-[1fr_260px_auto] lg:items-center">
                       <div className="min-w-0"><p className="text-xs font-semibold text-[#405a57]">{record.itemName} · {money(record.price)} · {record.scopeName}</p><p className="mt-1 text-[10px] leading-4 text-[#82918f]">{dateLabel(record.effectiveFrom)}–{dateLabel(record.effectiveTo)} · {record.requestedByName} · {record.reason}</p></div>
@@ -264,14 +284,21 @@ export function ServicePricingPanel({
                       </div>
                     </div>)}</div>
                   </div>}
+                   {admin && focus === "approvals" && pendingRecords.length === 0 && (
+                     <div className="mb-5 rounded-lg border border-dashed border-[#d8e5df] bg-[#f8fbf9] p-8 text-center">
+                       <Check className="mx-auto h-5 w-5 text-[#4b927d]" />
+                       <p className="mt-2 text-sm font-semibold text-[#405a57]">Không có đề xuất giá đang chờ</p>
+                       <p className="mt-1 text-xs text-[#82918f]">Đề xuất mới sẽ xuất hiện tại đây cho đến khi được duyệt hoặc từ chối.</p>
+                     </div>
+                   )}
 
-                  <div className="overflow-x-auto rounded-lg border border-[#e2ebe7]">
+                   {showHistory && <div className="overflow-x-auto rounded-lg border border-[#e2ebe7]">
                     <table className="w-full min-w-[900px] text-left text-xs">
                       <thead className="bg-[#f2f7f5] text-[10px] uppercase tracking-wide text-[#718481]">
                         <tr><th className="px-3 py-2.5">Dịch vụ</th><th className="px-3 py-2.5">Phạm vi</th><th className="px-3 py-2.5 text-right">Giá</th><th className="px-3 py-2.5">Hiệu lực</th><th className="px-3 py-2.5">Trạng thái</th><th className="px-3 py-2.5">Người / lý do</th><th className="px-3 py-2.5">Duyệt bởi / lý do</th></tr>
                       </thead>
-                      <tbody className="divide-y divide-[#edf1ef]">
-                        {records.length ? [...records].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map((record) => <tr key={record.id}>
+                        <tbody className="divide-y divide-[#edf1ef]">
+                          {visibleRecords.length ? [...visibleRecords].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map((record) => <tr key={record.id}>
                           <td className="px-3 py-3"><span className="font-semibold">{record.itemName}</span><span className="ml-1 font-mono text-[10px] text-[#82918f]">{record.itemCode}</span></td>
                           <td className="px-3 py-3">{record.scopeName} <span className="text-[#82918f]">({record.scopeType === "platform" ? "Nền tảng" : record.scopeType === "partner" ? "Đối tác" : "Trạm"})</span></td>
                           <td className="px-3 py-3 text-right font-mono font-semibold">{money(record.price)}</td>
@@ -279,10 +306,10 @@ export function ServicePricingPanel({
                           <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${record.status === "approved" ? "bg-emerald-50 text-emerald-700" : record.status === "rejected" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>{record.status === "approved" ? "Đã duyệt" : record.status === "rejected" ? "Từ chối" : "Chờ duyệt"}{queryLocationId ? effectiveByItem.get(record.catalogItemId)?.id === record.id ? " · Giá áp dụng tại trạm" : "" : current(record, today()) ? " · Đang hiệu lực" : ""}</span></td>
                           <td className="max-w-[220px] px-3 py-3"><p className="font-medium">{record.requestedByName}</p><p className="mt-0.5 text-[10px] text-[#82918f]">{record.reason}</p></td>
                           <td className="max-w-[220px] px-3 py-3"><p className="font-medium">{record.reviewedByName ?? "—"}</p><p className="mt-0.5 text-[10px] text-[#82918f]">{record.reviewReason ?? "Chưa có quyết định"}</p></td>
-                        </tr>) : <tr><td colSpan={7} className="p-8 text-center text-[#82918f]">Chưa có lịch sử giá trong phạm vi này.</td></tr>}
+                          </tr>) : <tr><td colSpan={7} className="p-8 text-center text-[#82918f]">Chưa có lịch sử giá trong phạm vi này.</td></tr>}
                       </tbody>
                     </table>
-                  </div>
+                    </div>}
                 </div>
               )}
       </Panel>

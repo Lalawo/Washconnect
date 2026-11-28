@@ -23,6 +23,7 @@ import {
   refundRequestsTable,
   rolesTable,
   servicePackagesTable,
+  servicePackagePriceHistoryTable,
   userDataScopesTable,
   userRoleAssignmentsTable,
   usersTable,
@@ -45,6 +46,8 @@ const orderIds: number[] = [];
 const paymentIds: number[] = [];
 const refundIds: number[] = [];
 const entitlementIds: number[] = [];
+const managedPackageIds: number[] = [];
+const managedProgramIds: number[] = [];
 const runId = randomUUID().replaceAll("-", "").slice(0, 12);
 
 async function request(
@@ -172,11 +175,21 @@ after(async () => {
   }
   if (branchId) await db.delete(branchTransactionsTable).where(eq(branchTransactionsTable.branchId, branchId));
   if (serviceId) await db.delete(washServicesTable).where(eq(washServicesTable.id, serviceId));
+  const cleanupPackageIds = [...managedPackageIds, ...(packageId ? [packageId] : [])];
+  if (cleanupPackageIds.length) {
+    await db.delete(servicePackagePriceHistoryTable).where(inArray(servicePackagePriceHistoryTable.packageId, cleanupPackageIds));
+  }
   if (packageId) await db.delete(servicePackagesTable).where(eq(servicePackagesTable.id, packageId));
+  if (managedPackageIds.length) await db.delete(servicePackagesTable).where(inArray(servicePackagesTable.id, managedPackageIds));
   if (programId) {
     await db.delete(loyaltyProgramEventsTable).where(eq(loyaltyProgramEventsTable.programId, programId));
     await db.delete(loyaltyProgramVersionsTable).where(eq(loyaltyProgramVersionsTable.programId, programId));
     await db.delete(loyaltyProgramsTable).where(eq(loyaltyProgramsTable.id, programId));
+  }
+  if (managedProgramIds.length) {
+    await db.delete(loyaltyProgramEventsTable).where(inArray(loyaltyProgramEventsTable.programId, managedProgramIds));
+    await db.delete(loyaltyProgramVersionsTable).where(inArray(loyaltyProgramVersionsTable.programId, managedProgramIds));
+    await db.delete(loyaltyProgramsTable).where(inArray(loyaltyProgramsTable.id, managedProgramIds));
   }
   if (customerId) await db.delete(usersTable).where(eq(usersTable.id, customerId));
   if (branchId) await db.delete(branchesTable).where(eq(branchesTable.id, branchId));
@@ -229,6 +242,85 @@ test("programs require a second administrator and preserve version history", asy
     history.body.events.map((event: Record<string, unknown>) => event.eventType).sort(),
     ["approved", "created", "published", "submitted"],
   );
+});
+
+test("packages lock published terms and require a live program before activation", async () => {
+  const packageBody = {
+    programId,
+    packageCode: `LOCK-${runId}`,
+    packageName: "Immutable integration package",
+    description: "Published terms must remain stable",
+    commerceType: "wash_uses",
+    price: 25000,
+    includedUses: 3,
+    validDays: 45,
+    coveredVehicleTypes: ["car"],
+    coveredModes: ["manual"],
+    branchIds: [],
+    targetAudience: ["individual"],
+    salesChannels: ["admin"],
+    benefits: [{
+      benefitCode: "WASH",
+      benefitName: "Lượt rửa",
+      benefitType: "wash_uses",
+      quantity: 3,
+      serviceCode: null,
+      value: null,
+    }],
+  };
+  const created = await request("/api/packages", "POST", { ...packageBody, status: "active" });
+  assert.equal(created.response.status, 201, JSON.stringify(created.body));
+  const managedPackageId = created.body.id as number;
+  managedPackageIds.push(managedPackageId);
+
+  const [draftProgram] = await db.insert(loyaltyProgramsTable).values({
+    programCode: `DRAFT-${runId}`,
+    programName: "Unpublished package program",
+    description: "",
+    status: "draft",
+  }).returning({ id: loyaltyProgramsTable.id });
+  managedProgramIds.push(draftProgram.id);
+  const activePackageWithDraftProgram = await request("/api/packages", "POST", {
+    ...packageBody,
+    packageCode: `WAIT-${runId}`,
+    programId: draftProgram.id,
+    status: "active",
+  });
+  assert.equal(activePackageWithDraftProgram.response.status, 409);
+
+  const changedPrice = await request(`/api/packages/${managedPackageId}`, "PATCH", {
+    ...packageBody,
+    price: 26000,
+    status: "active",
+  });
+  assert.equal(changedPrice.response.status, 409, JSON.stringify(changedPrice.body));
+  assert.match(changedPrice.body.error, /không thể sửa điều kiện, giá hoặc quyền lợi/i);
+
+  const suspended = await request(`/api/packages/${managedPackageId}`, "PATCH", {
+    ...packageBody,
+    status: "suspended",
+  });
+  assert.equal(suspended.response.status, 200, JSON.stringify(suspended.body));
+  assert.equal(suspended.body.status, "suspended");
+
+  const resumed = await request(`/api/packages/${managedPackageId}`, "PATCH", {
+    ...packageBody,
+    status: "active",
+  });
+  assert.equal(resumed.response.status, 200, JSON.stringify(resumed.body));
+  assert.equal(resumed.body.status, "active");
+
+  const archived = await request(`/api/packages/${managedPackageId}`, "PATCH", {
+    ...packageBody,
+    status: "archived",
+  });
+  assert.equal(archived.response.status, 200, JSON.stringify(archived.body));
+  assert.equal(archived.body.status, "archived");
+  const reopened = await request(`/api/packages/${managedPackageId}`, "PATCH", {
+    ...packageBody,
+    status: "active",
+  });
+  assert.equal(reopened.response.status, 409);
 });
 
 test("manual installments issue package rights once and refunds revoke unused uses", async () => {

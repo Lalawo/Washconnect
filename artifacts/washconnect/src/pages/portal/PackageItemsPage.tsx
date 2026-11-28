@@ -49,7 +49,10 @@ export default function PackageItemsPage() {
   const packagesQuery = useListServicePackages(undefined);
   const servicesQuery = useListServiceMaster();
   const addonsQuery = useListServiceAddons();
-  const [packageId, setPackageId] = useState<number | null>(null);
+  const [packageId, setPackageId] = useState<number | null>(() => {
+    const parsed = Number(new URLSearchParams(window.location.search).get("packageId"));
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+  });
   const [items, setItems] = useState<ServicePackageItemInput[]>([]);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");

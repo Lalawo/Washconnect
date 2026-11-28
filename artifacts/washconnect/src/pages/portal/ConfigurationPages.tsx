@@ -3,16 +3,15 @@ import { ArrowUpRight, ShieldCheck } from "lucide-react";
 import { configurationMenuGroups, getConfigurationItemByPath } from "@/lib/configurationMenu";
 import { Module, PageHeading, Panel } from "@/components/portal/PortalPrimitives";
 import { ProcessStepsMasterPage } from "./ProcessStepsMasterPage";
-import { LocationSetupPage } from "./LocationSetupPage";
 import PaymentConfigurationPage from "./PaymentConfigurationPage";
 import PackagesPage from "./PackagesPage";
 import { BrandsPage } from "./BrandsPage";
-import ServiceCatalogPage from "@/pages/service-catalog";
 import { PartnerModelPermissionsPage, WashModelListPage, WashModelsRoute } from "./WashModelMaster";
 import ServiceConfigurationPage from "./ServiceConfigurationPage";
 import PackageItemsPage from "./PackageItemsPage";
 import PackageAssignmentsPage from "./PackageAssignmentsPage";
 import VehicleTypesPage from "./VehicleTypesPage";
+import { PricingManagementPage } from "./PricingManagementPage";
 
 export { PartnerModelPermissionsPage, WashModelListPage, WashModelsRoute };
 
@@ -29,8 +28,7 @@ export function ConfigurationModulePage({ category, slug }: { category: string; 
     const initialTab = slug === "categories" ? "categories" : ["add-ons", "compatibility"].includes(slug) ? "addons" : "services";
     return <ServiceConfigurationPage initialTab={initialTab} />;
   }
-  if (category === "service-pricing" && slug === "site-pricing") return <LocationSetupPage initialTab="pricing" />;
-  if (category === "service-pricing" && ["service-pricing", "partner-pricing"].includes(slug)) return <ServiceCatalogPage />;
+  if (category === "service-pricing") return <PricingManagementPage slug={slug} />;
   if (category === "programs-packages" && ["program-rules", "programs"].includes(slug)) return <PackagesPage initialTab="programs" />;
   if (category === "programs-packages" && ["packages", "combos"].includes(slug)) return <PackagesPage initialTab="packages" />;
   if (category === "programs-packages" && slug === "package-items") return <PackageItemsPage />;
