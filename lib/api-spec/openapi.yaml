@@ -6504,7 +6504,7 @@ paths:
     post:
       operationId: processOperationRefundRequest
       tags: [operations]
-      summary: Record an approved manual refund and its external reference
+      summary: Complete an approved refund from an assigned station shift or by Super Admin
       parameters:
         - name: id
           in: path
@@ -6526,11 +6526,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/OperationRefundRequest"
         "403":
-          description: Super Admin processing required
+          description: An assigned cashier, location manager, or Super Admin is required
         "404":
-          description: Approved refund request not found in this branch
+          description: Refund request is not visible in the selected branch
         "409":
-          description: Request is not approved or refund balance is no longer available
+          description: Request is not approved, no shift is open, or refund balance is no longer available
   /operations/transactions/{id}/refund:
     post:
       operationId: refundOperationTransaction
@@ -7407,7 +7407,7 @@ components:
         pendingRefundAmount: { type: number, minimum: 0 }
     OperationRefundRequest:
       type: object
-      required: [id, publicId, branchId, originalTransactionId, originalTransactionPublicId, customerId, paymentMethod, amount, reason, status, requestedByName, requestedAt, decisionNote, reviewedByName, reviewedAt, processedReference]
+      required: [id, publicId, branchId, originalTransactionId, originalTransactionPublicId, customerId, paymentMethod, amount, reason, status, requestedByName, requestedAt, decisionNote, reviewedByName, reviewedAt, processedReference, processedByName, processedAt, processedShiftId]
       properties:
         id: { type: integer }
         publicId: { type: string }
@@ -7425,6 +7425,9 @@ components:
         reviewedByName: { type: ["string", "null"] }
         reviewedAt: { type: ["string", "null"], format: date-time }
         processedReference: { type: ["string", "null"] }
+        processedByName: { type: ["string", "null"] }
+        processedAt: { type: ["string", "null"], format: date-time }
+        processedShiftId: { type: ["integer", "null"] }
     OperationRefundRequestInput:
       type: object
       required: [branchId, amount, reason, idempotencyKey]

@@ -20527,7 +20527,7 @@ export const getProcessOperationRefundRequestUrl = (id: number,) => {
 }
 
 /**
- * @summary Record an approved manual refund and its external reference
+ * @summary Complete an approved refund from an assigned station shift or by Super Admin
  */
 export const processOperationRefundRequest = async (id: number,
     operationRefundProcessInput: OperationRefundProcessInput, options?: RequestInit): Promise<OperationRefundRequest> => {
@@ -20577,7 +20577,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type ProcessOperationRefundRequestMutationError = ErrorType<void>
 
     /**
- * @summary Record an approved manual refund and its external reference
+ * @summary Complete an approved refund from an assigned station shift or by Super Admin
  */
 export const useProcessOperationRefundRequest = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof processOperationRefundRequest>>, TError,{id: number;data: BodyType<OperationRefundProcessInput>}, TContext>, request?: SecondParameter<typeof customFetch>}

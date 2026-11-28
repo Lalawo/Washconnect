@@ -147,7 +147,7 @@ async function serializeRefundRequests(rows: (typeof branchTransactionsTable.$in
     .map((row) => row.originalTransactionId)
     .filter((id): id is number => id !== null))];
   const requestIds = rows.map((row) => String(row.id));
-  const [originals, auditRows] = await Promise.all([
+  const [originals, auditRows, processedTransactions] = await Promise.all([
     originalIds.length
       ? db.select({
         id: branchTransactionsTable.id,
@@ -167,6 +167,20 @@ async function serializeRefundRequests(rows: (typeof branchTransactionsTable.$in
         inArray(auditLogsTable.entityId, requestIds),
       ))
       .orderBy(desc(auditLogsTable.createdAt)),
+    db.select({
+      idempotencyKey: branchTransactionsTable.idempotencyKey,
+      shiftId: branchTransactionsTable.shiftId,
+      createdAt: branchTransactionsTable.createdAt,
+      processorName: appUsersTable.displayName,
+    }).from(branchTransactionsTable)
+      .leftJoin(appUsersTable, sql`${appUsersTable.id}::text = ${branchTransactionsTable.actorId}`)
+      .where(and(
+        eq(branchTransactionsTable.transactionType, "refund"),
+        inArray(
+          branchTransactionsTable.idempotencyKey,
+          rows.map((row) => `operation-refund-request-processed:${row.id}`),
+        ),
+      )),
   ]);
   const originalPublicIds = new Map(originals.map((row) => [row.id, row.publicId]));
   const auditsByRequest = new Map<string, typeof auditRows>();
@@ -175,6 +189,14 @@ async function serializeRefundRequests(rows: (typeof branchTransactionsTable.$in
     list.push(audit);
     auditsByRequest.set(audit.entityId, list);
   }
+  const processedByRequest = new Map(
+    auditRows
+      .filter((audit) => audit.action === "operation_refund_processed")
+      .map((audit) => [audit.entityId, audit]),
+  );
+  const processedTransactionsByRequest = new Map(
+    processedTransactions.map((transaction) => [transaction.idempotencyKey, transaction]),
+  );
 
   return rows.map((row) => {
     const audit = auditsByRequest.get(String(row.id)) ?? [];
@@ -183,6 +205,11 @@ async function serializeRefundRequests(rows: (typeof branchTransactionsTable.$in
       entry.action === "operation_refund_approved" || entry.action === "operation_refund_rejected");
     const decisionData = auditData(decisionAudit?.afterData);
     const createdData = auditData(createdAudit?.afterData);
+    const processedAudit = processedByRequest.get(String(row.id));
+    const processedData = auditData(processedAudit?.afterData);
+    const processedTransaction = processedTransactionsByRequest.get(
+      `operation-refund-request-processed:${row.id}`,
+    );
     return {
       id: row.id,
       publicId: row.publicId,
@@ -202,6 +229,11 @@ async function serializeRefundRequests(rows: (typeof branchTransactionsTable.$in
       reviewedByName: decisionAudit?.reviewerName ?? null,
       reviewedAt: decisionAudit?.createdAt ?? null,
       processedReference: row.reference,
+      processedByName: processedTransaction?.processorName
+        ?? (typeof processedData?.processedByName === "string" ? processedData.processedByName : null),
+      processedAt: processedTransaction?.createdAt ?? processedAudit?.createdAt ?? null,
+      processedShiftId: processedTransaction?.shiftId
+        ?? (typeof processedData?.shiftId === "number" ? processedData.shiftId : null),
     };
   });
 }
@@ -718,12 +750,16 @@ router.post("/operations/refund-requests/:id/process", async (req, res): Promise
     res.status(400).json({ error: !params.success ? params.error.message : (parsed as { success: false; error: { message: string } }).error.message });
     return;
   }
-  if (!isPlatformAdmin(res)) {
-    res.status(403).json({ error: "Chỉ Super Admin được ghi nhận xử lý yêu cầu hoàn tiền." });
+  const access = res.locals.accessContext as AccessContext | undefined;
+  const platformAdmin = access?.isPlatformAdmin === true;
+  const canProcessFromStation = access?.permissions.includes("operations.write") === true &&
+    access.roles.some((role) => role === "cashier" || role === "location_manager");
+  if (!platformAdmin && !canProcessFromStation) {
+    res.status(403).json({ error: "Chỉ thu ngân hoặc quản lý địa điểm được phân quyền mới có thể xử lý hoàn tiền." });
     return;
   }
-  const adminId = actorId(res);
-  if (!adminId) {
+  const processorId = actorId(res);
+  if (!processorId) {
     res.status(401).json({ error: "Không xác định được người xử lý." });
     return;
   }
@@ -740,6 +776,16 @@ router.post("/operations/refund-requests/:id/process", async (req, res): Promise
       return { id: request.id, replayed: true };
     }
     if (request.status !== "approved" || !request.originalTransactionId) return { error: "not_approved" as const };
+    let shiftId: number | null = null;
+    if (!platformAdmin) {
+      const [shift] = await tx.select({ id: operationShiftsTable.id }).from(operationShiftsTable).where(and(
+        eq(operationShiftsTable.branchId, request.branchId),
+        eq(operationShiftsTable.staffUserId, processorId),
+        eq(operationShiftsTable.status, "open"),
+      )).for("update").limit(1);
+      if (!shift) return { error: "shift_required" as const };
+      shiftId = shift.id;
+    }
     const today = parseBusinessDate(currentBusinessDate());
     if (today) {
       const [closedSettlement] = await tx.select({ id: dailySettlementsTable.id }).from(dailySettlementsTable).where(and(
@@ -783,7 +829,7 @@ router.post("/operations/refund-requests/:id/process", async (req, res): Promise
         type: "refund",
         amount: String(money(request.amount)),
         description: request.reason ?? "Hoàn tiền theo yêu cầu đã duyệt",
-        actorId: adminId,
+        actorId: processorId,
         idempotencyKey: `branch-refund-request-${request.id}`,
         balanceAfter,
       });
@@ -791,7 +837,7 @@ router.post("/operations/refund-requests/:id/process", async (req, res): Promise
     const [refund] = await tx.insert(branchTransactionsTable).values({
       publicId: `BT-${randomUUID().slice(0, 12).toUpperCase()}`,
       branchId: original.branchId,
-      shiftId: null,
+      shiftId,
       visitId: original.visitId,
       orderId: original.orderId,
       customerId: original.customerId,
@@ -801,7 +847,7 @@ router.post("/operations/refund-requests/:id/process", async (req, res): Promise
       amount: String(-money(request.amount)),
       status: "recorded",
       idempotencyKey: `operation-refund-request-processed:${request.id}`,
-      actorId: adminId,
+      actorId: processorId,
       reason: request.reason,
       reference,
     }).returning();
@@ -821,15 +867,22 @@ router.post("/operations/refund-requests/:id/process", async (req, res): Promise
       "operation_refund_processed",
       String(request.id),
       { status: "approved" },
-      { status: "processed", manualReference: reference, refundTransactionId: refund!.id },
+      {
+        status: "processed",
+        manualReference: reference,
+        refundTransactionId: refund!.id,
+        processedByName: userName(res),
+        shiftId,
+      },
     );
     return { id: request.id, replayed: false, balanceAfter };
   });
   if ("error" in result) {
-    const error = result.error as "not_found" | "not_approved" | "day_closed" | "original_missing" | "amount_exceeded" | "customer_missing";
+    const error = result.error as "not_found" | "not_approved" | "day_closed" | "original_missing" | "amount_exceeded" | "customer_missing" | "shift_required";
     const errors = {
       not_found: { status: 404, message: "Không tìm thấy yêu cầu trong chi nhánh." },
       not_approved: { status: 409, message: "Chỉ yêu cầu đã được duyệt mới được ghi nhận hoàn tiền." },
+      shift_required: { status: 409, message: "Mở ca của bạn tại chi nhánh này trước khi xử lý hoàn tiền." },
       day_closed: { status: 409, message: "Ngày kinh doanh đã chốt, không thể ghi nhận thêm giao dịch." },
       original_missing: { status: 409, message: "Không còn giao dịch thu tiền gốc để đối chiếu." },
       amount_exceeded: { status: 409, message: "Số dư được hoàn đã thay đổi; cần rà soát lại yêu cầu." },

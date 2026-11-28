@@ -126,6 +126,7 @@ export function PartnerRefundRequestsPanel({ branchId }: { branchId: number }) {
                     <p className="mt-2 text-xs leading-5 text-[#536a68]">{request.reason}</p>
                     {request.reviewedAt && <p className="mt-2 text-[11px] text-[#6d817e]">Quyết định bởi {request.reviewedByName || "Super Admin"} · {dateTime(request.reviewedAt)}{request.decisionNote ? ` · ${request.decisionNote}` : ""}</p>}
                     {request.processedReference && <p className="mt-1 text-[11px] font-medium text-[#397458]">Mã tham chiếu hoàn: {request.processedReference}</p>}
+                    {request.status === "processed" && <p className="mt-1 text-[11px] text-[#6d817e]">Hoàn tất bởi {request.processedByName || "Nhân viên"} · {request.processedAt ? dateTime(request.processedAt) : "Chưa có thời điểm"}{request.processedShiftId ? ` · Ca #${request.processedShiftId}` : ""}</p>}
                   </div>
                 </article>
               ))}
@@ -225,6 +226,7 @@ export function BranchRefundReviewPanel() {
                         <p className="mt-2 text-xs leading-5 text-[#536a68]">{request.reason}</p>
                         {request.reviewedAt && <p className="mt-2 text-[11px] text-[#6d817e]">Quyết định: {request.reviewedByName || "Super Admin"} · {dateTime(request.reviewedAt)}{request.decisionNote ? ` · ${request.decisionNote}` : ""}</p>}
                         {request.processedReference && <p className="mt-1 text-[11px] font-medium text-[#397458]">Mã tham chiếu xử lý: {request.processedReference}</p>}
+                        {request.status === "processed" && <p className="mt-1 text-[11px] text-[#6d817e]">Hoàn tất bởi {request.processedByName || "Nhân viên"} · {request.processedAt ? dateTime(request.processedAt) : "Chưa có thời điểm"}{request.processedShiftId ? ` · Ca #${request.processedShiftId}` : ""}</p>}
                       </div>
                       {request.status === "requested" && <div className="flex shrink-0 gap-2">
                         <button type="button" disabled={isBusy} onClick={() => void runAction(() => approve.mutateAsync({ id: request.id, data: { branchId, ...(notes[request.id]?.trim() ? { note: notes[request.id].trim() } : {}) } }), "Đã duyệt yêu cầu. Hãy ghi nhận mã tham chiếu sau khi hoàn tiền thực tế.")} className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[#176c70] px-3 text-xs font-semibold text-white disabled:opacity-50"><Check size={14} />Duyệt</button>

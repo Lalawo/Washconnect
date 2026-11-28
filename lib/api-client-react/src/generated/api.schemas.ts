@@ -623,6 +623,12 @@ export interface OperationRefundRequest {
   reviewedAt: string | null;
   /** @nullable */
   processedReference: string | null;
+  /** @nullable */
+  processedByName: string | null;
+  /** @nullable */
+  processedAt: string | null;
+  /** @nullable */
+  processedShiftId: number | null;
 }
 
 export interface OperationRefundRequestInput {

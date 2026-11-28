@@ -11072,7 +11072,10 @@ export const ListOperationRefundRequestsResponseItem = zod.object({
   "decisionNote": zod.string().nullable(),
   "reviewedByName": zod.string().nullable(),
   "reviewedAt": zod.coerce.date().nullable(),
-  "processedReference": zod.string().nullable()
+  "processedReference": zod.string().nullable(),
+  "processedByName": zod.string().nullable(),
+  "processedAt": zod.coerce.date().nullable(),
+  "processedShiftId": zod.number().nullable()
 })
 export const ListOperationRefundRequestsResponse = zod.array(ListOperationRefundRequestsResponseItem)
 
@@ -11147,7 +11150,10 @@ export const ApproveOperationRefundRequestResponse = zod.object({
   "decisionNote": zod.string().nullable(),
   "reviewedByName": zod.string().nullable(),
   "reviewedAt": zod.coerce.date().nullable(),
-  "processedReference": zod.string().nullable()
+  "processedReference": zod.string().nullable(),
+  "processedByName": zod.string().nullable(),
+  "processedAt": zod.coerce.date().nullable(),
+  "processedShiftId": zod.number().nullable()
 })
 
 
@@ -11191,12 +11197,15 @@ export const RejectOperationRefundRequestResponse = zod.object({
   "decisionNote": zod.string().nullable(),
   "reviewedByName": zod.string().nullable(),
   "reviewedAt": zod.coerce.date().nullable(),
-  "processedReference": zod.string().nullable()
+  "processedReference": zod.string().nullable(),
+  "processedByName": zod.string().nullable(),
+  "processedAt": zod.coerce.date().nullable(),
+  "processedShiftId": zod.number().nullable()
 })
 
 
 /**
- * @summary Record an approved manual refund and its external reference
+ * @summary Complete an approved refund from an assigned station shift or by Super Admin
  */
 
 
@@ -11236,7 +11245,10 @@ export const ProcessOperationRefundRequestResponse = zod.object({
   "decisionNote": zod.string().nullable(),
   "reviewedByName": zod.string().nullable(),
   "reviewedAt": zod.coerce.date().nullable(),
-  "processedReference": zod.string().nullable()
+  "processedReference": zod.string().nullable(),
+  "processedByName": zod.string().nullable(),
+  "processedAt": zod.coerce.date().nullable(),
+  "processedShiftId": zod.number().nullable()
 })
 
 

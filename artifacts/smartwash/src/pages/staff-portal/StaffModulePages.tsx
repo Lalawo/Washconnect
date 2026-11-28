@@ -8,6 +8,7 @@ import {
 } from "@workspace/api-client-react";
 import { ArrowRight, Banknote, CircleHelp, FileChartColumn, Settings2, TriangleAlert } from "lucide-react";
 import { CashShiftPanel } from "@/components/staff-portal/CashShiftPanel";
+import { StaffApprovedRefundsPanel } from "@/components/staff-portal/StaffApprovedRefundsPanel";
 import { BranchCustomerLookup } from "./BranchCustomerLookup";
 
 export function StaffCustomersPage() {
@@ -32,6 +33,9 @@ export function StaffCashPage() {
   const [selectedBranchId, setSelectedBranchId] = useState<number | null>(null);
   const activeBranch = branches.find((branch) => branch.id === selectedBranchId) ?? branches[0];
   const canManageCash = me.data?.permissions.includes("operations.write") ?? false;
+  const canProcessApprovedRefund = Boolean(
+    canManageCash && me.data?.roles.some((role) => role.code === "cashier" || role.code === "location_manager"),
+  );
 
   return (
     <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 text-[#eaf4f1] sm:px-6 lg:px-8">
@@ -73,6 +77,7 @@ export function StaffCashPage() {
             {!canManageCash && <span className="ml-2 text-[#ddc982]">· Chế độ chỉ xem</span>}
           </div>
           <CashShiftPanel branchId={activeBranch.id} canManage={canManageCash} />
+          <StaffApprovedRefundsPanel branchId={activeBranch.id} canProcess={canProcessApprovedRefund} />
           <p className="rounded-xl border border-[#5c5034] bg-[#242117] px-4 py-3 text-xs leading-5 text-[#ddc982]">
             QR được ghi nhận thủ công trong hệ thống. Chưa kết nối nhà cung cấp thanh toán bên ngoài.
           </p>

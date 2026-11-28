@@ -13,10 +13,13 @@ import {
   locationPaymentMethodsTable,
   locationsTable,
   organizationsTable,
+  operationShiftsTable,
   partnerPaymentMethodsTable,
   partnersTable,
   paymentMethodsTable,
   rolesTable,
+  transactionsTable,
+  usersTable,
   userDataScopesTable,
   userRoleAssignmentsTable,
 } from "@workspace/db";
@@ -34,13 +37,18 @@ let locationId: string | undefined;
 let outsideLocationId: string | undefined;
 let requester: typeof appUsersTable.$inferSelect | undefined;
 let admin: typeof appUsersTable.$inferSelect | undefined;
+let cashier: typeof appUsersTable.$inferSelect | undefined;
+let locationManager: typeof appUsersTable.$inferSelect | undefined;
+let walletCustomerId: number | undefined;
 let originalTransactionId: number | undefined;
+let walletTransactionId: number | undefined;
+let openShiftId: number | undefined;
 let cashMethodId: string | undefined;
 const runId = crypto.randomUUID().replaceAll("-", "").slice(0, 12);
 
 async function cleanAbandonedTestFixtures() {
   const [oldUsers, oldPartners, oldOrganizations] = await Promise.all([
-    db.select({ id: appUsersTable.id }).from(appUsersTable).where(like(appUsersTable.clerkUserId, "finance-partner:%")),
+    db.select({ id: appUsersTable.id }).from(appUsersTable).where(like(appUsersTable.clerkUserId, "finance-%")),
     db.select({ id: partnersTable.id }).from(partnersTable).where(like(partnersTable.partnerCode, "FIN-PARTNER-%")),
     db.select({ id: organizationsTable.id }).from(organizationsTable).where(like(organizationsTable.organizationCode, "FIN-ORG-%")),
   ]);
@@ -68,6 +76,7 @@ async function cleanAbandonedTestFixtures() {
   }
   if (branchIds.length) {
     await db.delete(branchTransactionsTable).where(inArray(branchTransactionsTable.branchId, branchIds));
+    await db.delete(operationShiftsTable).where(inArray(operationShiftsTable.branchId, branchIds));
   }
   if (locationIds.length) await db.delete(locationsTable).where(inArray(locationsTable.id, locationIds));
   if (branchIds.length) await db.delete(branchesTable).where(inArray(branchesTable.id, branchIds));
@@ -79,7 +88,7 @@ async function cleanAbandonedTestFixtures() {
 }
 
 async function request(
-  actor: "partner" | "admin",
+  actor: "partner" | "admin" | "cashier" | "manager",
   path: string,
   method = "GET",
   body?: unknown,
@@ -126,21 +135,41 @@ before(async () => {
       displayName: "Super Admin Reviewer",
       status: "active",
     },
+    {
+      clerkUserId: `finance-cashier:${runId}`,
+      email: `finance-cashier-${runId}@example.test`,
+      displayName: "Station Cashier",
+      status: "active",
+    },
+    {
+      clerkUserId: `finance-manager:${runId}`,
+      email: `finance-manager-${runId}@example.test`,
+      displayName: "Location Manager",
+      status: "active",
+    },
   ]).returning();
   requester = users[0]!;
   admin = users[1]!;
+  cashier = users[2]!;
+  locationManager = users[3]!;
 
   await syncBuiltInAccessControl();
   const roles = await db.select().from(rolesTable).where(inArray(rolesTable.roleCode, [
     "partner_admin",
     "platform_super_admin",
+    "cashier",
+    "location_manager",
   ]));
   const partnerRole = roles.find((role) => role.roleCode === "partner_admin");
   const adminRole = roles.find((role) => role.roleCode === "platform_super_admin");
-  assert.ok(partnerRole && adminRole, "built-in partner and Super Admin roles must exist");
+  const cashierRole = roles.find((role) => role.roleCode === "cashier");
+  const locationManagerRole = roles.find((role) => role.roleCode === "location_manager");
+  assert.ok(partnerRole && adminRole && cashierRole && locationManagerRole, "built-in finance roles must exist");
   await db.insert(userRoleAssignmentsTable).values([
     { userId: requester.id, roleId: partnerRole.id },
     { userId: admin.id, roleId: adminRole.id },
+    { userId: cashier.id, roleId: cashierRole.id },
+    { userId: locationManager.id, roleId: locationManagerRole.id },
   ]);
   await db.insert(userDataScopesTable).values([
     { userId: requester.id, scopeType: "PARTNER", scopeId: partnerId, accessLevel: "MANAGE" },
@@ -169,6 +198,10 @@ before(async () => {
   ]).returning({ id: locationsTable.id });
   locationId = locations[0]!.id;
   outsideLocationId = locations[1]!.id;
+  await db.insert(userDataScopesTable).values([
+    { userId: cashier.id, scopeType: "LOCATION", scopeId: locationId, accessLevel: "MANAGE" },
+    { userId: locationManager.id, scopeType: "LOCATION", scopeId: locationId, accessLevel: "MANAGE" },
+  ]);
 
   const [cashMethod] = await db.select({ id: paymentMethodsTable.id })
     .from(paymentMethodsTable).where(eq(paymentMethodsTable.methodCode, "cash")).limit(1);
@@ -198,12 +231,37 @@ before(async () => {
     actorId: requester.id,
   }).returning({ id: branchTransactionsTable.id });
   originalTransactionId = payment!.id;
+  const [walletCustomer] = await db.insert(usersTable).values({
+    name: "Refund wallet integration customer",
+    phone: `091${runId.slice(0, 7)}`,
+    passwordHash: "integration-test-only",
+    walletBalance: "10.00",
+  }).returning({ id: usersTable.id });
+  walletCustomerId = walletCustomer!.id;
+  const [walletPayment] = await db.insert(branchTransactionsTable).values({
+    publicId: `FIN-WALLET-PAY-${runId}`,
+    branchId,
+    customerId: walletCustomerId,
+    transactionType: "payment",
+    paymentMethod: "wallet",
+    amount: "50.00",
+    status: "recorded",
+    idempotencyKey: `finance-wallet-original-${runId}`,
+    actorId: requester.id,
+  }).returning({ id: branchTransactionsTable.id });
+  walletTransactionId = walletPayment!.id;
 
   const app = express();
   app.use(express.json());
   app.use((req, res, next) => {
-    const isAdmin = req.header("x-test-actor") === "admin";
-    res.locals.appUser = isAdmin ? admin : requester;
+    const actor = req.header("x-test-actor");
+    res.locals.appUser = actor === "admin"
+      ? admin
+      : actor === "cashier"
+        ? cashier
+        : actor === "manager"
+          ? locationManager
+          : requester;
     next();
   });
   const branchPermission = (req: express.Request, res: express.Response, next: express.NextFunction) =>
@@ -227,13 +285,14 @@ after(async () => {
     await once(server, "close");
   }
   if (requester || admin) {
-    const userIds = [requester?.id, admin?.id].filter((value): value is string => Boolean(value));
+    const userIds = [requester?.id, admin?.id, cashier?.id, locationManager?.id].filter((value): value is string => Boolean(value));
     await db.delete(userRoleAssignmentsTable).where(inArray(userRoleAssignmentsTable.userId, userIds));
     await db.delete(userDataScopesTable).where(inArray(userDataScopesTable.userId, userIds));
     await db.delete(auditLogsTable).where(inArray(auditLogsTable.userId, userIds));
   }
   if (branchId !== undefined) {
     await db.delete(branchTransactionsTable).where(eq(branchTransactionsTable.branchId, branchId));
+    await db.delete(operationShiftsTable).where(eq(operationShiftsTable.branchId, branchId));
   }
   if (locationId || outsideLocationId) {
     const locationIds = [locationId, outsideLocationId].filter((value): value is string => Boolean(value));
@@ -248,7 +307,11 @@ after(async () => {
     ));
   }
   if (requester || admin) {
-    const userIds = [requester?.id, admin?.id].filter((value): value is string => Boolean(value));
+    const userIds = [requester?.id, admin?.id, cashier?.id, locationManager?.id].filter((value): value is string => Boolean(value));
+    if (walletCustomerId) {
+      await db.delete(transactionsTable).where(eq(transactionsTable.userId, walletCustomerId));
+      await db.delete(usersTable).where(eq(usersTable.id, walletCustomerId));
+    }
     await db.delete(appUsersTable).where(inArray(appUsersTable.id, userIds));
   }
   if (partnerId) await db.delete(partnersTable).where(eq(partnersTable.id, partnerId));
@@ -267,6 +330,11 @@ test("partner refund workflow is scoped, approved, auditable and manually proces
   const requestId = (created.body as { id: number }).id;
   assert.equal((created.body as { status: string }).status, "requested");
   assert.equal((created.body as { requestedByName: string }).requestedByName, "Partner Finance Tester");
+  const prematureProcess = await request("cashier", `/operations/refund-requests/${requestId}/process`, "POST", {
+    branchId,
+    manualReference: "CASHIER-EARLY",
+  });
+  assert.equal(prematureProcess.response.status, 409, "staff cannot process an unapproved refund");
   const transactionList = await request("partner", `/operations/transactions?branchId=${branchId}`);
   assert.equal(transactionList.response.status, 200);
   const payment = (transactionList.body as { id: number; refundableAmount: number; pendingRefundAmount: number }[])
@@ -303,19 +371,85 @@ test("partner refund workflow is scoped, approved, auditable and manually proces
   assert.equal((approved.body as { reviewedByName: string }).reviewedByName, "Super Admin Reviewer");
   assert.equal((approved.body as { decisionNote: string }).decisionNote, "Reviewed transaction evidence.");
 
-  const processed = await request("admin", `/operations/refund-requests/${requestId}/process`, "POST", {
+  const noShift = await request("cashier", `/operations/refund-requests/${requestId}/process`, "POST", {
     branchId,
-    manualReference: `MANUAL-${runId}`,
+    manualReference: `CASH-${runId}`,
+  });
+  assert.equal(noShift.response.status, 409, "station completion requires an open personal shift");
+  const outsideBranch = await request("cashier", `/operations/refund-requests/${requestId}/process`, "POST", {
+    branchId: 999999,
+    manualReference: `OUTSIDE-${runId}`,
+  });
+  assert.equal(outsideBranch.response.status, 404, "branch middleware blocks processing outside assigned scope");
+
+  const openedCashierShift = await request("cashier", "/operations/shifts/open", "POST", {
+    branchId,
+    openingCash: 100,
+  });
+  assert.equal(openedCashierShift.response.status, 201);
+  openShiftId = (openedCashierShift.body as { id: number }).id;
+  const processed = await request("cashier", `/operations/refund-requests/${requestId}/process`, "POST", {
+    branchId,
+    manualReference: `CASH-${runId}`,
   });
   assert.equal(processed.response.status, 200);
   assert.equal((processed.body as { status: string }).status, "processed");
-  assert.equal((processed.body as { processedReference: string }).processedReference, `MANUAL-${runId}`);
+  assert.equal((processed.body as { processedReference: string }).processedReference, `CASH-${runId}`);
+  assert.equal((processed.body as { processedByName: string }).processedByName, "Station Cashier");
+  assert.equal((processed.body as { processedShiftId: number }).processedShiftId, openShiftId);
+  assert.ok((processed.body as { processedAt: string }).processedAt);
 
   const denied = await request("partner", `/operations/refund-requests/${requestId}/process`, "POST", {
     branchId,
     manualReference: "PARTNER-MUST-NOT-PROCESS",
   });
   assert.equal(denied.response.status, 403);
+  const replay = await request("cashier", `/operations/refund-requests/${requestId}/process`, "POST", {
+    branchId,
+    manualReference: `CASH-${runId}`,
+  });
+  assert.equal(replay.response.status, 200, "repeated completion with the same reference is idempotent");
+  const refundTransactions = await db.select().from(branchTransactionsTable).where(and(
+    eq(branchTransactionsTable.originalTransactionId, originalTransactionId!),
+    eq(branchTransactionsTable.transactionType, "refund"),
+  ));
+  assert.equal(refundTransactions.length, 1);
+  assert.equal(refundTransactions[0]?.shiftId, openShiftId);
+  assert.equal(refundTransactions[0]?.actorId, cashier.id);
+  const cashierShift = await request("cashier", `/operations/shifts?branchId=${branchId}`);
+  assert.equal((cashierShift.body as { totals: { refunds: number; expectedCash: number } }).totals.refunds, 30);
+  assert.equal((cashierShift.body as { totals: { refunds: number; expectedCash: number } }).totals.expectedCash, 70);
+
+  const walletRequest = await request("partner", `/operations/transactions/${walletTransactionId}/refund-requests`, "POST", {
+    branchId,
+    amount: 20,
+    reason: "Wallet refund from station",
+    idempotencyKey: `wallet-refund-${runId}`,
+  });
+  assert.equal(walletRequest.response.status, 201);
+  const walletRequestId = (walletRequest.body as { id: number }).id;
+  const walletApproved = await request("admin", `/operations/refund-requests/${walletRequestId}/approve`, "POST", {
+    branchId,
+    note: "Wallet refund approved.",
+  });
+  assert.equal(walletApproved.response.status, 200);
+  const managerShift = await request("manager", "/operations/shifts/open", "POST", {
+    branchId,
+    openingCash: 0,
+  });
+  assert.equal(managerShift.response.status, 201);
+  const locationManagerShiftId = (managerShift.body as { id: number }).id;
+  const walletProcessed = await request("manager", `/operations/refund-requests/${walletRequestId}/process`, "POST", {
+    branchId,
+    manualReference: `WALLET-${runId}`,
+  });
+  assert.equal(walletProcessed.response.status, 200);
+  assert.equal((walletProcessed.body as { processedByName: string }).processedByName, "Location Manager");
+  assert.equal((walletProcessed.body as { processedShiftId: number }).processedShiftId, locationManagerShiftId);
+  const [walletAfterRefund] = await db.select().from(usersTable).where(eq(usersTable.id, walletCustomerId!));
+  assert.equal(Number(walletAfterRefund?.walletBalance), 30);
+  const walletLedger = await db.select().from(transactionsTable).where(eq(transactionsTable.userId, walletCustomerId!));
+  assert.equal(walletLedger.length, 1);
 
   const rejectedRequest = await request("partner", `/operations/transactions/${originalTransactionId}/refund-requests`, "POST", {
     branchId,
@@ -332,10 +466,25 @@ test("partner refund workflow is scoped, approved, auditable and manually proces
   assert.equal(rejected.response.status, 200);
   assert.equal((rejected.body as { status: string }).status, "rejected");
   assert.equal((rejected.body as { decisionNote: string }).decisionNote, "Evidence does not match the payment.");
+  const rejectedProcess = await request("cashier", `/operations/refund-requests/${rejectedId}/process`, "POST", {
+    branchId,
+    manualReference: "REJECTED-MUST-NOT-PROCESS",
+  });
+  assert.equal(rejectedProcess.response.status, 409);
 
   const listed = await request("partner", `/operations/refund-requests?branchId=${branchId}`);
   assert.equal(listed.response.status, 200);
-  assert.equal((listed.body as { id: number }[]).length, 2);
+  assert.equal((listed.body as { id: number }[]).length, 3);
+  const visibleToPartner = (listed.body as { id: number; processedByName: string | null; processedShiftId: number | null }[])
+    .find((row) => row.id === requestId);
+  assert.equal(visibleToPartner?.processedByName, "Station Cashier");
+  assert.equal(visibleToPartner?.processedShiftId, openShiftId);
+  const adminHistory = await request("admin", `/operations/refund-requests?branchId=${branchId}&status=processed`);
+  assert.equal(adminHistory.response.status, 200);
+  const visibleToAdmin = (adminHistory.body as { id: number; processedByName: string | null; processedReference: string | null }[])
+    .find((row) => row.id === requestId);
+  assert.equal(visibleToAdmin?.processedByName, "Station Cashier");
+  assert.equal(visibleToAdmin?.processedReference, `CASH-${runId}`);
 });
 
 test("cash settings are location-scoped and never expose or rewrite provider fields", async () => {

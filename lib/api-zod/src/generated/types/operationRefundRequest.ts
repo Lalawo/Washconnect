@@ -33,4 +33,10 @@ export interface OperationRefundRequest {
   reviewedAt: Date | null;
   /** @nullable */
   processedReference: string | null;
+  /** @nullable */
+  processedByName: string | null;
+  /** @nullable */
+  processedAt: Date | null;
+  /** @nullable */
+  processedShiftId: number | null;
 }
