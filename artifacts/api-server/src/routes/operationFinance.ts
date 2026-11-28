@@ -28,8 +28,9 @@ import {
   usersTable,
   washOrdersTable,
 } from "@workspace/db";
-import { and, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, desc, eq, exists, gte, ilike, inArray, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
+import { alias } from "drizzle-orm/pg-core";
 import type { AccessContext } from "../lib/access-control";
 
 const router: IRouter = Router();
@@ -559,14 +560,70 @@ router.get("/operations/refund-requests", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+  if (!Number.isSafeInteger(parsed.data.limit) || !Number.isSafeInteger(parsed.data.offset)) {
+    res.status(400).json({ error: "Số bản ghi hoặc vị trí trang không hợp lệ." });
+    return;
+  }
+  if (!parsed.data.branchId && !isPlatformAdmin(res)) {
+    res.status(403).json({ error: "Cần chọn chi nhánh trong phạm vi được cấp quyền." });
+    return;
+  }
+  const requestedFrom = parsed.data.requestedFrom
+    ? parseBusinessDate(parsed.data.requestedFrom)
+    : null;
+  const requestedTo = parsed.data.requestedTo
+    ? parseBusinessDate(parsed.data.requestedTo)
+    : null;
+  if (
+    (parsed.data.requestedFrom && !requestedFrom)
+    || (parsed.data.requestedTo && !requestedTo)
+    || (requestedFrom && requestedTo && requestedFrom.start > requestedTo.start)
+  ) {
+    res.status(400).json({ error: "Khoảng ngày gửi yêu cầu không hợp lệ." });
+    return;
+  }
   const filters = [
-    eq(branchTransactionsTable.branchId, parsed.data.branchId),
     eq(branchTransactionsTable.transactionType, "refund_request"),
   ];
+  if (parsed.data.branchId) {
+    filters.push(eq(branchTransactionsTable.branchId, parsed.data.branchId));
+  }
   if (parsed.data.status) filters.push(eq(branchTransactionsTable.status, parsed.data.status));
-  const rows = await db.select().from(branchTransactionsTable).where(and(...filters))
-    .orderBy(desc(branchTransactionsTable.createdAt)).limit(100);
-  res.json(ListOperationRefundRequestsResponse.parse(await serializeRefundRequests(rows)));
+  if (requestedFrom) filters.push(gte(branchTransactionsTable.createdAt, requestedFrom.start));
+  if (requestedTo) filters.push(lt(branchTransactionsTable.createdAt, requestedTo.end));
+  const search = parsed.data.q?.trim();
+  if (search) {
+    const originalTransaction = alias(branchTransactionsTable, "original_refund_transaction");
+    const numericId = /^\d+$/.test(search) ? Number(search) : null;
+    const matches = [
+      ilike(branchTransactionsTable.publicId, `%${search}%`),
+      exists(db.select({ id: originalTransaction.id }).from(originalTransaction).where(and(
+        eq(originalTransaction.id, branchTransactionsTable.originalTransactionId),
+        ilike(originalTransaction.publicId, `%${search}%`),
+      ))),
+      ...(numericId !== null && Number.isSafeInteger(numericId)
+        ? [
+          eq(branchTransactionsTable.id, numericId),
+          eq(branchTransactionsTable.originalTransactionId, numericId),
+        ]
+        : []),
+    ];
+    filters.push(or(...matches)!);
+  }
+  const where = and(...filters);
+  const [countRow] = await db.select({
+    total: sql<number>`count(*)::int`,
+  }).from(branchTransactionsTable).where(where);
+  const rows = await db.select().from(branchTransactionsTable).where(where)
+    .orderBy(desc(branchTransactionsTable.createdAt), desc(branchTransactionsTable.id))
+    .limit(parsed.data.limit)
+    .offset(parsed.data.offset);
+  res.json(ListOperationRefundRequestsResponse.parse({
+    items: await serializeRefundRequests(rows),
+    total: Number(countRow?.total ?? 0),
+    limit: parsed.data.limit,
+    offset: parsed.data.offset,
+  }));
 });
 
 router.post("/operations/transactions/:id/refund-requests", async (req, res): Promise<void> => {

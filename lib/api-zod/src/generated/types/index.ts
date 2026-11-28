@@ -444,6 +444,7 @@ export * from './operationRefundInput';
 export * from './operationRefundProcessInput';
 export * from './operationRefundRequest';
 export * from './operationRefundRequestInput';
+export * from './operationRefundRequestPage';
 export * from './operationRefundRequestPaymentMethod';
 export * from './operationRefundRequestStatus';
 export * from './operationService';

@@ -328,6 +328,7 @@ test("partner refund workflow is scoped, approved, auditable and manually proces
   });
   assert.equal(created.response.status, 201);
   const requestId = (created.body as { id: number }).id;
+  const requestPublicId = (created.body as { publicId: string }).publicId;
   assert.equal((created.body as { status: string }).status, "requested");
   assert.equal((created.body as { requestedByName: string }).requestedByName, "Partner Finance Tester");
   const prematureProcess = await request("cashier", `/operations/refund-requests/${requestId}/process`, "POST", {
@@ -352,6 +353,8 @@ test("partner refund workflow is scoped, approved, auditable and manually proces
 
   const unauthorizedList = await request("partner", `/operations/refund-requests?branchId=999999`);
   assert.equal(unauthorizedList.response.status, 404);
+  const missingPartnerBranch = await request("partner", "/operations/refund-requests");
+  assert.equal(missingPartnerBranch.response.status, 403, "partner search must always be branch-scoped");
   const bypass = await request("partner", `/operations/transactions/${originalTransactionId}/refund`, "POST", {
     branchId,
     amount: 10,
@@ -472,19 +475,60 @@ test("partner refund workflow is scoped, approved, auditable and manually proces
   });
   assert.equal(rejectedProcess.response.status, 409);
 
-  const listed = await request("partner", `/operations/refund-requests?branchId=${branchId}`);
+  const listed = await request("partner", `/operations/refund-requests?branchId=${branchId}&limit=2&offset=0`);
   assert.equal(listed.response.status, 200);
-  assert.equal((listed.body as { id: number }[]).length, 3);
-  const visibleToPartner = (listed.body as { id: number; processedByName: string | null; processedShiftId: number | null }[])
-    .find((row) => row.id === requestId);
+  const firstPage = listed.body as { items: { id: number }[]; total: number; limit: number; offset: number };
+  assert.equal(firstPage.items.length, 2);
+  assert.equal(firstPage.total, 3);
+  assert.equal(firstPage.limit, 2);
+  assert.equal(firstPage.offset, 0);
+  const secondPage = await request("partner", `/operations/refund-requests?branchId=${branchId}&limit=2&offset=2`);
+  assert.equal(secondPage.response.status, 200);
+  const secondPageItems = (secondPage.body as { items: { id: number }[]; total: number }).items;
+  assert.equal(secondPageItems.length, 1);
+  assert.equal((secondPage.body as { total: number }).total, 3);
+  assert.equal(new Set([...firstPage.items, ...secondPageItems].map((row) => row.id)).size, 3, "pages must not overlap");
+  const pastLastPage = await request("partner", `/operations/refund-requests?branchId=${branchId}&limit=2&offset=4`);
+  assert.equal(pastLastPage.response.status, 200);
+  assert.deepEqual((pastLastPage.body as { items: unknown[] }).items, []);
+  assert.equal((pastLastPage.body as { total: number }).total, 3);
+  const oversizedPage = await request("partner", `/operations/refund-requests?branchId=${branchId}&limit=101`);
+  assert.equal(oversizedPage.response.status, 400);
+
+  const requestedDate = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Ho_Chi_Minh",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+  const searchedRequest = await request("partner", `/operations/refund-requests?branchId=${branchId}&q=${encodeURIComponent(requestPublicId)}&requestedFrom=${requestedDate}&requestedTo=${requestedDate}`);
+  assert.equal(searchedRequest.response.status, 200);
+  const requestedResult = (searchedRequest.body as { items: { id: number }[]; total: number });
+  assert.equal(requestedResult.total, 1);
+  assert.equal(requestedResult.items[0]?.id, requestId);
+  const emptySearch = await request("partner", `/operations/refund-requests?branchId=${branchId}&q=missing-refund-${runId}`);
+  assert.equal((emptySearch.body as { items: unknown[]; total: number }).total, 0);
+  assert.deepEqual((emptySearch.body as { items: unknown[] }).items, []);
+
+  const visibleToPartner = (searchedRequest.body as { items: { id: number; processedByName: string | null; processedShiftId: number | null }[] }).items[0];
+  assert.equal(visibleToPartner?.id, requestId);
   assert.equal(visibleToPartner?.processedByName, "Station Cashier");
   assert.equal(visibleToPartner?.processedShiftId, openShiftId);
   const adminHistory = await request("admin", `/operations/refund-requests?branchId=${branchId}&status=processed`);
   assert.equal(adminHistory.response.status, 200);
-  const visibleToAdmin = (adminHistory.body as { id: number; processedByName: string | null; processedReference: string | null }[])
+  const visibleToAdmin = (adminHistory.body as { items: { id: number; processedByName: string | null; processedReference: string | null }[] }).items
     .find((row) => row.id === requestId);
   assert.equal(visibleToAdmin?.processedByName, "Station Cashier");
   assert.equal(visibleToAdmin?.processedReference, `CASH-${runId}`);
+  const networkSearch = await request("admin", `/operations/refund-requests?q=${encodeURIComponent(`FIN-PAY-${runId}`)}&status=processed&limit=10&offset=0`);
+  assert.equal(networkSearch.response.status, 200, "Super Admin can search network-wide without selecting a branch");
+  const networkPage = networkSearch.body as { items: { id: number; branchId: number; originalTransactionPublicId: string | null }[]; total: number };
+  assert.equal(networkPage.total, 1);
+  assert.equal(networkPage.items[0]?.id, requestId);
+  assert.equal(networkPage.items[0]?.branchId, branchId);
+  assert.equal(networkPage.items[0]?.originalTransactionPublicId, `FIN-PAY-${runId}`);
+  const invalidDateRange = await request("admin", "/operations/refund-requests?requestedFrom=2026-11-29&requestedTo=2026-11-28");
+  assert.equal(invalidDateRange.response.status, 400);
 });
 
 test("cash settings are location-scoped and never expose or rewrite provider fields", async () => {

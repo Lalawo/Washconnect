@@ -9,8 +9,33 @@ import type { ListOperationRefundRequestsStatus } from './listOperationRefundReq
 
 export type ListOperationRefundRequestsParams = {
 /**
+ * Optional branch filter for Super Admin. Required for partner and station users.
  * @minimum 1
  */
-branchId: number;
+branchId?: number;
 status?: ListOperationRefundRequestsStatus;
+/**
+ * Match refund request ID or original transaction ID
+ * @maxLength 120
+ */
+q?: string;
+/**
+ * Inclusive request date in Vietnam local time
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+requestedFrom?: string;
+/**
+ * Inclusive request date in Vietnam local time
+ * @pattern ^\d{4}-\d{2}-\d{2}$
+ */
+requestedTo?: string;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
 };

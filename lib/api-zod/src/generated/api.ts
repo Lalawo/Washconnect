@@ -11042,21 +11042,43 @@ export const ListOperationTransactionsResponse = zod.array(ListOperationTransact
 
 
 /**
- * @summary List refund requests for one authorized branch
+ * @summary Search and page through refund requests in the user's authorized scope
  */
+
+export const listOperationRefundRequestsQueryQMax = 120;
+
+export const listOperationRefundRequestsQueryRequestedFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listOperationRefundRequestsQueryRequestedToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listOperationRefundRequestsQueryLimitDefault = 25;
+export const listOperationRefundRequestsQueryLimitMax = 100;
+
+export const listOperationRefundRequestsQueryOffsetDefault = 0;
+export const listOperationRefundRequestsQueryOffsetMin = 0;
 
 
 
 export const ListOperationRefundRequestsQueryParams = zod.object({
-  "branchId": zod.coerce.number().min(1),
-  "status": zod.enum(['requested', 'approved', 'rejected', 'processed']).optional()
+  "branchId": zod.coerce.number().min(1).optional().describe('Optional branch filter for Super Admin. Required for partner and station users.'),
+  "status": zod.enum(['requested', 'approved', 'rejected', 'processed']).optional(),
+  "q": zod.coerce.string().max(listOperationRefundRequestsQueryQMax).optional().describe('Match refund request ID or original transaction ID'),
+  "requestedFrom": zod.coerce.string().regex(listOperationRefundRequestsQueryRequestedFromRegExp).optional().describe('Inclusive request date in Vietnam local time'),
+  "requestedTo": zod.coerce.string().regex(listOperationRefundRequestsQueryRequestedToRegExp).optional().describe('Inclusive request date in Vietnam local time'),
+  "limit": zod.coerce.number().min(1).max(listOperationRefundRequestsQueryLimitMax).default(listOperationRefundRequestsQueryLimitDefault),
+  "offset": zod.coerce.number().min(listOperationRefundRequestsQueryOffsetMin).default(listOperationRefundRequestsQueryOffsetDefault)
 })
 
-export const listOperationRefundRequestsResponseAmountExclusiveMin = 0;
+export const listOperationRefundRequestsResponseItemsItemAmountExclusiveMin = 0;
+
+export const listOperationRefundRequestsResponseTotalMin = 0;
+
+export const listOperationRefundRequestsResponseLimitMax = 100;
+
+export const listOperationRefundRequestsResponseOffsetMin = 0;
 
 
 
-export const ListOperationRefundRequestsResponseItem = zod.object({
+export const ListOperationRefundRequestsResponse = zod.object({
+  "items": zod.array(zod.object({
   "id": zod.number(),
   "publicId": zod.string(),
   "branchId": zod.number(),
@@ -11064,7 +11086,7 @@ export const ListOperationRefundRequestsResponseItem = zod.object({
   "originalTransactionPublicId": zod.string().nullable(),
   "customerId": zod.number().nullable(),
   "paymentMethod": zod.enum(['cash', 'qr', 'wallet', 'package', 'corporate']),
-  "amount": zod.number().gt(listOperationRefundRequestsResponseAmountExclusiveMin),
+  "amount": zod.number().gt(listOperationRefundRequestsResponseItemsItemAmountExclusiveMin),
   "reason": zod.string(),
   "status": zod.enum(['requested', 'approved', 'rejected', 'processed']),
   "requestedByName": zod.string().nullable(),
@@ -11076,8 +11098,11 @@ export const ListOperationRefundRequestsResponseItem = zod.object({
   "processedByName": zod.string().nullable(),
   "processedAt": zod.coerce.date().nullable(),
   "processedShiftId": zod.number().nullable()
+})),
+  "total": zod.number().min(listOperationRefundRequestsResponseTotalMin),
+  "limit": zod.number().min(1).max(listOperationRefundRequestsResponseLimitMax),
+  "offset": zod.number().min(listOperationRefundRequestsResponseOffsetMin)
 })
-export const ListOperationRefundRequestsResponse = zod.array(ListOperationRefundRequestsResponseItem)
 
 
 /**

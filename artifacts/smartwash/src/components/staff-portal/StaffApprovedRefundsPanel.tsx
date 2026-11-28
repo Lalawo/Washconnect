@@ -36,7 +36,7 @@ export function StaffApprovedRefundsPanel({
       refetchOnWindowFocus: true,
     },
   });
-  const refundParams = { branchId };
+  const refundParams = { branchId, limit: 100, offset: 0 };
   const refundQuery = useListOperationRefundRequests(refundParams, {
     query: {
       queryKey: getListOperationRefundRequestsQueryKey(refundParams),
@@ -49,7 +49,7 @@ export function StaffApprovedRefundsPanel({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const shift = shiftQuery.data;
-  const requests = refundQuery.data ?? [];
+  const requests = refundQuery.data?.items ?? [];
 
   const completeRefund = async (id: number) => {
     const manualReference = references[id]?.trim() ?? "";

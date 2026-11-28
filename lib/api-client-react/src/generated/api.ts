@@ -207,6 +207,7 @@ import type {
   OperationRefundProcessInput,
   OperationRefundRequest,
   OperationRefundRequestInput,
+  OperationRefundRequestPage,
   OperationService,
   OperationServiceInput,
   OperationServiceUpdate,
@@ -20218,7 +20219,7 @@ export function useListOperationTransactions<TData = Awaited<ReturnType<typeof l
 
 
 
-export const getListOperationRefundRequestsUrl = (params: ListOperationRefundRequestsParams,) => {
+export const getListOperationRefundRequestsUrl = (params?: ListOperationRefundRequestsParams,) => {
   const normalizedParams = new URLSearchParams();
 
   Object.entries(params || {}).forEach(([key, value]) => {
@@ -20234,11 +20235,11 @@ export const getListOperationRefundRequestsUrl = (params: ListOperationRefundReq
 }
 
 /**
- * @summary List refund requests for one authorized branch
+ * @summary Search and page through refund requests in the user's authorized scope
  */
-export const listOperationRefundRequests = async (params: ListOperationRefundRequestsParams, options?: RequestInit): Promise<OperationRefundRequest[]> => {
+export const listOperationRefundRequests = async (params?: ListOperationRefundRequestsParams, options?: RequestInit): Promise<OperationRefundRequestPage> => {
 
-  return customFetch<OperationRefundRequest[]>(getListOperationRefundRequestsUrl(params),
+  return customFetch<OperationRefundRequestPage>(getListOperationRefundRequestsUrl(params),
   {
     ...options,
     method: 'GET'
@@ -20258,7 +20259,7 @@ export const getListOperationRefundRequestsQueryKey = (params?: ListOperationRef
     }
 
 
-export const getListOperationRefundRequestsQueryOptions = <TData = Awaited<ReturnType<typeof listOperationRefundRequests>>, TError = ErrorType<unknown>>(params: ListOperationRefundRequestsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOperationRefundRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+export const getListOperationRefundRequestsQueryOptions = <TData = Awaited<ReturnType<typeof listOperationRefundRequests>>, TError = ErrorType<unknown>>(params?: ListOperationRefundRequestsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOperationRefundRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 ) => {
 
 const {query: queryOptions, request: requestOptions} = options ?? {};
@@ -20281,11 +20282,11 @@ export type ListOperationRefundRequestsQueryError = ErrorType<unknown>
 
 
 /**
- * @summary List refund requests for one authorized branch
+ * @summary Search and page through refund requests in the user's authorized scope
  */
 
 export function useListOperationRefundRequests<TData = Awaited<ReturnType<typeof listOperationRefundRequests>>, TError = ErrorType<unknown>>(
- params: ListOperationRefundRequestsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOperationRefundRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+ params?: ListOperationRefundRequestsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOperationRefundRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
 
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
