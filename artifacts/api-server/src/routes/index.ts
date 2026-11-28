@@ -35,6 +35,7 @@ import washModelsRouter from "./washModels";
 import customerPortalRouter from "./customerPortal";
 import incidentsRouter from "./incidents";
 import masterDataDuplicatesRouter from "./masterDataDuplicates";
+import vehicleTypeProfilesRouter from "./vehicleTypeProfiles";
 import { requireActivePortalUser, requirePermission } from "../lib/access-control";
 
 const router: IRouter = Router();
@@ -46,6 +47,7 @@ router.use(requireActivePortalUser);
 router.use(masterDataImportRouter);
 router.use(masterDataDuplicatesRouter);
 router.use(tenancyRouter);
+router.use(vehicleTypeProfilesRouter);
 router.use(geographyRouter);
 router.use(locationConfigurationRouter);
 router.use(paymentConfigurationRouter);

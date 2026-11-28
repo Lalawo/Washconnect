@@ -752,6 +752,191 @@ export const UpdateBrandResponse = zod.object({
 
 
 /**
+ * @summary List vehicle type profiles
+ */
+export const listVehicleTypeProfilesResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listVehicleTypeProfilesResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const ListVehicleTypeProfilesResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "typeCode": zod.string(),
+  "typeName": zod.string(),
+  "vehicleClass": zod.enum(['motorcycle', 'car', 'commercial']),
+  "washTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "bodyStyle": zod.enum(['standard_motorcycle', 'scooter', 'sport_motorcycle', 'sedan', 'hatchback', 'coupe', 'suv', 'mpv', 'pickup', 'van', 'light_truck', 'heavy_truck', 'bus', 'other']),
+  "description": zod.string(),
+  "seatCountMin": zod.number().nullable(),
+  "seatCountMax": zod.number().nullable(),
+  "lengthMm": zod.number().nullable(),
+  "widthMm": zod.number().nullable(),
+  "heightMm": zod.number().nullable(),
+  "maxPayloadKg": zod.number().nullable(),
+  "maxGrossWeightKg": zod.number().nullable(),
+  "supportedWashModels": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])),
+  "requiresManualInspection": zod.boolean(),
+  "oversized": zod.boolean(),
+  "handlingNotes": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "effectiveFrom": zod.string().regex(listVehicleTypeProfilesResponseEffectiveFromRegExp).nullable(),
+  "effectiveTo": zod.string().regex(listVehicleTypeProfilesResponseEffectiveToRegExp).nullable(),
+  "sortOrder": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+export const ListVehicleTypeProfilesResponse = zod.array(ListVehicleTypeProfilesResponseItem)
+
+
+/**
+ * @summary Create a vehicle type profile
+ */
+export const createVehicleTypeProfileBodyTypeCodeMin = 2;
+export const createVehicleTypeProfileBodyTypeCodeMax = 50;
+
+export const createVehicleTypeProfileBodyTypeNameMin = 2;
+export const createVehicleTypeProfileBodyTypeNameMax = 150;
+
+export const createVehicleTypeProfileBodyDescriptionMax = 1000;
+
+export const createVehicleTypeProfileBodySeatCountMinMax = 100;
+
+export const createVehicleTypeProfileBodySeatCountMaxMax = 100;
+
+export const createVehicleTypeProfileBodyLengthMmMax = 30000;
+
+export const createVehicleTypeProfileBodyWidthMmMax = 6000;
+
+export const createVehicleTypeProfileBodyHeightMmMax = 8000;
+
+export const createVehicleTypeProfileBodyMaxPayloadKgMax = 100000;
+
+export const createVehicleTypeProfileBodyMaxGrossWeightKgMax = 100000;
+
+
+export const createVehicleTypeProfileBodyHandlingNotesMax = 1000;
+
+export const createVehicleTypeProfileBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createVehicleTypeProfileBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createVehicleTypeProfileBodySortOrderMin = 0;
+
+
+
+export const CreateVehicleTypeProfileBody = zod.object({
+  "typeCode": zod.string().min(createVehicleTypeProfileBodyTypeCodeMin).max(createVehicleTypeProfileBodyTypeCodeMax),
+  "typeName": zod.string().min(createVehicleTypeProfileBodyTypeNameMin).max(createVehicleTypeProfileBodyTypeNameMax),
+  "vehicleClass": zod.enum(['motorcycle', 'car', 'commercial']),
+  "washTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "bodyStyle": zod.enum(['standard_motorcycle', 'scooter', 'sport_motorcycle', 'sedan', 'hatchback', 'coupe', 'suv', 'mpv', 'pickup', 'van', 'light_truck', 'heavy_truck', 'bus', 'other']),
+  "description": zod.string().max(createVehicleTypeProfileBodyDescriptionMax),
+  "seatCountMin": zod.number().min(1).max(createVehicleTypeProfileBodySeatCountMinMax).nullable(),
+  "seatCountMax": zod.number().min(1).max(createVehicleTypeProfileBodySeatCountMaxMax).nullable(),
+  "lengthMm": zod.number().min(1).max(createVehicleTypeProfileBodyLengthMmMax).nullable(),
+  "widthMm": zod.number().min(1).max(createVehicleTypeProfileBodyWidthMmMax).nullable(),
+  "heightMm": zod.number().min(1).max(createVehicleTypeProfileBodyHeightMmMax).nullable(),
+  "maxPayloadKg": zod.number().min(1).max(createVehicleTypeProfileBodyMaxPayloadKgMax).nullable(),
+  "maxGrossWeightKg": zod.number().min(1).max(createVehicleTypeProfileBodyMaxGrossWeightKgMax).nullable(),
+  "supportedWashModels": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])).min(1),
+  "requiresManualInspection": zod.boolean(),
+  "oversized": zod.boolean(),
+  "handlingNotes": zod.string().max(createVehicleTypeProfileBodyHandlingNotesMax),
+  "status": zod.enum(['active', 'suspended']),
+  "effectiveFrom": zod.string().regex(createVehicleTypeProfileBodyEffectiveFromRegExp).nullable(),
+  "effectiveTo": zod.string().regex(createVehicleTypeProfileBodyEffectiveToRegExp).nullable(),
+  "sortOrder": zod.number().min(createVehicleTypeProfileBodySortOrderMin)
+})
+
+
+/**
+ * @summary Update a vehicle type profile
+ */
+export const UpdateVehicleTypeProfileParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateVehicleTypeProfileBodyTypeNameMin = 2;
+export const updateVehicleTypeProfileBodyTypeNameMax = 150;
+
+export const updateVehicleTypeProfileBodyDescriptionMax = 1000;
+
+export const updateVehicleTypeProfileBodySeatCountMinMax = 100;
+
+export const updateVehicleTypeProfileBodySeatCountMaxMax = 100;
+
+export const updateVehicleTypeProfileBodyLengthMmMax = 30000;
+
+export const updateVehicleTypeProfileBodyWidthMmMax = 6000;
+
+export const updateVehicleTypeProfileBodyHeightMmMax = 8000;
+
+export const updateVehicleTypeProfileBodyMaxPayloadKgMax = 100000;
+
+export const updateVehicleTypeProfileBodyMaxGrossWeightKgMax = 100000;
+
+
+export const updateVehicleTypeProfileBodyHandlingNotesMax = 1000;
+
+export const updateVehicleTypeProfileBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateVehicleTypeProfileBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateVehicleTypeProfileBodySortOrderMin = 0;
+
+
+
+export const UpdateVehicleTypeProfileBody = zod.object({
+  "typeName": zod.string().min(updateVehicleTypeProfileBodyTypeNameMin).max(updateVehicleTypeProfileBodyTypeNameMax).optional(),
+  "vehicleClass": zod.enum(['motorcycle', 'car', 'commercial']).optional(),
+  "washTypeCode": zod.enum(['MOTORCYCLE', 'CAR']).optional(),
+  "bodyStyle": zod.enum(['standard_motorcycle', 'scooter', 'sport_motorcycle', 'sedan', 'hatchback', 'coupe', 'suv', 'mpv', 'pickup', 'van', 'light_truck', 'heavy_truck', 'bus', 'other']).optional(),
+  "description": zod.string().max(updateVehicleTypeProfileBodyDescriptionMax).optional(),
+  "seatCountMin": zod.number().min(1).max(updateVehicleTypeProfileBodySeatCountMinMax).nullish(),
+  "seatCountMax": zod.number().min(1).max(updateVehicleTypeProfileBodySeatCountMaxMax).nullish(),
+  "lengthMm": zod.number().min(1).max(updateVehicleTypeProfileBodyLengthMmMax).nullish(),
+  "widthMm": zod.number().min(1).max(updateVehicleTypeProfileBodyWidthMmMax).nullish(),
+  "heightMm": zod.number().min(1).max(updateVehicleTypeProfileBodyHeightMmMax).nullish(),
+  "maxPayloadKg": zod.number().min(1).max(updateVehicleTypeProfileBodyMaxPayloadKgMax).nullish(),
+  "maxGrossWeightKg": zod.number().min(1).max(updateVehicleTypeProfileBodyMaxGrossWeightKgMax).nullish(),
+  "supportedWashModels": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])).min(1).optional(),
+  "requiresManualInspection": zod.boolean().optional(),
+  "oversized": zod.boolean().optional(),
+  "handlingNotes": zod.string().max(updateVehicleTypeProfileBodyHandlingNotesMax).optional(),
+  "status": zod.enum(['active', 'suspended']).optional(),
+  "effectiveFrom": zod.string().regex(updateVehicleTypeProfileBodyEffectiveFromRegExp).nullish(),
+  "effectiveTo": zod.string().regex(updateVehicleTypeProfileBodyEffectiveToRegExp).nullish(),
+  "sortOrder": zod.number().min(updateVehicleTypeProfileBodySortOrderMin).optional()
+})
+
+export const updateVehicleTypeProfileResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateVehicleTypeProfileResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const UpdateVehicleTypeProfileResponse = zod.object({
+  "id": zod.string().uuid(),
+  "typeCode": zod.string(),
+  "typeName": zod.string(),
+  "vehicleClass": zod.enum(['motorcycle', 'car', 'commercial']),
+  "washTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "bodyStyle": zod.enum(['standard_motorcycle', 'scooter', 'sport_motorcycle', 'sedan', 'hatchback', 'coupe', 'suv', 'mpv', 'pickup', 'van', 'light_truck', 'heavy_truck', 'bus', 'other']),
+  "description": zod.string(),
+  "seatCountMin": zod.number().nullable(),
+  "seatCountMax": zod.number().nullable(),
+  "lengthMm": zod.number().nullable(),
+  "widthMm": zod.number().nullable(),
+  "heightMm": zod.number().nullable(),
+  "maxPayloadKg": zod.number().nullable(),
+  "maxGrossWeightKg": zod.number().nullable(),
+  "supportedWashModels": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])),
+  "requiresManualInspection": zod.boolean(),
+  "oversized": zod.boolean(),
+  "handlingNotes": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "effectiveFrom": zod.string().regex(updateVehicleTypeProfileResponseEffectiveFromRegExp).nullable(),
+  "effectiveTo": zod.string().regex(updateVehicleTypeProfileResponseEffectiveToRegExp).nullable(),
+  "sortOrder": zod.number(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
  * @summary List countries
  */
 export const ListCountriesResponseItem = zod.object({

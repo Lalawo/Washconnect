@@ -148,6 +148,13 @@
       "when": 1795841036891,
       "tag": "0020_far_prima",
       "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795846257261,
+      "tag": "0021_vehicle_type_profiles",
+      "breakpoints": true
     }
   ]
 }

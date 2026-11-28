@@ -87,7 +87,7 @@ const adminNavigation: NavigationSection[] = [
   ] },
   { title: "07. Service & Product Configuration", description: "Mô hình rửa, dịch vụ chuẩn và phạm vi áp dụng.", items: [
     menuItem("Wash Models", "/configuration/wash-models", Droplets),
-    unavailableMenuItem("Vehicle Types", CarFront),
+    menuItem("Vehicle Types", "/configuration/vehicle-configuration/types", CarFront),
     menuItem("Service Categories", "/configuration/services/categories", Tags),
     menuItem("Services & Applicability", "/configuration/services/details", Tags),
     menuItem("Service Add-ons", "/configuration/services/add-ons", Tags),

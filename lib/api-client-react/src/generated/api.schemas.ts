@@ -3570,6 +3570,360 @@ export interface BrandUpdateInput {
   status?: BrandUpdateInputStatus;
 }
 
+export type VehicleTypeProfileVehicleClass = typeof VehicleTypeProfileVehicleClass[keyof typeof VehicleTypeProfileVehicleClass];
+
+
+export const VehicleTypeProfileVehicleClass = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type VehicleTypeProfileWashTypeCode = typeof VehicleTypeProfileWashTypeCode[keyof typeof VehicleTypeProfileWashTypeCode];
+
+
+export const VehicleTypeProfileWashTypeCode = {
+  MOTORCYCLE: 'MOTORCYCLE',
+  CAR: 'CAR',
+} as const;
+
+export type VehicleTypeProfileBodyStyle = typeof VehicleTypeProfileBodyStyle[keyof typeof VehicleTypeProfileBodyStyle];
+
+
+export const VehicleTypeProfileBodyStyle = {
+  standard_motorcycle: 'standard_motorcycle',
+  scooter: 'scooter',
+  sport_motorcycle: 'sport_motorcycle',
+  sedan: 'sedan',
+  hatchback: 'hatchback',
+  coupe: 'coupe',
+  suv: 'suv',
+  mpv: 'mpv',
+  pickup: 'pickup',
+  van: 'van',
+  light_truck: 'light_truck',
+  heavy_truck: 'heavy_truck',
+  bus: 'bus',
+  other: 'other',
+} as const;
+
+export type VehicleTypeProfileSupportedWashModelsItem = typeof VehicleTypeProfileSupportedWashModelsItem[keyof typeof VehicleTypeProfileSupportedWashModelsItem];
+
+
+export const VehicleTypeProfileSupportedWashModelsItem = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type VehicleTypeProfileStatus = typeof VehicleTypeProfileStatus[keyof typeof VehicleTypeProfileStatus];
+
+
+export const VehicleTypeProfileStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface VehicleTypeProfile {
+  id: string;
+  typeCode: string;
+  typeName: string;
+  vehicleClass: VehicleTypeProfileVehicleClass;
+  washTypeCode: VehicleTypeProfileWashTypeCode;
+  bodyStyle: VehicleTypeProfileBodyStyle;
+  description: string;
+  /** @nullable */
+  seatCountMin: number | null;
+  /** @nullable */
+  seatCountMax: number | null;
+  /** @nullable */
+  lengthMm: number | null;
+  /** @nullable */
+  widthMm: number | null;
+  /** @nullable */
+  heightMm: number | null;
+  /** @nullable */
+  maxPayloadKg: number | null;
+  /** @nullable */
+  maxGrossWeightKg: number | null;
+  supportedWashModels: VehicleTypeProfileSupportedWashModelsItem[];
+  requiresManualInspection: boolean;
+  oversized: boolean;
+  handlingNotes: string;
+  status: VehicleTypeProfileStatus;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveFrom: string | null;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo: string | null;
+  sortOrder: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type VehicleTypeProfileInputVehicleClass = typeof VehicleTypeProfileInputVehicleClass[keyof typeof VehicleTypeProfileInputVehicleClass];
+
+
+export const VehicleTypeProfileInputVehicleClass = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type VehicleTypeProfileInputWashTypeCode = typeof VehicleTypeProfileInputWashTypeCode[keyof typeof VehicleTypeProfileInputWashTypeCode];
+
+
+export const VehicleTypeProfileInputWashTypeCode = {
+  MOTORCYCLE: 'MOTORCYCLE',
+  CAR: 'CAR',
+} as const;
+
+export type VehicleTypeProfileInputBodyStyle = typeof VehicleTypeProfileInputBodyStyle[keyof typeof VehicleTypeProfileInputBodyStyle];
+
+
+export const VehicleTypeProfileInputBodyStyle = {
+  standard_motorcycle: 'standard_motorcycle',
+  scooter: 'scooter',
+  sport_motorcycle: 'sport_motorcycle',
+  sedan: 'sedan',
+  hatchback: 'hatchback',
+  coupe: 'coupe',
+  suv: 'suv',
+  mpv: 'mpv',
+  pickup: 'pickup',
+  van: 'van',
+  light_truck: 'light_truck',
+  heavy_truck: 'heavy_truck',
+  bus: 'bus',
+  other: 'other',
+} as const;
+
+export type VehicleTypeProfileInputSupportedWashModelsItem = typeof VehicleTypeProfileInputSupportedWashModelsItem[keyof typeof VehicleTypeProfileInputSupportedWashModelsItem];
+
+
+export const VehicleTypeProfileInputSupportedWashModelsItem = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type VehicleTypeProfileInputStatus = typeof VehicleTypeProfileInputStatus[keyof typeof VehicleTypeProfileInputStatus];
+
+
+export const VehicleTypeProfileInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface VehicleTypeProfileInput {
+  /**
+     * @minLength 2
+     * @maxLength 50
+     */
+  typeCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 150
+     */
+  typeName: string;
+  vehicleClass: VehicleTypeProfileInputVehicleClass;
+  washTypeCode: VehicleTypeProfileInputWashTypeCode;
+  bodyStyle: VehicleTypeProfileInputBodyStyle;
+  /** @maxLength 1000 */
+  description: string;
+  /**
+     * @minimum 1
+     * @maximum 100
+     * @nullable
+     */
+  seatCountMin: number | null;
+  /**
+     * @minimum 1
+     * @maximum 100
+     * @nullable
+     */
+  seatCountMax: number | null;
+  /**
+     * @minimum 1
+     * @maximum 30000
+     * @nullable
+     */
+  lengthMm: number | null;
+  /**
+     * @minimum 1
+     * @maximum 6000
+     * @nullable
+     */
+  widthMm: number | null;
+  /**
+     * @minimum 1
+     * @maximum 8000
+     * @nullable
+     */
+  heightMm: number | null;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     * @nullable
+     */
+  maxPayloadKg: number | null;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     * @nullable
+     */
+  maxGrossWeightKg: number | null;
+  /** @minItems 1 */
+  supportedWashModels: VehicleTypeProfileInputSupportedWashModelsItem[];
+  requiresManualInspection: boolean;
+  oversized: boolean;
+  /** @maxLength 1000 */
+  handlingNotes: string;
+  status: VehicleTypeProfileInputStatus;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveFrom: string | null;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo: string | null;
+  /** @minimum 0 */
+  sortOrder: number;
+}
+
+export type VehicleTypeProfileUpdateVehicleClass = typeof VehicleTypeProfileUpdateVehicleClass[keyof typeof VehicleTypeProfileUpdateVehicleClass];
+
+
+export const VehicleTypeProfileUpdateVehicleClass = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type VehicleTypeProfileUpdateWashTypeCode = typeof VehicleTypeProfileUpdateWashTypeCode[keyof typeof VehicleTypeProfileUpdateWashTypeCode];
+
+
+export const VehicleTypeProfileUpdateWashTypeCode = {
+  MOTORCYCLE: 'MOTORCYCLE',
+  CAR: 'CAR',
+} as const;
+
+export type VehicleTypeProfileUpdateBodyStyle = typeof VehicleTypeProfileUpdateBodyStyle[keyof typeof VehicleTypeProfileUpdateBodyStyle];
+
+
+export const VehicleTypeProfileUpdateBodyStyle = {
+  standard_motorcycle: 'standard_motorcycle',
+  scooter: 'scooter',
+  sport_motorcycle: 'sport_motorcycle',
+  sedan: 'sedan',
+  hatchback: 'hatchback',
+  coupe: 'coupe',
+  suv: 'suv',
+  mpv: 'mpv',
+  pickup: 'pickup',
+  van: 'van',
+  light_truck: 'light_truck',
+  heavy_truck: 'heavy_truck',
+  bus: 'bus',
+  other: 'other',
+} as const;
+
+export type VehicleTypeProfileUpdateSupportedWashModelsItem = typeof VehicleTypeProfileUpdateSupportedWashModelsItem[keyof typeof VehicleTypeProfileUpdateSupportedWashModelsItem];
+
+
+export const VehicleTypeProfileUpdateSupportedWashModelsItem = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type VehicleTypeProfileUpdateStatus = typeof VehicleTypeProfileUpdateStatus[keyof typeof VehicleTypeProfileUpdateStatus];
+
+
+export const VehicleTypeProfileUpdateStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface VehicleTypeProfileUpdate {
+  /**
+     * @minLength 2
+     * @maxLength 150
+     */
+  typeName?: string;
+  vehicleClass?: VehicleTypeProfileUpdateVehicleClass;
+  washTypeCode?: VehicleTypeProfileUpdateWashTypeCode;
+  bodyStyle?: VehicleTypeProfileUpdateBodyStyle;
+  /** @maxLength 1000 */
+  description?: string;
+  /**
+     * @minimum 1
+     * @maximum 100
+     * @nullable
+     */
+  seatCountMin?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 100
+     * @nullable
+     */
+  seatCountMax?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 30000
+     * @nullable
+     */
+  lengthMm?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 6000
+     * @nullable
+     */
+  widthMm?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 8000
+     * @nullable
+     */
+  heightMm?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     * @nullable
+     */
+  maxPayloadKg?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     * @nullable
+     */
+  maxGrossWeightKg?: number | null;
+  /** @minItems 1 */
+  supportedWashModels?: VehicleTypeProfileUpdateSupportedWashModelsItem[];
+  requiresManualInspection?: boolean;
+  oversized?: boolean;
+  /** @maxLength 1000 */
+  handlingNotes?: string;
+  status?: VehicleTypeProfileUpdateStatus;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveFrom?: string | null;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo?: string | null;
+  /** @minimum 0 */
+  sortOrder?: number;
+}
+
 export type CountryStatus = typeof CountryStatus[keyof typeof CountryStatus];
 
 

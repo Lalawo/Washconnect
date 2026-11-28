@@ -12,6 +12,7 @@ import { PartnerModelPermissionsPage, WashModelListPage, WashModelsRoute } from 
 import ServiceConfigurationPage from "./ServiceConfigurationPage";
 import PackageItemsPage from "./PackageItemsPage";
 import PackageAssignmentsPage from "./PackageAssignmentsPage";
+import VehicleTypesPage from "./VehicleTypesPage";
 
 export { PartnerModelPermissionsPage, WashModelListPage, WashModelsRoute };
 
@@ -36,6 +37,7 @@ export function ConfigurationModulePage({ category, slug }: { category: string; 
   if (category === "programs-packages" && slug === "assignments") return <PackageAssignmentsPage />;
   if (category === "programs-packages" && slug === "redemption-rules") return <PackagesPage initialTab="vouchers" />;
   if (category === "vehicle-configuration" && slug === "brands") return <BrandsPage />;
+  if (category === "vehicle-configuration" && slug === "types") return <VehicleTypesPage />;
   if (category === "system-configuration" && slug === "payment-methods") return <PaymentConfigurationPage />;
 
   const categoryLabel = configurationMenuGroups.find((group) => group.id === category)?.label ?? category;

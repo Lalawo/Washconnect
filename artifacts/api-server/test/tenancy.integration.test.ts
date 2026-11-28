@@ -21,11 +21,13 @@ import {
   locationsTable,
   organizationsTable,
   partnersTable,
+  platformWashModelsTable,
   provincesTable,
   regionsTable,
   serviceCatalogItemsTable,
   usersTable,
   vehiclesTable,
+  vehicleTypeProfilesTable,
   washModelsTable,
   washVisitsTable,
   wardsTable,
@@ -34,6 +36,7 @@ import tenancyRouter from "../src/routes/tenancy";
 import geographyRouter from "../src/routes/geography";
 import locationConfigurationRouter from "../src/routes/locationConfiguration";
 import serviceCatalogRouter from "../src/routes/serviceCatalog";
+import vehicleTypeProfilesRouter from "../src/routes/vehicleTypeProfiles";
 import { syncBuiltInAccessControl } from "../src/routes/auth";
 
 let server: ReturnType<typeof app.listen> | undefined;
@@ -53,6 +56,7 @@ let testLocationIds: string[] = [];
 let testWashModelIds: string[] = [];
 let testServiceCatalogItemIds: string[] = [];
 let testBrandIds: string[] = [];
+let testVehicleTypeProfileIds: string[] = [];
 let initialScopedContactName: string | undefined;
 let testBranchId: number | undefined;
 let testCustomerId: number | undefined;
@@ -193,6 +197,7 @@ before(async () => {
   app.use("/api", geographyRouter);
   app.use("/api", locationConfigurationRouter);
   app.use("/api", serviceCatalogRouter);
+  app.use("/api", vehicleTypeProfilesRouter);
   server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
   baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}/api`;
@@ -213,6 +218,7 @@ after(async () => {
     ...testRegionIds,
     ...testProvinceIds,
     ...testBrandIds,
+    ...testVehicleTypeProfileIds,
   ].filter((id): id is string => Boolean(id));
   if (auditEntityIds.length) {
     await db.delete(auditLogsTable).where(inArray(auditLogsTable.entityId, auditEntityIds));
@@ -259,6 +265,9 @@ after(async () => {
   }
   if (testBrandIds.length) {
     await db.delete(brandsTable).where(inArray(brandsTable.id, testBrandIds));
+  }
+  if (testVehicleTypeProfileIds.length) {
+    await db.delete(vehicleTypeProfilesTable).where(inArray(vehicleTypeProfilesTable.id, testVehicleTypeProfileIds));
   }
   if (testRegionIds.length) {
     await db.delete(regionsTable).where(inArray(regionsTable.id, testRegionIds));
@@ -776,4 +785,83 @@ test("super admin can create, list, and update regions and provinces", async () 
   });
   assert.equal(update.response.status, 200);
   assert.equal((update.body as { status: string }).status, "suspended");
+});
+
+test("vehicle type master validates wash compatibility and is restricted to Super Admin", async () => {
+  const activeModels = await db.select({ modelCode: platformWashModelsTable.modelCode })
+    .from(platformWashModelsTable)
+    .where(eq(platformWashModelsTable.status, "active"))
+    .limit(1);
+  assert.ok(activeModels[0]?.modelCode, "an active wash model is required for this integration test");
+  const typeCode = `TEST-${runId}-SUV`;
+
+  const forbidden = await request("partner", "/v1/tenancy/vehicle-types", "POST", {
+    typeCode,
+    typeName: "Integration SUV",
+    vehicleClass: "car",
+    washTypeCode: "CAR",
+    bodyStyle: "suv",
+    description: "Integration test fixture",
+    seatCountMin: 2,
+    seatCountMax: 7,
+    lengthMm: 4800,
+    widthMm: 1900,
+    heightMm: 1750,
+    maxPayloadKg: null,
+    maxGrossWeightKg: 2500,
+    supportedWashModels: [activeModels[0].modelCode],
+    requiresManualInspection: false,
+    oversized: false,
+    handlingNotes: "",
+    status: "active",
+    effectiveFrom: null,
+    effectiveTo: null,
+    sortOrder: 10,
+  });
+  assert.equal(forbidden.response.status, 403);
+
+  const created = await request("super_admin", "/v1/tenancy/vehicle-types", "POST", {
+    typeCode,
+    typeName: "Integration SUV",
+    vehicleClass: "car",
+    washTypeCode: "CAR",
+    bodyStyle: "suv",
+    description: "Integration test fixture",
+    seatCountMin: 2,
+    seatCountMax: 7,
+    lengthMm: 4800,
+    widthMm: 1900,
+    heightMm: 1750,
+    maxPayloadKg: null,
+    maxGrossWeightKg: 2500,
+    supportedWashModels: [activeModels[0].modelCode],
+    requiresManualInspection: false,
+    oversized: false,
+    handlingNotes: "",
+    status: "active",
+    effectiveFrom: null,
+    effectiveTo: null,
+    sortOrder: 10,
+  });
+  assert.equal(created.response.status, 201, JSON.stringify(created.body));
+  const profile = created.body as { id: string; typeCode: string };
+  testVehicleTypeProfileIds.push(profile.id);
+  assert.equal(profile.typeCode, typeCode);
+
+  const listed = await request("super_admin", "/v1/tenancy/vehicle-types");
+  assert.equal(listed.response.status, 200);
+  assert.ok((listed.body as Array<{ id: string }>).some(({ id }) => id === profile.id));
+
+  const invalidMapping = await request("super_admin", `/v1/tenancy/vehicle-types/${profile.id}`, "PATCH", {
+    vehicleClass: "motorcycle",
+  });
+  assert.equal(invalidMapping.response.status, 400);
+
+  const updated = await request("super_admin", `/v1/tenancy/vehicle-types/${profile.id}`, "PATCH", {
+    status: "suspended",
+    oversized: true,
+  });
+  assert.equal(updated.response.status, 200);
+  assert.equal((updated.body as { status: string }).status, "suspended");
+  assert.equal((updated.body as { oversized: boolean }).oversized, true);
 });

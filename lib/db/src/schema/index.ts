@@ -38,4 +38,5 @@ export * from "./siteDevelopment";
 export * from "./siteDossiers";
 export * from "./washModelArchitecture";
 export * from "./platformMasters";
+export * from "./vehicleTypeProfiles";
 export * from "./customerIdentityMerges";

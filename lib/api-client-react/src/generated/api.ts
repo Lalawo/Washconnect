@@ -349,6 +349,9 @@ import type {
   VehicleRecognitionReviewInput,
   VehicleRecognitionSettings,
   VehicleRecognitionSettingsInput,
+  VehicleTypeProfile,
+  VehicleTypeProfileInput,
+  VehicleTypeProfileUpdate,
   VehicleUpdate,
   Wallet,
   WalletAdjustmentInput,
@@ -2103,6 +2106,226 @@ export const useUpdateBrand = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateBrandMutationOptions(options));
+    }
+
+export const getListVehicleTypeProfilesUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/vehicle-types`
+}
+
+/**
+ * @summary List vehicle type profiles
+ */
+export const listVehicleTypeProfiles = async ( options?: RequestInit): Promise<VehicleTypeProfile[]> => {
+
+  return customFetch<VehicleTypeProfile[]>(getListVehicleTypeProfilesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListVehicleTypeProfilesQueryKey = () => {
+    return [
+    `/api/v1/tenancy/vehicle-types`
+    ] as const;
+    }
+
+
+export const getListVehicleTypeProfilesQueryOptions = <TData = Awaited<ReturnType<typeof listVehicleTypeProfiles>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listVehicleTypeProfiles>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListVehicleTypeProfilesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listVehicleTypeProfiles>>> = ({ signal }) => listVehicleTypeProfiles({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listVehicleTypeProfiles>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListVehicleTypeProfilesQueryResult = NonNullable<Awaited<ReturnType<typeof listVehicleTypeProfiles>>>
+export type ListVehicleTypeProfilesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List vehicle type profiles
+ */
+
+export function useListVehicleTypeProfiles<TData = Awaited<ReturnType<typeof listVehicleTypeProfiles>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listVehicleTypeProfiles>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListVehicleTypeProfilesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateVehicleTypeProfileUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/vehicle-types`
+}
+
+/**
+ * @summary Create a vehicle type profile
+ */
+export const createVehicleTypeProfile = async (vehicleTypeProfileInput: VehicleTypeProfileInput, options?: RequestInit): Promise<VehicleTypeProfile> => {
+
+  return customFetch<VehicleTypeProfile>(getCreateVehicleTypeProfileUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      vehicleTypeProfileInput,)
+  }
+);}
+
+
+
+
+export const getCreateVehicleTypeProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVehicleTypeProfile>>, TError,{data: BodyType<VehicleTypeProfileInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createVehicleTypeProfile>>, TError,{data: BodyType<VehicleTypeProfileInput>}, TContext> => {
+
+const mutationKey = ['createVehicleTypeProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createVehicleTypeProfile>>, {data: BodyType<VehicleTypeProfileInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createVehicleTypeProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateVehicleTypeProfileMutationResult = NonNullable<Awaited<ReturnType<typeof createVehicleTypeProfile>>>
+    export type CreateVehicleTypeProfileMutationBody = BodyType<VehicleTypeProfileInput>
+    export type CreateVehicleTypeProfileMutationError = ErrorType<void>
+
+    /**
+ * @summary Create a vehicle type profile
+ */
+export const useCreateVehicleTypeProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createVehicleTypeProfile>>, TError,{data: BodyType<VehicleTypeProfileInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createVehicleTypeProfile>>,
+        TError,
+        {data: BodyType<VehicleTypeProfileInput>},
+        TContext
+      > => {
+      return useMutation(getCreateVehicleTypeProfileMutationOptions(options));
+    }
+
+export const getUpdateVehicleTypeProfileUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/vehicle-types/${id}`
+}
+
+/**
+ * @summary Update a vehicle type profile
+ */
+export const updateVehicleTypeProfile = async (id: string,
+    vehicleTypeProfileUpdate: VehicleTypeProfileUpdate, options?: RequestInit): Promise<VehicleTypeProfile> => {
+
+  return customFetch<VehicleTypeProfile>(getUpdateVehicleTypeProfileUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      vehicleTypeProfileUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateVehicleTypeProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVehicleTypeProfile>>, TError,{id: string;data: BodyType<VehicleTypeProfileUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateVehicleTypeProfile>>, TError,{id: string;data: BodyType<VehicleTypeProfileUpdate>}, TContext> => {
+
+const mutationKey = ['updateVehicleTypeProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateVehicleTypeProfile>>, {id: string;data: BodyType<VehicleTypeProfileUpdate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateVehicleTypeProfile(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateVehicleTypeProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateVehicleTypeProfile>>>
+    export type UpdateVehicleTypeProfileMutationBody = BodyType<VehicleTypeProfileUpdate>
+    export type UpdateVehicleTypeProfileMutationError = ErrorType<void>
+
+    /**
+ * @summary Update a vehicle type profile
+ */
+export const useUpdateVehicleTypeProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateVehicleTypeProfile>>, TError,{id: string;data: BodyType<VehicleTypeProfileUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateVehicleTypeProfile>>,
+        TError,
+        {id: string;data: BodyType<VehicleTypeProfileUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateVehicleTypeProfileMutationOptions(options));
     }
 
 export const getListCountriesUrl = () => {
