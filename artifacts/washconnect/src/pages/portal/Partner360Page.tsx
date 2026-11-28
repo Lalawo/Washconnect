@@ -266,6 +266,9 @@ export function Partner360Page() {
                     >
                       {partner360.partner.partnerCode}
                     </span>
+                    <span className="break-all" data-testid="text-partner360-tax-code">
+                      MST: <span className="font-mono font-semibold">{partner360.partner.taxCode || "Chưa cập nhật"}</span>
+                    </span>
                     <span className="break-words" data-testid="text-partner360-contact">
                       {partner360.partner.contactName || "Chưa có đầu mối liên hệ"}
                     </span>

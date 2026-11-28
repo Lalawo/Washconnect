@@ -377,6 +377,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Partner"
+        "409":
+          description: The partner tax code is already in use
 
   /v1/tenancy/partners/{id}:
     patch:
@@ -407,6 +409,8 @@ paths:
           description: The partner is outside the user's editable scope
         "404":
           description: Partner not found
+        "409":
+          description: The partner tax code is already in use
 
   /v1/tenancy/partners/{id}/360:
     get:
@@ -8560,7 +8564,7 @@ components:
 
     Partner:
       type: object
-      required: [id, organizationId, partnerCode, partnerName, contactName, contactEmail, contactPhone, status]
+      required: [id, organizationId, partnerCode, partnerName, taxCode, contactName, contactEmail, contactPhone, status]
       properties:
         id:
           type: string
@@ -8572,6 +8576,10 @@ components:
           type: string
         partnerName:
           type: string
+        taxCode:
+          type: ["string", "null"]
+          pattern: "^\\d{10}$"
+          description: Public 10-digit Vietnamese enterprise tax identification number.
         contactName:
           type: string
         contactEmail:
@@ -9585,6 +9593,10 @@ components:
           type: string
           minLength: 2
           maxLength: 200
+        taxCode:
+          type: string
+          pattern: "^\\d{10}$"
+          description: Public 10-digit Vietnamese enterprise tax identification number.
         contactName:
           type: string
           maxLength: 200
@@ -9609,6 +9621,10 @@ components:
           type: string
           minLength: 2
           maxLength: 200
+        taxCode:
+          type: ["string", "null"]
+          pattern: "^\\d{10}$"
+          description: Public 10-digit Vietnamese enterprise tax identification number.
         contactName:
           type: string
           maxLength: 200

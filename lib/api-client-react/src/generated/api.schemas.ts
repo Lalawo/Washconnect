@@ -1701,6 +1701,12 @@ export interface Partner {
   organizationId: string;
   partnerCode: string;
   partnerName: string;
+  /**
+     * Public 10-digit Vietnamese enterprise tax identification number.
+     * @nullable
+     * @pattern ^\d{10}$
+     */
+  taxCode: string | null;
   contactName: string;
   contactEmail: string;
   contactPhone: string;
@@ -3495,6 +3501,11 @@ export interface PartnerCreateInput {
      * @maxLength 200
      */
   partnerName: string;
+  /**
+     * Public 10-digit Vietnamese enterprise tax identification number.
+     * @pattern ^\d{10}$
+     */
+  taxCode?: string;
   /** @maxLength 200 */
   contactName?: string;
   /** @maxLength 320 */
@@ -3523,6 +3534,12 @@ export interface PartnerUpdateInput {
      * @maxLength 200
      */
   partnerName?: string;
+  /**
+     * Public 10-digit Vietnamese enterprise tax identification number.
+     * @nullable
+     * @pattern ^\d{10}$
+     */
+  taxCode?: string | null;
   /** @maxLength 200 */
   contactName?: string;
   /** @maxLength 320 */

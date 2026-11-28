@@ -510,6 +510,14 @@ router.post(
         res.status(404).json({ error: "Organization not found." });
         return;
       }
+      if (parsed.data.taxCode) {
+        const [existingTaxCode] = await db.select({ id: partnersTable.id }).from(partnersTable)
+          .where(eq(partnersTable.taxCode, parsed.data.taxCode)).limit(1);
+        if (existingTaxCode) {
+          res.status(409).json({ error: "This partner tax code is already in use.", code: "DUPLICATE_TAX_CODE" });
+          return;
+        }
+      }
       const [partner] = await db.insert(partnersTable).values(parsed.data).returning();
       await recordTenancyAudit(
         res.locals.accessContext as AccessContext,
@@ -566,6 +574,14 @@ router.patch(
           return;
         }
       }
+      if (parsed.data.taxCode) {
+        const [existingTaxCode] = await db.select({ id: partnersTable.id }).from(partnersTable)
+          .where(eq(partnersTable.taxCode, parsed.data.taxCode)).limit(1);
+        if (existingTaxCode && existingTaxCode.id !== params.data.id) {
+          res.status(409).json({ error: "This partner tax code is already in use.", code: "DUPLICATE_TAX_CODE" });
+          return;
+        }
+      }
 
       const [partner] = await db.update(partnersTable)
         .set({ ...parsed.data, updatedAt: new Date() })
@@ -582,6 +598,7 @@ router.patch(
         partner.id,
         {
           partnerName: partner.partnerName,
+          taxCode: partner.taxCode,
           contactName: partner.contactName,
           contactEmail: partner.contactEmail,
           contactPhone: partner.contactPhone,
@@ -589,6 +606,7 @@ router.patch(
         },
         {
           partnerName: before.partnerName,
+          taxCode: before.taxCode,
           contactName: before.contactName,
           contactEmail: before.contactEmail,
           contactPhone: before.contactPhone,

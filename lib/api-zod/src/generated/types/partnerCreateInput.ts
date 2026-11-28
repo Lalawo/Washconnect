@@ -18,6 +18,11 @@ export interface PartnerCreateInput {
      * @maxLength 200
      */
   partnerName: string;
+  /**
+     * Public 10-digit Vietnamese enterprise tax identification number.
+     * @pattern ^\d{10}$
+     */
+  taxCode?: string;
   /** @maxLength 200 */
   contactName?: string;
   /** @maxLength 320 */

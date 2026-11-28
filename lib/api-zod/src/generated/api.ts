@@ -449,11 +449,15 @@ export const UpdateOrganizationResponse = zod.object({
 /**
  * @summary List partners visible to the current user
  */
+export const listPartnersResponseTaxCodeRegExp = new RegExp('^\\d{10}$');
+
+
 export const ListPartnersResponseItem = zod.object({
   "id": zod.string().uuid(),
   "organizationId": zod.string().uuid(),
   "partnerCode": zod.string(),
   "partnerName": zod.string(),
+  "taxCode": zod.string().regex(listPartnersResponseTaxCodeRegExp).nullable().describe('Public 10-digit Vietnamese enterprise tax identification number.'),
   "contactName": zod.string(),
   "contactEmail": zod.string(),
   "contactPhone": zod.string(),
@@ -472,6 +476,7 @@ export const createPartnerBodyPartnerCodeMax = 50;
 export const createPartnerBodyPartnerNameMin = 2;
 export const createPartnerBodyPartnerNameMax = 200;
 
+export const createPartnerBodyTaxCodeRegExp = new RegExp('^\\d{10}$');
 export const createPartnerBodyContactNameMax = 200;
 
 export const createPartnerBodyContactEmailMax = 320;
@@ -484,6 +489,7 @@ export const CreatePartnerBody = zod.object({
   "organizationId": zod.string().uuid(),
   "partnerCode": zod.string().min(createPartnerBodyPartnerCodeMin).max(createPartnerBodyPartnerCodeMax),
   "partnerName": zod.string().min(createPartnerBodyPartnerNameMin).max(createPartnerBodyPartnerNameMax),
+  "taxCode": zod.string().regex(createPartnerBodyTaxCodeRegExp).optional().describe('Public 10-digit Vietnamese enterprise tax identification number.'),
   "contactName": zod.string().max(createPartnerBodyContactNameMax).optional(),
   "contactEmail": zod.string().max(createPartnerBodyContactEmailMax).optional(),
   "contactPhone": zod.string().max(createPartnerBodyContactPhoneMax).optional()
@@ -503,6 +509,7 @@ export const updatePartnerBodyPartnerCodeMax = 50;
 export const updatePartnerBodyPartnerNameMin = 2;
 export const updatePartnerBodyPartnerNameMax = 200;
 
+export const updatePartnerBodyTaxCodeRegExp = new RegExp('^\\d{10}$');
 export const updatePartnerBodyContactNameMax = 200;
 
 export const updatePartnerBodyContactEmailMax = 320;
@@ -515,17 +522,22 @@ export const UpdatePartnerBody = zod.object({
   "organizationId": zod.string().uuid().optional(),
   "partnerCode": zod.string().min(updatePartnerBodyPartnerCodeMin).max(updatePartnerBodyPartnerCodeMax).optional(),
   "partnerName": zod.string().min(updatePartnerBodyPartnerNameMin).max(updatePartnerBodyPartnerNameMax).optional(),
+  "taxCode": zod.string().regex(updatePartnerBodyTaxCodeRegExp).nullish().describe('Public 10-digit Vietnamese enterprise tax identification number.'),
   "contactName": zod.string().max(updatePartnerBodyContactNameMax).optional(),
   "contactEmail": zod.string().max(updatePartnerBodyContactEmailMax).optional(),
   "contactPhone": zod.string().max(updatePartnerBodyContactPhoneMax).optional(),
   "status": zod.enum(['active', 'suspended']).optional()
 })
 
+export const updatePartnerResponseTaxCodeRegExp = new RegExp('^\\d{10}$');
+
+
 export const UpdatePartnerResponse = zod.object({
   "id": zod.string().uuid(),
   "organizationId": zod.string().uuid(),
   "partnerCode": zod.string(),
   "partnerName": zod.string(),
+  "taxCode": zod.string().regex(updatePartnerResponseTaxCodeRegExp).nullable().describe('Public 10-digit Vietnamese enterprise tax identification number.'),
   "contactName": zod.string(),
   "contactEmail": zod.string(),
   "contactPhone": zod.string(),
@@ -541,12 +553,16 @@ export const GetPartner360Params = zod.object({
   "id": zod.coerce.string().uuid()
 })
 
+export const getPartner360ResponsePartnerTaxCodeRegExp = new RegExp('^\\d{10}$');
+
+
 export const GetPartner360Response = zod.object({
   "partner": zod.object({
   "id": zod.string().uuid(),
   "organizationId": zod.string().uuid(),
   "partnerCode": zod.string(),
   "partnerName": zod.string(),
+  "taxCode": zod.string().regex(getPartner360ResponsePartnerTaxCodeRegExp).nullable().describe('Public 10-digit Vietnamese enterprise tax identification number.'),
   "contactName": zod.string(),
   "contactEmail": zod.string(),
   "contactPhone": zod.string(),
@@ -4058,6 +4074,7 @@ export const GetFranchisePartnerProfileParams = zod.object({
   "partnerId": zod.coerce.string().uuid()
 })
 
+export const getFranchisePartnerProfileResponsePartnerTaxCodeRegExp = new RegExp('^\\d{10}$');
 export const getFranchisePartnerProfileResponseContractsItemEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const getFranchisePartnerProfileResponseContractsItemEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const getFranchisePartnerProfileResponseContractsItemRenewalAtRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
@@ -4071,6 +4088,7 @@ export const GetFranchisePartnerProfileResponse = zod.object({
   "organizationId": zod.string().uuid(),
   "partnerCode": zod.string(),
   "partnerName": zod.string(),
+  "taxCode": zod.string().regex(getFranchisePartnerProfileResponsePartnerTaxCodeRegExp).nullable().describe('Public 10-digit Vietnamese enterprise tax identification number.'),
   "contactName": zod.string(),
   "contactEmail": zod.string(),
   "contactPhone": zod.string(),

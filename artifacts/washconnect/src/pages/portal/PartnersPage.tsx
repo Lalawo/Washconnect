@@ -34,8 +34,10 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
   const [organizationId, setOrganizationId] = useState("");
   const [partnerName, setPartnerName] = useState("");
   const [partnerCode, setPartnerCode] = useState("");
+  const [partnerTaxCode, setPartnerTaxCode] = useState("");
   const [editOrganizationId, setEditOrganizationId] = useState("");
   const [editPartnerName, setEditPartnerName] = useState("");
+  const [editPartnerTaxCode, setEditPartnerTaxCode] = useState("");
   const [editContactName, setEditContactName] = useState("");
   const [editContactEmail, setEditContactEmail] = useState("");
   const [editContactPhone, setEditContactPhone] = useState("");
@@ -44,7 +46,7 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
   const [search, setSearch] = useState("");
   const { notice, setNotice } = useNotice();
   const organizations = organizationsQuery.data ?? [];
-  const partners = (partnersQuery.data ?? []).filter((partner) => `${partner.partnerName} ${partner.partnerCode}`.toLowerCase().includes(search.toLowerCase()));
+  const partners = (partnersQuery.data ?? []).filter((partner) => `${partner.partnerName} ${partner.partnerCode} ${partner.taxCode ?? ""}`.toLowerCase().includes(search.toLowerCase()));
   const allPartners = partnersQuery.data ?? [];
   const organizationName = (id: string) => organizations.find((organization) => organization.id === id)?.organizationName ?? "Không có thông tin tổ chức";
 
@@ -73,11 +75,16 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
       setNotice({ message: "Hãy chọn tổ chức và nhập mã, tên đối tác có ít nhất 2 ký tự.", error: true });
       return;
     }
-    create.mutate({ data: { organizationId, partnerCode: cleanCode, partnerName: cleanName } }, {
+    create.mutate({ data: {
+      organizationId,
+      partnerCode: cleanCode,
+      partnerName: cleanName,
+      ...(partnerTaxCode.trim() ? { taxCode: partnerTaxCode.trim() } : {}),
+    } }, {
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: getListPartnersQueryKey() });
         setNotice({ message: "Đã tạo đối tác." });
-        setOpen(false); setPartnerName(""); setPartnerCode(""); setOrganizationId("");
+        setOpen(false); setPartnerName(""); setPartnerCode(""); setPartnerTaxCode(""); setOrganizationId("");
       },
       onError: (error) => setNotice({ message: `Không thể tạo đối tác. ${errorText(error)}`, error: true }),
     });
@@ -88,6 +95,7 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
     setEditing(partner);
     setEditOrganizationId(partner.organizationId);
     setEditPartnerName(partner.partnerName);
+    setEditPartnerTaxCode(partner.taxCode ?? "");
     setEditContactName(partner.contactName);
     setEditContactEmail(partner.contactEmail);
     setEditContactPhone(partner.contactPhone);
@@ -106,6 +114,7 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
         data: {
           organizationId: editOrganizationId,
           partnerName: editPartnerName.trim(),
+          taxCode: editPartnerTaxCode.trim() || null,
           contactName: editContactName.trim(),
           contactEmail: editContactEmail.trim(),
           contactPhone: editContactPhone.trim(),
@@ -158,6 +167,7 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
                         <ArrowUpRight className="h-3 w-3 shrink-0 opacity-60 transition-opacity group-hover:opacity-100" />
                       </Link>
                       <p className="mt-0.5 break-all font-mono text-[10px] tracking-wide text-[#718481]" data-testid={`text-partner-code-mobile-${partner.id}`}>{partner.partnerCode}</p>
+                      <p className="mt-1 break-all text-[10px] text-[#718481]" data-testid={`text-partner-tax-code-mobile-${partner.id}`}>MST: {partner.taxCode || "Chưa cập nhật"}</p>
                     </div>
                     <span data-testid={`status-partner-mobile-${partner.id}`}><StatusTag value={partner.status} /></span>
                   </div>
@@ -180,8 +190,8 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
               ))}
             </div>
             <div className="hidden overflow-x-auto md:block">
-              <table className="w-full min-w-[760px] text-left">
-                <thead><tr className="bg-[#f2f7f5] text-[10px] uppercase tracking-[.14em] text-[#718481]"><th className="px-5 py-3 font-bold">Đối tác</th><th className="px-5 py-3 font-bold">Tổ chức</th><th className="px-5 py-3 font-bold">Mã</th><th className="px-5 py-3 font-bold">Trạng thái</th><th className="px-5 py-3 font-bold">Ngày tạo</th><th className="px-5 py-3" /></tr></thead>
+              <table className="w-full min-w-[900px] text-left">
+                <thead><tr className="bg-[#f2f7f5] text-[10px] uppercase tracking-[.14em] text-[#718481]"><th className="px-5 py-3 font-bold">Đối tác</th><th className="px-5 py-3 font-bold">Tổ chức</th><th className="px-5 py-3 font-bold">Mã đối tác</th><th className="px-5 py-3 font-bold">Mã số thuế</th><th className="px-5 py-3 font-bold">Trạng thái</th><th className="px-5 py-3 font-bold">Ngày tạo</th><th className="px-5 py-3" /></tr></thead>
                 <tbody className="divide-y divide-[#edf1ef]">
                   {partners.map((partner) => (
                     <tr key={partner.id} data-testid={`partner-row-${partner.id}`}>
@@ -193,6 +203,7 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
                       </td>
                       <td className="break-words px-5 py-4 text-sm text-[#526c6b]">{organizationName(partner.organizationId)}</td>
                       <td className="break-all px-5 py-4 font-mono text-xs text-[#607674]">{partner.partnerCode}</td>
+                      <td className="break-all px-5 py-4 font-mono text-xs text-[#607674]">{partner.taxCode || "Chưa cập nhật"}</td>
                       <td className="px-5 py-4"><StatusTag value={partner.status} /></td>
                       <td className="px-5 py-4 text-xs text-[#718481]">{formatDate(partner.createdAt)}</td>
                       <td className="px-5 py-4 text-right">
@@ -215,6 +226,7 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
       <FormField label="Tổ chức cấp trên"><select value={organizationId} onChange={(event) => setOrganizationId(event.target.value)} required className={textInputClass()} data-testid="select-partner-organization"><option value="">Chọn tổ chức</option>{organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.organizationName} · {organization.organizationCode}</option>)}</select></FormField>
       <FormField label="Tên đối tác"><input value={partnerName} onChange={(event) => setPartnerName(event.target.value)} required minLength={2} maxLength={200} className={textInputClass()} placeholder="Tên pháp lý hoặc tên vận hành" data-testid="input-partner-name" /></FormField>
       <FormField label="Mã đối tác"><input value={partnerCode} onChange={(event) => setPartnerCode(event.target.value)} required minLength={2} maxLength={50} className={`${textInputClass()} font-mono uppercase`} placeholder="MA-DOI-TAC" data-testid="input-partner-code" /></FormField>
+      <FormField label="Mã số thuế pháp nhân"><input inputMode="numeric" pattern="[0-9]{10}" maxLength={10} value={partnerTaxCode} onChange={(event) => setPartnerTaxCode(event.target.value.replace(/\D/g, ""))} className={`${textInputClass()} font-mono`} placeholder="10 chữ số" data-testid="input-partner-tax-code" /><span className="mt-1 block text-[11px] text-[#82918f]">Nhập mã số thuế doanh nghiệp đã đối chiếu nguồn công khai.</span></FormField>
       {organizationsQuery.isError && <Feedback message="Không thể tải danh sách tổ chức. Hãy thử lại trước khi tạo đối tác." error />}
       {notice.message && <Feedback message={notice.message} error={notice.error} />}
       <div className="flex justify-end gap-2 pt-2"><ActionButton kind="secondary" onClick={() => setOpen(false)}>Hủy</ActionButton><ActionButton type="submit" disabled={create.isPending || !organizations.length} testId="button-submit-partner"><SubmitLabel pending={create.isPending}>Tạo đối tác</SubmitLabel></ActionButton></div>
@@ -223,6 +235,7 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
       <div className="rounded-lg bg-[#f2f7f5] px-3 py-2 font-mono text-xs text-[#718481]">{editing.partnerCode}</div>
       <FormField label="Tổ chức cấp trên"><select value={editOrganizationId} onChange={(event) => setEditOrganizationId(event.target.value)} required className={textInputClass()} data-testid="select-edit-partner-organization"><option value="">Chọn tổ chức</option>{organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.organizationName} · {organization.organizationCode}</option>)}</select></FormField>
       <FormField label="Tên đối tác"><input value={editPartnerName} onChange={(event) => setEditPartnerName(event.target.value)} required minLength={2} maxLength={200} className={textInputClass()} data-testid="input-edit-partner-name" /></FormField>
+      <FormField label="Mã số thuế pháp nhân"><input inputMode="numeric" pattern="[0-9]{10}" maxLength={10} value={editPartnerTaxCode} onChange={(event) => setEditPartnerTaxCode(event.target.value.replace(/\D/g, ""))} className={`${textInputClass()} font-mono`} placeholder="10 chữ số" data-testid="input-edit-partner-tax-code" /><span className="mt-1 block text-[11px] text-[#82918f]">Mỗi mã số thuế chỉ gắn với một hồ sơ đối tác.</span></FormField>
       <div className="grid gap-3 sm:grid-cols-2"><FormField label="Người liên hệ"><input value={editContactName} onChange={(event) => setEditContactName(event.target.value)} maxLength={200} className={textInputClass()} data-testid="input-edit-partner-contact-name" /></FormField><FormField label="Số điện thoại"><input value={editContactPhone} onChange={(event) => setEditContactPhone(event.target.value)} maxLength={40} className={textInputClass()} data-testid="input-edit-partner-contact-phone" /></FormField></div>
       <FormField label="Email liên hệ"><input type="email" value={editContactEmail} onChange={(event) => setEditContactEmail(event.target.value)} maxLength={320} className={textInputClass()} data-testid="input-edit-partner-contact-email" /></FormField>
       <FormField label="Trạng thái"><select value={editStatus} onChange={(event) => setEditStatus(event.target.value)} className={textInputClass()} data-testid="select-edit-partner-status"><option value="active">Đang hoạt động</option><option value="suspended">Tạm ngưng</option></select></FormField>

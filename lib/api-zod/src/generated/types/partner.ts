@@ -11,6 +11,12 @@ export interface Partner {
   organizationId: string;
   partnerCode: string;
   partnerName: string;
+  /**
+     * Public 10-digit Vietnamese enterprise tax identification number.
+     * @nullable
+     * @pattern ^\d{10}$
+     */
+  taxCode: string | null;
   contactName: string;
   contactEmail: string;
   contactPhone: string;

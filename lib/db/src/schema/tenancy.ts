@@ -37,6 +37,7 @@ export const partnersTable = pgTable(
     partnerTypeCode: text("partner_type_code").references(() => partnerTypesTable.typeCode, { onDelete: "restrict" }),
     partnerCode: text("partner_code").notNull().unique(),
     partnerName: text("partner_name").notNull(),
+    taxCode: text("tax_code").unique(),
     contactName: text("contact_name").notNull().default(""),
     contactEmail: text("contact_email").notNull().default(""),
     contactPhone: text("contact_phone").notNull().default(""),

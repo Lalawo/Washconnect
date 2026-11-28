@@ -1533,7 +1533,7 @@ export const createPartner = async (partnerCreateInput: PartnerCreateInput, opti
 
 
 
-export const getCreatePartnerMutationOptions = <TError = ErrorType<unknown>,
+export const getCreatePartnerMutationOptions = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPartner>>, TError,{data: BodyType<PartnerCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
 ): UseMutationOptions<Awaited<ReturnType<typeof createPartner>>, TError,{data: BodyType<PartnerCreateInput>}, TContext> => {
 
@@ -1562,12 +1562,12 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
     export type CreatePartnerMutationResult = NonNullable<Awaited<ReturnType<typeof createPartner>>>
     export type CreatePartnerMutationBody = BodyType<PartnerCreateInput>
-    export type CreatePartnerMutationError = ErrorType<unknown>
+    export type CreatePartnerMutationError = ErrorType<void>
 
     /**
  * @summary Create a partner
  */
-export const useCreatePartner = <TError = ErrorType<unknown>,
+export const useCreatePartner = <TError = ErrorType<void>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPartner>>, TError,{data: BodyType<PartnerCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof createPartner>>,

@@ -473,11 +473,12 @@ test("Super Admin can inspect a partner's stations and completed customer/vehicl
   const overview = await request("super_admin", `/v1/tenancy/partners/${scopedPartnerId}/360`);
   assert.equal(overview.response.status, 200, JSON.stringify(overview.body));
   const data = overview.body as {
-    partner: { id: string };
+    partner: { id: string; taxCode: string | null };
     summary: { completedServices: number; uniqueCustomers: number; uniqueVehicles: number };
     locations: Array<{ id: string; completedServices: number; uniqueCustomers: number; uniqueVehicles: number }>;
   };
   assert.equal(data.partner.id, scopedPartnerId);
+  assert.equal(data.partner.taxCode, null);
   const location = data.locations.find(({ id }) => id === scopedLocationId);
   assert.ok(location);
   assert.equal(location.completedServices, 1);
@@ -616,16 +617,34 @@ test("super admin can create, list, and update regions and provinces", async () 
     organizationId: organization.id,
     partnerCode: `TEN-${runId}-PARTNER`,
     partnerName: "Tenancy test partner",
+    taxCode: "9999999999",
   });
   assert.equal(partnerResult.response.status, 201);
-  const partner = partnerResult.body as { id: string };
+  const partner = partnerResult.body as { id: string; taxCode: string | null };
+  assert.equal(partner.taxCode, "9999999999");
   testCreatedPartnerIds.push(partner.id);
+  const duplicateTaxCode = await request("super_admin", "/v1/tenancy/partners", "POST", {
+    organizationId: organization.id,
+    partnerCode: `TEN-${runId}-DUPLICATE`,
+    partnerName: "Duplicate tax-code test partner",
+    taxCode: "9999999999",
+  });
+  assert.equal(duplicateTaxCode.response.status, 409);
+  const invalidTaxCode = await request("super_admin", "/v1/tenancy/partners", "POST", {
+    organizationId: organization.id,
+    partnerCode: `TEN-${runId}-INVALID`,
+    partnerName: "Invalid tax-code test partner",
+    taxCode: "12345",
+  });
+  assert.equal(invalidTaxCode.response.status, 400);
   const partnerUpdate = await request("super_admin", `/v1/tenancy/partners/${partner.id}`, "PATCH", {
     contactName: "Admin contact",
+    taxCode: "8888888888",
     status: "suspended",
   });
   assert.equal(partnerUpdate.response.status, 200);
-  assert.equal((partnerUpdate.body as { status: string }).status, "suspended");
+  assert.equal((partnerUpdate.body as { status: string; taxCode: string | null }).status, "suspended");
+  assert.equal((partnerUpdate.body as { taxCode: string | null }).taxCode, "8888888888");
 
   const brandResult = await request("super_admin", "/v1/tenancy/brands", "POST", {
     brandCode: `TEN-${runId}-BRAND`,
@@ -697,7 +716,7 @@ test("super admin can create, list, and update regions and provinces", async () 
     districtId: district.id,
     wardId: ward.id,
   });
-  assert.equal(locationResult.response.status, 201);
+  assert.equal(locationResult.response.status, 201, JSON.stringify(locationResult.body));
   const location = locationResult.body as { id: string; districtId: string; wardId: string };
   testLocationIds.push(location.id);
   assert.equal(location.districtId, district.id);
