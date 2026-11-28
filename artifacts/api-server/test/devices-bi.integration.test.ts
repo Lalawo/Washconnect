@@ -4,9 +4,10 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import express from "express";
-import { eq, inArray } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import {
   alertsTable,
+  branchTransactionsTable,
   branchesTable,
   customerPackageEntitlementsTable,
   dailySettlementsTable,
@@ -46,6 +47,7 @@ let testUserIds: number[] = [];
 let testEntitlementIds: number[] = [];
 let testPackageId: number | undefined;
 let testSettlementBranchIds: number[] = [];
+let testTransactionBranchIds: number[] = [];
 let testAlertIds: number[] = [];
 const runId = randomUUID().replaceAll("-", "").slice(0, 12);
 
@@ -115,6 +117,7 @@ async function seedBiFacts() {
   testUserIds = users.map((user) => user.id);
 
   const startedAt = new Date(Date.now() - 60 * 60 * 1000);
+  const businessDate = startedAt.toISOString().slice(0, 10);
   await db.insert(washSessionsTable).values([
     { boxId: scopedBox.id, boxCode: `BI-S-${runId}`, userId: users[0]!.id, status: "completed", currentMode: "foam", startTime: startedAt, endTime: new Date(startedAt.getTime() + 20 * 60 * 1000), durationSeconds: 1200, totalAmount: "1200.00" },
     { boxId: scopedBox.id, boxCode: `BI-S-${runId}`, userId: users[0]!.id, status: "completed", currentMode: "high_pressure", startTime: new Date(startedAt.getTime() + 25 * 60 * 1000), endTime: new Date(startedAt.getTime() + 45 * 60 * 1000), durationSeconds: 1200, totalAmount: "2300.00" },
@@ -157,6 +160,7 @@ async function seedBiFacts() {
       reservedAfter: 0,
       branchId: scopedBranchId!,
       idempotencyKey: `BI-S-${runId}`,
+      createdAt: startedAt,
     },
     {
       entitlementId: entitlements[1]!.id,
@@ -166,29 +170,104 @@ async function seedBiFacts() {
       reservedAfter: 0,
       branchId: outsideBranchId!,
       idempotencyKey: `BI-O-${runId}`,
+      createdAt: startedAt,
+    },
+    {
+      entitlementId: entitlements[0]!.id,
+      action: "exchange",
+      remainingDelta: 0,
+      remainingAfter: 9,
+      reservedAfter: 0,
+      branchId: scopedBranchId!,
+      idempotencyKey: `BI-EXCHANGE-${runId}`,
+      reason: "Integration report fixture",
+      createdAt: startedAt,
     },
   ]);
 
-  const today = new Date().toISOString().slice(0, 10);
+  await db.insert(branchTransactionsTable).values([
+    {
+      publicId: `BI-PAY-${runId}`,
+      branchId: scopedBranchId!,
+      transactionType: "payment",
+      paymentMethod: "cash",
+      amount: "3500",
+      status: "recorded",
+      idempotencyKey: `BI-TX-CASH-${runId}`,
+      createdAt: startedAt,
+    },
+    {
+      publicId: `BI-PACKAGE-PAY-${runId}`,
+      branchId: scopedBranchId!,
+      transactionType: "payment",
+      paymentMethod: "qr",
+      amount: "500",
+      status: "recorded",
+      idempotencyKey: `BI-TX-PACKAGE-${runId}`,
+      createdAt: startedAt,
+    },
+    {
+      publicId: `BI-REFUND-${runId}`,
+      branchId: scopedBranchId!,
+      transactionType: "refund",
+      paymentMethod: "cash",
+      amount: "300",
+      status: "recorded",
+      idempotencyKey: `BI-TX-REFUND-${runId}`,
+      createdAt: startedAt,
+    },
+    {
+      publicId: `BI-REFUND-REQUEST-${runId}`,
+      branchId: scopedBranchId!,
+      transactionType: "refund_request",
+      paymentMethod: "cash",
+      amount: "700",
+      status: "requested",
+      idempotencyKey: `BI-TX-REFUND-REQUEST-${runId}`,
+      createdAt: startedAt,
+    },
+    {
+      publicId: `BI-ADJUSTMENT-${runId}`,
+      branchId: scopedBranchId!,
+      transactionType: "adjustment",
+      paymentMethod: "cash",
+      amount: "50",
+      status: "recorded",
+      idempotencyKey: `BI-TX-ADJUSTMENT-${runId}`,
+      createdAt: startedAt,
+    },
+    {
+      publicId: `BI-RECEIVABLE-${runId}`,
+      branchId: scopedBranchId!,
+      transactionType: "corporate_credit",
+      paymentMethod: "invoice",
+      amount: "200",
+      status: "recorded",
+      idempotencyKey: `BI-TX-RECEIVABLE-${runId}`,
+      createdAt: startedAt,
+    },
+  ]);
+  testTransactionBranchIds = [scopedBranchId!];
+
   await db.insert(dailySettlementsTable).values([
     {
       branchId: scopedBranchId!,
-      businessDate: today,
+      businessDate,
       platformFeePercent: "10",
       partnerSharePercent: "90",
-      grossCollected: "1000",
-      refunds: "0",
-      adjustments: "0",
-      receivables: "0",
-      netCollected: "1000",
-      platformFee: "100",
-      partnerShare: "900",
-      payoutDue: "900",
+      grossCollected: "4000",
+      refunds: "300",
+      adjustments: "50",
+      receivables: "200",
+      netCollected: "3750",
+      platformFee: "375",
+      partnerShare: "3375",
+      payoutDue: "3375",
       status: "closed",
     },
     {
       branchId: outsideBranchId!,
-      businessDate: today,
+      businessDate,
       platformFeePercent: "10",
       partnerSharePercent: "90",
       grossCollected: "99999",
@@ -276,6 +355,9 @@ after(async () => {
   if (testSettlementBranchIds.length) {
     await db.delete(dailySettlementsTable).where(inArray(dailySettlementsTable.branchId, testSettlementBranchIds));
   }
+  if (testTransactionBranchIds.length) {
+    await db.delete(branchTransactionsTable).where(inArray(branchTransactionsTable.branchId, testTransactionBranchIds));
+  }
   if (testAlertIds.length) await db.delete(alertsTable).where(inArray(alertsTable.id, testAlertIds));
   if (testEntitlementIds.length) {
     await db.delete(packageLedgerTable).where(inArray(packageLedgerTable.entitlementId, testEntitlementIds));
@@ -334,26 +416,96 @@ test("device inventory, BI, commands, and maintenance remain in the assigned bra
   assert.ok(partnerBranchIds.includes(scopedBranchId));
   assert.ok(!partnerBranchIds.includes(outsideBranchId));
   assert.equal(reportBody.summary.totalDevices, partnerDeviceIds.length);
-  const scopedReport = await request("partner", `/api/dashboard/bi?branchId=${scopedBranchId}`);
+  const reportFrom = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const reportTo = new Date().toISOString().slice(0, 10);
+  const scopedReport = await request("partner", `/api/dashboard/bi?branchId=${scopedBranchId}&from=${reportFrom}&to=${reportTo}`);
   assert.equal(scopedReport.response.status, 200);
   const scopedBi = scopedReport.body as {
     summary: {
       revenue: number;
+      grossCollected: number;
+      refunds: number;
+      adjustments: number;
+      receivables: number;
+      netCollected: number;
+      settledGrossCollected: number;
+      settledRefunds: number;
+      settledNetCollected: number;
+      settlementVariance: number;
       completedWashes: number;
       uniqueCustomers: number;
       repeatCustomers: number;
       packageRedemptions: number;
+      packageExchanges: number;
       payoutDue: number;
+      settlementCount: number;
     };
     byMode: Array<{ mode: string; washes: number; revenue: number }>;
-    branches: Array<{ branchId: number; activeSessions: number }>;
+    trend: Array<{ date: string; grossCollected: number; refunds: number; netCollected: number }>;
+    branches: Array<{
+      branchId: number;
+      activeSessions: number;
+      grossCollected: number;
+      refunds: number;
+      adjustments: number;
+      receivables: number;
+      netCollected: number;
+      settledGrossCollected: number;
+      settledRefunds: number;
+      settledNetCollected: number;
+      settlementVariance: number;
+      payoutDue: number;
+      settlementCount: number;
+      packageExchanges: number;
+    }>;
   };
   assert.equal(scopedBi.summary.revenue, 3500);
   assert.equal(scopedBi.summary.completedWashes, 2);
   assert.equal(scopedBi.summary.uniqueCustomers, 1);
   assert.equal(scopedBi.summary.repeatCustomers, 1);
   assert.equal(scopedBi.summary.packageRedemptions, 1);
-  assert.equal(scopedBi.summary.payoutDue, 900);
+  assert.equal(scopedBi.summary.payoutDue, 3375);
+  assert.equal(scopedBi.summary.grossCollected, 4000);
+  assert.equal(scopedBi.summary.refunds, 300, "pending refund requests must not be counted as refunds");
+  assert.equal(scopedBi.summary.adjustments, 50);
+  assert.equal(scopedBi.summary.receivables, 200);
+  assert.equal(scopedBi.summary.netCollected, 3750);
+  assert.equal(scopedBi.summary.settledGrossCollected, 4000);
+  assert.equal(scopedBi.summary.settledRefunds, 300);
+  assert.equal(scopedBi.summary.settledNetCollected, 3750);
+  assert.equal(scopedBi.summary.settlementVariance, 0);
+  assert.equal(scopedBi.summary.packageExchanges, 1);
+  assert.equal(scopedBi.summary.settlementCount, 1);
+  assert.equal(scopedBi.branches[0]?.grossCollected, 4000);
+  assert.equal(scopedBi.branches[0]?.refunds, 300);
+  assert.equal(scopedBi.branches[0]?.adjustments, 50);
+  assert.equal(scopedBi.branches[0]?.receivables, 200);
+  assert.equal(scopedBi.branches[0]?.netCollected, 3750);
+  assert.equal(scopedBi.branches[0]?.settledGrossCollected, 4000);
+  assert.equal(scopedBi.branches[0]?.settledRefunds, 300);
+  assert.equal(scopedBi.branches[0]?.settledNetCollected, 3750);
+  assert.equal(scopedBi.branches[0]?.settlementVariance, 0);
+  assert.equal(scopedBi.branches[0]?.payoutDue, 3375);
+  assert.equal(scopedBi.branches[0]?.settlementCount, 1);
+  assert.equal(scopedBi.branches[0]?.packageExchanges, 1);
+  assert.deepEqual(
+    scopedBi.trend.reduce((totals, item) => [
+      totals[0] + item.grossCollected,
+      totals[1] + item.refunds,
+      totals[2] + item.netCollected,
+    ], [0, 0, 0]),
+    [4000, 300, 3750],
+    "daily report totals must reconcile to the transaction ledger without reserved refunds",
+  );
+  await db.update(dailySettlementsTable).set({
+    refunds: "350",
+    netCollected: "3700",
+    payoutDue: "3330",
+  }).where(eq(dailySettlementsTable.branchId, scopedBranchId));
+  const mismatchedReport = await request("partner", `/api/dashboard/bi?branchId=${scopedBranchId}&from=${reportFrom}&to=${reportTo}`);
+  assert.equal(mismatchedReport.response.status, 200);
+  assert.equal((mismatchedReport.body as { summary: { settlementVariance: number } }).summary.settlementVariance, 50);
+  assert.equal((mismatchedReport.body as { branches: Array<{ settlementVariance: number }> }).branches[0]?.settlementVariance, 50);
   assert.deepEqual(scopedBi.byMode.map((item) => item.mode).sort(), ["foam", "high_pressure"]);
   assert.equal(scopedBi.branches[0]?.activeSessions, 1);
   const invisibleBranchReport = await request("partner", `/api/dashboard/bi?branchId=${outsideBranchId}`);

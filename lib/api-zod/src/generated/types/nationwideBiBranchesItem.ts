@@ -17,11 +17,25 @@ export type NationwideBiBranchesItem = {
   regionId?: string | null;
   /** @nullable */
   regionName?: string | null;
+  /** Completed wash session value; separate from recorded cash collection. */
   revenue: number;
+  grossCollected: number;
+  /** Recorded refunds only; pending refund requests are excluded. */
+  refunds: number;
+  adjustments: number;
+  receivables: number;
+  netCollected: number;
+  settledGrossCollected: number;
+  settledRefunds: number;
+  settledNetCollected: number;
+  settlementVariance: number;
+  payoutDue: number;
+  settlementCount: number;
   washes: number;
   uniqueCustomers: number;
   activeSessions: number;
   packageRedemptions: number;
+  packageExchanges: number;
   onlineDevices: number;
   totalDevices: number;
   uptimePercent: number;

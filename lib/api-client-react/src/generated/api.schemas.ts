@@ -6003,21 +6003,39 @@ export interface BranchPerformance {
 }
 
 export type NationwideBiSummary = {
+  /** Completed wash session value; separate from recorded cash collection. */
   revenue: number;
+  grossCollected: number;
+  /** Recorded refunds only; pending refund requests are excluded. */
+  refunds: number;
+  adjustments: number;
+  receivables: number;
+  /** Gross collected minus recorded refunds plus adjustments. */
+  netCollected: number;
+  settledGrossCollected: number;
+  settledRefunds: number;
+  settledNetCollected: number;
+  /** Recorded net collections minus closed or paid settlement net totals. */
+  settlementVariance: number;
   completedWashes: number;
   uniqueCustomers: number;
   repeatCustomers: number;
   repeatCustomerRate: number;
   packageRedemptions: number;
+  packageExchanges: number;
   activeDevices: number;
   totalDevices: number;
   deviceUptimePercent: number;
   payoutDue: number;
+  settlementCount: number;
 };
 
 export type NationwideBiTrendItem = {
   date: string;
   revenue: number;
+  grossCollected: number;
+  refunds: number;
+  netCollected: number;
   washes: number;
 };
 
@@ -6038,11 +6056,25 @@ export type NationwideBiBranchesItem = {
   regionId?: string | null;
   /** @nullable */
   regionName?: string | null;
+  /** Completed wash session value; separate from recorded cash collection. */
   revenue: number;
+  grossCollected: number;
+  /** Recorded refunds only; pending refund requests are excluded. */
+  refunds: number;
+  adjustments: number;
+  receivables: number;
+  netCollected: number;
+  settledGrossCollected: number;
+  settledRefunds: number;
+  settledNetCollected: number;
+  settlementVariance: number;
+  payoutDue: number;
+  settlementCount: number;
   washes: number;
   uniqueCustomers: number;
   activeSessions: number;
   packageRedemptions: number;
+  packageExchanges: number;
   onlineDevices: number;
   totalDevices: number;
   uptimePercent: number;

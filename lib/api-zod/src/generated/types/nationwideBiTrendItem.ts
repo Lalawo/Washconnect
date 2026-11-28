@@ -9,5 +9,8 @@
 export type NationwideBiTrendItem = {
   date: Date;
   revenue: number;
+  grossCollected: number;
+  refunds: number;
+  netCollected: number;
   washes: number;
 };

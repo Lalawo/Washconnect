@@ -7,14 +7,29 @@
  */
 
 export type NationwideBiSummary = {
+  /** Completed wash session value; separate from recorded cash collection. */
   revenue: number;
+  grossCollected: number;
+  /** Recorded refunds only; pending refund requests are excluded. */
+  refunds: number;
+  adjustments: number;
+  receivables: number;
+  /** Gross collected minus recorded refunds plus adjustments. */
+  netCollected: number;
+  settledGrossCollected: number;
+  settledRefunds: number;
+  settledNetCollected: number;
+  /** Recorded net collections minus closed or paid settlement net totals. */
+  settlementVariance: number;
   completedWashes: number;
   uniqueCustomers: number;
   repeatCustomers: number;
   repeatCustomerRate: number;
   packageRedemptions: number;
+  packageExchanges: number;
   activeDevices: number;
   totalDevices: number;
   deviceUptimePercent: number;
   payoutDue: number;
+  settlementCount: number;
 };

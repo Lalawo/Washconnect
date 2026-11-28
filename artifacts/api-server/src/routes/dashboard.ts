@@ -2,6 +2,7 @@ import { Router, type IRouter, type Response } from "express";
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
 import {
   alertsTable,
+  branchTransactionsTable,
   branchesTable,
   customerPackageEntitlementsTable,
   dailySettlementsTable,
@@ -117,8 +118,10 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
       to: range.to,
       summary: {
         revenue: 0, completedWashes: 0, uniqueCustomers: 0, repeatCustomers: 0,
-        repeatCustomerRate: 0, packageRedemptions: 0, activeDevices: 0,
-        totalDevices: 0, deviceUptimePercent: 0, payoutDue: 0,
+        grossCollected: 0, refunds: 0, adjustments: 0, receivables: 0, netCollected: 0,
+        settledGrossCollected: 0, settledRefunds: 0, settledNetCollected: 0, settlementVariance: 0,
+        repeatCustomerRate: 0, packageRedemptions: 0, packageExchanges: 0, activeDevices: 0,
+        totalDevices: 0, deviceUptimePercent: 0, payoutDue: 0, settlementCount: 0,
       },
       trend: [],
       byMode: [],
@@ -182,15 +185,103 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
     .groupBy(packageLedgerTable.branchId);
   const redemptionByBranch = new Map(redemptions.map((row) => [row.branchId, row.count]));
 
+  const exchanges = await db.select({
+    branchId: packageLedgerTable.branchId,
+    count: sql<number>`count(*)::int`,
+  })
+    .from(packageLedgerTable)
+    .where(and(
+      inArray(packageLedgerTable.branchId, branchIds),
+      eq(packageLedgerTable.action, "exchange"),
+      gte(packageLedgerTable.createdAt, range.start),
+      lt(packageLedgerTable.createdAt, range.endExclusive),
+    ))
+    .groupBy(packageLedgerTable.branchId);
+  const exchangeByBranch = new Map(exchanges.map((row) => [row.branchId, row.count]));
+
+  const transactions = await db.select({
+    branchId: branchTransactionsTable.branchId,
+    transactionType: branchTransactionsTable.transactionType,
+    amount: branchTransactionsTable.amount,
+    createdAt: branchTransactionsTable.createdAt,
+  }).from(branchTransactionsTable).where(and(
+    inArray(branchTransactionsTable.branchId, branchIds),
+    gte(branchTransactionsTable.createdAt, range.start),
+    lt(branchTransactionsTable.createdAt, range.endExclusive),
+    eq(branchTransactionsTable.status, "recorded"),
+    inArray(branchTransactionsTable.transactionType, ["payment", "refund", "adjustment", "corporate_credit"]),
+  ));
+  type FinanceTotal = { grossCollected: number; refunds: number; adjustments: number; receivables: number; netCollected: number };
+  const financeByBranch = new Map<number, FinanceTotal>();
+  const financeByDay = new Map<string, FinanceTotal>();
+  const emptyFinance = (): FinanceTotal => ({ grossCollected: 0, refunds: 0, adjustments: 0, receivables: 0, netCollected: 0 });
+  for (const transaction of transactions) {
+    const amount = Number(transaction.amount);
+    const branchFinance = financeByBranch.get(transaction.branchId) ?? emptyFinance();
+    const day = dateString(transaction.createdAt);
+    const dailyFinance = financeByDay.get(day) ?? emptyFinance();
+    const apply = (totals: FinanceTotal) => {
+      if (transaction.transactionType === "payment" && amount > 0) totals.grossCollected += amount;
+      else if (transaction.transactionType === "refund") totals.refunds += Math.abs(amount);
+      else if (transaction.transactionType === "adjustment") totals.adjustments += amount;
+      else if (transaction.transactionType === "corporate_credit") totals.receivables += Math.abs(amount);
+      totals.netCollected = totals.grossCollected - totals.refunds + totals.adjustments;
+    };
+    apply(branchFinance);
+    apply(dailyFinance);
+    financeByBranch.set(transaction.branchId, branchFinance);
+    financeByDay.set(day, dailyFinance);
+  }
+
   const settlements = await db.select({
+    branchId: dailySettlementsTable.branchId,
+    businessDate: dailySettlementsTable.businessDate,
     payoutDue: dailySettlementsTable.payoutDue,
+    grossCollected: dailySettlementsTable.grossCollected,
+    refunds: dailySettlementsTable.refunds,
+    netCollected: dailySettlementsTable.netCollected,
+    status: dailySettlementsTable.status,
   }).from(dailySettlementsTable).where(and(
     inArray(dailySettlementsTable.branchId, branchIds),
     gte(dailySettlementsTable.businessDate, range.from),
     lt(dailySettlementsTable.businessDate, dateString(range.endExclusive)),
-    eq(dailySettlementsTable.status, "closed"),
+    inArray(dailySettlementsTable.status, ["closed", "paid"]),
   ));
-  const payoutDue = settlements.reduce((sum, item) => sum + Number(item.payoutDue), 0);
+  const settlementByBranch = new Map<number, {
+    payoutDue: number;
+    settlementCount: number;
+    settledGrossCollected: number;
+    settledRefunds: number;
+    settledNetCollected: number;
+  }>();
+  for (const settlement of settlements) {
+    const current = settlementByBranch.get(settlement.branchId) ?? {
+      payoutDue: 0, settlementCount: 0, settledGrossCollected: 0, settledRefunds: 0, settledNetCollected: 0,
+    };
+    if (settlement.status === "closed") current.payoutDue += Number(settlement.payoutDue);
+    current.settlementCount += 1;
+    current.settledGrossCollected += Number(settlement.grossCollected);
+    current.settledRefunds += Number(settlement.refunds);
+    current.settledNetCollected += Number(settlement.netCollected);
+    settlementByBranch.set(settlement.branchId, current);
+  }
+  const payoutDue = [...settlementByBranch.values()].reduce((sum, item) => sum + item.payoutDue, 0);
+  const settledTotals = [...settlementByBranch.values()].reduce((total, current) => {
+    total.grossCollected += current.settledGrossCollected;
+    total.refunds += current.settledRefunds;
+    total.netCollected += current.settledNetCollected;
+    total.count += current.settlementCount;
+    return total;
+  }, { grossCollected: 0, refunds: 0, netCollected: 0, count: 0 });
+  const totalsFinance = [...financeByBranch.values()].reduce((total, current) => {
+    total.grossCollected += current.grossCollected;
+    total.refunds += current.refunds;
+    total.adjustments += current.adjustments;
+    total.receivables += current.receivables;
+    total.netCollected += current.netCollected;
+    return total;
+  }, emptyFinance());
+  const settlementCount = settledTotals.count;
 
   const totalsByBranch = new Map<number, {
     revenue: number;
@@ -223,22 +314,46 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
     totalsByBranch.set(session.branchId, total);
   }
 
-  const trend: Array<{ date: string; revenue: number; washes: number }> = [];
+  const trend: Array<{ date: string; revenue: number; grossCollected: number; refunds: number; netCollected: number; washes: number }> = [];
   for (let day = new Date(range.start); day < range.endExclusive; day.setUTCDate(day.getUTCDate() + 1)) {
     const key = dateString(day);
     const total = daily.get(key) ?? { revenue: 0, washes: 0 };
-    trend.push({ date: key, revenue: Math.round(total.revenue * 100) / 100, washes: total.washes });
+    const finance = financeByDay.get(key) ?? emptyFinance();
+    trend.push({
+      date: key,
+      revenue: Math.round(total.revenue * 100) / 100,
+      grossCollected: Math.round(finance.grossCollected * 100) / 100,
+      refunds: Math.round(finance.refunds * 100) / 100,
+      netCollected: Math.round(finance.netCollected * 100) / 100,
+      washes: total.washes,
+    });
   }
   const branchReport = branches.map((branch) => {
     const activity = totalsByBranch.get(branch.branchId) ?? { revenue: 0, washes: 0, customers: new Set<number>() };
     const hardware = deviceStats.get(branch.branchId) ?? { total: 0, online: 0 };
+    const finance = financeByBranch.get(branch.branchId) ?? emptyFinance();
+    const settlement = settlementByBranch.get(branch.branchId) ?? {
+      payoutDue: 0, settlementCount: 0, settledGrossCollected: 0, settledRefunds: 0, settledNetCollected: 0,
+    };
     return {
       ...branch,
       revenue: Math.round(activity.revenue * 100) / 100,
+      grossCollected: Math.round(finance.grossCollected * 100) / 100,
+      refunds: Math.round(finance.refunds * 100) / 100,
+      adjustments: Math.round(finance.adjustments * 100) / 100,
+      receivables: Math.round(finance.receivables * 100) / 100,
+      netCollected: Math.round(finance.netCollected * 100) / 100,
+      settledGrossCollected: Math.round(settlement.settledGrossCollected * 100) / 100,
+      settledRefunds: Math.round(settlement.settledRefunds * 100) / 100,
+      settledNetCollected: Math.round(settlement.settledNetCollected * 100) / 100,
+      settlementVariance: Math.round((finance.netCollected - settlement.settledNetCollected) * 100) / 100,
+      payoutDue: Math.round(settlement.payoutDue * 100) / 100,
+      settlementCount: settlement.settlementCount,
       washes: activity.washes,
       uniqueCustomers: activity.customers.size,
       activeSessions: activeByBranch.get(branch.branchId) ?? 0,
       packageRedemptions: redemptionByBranch.get(branch.branchId) ?? 0,
+      packageExchanges: exchangeByBranch.get(branch.branchId) ?? 0,
       onlineDevices: hardware.online,
       totalDevices: hardware.total,
       uptimePercent: hardware.total ? Math.round((hardware.online / hardware.total) * 1000) / 10 : 0,
@@ -253,15 +368,26 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
     to: range.to,
     summary: {
       revenue: Math.round(completed.reduce((sum, session) => sum + Number(session.revenue), 0) * 100) / 100,
+      grossCollected: Math.round(totalsFinance.grossCollected * 100) / 100,
+      refunds: Math.round(totalsFinance.refunds * 100) / 100,
+      adjustments: Math.round(totalsFinance.adjustments * 100) / 100,
+      receivables: Math.round(totalsFinance.receivables * 100) / 100,
+      netCollected: Math.round(totalsFinance.netCollected * 100) / 100,
+      settledGrossCollected: Math.round(settledTotals.grossCollected * 100) / 100,
+      settledRefunds: Math.round(settledTotals.refunds * 100) / 100,
+      settledNetCollected: Math.round(settledTotals.netCollected * 100) / 100,
+      settlementVariance: Math.round((totalsFinance.netCollected - settledTotals.netCollected) * 100) / 100,
       completedWashes: completed.length,
       uniqueCustomers,
       repeatCustomers,
       repeatCustomerRate: uniqueCustomers ? Math.round((repeatCustomers / uniqueCustomers) * 1000) / 10 : 0,
       packageRedemptions: redemptions.reduce((sum, item) => sum + item.count, 0),
+      packageExchanges: exchanges.reduce((sum, item) => sum + item.count, 0),
       activeDevices,
       totalDevices,
       deviceUptimePercent: totalDevices ? Math.round((activeDevices / totalDevices) * 1000) / 10 : 0,
       payoutDue: Math.round(payoutDue * 100) / 100,
+      settlementCount,
     },
     trend,
     byMode: [...totalsByMode.entries()]

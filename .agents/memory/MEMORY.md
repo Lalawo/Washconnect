@@ -6,3 +6,4 @@
 - [App Storage client compatibility](object-storage-client-compatibility.md) — Verify metadata reads and private copies on Google SDK upgrades; successful signed PUTs alone are insufficient.
 - [Node test runner paths](node-test-runner-paths.md) — In pnpm package scripts, pass absolute test-file paths to Node 24's `--test` runner.
 - [Launch approval validity](launch-approval-validity.md) — Opening approval applies to the reviewed configuration, not permanently to the site.
+- [Wash and payment reporting](wash-payment-reporting.md) — Completed wash value and recorded money are different measures; package usage is not cash collection.

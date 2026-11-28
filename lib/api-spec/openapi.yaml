@@ -11199,10 +11199,32 @@ components:
           format: date
         summary:
           type: object
-          required: [revenue, completedWashes, uniqueCustomers, repeatCustomers, repeatCustomerRate, packageRedemptions, activeDevices, totalDevices, deviceUptimePercent, payoutDue]
+          required: [revenue, grossCollected, refunds, adjustments, receivables, netCollected, settledGrossCollected, settledRefunds, settledNetCollected, settlementVariance, completedWashes, uniqueCustomers, repeatCustomers, repeatCustomerRate, packageRedemptions, packageExchanges, activeDevices, totalDevices, deviceUptimePercent, payoutDue, settlementCount]
           properties:
             revenue:
               type: number
+              description: Completed wash session value; separate from recorded cash collection.
+            grossCollected:
+              type: number
+            refunds:
+              type: number
+              description: Recorded refunds only; pending refund requests are excluded.
+            adjustments:
+              type: number
+            receivables:
+              type: number
+            netCollected:
+              type: number
+              description: Gross collected minus recorded refunds plus adjustments.
+            settledGrossCollected:
+              type: number
+            settledRefunds:
+              type: number
+            settledNetCollected:
+              type: number
+            settlementVariance:
+              type: number
+              description: Recorded net collections minus closed or paid settlement net totals.
             completedWashes:
               type: integer
             uniqueCustomers:
@@ -11213,6 +11235,8 @@ components:
               type: number
             packageRedemptions:
               type: integer
+            packageExchanges:
+              type: integer
             activeDevices:
               type: integer
             totalDevices:
@@ -11221,16 +11245,24 @@ components:
               type: number
             payoutDue:
               type: number
+            settlementCount:
+              type: integer
         trend:
           type: array
           items:
             type: object
-            required: [date, revenue, washes]
+            required: [date, revenue, grossCollected, refunds, netCollected, washes]
             properties:
               date:
                 type: string
                 format: date
               revenue:
+                type: number
+              grossCollected:
+                type: number
+              refunds:
+                type: number
+              netCollected:
                 type: number
               washes:
                 type: integer
@@ -11250,7 +11282,7 @@ components:
           type: array
           items:
             type: object
-            required: [branchId, branchName, revenue, washes, uniqueCustomers, activeSessions, packageRedemptions, onlineDevices, totalDevices, uptimePercent]
+            required: [branchId, branchName, revenue, grossCollected, refunds, adjustments, receivables, netCollected, settledGrossCollected, settledRefunds, settledNetCollected, settlementVariance, payoutDue, settlementCount, washes, uniqueCustomers, activeSessions, packageRedemptions, packageExchanges, onlineDevices, totalDevices, uptimePercent]
             properties:
               branchId:
                 type: integer
@@ -11266,6 +11298,30 @@ components:
                 type: ["string", "null"]
               revenue:
                 type: number
+                description: Completed wash session value; separate from recorded cash collection.
+              grossCollected:
+                type: number
+              refunds:
+                type: number
+                description: Recorded refunds only; pending refund requests are excluded.
+              adjustments:
+                type: number
+              receivables:
+                type: number
+              netCollected:
+                type: number
+              settledGrossCollected:
+                type: number
+              settledRefunds:
+                type: number
+              settledNetCollected:
+                type: number
+              settlementVariance:
+                type: number
+              payoutDue:
+                type: number
+              settlementCount:
+                type: integer
               washes:
                 type: integer
               uniqueCustomers:
@@ -11273,6 +11329,8 @@ components:
               activeSessions:
                 type: integer
               packageRedemptions:
+                type: integer
+              packageExchanges:
                 type: integer
               onlineDevices:
                 type: integer

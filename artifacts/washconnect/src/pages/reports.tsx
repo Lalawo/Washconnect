@@ -187,29 +187,41 @@ export default function Reports() {
       ["Báo cáo hoạt động WashConnect", `${report.from} – ${report.to}`],
       ["Chỉ số", "Giá trị"],
       ["Giá trị phiên hoàn tất (VND)", report.summary.revenue],
+      ["Tiền đã thu (VND)", report.summary.grossCollected],
+      ["Tiền hoàn đã ghi nhận (VND)", report.summary.refunds],
+      ["Điều chỉnh (VND)", report.summary.adjustments],
+      ["Công nợ ghi nhận (VND)", report.summary.receivables],
+      ["Thực thu (VND)", report.summary.netCollected],
+      ["Thực thu đã quyết toán (VND)", report.summary.settledNetCollected],
+      ["Chênh lệch với quyết toán (VND)", report.summary.settlementVariance],
       ["Phiên hoàn tất", report.summary.completedWashes],
       ["Khách hàng có phiên", report.summary.uniqueCustomers],
       ["Khách quay lại", report.summary.repeatCustomers],
       ["Tỷ lệ quay lại (%)", report.summary.repeatCustomerRate],
       ["Lượt dùng gói", report.summary.packageRedemptions],
+      ["Lượt đổi gói", report.summary.packageExchanges],
       ["Thiết bị đang kết nối", report.summary.activeDevices],
       ["Tổng thiết bị", report.summary.totalDevices],
       ["Tỷ lệ thiết bị đang kết nối (%)", report.summary.deviceUptimePercent],
-      ["Tiền chờ đối soát (VND)", report.summary.payoutDue],
+      ["Payout của settlement đã chốt (VND)", report.summary.payoutDue],
+      ["Số settlement đã chốt", report.summary.settlementCount],
       [],
       ["Xu hướng theo ngày"],
-      ["Ngày", "Giá trị phiên hoàn tất (VND)", "Phiên"],
-      ...report.trend.map((entry) => [entry.date, entry.revenue, entry.washes]),
+      ["Ngày", "Giá trị phiên hoàn tất (VND)", "Đã thu (VND)", "Đã hoàn (VND)", "Thực thu (VND)", "Phiên"],
+      ...report.trend.map((entry) => [entry.date, entry.revenue, entry.grossCollected, entry.refunds, entry.netCollected, entry.washes]),
       [],
       ["Theo chế độ rửa"],
       ["Chế độ", "Giá trị phiên hoàn tất (VND)", "Phiên"],
       ...report.byMode.map((entry) => [modeNames[entry.mode] ?? entry.mode, entry.revenue, entry.washes]),
       [],
       ["Theo địa điểm"],
-      ["Khu vực", "Đối tác", "Địa điểm", "Giá trị phiên hoàn tất (VND)", "Phiên", "Khách duy nhất", "Phiên đang chạy", "Lượt dùng gói", "Thiết bị trực tuyến", "Tổng thiết bị"],
+      ["Khu vực", "Đối tác", "Địa điểm", "Giá trị phiên hoàn tất (VND)", "Đã thu (VND)", "Đã hoàn (VND)", "Điều chỉnh (VND)", "Công nợ (VND)", "Thực thu (VND)", "Thực thu đã quyết toán (VND)", "Chênh lệch quyết toán (VND)", "Payout đã chốt (VND)", "Settlement đã chốt", "Phiên", "Khách duy nhất", "Phiên đang chạy", "Lượt dùng gói", "Lượt đổi gói", "Thiết bị trực tuyến", "Tổng thiết bị"],
       ...report.branches.map((branch) => [
-        branch.regionName, branch.partnerName, branch.branchName, branch.revenue, branch.washes,
-        branch.uniqueCustomers, branch.activeSessions, branch.packageRedemptions,
+        branch.regionName, branch.partnerName, branch.branchName, branch.revenue,
+        branch.grossCollected, branch.refunds, branch.adjustments, branch.receivables, branch.netCollected,
+        branch.settledNetCollected, branch.settlementVariance, branch.payoutDue, branch.settlementCount,
+        branch.washes, branch.uniqueCustomers, branch.activeSessions,
+        branch.packageRedemptions, branch.packageExchanges,
         branch.onlineDevices, branch.totalDevices,
       ]),
     ];
@@ -266,10 +278,18 @@ export default function Reports() {
         <>
           {(view === "platform" || view === "revenue" || view === "customers" || view === "programs") && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <MetricCard label="Giá trị phiên hoàn tất" value={formatMoney(summary.revenue)} note={`${report.from} – ${report.to}`} color="green" />
+            {(view === "platform" || view === "revenue") && <>
+              <MetricCard label="Tiền đã thu" value={formatMoney(summary.grossCollected)} note="Giao dịch thanh toán đã ghi nhận" color="blue" />
+              <MetricCard label="Tiền hoàn đã ghi nhận" value={formatMoney(summary.refunds)} note="Không tính yêu cầu hoàn đang chờ" color="rose" />
+              <MetricCard label="Thực thu" value={formatMoney(summary.netCollected)} note="Đã thu − đã hoàn + điều chỉnh" color="green" />
+              <MetricCard label="Thực thu đã quyết toán" value={formatMoney(summary.settledNetCollected)} note={`${summary.settlementCount} settlement đã chốt hoặc thanh toán`} color="blue" />
+              <MetricCard label="Lệch so với quyết toán" value={formatMoney(summary.settlementVariance)} note="0 VND nghĩa là khớp sổ giao dịch" color={summary.settlementVariance === 0 ? "green" : "rose"} />
+            </>}
             <MetricCard label="Phiên hoàn tất" value={summary.completedWashes} note="Đã ghi nhận trong kỳ" />
             {(view === "platform" || view === "customers") && <MetricCard label="Khách quay lại" value={`${summary.repeatCustomers} / ${summary.uniqueCustomers}`} note={`${summary.repeatCustomerRate}% khách có nhiều phiên`} color="blue" />}
             {(view === "platform" || view === "programs") && <MetricCard label="Lượt dùng gói" value={summary.packageRedemptions} note="Ghi nhận trong kỳ" color="amber" />}
-            {(view === "platform" || view === "revenue") && <MetricCard label="Tiền chờ đối soát" value={formatMoney(summary.payoutDue)} note="Settlement đã chốt, chưa thanh toán" color="amber" />}
+            {(view === "platform" || view === "revenue") && <MetricCard label="Payout đã chốt" value={formatMoney(summary.payoutDue)} note={`${summary.settlementCount} settlement đã chốt`} color="amber" />}
+            {(view === "platform" || view === "programs") && <MetricCard label="Lượt đổi gói" value={summary.packageExchanges} note="Không tính là tiền thu" color="amber" />}
             {(view === "platform" || view === "revenue") && <MetricCard label="Thiết bị online" value={`${summary.activeDevices} / ${summary.totalDevices}`} note={`${summary.deviceUptimePercent}% online hiện tại`} color={summary.deviceUptimePercent >= 90 ? "green" : "rose"} />}
             {view === "platform" && <><MetricCard label="Địa điểm" value={report.branches.length} note="Trong phạm vi bộ lọc" /><MetricCard label="Chế độ dịch vụ" value={report.byMode.length} note="Nhóm có phiên hoàn tất" /></>}
           </div>}
@@ -316,12 +336,12 @@ export default function Reports() {
               </div>
             ) : <div className="overflow-x-auto">
               <table className="w-full min-w-[1050px] text-sm">
-                <thead className="bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">{view === "partners" ? "Đối tác" : view === "province" ? "Tỉnh / thành" : "Khu vực / đối tác / địa điểm"}</th>{(view === "partners" || view === "province") && <th className="px-4 py-3 text-right">Số trạm</th>}<th className="px-4 py-3 text-right">Giá trị phiên</th><th className="px-4 py-3 text-right">Phiên hoàn tất</th>{view === "sites" || view === "platform" || view === "washes" ? <><th className="px-4 py-3 text-right">Khách riêng</th><th className="px-4 py-3 text-right">Đang chạy</th><th className="px-4 py-3 text-right">Dùng gói</th></> : <th className="px-4 py-3 text-right">Đang chạy</th>}<th className="px-4 py-3 text-right">Thiết bị online</th></tr></thead>
+                 <thead className="bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">{view === "partners" ? "Đối tác" : view === "province" ? "Tỉnh / thành" : "Khu vực / đối tác / địa điểm"}</th>{(view === "partners" || view === "province") && <th className="px-4 py-3 text-right">Số trạm</th>}<th className="px-4 py-3 text-right">Giá trị phiên</th>{(view === "sites" || view === "platform" || view === "washes") && <><th className="px-4 py-3 text-right">Đã thu</th><th className="px-4 py-3 text-right">Đã hoàn</th><th className="px-4 py-3 text-right">Thực thu</th><th className="px-4 py-3 text-right">Đã quyết toán</th><th className="px-4 py-3 text-right">Chênh lệch</th><th className="px-4 py-3 text-right">Payout chốt</th><th className="px-4 py-3 text-right">Settlement</th></>}<th className="px-4 py-3 text-right">Phiên hoàn tất</th>{view === "sites" || view === "platform" || view === "washes" ? <><th className="px-4 py-3 text-right">Khách riêng</th><th className="px-4 py-3 text-right">Đang chạy</th><th className="px-4 py-3 text-right">Dùng gói</th><th className="px-4 py-3 text-right">Đổi gói</th></> : <th className="px-4 py-3 text-right">Đang chạy</th>}<th className="px-4 py-3 text-right">Thiết bị online</th></tr></thead>
                 <tbody className="divide-y divide-slate-100">
                   {view === "partners" ? partnerRows.map((partner) => <tr key={partner.key}><td className="px-4 py-3 font-medium text-slate-900">{partner.name}</td><td className="px-4 py-3 text-right">{partner.sites}</td><td className="px-4 py-3 text-right font-mono">{formatMoney(partner.revenue)}</td><td className="px-4 py-3 text-right">{partner.washes}</td><td className="px-4 py-3 text-right">{partner.activeSessions}</td><td className="px-4 py-3 text-right">{partner.onlineDevices} / {partner.totalDevices}</td></tr>)
                     : view === "province" ? provinceRows.map((province) => <tr key={province.key}><td className="px-4 py-3 font-medium text-slate-900">{province.name}</td><td className="px-4 py-3 text-right">{province.sites}</td><td className="px-4 py-3 text-right font-mono">{formatMoney(province.revenue)}</td><td className="px-4 py-3 text-right">{province.washes}</td><td className="px-4 py-3 text-right">{province.activeSessions}</td><td className="px-4 py-3 text-right">{province.onlineDevices} / {province.totalDevices}</td></tr>)
-                      : [...report.branches].sort((a, b) => view === "sites" ? b.revenue - a.revenue : b.washes - a.washes).map((branch) => <tr key={branch.branchId}><td className="px-4 py-3"><p className="font-medium text-slate-900">{branch.branchName}</p><p className="text-[11px] text-slate-500">{branch.regionName ?? "Chưa gán khu vực"} · {branch.partnerName ?? "Chưa gán đối tác"}</p></td><td className="px-4 py-3 text-right font-mono">{formatMoney(branch.revenue)}</td><td className="px-4 py-3 text-right">{branch.washes}</td><td className="px-4 py-3 text-right">{branch.uniqueCustomers}</td><td className="px-4 py-3 text-right">{branch.activeSessions}</td><td className="px-4 py-3 text-right">{branch.packageRedemptions}</td><td className="px-4 py-3 text-right">{branch.onlineDevices} / {branch.totalDevices} <span className="text-xs text-slate-500">({branch.uptimePercent}%)</span></td></tr>)}
-                  {!report.branches.length && <tr><td colSpan={7} className="px-4 py-9 text-center text-slate-500">Không có địa điểm hoặc dữ liệu trong bộ lọc này.</td></tr>}
+                     : [...report.branches].sort((a, b) => view === "sites" ? b.revenue - a.revenue : b.washes - a.washes).map((branch) => <tr key={branch.branchId}><td className="px-4 py-3"><p className="font-medium text-slate-900">{branch.branchName}</p><p className="text-[11px] text-slate-500">{branch.regionName ?? "Chưa gán khu vực"} · {branch.partnerName ?? "Chưa gán đối tác"}</p></td><td className="px-4 py-3 text-right font-mono">{formatMoney(branch.revenue)}</td><td className="px-4 py-3 text-right font-mono">{formatMoney(branch.grossCollected)}</td><td className="px-4 py-3 text-right font-mono">{formatMoney(branch.refunds)}</td><td className="px-4 py-3 text-right font-mono">{formatMoney(branch.netCollected)}</td><td className="px-4 py-3 text-right font-mono">{formatMoney(branch.settledNetCollected)}</td><td className="px-4 py-3 text-right font-mono">{formatMoney(branch.settlementVariance)}</td><td className="px-4 py-3 text-right font-mono">{formatMoney(branch.payoutDue)}</td><td className="px-4 py-3 text-right">{branch.settlementCount}</td><td className="px-4 py-3 text-right">{branch.washes}</td><td className="px-4 py-3 text-right">{branch.uniqueCustomers}</td><td className="px-4 py-3 text-right">{branch.activeSessions}</td><td className="px-4 py-3 text-right">{branch.packageRedemptions}</td><td className="px-4 py-3 text-right">{branch.packageExchanges}</td><td className="px-4 py-3 text-right">{branch.onlineDevices} / {branch.totalDevices} <span className="text-xs text-slate-500">({branch.uptimePercent}%)</span></td></tr>)}
+                   {!report.branches.length && <tr><td colSpan={15} className="px-4 py-9 text-center text-slate-500">Không có địa điểm hoặc dữ liệu trong bộ lọc này.</td></tr>}
                 </tbody>
               </table>
             </div>}
