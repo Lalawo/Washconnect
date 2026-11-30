@@ -153,6 +153,7 @@ export function WashModelListPage() {
   });
   const [createFeedback, setCreateFeedback] = useState("");
   const [createError, setCreateError] = useState(false);
+  const [createdModelCode, setCreatedModelCode] = useState("");
   const models = query.data ?? [];
   const visible = useMemo(() => models
     .filter((model) => `${model.modelName} ${model.modelCode} ${model.category} ${model.description}`.toLowerCase().includes(search.trim().toLowerCase()))
@@ -161,6 +162,7 @@ export function WashModelListPage() {
   const create = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setCreateFeedback("");
+    setCreatedModelCode("");
     const modelCode = newModel.modelCode.trim().toUpperCase();
     createModel.mutate({
       data: {
@@ -176,6 +178,7 @@ export function WashModelListPage() {
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: getGetPlatformWashModelsQueryKey() });
         setCreateFeedback(`Đã tạo bản nháp ${modelCode}. Hoàn tất cấu hình rồi phê duyệt để sử dụng.`);
+        setCreatedModelCode(modelCode);
         setCreateError(false);
         setNewModel({ modelCode: "", modelName: "", category: "Rửa xe", operatingMethod: "", estimatedDurationMinutes: "", pricingMethod: "", cloneFromModelCode: "" });
       },
@@ -191,7 +194,7 @@ export function WashModelListPage() {
       <div className="relative z-[1]">
         <p className="model-kicker">Quản trị nền tảng / Dữ liệu chuẩn</p>
         <h1 className="mt-2 text-2xl font-bold tracking-[-.045em] text-[#1d3939] sm:text-3xl">Mô hình rửa xe</h1>
-        <p className="mt-2 max-w-2xl text-xs leading-5 text-[#6a8179]">Hai mô hình vận hành cố định của WashConnect. Quản trị cấu hình gốc và quyền áp dụng theo từng đối tác.</p>
+         <p className="mt-2 max-w-2xl text-xs leading-5 text-[#6a8179]">Quản lý cấu hình chuẩn cho các mô hình vận hành, phiên bản và quyền áp dụng theo từng đối tác. Site chỉ được gán mô hình sau khi mô hình được duyệt.</p>
       </div>
       <div className="relative z-[1] flex gap-2">
         <button type="button" onClick={() => { setShowCreateForm((value) => !value); setCreateFeedback(""); }} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#246f64] px-3 text-[11px] font-bold text-white hover:bg-[#1c5e56]" data-testid="button-create-platform-model">
@@ -223,6 +226,9 @@ export function WashModelListPage() {
               <Field label="Phương pháp định giá"><input maxLength={500} className="model-data-input" value={newModel.pricingMethod} onChange={(event) => setNewModel({ ...newModel, pricingMethod: event.target.value })} placeholder="Theo lượt, theo thời lượng..." data-testid="input-new-model-pricing" /></Field>
             </div>
             {createFeedback && <div className="mt-3"><Feedback message={createFeedback} error={createError} /></div>}
+            {createdModelCode && !createError && <Link href={`/configuration/wash-models/${createdModelCode}`} className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#cfe2d5] bg-white px-3 text-[10px] font-bold text-[#347c6d] hover:bg-[#edf6ef]" data-testid="link-open-new-model">
+              Mở hồ sơ để cấu hình <ChevronRight className="h-3.5 w-3.5" />
+            </Link>}
             <div className="mt-4 flex justify-end"><button type="submit" disabled={createModel.isPending} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#246f64] px-4 text-[10px] font-bold text-white disabled:opacity-60" data-testid="button-submit-create-model">{createModel.isPending ? "Đang tạo…" : "Tạo bản nháp"}</button></div>
           </form>}
           <Panel className="overflow-hidden">
@@ -557,6 +563,24 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
   const visibleSections = ARRAY_SECTIONS.filter((item) => enabledSections.includes(item.id));
   const activeSection = visibleSections.find((item) => item.id === section);
   const activeServices = (servicesQuery.data ?? []).filter((item) => item.itemType === "service" && item.status === "active");
+  const sectionReadiness = visibleSections.map((item) => {
+    const populated = item.id === "vehicleTypes"
+      ? model.vehicleTypes.some((row) => row.isSupported && row.status === "active")
+      : item.id === "equipmentRequirements"
+        ? model.equipmentRequirements.some((row) => row.status === "active")
+        : item.id === "bayRequirements"
+          ? model.bayRequirements.some((row) => row.status === "active")
+          : item.id === "serviceCompatibilities"
+            ? model.serviceCompatibilities.some((row) => row.status === "active")
+            : item.id === "pricingRules"
+              ? model.pricingRules.some((row) => row.status === "active")
+              : item.id === "workflowTemplates"
+                ? model.workflowTemplates.some((row) => row.status === "active")
+                : item.id === "qcTemplates"
+                  ? model.qcTemplates.some((row) => row.status === "active")
+                  : false;
+    return { ...item, populated };
+  });
   const patchRow = (key: EditorKey, index: number, patch: Record<string, unknown>) => {
     setDrafts((current) => {
       if (!current) return current;
@@ -668,11 +692,27 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
       </div>
       <div className="relative z-[1] flex flex-wrap items-center gap-2">
         <span className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1.5 text-[9px] font-bold ${statusClass(model.status)}`}><i className="h-1.5 w-1.5 rounded-full bg-current" />{statusName(model.status)}</span>
-        {model.status === "draft" && <button type="button" onClick={approve} disabled={pending} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#246f64] px-3 text-[10px] font-bold text-white disabled:opacity-50" data-testid="button-approve-platform-model"><BadgeCheck className="h-3.5 w-3.5" />Phê duyệt</button>}
-        {model.status === "draft" && <button type="button" onClick={removeUnused} disabled={pending} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#e8d8d1] bg-[#fffaf7] px-3 text-[10px] font-bold text-[#9b6654] disabled:opacity-50" data-testid="button-delete-platform-model"><Trash2 className="h-3.5 w-3.5" />Xóa nếu chưa liên kết</button>}
+        {model.status === "draft" && <button type="button" onClick={approve} disabled={pending} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#246f64] px-3 text-[10px] font-bold text-white disabled:opacity-50" data-testid="button-approve-platform-model"><BadgeCheck className="h-3.5 w-3.5" />{approveModel.isPending ? "Đang duyệt…" : "Phê duyệt"}</button>}
+        {model.status === "draft" && <button type="button" onClick={removeUnused} disabled={pending} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#e8d8d1] bg-[#fffaf7] px-3 text-[10px] font-bold text-[#9b6654] disabled:opacity-50" data-testid="button-delete-platform-model"><Trash2 className="h-3.5 w-3.5" />{deleteModel.isPending ? "Đang xóa…" : "Xóa nếu chưa liên kết"}</button>}
       </div>
     </div>
     {feedback && <div className="mb-3"><Feedback message={feedback} error={feedbackError} /></div>}
+    {model.status === "draft" && <section className="mb-3 rounded-xl border border-[#e2ebe4] bg-white p-4" aria-label="Tiến độ cấu hình mô hình">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div><h2 className="text-xs font-bold text-[#34504a]">Rà soát trước khi phê duyệt</h2><p className="mt-1 text-[10px] leading-4 text-[#84938b]">Mở từng nhóm để hoàn thiện master data. API vẫn kiểm tra điều kiện bắt buộc khi bấm phê duyệt.</p></div>
+        <span className="rounded-full bg-[#edf5ed] px-2.5 py-1 text-[9px] font-bold text-[#497866]">{completeness(model)}% thông tin</span>
+      </div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        {sectionReadiness.map((item) => <button key={item.id} type="button" onClick={() => { setSection(item.id); setFeedback(""); }} className="flex min-h-10 items-center justify-between gap-2 rounded-lg border border-[#e5ece7] bg-[#fbfcfa] px-3 py-2 text-left hover:border-[#b8d3c3] hover:bg-[#f4f9f4]" data-testid={`button-review-section-${item.id}`}>
+          <span className="text-[10px] font-semibold text-[#536e63]">{item.label}</span>
+          <span className={`shrink-0 text-[9px] font-bold ${item.populated ? "text-[#43816a]" : "text-[#a17b4c]"}`}>{item.populated ? "Có dữ liệu" : "Cần cấu hình"}</span>
+        </button>)}
+      </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[9px] text-[#7a8b82]">
+        <span>Luồng site: duyệt Wash Model → đối tác gửi đề xuất → duyệt đề xuất tạo site và gán mô hình → checklist khai trương gắn với site.</span>
+        <Link href="/configuration/wash-models/permissions" className="font-bold text-[#347c6d] hover:underline" data-testid="link-review-partner-permissions">Kiểm tra quyền đối tác</Link>
+      </div>
+    </section>}
     <div className="model-tabs mb-3" role="tablist" aria-label="Các phần hồ sơ mô hình">
       <button type="button" role="tab" aria-selected={section === "profile"} onClick={() => { setSection("profile"); setFeedback(""); }} data-testid="tab-model-profile">Tổng quan</button>
       {visibleSections.map((item) => <button key={item.id} type="button" role="tab" aria-selected={section === item.id} onClick={() => { setSection(item.id); setFeedback(""); }} data-testid={`tab-model-${item.id}`}>{item.label}</button>)}

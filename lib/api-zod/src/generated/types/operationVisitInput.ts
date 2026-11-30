@@ -8,6 +8,7 @@
 import type { OperationVisitInputCustomerKind } from './operationVisitInputCustomerKind';
 import type { OperationVisitInputMode } from './operationVisitInputMode';
 import type { OperationVisitInputType } from './operationVisitInputType';
+import type { OperationVisitInputWashModelCode } from './operationVisitInputWashModelCode';
 
 export interface OperationVisitInput {
   /** @minimum 1 */
@@ -37,4 +38,5 @@ export interface OperationVisitInput {
   /** @minimum 1 */
   customerId?: number;
   mode: OperationVisitInputMode;
+  washModelCode?: OperationVisitInputWashModelCode;
 }

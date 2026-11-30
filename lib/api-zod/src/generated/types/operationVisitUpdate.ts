@@ -8,6 +8,7 @@
 import type { OperationVisitUpdateCustomerKind } from './operationVisitUpdateCustomerKind';
 import type { OperationVisitUpdateMode } from './operationVisitUpdateMode';
 import type { OperationVisitUpdateType } from './operationVisitUpdateType';
+import type { OperationVisitUpdateWashModelCode } from './operationVisitUpdateWashModelCode';
 
 export interface OperationVisitUpdate {
   /**
@@ -38,4 +39,5 @@ export interface OperationVisitUpdate {
      */
   customerId?: number | null;
   mode?: OperationVisitUpdateMode;
+  washModelCode?: OperationVisitUpdateWashModelCode;
 }

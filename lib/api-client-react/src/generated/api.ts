@@ -141,6 +141,7 @@ import type {
   GetNationwideBiParams,
   GetOperationLocationContextParams,
   GetOperationShiftParams,
+  GetOperationWashModelDecisionsParams,
   GetVehicleRecognitionMetricsParams,
   GetVehicleRecognitionSettingsParams,
   HealthStatus,
@@ -232,6 +233,7 @@ import type {
   OperationVisitInput,
   OperationVisitUpdate,
   OperationVisitWorkflow,
+  OperationWashModelDecisions,
   Organization,
   OrganizationCreateInput,
   OrganizationUpdateInput,
@@ -21184,6 +21186,90 @@ export function useGetOperationLocationContext<TData = Awaited<ReturnType<typeof
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getGetOperationLocationContextQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetOperationWashModelDecisionsUrl = (params: GetOperationWashModelDecisionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/operations/wash-model-decisions?${stringifiedParams}` : `/api/operations/wash-model-decisions`
+}
+
+/**
+ * @summary Check which wash models can accept a vehicle at a branch
+ */
+export const getOperationWashModelDecisions = async (params: GetOperationWashModelDecisionsParams, options?: RequestInit): Promise<OperationWashModelDecisions> => {
+
+  return customFetch<OperationWashModelDecisions>(getGetOperationWashModelDecisionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetOperationWashModelDecisionsQueryKey = (params?: GetOperationWashModelDecisionsParams,) => {
+    return [
+    `/api/operations/wash-model-decisions`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetOperationWashModelDecisionsQueryOptions = <TData = Awaited<ReturnType<typeof getOperationWashModelDecisions>>, TError = ErrorType<void>>(params: GetOperationWashModelDecisionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOperationWashModelDecisions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetOperationWashModelDecisionsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getOperationWashModelDecisions>>> = ({ signal }) => getOperationWashModelDecisions(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getOperationWashModelDecisions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetOperationWashModelDecisionsQueryResult = NonNullable<Awaited<ReturnType<typeof getOperationWashModelDecisions>>>
+export type GetOperationWashModelDecisionsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Check which wash models can accept a vehicle at a branch
+ */
+
+export function useGetOperationWashModelDecisions<TData = Awaited<ReturnType<typeof getOperationWashModelDecisions>>, TError = ErrorType<void>>(
+ params: GetOperationWashModelDecisionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getOperationWashModelDecisions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetOperationWashModelDecisionsQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

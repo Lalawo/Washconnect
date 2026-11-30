@@ -1189,6 +1189,7 @@ router.post(
             .where(eq(franchiseLocationMilestonesTable.proposalId, current.id))
           : [];
         let locationId = current.locationId;
+        let linkedDevelopmentTaskCount = 0;
         if (nextStatus === "approved" && !locationId) {
           const [location] = await tx.insert(locationsTable).values({
             partnerId: current.partnerId,
@@ -1264,6 +1265,44 @@ router.post(
             });
           }
         }
+        if (nextStatus === "approved" && locationId) {
+          const unlinkedTasks = await tx.select().from(siteDevelopmentTasksTable)
+            .where(and(
+              eq(siteDevelopmentTasksTable.proposalId, current.id),
+              eq(siteDevelopmentTasksTable.taskType, "development"),
+              isNull(siteDevelopmentTasksTable.locationId),
+            ));
+          if (unlinkedTasks.length) {
+            const linkedTasks = await tx.update(siteDevelopmentTasksTable).set({
+              locationId,
+              updatedBy: context.user.id,
+              updatedAt: new Date(),
+            }).where(and(
+              eq(siteDevelopmentTasksTable.proposalId, current.id),
+              eq(siteDevelopmentTasksTable.taskType, "development"),
+              isNull(siteDevelopmentTasksTable.locationId),
+            )).returning();
+            linkedDevelopmentTaskCount = linkedTasks.length;
+            if (linkedTasks.length) {
+              await tx.insert(siteDevelopmentTaskEventsTable).values(linkedTasks.map((task) => {
+                const beforeTask = unlinkedTasks.find((item) => item.id === task.id);
+                return {
+                  taskId: task.id,
+                  actorId: context.user.id,
+                  action: "task_linked_to_site",
+                  beforeData: beforeTask
+                    ? { ...siteDevelopmentTaskEventSnapshot(beforeTask), locationId: null, proposalId: current.id }
+                    : null,
+                  afterData: {
+                    ...siteDevelopmentTaskEventSnapshot(task),
+                    locationId,
+                    proposalId: current.id,
+                  },
+                };
+              }));
+            }
+          }
+        }
         let launchChecklistCount = 0;
         if (nextStatus === "approved" && locationId) {
           const checklistTasks = await tx.insert(siteDevelopmentTasksTable).values(
@@ -1337,6 +1376,7 @@ router.post(
           plannedOpeningDate: current.plannedOpeningDate,
           milestones: nextStatus === "approved" ? milestoneSnapshot(currentMilestones) : undefined,
           launchChecklistCount: nextStatus === "approved" ? launchChecklistCount : undefined,
+          developmentTaskCountLinked: nextStatus === "approved" ? linkedDevelopmentTaskCount : undefined,
         });
         return proposal!;
       });

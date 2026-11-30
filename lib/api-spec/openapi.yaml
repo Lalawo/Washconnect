@@ -6671,6 +6671,33 @@ paths:
                 $ref: "#/components/schemas/OperationLocationContext"
         "404":
           description: Branch outside the user's assigned scope
+  /operations/wash-model-decisions:
+    get:
+      operationId: getOperationWashModelDecisions
+      tags: [operations]
+      summary: Check which wash models can accept a vehicle at a branch
+      parameters:
+        - name: branchId
+          in: query
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+        - name: vehicleType
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [motorcycle, car, commercial]
+      responses:
+        "200":
+          description: Model eligibility, site assignment, bay and equipment availability
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OperationWashModelDecisions"
+        "404":
+          description: Branch is not linked to a site
   /operations/anpr/events:
     get:
       operationId: listAnprEvents
@@ -8448,6 +8475,9 @@ components:
         mode:
           type: string
           enum: [manual, self, automatic]
+        washModelCode:
+          type: string
+          enum: [SELF_WASH, AUTOMATIC_WASH]
         customer:
           type: string
           maxLength: 160
@@ -8730,6 +8760,9 @@ components:
         mode:
           type: string
           enum: [manual, self, automatic]
+        washModelCode:
+          type: string
+          enum: [SELF_WASH, AUTOMATIC_WASH]
 
     OperationVisitUpdate:
       type: object
@@ -8763,6 +8796,9 @@ components:
         mode:
           type: string
           enum: [manual, self, automatic]
+        washModelCode:
+          type: string
+          enum: [SELF_WASH, AUTOMATIC_WASH]
 
     OperationOrderInput:
       type: object
@@ -14735,6 +14771,54 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OperationStationBay"
+
+    OperationWashModelDecisions:
+      type: object
+      required: [branchId, vehicleType, legacyManualAllowed, models]
+      properties:
+        branchId:
+          type: integer
+        vehicleType:
+          type: string
+          enum: [motorcycle, car, commercial]
+        legacyManualAllowed:
+          type: boolean
+        models:
+          type: array
+          items:
+            type: object
+            required: [modelCode, modelName, mode, eligible, available, activeBayCount, compatibleBayCount, reasons, reasonDetails, deviceStatusSource]
+            properties:
+              modelCode:
+                type: string
+                enum: [SELF_WASH, AUTOMATIC_WASH]
+              modelName:
+                type: string
+              mode:
+                type: string
+                enum: [self, automatic]
+              eligible:
+                type: boolean
+              available:
+                type: boolean
+              activeBayCount:
+                type: integer
+              compatibleBayCount:
+                type: integer
+              reasons:
+                type: array
+                items:
+                  type: string
+              reasonDetails:
+                type: array
+                items:
+                  type: object
+                  required: [code, message]
+                  properties:
+                    code: { type: string }
+                    message: { type: string }
+              deviceStatusSource:
+                type: string
 
     OperationStationLocation:
       type: object
