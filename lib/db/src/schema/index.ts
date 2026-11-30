@@ -40,3 +40,4 @@ export * from "./washModelArchitecture";
 export * from "./platformMasters";
 export * from "./vehicleTypeProfiles";
 export * from "./customerIdentityMerges";
+export * from "./siteConfigurationTemplates";

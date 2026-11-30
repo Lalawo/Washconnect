@@ -433,6 +433,174 @@ paths:
                 $ref: "#/components/schemas/Partner360"
         "403":
           description: Super Admin access is required
+
+  /v1/tenancy/locations/{locationId}/setup-progress:
+    get:
+      operationId: getSiteSetupProgress
+      tags: [tenancy]
+      summary: Get saved site setup progress and dependency checks
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Setup step progress and current readiness
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteSetupProgress" }
+        "404":
+          description: Site outside the current scope
+    put:
+      operationId: updateSiteSetupProgress
+      tags: [tenancy]
+      summary: Save the selected setup step
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SiteSetupProgressInput" }
+      responses:
+        "200":
+          description: Saved setup progress
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteSetupProgress" }
+        "404":
+          description: Site outside the current scope
+
+  /v1/tenancy/locations/{locationId}/model-vehicle-types:
+    get:
+      operationId: getLocationWashModelVehicleTypes
+      tags: [tenancy]
+      summary: Get supported and assigned vehicle types per site wash model
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Model-specific vehicle type assignments
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LocationWashModelVehicleTypes" }
+        "404":
+          description: Site outside the current scope
+    put:
+      operationId: updateLocationWashModelVehicleTypes
+      tags: [tenancy]
+      summary: Assign compatible vehicle types to site wash models
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LocationWashModelVehicleTypesInput" }
+      responses:
+        "200":
+          description: Saved model-specific vehicle type assignments
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LocationWashModelVehicleTypes" }
+        "400":
+          description: A selected vehicle type is unsupported by the model
+        "404":
+          description: Site outside the current scope
+
+  /v1/tenancy/site-configuration-templates:
+    get:
+      operationId: listSiteConfigurationTemplates
+      tags: [tenancy]
+      summary: List versioned site configuration templates
+      responses:
+        "200":
+          description: Active configuration templates
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/SiteConfigurationTemplate" }
+    post:
+      operationId: createSiteConfigurationTemplate
+      tags: [tenancy]
+      summary: Save a new template version from a configured site
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SiteConfigurationTemplateInput" }
+      responses:
+        "201":
+          description: New template version
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteConfigurationTemplate" }
+        "404":
+          description: Source site not found
+
+  /v1/tenancy/locations/{locationId}/site-configuration-templates/{templateId}:
+    get:
+      operationId: previewSiteConfigurationTemplate
+      tags: [tenancy]
+      summary: Preview the sections a template will apply to a site
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: templateId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Template preview and overwrite safety
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteConfigurationTemplatePreview" }
+        "404":
+          description: Site or template not found
+    post:
+      operationId: applySiteConfigurationTemplate
+      tags: [tenancy]
+      summary: Apply approved operational settings from a template
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: templateId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SiteConfigurationTemplateApplyInput" }
+      responses:
+        "200":
+          description: Template applied and recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteConfigurationTemplateApplication" }
+        "400":
+          description: Template has invalid or unavailable dependencies
+        "404":
+          description: Site or template not found
+        "409":
+          description: Existing site settings prevent safe application
         "404":
           description: Partner not found
 
@@ -8617,7 +8785,7 @@ components:
 
     Partner:
       type: object
-      required: [id, organizationId, partnerCode, partnerName, taxCode, contactName, contactEmail, contactPhone, status]
+      required: [id, organizationId, partnerCode, partnerName, taxCode, legalEntityName, businessRegistrationNumber, registeredAddress, representativeName, representativeTitle, websiteUrl, settlementBankName, settlementAccountHolder, settlementAccountLast4, settlementBranch, onboardingStatus, onboardingReviewNote, contactName, contactEmail, contactPhone, status]
       properties:
         id:
           type: string
@@ -8633,6 +8801,19 @@ components:
           type: ["string", "null"]
           pattern: "^\\d{10}$"
           description: Public 10-digit Vietnamese enterprise tax identification number.
+        partnerTypeCode: { type: ["string", "null"] }
+        legalEntityName: { type: string }
+        businessRegistrationNumber: { type: string }
+        registeredAddress: { type: string }
+        representativeName: { type: string }
+        representativeTitle: { type: string }
+        websiteUrl: { type: string }
+        settlementBankName: { type: string }
+        settlementAccountHolder: { type: string }
+        settlementAccountLast4: { type: string }
+        settlementBranch: { type: string }
+        onboardingStatus: { type: string, enum: [draft, submitted, approved, returned] }
+        onboardingReviewNote: { type: string }
         contactName:
           type: string
         contactEmail:
@@ -9650,6 +9831,17 @@ components:
           type: string
           pattern: "^\\d{10}$"
           description: Public 10-digit Vietnamese enterprise tax identification number.
+        partnerTypeCode: { type: ["string", "null"], maxLength: 40 }
+        legalEntityName: { type: string, maxLength: 200 }
+        businessRegistrationNumber: { type: string, maxLength: 100 }
+        registeredAddress: { type: string, maxLength: 500 }
+        representativeName: { type: string, maxLength: 200 }
+        representativeTitle: { type: string, maxLength: 120 }
+        websiteUrl: { type: string, maxLength: 500 }
+        settlementBankName: { type: string, maxLength: 160 }
+        settlementAccountHolder: { type: string, maxLength: 200 }
+        settlementAccountLast4: { type: string, pattern: "^[0-9]{4}$" }
+        settlementBranch: { type: string, maxLength: 160 }
         contactName:
           type: string
           maxLength: 200
@@ -9678,6 +9870,19 @@ components:
           type: ["string", "null"]
           pattern: "^\\d{10}$"
           description: Public 10-digit Vietnamese enterprise tax identification number.
+        partnerTypeCode: { type: ["string", "null"] }
+        legalEntityName: { type: string, maxLength: 200 }
+        businessRegistrationNumber: { type: string, maxLength: 100 }
+        registeredAddress: { type: string, maxLength: 500 }
+        representativeName: { type: string, maxLength: 200 }
+        representativeTitle: { type: string, maxLength: 120 }
+        websiteUrl: { type: string, maxLength: 500 }
+        settlementBankName: { type: string, maxLength: 160 }
+        settlementAccountHolder: { type: string, maxLength: 200 }
+        settlementAccountLast4: { type: string, pattern: "^[0-9]{4}$" }
+        settlementBranch: { type: string, maxLength: 160 }
+        onboardingStatus: { type: string, enum: [draft, submitted, approved, returned] }
+        onboardingReviewNote: { type: string, maxLength: 1000 }
         contactName:
           type: string
           maxLength: 200
@@ -9690,6 +9895,140 @@ components:
         status:
           type: string
           enum: [active, suspended]
+
+    SiteSetupStep:
+      type: object
+      required: [step, key, label, status, summary, href]
+      properties:
+        step: { type: integer, minimum: 1, maximum: 10 }
+        key: { type: string }
+        label: { type: string }
+        status: { type: string, enum: [pending, in_progress, complete, blocked] }
+        summary: { type: string }
+        href: { type: string }
+
+    SiteSetupProgress:
+      type: object
+      required: [locationId, currentStep, completionPercent, steps, updatedAt]
+      properties:
+        locationId: { type: string, format: uuid }
+        currentStep: { type: integer, minimum: 1, maximum: 10 }
+        completionPercent: { type: integer, minimum: 0, maximum: 100 }
+        steps:
+          type: array
+          items: { $ref: "#/components/schemas/SiteSetupStep" }
+        updatedAt: { type: ["string", "null"], format: date-time }
+
+    SiteSetupProgressInput:
+      type: object
+      required: [currentStep]
+      properties:
+        currentStep: { type: integer, minimum: 1, maximum: 10 }
+
+    LocationWashModelVehicleTypes:
+      type: object
+      required: [locationId, models]
+      properties:
+        locationId: { type: string, format: uuid }
+        models:
+          type: array
+          items: { $ref: "#/components/schemas/LocationWashModelVehicleTypeItem" }
+
+    LocationWashModelVehicleTypeItem:
+      type: object
+      required: [washModelId, modelCode, modelName, supportedVehicleTypes, assignedVehicleTypeCodes]
+      properties:
+        washModelId: { type: string, format: uuid }
+        modelCode: { type: string }
+        modelName: { type: string }
+        supportedVehicleTypes:
+          type: array
+          items: { $ref: "#/components/schemas/VehicleTypeOption" }
+        assignedVehicleTypeCodes:
+          type: array
+          items: { type: string }
+
+    VehicleTypeOption:
+      type: object
+      required: [typeCode, typeName]
+      properties:
+        typeCode: { type: string }
+        typeName: { type: string }
+
+    LocationWashModelVehicleTypesInput:
+      type: object
+      required: [assignments]
+      properties:
+        assignments:
+          type: array
+          items:
+            type: object
+            required: [washModelId, vehicleTypeCodes]
+            properties:
+              washModelId: { type: string, format: uuid }
+              vehicleTypeCodes:
+                type: array
+                uniqueItems: true
+                items: { type: string }
+
+    SiteConfigurationTemplate:
+      type: object
+      required: [id, templateCode, version, name, description, sections, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        templateCode: { type: string }
+        version: { type: integer }
+        name: { type: string }
+        description: { type: string }
+        sections:
+          type: array
+          items: { type: string }
+        status: { type: string, enum: [active, suspended] }
+        createdAt: { type: string, format: date-time }
+
+    SiteConfigurationTemplateInput:
+      type: object
+      required: [sourceLocationId, templateCode, name]
+      properties:
+        sourceLocationId: { type: string, format: uuid }
+        templateCode: { type: string, minLength: 2, maxLength: 50, pattern: "^[A-Za-z0-9_-]+$" }
+        name: { type: string, minLength: 2, maxLength: 160 }
+        description: { type: string, maxLength: 1000 }
+
+    SiteConfigurationTemplatePreview:
+      type: object
+      required: [locationId, templateId, templateCode, name, version, sections, hasExistingConfiguration, canApply, warning]
+      properties:
+        locationId: { type: string, format: uuid }
+        templateId: { type: string, format: uuid }
+        templateCode: { type: string }
+        name: { type: string }
+        version: { type: integer }
+        sections:
+          type: array
+          items: { type: string }
+        hasExistingConfiguration: { type: boolean }
+        canApply: { type: boolean }
+        warning: { type: string }
+
+    SiteConfigurationTemplateApplyInput:
+      type: object
+      required: [confirmApplication]
+      properties:
+        confirmApplication: { type: boolean }
+
+    SiteConfigurationTemplateApplication:
+      type: object
+      required: [locationId, templateId, templateCode, version, appliedSections, appliedAt]
+      properties:
+        locationId: { type: string, format: uuid }
+        templateId: { type: string, format: uuid }
+        templateCode: { type: string }
+        version: { type: integer }
+        appliedSections:
+          type: array
+          items: { type: string }
+        appliedAt: { type: string, format: date-time }
 
     Brand:
       type: object

@@ -38,6 +38,18 @@ export const partnersTable = pgTable(
     partnerCode: text("partner_code").notNull().unique(),
     partnerName: text("partner_name").notNull(),
     taxCode: text("tax_code").unique(),
+    legalEntityName: text("legal_entity_name").notNull().default(""),
+    businessRegistrationNumber: text("business_registration_number").notNull().default(""),
+    registeredAddress: text("registered_address").notNull().default(""),
+    representativeName: text("representative_name").notNull().default(""),
+    representativeTitle: text("representative_title").notNull().default(""),
+    websiteUrl: text("website_url").notNull().default(""),
+    settlementBankName: text("settlement_bank_name").notNull().default(""),
+    settlementAccountHolder: text("settlement_account_holder").notNull().default(""),
+    settlementAccountLast4: text("settlement_account_last4").notNull().default(""),
+    settlementBranch: text("settlement_branch").notNull().default(""),
+    onboardingStatus: text("onboarding_status").notNull().default("draft"),
+    onboardingReviewNote: text("onboarding_review_note").notNull().default(""),
     contactName: text("contact_name").notNull().default(""),
     contactEmail: text("contact_email").notNull().default(""),
     contactPhone: text("contact_phone").notNull().default(""),
@@ -48,6 +60,14 @@ export const partnersTable = pgTable(
   (table) => [
     index("partners_organization_idx").on(table.organizationId),
     index("partners_type_status_idx").on(table.partnerTypeCode, table.status),
+    check(
+      "partners_onboarding_status_check",
+      sql`${table.onboardingStatus} in ('draft', 'submitted', 'approved', 'returned')`,
+    ),
+    check(
+      "partners_settlement_account_last4_check",
+      sql`${table.settlementAccountLast4} = '' or ${table.settlementAccountLast4} ~ '^[0-9]{4}$'`,
+    ),
   ],
 );
 

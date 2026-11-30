@@ -59,6 +59,7 @@ import {
   partnerBrandsTable,
   partnersTable,
   platformWashModelsTable,
+  partnerTypesTable,
   provincesTable,
   regionsTable,
   serviceCatalogItemsTable,
@@ -518,7 +519,36 @@ router.post(
           return;
         }
       }
-      const [partner] = await db.insert(partnersTable).values(parsed.data).returning();
+      if (parsed.data.partnerTypeCode) {
+        const [partnerType] = await db.select({ typeCode: partnerTypesTable.typeCode })
+          .from(partnerTypesTable)
+          .where(and(
+            eq(partnerTypesTable.typeCode, parsed.data.partnerTypeCode),
+            eq(partnerTypesTable.status, "active"),
+          ))
+          .limit(1);
+        if (!partnerType) {
+          res.status(400).json({ error: "Choose an active partner type." });
+          return;
+        }
+      }
+      const [partner] = await db.insert(partnersTable).values({
+        ...parsed.data,
+        partnerCode: parsed.data.partnerCode.trim().toUpperCase(),
+        partnerName: parsed.data.partnerName.trim(),
+        legalEntityName: parsed.data.legalEntityName?.trim() ?? "",
+        businessRegistrationNumber: parsed.data.businessRegistrationNumber?.trim() ?? "",
+        registeredAddress: parsed.data.registeredAddress?.trim() ?? "",
+        representativeName: parsed.data.representativeName?.trim() ?? "",
+        representativeTitle: parsed.data.representativeTitle?.trim() ?? "",
+        websiteUrl: parsed.data.websiteUrl?.trim() ?? "",
+        settlementBankName: parsed.data.settlementBankName?.trim() ?? "",
+        settlementAccountHolder: parsed.data.settlementAccountHolder?.trim() ?? "",
+        settlementAccountLast4: parsed.data.settlementAccountLast4?.trim() ?? "",
+        settlementBranch: parsed.data.settlementBranch?.trim() ?? "",
+        onboardingStatus: "draft",
+        onboardingReviewNote: "",
+      }).returning();
       await recordTenancyAudit(
         res.locals.accessContext as AccessContext,
         "create",
@@ -558,9 +588,19 @@ router.patch(
       }
 
       if (!context.isPlatformAdmin) {
-        const editableProfileFields = ["partnerName", "contactName", "contactEmail", "contactPhone"];
+        const editableProfileFields = [
+          "partnerName", "contactName", "contactEmail", "contactPhone",
+          "legalEntityName", "businessRegistrationNumber", "registeredAddress",
+          "representativeName", "representativeTitle", "websiteUrl",
+          "settlementBankName", "settlementAccountHolder", "settlementAccountLast4",
+          "settlementBranch", "onboardingStatus",
+        ];
         if (Object.keys(parsed.data).some((key) => !editableProfileFields.includes(key))) {
           res.status(403).json({ error: "Partner users can only update their own profile.", code: "SCOPE_DENIED" });
+          return;
+        }
+        if (parsed.data.onboardingStatus && !["draft", "submitted"].includes(parsed.data.onboardingStatus)) {
+          res.status(403).json({ error: "Only Super Admin can review or approve a partner profile.", code: "SCOPE_DENIED" });
           return;
         }
       }
@@ -583,8 +623,56 @@ router.patch(
         }
       }
 
+      const nextOnboardingStatus = parsed.data.onboardingStatus ?? before.onboardingStatus;
+      if (nextOnboardingStatus !== before.onboardingStatus) {
+        const validTransition =
+          (before.onboardingStatus === "draft" && nextOnboardingStatus === "submitted") ||
+          (before.onboardingStatus === "returned" && nextOnboardingStatus === "submitted") ||
+          (before.onboardingStatus === "submitted" && ["approved", "returned"].includes(nextOnboardingStatus));
+        if (!validTransition) {
+          res.status(409).json({ error: "Partner onboarding status cannot move through that transition.", code: "INVALID_ONBOARDING_TRANSITION" });
+          return;
+        }
+        if (nextOnboardingStatus === "approved" || nextOnboardingStatus === "submitted") {
+          const candidate = { ...before, ...parsed.data };
+          const requiredFields = [
+            candidate.legalEntityName,
+            candidate.businessRegistrationNumber,
+            candidate.registeredAddress,
+            candidate.representativeName,
+            candidate.contactName,
+            candidate.contactEmail,
+            candidate.contactPhone,
+          ];
+          if (!candidate.taxCode || !/^\d{10}$/.test(candidate.taxCode) || requiredFields.some((value) => !String(value ?? "").trim())) {
+            res.status(400).json({ error: "Complete the legal name, 10-digit tax code, business registration, registered address, representative, and contact details before submitting for review." });
+            return;
+          }
+        }
+        if (nextOnboardingStatus === "approved" && !context.isPlatformAdmin) {
+          res.status(403).json({ error: "Only Super Admin can approve a partner profile.", code: "SCOPE_DENIED" });
+          return;
+        }
+      }
+      const legalProfileFields = [
+        "partnerName", "taxCode", "legalEntityName", "businessRegistrationNumber",
+        "registeredAddress", "representativeName", "representativeTitle",
+        "websiteUrl", "partnerTypeCode",
+      ] as const;
+      const legalProfileChanged = legalProfileFields.some((key) =>
+        parsed.data[key] !== undefined && parsed.data[key] !== before[key],
+      );
+      const onboardingStatus =
+        before.onboardingStatus === "approved" && legalProfileChanged &&
+        parsed.data.onboardingStatus === undefined
+          ? "draft"
+          : nextOnboardingStatus;
       const [partner] = await db.update(partnersTable)
-        .set({ ...parsed.data, updatedAt: new Date() })
+        .set({
+          ...parsed.data,
+          onboardingStatus,
+          updatedAt: new Date(),
+        })
         .where(eq(partnersTable.id, params.data.id))
         .returning();
       if (!partner) {
@@ -603,6 +691,7 @@ router.patch(
           contactEmail: partner.contactEmail,
           contactPhone: partner.contactPhone,
           status: partner.status,
+          onboardingStatus: partner.onboardingStatus,
         },
         {
           partnerName: before.partnerName,
@@ -611,8 +700,19 @@ router.patch(
           contactEmail: before.contactEmail,
           contactPhone: before.contactPhone,
           status: before.status,
+          onboardingStatus: before.onboardingStatus,
         },
       );
+      if (partner.onboardingStatus !== before.onboardingStatus) {
+        await recordTenancyAudit(
+          context,
+          partner.onboardingStatus,
+          "partner_onboarding",
+          partner.id,
+          { onboardingStatus: partner.onboardingStatus, reviewNote: partner.onboardingReviewNote },
+          { onboardingStatus: before.onboardingStatus },
+        );
+      }
       res.json(UpdatePartnerResponse.parse(partner));
     } catch (error) {
       next(error);
