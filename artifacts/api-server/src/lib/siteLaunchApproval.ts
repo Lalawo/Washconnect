@@ -7,7 +7,7 @@ import {
   serviceCatalogItemsTable, servicePriceRecordsTable, locationOperatingHoursTable,
   locationBaysTable, locationPaymentMethodsTable, paymentMethodsTable,
   partnerPaymentMethodsTable, userDataScopesTable, washModelWorkflowTemplatesTable,
-  devicesTable, washModelQcTemplatesTable,
+  devicesTable, washModelQcTemplatesTable, siteWashModelVehicleTypesTable, washModelVehicleTypesTable,
   userRoleAssignmentsTable, rolesTable, platformWashModelsTable,
 } from "@workspace/db";
 import { standardLaunchChecklist } from "./siteDevelopmentPolicy";
@@ -74,7 +74,7 @@ export async function siteLaunchState(locationId: string, reader: Reader = db) {
       .where(and(eq(userDataScopesTable.scopeType, "LOCATION"), eq(userDataScopesTable.scopeId, locationId),
         eq(userDataScopesTable.status, "active"), eq(appUsersTable.status, "active"),
         eq(userRoleAssignmentsTable.status, "active"), eq(rolesTable.status, "active"),
-        inArray(rolesTable.roleCode, ["location_manager", "cashier", "staff", "technician"]),
+        inArray(rolesTable.roleCode, ["location_manager", "receptionist", "cashier", "staff", "technician"]),
         lte(userRoleAssignmentsTable.effectiveFrom, new Date()),
         or(isNull(userRoleAssignmentsTable.effectiveTo), gte(userRoleAssignmentsTable.effectiveTo, new Date())),
         lte(userDataScopesTable.effectiveFrom, new Date()),
@@ -86,9 +86,31 @@ export async function siteLaunchState(locationId: string, reader: Reader = db) {
       .orderBy(desc(auditLogsTable.createdAt), desc(auditLogsTable.id)),
   ]);
   const modelCodes = models.map(row => row.model.platformModelCode).filter((code): code is string => Boolean(code));
-  const workflows = modelCodes.length ? await reader.select().from(washModelWorkflowTemplatesTable)
+  const modelAssignmentIds = models.map((row) => row.assignment.id);
+  const workflows: Array<{ platformModelCode: string; stepCode: string; stepName: string }> = modelCodes.length ? await reader.select({
+    platformModelCode: washModelWorkflowTemplatesTable.platformModelCode,
+    stepCode: washModelWorkflowTemplatesTable.stepCode,
+    stepName: washModelWorkflowTemplatesTable.stepName,
+  }).from(washModelWorkflowTemplatesTable)
     .where(and(inArray(washModelWorkflowTemplatesTable.platformModelCode, modelCodes),
       eq(washModelWorkflowTemplatesTable.status, "active"))).orderBy(asc(washModelWorkflowTemplatesTable.id)) : [];
+  const siteVehicleTypes: Array<{ assignmentId: string; vehicleTypeCode: string }> = modelAssignmentIds.length ? await reader.select({
+    assignmentId: siteWashModelVehicleTypesTable.assignmentId,
+    vehicleTypeCode: siteWashModelVehicleTypesTable.vehicleTypeCode,
+  }).from(siteWashModelVehicleTypesTable)
+    .where(and(
+      inArray(siteWashModelVehicleTypesTable.assignmentId, modelAssignmentIds),
+      eq(siteWashModelVehicleTypesTable.status, "active"),
+    )) : [];
+  const supportedVehicleTypes: Array<{ platformModelCode: string; vehicleTypeCode: string }> = modelCodes.length ? await reader.select({
+    platformModelCode: washModelVehicleTypesTable.platformModelCode,
+    vehicleTypeCode: washModelVehicleTypesTable.vehicleTypeCode,
+  }).from(washModelVehicleTypesTable)
+    .where(and(
+      inArray(washModelVehicleTypesTable.platformModelCode, modelCodes),
+      eq(washModelVehicleTypesTable.isSupported, true),
+      eq(washModelVehicleTypesTable.status, "active"),
+    )) : [];
   const qcTemplates = modelCodes.length ? await reader.select().from(washModelQcTemplatesTable)
     .where(and(inArray(washModelQcTemplatesTable.platformModelCode, modelCodes),
       eq(washModelQcTemplatesTable.status, "active"))).orderBy(asc(washModelQcTemplatesTable.id)) : [];
@@ -107,12 +129,23 @@ export async function siteLaunchState(locationId: string, reader: Reader = db) {
     return candidates[0] ? [candidates[0]] : [];
   });
   const complete = (code: string) => tasks.some(task => task.code === code && task.status === "completed");
+  const vehicleTypesReady = models.length > 0 && models.every(({ assignment, model }) =>
+    Boolean(model.platformModelCode) &&
+    siteVehicleTypes.some(siteType =>
+      siteType.assignmentId === assignment.id &&
+      supportedVehicleTypes.some(supported =>
+        supported.platformModelCode === model.platformModelCode &&
+        supported.vehicleTypeCode === siteType.vehicleTypeCode)),
+  );
   const checks = [
     { code: "master", title: "Hồ sơ trạm", passed: Boolean(location.partnerId && location.address.trim() && location.googleMapsUrl.trim()
       && location.contactName.trim() && location.contactPhone.trim() && location.legacyBranchId), detail: "Đối tác, địa chỉ, Google Maps, liên hệ và chi nhánh vận hành." },
     { code: "checklist", title: "Checklist bắt buộc", passed: standardLaunchChecklist.every(item => complete(item.code))
       && tasks.filter(task => task.required).every(task => task.status === "completed"), detail: "Hoàn tất tất cả mục chuẩn và các mục bổ sung bắt buộc; hủy mục không được tính là hoàn tất." },
     { code: "models", title: "Wash Models", passed: models.length > 0, detail: `${models.length} mô hình đã được duyệt và còn hiệu lực.` },
+    { code: "vehicle_types", title: "Loại xe", passed: vehicleTypesReady, detail: vehicleTypesReady
+      ? "Mỗi Wash Model đang hoạt động có ít nhất một loại xe được hỗ trợ."
+      : "Gán ít nhất một loại xe tương thích cho từng Wash Model đang hoạt động." },
     { code: "services", title: "Dịch vụ", passed: serviceItems.length > 0, detail: `${serviceItems.length} dịch vụ đang được gán, còn hiệu lực.` },
     { code: "pricing", title: "Giá đã duyệt", passed: serviceItems.length > 0 && serviceItems.every(service =>
       appliedPrices.some(price => price.catalogItemId === service.catalog.id)), detail: "Mỗi dịch vụ có giá đã duyệt ở cấp trạm, đối tác hoặc nền tảng." },
@@ -133,17 +166,38 @@ export async function siteLaunchState(locationId: string, reader: Reader = db) {
     { code: "connectivity", title: "Kết nối", passed: Boolean(location.legacyBranchId) && complete("platform_connectivity")
       && tasks.some(task => task.code === "platform_connectivity" && task.completionNote.trim().length >= 3),
       detail: "Đã nối chi nhánh server và có ghi chú kết quả kiểm tra kết nối." },
+    { code: "anpr", title: "ANPR & nhận diện xe", passed: Boolean(location.legacyBranchId) && complete("platform_connectivity"),
+      detail: "Ghi nhận kiểm tra ANPR trong checklist kết nối; camera/provider thực tế vẫn cần xác nhận bằng thiết bị và thông tin tích hợp." },
+    { code: "safety", title: "An toàn thiết bị", passed: bays.length > 0 && complete("bays_equipment"),
+      detail: "Xác nhận an toàn khoang, thiết bị và mặt bằng trong checklist nghiệm thu." },
   ];
   // Review the complete master profile, including legal/premises and coordinates.
   // Activation itself and bookkeeping timestamps must not invalidate the signature.
   const { status: _status, createdAt: _createdAt, updatedAt: _updatedAt, ...reviewedProfile } = location;
-  const fingerprint = createHash("sha256").update(JSON.stringify({
+  const fingerprintInput = {
     profile: reviewedProfile,
     tasks, models, services, prices: appliedPrices, hours, bays, methods, staff, workflows, qcTemplates,
-  })).digest("hex");
+  };
   const latest = history[0]?.event;
   const action = latest?.action;
   const status = action === "approved" ? "approved" : action === "submitted" ? "submitted" : action === "returned" ? "returned" : "not_submitted";
+  const legacyFingerprint = createHash("sha256").update(JSON.stringify(fingerprintInput)).digest("hex");
+  const legacyApproval = location.status === "active" &&
+    status === "approved" &&
+    latest?.afterData?.fingerprint === legacyFingerprint;
+  const vehicleTypesForFingerprint = siteVehicleTypes.map((item) => ({
+    assignmentId: item.assignmentId,
+    vehicleTypeCode: item.vehicleTypeCode,
+  }));
+  const fingerprint = createHash("sha256").update(JSON.stringify({
+    ...fingerprintInput,
+    ...(vehicleTypesForFingerprint.length ? { vehicleTypes: vehicleTypesForFingerprint } : {}),
+  })).digest("hex");
+  if (!vehicleTypesForFingerprint.length && legacyApproval) {
+    checks.find((check) => check.code === "vehicle_types")!.passed = true;
+    checks.find((check) => check.code === "vehicle_types")!.detail =
+      "Cấu hình đã mở trạm trước đây được giữ nguyên; các site mới cần gán loại xe theo từng Wash Model.";
+  }
   const ready = checks.every(check => check.passed);
   return {
     locationId, status, ready, fingerprint,

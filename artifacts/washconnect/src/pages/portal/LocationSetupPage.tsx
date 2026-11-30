@@ -55,6 +55,8 @@ import {
 } from "@/components/portal/PortalPrimitives";
 import { PaymentSetupPanel } from "@/pages/portal/PaymentSetupPanel";
 import { ServicePricingPanel } from "@/pages/portal/ServicePricingPanel";
+import { SiteStaffPanel } from "./SiteStaffPanel";
+import { SiteSetupWorkflow } from "./SiteSetupWorkflow";
 
 type Tab = "site" | "models" | "services" | "pricing" | "payments" | "bays" | "staff" | "hours" | "workflow" | "launch" | "catalog";
 
@@ -407,6 +409,7 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
             : (
               <>
                 {selectedLocation && <Panel className="mb-5 flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#6e8984]">Địa điểm đang cấu hình</p><h2 className="mt-1 text-lg font-semibold text-[#2e4648]">{selectedLocation.locationName}</h2><p className="mt-1 font-mono text-xs text-[#82918f]">{selectedLocation.locationCode} · {selectedLocation.address || "Chưa có địa chỉ"}</p></div><div className="flex flex-wrap gap-2"><StatusTag value={selectedLocation.status} /><span className="rounded-full border border-[#dce7e5] bg-[#f7faf8] px-3 py-1 text-[10px] font-semibold text-[#687d78]">{modelAssignments.filter((item) => item.enabled && item.status === "active").length} mô hình rửa đang bật</span></div></Panel>}
+                 {selectedLocation && <SiteSetupWorkflow locationId={selectedLocation.id} locationName={selectedLocation.locationName} canCreateTemplate={admin} onStep={setTab} />}
                 {selectedLocation && <div className="mb-4 flex items-center gap-2 text-[10px] text-[#6f8580]"><span className="rounded-full bg-[#e8f2ed] px-2.5 py-1 font-bold uppercase tracking-wider text-[#37766a]">Phạm vi trạm</span><span>Danh mục dịch vụ, phương tiện, giá và quy trình thuộc cấu hình trung tâm; chỉ nội dung có API mới có thể chỉnh tại đây.</span></div>}
                 {configurationQuery.isLoading ? <Panel><QueryState loading onRetry={() => void configurationQuery.refetch()} /></Panel>
                   : configurationQuery.isError ? <Panel><QueryState loading={false} error={configurationQuery.error} onRetry={() => void configurationQuery.refetch()} /></Panel>
@@ -479,7 +482,7 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
                              {selectedLocation && <ServicePricingPanel locationId={selectedLocation.id} partnerId={selectedLocation.partnerId ?? null} />}
                            </section>}
                            {tab === "payments" && <PaymentSetupPanel locationId={locationId} />}
-                           {tab === "staff" && <UnavailableSetupGroup title="Nhân sự & vai trò" description="Phân công nhân sự và vai trò theo trạm chưa có API trong cấu hình hiện tại." />}
+                            {tab === "staff" && selectedLocation && <SiteStaffPanel locationId={selectedLocation.id} />}
                            {tab === "workflow" && <UnavailableSetupGroup title="Quy trình & kiểm tra chất lượng" description="Mẫu quy trình và checklist QC được quản lý tập trung; cấu hình gắn mẫu theo trạm chưa được API hỗ trợ." />}
                            {tab === "launch" && <section data-testid="setup-group-launch-checklist">
                               <SiteLaunchApprovalPanel key={locationId} locationId={locationId} admin={admin} />

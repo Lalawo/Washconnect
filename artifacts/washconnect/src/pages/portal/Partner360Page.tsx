@@ -316,6 +316,38 @@ export function Partner360Page() {
 
           <FranchisePartnerSection partnerId={partnerId} admin />
 
+          <section className="mb-5 rounded-xl border border-[#dce7e2] bg-[#fffefa] p-4 sm:p-5" aria-label="Partner master record">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="font-mono text-[9px] font-bold uppercase tracking-[.14em] text-[#568476]">Governed master record</p>
+                <h2 className="mt-1 text-sm font-bold text-[#2e4648]">Pháp lý, đại diện & thanh toán</h2>
+                <p className="mt-1 text-[10px] text-[#81918b]">Onboarding và trạng thái vận hành là hai trạng thái riêng.</p>
+              </div>
+              <span className={`rounded-full px-2.5 py-1 text-[9px] font-bold ${partner360.partner.onboardingStatus === "approved" ? "bg-[#e8f4eb] text-[#3f7d63]" : partner360.partner.onboardingStatus === "submitted" ? "bg-[#edf3fa] text-[#597c9a]" : partner360.partner.onboardingStatus === "returned" ? "bg-[#fff1e9] text-[#a2624c]" : "bg-[#f1f3ed] text-[#7a8267]"}`}>
+                Onboarding · {partner360.partner.onboardingStatus === "approved" ? "Đã phê duyệt" : partner360.partner.onboardingStatus === "submitted" ? "Chờ rà soát" : partner360.partner.onboardingStatus === "returned" ? "Đã trả hồ sơ" : "Nháp"}
+              </span>
+            </div>
+            {partner360.partner.onboardingReviewNote && <p className="mt-3 rounded-lg border border-[#eadfc6] bg-[#fff9ec] px-3 py-2 text-xs leading-5 text-[#806f4d]">Ghi chú rà soát: {partner360.partner.onboardingReviewNote}</p>}
+            <div className="mt-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+              {[
+                ["Pháp nhân", partner360.partner.legalEntityName],
+                ["Mã số thuế", partner360.partner.taxCode],
+                ["Đăng ký kinh doanh", partner360.partner.businessRegistrationNumber],
+                ["Địa chỉ đăng ký", partner360.partner.registeredAddress],
+                ["Người đại diện", [partner360.partner.representativeName, partner360.partner.representativeTitle].filter(Boolean).join(" · ")],
+                ["Website", partner360.partner.websiteUrl],
+                ["Ngân hàng", partner360.partner.settlementBankName],
+                ["Chủ tài khoản", partner360.partner.settlementAccountHolder],
+                ["Chi nhánh", partner360.partner.settlementBranch],
+                ["Tài khoản", partner360.partner.settlementAccountLast4 ? `•••• ${partner360.partner.settlementAccountLast4}` : ""],
+              ].map(([label, value]) => <div key={label} className="min-w-0 rounded-lg border border-[#e7ede8] bg-[#fbfdfb] px-3 py-2.5">
+                <p className="text-[9px] font-bold uppercase tracking-wider text-[#82918f]">{label}</p>
+                <p className="mt-1 break-words text-xs font-semibold text-[#435c57]">{value || "Chưa cập nhật"}</p>
+              </div>)}
+            </div>
+            <Link href="/partners" className="mt-3 inline-flex items-center gap-1 text-[10px] font-semibold text-[#477b77] hover:underline">Mở Partner master để chỉnh sửa <ArrowLeft className="h-3 w-3 rotate-180" /></Link>
+          </section>
+
       <div className="grid gap-4 xl:grid-cols-[minmax(260px,300px)_minmax(0,1fr)]">
             <section className="order-2 xl:order-1" aria-labelledby="station-heading">
               <div className="mb-3 flex items-end justify-between gap-3">

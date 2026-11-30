@@ -63,6 +63,7 @@ import {
   provincesTable,
   regionsTable,
   serviceCatalogItemsTable,
+  siteSetupProgressTable,
   usersTable,
   vehiclesTable,
   washModelsTable,
@@ -622,6 +623,19 @@ router.patch(
           return;
         }
       }
+      if (parsed.data.partnerTypeCode) {
+        const [partnerType] = await db.select({ typeCode: partnerTypesTable.typeCode })
+          .from(partnerTypesTable)
+          .where(and(
+            eq(partnerTypesTable.typeCode, parsed.data.partnerTypeCode),
+            eq(partnerTypesTable.status, "active"),
+          ))
+          .limit(1);
+        if (!partnerType) {
+          res.status(400).json({ error: "Choose an active partner type." });
+          return;
+        }
+      }
 
       const nextOnboardingStatus = parsed.data.onboardingStatus ?? before.onboardingStatus;
       if (nextOnboardingStatus !== before.onboardingStatus) {
@@ -636,6 +650,7 @@ router.patch(
         if (nextOnboardingStatus === "approved" || nextOnboardingStatus === "submitted") {
           const candidate = { ...before, ...parsed.data };
           const requiredFields = [
+            candidate.partnerTypeCode,
             candidate.legalEntityName,
             candidate.businessRegistrationNumber,
             candidate.registeredAddress,
@@ -646,6 +661,15 @@ router.patch(
           ];
           if (!candidate.taxCode || !/^\d{10}$/.test(candidate.taxCode) || requiredFields.some((value) => !String(value ?? "").trim())) {
             res.status(400).json({ error: "Complete the legal name, 10-digit tax code, business registration, registered address, representative, and contact details before submitting for review." });
+            return;
+          }
+          const settlementFields = [
+            candidate.settlementBankName,
+            candidate.settlementAccountHolder,
+            candidate.settlementAccountLast4,
+          ];
+          if (settlementFields.some(Boolean) && settlementFields.some((value) => !String(value ?? "").trim())) {
+            res.status(400).json({ error: "Enter the bank name, account holder, and last four account digits together, or leave all settlement fields blank." });
             return;
           }
         }
@@ -1354,7 +1378,7 @@ router.get(
 
 router.post(
   "/v1/tenancy/locations",
-  requirePermission("tenancy.write", { platformOnly: true }),
+  requirePermission("tenancy.write"),
   async (req, res, next): Promise<void> => {
     try {
       const parsed = CreateLocationBody.safeParse(req.body);
@@ -1362,6 +1386,7 @@ router.post(
         res.status(400).json({ error: parsed.error.message });
         return;
       }
+      const context = res.locals.accessContext as AccessContext;
       if (!isGoogleMapsUrl(parsed.data.googleMapsUrl)) {
         res.status(400).json({ error: "Nhập liên kết Google Maps HTTPS hợp lệ." });
         return;
@@ -1394,6 +1419,13 @@ router.post(
           res.status(404).json({ error: "Partner not found." });
           return;
         }
+        if (!await canManagePartnerProfile(context, partner.id)) {
+          res.status(404).json({ error: "Partner not found in the current scope.", code: "RESOURCE_NOT_FOUND" });
+          return;
+        }
+      } else if (!context.isPlatformAdmin) {
+        res.status(400).json({ error: "Select the partner that will own this new site." });
+        return;
       }
       if (parsed.data.brandId) {
         const [brand] = await db.select({ id: brandsTable.id })
@@ -1426,7 +1458,6 @@ router.post(
         res.status(400).json({ error: geographyError });
         return;
       }
-      const context = res.locals.accessContext as AccessContext;
       const { washModelId, ...locationData } = parsed.data;
       const [location] = await db.transaction(async (tx) => {
         const [created] = await tx.insert(locationsTable).values({
@@ -1445,6 +1476,11 @@ router.post(
           enabled: true,
           effectiveFrom: new Date().toISOString().slice(0, 10),
           status: "active",
+        });
+        await tx.insert(siteSetupProgressTable).values({
+          locationId: created.id,
+          currentStep: 1,
+          updatedBy: context.user.id,
         });
         await tx.insert(locationStatusHistoriesTable).values({
           locationId: created.id,

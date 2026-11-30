@@ -433,6 +433,8 @@ paths:
                 $ref: "#/components/schemas/Partner360"
         "403":
           description: Super Admin access is required
+        "404":
+          description: Partner not found
 
   /v1/tenancy/locations/{locationId}/setup-progress:
     get:
@@ -474,6 +476,74 @@ paths:
               schema: { $ref: "#/components/schemas/SiteSetupProgress" }
         "404":
           description: Site outside the current scope
+
+  /v1/tenancy/locations/{locationId}/staff:
+    get:
+      operationId: getLocationStaff
+      tags: [tenancy]
+      summary: List active staff assignments and eligible users for a site
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Site-scoped staff assignments and eligible accounts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LocationStaff" }
+        "404":
+          description: Site outside the current scope
+    post:
+      operationId: assignLocationStaff
+      tags: [tenancy]
+      summary: Assign an existing user to an operational role at a site
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LocationStaffAssignmentInput" }
+      responses:
+        "200":
+          description: Updated site staff assignments
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LocationStaff" }
+        "400":
+          description: Invalid role or assignment
+        "403":
+          description: User is outside the partner scope
+        "404":
+          description: Site or active user not found
+
+  /v1/tenancy/locations/{locationId}/staff/{userId}:
+    delete:
+      operationId: removeLocationStaff
+      tags: [tenancy]
+      summary: End a user's staff scope at a site
+      parameters:
+        - name: locationId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Updated site staff assignments
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LocationStaff" }
+        "404":
+          description: Site or staff assignment not found
 
   /v1/tenancy/locations/{locationId}/model-vehicle-types:
     get:
@@ -601,8 +671,6 @@ paths:
           description: Site or template not found
         "409":
           description: Existing site settings prevent safe application
-        "404":
-          description: Partner not found
 
   /v1/tenancy/partner-service-history:
     get:
@@ -9924,6 +9992,55 @@ components:
       required: [currentStep]
       properties:
         currentStep: { type: integer, minimum: 1, maximum: 10 }
+
+    LocationStaff:
+      type: object
+      required: [locationId, staff, availableUsers, roleOptions]
+      properties:
+        locationId: { type: string, format: uuid }
+        staff:
+          type: array
+          items: { $ref: "#/components/schemas/LocationStaffMember" }
+        availableUsers:
+          type: array
+          items: { $ref: "#/components/schemas/AssignableStaffUser" }
+        roleOptions:
+          type: array
+          items: { $ref: "#/components/schemas/LocationStaffRole" }
+
+    LocationStaffMember:
+      type: object
+      required: [userId, name, email, roleCode, roleName, scopeId, assignedAt]
+      properties:
+        userId: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string }
+        roleCode: { type: string }
+        roleName: { type: string }
+        scopeId: { type: string, format: uuid }
+        assignedAt: { type: string, format: date-time }
+
+    AssignableStaffUser:
+      type: object
+      required: [id, name, email]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string }
+
+    LocationStaffRole:
+      type: object
+      required: [roleCode, roleName]
+      properties:
+        roleCode: { type: string, enum: [location_manager, receptionist, cashier, technician] }
+        roleName: { type: string }
+
+    LocationStaffAssignmentInput:
+      type: object
+      required: [userId, roleCode]
+      properties:
+        userId: { type: string, format: uuid }
+        roleCode: { type: string, enum: [location_manager, receptionist, cashier, technician] }
 
     LocationWashModelVehicleTypes:
       type: object

@@ -3,9 +3,10 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import express from "express";
-import { asc, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import {
   auditLogsTable,
+  appUsersTable,
   branchesTable,
   brandsTable,
   countriesTable,
@@ -22,6 +23,12 @@ import {
   organizationsTable,
   partnersTable,
   platformWashModelsTable,
+  siteConfigurationTemplateApplicationsTable,
+  siteConfigurationTemplatesTable,
+  siteSetupProgressTable,
+  siteWashModelVehicleTypesTable,
+  userDataScopesTable,
+  userRoleAssignmentsTable,
   provincesTable,
   regionsTable,
   serviceCatalogItemsTable,
@@ -37,6 +44,7 @@ import geographyRouter from "../src/routes/geography";
 import locationConfigurationRouter from "../src/routes/locationConfiguration";
 import serviceCatalogRouter from "../src/routes/serviceCatalog";
 import vehicleTypeProfilesRouter from "../src/routes/vehicleTypeProfiles";
+import siteSetupRouter from "../src/routes/siteSetup";
 import { syncBuiltInAccessControl } from "../src/routes/auth";
 
 let server: ReturnType<typeof app.listen> | undefined;
@@ -57,6 +65,8 @@ let testWashModelIds: string[] = [];
 let testServiceCatalogItemIds: string[] = [];
 let testBrandIds: string[] = [];
 let testVehicleTypeProfileIds: string[] = [];
+let testTemplateIds: string[] = [];
+let testStaffUserIds: string[] = [];
 let initialScopedContactName: string | undefined;
 let testBranchId: number | undefined;
 let testCustomerId: number | undefined;
@@ -196,6 +206,7 @@ before(async () => {
   app.use("/api", tenancyRouter);
   app.use("/api", geographyRouter);
   app.use("/api", locationConfigurationRouter);
+  app.use("/api", siteSetupRouter);
   app.use("/api", serviceCatalogRouter);
   app.use("/api", vehicleTypeProfilesRouter);
   server = app.listen(0, "127.0.0.1");
@@ -219,6 +230,7 @@ after(async () => {
     ...testProvinceIds,
     ...testBrandIds,
     ...testVehicleTypeProfileIds,
+    ...testTemplateIds,
   ].filter((id): id is string => Boolean(id));
   if (auditEntityIds.length) {
     await db.delete(auditLogsTable).where(inArray(auditLogsTable.entityId, auditEntityIds));
@@ -226,8 +238,23 @@ after(async () => {
   if (testVisitId !== undefined) {
     await db.delete(washVisitsTable).where(eq(washVisitsTable.id, testVisitId));
   }
+  if (testStaffUserIds.length) {
+    await db.delete(userDataScopesTable).where(inArray(userDataScopesTable.userId, testStaffUserIds));
+    await db.delete(userRoleAssignmentsTable).where(inArray(userRoleAssignmentsTable.userId, testStaffUserIds));
+    await db.delete(appUsersTable).where(inArray(appUsersTable.id, testStaffUserIds));
+  }
   const locationIds = [scopedLocationId, outsideLocationId, ...testLocationIds].filter((id): id is string => Boolean(id));
   if (locationIds.length) {
+    await db.delete(siteConfigurationTemplateApplicationsTable)
+      .where(inArray(siteConfigurationTemplateApplicationsTable.locationId, locationIds));
+    await db.delete(siteSetupProgressTable).where(inArray(siteSetupProgressTable.locationId, locationIds));
+    const assignmentIds = await db.select({ id: locationWashModelsTable.id })
+      .from(locationWashModelsTable)
+      .where(inArray(locationWashModelsTable.locationId, locationIds));
+    if (assignmentIds.length) {
+      await db.delete(siteWashModelVehicleTypesTable)
+        .where(inArray(siteWashModelVehicleTypesTable.assignmentId, assignmentIds.map((item) => item.id)));
+    }
     await db.delete(locationBaysTable).where(inArray(locationBaysTable.locationId, locationIds));
     await db.delete(locationServiceAssignmentsTable).where(inArray(locationServiceAssignmentsTable.locationId, locationIds));
     await db.delete(locationLanesTable).where(inArray(locationLanesTable.locationId, locationIds));
@@ -268,6 +295,12 @@ after(async () => {
   }
   if (testVehicleTypeProfileIds.length) {
     await db.delete(vehicleTypeProfilesTable).where(inArray(vehicleTypeProfilesTable.id, testVehicleTypeProfileIds));
+  }
+  if (testTemplateIds.length) {
+    await db.delete(siteConfigurationTemplateApplicationsTable)
+      .where(inArray(siteConfigurationTemplateApplicationsTable.templateId, testTemplateIds));
+    await db.delete(siteConfigurationTemplatesTable)
+      .where(inArray(siteConfigurationTemplatesTable.id, testTemplateIds));
   }
   if (testRegionIds.length) {
     await db.delete(regionsTable).where(inArray(regionsTable.id, testRegionIds));
@@ -314,6 +347,10 @@ test("partner access is scoped and only permits profile/location edits", async (
     status: "suspended",
   });
   assert.equal(forbiddenPartnerStatus.response.status, 403, JSON.stringify(forbiddenPartnerStatus.body));
+  const forbiddenOnboardingApproval = await request("partner", `/v1/tenancy/partners/${scopedPartnerId}`, "PATCH", {
+    onboardingStatus: "approved",
+  });
+  assert.equal(forbiddenOnboardingApproval.response.status, 403, JSON.stringify(forbiddenOnboardingApproval.body));
 
   const locationUpdate = await request("partner", `/v1/tenancy/locations/${scopedLocationId}`, "PATCH", {
     locationName: "Updated scoped location",
@@ -595,7 +632,75 @@ test("partner Site 360 returns scoped profile and real performance without expos
   assert.equal(adminSite.response.status, 200, JSON.stringify(adminSite.body));
 });
 
-test("super admin can create, list, and update regions and provinces", async () => {
+test("site staff assignment is partner-scoped, role-checked, removable, and audited", async () => {
+  assert.ok(scopedLocationId);
+  assert.ok(scopedPartnerId);
+  const [eligibleUser, unrelatedUser] = await db.insert(appUsersTable).values([
+    {
+      clerkUserId: `site-staff-${runId}-eligible`,
+      email: `site-staff-${runId}@example.test`,
+      displayName: `Site staff ${runId}`,
+      status: "active",
+    },
+    {
+      clerkUserId: `site-staff-${runId}-unrelated`,
+      email: `unrelated-${runId}@example.test`,
+      displayName: `Unrelated user ${runId}`,
+      status: "active",
+    },
+  ]).returning({ id: appUsersTable.id });
+  testStaffUserIds.push(eligibleUser.id, unrelatedUser.id);
+  await db.insert(userDataScopesTable).values({
+    userId: eligibleUser.id,
+    scopeType: "PARTNER",
+    scopeId: scopedPartnerId,
+    accessLevel: "MANAGE",
+    status: "active",
+  });
+
+  const siteStaffPath = `/v1/tenancy/locations/${scopedLocationId}/staff`;
+  const initialStaff = await request("partner", siteStaffPath);
+  assert.equal(initialStaff.response.status, 200, JSON.stringify(initialStaff.body));
+  const initialData = initialStaff.body as {
+    staff: Array<{ userId: string }>;
+    availableUsers: Array<{ id: string }>;
+    roleOptions: Array<{ roleCode: string }>;
+  };
+  assert.ok(initialData.availableUsers.some((user) => user.id === eligibleUser.id));
+  assert.ok(!initialData.availableUsers.some((user) => user.id === unrelatedUser.id));
+  assert.ok(initialData.roleOptions.some((role) => role.roleCode === "receptionist"));
+
+  const outsidePartnerAssignment = await request("partner", siteStaffPath, "POST", {
+    userId: unrelatedUser.id,
+    roleCode: "receptionist",
+  });
+  assert.equal(outsidePartnerAssignment.response.status, 403);
+
+  const assigned = await request("partner", siteStaffPath, "POST", {
+    userId: eligibleUser.id,
+    roleCode: "receptionist",
+  });
+  assert.equal(assigned.response.status, 200, JSON.stringify(assigned.body));
+  assert.ok((assigned.body as { staff: Array<{ userId: string; roleCode: string }> }).staff
+    .some((user) => user.userId === eligibleUser.id && user.roleCode === "receptionist"));
+
+  const removed = await request(
+    "partner",
+    `${siteStaffPath}/${eligibleUser.id}`,
+    "DELETE",
+  );
+  assert.equal(removed.response.status, 200, JSON.stringify(removed.body));
+  assert.ok(!(removed.body as { staff: Array<{ userId: string }> }).staff
+    .some((user) => user.userId === eligibleUser.id));
+  const staffAudit = await db.select({ id: auditLogsTable.id }).from(auditLogsTable)
+    .where(and(
+      eq(auditLogsTable.entityType, "location_staff"),
+      eq(auditLogsTable.entityId, scopedLocationId),
+    ));
+  assert.ok(staffAudit.length >= 2, "Staff assignment and removal should both be auditable.");
+});
+
+test("Partner onboarding and site setup remain scoped and template-safe", async () => {
   const organizationResult = await request("super_admin", "/v1/tenancy/organizations", "POST", {
     organizationCode: `TEN-${runId}-ORG`,
     organizationName: "Tenancy test organization",
@@ -645,6 +750,48 @@ test("super admin can create, list, and update regions and provinces", async () 
   assert.equal(partnerUpdate.response.status, 200);
   assert.equal((partnerUpdate.body as { status: string; taxCode: string | null }).status, "suspended");
   assert.equal((partnerUpdate.body as { taxCode: string | null }).taxCode, "8888888888");
+  const incompleteSubmission = await request("super_admin", `/v1/tenancy/partners/${partner.id}`, "PATCH", {
+    onboardingStatus: "submitted",
+  });
+  assert.equal(incompleteSubmission.response.status, 400);
+  const submittedPartner = await request("super_admin", `/v1/tenancy/partners/${partner.id}`, "PATCH", {
+    partnerTypeCode: "FRANCHISE",
+    legalEntityName: "Tenancy Test Legal Entity",
+    businessRegistrationNumber: `BR-${runId}`,
+    registeredAddress: "Test registered address",
+    representativeName: "Test Representative",
+    representativeTitle: "Director",
+    settlementBankName: "Test Bank",
+    settlementAccountHolder: "Tenancy Test Legal Entity",
+    settlementAccountLast4: "4321",
+    settlementBranch: "Test Branch",
+    contactName: "Admin contact",
+    contactEmail: "partner-test@example.invalid",
+    contactPhone: "0901234567",
+    onboardingStatus: "submitted",
+  });
+  assert.equal(submittedPartner.response.status, 200, JSON.stringify(submittedPartner.body));
+  assert.equal((submittedPartner.body as { onboardingStatus: string }).onboardingStatus, "submitted");
+  assert.equal((submittedPartner.body as { settlementAccountLast4: string }).settlementAccountLast4, "4321");
+  assert.equal("settlementAccountNumber" in (submittedPartner.body as Record<string, unknown>), false);
+  const approvedPartner = await request("super_admin", `/v1/tenancy/partners/${partner.id}`, "PATCH", {
+    onboardingStatus: "approved",
+    onboardingReviewNote: "Reviewed test profile",
+  });
+  assert.equal(approvedPartner.response.status, 200, JSON.stringify(approvedPartner.body));
+  assert.equal((approvedPartner.body as { onboardingStatus: string }).onboardingStatus, "approved");
+  const partnerAudit = await db.select({ id: auditLogsTable.id }).from(auditLogsTable)
+    .where(and(
+      eq(auditLogsTable.entityId, partner.id),
+      eq(auditLogsTable.entityType, "partner"),
+      eq(auditLogsTable.action, "update"),
+    )).limit(1);
+  assert.ok(partnerAudit.length, "Partner onboarding changes should be auditable.");
+  const materialEdit = await request("super_admin", `/v1/tenancy/partners/${partner.id}`, "PATCH", {
+    legalEntityName: "Updated Test Legal Entity",
+  });
+  assert.equal(materialEdit.response.status, 200);
+  assert.equal((materialEdit.body as { onboardingStatus: string }).onboardingStatus, "draft");
 
   const brandResult = await request("super_admin", "/v1/tenancy/brands", "POST", {
     brandCode: `TEN-${runId}-BRAND`,
@@ -741,6 +888,26 @@ test("super admin can create, list, and update regions and provinces", async () 
   assert.equal(location.districtId, district.id);
   assert.equal(location.wardId, ward.id);
 
+  const partnerCreatedLocation = await request("partner", "/v1/tenancy/locations", "POST", {
+    partnerId: scopedPartnerId,
+    locationCode: `TEN-${runId}-PARTNER-SITE`,
+    locationName: "Partner-admin created test site",
+    washModelId: washModel.id,
+    provinceId: province.id,
+    districtId: district.id,
+    wardId: ward.id,
+    address: "Partner test address",
+    googleMapsUrl: "https://maps.google.com/?q=10.6,106.8",
+    contactName: "Partner Test Contact",
+    contactPhone: "0901234567",
+    developmentType: "franchise",
+    propertyOwnership: "leased",
+    plannedBayCount: 1,
+    expectedDailyCapacity: 30,
+  });
+  assert.equal(partnerCreatedLocation.response.status, 201, JSON.stringify(partnerCreatedLocation.body));
+  testLocationIds.push((partnerCreatedLocation.body as { id: string }).id);
+
   const configurationInput = {
     washModels: [{ washModelId: washModel.id, enabled: true, effectiveFrom: new Date().toISOString().slice(0, 10) }],
     operatingHours: Array.from({ length: 7 }, (_, dayOfWeek) => ({
@@ -779,6 +946,109 @@ test("super admin can create, list, and update regions and provinces", async () 
   assert.equal(configuration.zones[0]?.zoneCode, "WASH");
   assert.equal(configuration.bays[0]?.bayCode, "BAY-01");
   assert.equal(configuration.statusHistory[0]?.nextStatus, "unassigned");
+
+  const vehicleTypeOptions = await request("partner", `/v1/tenancy/locations/${location.id}/model-vehicle-types`);
+  assert.equal(vehicleTypeOptions.response.status, 200, JSON.stringify(vehicleTypeOptions.body));
+  const modelOptions = (vehicleTypeOptions.body as {
+    models: Array<{ washModelId: string; supportedVehicleTypes: Array<{ typeCode: string }>; assignedVehicleTypeCodes: string[] }>;
+  }).models;
+  assert.equal(modelOptions.length, 1);
+  assert.ok(modelOptions[0]!.supportedVehicleTypes.some((item) => item.typeCode === "CAR"));
+  const unsupportedVehicleType = await request("partner", `/v1/tenancy/locations/${location.id}/model-vehicle-types`, "PUT", {
+    assignments: [{ washModelId: washModel.id, vehicleTypeCodes: ["TRUCK"] }],
+  });
+  assert.equal(unsupportedVehicleType.response.status, 400);
+  const savedVehicleTypes = await request("partner", `/v1/tenancy/locations/${location.id}/model-vehicle-types`, "PUT", {
+    assignments: [{ washModelId: washModel.id, vehicleTypeCodes: ["CAR", "MOTORCYCLE"] }],
+  });
+  assert.equal(savedVehicleTypes.response.status, 200, JSON.stringify(savedVehicleTypes.body));
+  assert.deepEqual(
+    (savedVehicleTypes.body as { models: Array<{ assignedVehicleTypeCodes: string[] }> }).models[0]?.assignedVehicleTypeCodes.sort(),
+    ["CAR", "MOTORCYCLE"],
+  );
+  const progressSaved = await request("partner", `/v1/tenancy/locations/${location.id}/setup-progress`, "PUT", {
+    currentStep: 2,
+  });
+  assert.equal(progressSaved.response.status, 200, JSON.stringify(progressSaved.body));
+  assert.equal((progressSaved.body as { currentStep: number }).currentStep, 2);
+  const progressAudit = await db.select({ id: auditLogsTable.id }).from(auditLogsTable)
+    .where(and(
+      eq(auditLogsTable.entityId, location.id),
+      eq(auditLogsTable.entityType, "site_setup_progress"),
+      eq(auditLogsTable.action, "update"),
+    )).limit(1);
+  assert.ok(progressAudit.length, "Site Setup progress changes should be auditable.");
+  const progressReloaded = await request("partner", `/v1/tenancy/locations/${location.id}/setup-progress`);
+  assert.equal(progressReloaded.response.status, 200);
+  const persistedProgress = progressReloaded.body as { currentStep: number; steps: Array<{ step: number; status: string; summary: string }> };
+  assert.equal(persistedProgress.currentStep, 2);
+  assert.equal(persistedProgress.steps.length, 10);
+  assert.ok(persistedProgress.steps.some((step) => step.status === "blocked" && step.summary.length > 0));
+  const outOfScopeProgress = await request("partner", `/v1/tenancy/locations/${outsideLocationId}/setup-progress`);
+  assert.equal(outOfScopeProgress.response.status, 404);
+
+  const templateInput = {
+    sourceLocationId: location.id,
+    templateCode: `TEN-${runId}-SITE`,
+    name: "Tenancy test site template",
+    description: "Safe operational template fixture",
+  };
+  const templateV1 = await request("super_admin", "/v1/tenancy/site-configuration-templates", "POST", templateInput);
+  assert.equal(templateV1.response.status, 201, JSON.stringify(templateV1.body));
+  const firstTemplateId = (templateV1.body as { id: string; version: number; sections: string[] }).id;
+  assert.equal((templateV1.body as { version: number }).version, 1);
+  assert.ok((templateV1.body as { sections: string[] }).sections.includes("vehicle_types"));
+  testTemplateIds.push(firstTemplateId);
+  const templateV2 = await request("super_admin", "/v1/tenancy/site-configuration-templates", "POST", templateInput);
+  assert.equal(templateV2.response.status, 201, JSON.stringify(templateV2.body));
+  const secondTemplateId = (templateV2.body as { id: string; version: number }).id;
+  assert.equal((templateV2.body as { version: number }).version, 2);
+  testTemplateIds.push(secondTemplateId);
+  const [templateRecord] = await db.select({ configuration: siteConfigurationTemplatesTable.configuration })
+    .from(siteConfigurationTemplatesTable)
+    .where(eq(siteConfigurationTemplatesTable.id, secondTemplateId))
+    .limit(1);
+  assert.ok(templateRecord);
+  assert.deepEqual(
+    Object.keys(templateRecord.configuration).sort(),
+    ["bays", "lanes", "modelVehicleTypes", "operatingHours", "serviceAssignments", "washModels", "zones"].sort(),
+  );
+  const templateJson = JSON.stringify(templateRecord.configuration).toLowerCase();
+  for (const forbiddenField of ["customerid", "vehicleid", "orderid", "paymentid", "serialnumber", "credential", "payload"]) {
+    assert.ok(!templateJson.includes(forbiddenField), `Templates must not copy ${forbiddenField}.`);
+  }
+  const templatePreview = await request(
+    "super_admin",
+    `/v1/tenancy/locations/${outsideLocationId}/site-configuration-templates/${secondTemplateId}`,
+  );
+  assert.equal(templatePreview.response.status, 200, JSON.stringify(templatePreview.body));
+  assert.equal((templatePreview.body as { canApply: boolean }).canApply, true);
+  const templateApplied = await request(
+    "super_admin",
+    `/v1/tenancy/locations/${outsideLocationId}/site-configuration-templates/${secondTemplateId}`,
+    "POST",
+    { confirmApplication: true },
+  );
+  assert.equal(templateApplied.response.status, 200, JSON.stringify(templateApplied.body));
+  const templateAudit = await db.select({ id: auditLogsTable.id }).from(auditLogsTable)
+    .where(and(
+      eq(auditLogsTable.entityId, secondTemplateId),
+      eq(auditLogsTable.entityType, "site_configuration_template"),
+      eq(auditLogsTable.action, "apply_template"),
+    )).limit(1);
+  assert.ok(templateAudit.length, "Template applications should be auditable.");
+  const copiedConfiguration = await request("super_admin", `/v1/tenancy/locations/${outsideLocationId}/configuration`);
+  assert.equal(copiedConfiguration.response.status, 200);
+  const copiedBays = (copiedConfiguration.body as { bays: Array<{ bayCode: string; machineId: number | null }> }).bays;
+  assert.equal(copiedBays[0]?.bayCode, "BAY-01");
+  assert.equal(copiedBays[0]?.machineId, null);
+  const unsafeReapply = await request(
+    "super_admin",
+    `/v1/tenancy/locations/${outsideLocationId}/site-configuration-templates/${secondTemplateId}`,
+    "POST",
+    { confirmApplication: true },
+  );
+  assert.equal(unsafeReapply.response.status, 409);
 
   const outOfScopeConfig = await request(
     "partner",

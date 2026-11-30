@@ -1,6 +1,6 @@
 export { PortalDashboard } from "./PortalDashboard";
 export { OrganizationsPage } from "./OrganizationsPage";
-export { PartnersPage } from "./PartnersPage";
+export { PartnerMasterWorkspace as PartnersPage } from "./PartnerMasterWorkspace";
 export { Partner360Page } from "./Partner360Page";
 export { PartnerProfilePage } from "./PartnerProfilePage";
 export { LocationsPage } from "./LocationsPage";
