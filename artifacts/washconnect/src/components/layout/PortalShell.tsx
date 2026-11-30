@@ -546,7 +546,6 @@ function isNavigationItemActive(href: string | undefined, location: string) {
   }
   if ((hrefPath === "/customers" && currentPath === "/customers/360") ||
       (hrefPath === "/vehicles" && currentPath === "/vehicles/360")) return false;
-  if (hrefPath === "/configuration/wash-models") return false;
   if (hrefPath === "/configuration/wash-models/WM") {
     const modelCode = currentPath.split("/").at(-1);
     return currentPath.startsWith("/configuration/wash-models/") &&

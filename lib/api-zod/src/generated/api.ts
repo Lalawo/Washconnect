@@ -11629,39 +11629,6 @@ export const GetOperationLocationContextResponse = zod.object({
 
 
 /**
- * @summary Check which wash models can accept a vehicle at a branch
- */
-
-
-
-export const GetOperationWashModelDecisionsQueryParams = zod.object({
-  "branchId": zod.coerce.number().min(1),
-  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial'])
-})
-
-export const GetOperationWashModelDecisionsResponse = zod.object({
-  "branchId": zod.number(),
-  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
-  "legacyManualAllowed": zod.boolean(),
-  "models": zod.array(zod.object({
-  "modelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
-  "modelName": zod.string(),
-  "mode": zod.enum(['self', 'automatic']),
-  "eligible": zod.boolean(),
-  "available": zod.boolean(),
-  "activeBayCount": zod.number(),
-  "compatibleBayCount": zod.number(),
-  "reasons": zod.array(zod.string()),
-  "reasonDetails": zod.array(zod.object({
-  "code": zod.string(),
-  "message": zod.string()
-})),
-  "deviceStatusSource": zod.string()
-}))
-})
-
-
-/**
  * @summary List recognition events for an authorized branch
  */
 
@@ -11788,7 +11755,6 @@ export const ReviewAnprEventBody = zod.object({
   "reason": zod.string().max(reviewAnprEventBodyReasonMax).optional(),
   "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']).optional(),
   "mode": zod.enum(['manual', 'self', 'automatic']).optional(),
-  "washModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']).optional(),
   "customer": zod.string().max(reviewAnprEventBodyCustomerMax).optional(),
   "customerKind": zod.enum(['customer', 'walkin']).optional(),
   "customerId": zod.number().min(1).optional(),
@@ -11939,8 +11905,7 @@ export const CreateOperationVisitBody = zod.object({
   "customer": zod.string().min(1).max(createOperationVisitBodyCustomerMax),
   "customerKind": zod.enum(['customer', 'walkin']),
   "customerId": zod.number().min(1).optional(),
-  "mode": zod.enum(['manual', 'self', 'automatic']),
-  "washModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']).optional()
+  "mode": zod.enum(['manual', 'self', 'automatic'])
 })
 
 
@@ -11975,8 +11940,7 @@ export const UpdateOperationVisitBody = zod.object({
   "customer": zod.string().min(1).max(updateOperationVisitBodyCustomerMax).optional(),
   "customerKind": zod.enum(['customer', 'walkin']).optional(),
   "customerId": zod.number().min(1).nullish(),
-  "mode": zod.enum(['manual', 'self', 'automatic']).optional(),
-  "washModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']).optional()
+  "mode": zod.enum(['manual', 'self', 'automatic']).optional()
 })
 
 export const UpdateOperationVisitResponse = zod.object({

@@ -207,8 +207,8 @@ export function WashModelListPage() {
     </div>
 
     {query.isLoading ? <Panel><ModelLoading /></Panel>
-      : query.isError ? <Panel><QueryState loading={false} error={query.error} schemaRetry={schemaRetry} onRetry={() => void query.refetch()} /></Panel>
-        : <>
+      : <>
+          {query.isError && <div className="mb-4"><QueryState loading={false} error={query.error} schemaRetry={schemaRetry} onRetry={() => void query.refetch()} /></div>}
           <div className="mb-4 grid gap-2 sm:grid-cols-3">
             <Summary label="Tổng mô hình" value={`${models.length}`} detail="Mã mô hình do quản trị viên định nghĩa" icon={Droplets} />
             <Summary label="Đang hoạt động" value={`${activeCount}`} detail="Có thể được cấp cho đối tác" icon={BadgeCheck} />

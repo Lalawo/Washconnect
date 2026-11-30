@@ -1138,14 +1138,6 @@ export const AnprReviewInputMode = {
   automatic: 'automatic',
 } as const;
 
-export type AnprReviewInputWashModelCode = typeof AnprReviewInputWashModelCode[keyof typeof AnprReviewInputWashModelCode];
-
-
-export const AnprReviewInputWashModelCode = {
-  SELF_WASH: 'SELF_WASH',
-  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
-} as const;
-
 export type AnprReviewInputCustomerKind = typeof AnprReviewInputCustomerKind[keyof typeof AnprReviewInputCustomerKind];
 
 
@@ -1167,7 +1159,6 @@ export interface AnprReviewInput {
   reason?: string;
   vehicleType?: AnprReviewInputVehicleType;
   mode?: AnprReviewInputMode;
-  washModelCode?: AnprReviewInputWashModelCode;
   /** @maxLength 160 */
   customer?: string;
   customerKind?: AnprReviewInputCustomerKind;
@@ -1469,14 +1460,6 @@ export const OperationVisitInputMode = {
   automatic: 'automatic',
 } as const;
 
-export type OperationVisitInputWashModelCode = typeof OperationVisitInputWashModelCode[keyof typeof OperationVisitInputWashModelCode];
-
-
-export const OperationVisitInputWashModelCode = {
-  SELF_WASH: 'SELF_WASH',
-  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
-} as const;
-
 export interface OperationVisitInput {
   /** @minimum 1 */
   branchId: number;
@@ -1505,7 +1488,6 @@ export interface OperationVisitInput {
   /** @minimum 1 */
   customerId?: number;
   mode: OperationVisitInputMode;
-  washModelCode?: OperationVisitInputWashModelCode;
 }
 
 export type OperationVisitUpdateType = typeof OperationVisitUpdateType[keyof typeof OperationVisitUpdateType];
@@ -1532,14 +1514,6 @@ export const OperationVisitUpdateMode = {
   manual: 'manual',
   self: 'self',
   automatic: 'automatic',
-} as const;
-
-export type OperationVisitUpdateWashModelCode = typeof OperationVisitUpdateWashModelCode[keyof typeof OperationVisitUpdateWashModelCode];
-
-
-export const OperationVisitUpdateWashModelCode = {
-  SELF_WASH: 'SELF_WASH',
-  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
 } as const;
 
 export interface OperationVisitUpdate {
@@ -1571,7 +1545,6 @@ export interface OperationVisitUpdate {
      */
   customerId?: number | null;
   mode?: OperationVisitUpdateMode;
-  washModelCode?: OperationVisitUpdateWashModelCode;
 }
 
 export type OperationOrderInputPaymentMethod = typeof OperationOrderInputPaymentMethod[keyof typeof OperationOrderInputPaymentMethod];
@@ -9685,56 +9658,6 @@ export interface OperationLocationContext {
   bays: OperationStationBay[];
 }
 
-export type OperationWashModelDecisionsVehicleType = typeof OperationWashModelDecisionsVehicleType[keyof typeof OperationWashModelDecisionsVehicleType];
-
-
-export const OperationWashModelDecisionsVehicleType = {
-  motorcycle: 'motorcycle',
-  car: 'car',
-  commercial: 'commercial',
-} as const;
-
-export type OperationWashModelDecisionsModelsItemModelCode = typeof OperationWashModelDecisionsModelsItemModelCode[keyof typeof OperationWashModelDecisionsModelsItemModelCode];
-
-
-export const OperationWashModelDecisionsModelsItemModelCode = {
-  SELF_WASH: 'SELF_WASH',
-  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
-} as const;
-
-export type OperationWashModelDecisionsModelsItemMode = typeof OperationWashModelDecisionsModelsItemMode[keyof typeof OperationWashModelDecisionsModelsItemMode];
-
-
-export const OperationWashModelDecisionsModelsItemMode = {
-  self: 'self',
-  automatic: 'automatic',
-} as const;
-
-export type OperationWashModelDecisionsModelsItemReasonDetailsItem = {
-  code: string;
-  message: string;
-};
-
-export type OperationWashModelDecisionsModelsItem = {
-  modelCode: OperationWashModelDecisionsModelsItemModelCode;
-  modelName: string;
-  mode: OperationWashModelDecisionsModelsItemMode;
-  eligible: boolean;
-  available: boolean;
-  activeBayCount: number;
-  compatibleBayCount: number;
-  reasons: string[];
-  reasonDetails: OperationWashModelDecisionsModelsItemReasonDetailsItem[];
-  deviceStatusSource: string;
-};
-
-export interface OperationWashModelDecisions {
-  branchId: number;
-  vehicleType: OperationWashModelDecisionsVehicleType;
-  legacyManualAllowed: boolean;
-  models: OperationWashModelDecisionsModelsItem[];
-}
-
 export interface CustomerBusinessUsageReport {
   from: string;
   to: string;
@@ -11032,23 +10955,6 @@ export type GetOperationLocationContextParams = {
  */
 branchId: number;
 };
-
-export type GetOperationWashModelDecisionsParams = {
-/**
- * @minimum 1
- */
-branchId: number;
-vehicleType: GetOperationWashModelDecisionsVehicleType;
-};
-
-export type GetOperationWashModelDecisionsVehicleType = typeof GetOperationWashModelDecisionsVehicleType[keyof typeof GetOperationWashModelDecisionsVehicleType];
-
-
-export const GetOperationWashModelDecisionsVehicleType = {
-  motorcycle: 'motorcycle',
-  car: 'car',
-  commercial: 'commercial',
-} as const;
 
 export type ListAnprEventsParams = {
 /**

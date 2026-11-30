@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
-import { ArrowRight, CalendarDays, Check, Clock3, Droplets, ExternalLink, FilePlus2, History, MapPin, Pencil, Plus, Search, ShieldCheck, Trash2 } from "lucide-react";
+import { ArrowRight, CalendarDays, Check, ClipboardList, Clock3, Droplets, ExternalLink, FilePlus2, History, MapPin, Pencil, Plus, Search, ShieldCheck, Trash2 } from "lucide-react";
 import { Link } from "wouter";
 import {
   getListDistrictsQueryKey,
@@ -135,6 +135,7 @@ export default function FranchiseLocationProposalsPage() {
   const [decision, setDecision] = useState<"needs_information" | "approved" | "rejected">("needs_information");
   const [reviewNotes, setReviewNotes] = useState("");
   const [reviewTarget, setReviewTarget] = useState<FranchiseLocationProposal | null>(null);
+  const [createdSite, setCreatedSite] = useState<{ id: string; code: string } | null>(null);
   const params = useMemo(() => ({
     ...(filterStatus ? { status: filterStatus as typeof statuses[number] } : {}),
     ...(!admin && auth?.scopes.find(scope => scope.scopeType.toLowerCase() === "partner")?.scopeId
@@ -247,6 +248,7 @@ export default function FranchiseLocationProposalsPage() {
     else createProposal.mutate({ data: { ...data, partnerId: values.partnerId, provinceId: values.provinceId, milestones: data.milestones } as FranchiseLocationProposalInput }, opts);
   };
   const openReview = (proposal: FranchiseLocationProposal, next?: "needs_information" | "approved" | "rejected") => {
+    setCreatedSite(null);
     setReviewTarget(proposal);
     setDecision(next ?? "needs_information");
     setReviewNotes(proposal.reviewNotes ?? "");
@@ -282,7 +284,13 @@ export default function FranchiseLocationProposalsPage() {
     transitionProposal.mutate({ id: reviewTarget.id, data }, {
       onSuccess: result => {
         refresh(); setSelected(result); setReviewOpen(false);
-        setNotice({ message: decision === "approved" ? "Đã duyệt. Địa điểm mới đang ở trạng thái chưa phân công." : "Đã ghi nhận quyết định rà soát." });
+        if (decision === "approved" && result.locationId) {
+          setCreatedSite({ id: result.locationId, code: result.locationCode || result.locationName });
+          setNotice({ message: "Đã duyệt. Site mới đã được tạo, gán Wash Model và sinh checklist khai trương; site vẫn cần hoàn tất cấu hình trước khi vận hành." });
+        } else {
+          setCreatedSite(null);
+          setNotice({ message: "Đã ghi nhận quyết định rà soát." });
+        }
       },
       onError: error => setNotice({ message: `Không thể cập nhật quyết định. ${errorText(error)}`, error: true }),
     });
@@ -302,6 +310,13 @@ export default function FranchiseLocationProposalsPage() {
   return <Module>
     <PageHeading eyebrow="Mạng lưới / phát triển địa điểm" title="Đề xuất địa điểm" description={admin ? "Rà soát đề xuất của đối tác và theo dõi từng mốc trước khi trạm được cấu hình." : "Đưa trạm mới từ ý tưởng đến rà soát, cập nhật tiến độ và ngày dự kiến khai trương."} action={canCreate ? <ActionButton onClick={startCreate} testId="button-create-location-proposal"><FilePlus2 className="h-4 w-4"/>Đề xuất địa điểm</ActionButton> : undefined}/>
     {notice.message && <div className="mb-4"><Feedback message={notice.message} error={notice.error}/></div>}
+    {createdSite && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#cfe2d5] bg-[#f4faf5] px-4 py-3" data-testid="created-site-follow-up">
+      <div><b className="block text-xs text-[#36594e]">Site {createdSite.code}</b><p className="mt-1 text-[10px] text-[#72877c]">Đầu việc phát triển đã gắn với site; checklist khai trương được tạo tự động.</p></div>
+      <div className="flex flex-wrap gap-2">
+        <Link href={`/site-development?view=tasks&locationId=${createdSite.id}`} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#246f64] px-3 text-[10px] font-bold text-white hover:bg-[#1c5e56]" data-testid="link-open-created-site-tasks"><ClipboardList size={14}/>Xem việc của site</Link>
+        <Link href={`/site-development?view=launch&locationId=${createdSite.id}`} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#c8ddd0] bg-white px-3 text-[10px] font-bold text-[#3f7467] hover:bg-[#edf6ef]" data-testid="link-open-created-site-checklist"><MapPin size={14}/>Checklist khai trương</Link>
+      </div>
+    </div>}
     <section className="mb-4 overflow-hidden rounded-2xl border border-[#bfd8d0] bg-[linear-gradient(110deg,#eaf4ef_0%,#f9fbf7_56%,#e5f0e8_100%)] p-5 sm:flex sm:items-center sm:justify-between" data-testid="proposal-overview">
       <div><span className="font-mono text-[9px] font-bold tracking-[.14em] text-[#488273]">LOCATION PIPELINE / 01</span><h2 className="mt-2 text-xl font-semibold tracking-[-.04em] text-[#294849]">{admin ? "Từ đề xuất đến điểm vận hành." : "Một điểm mới, từng bước rõ ràng."}</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-[#71867d]">Được duyệt chưa có nghĩa là sẵn sàng hoạt động. Mỗi địa điểm mới cần hoàn tất thiết lập tại trạm trước khi vận hành.</p></div>
       <div className="mt-4 flex shrink-0 items-center gap-3 rounded-xl border border-[#d3e3d8] bg-white/75 px-4 py-3 sm:mt-0"><span className="grid h-9 w-9 place-items-center rounded-lg bg-[#e5f2eb] text-[#41816e]"><ShieldCheck size={17}/></span><span><b className="block font-mono text-xl text-[#315f54]" data-testid="text-proposal-total">{proposals.data?.total ?? "—"}</b><small className="text-[9px] font-bold uppercase tracking-[.1em] text-[#7b9187]">Đề xuất trong phạm vi</small></span></div>

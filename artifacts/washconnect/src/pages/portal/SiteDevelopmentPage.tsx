@@ -128,6 +128,7 @@ export default function SiteDevelopmentPage() {
   const params = new URLSearchParams(search);
   const requestedView = params.get("view") ?? "overview";
   const view = ["overview", "projects", "tasks", "launch"].includes(requestedView) ? requestedView : "overview";
+  const taskLocationId = params.get("locationId") ?? "";
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
   const [taskType, setTaskType] = useState("");
@@ -144,9 +145,10 @@ export default function SiteDevelopmentPage() {
   const taskParams = useMemo(() => ({
     ...(q.trim() ? { q: q.trim() } : {}), ...(status ? { status: status as "not_started" | "in_progress" | "blocked" | "completed" | "cancelled" } : {}),
     ...(taskType ? { taskType: taskType as "development" | "launch_checklist" } : {}),
+    ...(view === "tasks" && taskLocationId ? { locationId: taskLocationId } : {}),
     ...(view === "launch" ? { taskType: "launch_checklist" as const, ...(launchLocationId ? { locationId: launchLocationId } : {}) } : {}),
     limit: 50, offset,
-  }), [q, status, taskType, view, launchLocationId, offset]);
+  }), [q, status, taskType, view, taskLocationId, launchLocationId, offset]);
   const tasks = useListSiteDevelopmentTasks(taskParams, { query: { queryKey: getListSiteDevelopmentTasksQueryKey(taskParams), enabled: canManage && (view === "tasks" || view === "launch") } });
   const detail = useGetSiteDevelopmentTask(selectedTask?.id ?? "", { query: { queryKey: getGetSiteDevelopmentTaskQueryKey(selectedTask?.id ?? ""), enabled: canManage && Boolean(selectedTask?.id) } });
   const schemaRetry = useSchemaReadinessRefresh([
@@ -175,7 +177,7 @@ export default function SiteDevelopmentPage() {
   const selectedLaunch = launchSites.find(item => item.locationId === launchLocationId) ?? launchSites[0];
   const selectedLaunchId = launchLocationId || selectedLaunch?.locationId || "";
   const locationTasks = listTasks.filter(item => item.locationId === selectedLaunchId);
-  const setView = (next: string) => setLocation(next === "overview" ? "/site-development" : `/site-development?view=${next}`);
+  const setView = (next: string) => setLocation(next === "overview" ? "/site-development" : `/site-development?view=${next}${next === "tasks" && taskLocationId ? `&locationId=${taskLocationId}` : ""}`);
   const refresh = () => {
     void cache.invalidateQueries({ queryKey: getGetSiteDevelopmentOverviewQueryKey() });
     void cache.invalidateQueries({ queryKey: getListSiteDevelopmentTasksQueryKey() });

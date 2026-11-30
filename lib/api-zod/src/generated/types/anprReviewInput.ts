@@ -9,7 +9,6 @@ import type { AnprReviewInputCustomerKind } from './anprReviewInputCustomerKind'
 import type { AnprReviewInputDecision } from './anprReviewInputDecision';
 import type { AnprReviewInputMode } from './anprReviewInputMode';
 import type { AnprReviewInputVehicleType } from './anprReviewInputVehicleType';
-import type { AnprReviewInputWashModelCode } from './anprReviewInputWashModelCode';
 
 export interface AnprReviewInput {
   /** @minimum 1 */
@@ -24,7 +23,6 @@ export interface AnprReviewInput {
   reason?: string;
   vehicleType?: AnprReviewInputVehicleType;
   mode?: AnprReviewInputMode;
-  washModelCode?: AnprReviewInputWashModelCode;
   /** @maxLength 160 */
   customer?: string;
   customerKind?: AnprReviewInputCustomerKind;

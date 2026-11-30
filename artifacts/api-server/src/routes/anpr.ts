@@ -27,7 +27,6 @@ import {
 } from "@workspace/db";
 import { findBranchCustomerAtBranch } from "../lib/branch-customers";
 import { recognizePlate } from "../lib/recognition-adapter";
-import { validateWashModelChoice, washModeForModel } from "../lib/wash-model-decisions";
 
 const router: IRouter = Router();
 
@@ -350,18 +349,6 @@ router.post("/operations/anpr/events/:id/review", async (req, res): Promise<void
 
     let visitId: number | null = null;
     if (parsed.data.decision === "accepted") {
-      const vehicleType = parsed.data.vehicleType ?? "car";
-      const requestedMode = parsed.data.mode ?? washModeForModel(parsed.data.washModelCode) ?? "manual";
-      const modelChoice = await validateWashModelChoice({
-        branchId: parsed.data.branchId,
-        locationId: location.id,
-        vehicleType,
-        mode: requestedMode,
-        washModelCode: parsed.data.washModelCode,
-      }, tx);
-      if (!modelChoice.ok) {
-        return { kind: "wash_model_unavailable" as const, message: modelChoice.error };
-      }
       if (parsed.data.updateVehicleMaster && parsed.data.masterVehicleId) {
         const [masterVehicle] = await tx
           .select()
@@ -439,12 +426,12 @@ router.post("/operations/anpr/events/:id/review", async (req, res): Promise<void
             .from(locationLanesTable)
             .where(eq(locationLanesTable.id, event.laneId!))
             .limit(1))[0]?.laneCode ?? "ANPR",
-          vehicleType,
+          vehicleType: parsed.data.vehicleType ?? "car",
           customerName: customer?.name ?? parsed.data.customer?.trim() ?? "Khách vãng lai",
           customerKind,
           customerId: customer?.id ?? null,
           vehicleId: parsed.data.updateVehicleMaster ? parsed.data.masterVehicleId ?? null : null,
-          washMode: modelChoice.mode,
+          washMode: parsed.data.mode ?? "manual",
           status: "waiting",
         })
         .returning({ id: washVisitsTable.id });
@@ -453,7 +440,7 @@ router.post("/operations/anpr/events/:id/review", async (req, res): Promise<void
       await tx.insert(washVisitEventsTable).values({
         visitId,
         eventType: "arrival",
-        message: `Xe được tiếp nhận sau khi nhân viên xác nhận kết quả ${recognitionResult.providerLabel}${modelChoice.modelCode ? ` · Wash Model ${modelChoice.modelCode}` : ""}.`,
+        message: `Xe được tiếp nhận sau khi nhân viên xác nhận kết quả ${recognitionResult.providerLabel}.`,
         actorId: actor,
       });
       await tx.insert(washVisitStatusHistoriesTable).values({
@@ -522,11 +509,6 @@ router.post("/operations/anpr/events/:id/review", async (req, res): Promise<void
     res.status(500).json({ error: "Không thể tạo lượt xe sau khi xác nhận ANPR." });
     return;
   }
-  if (result.kind === "wash_model_unavailable") {
-    res.status(409).json({ error: result.message, code: "WASH_MODEL_UNAVAILABLE" });
-    return;
-  }
-
   const eventView = await getAnprEventView(result.eventId);
   if (!eventView) {
     res.status(500).json({ error: "Không thể đọc lại kết quả kiểm tra ANPR." });

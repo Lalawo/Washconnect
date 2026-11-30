@@ -1,14 +1,12 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Check, RefreshCw, ScanLine, ShieldCheck, X } from "lucide-react";
 import {
   getGetOperationLocationContextQueryKey,
-  getGetOperationWashModelDecisionsQueryKey,
   getListAnprEventsQueryKey,
   getListOperationVisitsQueryKey,
   useCreateAnprEvent,
   useGetOperationLocationContext,
-  useGetOperationWashModelDecisions,
   useListAnprEvents,
   useReviewAnprEvent,
   type AnprEvent,
@@ -46,8 +44,6 @@ export function AnprReviewPanel({ branchId, admin }: { branchId: number; admin: 
   const [laneCode, setLaneCode] = useState("");
   const [reviewing, setReviewing] = useState<AnprEvent | null>(null);
   const [decision, setDecision] = useState<"accepted" | "rejected">("accepted");
-  const [vehicleType, setVehicleType] = useState<"motorcycle" | "car" | "commercial">("car");
-  const [washModelCode, setWashModelCode] = useState("");
   const [acceptedPlate, setAcceptedPlate] = useState("");
   const [reason, setReason] = useState("");
   const [vehicleId, setVehicleId] = useState("");
@@ -57,24 +53,6 @@ export function AnprReviewPanel({ branchId, admin }: { branchId: number; admin: 
   const [error, setError] = useState("");
   const activeLanes = (locationContext.data?.lanes ?? []).filter((lane) => lane.status === "active");
   const pending = (eventQuery.data ?? []).filter((event) => event.processingStatus === "review_required");
-  const washModelDecisionParams = { branchId, vehicleType };
-  const washModelDecisions = useGetOperationWashModelDecisions(washModelDecisionParams, {
-    query: {
-      queryKey: getGetOperationWashModelDecisionsQueryKey(washModelDecisionParams),
-      enabled: branchId > 0,
-      staleTime: 8000,
-      refetchOnWindowFocus: true,
-    },
-  });
-  const availableWashModels = (washModelDecisions.data?.models ?? []).filter((model) => model.available);
-  const legacyManualAllowed = washModelDecisions.data?.legacyManualAllowed ?? false;
-
-  useEffect(() => {
-    if (!reviewing || decision !== "accepted" || washModelDecisions.isLoading || washModelDecisions.isError) return;
-    if (availableWashModels.some((model) => model.modelCode === washModelCode)) return;
-    setWashModelCode(availableWashModels[0]?.modelCode ?? "");
-  }, [reviewing, decision, washModelCode, availableWashModels, washModelDecisions.isError, washModelDecisions.isLoading]);
-
   const refresh = async () => {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: getListAnprEventsQueryKey(eventParams) }),
@@ -114,8 +92,6 @@ export function AnprReviewPanel({ branchId, admin }: { branchId: number; admin: 
   const beginReview = (event: AnprEvent, nextDecision: "accepted" | "rejected") => {
     setReviewing(event);
     setDecision(nextDecision);
-    setVehicleType("car");
-    setWashModelCode("");
     setAcceptedPlate(event.recognizedPlate);
     setReason("");
     setVehicleId("");
@@ -138,20 +114,14 @@ export function AnprReviewPanel({ branchId, admin }: { branchId: number; admin: 
       setError("Cập nhật master cần mã xe và lý do được xác nhận.");
       return;
     }
-    const selectedWashModel = availableWashModels.find((model) => model.modelCode === washModelCode);
-    if (decision === "accepted" && !selectedWashModel && !legacyManualAllowed) {
-      setError("Chọn Wash Model đang khả dụng trước khi tạo lượt xe.");
-      return;
-    }
     setError("");
     reviewEvent.mutate({ id: reviewing.id, data: {
       branchId,
       decision,
       ...(decision === "accepted" ? {
         acceptedPlate: acceptedPlate.trim().toUpperCase(),
-        vehicleType,
-        mode: selectedWashModel?.mode ?? "manual",
-        ...(selectedWashModel ? { washModelCode: selectedWashModel.modelCode } : {}),
+        vehicleType: "car",
+        mode: "manual",
         customerKind: "walkin",
         ...(updateMaster ? {
           updateVehicleMaster: true,
@@ -208,16 +178,6 @@ export function AnprReviewPanel({ branchId, admin }: { branchId: number; admin: 
         <div className="mt-4 rounded-lg bg-[#f2f7f5] p-3"><p className="font-mono text-base font-bold text-[#2d4546]">{reviewing.recognizedPlate}</p><p className="mt-1 text-xs text-[#82918f]">{reviewing.providerLabel}</p>{reviewing.confidence < 80 && <p className="mt-2 text-xs font-semibold text-[#8b5b1f]">Độ tin cậy thấp — cần nhập lại biển số đã đối chiếu.</p>}</div>
         {decision === "accepted" ? <div className="mt-4 space-y-3">
           <label className="block space-y-1.5"><span className="text-xs font-semibold text-[#385052]">Biển số đã đối chiếu</span><input autoFocus value={acceptedPlate} onChange={(event) => setAcceptedPlate(event.target.value.toUpperCase())} className={textInputClass()} /></label>
-          <label className="block space-y-1.5"><span className="text-xs font-semibold text-[#385052]">Loại xe</span><select value={vehicleType} onChange={(event) => { setVehicleType(event.target.value as typeof vehicleType); setWashModelCode(""); }} className={textInputClass()} data-testid="select-anpr-vehicle-type"><option value="motorcycle">Xe máy</option><option value="car">Ô tô</option><option value="commercial">Xe thương mại</option></select></label>
-          <label className="block space-y-1.5"><span className="text-xs font-semibold text-[#385052]">Wash Model tại site</span><select value={washModelCode || (legacyManualAllowed ? "legacy-manual" : "")} onChange={(event) => setWashModelCode(event.target.value === "legacy-manual" ? "" : event.target.value)} disabled={washModelDecisions.isLoading || washModelDecisions.isError} className={textInputClass()} data-testid="select-anpr-wash-model">
-            <option value="">Chọn mô hình khả dụng</option>
-            {legacyManualAllowed && <option value="legacy-manual">Quy trình tương thích cũ</option>}
-            {(washModelDecisions.data?.models ?? []).map((model) => <option key={model.modelCode} value={model.modelCode} disabled={!model.available}>
-              {model.modelName} · {model.modelCode}{model.available ? ` · ${model.activeBayCount} khoang sẵn sàng` : ` · ${model.reasonDetails.map((item) => item.message).join(" ")}`}
-            </option>)}
-          </select></label>
-          {washModelDecisions.isError && <p className="rounded-lg border border-[#efd0c9] bg-[#fff4f0] px-3 py-2 text-xs text-[#934d40]" role="alert">Không tải được quyết định Wash Model của site.</p>}
-          {!washModelDecisions.isLoading && !washModelDecisions.isError && !availableWashModels.length && !legacyManualAllowed && <p className="rounded-lg border border-[#e7dfc8] bg-[#faf8ef] px-3 py-2 text-xs text-[#807b5e]">Không có mô hình khả dụng cho loại xe này. Kiểm tra cấu hình site, quyền mô hình, khoang và thiết bị.</p>}
           {admin && <label className="flex items-start gap-2 text-xs text-[#506a68]"><input type="checkbox" checked={updateMaster} onChange={(event) => setUpdateMaster(event.target.checked)} className="mt-0.5" /><span><b>Chủ động cập nhật xe trong master</b><small className="mt-1 block text-[#82918f]">Chỉ ghi khi Super Admin chọn rõ hồ sơ xe và nhập lý do; việc xác nhận ANPR mặc định không sửa master.</small></span></label>}
           {admin && updateMaster && <>
             <label className="block space-y-1.5"><span className="text-xs font-semibold text-[#385052]">ID hồ sơ xe đã xác minh</span><input type="number" min={1} value={vehicleId} onChange={(event) => setVehicleId(event.target.value)} className={textInputClass()} placeholder="Nhập mã xe trong Master Customer & Vehicle" /></label>

@@ -5,7 +5,6 @@ import {
   getListBranchCustomersQueryKey,
   getListEligibleCustomerPackagesQueryKey,
   getListBranchesQueryKey,
-  getGetOperationWashModelDecisionsQueryKey,
   useApplyOperationVisitAction,
   useConfirmOperationOrder,
   useCreateOperationVisit,
@@ -14,7 +13,6 @@ import {
   useListEligibleCustomerPackages,
   useListOperationServices,
   useListOperationVisits,
-  useGetOperationWashModelDecisions,
   useUpdateOperationVisit,
   type BranchCustomerListItem,
   type OperationOrderInput,
@@ -63,7 +61,6 @@ type ServiceOption = {
 };
 
 type VisitDraft = Pick<OperationVisitInput, "plate" | "confidence" | "lane" | "type" | "customer" | "customerKind" | "mode"> & {
-  washModelCode: OperationVisitInput["washModelCode"] | null;
   customerId: number | null;
   services: string[];
   paymentMethod: PaymentMethod;
@@ -135,7 +132,6 @@ const emptyDraft = (): VisitDraft => ({
   customerKind: "walkin",
   customerId: null,
   mode: "manual",
-  washModelCode: null,
   services: [],
   paymentMethod: "cash",
   customerPackageId: null,
@@ -231,17 +227,6 @@ export default function Operations({
 
   const selected = visits.find((visit) => visit.id === selectedId) ?? visits[0];
   const lookupDraft = arrivalOpen ? arrivalDraft : draft;
-  const washModelDecisionParams = { branchId: activeBranchId, vehicleType: lookupDraft.type };
-  const washModelDecisionsQuery = useGetOperationWashModelDecisions(washModelDecisionParams, {
-    query: {
-      queryKey: getGetOperationWashModelDecisionsQueryKey(washModelDecisionParams),
-      enabled: activeBranchId > 0,
-      staleTime: 8000,
-      refetchOnWindowFocus: true,
-    },
-  });
-  const availableWashModels = (washModelDecisionsQuery.data?.models ?? []).filter((model) => model.available);
-  const legacyManualAllowed = washModelDecisionsQuery.data?.legacyManualAllowed ?? false;
   const trimmedCustomerSearch = customerSearch.trim();
   const customerLookupQuery = useListBranchCustomers(
     {
@@ -319,7 +304,6 @@ export default function Operations({
       customerKind: selected.customerKind,
       customerId: selected.customerId,
       mode: selected.mode,
-      washModelCode: selected.mode === "self" ? "SELF_WASH" : selected.mode === "automatic" ? "AUTOMATIC_WASH" : null,
       services: selected.services.map((service) => service.id),
       paymentMethod: selected.paymentMethod,
       customerPackageId: selected.customerPackageId,
@@ -327,18 +311,6 @@ export default function Operations({
     setCustomerSearch(selected.customerId ? selected.customer : "");
     setDetailsSaved(true);
   }, [selectedId]); // Refresh the edit draft only when staff choose a different visit.
-
-  useEffect(() => {
-    if (!arrivalOpen || washModelDecisionsQuery.isLoading || washModelDecisionsQuery.isError) return;
-    const currentAvailable = availableWashModels.find((model) => model.modelCode === arrivalDraft.washModelCode);
-    if (currentAvailable) return;
-    const nextModel = availableWashModels[0];
-    if (nextModel) {
-      setArrivalDraft((current) => ({ ...current, mode: nextModel.mode, washModelCode: nextModel.modelCode }));
-    } else if (legacyManualAllowed) {
-      setArrivalDraft((current) => ({ ...current, mode: "manual", washModelCode: null }));
-    }
-  }, [arrivalOpen, arrivalDraft.type, arrivalDraft.washModelCode, availableWashModels, legacyManualAllowed, washModelDecisionsQuery.isError, washModelDecisionsQuery.isLoading]);
 
   useEffect(() => {
     if (!toast) return;
@@ -405,7 +377,6 @@ export default function Operations({
         customerKind: updated.customerKind,
         customerId: updated.customerId,
         mode: updated.mode,
-        washModelCode: updated.mode === "self" ? "SELF_WASH" : updated.mode === "automatic" ? "AUTOMATIC_WASH" : null,
         customerPackageId: updated.customerPackageId,
       }));
       setDetailsSaved(true);
@@ -426,15 +397,6 @@ export default function Operations({
       setToast("Hãy tra cứu và chọn hồ sơ khách hàng trước khi tiếp nhận.");
       return;
     }
-    if (washModelDecisionsQuery.isLoading || washModelDecisionsQuery.isError) {
-      setToast("Chưa tải được quyết định Wash Model của trạm. Hãy thử lại trước khi tiếp nhận.");
-      return;
-    }
-    const chosenWashModel = availableWashModels.find((model) => model.modelCode === arrivalDraft.washModelCode);
-    if (!chosenWashModel && !(arrivalDraft.mode === "manual" && legacyManualAllowed)) {
-      setToast("Chọn một Wash Model đang khả dụng cho loại xe và trạm.");
-      return;
-    }
     const payload: OperationVisitInput = {
       branchId: activeBranchId,
       plate: arrivalDraft.plate.trim().toUpperCase(),
@@ -446,8 +408,7 @@ export default function Operations({
       ...(arrivalDraft.customerKind === "customer" && arrivalDraft.customerId
         ? { customerId: arrivalDraft.customerId }
         : {}),
-      mode: chosenWashModel?.mode ?? "manual",
-      ...(chosenWashModel ? { washModelCode: chosenWashModel.modelCode } : {}),
+      mode: arrivalDraft.mode,
     };
     try {
       const created = await createVisitMutation.mutateAsync({ data: payload });
@@ -474,7 +435,6 @@ export default function Operations({
         customerKind: draft.customerKind,
         customerId: draft.customerKind === "customer" ? draft.customerId : null,
         mode: draft.mode,
-        washModelCode: draft.washModelCode ?? undefined,
       },
       "Đã xác nhận biển số và lưu thông tin tiếp nhận.",
     );
@@ -557,7 +517,6 @@ export default function Operations({
       customerKind: draft.customerKind,
       customerId: draft.customerKind === "customer" ? draft.customerId : null,
       mode: draft.mode,
-      washModelCode: draft.washModelCode ?? undefined,
     });
     if (saved) {
       setDetailsSaved(true);
@@ -815,25 +774,11 @@ export default function Operations({
                       )}
                     </div>
                   </Field>
-                  <Field label="Wash Model">
-                    <select value={draft.washModelCode ?? (draft.mode === "manual" ? "legacy-manual" : "")} disabled={selected.orderConfirmed || washModelDecisionsQuery.isLoading || washModelDecisionsQuery.isError} onChange={(event) => {
-                      const nextModel = washModelDecisionsQuery.data?.models.find((model) => model.modelCode === event.target.value);
-                      setDraft((current) => ({
-                        ...current,
-                        mode: nextModel?.mode ?? "manual",
-                        washModelCode: nextModel?.modelCode ?? null,
-                        services: [],
-                        customerPackageId: null,
-                      }));
-                      setDetailsSaved(false);
-                    }} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-wash-mode">
-                      {!draft.washModelCode && draft.mode === "manual" && <option value="legacy-manual" disabled={!legacyManualAllowed}>Quy trình tương thích cũ</option>}
-                      {(washModelDecisionsQuery.data?.models ?? []).map((model) => <option key={model.modelCode} value={model.modelCode} disabled={!model.available}>
-                        {model.modelName} · {model.modelCode}{model.available ? "" : ` — ${model.reasonDetails.map((item) => item.message).join(" ")}`}
-                      </option>)}
+                  <Field label="Hình thức rửa">
+                    <select value={draft.mode} disabled={selected.orderConfirmed} onChange={(event) => { setDraft((current) => ({ ...current, mode: event.target.value as WashMode, services: [], customerPackageId: null })); setDetailsSaved(false); }} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-wash-mode">
+                      {Object.entries(modeLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
                     </select>
                   </Field>
-                  {washModelDecisionsQuery.isError && <div className="md:col-span-2"><Notice tone="rose"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>Không tải được quyết định Wash Model: {getErrorMessage(washModelDecisionsQuery.error)}</span></Notice></div>}
                   {!selected.orderConfirmed && (
                     <div className="md:col-span-2 flex flex-wrap items-center justify-between gap-2">
                       <p className="text-[11px] text-slate-500">{detailsSaved ? "Thông tin đã đồng bộ." : "Có thay đổi chưa được lưu."}</p>
@@ -995,27 +940,8 @@ export default function Operations({
               <Field label="Biển số xe"><Input value={arrivalDraft.plate} onChange={(event) => setArrivalDraft((current) => ({ ...current, plate: event.target.value.toUpperCase() }))} placeholder="51A-123.45" className="font-mono uppercase" data-testid="input-arrival-plate" /></Field>
               <Field label="Độ tin cậy mẫu (%)"><Input type="number" min="0" max="100" value={arrivalDraft.confidence} onChange={(event) => setArrivalDraft((current) => ({ ...current, confidence: Number(event.target.value) }))} data-testid="input-arrival-confidence" /></Field>
               <Field label="Làn vào"><select value={arrivalDraft.lane} onChange={(event) => setArrivalDraft((current) => ({ ...current, lane: event.target.value }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-lane"><option>Làn 01</option><option>Làn 02</option><option>Làn 03</option></select></Field>
-              <Field label="Loại xe"><select value={arrivalDraft.type} onChange={(event) => setArrivalDraft((current) => ({ ...current, type: event.target.value as VehicleType, washModelCode: null, services: [], customerPackageId: null }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-type">{Object.entries(typeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
-              <Field label="Wash Model phù hợp">
-                <select value={arrivalDraft.washModelCode ?? (arrivalDraft.mode === "manual" ? "legacy-manual" : "")} onChange={(event) => {
-                  const nextModel = washModelDecisionsQuery.data?.models.find((model) => model.modelCode === event.target.value);
-                  setArrivalDraft((current) => ({
-                    ...current,
-                    mode: nextModel?.mode ?? "manual",
-                    washModelCode: nextModel?.modelCode ?? null,
-                    services: [],
-                    customerPackageId: null,
-                  }));
-                }} disabled={washModelDecisionsQuery.isLoading || washModelDecisionsQuery.isError} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-mode">
-                  <option value="">Chọn mô hình rửa</option>
-                  {legacyManualAllowed && <option value="legacy-manual">Quy trình tương thích cũ</option>}
-                  {(washModelDecisionsQuery.data?.models ?? []).map((model) => <option key={model.modelCode} value={model.modelCode} disabled={!model.available}>
-                    {model.modelName} · {model.modelCode}{model.available ? ` · ${model.activeBayCount} khoang sẵn sàng` : ` · ${model.reasonDetails.map((item) => item.message).join(" ")}`}
-                  </option>)}
-                </select>
-              </Field>
-              {washModelDecisionsQuery.isError && <div className="sm:col-span-2"><Notice tone="rose"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>Không tải được cấu hình site: {getErrorMessage(washModelDecisionsQuery.error)}</span></Notice></div>}
-              {!washModelDecisionsQuery.isLoading && !washModelDecisionsQuery.isError && !availableWashModels.length && !legacyManualAllowed && <div className="sm:col-span-2"><Notice tone="amber"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>Chưa có Wash Model khả dụng cho loại xe này. Kiểm tra quyền đối tác, gán mô hình/loại xe, khoang và thiết bị tại site.</span></Notice></div>}
+              <Field label="Loại xe"><select value={arrivalDraft.type} onChange={(event) => setArrivalDraft((current) => ({ ...current, type: event.target.value as VehicleType }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-type">{Object.entries(typeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
+              <Field label="Hình thức rửa"><select value={arrivalDraft.mode} onChange={(event) => setArrivalDraft((current) => ({ ...current, mode: event.target.value as WashMode }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-mode">{Object.entries(modeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
               <Field label="Loại khách"><select value={arrivalDraft.customerKind} onChange={(event) => {
                 const customerKind = event.target.value as VisitDraft["customerKind"];
                 setArrivalDraft((current) => ({

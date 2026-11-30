@@ -10,8 +10,6 @@ import {
   GetOperationVisitWorkflowResponse,
   GetOperationLocationContextQueryParams,
   GetOperationLocationContextResponse,
-  GetOperationWashModelDecisionsQueryParams,
-  GetOperationWashModelDecisionsResponse,
   ListOperationVisitsQueryParams,
   ListOperationVisitsResponse,
   ListOperationVisitsResponseItem,
@@ -58,14 +56,12 @@ import {
 } from "@workspace/db";
 import { and, asc, desc, eq, gte, inArray, isNull, lte, max, or, sql } from "drizzle-orm";
 import { membershipEligibilityError } from "../lib/membership-eligibility";
-import { getLocationWashModelDecisions, validateWashModelChoice } from "../lib/wash-model-decisions";
 import { findBranchCustomerAtBranch } from "../lib/branch-customers";
 import { consumeReservedPackageUse, releaseReservedPackageUse, reservePackageUse } from "../lib/customer-packages";
 import type { AccessContext } from "../lib/access-control";
 
 const router: IRouter = Router();
 const operationEventClients = new Map<number, Set<Response>>();
-class WashModelSelectionError extends Error {}
 
 function removeOperationEventClient(
   branchId: number,
@@ -416,37 +412,6 @@ router.get("/operations/location-context", async (req, res): Promise<void> => {
   }));
 });
 
-router.get("/operations/wash-model-decisions", async (req, res): Promise<void> => {
-  const parsed = GetOperationWashModelDecisionsQueryParams.safeParse(req.query);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.message });
-    return;
-  }
-  const [location] = await db.select({ id: locationsTable.id })
-    .from(locationsTable)
-    .where(eq(locationsTable.legacyBranchId, parsed.data.branchId))
-    .limit(1);
-  if (!location) {
-    res.status(404).json({ error: "Cơ sở chưa được liên kết với một site." });
-    return;
-  }
-  const models = await getLocationWashModelDecisions({
-    locationId: location.id,
-    branchId: parsed.data.branchId,
-    vehicleType: parsed.data.vehicleType,
-  });
-  if (!models) {
-    res.status(404).json({ error: "Không tìm thấy site cho cơ sở đã chọn." });
-    return;
-  }
-  res.json(GetOperationWashModelDecisionsResponse.parse({
-    branchId: parsed.data.branchId,
-    vehicleType: parsed.data.vehicleType,
-    legacyManualAllowed: models.every((model) => model.reasons.includes("MODEL_NOT_CONFIGURED")),
-    models,
-  }));
-});
-
 router.get("/operations/visits", async (req, res): Promise<void> => {
   const parsed = ListOperationVisitsQueryParams.safeParse(req.query);
   if (!parsed.success) {
@@ -566,14 +531,6 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
   const publicId = `WV-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
   try {
     const visit = await db.transaction(async (tx) => {
-      const modelChoice = await validateWashModelChoice({
-        branchId: parsed.data.branchId,
-        locationId: location.id,
-        vehicleType: parsed.data.type,
-        mode: parsed.data.mode,
-        washModelCode: parsed.data.washModelCode,
-      }, tx);
-      if (!modelChoice.ok) throw new WashModelSelectionError(modelChoice.error);
       let vehicleId: number | null = null;
       if (customerId) {
         const plateMatches = await tx
@@ -614,16 +571,14 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
           customerKind: parsed.data.customerKind,
           customerId,
           vehicleId,
-          washMode: modelChoice.mode,
+          washMode: parsed.data.mode,
           status: "waiting",
         })
         .returning();
       await tx.insert(washVisitEventsTable).values({
         visitId: created.id,
         eventType: "arrival",
-        message: modelChoice.modelCode
-          ? `Lượt xe vào được ghi nhận · Wash Model ${modelChoice.modelCode}.`
-          : "Lượt xe vào được ghi nhận theo quy trình tương thích cũ.",
+        message: "Lượt xe vào được ghi nhận.",
         actorId: currentActorId(res),
       });
       if (created.locationId) {
@@ -647,10 +602,6 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
     publishOperationVisitChange(response.branchId, response.id);
     res.status(201).json(response);
   } catch (error) {
-    if (error instanceof WashModelSelectionError) {
-      res.status(409).json({ error: error.message, code: "WASH_MODEL_UNAVAILABLE" });
-      return;
-    }
     if (isUniqueViolation(error)) {
       res.status(409).json({ error: "Biển số này đã có lượt đang mở tại hệ thống." });
       return;
@@ -689,23 +640,6 @@ router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
         .where(eq(washOrdersTable.visitId, visit.id))
         .limit(1);
       if (existingOrder) return { error: "locked" as const };
-
-      let washModelCode: string | null = null;
-      const modelSelectionChanged = parsed.data.type !== undefined ||
-        parsed.data.mode !== undefined ||
-        parsed.data.washModelCode !== undefined;
-      if (modelSelectionChanged) {
-        if (!visit.locationId) return { error: "wash_model_unavailable" as const, message: "Lượt xe chưa được gắn với site." };
-        const choice = await validateWashModelChoice({
-          branchId: visit.branchId,
-          locationId: visit.locationId,
-          vehicleType: parsed.data.type ?? visit.vehicleType as "motorcycle" | "car" | "commercial",
-          mode: parsed.data.mode ?? visit.washMode as "manual" | "self" | "automatic",
-          washModelCode: parsed.data.washModelCode,
-        }, tx);
-        if (!choice.ok) return { error: "wash_model_unavailable" as const, message: choice.error };
-        washModelCode = choice.modelCode;
-      }
 
       const getLinkedCustomer = async (customerId: number) => {
         return findBranchCustomerAtBranch(visit.branchId, customerId);
@@ -757,9 +691,7 @@ router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
           patch.customerName = parsed.data.customer;
         }
       }
-      if (parsed.data.mode !== undefined || parsed.data.washModelCode !== undefined) {
-        patch.washMode = parsed.data.mode ?? (washModelCode === "SELF_WASH" ? "self" : washModelCode === "AUTOMATIC_WASH" ? "automatic" : visit.washMode);
-      }
+      if (parsed.data.mode !== undefined) patch.washMode = parsed.data.mode;
       if (patch.customerId !== undefined || parsed.data.plate !== undefined) {
         const linkedCustomerId =
           patch.customerId !== undefined ? patch.customerId : visit.customerId;
@@ -795,19 +727,13 @@ router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
       await tx.insert(washVisitEventsTable).values({
         visitId: visit.id,
         eventType: "details_updated",
-        message: modelSelectionChanged && washModelCode
-          ? `Đã cập nhật thông tin tiếp nhận · Wash Model ${washModelCode}.`
-          : "Thông tin tiếp nhận xe được cập nhật.",
+        message: "Thông tin tiếp nhận xe được cập nhật.",
         actorId: currentActorId(res),
       });
       return { id: visit.id };
     });
 
     if ("error" in updatedId) {
-      if (updatedId.error === "wash_model_unavailable") {
-        res.status(409).json({ error: updatedId.message, code: "WASH_MODEL_UNAVAILABLE" });
-        return;
-      }
       const statusCode =
         updatedId.error === "not_found" || updatedId.error === "customer_not_in_branch"
           ? 404
