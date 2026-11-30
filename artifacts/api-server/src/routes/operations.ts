@@ -294,7 +294,7 @@ router.get("/operations/location-context", async (req, res): Promise<void> => {
     bays: [] as Array<{
       bayCode: string;
       bayName: string;
-      bayType: "MANUAL_BAY" | "SELF_SERVICE_BAY" | "AUTOMATIC_BAY" | "WAITING_BAY" | "DETAILING_BAY";
+      bayType: string;
       zoneCode: string;
       zoneName: string;
       washModelName: string | null;

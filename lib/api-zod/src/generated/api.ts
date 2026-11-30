@@ -1624,6 +1624,9 @@ export const UpdateWashModelResponse = zod.object({
 export const getPlatformWashModelsResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const getPlatformWashModelsResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 
+export const getPlatformWashModelsResponseBayRequirementsItemBayTypeMin = 2;
+export const getPlatformWashModelsResponseBayRequirementsItemBayTypeMax = 50;
+
 export const getPlatformWashModelsResponseBayRequirementsItemMinimumCountMin = 0;
 
 export const getPlatformWashModelsResponsePricingRulesItemMinimumPriceMin = 0;
@@ -1671,7 +1674,7 @@ export const GetPlatformWashModelsResponseItem = zod.object({
   "status": zod.enum(['active', 'suspended'])
 })),
   "bayRequirements": zod.array(zod.object({
-  "bayType": zod.enum(['MANUAL_BAY', 'SELF_SERVICE_BAY', 'AUTOMATIC_BAY', 'WAITING_BAY', 'DETAILING_BAY']),
+  "bayType": zod.string().min(getPlatformWashModelsResponseBayRequirementsItemBayTypeMin).max(getPlatformWashModelsResponseBayRequirementsItemBayTypeMax),
   "minimumCount": zod.number().min(getPlatformWashModelsResponseBayRequirementsItemMinimumCountMin),
   "required": zod.boolean(),
   "notes": zod.string(),
@@ -1823,6 +1826,9 @@ export const UpdatePlatformWashModelBody = zod.object({
 export const updatePlatformWashModelResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const updatePlatformWashModelResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 
+export const updatePlatformWashModelResponseBayRequirementsItemBayTypeMin = 2;
+export const updatePlatformWashModelResponseBayRequirementsItemBayTypeMax = 50;
+
 export const updatePlatformWashModelResponseBayRequirementsItemMinimumCountMin = 0;
 
 export const updatePlatformWashModelResponsePricingRulesItemMinimumPriceMin = 0;
@@ -1870,7 +1876,7 @@ export const UpdatePlatformWashModelResponse = zod.object({
   "status": zod.enum(['active', 'suspended'])
 })),
   "bayRequirements": zod.array(zod.object({
-  "bayType": zod.enum(['MANUAL_BAY', 'SELF_SERVICE_BAY', 'AUTOMATIC_BAY', 'WAITING_BAY', 'DETAILING_BAY']),
+  "bayType": zod.string().min(updatePlatformWashModelResponseBayRequirementsItemBayTypeMin).max(updatePlatformWashModelResponseBayRequirementsItemBayTypeMax),
   "minimumCount": zod.number().min(updatePlatformWashModelResponseBayRequirementsItemMinimumCountMin),
   "required": zod.boolean(),
   "notes": zod.string(),
@@ -1932,6 +1938,9 @@ export const UpdatePlatformWashModelConfigurationParams = zod.object({
 })
 
 
+export const updatePlatformWashModelConfigurationBodyBayRequirementsItemOneBayTypeMin = 2;
+export const updatePlatformWashModelConfigurationBodyBayRequirementsItemOneBayTypeMax = 50;
+
 export const updatePlatformWashModelConfigurationBodyBayRequirementsItemOneMinimumCountMin = 0;
 
 export const updatePlatformWashModelConfigurationBodyServiceCompatibilitiesItemNotesMax = 1000;
@@ -1959,7 +1968,7 @@ export const UpdatePlatformWashModelConfigurationBody = zod.object({
   "status": zod.enum(['active', 'suspended'])
 })).optional(),
   "bayRequirements": zod.array(zod.object({
-  "bayType": zod.enum(['MANUAL_BAY', 'SELF_SERVICE_BAY', 'AUTOMATIC_BAY', 'WAITING_BAY', 'DETAILING_BAY']),
+  "bayType": zod.string().min(updatePlatformWashModelConfigurationBodyBayRequirementsItemOneBayTypeMin).max(updatePlatformWashModelConfigurationBodyBayRequirementsItemOneBayTypeMax),
   "minimumCount": zod.number().min(updatePlatformWashModelConfigurationBodyBayRequirementsItemOneMinimumCountMin),
   "required": zod.boolean(),
   "notes": zod.string(),
@@ -2005,6 +2014,9 @@ export const UpdatePlatformWashModelConfigurationBody = zod.object({
 
 export const updatePlatformWashModelConfigurationResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const updatePlatformWashModelConfigurationResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+export const updatePlatformWashModelConfigurationResponseBayRequirementsItemBayTypeMin = 2;
+export const updatePlatformWashModelConfigurationResponseBayRequirementsItemBayTypeMax = 50;
 
 export const updatePlatformWashModelConfigurationResponseBayRequirementsItemMinimumCountMin = 0;
 
@@ -2053,7 +2065,7 @@ export const UpdatePlatformWashModelConfigurationResponse = zod.object({
   "status": zod.enum(['active', 'suspended'])
 })),
   "bayRequirements": zod.array(zod.object({
-  "bayType": zod.enum(['MANUAL_BAY', 'SELF_SERVICE_BAY', 'AUTOMATIC_BAY', 'WAITING_BAY', 'DETAILING_BAY']),
+  "bayType": zod.string().min(updatePlatformWashModelConfigurationResponseBayRequirementsItemBayTypeMin).max(updatePlatformWashModelConfigurationResponseBayRequirementsItemBayTypeMax),
   "minimumCount": zod.number().min(updatePlatformWashModelConfigurationResponseBayRequirementsItemMinimumCountMin),
   "required": zod.boolean(),
   "notes": zod.string(),
@@ -2152,6 +2164,9 @@ export const ApprovePlatformWashModelParams = zod.object({
 export const approvePlatformWashModelResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const approvePlatformWashModelResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 
+export const approvePlatformWashModelResponseBayRequirementsItemBayTypeMin = 2;
+export const approvePlatformWashModelResponseBayRequirementsItemBayTypeMax = 50;
+
 export const approvePlatformWashModelResponseBayRequirementsItemMinimumCountMin = 0;
 
 export const approvePlatformWashModelResponsePricingRulesItemMinimumPriceMin = 0;
@@ -2199,7 +2214,7 @@ export const ApprovePlatformWashModelResponse = zod.object({
   "status": zod.enum(['active', 'suspended'])
 })),
   "bayRequirements": zod.array(zod.object({
-  "bayType": zod.enum(['MANUAL_BAY', 'SELF_SERVICE_BAY', 'AUTOMATIC_BAY', 'WAITING_BAY', 'DETAILING_BAY']),
+  "bayType": zod.string().min(approvePlatformWashModelResponseBayRequirementsItemBayTypeMin).max(approvePlatformWashModelResponseBayRequirementsItemBayTypeMax),
   "minimumCount": zod.number().min(approvePlatformWashModelResponseBayRequirementsItemMinimumCountMin),
   "required": zod.boolean(),
   "notes": zod.string(),
@@ -3141,6 +3156,9 @@ export const getLocationConfigurationResponseOperatingHoursItemDayOfWeekMax = 6;
 
 export const getLocationConfigurationResponseOperatingHoursItemOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const getLocationConfigurationResponseOperatingHoursItemClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const getLocationConfigurationResponseBaysItemBayTypeMin = 2;
+export const getLocationConfigurationResponseBaysItemBayTypeMax = 50;
+
 
 
 
@@ -3185,7 +3203,7 @@ export const GetLocationConfigurationResponse = zod.object({
   "zoneCode": zod.string(),
   "bayCode": zod.string(),
   "bayName": zod.string(),
-  "bayType": zod.enum(['MANUAL_BAY', 'SELF_SERVICE_BAY', 'AUTOMATIC_BAY', 'WAITING_BAY', 'DETAILING_BAY']),
+  "bayType": zod.string().min(getLocationConfigurationResponseBaysItemBayTypeMin).max(getLocationConfigurationResponseBaysItemBayTypeMax),
   "washModelId": zod.string().uuid().nullable(),
   "machineId": zod.number().min(1).nullable(),
   "status": zod.enum(['active', 'suspended', 'maintenance'])
@@ -3237,6 +3255,9 @@ export const updateLocationConfigurationBodyBaysItemBayCodeMax = 30;
 export const updateLocationConfigurationBodyBaysItemBayNameMin = 2;
 export const updateLocationConfigurationBodyBaysItemBayNameMax = 200;
 
+export const updateLocationConfigurationBodyBaysItemBayTypeMin = 2;
+export const updateLocationConfigurationBodyBaysItemBayTypeMax = 50;
+
 
 
 
@@ -3277,7 +3298,7 @@ export const UpdateLocationConfigurationBody = zod.object({
   "zoneCode": zod.string().min(1).max(updateLocationConfigurationBodyBaysItemZoneCodeMax),
   "bayCode": zod.string().min(1).max(updateLocationConfigurationBodyBaysItemBayCodeMax),
   "bayName": zod.string().min(updateLocationConfigurationBodyBaysItemBayNameMin).max(updateLocationConfigurationBodyBaysItemBayNameMax),
-  "bayType": zod.enum(['MANUAL_BAY', 'SELF_SERVICE_BAY', 'AUTOMATIC_BAY', 'WAITING_BAY', 'DETAILING_BAY']),
+  "bayType": zod.string().min(updateLocationConfigurationBodyBaysItemBayTypeMin).max(updateLocationConfigurationBodyBaysItemBayTypeMax),
   "washModelId": zod.string().uuid().nullable(),
   "machineId": zod.number().min(1).nullable(),
   "status": zod.enum(['active', 'suspended', 'maintenance'])
@@ -3289,6 +3310,9 @@ export const updateLocationConfigurationResponseOperatingHoursItemDayOfWeekMax =
 
 export const updateLocationConfigurationResponseOperatingHoursItemOpensAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
 export const updateLocationConfigurationResponseOperatingHoursItemClosesAtRegExp = new RegExp('^([01][0-9]|2[0-3]):[0-5][0-9]$');
+export const updateLocationConfigurationResponseBaysItemBayTypeMin = 2;
+export const updateLocationConfigurationResponseBaysItemBayTypeMax = 50;
+
 
 
 
@@ -3333,7 +3357,7 @@ export const UpdateLocationConfigurationResponse = zod.object({
   "zoneCode": zod.string(),
   "bayCode": zod.string(),
   "bayName": zod.string(),
-  "bayType": zod.enum(['MANUAL_BAY', 'SELF_SERVICE_BAY', 'AUTOMATIC_BAY', 'WAITING_BAY', 'DETAILING_BAY']),
+  "bayType": zod.string().min(updateLocationConfigurationResponseBaysItemBayTypeMin).max(updateLocationConfigurationResponseBaysItemBayTypeMax),
   "washModelId": zod.string().uuid().nullable(),
   "machineId": zod.number().min(1).nullable(),
   "status": zod.enum(['active', 'suspended', 'maintenance'])
@@ -5528,6 +5552,40 @@ export const UpdateProvinceResponse = zod.object({
 /**
  * @summary List locations visible to the current user
  */
+export const listLocationsResponseDevelopmentProfileEnglishNameMax = 200;
+
+export const listLocationsResponseDevelopmentProfileSiteTypeMax = 80;
+
+export const listLocationsResponseDevelopmentProfileSiteCategoryMax = 80;
+
+export const listLocationsResponseDevelopmentProfileTimezoneMax = 64;
+
+export const listLocationsResponseDevelopmentProfileExpectedStaffCountMin = 0;
+export const listLocationsResponseDevelopmentProfileExpectedStaffCountMax = 1000;
+
+export const listLocationsResponseDevelopmentProfileContactsItemRoleMin = 2;
+export const listLocationsResponseDevelopmentProfileContactsItemRoleMax = 80;
+
+export const listLocationsResponseDevelopmentProfileContactsItemNameMin = 2;
+export const listLocationsResponseDevelopmentProfileContactsItemNameMax = 200;
+
+export const listLocationsResponseDevelopmentProfileContactsItemPhoneMin = 8;
+export const listLocationsResponseDevelopmentProfileContactsItemPhoneMax = 40;
+
+export const listLocationsResponseDevelopmentProfileContactsItemEmailMax = 320;
+
+export const listLocationsResponseDevelopmentProfileContactsMax = 10;
+
+export const listLocationsResponseDevelopmentProfileHolidayScheduleItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listLocationsResponseDevelopmentProfileHolidayScheduleItemNameMin = 2;
+export const listLocationsResponseDevelopmentProfileHolidayScheduleItemNameMax = 120;
+
+export const listLocationsResponseDevelopmentProfileHolidayScheduleItemOpensAtRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const listLocationsResponseDevelopmentProfileHolidayScheduleItemClosesAtRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const listLocationsResponseDevelopmentProfileHolidayScheduleMax = 100;
+
+export const listLocationsResponseDevelopmentProfileManagementNotesMax = 1000;
+
 export const listLocationsResponseLeaseExpiryDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const listLocationsResponseLandAreaSqmMin = 0;
 
@@ -5556,6 +5614,27 @@ export const ListLocationsResponseItem = zod.object({
   "legacyBranchId": zod.number().nullish(),
   "locationCode": zod.string(),
   "locationName": zod.string(),
+  "developmentProfile": zod.object({
+  "englishName": zod.string().max(listLocationsResponseDevelopmentProfileEnglishNameMax),
+  "siteType": zod.string().max(listLocationsResponseDevelopmentProfileSiteTypeMax),
+  "siteCategory": zod.string().max(listLocationsResponseDevelopmentProfileSiteCategoryMax),
+  "timezone": zod.string().min(1).max(listLocationsResponseDevelopmentProfileTimezoneMax),
+  "expectedStaffCount": zod.number().min(listLocationsResponseDevelopmentProfileExpectedStaffCountMin).max(listLocationsResponseDevelopmentProfileExpectedStaffCountMax).nullable(),
+  "contacts": zod.array(zod.object({
+  "role": zod.string().min(listLocationsResponseDevelopmentProfileContactsItemRoleMin).max(listLocationsResponseDevelopmentProfileContactsItemRoleMax),
+  "name": zod.string().min(listLocationsResponseDevelopmentProfileContactsItemNameMin).max(listLocationsResponseDevelopmentProfileContactsItemNameMax),
+  "phone": zod.string().min(listLocationsResponseDevelopmentProfileContactsItemPhoneMin).max(listLocationsResponseDevelopmentProfileContactsItemPhoneMax),
+  "email": zod.string().max(listLocationsResponseDevelopmentProfileContactsItemEmailMax)
+})).max(listLocationsResponseDevelopmentProfileContactsMax),
+  "holidaySchedule": zod.array(zod.object({
+  "date": zod.string().regex(listLocationsResponseDevelopmentProfileHolidayScheduleItemDateRegExp),
+  "name": zod.string().min(listLocationsResponseDevelopmentProfileHolidayScheduleItemNameMin).max(listLocationsResponseDevelopmentProfileHolidayScheduleItemNameMax),
+  "isClosed": zod.boolean(),
+  "opensAt": zod.string().regex(listLocationsResponseDevelopmentProfileHolidayScheduleItemOpensAtRegExp).nullable(),
+  "closesAt": zod.string().regex(listLocationsResponseDevelopmentProfileHolidayScheduleItemClosesAtRegExp).nullable()
+})).max(listLocationsResponseDevelopmentProfileHolidayScheduleMax),
+  "managementNotes": zod.string().max(listLocationsResponseDevelopmentProfileManagementNotesMax)
+}),
   "address": zod.string(),
   "googleMapsUrl": zod.string(),
   "contactName": zod.string(),
@@ -5583,6 +5662,40 @@ export const ListLocationsResponse = zod.array(ListLocationsResponseItem)
 /**
  * @summary Create a location
  */
+export const createLocationBodyDevelopmentProfileEnglishNameMax = 200;
+
+export const createLocationBodyDevelopmentProfileSiteTypeMax = 80;
+
+export const createLocationBodyDevelopmentProfileSiteCategoryMax = 80;
+
+export const createLocationBodyDevelopmentProfileTimezoneMax = 64;
+
+export const createLocationBodyDevelopmentProfileExpectedStaffCountMin = 0;
+export const createLocationBodyDevelopmentProfileExpectedStaffCountMax = 1000;
+
+export const createLocationBodyDevelopmentProfileContactsItemRoleMin = 2;
+export const createLocationBodyDevelopmentProfileContactsItemRoleMax = 80;
+
+export const createLocationBodyDevelopmentProfileContactsItemNameMin = 2;
+export const createLocationBodyDevelopmentProfileContactsItemNameMax = 200;
+
+export const createLocationBodyDevelopmentProfileContactsItemPhoneMin = 8;
+export const createLocationBodyDevelopmentProfileContactsItemPhoneMax = 40;
+
+export const createLocationBodyDevelopmentProfileContactsItemEmailMax = 320;
+
+export const createLocationBodyDevelopmentProfileContactsMax = 10;
+
+export const createLocationBodyDevelopmentProfileHolidayScheduleItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createLocationBodyDevelopmentProfileHolidayScheduleItemNameMin = 2;
+export const createLocationBodyDevelopmentProfileHolidayScheduleItemNameMax = 120;
+
+export const createLocationBodyDevelopmentProfileHolidayScheduleItemOpensAtRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const createLocationBodyDevelopmentProfileHolidayScheduleItemClosesAtRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const createLocationBodyDevelopmentProfileHolidayScheduleMax = 100;
+
+export const createLocationBodyDevelopmentProfileManagementNotesMax = 1000;
+
 export const createLocationBodyLocationCodeMin = 2;
 export const createLocationBodyLocationCodeMax = 50;
 
@@ -5632,7 +5745,28 @@ export const CreateLocationBody = zod.object({
   "provinceId": zod.string().uuid(),
   "districtId": zod.string().uuid().nullish(),
   "wardId": zod.string().uuid().nullish(),
-  "washModelId": zod.string().uuid(),
+  "washModelId": zod.string().uuid().optional(),
+  "developmentProfile": zod.object({
+  "englishName": zod.string().max(createLocationBodyDevelopmentProfileEnglishNameMax),
+  "siteType": zod.string().max(createLocationBodyDevelopmentProfileSiteTypeMax),
+  "siteCategory": zod.string().max(createLocationBodyDevelopmentProfileSiteCategoryMax),
+  "timezone": zod.string().min(1).max(createLocationBodyDevelopmentProfileTimezoneMax),
+  "expectedStaffCount": zod.number().min(createLocationBodyDevelopmentProfileExpectedStaffCountMin).max(createLocationBodyDevelopmentProfileExpectedStaffCountMax).nullable(),
+  "contacts": zod.array(zod.object({
+  "role": zod.string().min(createLocationBodyDevelopmentProfileContactsItemRoleMin).max(createLocationBodyDevelopmentProfileContactsItemRoleMax),
+  "name": zod.string().min(createLocationBodyDevelopmentProfileContactsItemNameMin).max(createLocationBodyDevelopmentProfileContactsItemNameMax),
+  "phone": zod.string().min(createLocationBodyDevelopmentProfileContactsItemPhoneMin).max(createLocationBodyDevelopmentProfileContactsItemPhoneMax),
+  "email": zod.string().max(createLocationBodyDevelopmentProfileContactsItemEmailMax)
+})).max(createLocationBodyDevelopmentProfileContactsMax),
+  "holidaySchedule": zod.array(zod.object({
+  "date": zod.string().regex(createLocationBodyDevelopmentProfileHolidayScheduleItemDateRegExp),
+  "name": zod.string().min(createLocationBodyDevelopmentProfileHolidayScheduleItemNameMin).max(createLocationBodyDevelopmentProfileHolidayScheduleItemNameMax),
+  "isClosed": zod.boolean(),
+  "opensAt": zod.string().regex(createLocationBodyDevelopmentProfileHolidayScheduleItemOpensAtRegExp).nullable(),
+  "closesAt": zod.string().regex(createLocationBodyDevelopmentProfileHolidayScheduleItemClosesAtRegExp).nullable()
+})).max(createLocationBodyDevelopmentProfileHolidayScheduleMax),
+  "managementNotes": zod.string().max(createLocationBodyDevelopmentProfileManagementNotesMax)
+}).optional(),
   "locationCode": zod.string().min(createLocationBodyLocationCodeMin).max(createLocationBodyLocationCodeMax),
   "locationName": zod.string().min(createLocationBodyLocationNameMin).max(createLocationBodyLocationNameMax),
   "address": zod.string().min(createLocationBodyAddressMin).max(createLocationBodyAddressMax),
@@ -5673,6 +5807,40 @@ export const UpdateLocationParams = zod.object({
 
 export const updateLocationBodyLocationNameMin = 2;
 export const updateLocationBodyLocationNameMax = 200;
+
+export const updateLocationBodyDevelopmentProfileEnglishNameMax = 200;
+
+export const updateLocationBodyDevelopmentProfileSiteTypeMax = 80;
+
+export const updateLocationBodyDevelopmentProfileSiteCategoryMax = 80;
+
+export const updateLocationBodyDevelopmentProfileTimezoneMax = 64;
+
+export const updateLocationBodyDevelopmentProfileExpectedStaffCountMin = 0;
+export const updateLocationBodyDevelopmentProfileExpectedStaffCountMax = 1000;
+
+export const updateLocationBodyDevelopmentProfileContactsItemRoleMin = 2;
+export const updateLocationBodyDevelopmentProfileContactsItemRoleMax = 80;
+
+export const updateLocationBodyDevelopmentProfileContactsItemNameMin = 2;
+export const updateLocationBodyDevelopmentProfileContactsItemNameMax = 200;
+
+export const updateLocationBodyDevelopmentProfileContactsItemPhoneMin = 8;
+export const updateLocationBodyDevelopmentProfileContactsItemPhoneMax = 40;
+
+export const updateLocationBodyDevelopmentProfileContactsItemEmailMax = 320;
+
+export const updateLocationBodyDevelopmentProfileContactsMax = 10;
+
+export const updateLocationBodyDevelopmentProfileHolidayScheduleItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateLocationBodyDevelopmentProfileHolidayScheduleItemNameMin = 2;
+export const updateLocationBodyDevelopmentProfileHolidayScheduleItemNameMax = 120;
+
+export const updateLocationBodyDevelopmentProfileHolidayScheduleItemOpensAtRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const updateLocationBodyDevelopmentProfileHolidayScheduleItemClosesAtRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const updateLocationBodyDevelopmentProfileHolidayScheduleMax = 100;
+
+export const updateLocationBodyDevelopmentProfileManagementNotesMax = 1000;
 
 export const updateLocationBodyAddressMax = 500;
 
@@ -5717,6 +5885,27 @@ export const UpdateLocationBody = zod.object({
   "districtId": zod.string().uuid().nullish(),
   "wardId": zod.string().uuid().nullish(),
   "locationName": zod.string().min(updateLocationBodyLocationNameMin).max(updateLocationBodyLocationNameMax).optional(),
+  "developmentProfile": zod.object({
+  "englishName": zod.string().max(updateLocationBodyDevelopmentProfileEnglishNameMax),
+  "siteType": zod.string().max(updateLocationBodyDevelopmentProfileSiteTypeMax),
+  "siteCategory": zod.string().max(updateLocationBodyDevelopmentProfileSiteCategoryMax),
+  "timezone": zod.string().min(1).max(updateLocationBodyDevelopmentProfileTimezoneMax),
+  "expectedStaffCount": zod.number().min(updateLocationBodyDevelopmentProfileExpectedStaffCountMin).max(updateLocationBodyDevelopmentProfileExpectedStaffCountMax).nullable(),
+  "contacts": zod.array(zod.object({
+  "role": zod.string().min(updateLocationBodyDevelopmentProfileContactsItemRoleMin).max(updateLocationBodyDevelopmentProfileContactsItemRoleMax),
+  "name": zod.string().min(updateLocationBodyDevelopmentProfileContactsItemNameMin).max(updateLocationBodyDevelopmentProfileContactsItemNameMax),
+  "phone": zod.string().min(updateLocationBodyDevelopmentProfileContactsItemPhoneMin).max(updateLocationBodyDevelopmentProfileContactsItemPhoneMax),
+  "email": zod.string().max(updateLocationBodyDevelopmentProfileContactsItemEmailMax)
+})).max(updateLocationBodyDevelopmentProfileContactsMax),
+  "holidaySchedule": zod.array(zod.object({
+  "date": zod.string().regex(updateLocationBodyDevelopmentProfileHolidayScheduleItemDateRegExp),
+  "name": zod.string().min(updateLocationBodyDevelopmentProfileHolidayScheduleItemNameMin).max(updateLocationBodyDevelopmentProfileHolidayScheduleItemNameMax),
+  "isClosed": zod.boolean(),
+  "opensAt": zod.string().regex(updateLocationBodyDevelopmentProfileHolidayScheduleItemOpensAtRegExp).nullable(),
+  "closesAt": zod.string().regex(updateLocationBodyDevelopmentProfileHolidayScheduleItemClosesAtRegExp).nullable()
+})).max(updateLocationBodyDevelopmentProfileHolidayScheduleMax),
+  "managementNotes": zod.string().max(updateLocationBodyDevelopmentProfileManagementNotesMax)
+}).optional(),
   "address": zod.string().max(updateLocationBodyAddressMax).optional(),
   "googleMapsUrl": zod.string().url().max(updateLocationBodyGoogleMapsUrlMax).optional(),
   "contactName": zod.string().max(updateLocationBodyContactNameMax).optional(),
@@ -5738,6 +5927,40 @@ export const UpdateLocationBody = zod.object({
   "status": zod.enum(['unassigned', 'active', 'suspended', 'maintenance']).optional(),
   "statusReason": zod.string().max(updateLocationBodyStatusReasonMax).optional()
 })
+
+export const updateLocationResponseDevelopmentProfileEnglishNameMax = 200;
+
+export const updateLocationResponseDevelopmentProfileSiteTypeMax = 80;
+
+export const updateLocationResponseDevelopmentProfileSiteCategoryMax = 80;
+
+export const updateLocationResponseDevelopmentProfileTimezoneMax = 64;
+
+export const updateLocationResponseDevelopmentProfileExpectedStaffCountMin = 0;
+export const updateLocationResponseDevelopmentProfileExpectedStaffCountMax = 1000;
+
+export const updateLocationResponseDevelopmentProfileContactsItemRoleMin = 2;
+export const updateLocationResponseDevelopmentProfileContactsItemRoleMax = 80;
+
+export const updateLocationResponseDevelopmentProfileContactsItemNameMin = 2;
+export const updateLocationResponseDevelopmentProfileContactsItemNameMax = 200;
+
+export const updateLocationResponseDevelopmentProfileContactsItemPhoneMin = 8;
+export const updateLocationResponseDevelopmentProfileContactsItemPhoneMax = 40;
+
+export const updateLocationResponseDevelopmentProfileContactsItemEmailMax = 320;
+
+export const updateLocationResponseDevelopmentProfileContactsMax = 10;
+
+export const updateLocationResponseDevelopmentProfileHolidayScheduleItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateLocationResponseDevelopmentProfileHolidayScheduleItemNameMin = 2;
+export const updateLocationResponseDevelopmentProfileHolidayScheduleItemNameMax = 120;
+
+export const updateLocationResponseDevelopmentProfileHolidayScheduleItemOpensAtRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const updateLocationResponseDevelopmentProfileHolidayScheduleItemClosesAtRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const updateLocationResponseDevelopmentProfileHolidayScheduleMax = 100;
+
+export const updateLocationResponseDevelopmentProfileManagementNotesMax = 1000;
 
 export const updateLocationResponseLeaseExpiryDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const updateLocationResponseLandAreaSqmMin = 0;
@@ -5767,6 +5990,27 @@ export const UpdateLocationResponse = zod.object({
   "legacyBranchId": zod.number().nullish(),
   "locationCode": zod.string(),
   "locationName": zod.string(),
+  "developmentProfile": zod.object({
+  "englishName": zod.string().max(updateLocationResponseDevelopmentProfileEnglishNameMax),
+  "siteType": zod.string().max(updateLocationResponseDevelopmentProfileSiteTypeMax),
+  "siteCategory": zod.string().max(updateLocationResponseDevelopmentProfileSiteCategoryMax),
+  "timezone": zod.string().min(1).max(updateLocationResponseDevelopmentProfileTimezoneMax),
+  "expectedStaffCount": zod.number().min(updateLocationResponseDevelopmentProfileExpectedStaffCountMin).max(updateLocationResponseDevelopmentProfileExpectedStaffCountMax).nullable(),
+  "contacts": zod.array(zod.object({
+  "role": zod.string().min(updateLocationResponseDevelopmentProfileContactsItemRoleMin).max(updateLocationResponseDevelopmentProfileContactsItemRoleMax),
+  "name": zod.string().min(updateLocationResponseDevelopmentProfileContactsItemNameMin).max(updateLocationResponseDevelopmentProfileContactsItemNameMax),
+  "phone": zod.string().min(updateLocationResponseDevelopmentProfileContactsItemPhoneMin).max(updateLocationResponseDevelopmentProfileContactsItemPhoneMax),
+  "email": zod.string().max(updateLocationResponseDevelopmentProfileContactsItemEmailMax)
+})).max(updateLocationResponseDevelopmentProfileContactsMax),
+  "holidaySchedule": zod.array(zod.object({
+  "date": zod.string().regex(updateLocationResponseDevelopmentProfileHolidayScheduleItemDateRegExp),
+  "name": zod.string().min(updateLocationResponseDevelopmentProfileHolidayScheduleItemNameMin).max(updateLocationResponseDevelopmentProfileHolidayScheduleItemNameMax),
+  "isClosed": zod.boolean(),
+  "opensAt": zod.string().regex(updateLocationResponseDevelopmentProfileHolidayScheduleItemOpensAtRegExp).nullable(),
+  "closesAt": zod.string().regex(updateLocationResponseDevelopmentProfileHolidayScheduleItemClosesAtRegExp).nullable()
+})).max(updateLocationResponseDevelopmentProfileHolidayScheduleMax),
+  "managementNotes": zod.string().max(updateLocationResponseDevelopmentProfileManagementNotesMax)
+}),
   "address": zod.string(),
   "googleMapsUrl": zod.string(),
   "contactName": zod.string(),
@@ -11579,6 +11823,11 @@ export const GetOperationLocationContextQueryParams = zod.object({
   "branchId": zod.coerce.number().min(1)
 })
 
+export const getOperationLocationContextResponseBaysItemBayTypeMin = 2;
+export const getOperationLocationContextResponseBaysItemBayTypeMax = 50;
+
+
+
 export const GetOperationLocationContextResponse = zod.object({
   "branchId": zod.number(),
   "linked": zod.boolean(),
@@ -11618,7 +11867,7 @@ export const GetOperationLocationContextResponse = zod.object({
   "bays": zod.array(zod.object({
   "bayCode": zod.string(),
   "bayName": zod.string(),
-  "bayType": zod.enum(['MANUAL_BAY', 'SELF_SERVICE_BAY', 'AUTOMATIC_BAY', 'WAITING_BAY', 'DETAILING_BAY']),
+  "bayType": zod.string().min(getOperationLocationContextResponseBaysItemBayTypeMin).max(getOperationLocationContextResponseBaysItemBayTypeMax),
   "zoneCode": zod.string(),
   "zoneName": zod.string(),
   "washModelName": zod.string().nullable(),

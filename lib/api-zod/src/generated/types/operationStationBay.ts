@@ -5,12 +5,15 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
-import type { OperationStationBayBayType } from './operationStationBayBayType';
 
 export interface OperationStationBay {
   bayCode: string;
   bayName: string;
-  bayType: OperationStationBayBayType;
+  /**
+     * @minLength 2
+     * @maxLength 50
+     */
+  bayType: string;
   zoneCode: string;
   zoneName: string;
   /** @nullable */

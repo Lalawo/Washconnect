@@ -10,7 +10,6 @@ import {
   getListProvincesQueryKey,
   getListRegionsQueryKey,
   getListWardsQueryKey,
-  getListWashModelsQueryKey,
   useCreateLocation,
   useListBrands,
   useListDistricts,
@@ -19,16 +18,26 @@ import {
   useListProvinces,
   useListRegions,
   useListWards,
-  useListWashModels,
   useSyncLegacyBranches,
   useUpdateLocation,
   type Location,
+  type LocationDevelopmentProfile,
   type PortalAuthContext,
 } from "@workspace/api-client-react";
 import { ActionButton, Dialog, errorText, Feedback, FormField, Module, PageHeading, Panel, QueryState, StatusTag, SubmitLabel, isPartner, isSuperAdmin, textInputClass, useNotice, usePortalAuth } from "@/components/portal/PortalPrimitives";
 import { PartnerAdminAssignment } from "./PartnerAdminAssignment";
 
 const locationStatuses = ["unassigned", "active", "suspended", "maintenance"] as const;
+const emptyDevelopmentProfile = (): LocationDevelopmentProfile => ({
+  englishName: "",
+  siteType: "",
+  siteCategory: "",
+  timezone: "Asia/Ho_Chi_Minh",
+  expectedStaffCount: null,
+  contacts: [],
+  holidaySchedule: [],
+  managementNotes: "",
+});
 const optionalNonnegativeInteger = (value: string) => value === "" || (Number.isSafeInteger(Number(value)) && Number(value) >= 0);
 const optionalLatitude = (value: string) => value === "" || (Number.isFinite(Number(value)) && Number(value) >= -90 && Number(value) <= 90);
 const optionalLongitude = (value: string) => value === "" || (Number.isFinite(Number(value)) && Number(value) >= -180 && Number(value) <= 180);
@@ -60,7 +69,6 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
   const locationsQuery = useListLocations({ query: { queryKey: getListLocationsQueryKey(), enabled: admin || partner } });
   const partnersQuery = useListPartners({ query: { queryKey: getListPartnersQueryKey(), enabled: admin || partner } });
   const brandsQuery = useListBrands({ query: { queryKey: getListBrandsQueryKey(), enabled: admin || partner } });
-  const washModelsQuery = useListWashModels({ query: { queryKey: getListWashModelsQueryKey(), enabled: admin || partner } });
   const regionsQuery = useListRegions({ query: { queryKey: getListRegionsQueryKey(), enabled: admin || partner } });
   const provincesQuery = useListProvinces(undefined, { query: { queryKey: getListProvincesQueryKey(), enabled: admin || partner } });
   const create = useCreateLocation();
@@ -72,12 +80,12 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
   const [editing, setEditing] = useState<Location | null>(null);
   const [name, setName] = useState("");
   const [code, setCode] = useState("");
+  const [developmentProfile, setDevelopmentProfile] = useState<LocationDevelopmentProfile>(emptyDevelopmentProfile);
   const [address, setAddress] = useState("");
   const [googleMapsUrl, setGoogleMapsUrl] = useState("");
   const [contactName, setContactName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
   const [contactEmail, setContactEmail] = useState("");
-  const [washModelId, setWashModelId] = useState("");
   const [provinceId, setProvinceId] = useState("");
   const [districtId, setDistrictId] = useState("");
   const [wardId, setWardId] = useState("");
@@ -101,6 +109,7 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
   const [editStatus, setEditStatus] = useState("unassigned");
   const [editStatusReason, setEditStatusReason] = useState("");
   const [editName, setEditName] = useState("");
+  const [editDevelopmentProfile, setEditDevelopmentProfile] = useState<LocationDevelopmentProfile>(emptyDevelopmentProfile);
   const [editAddress, setEditAddress] = useState("");
   const [editGoogleMapsUrl, setEditGoogleMapsUrl] = useState("");
   const [editContactName, setEditContactName] = useState("");
@@ -155,7 +164,7 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
     auth?.permissions.includes("tenancy.write") &&
     auth.scopes.some((scope) => ["MANAGE", "ADMIN"].includes(scope.accessLevel.toUpperCase())),
   );
-  const canCreateLocation = admin || Boolean(partner && canEditScopedLocations);
+  const canCreateLocation = admin;
   const refreshLocations = () => void client.invalidateQueries({ queryKey: getListLocationsQueryKey() });
   const updateStatusFilter = (status: string) => {
     setStatusFilter(status);
@@ -167,7 +176,14 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
   };
 
   useEffect(() => setStatusFilter(routeStatus), [routeStatus]);
-
+  useEffect(() => {
+    if (routeParams.get("create") !== "1" || !canCreateLocation) return;
+    setPartnerId(admin ? "" : partnersQuery.data?.[0]?.id ?? "");
+    setCreateOpen(true);
+    const next = new URLSearchParams(routeSearch);
+    next.delete("create");
+    setLocation(`/locations${next.size ? `?${next.toString()}` : ""}`, { replace: true });
+  }, [admin, canCreateLocation, partnersQuery.data, routeParams, routeSearch, setLocation]);
   const submitCreate = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (name.trim().length < 2 || code.trim().length < 2) {
@@ -182,12 +198,42 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
       setNotice({ message: "Chọn đối tác trong phạm vi được phân công cho tài khoản này.", error: true });
       return;
     }
+    if (developmentProfile.siteType.trim().length < 2 || developmentProfile.siteCategory.trim().length < 2) {
+      setNotice({ message: "Nhập loại hình và nhóm địa điểm để hoàn thiện master data.", error: true });
+      return;
+    }
+    if (developmentProfile.expectedStaffCount != null &&
+      (!Number.isInteger(developmentProfile.expectedStaffCount) || developmentProfile.expectedStaffCount < 0 || developmentProfile.expectedStaffCount > 1000)) {
+      setNotice({ message: "Số nhân sự dự kiến phải là số nguyên từ 0 đến 1.000.", error: true });
+      return;
+    }
+    try {
+      new Intl.DateTimeFormat("vi-VN", { timeZone: developmentProfile.timezone }).format(new Date());
+    } catch {
+      setNotice({ message: "Múi giờ của trạm không hợp lệ.", error: true });
+      return;
+    }
     if (contactName.trim().length < 2 || !validContactPhone(contactPhone.trim())) {
       setNotice({ message: "Nhập tên và số điện thoại hợp lệ của người phụ trách trạm.", error: true });
       return;
     }
-    if (!washModelId || !isGoogleMapsLink(googleMapsUrl)) {
-      setNotice({ message: "Chọn Wash Model chuẩn và nhập liên kết Google Maps hợp lệ.", error: true });
+    if (!isGoogleMapsLink(googleMapsUrl)) {
+      setNotice({ message: "Nhập liên kết Google Maps hợp lệ.", error: true });
+      return;
+    }
+    if (developmentProfile.contacts.some((contact) =>
+      contact.role.trim().length < 2 || contact.name.trim().length < 2 ||
+      !validContactPhone(contact.phone) ||
+      (contact.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email.trim())),
+    )) {
+      setNotice({ message: "Kiểm tra vai trò, tên, điện thoại và email của các liên hệ bổ sung.", error: true });
+      return;
+    }
+    if (developmentProfile.holidaySchedule.some((holiday) =>
+      !holiday.date || holiday.name.trim().length < 2 ||
+      (!holiday.isClosed && (!holiday.opensAt || !holiday.closesAt || holiday.opensAt === holiday.closesAt)),
+    )) {
+      setNotice({ message: "Kiểm tra ngày nghỉ đặc biệt, tên ngày và khung giờ mở cửa.", error: true });
       return;
     }
     if (!Number.isInteger(Number(plannedBayCount)) || Number(plannedBayCount) < 1 || Number(plannedBayCount) > 500 ||
@@ -204,10 +250,10 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
       setNotice({ message: "Email liên hệ không hợp lệ.", error: true });
       return;
     }
-    create.mutate({ data: { locationName: name.trim(), locationCode: code.trim(), address: address.trim(), googleMapsUrl: googleMapsUrl.trim(), contactName: contactName.trim(), contactPhone: contactPhone.trim(), contactEmail: contactEmail.trim(), washModelId, provinceId, districtId: districtId || null, wardId: wardId || null, partnerId: partnerId || null, brandId: brandId || null, developmentType, legalEntityName, taxCode, businessRegistrationNumber, propertyOwnership, leaseExpiryDate: leaseExpiryDate || null, landAreaSqm: landAreaSqm ? Number(landAreaSqm) : null, builtUpAreaSqm: builtUpAreaSqm ? Number(builtUpAreaSqm) : null, plannedBayCount: Number(plannedBayCount), expectedDailyCapacity: Number(expectedDailyCapacity), latitude: latitude ? Number(latitude) : null, longitude: longitude ? Number(longitude) : null, plannedOpeningDate: plannedOpeningDate || null } }, {
+    create.mutate({ data: { locationName: name.trim(), locationCode: code.trim(), developmentProfile, address: address.trim(), googleMapsUrl: googleMapsUrl.trim(), contactName: contactName.trim(), contactPhone: contactPhone.trim(), contactEmail: contactEmail.trim(), provinceId, districtId: districtId || null, wardId: wardId || null, partnerId: partnerId || null, brandId: brandId || null, developmentType, legalEntityName, taxCode, businessRegistrationNumber, propertyOwnership, leaseExpiryDate: leaseExpiryDate || null, landAreaSqm: landAreaSqm ? Number(landAreaSqm) : null, builtUpAreaSqm: builtUpAreaSqm ? Number(builtUpAreaSqm) : null, plannedBayCount: Number(plannedBayCount), expectedDailyCapacity: Number(expectedDailyCapacity), latitude: latitude ? Number(latitude) : null, longitude: longitude ? Number(longitude) : null, plannedOpeningDate: plannedOpeningDate || null } }, {
       onSuccess: () => {
-        refreshLocations(); setCreateOpen(false); setName(""); setCode(""); setAddress(""); setGoogleMapsUrl(""); setContactName(""); setContactPhone(""); setContactEmail(""); setWashModelId(""); setProvinceId(""); setDistrictId(""); setWardId(""); setPartnerId(""); setBrandId(""); setLegalEntityName(""); setTaxCode(""); setBusinessRegistrationNumber(""); setLeaseExpiryDate(""); setLandAreaSqm(""); setBuiltUpAreaSqm(""); setPlannedBayCount("1"); setExpectedDailyCapacity("1"); setLatitude(""); setLongitude(""); setPlannedOpeningDate("");
-        setNotice({ message: "Đã tạo địa điểm." });
+        refreshLocations(); setCreateOpen(false); setName(""); setCode(""); setDevelopmentProfile(emptyDevelopmentProfile()); setAddress(""); setGoogleMapsUrl(""); setContactName(""); setContactPhone(""); setContactEmail(""); setProvinceId(""); setDistrictId(""); setWardId(""); setPartnerId(""); setBrandId(""); setLegalEntityName(""); setTaxCode(""); setBusinessRegistrationNumber(""); setLeaseExpiryDate(""); setLandAreaSqm(""); setBuiltUpAreaSqm(""); setPlannedBayCount("1"); setExpectedDailyCapacity("1"); setLatitude(""); setLongitude(""); setPlannedOpeningDate("");
+        setNotice({ message: "Đã tạo hồ sơ Site. Tiếp theo, mở Cấu hình để gán Wash Model, dịch vụ, khoang và giờ hoạt động." });
       },
       onError: (error) => setNotice({ message: `Không thể tạo địa điểm. ${errorText(error)}`, error: true }),
     });
@@ -227,6 +273,26 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
       setNotice({ message: "Email liên hệ không hợp lệ.", error: true });
       return;
     }
+    if (editDevelopmentProfile.siteType.trim().length < 2 || editDevelopmentProfile.siteCategory.trim().length < 2 ||
+      (editDevelopmentProfile.expectedStaffCount != null && (!Number.isInteger(editDevelopmentProfile.expectedStaffCount) || editDevelopmentProfile.expectedStaffCount < 0 || editDevelopmentProfile.expectedStaffCount > 1000)) ||
+      editDevelopmentProfile.contacts.some((contact) =>
+        contact.role.trim().length < 2 || contact.name.trim().length < 2 ||
+        !validContactPhone(contact.phone) ||
+        (contact.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email.trim())),
+      ) ||
+      editDevelopmentProfile.holidaySchedule.some((holiday) =>
+        !holiday.date || holiday.name.trim().length < 2 ||
+        (!holiday.isClosed && (!holiday.opensAt || !holiday.closesAt || holiday.opensAt === holiday.closesAt)),
+      )) {
+      setNotice({ message: "Kiểm tra loại site, nhóm, liên hệ bổ sung và lịch nghỉ đặc biệt.", error: true });
+      return;
+    }
+    try {
+      new Intl.DateTimeFormat("vi-VN", { timeZone: editDevelopmentProfile.timezone }).format(new Date());
+    } catch {
+      setNotice({ message: "Múi giờ của trạm không hợp lệ.", error: true });
+      return;
+    }
     if ((editContactName.trim() && editContactName.trim().length < 2) ||
       (editContactPhone.trim() && !validContactPhone(editContactPhone.trim())) ||
       !optionalNonnegativeInteger(editLandAreaSqm) || !optionalNonnegativeInteger(editBuiltUpAreaSqm) ||
@@ -242,6 +308,7 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
     }
     update.mutate({ id: editing.id, data: {
       locationName: editName.trim(),
+      developmentProfile: editDevelopmentProfile,
       address: editAddress.trim(),
       googleMapsUrl: editGoogleMapsUrl.trim(),
       contactName: editContactName.trim(),
@@ -281,6 +348,7 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
     setNotice({ message: "" });
     setEditing(location);
     setEditName(location.locationName);
+    setEditDevelopmentProfile(location.developmentProfile ?? emptyDevelopmentProfile());
     setEditAddress(location.address);
     setEditGoogleMapsUrl(location.googleMapsUrl);
     setEditContactName(location.contactName);
@@ -340,11 +408,30 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
       <p className="text-sm leading-6 text-[#718381]">Thêm hồ sơ địa điểm vào mạng lưới và chọn tỉnh/thành để tổng hợp theo khu vực.</p>
       <FormField label="Tên địa điểm"><input required minLength={2} maxLength={200} value={name} onChange={(event) => setName(event.target.value)} className={textInputClass()} placeholder="Tên cơ sở" data-testid="input-location-name" /></FormField>
       <FormField label="Mã địa điểm"><input required minLength={2} maxLength={50} value={code} onChange={(event) => setCode(event.target.value)} className={`${textInputClass()} font-mono uppercase`} placeholder="MA-DIA-DIEM" data-testid="input-location-code" /></FormField>
+      <section className="rounded-xl border border-[#dce8e1] bg-[#f8fbf8] p-4" data-testid="site-development-identity">
+        <h3 className="mb-3 text-xs font-bold uppercase tracking-[.08em] text-[#47796d]">Master data · nhận diện địa điểm</h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField label="Tên tiếng Anh"><input maxLength={200} value={developmentProfile.englishName} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, englishName: event.target.value }))} className={textInputClass()} data-testid="input-location-english-name" /></FormField>
+          <FormField label="Loại hình site"><input required minLength={2} maxLength={80} value={developmentProfile.siteType} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, siteType: event.target.value }))} className={textInputClass()} placeholder="Rửa thủ công, tự động, tự phục vụ…" data-testid="input-location-site-type" /></FormField>
+          <FormField label="Nhóm / phân khúc"><input required minLength={2} maxLength={80} value={developmentProfile.siteCategory} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, siteCategory: event.target.value }))} className={textInputClass()} placeholder="Đô thị, cao tốc, trung tâm thương mại…" data-testid="input-location-site-category" /></FormField>
+          <FormField label="Múi giờ IANA"><input required maxLength={64} value={developmentProfile.timezone} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, timezone: event.target.value }))} className={textInputClass()} placeholder="Asia/Ho_Chi_Minh" data-testid="input-location-timezone" /></FormField>
+          <FormField label="Nhân sự dự kiến"><input type="number" min="0" max="1000" step="1" value={developmentProfile.expectedStaffCount ?? ""} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, expectedStaffCount: event.target.value === "" ? null : Number(event.target.value) }))} className={textInputClass()} data-testid="input-location-staff-capacity" /></FormField>
+        </div>
+      </section>
        <FormField label="Địa chỉ chi tiết"><input required minLength={3} maxLength={500} value={address} onChange={(event) => setAddress(event.target.value)} className={textInputClass()} placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố" data-testid="input-location-address" /></FormField>
       <FormField label="Liên kết vị trí Google Maps" hint="Dán liên kết chia sẻ vị trí từ Google Maps."><input type="url" required maxLength={2000} value={googleMapsUrl} onChange={(event) => setGoogleMapsUrl(event.target.value)} className={textInputClass()} placeholder="https://maps.google.com/..." data-testid="input-location-google-maps-url" /></FormField>
-      <FormField label="Wash Model chuẩn"><select required value={washModelId} onChange={(event) => setWashModelId(event.target.value)} className={textInputClass()} data-testid="select-location-wash-model"><option value="">Chọn Wash Model</option>{(washModelsQuery.data ?? []).filter((model) => model.status === "active" && model.platformModelCode).map((model) => <option key={model.id} value={model.id}>{model.modelName} · {model.modelCode} · {model.platformModelCode}</option>)}</select></FormField>
+      <div className="rounded-lg border border-[#dce8e1] bg-[#f6faf7] px-3 py-2.5 text-[10px] leading-5 text-[#627a70]">Form này tạo <b>Site Master</b>. Sau khi lưu, gán Wash Model, bay, thiết bị, dịch vụ, giá, giờ hoạt động và nhân sự trong <b>Site Configuration</b>; tài liệu tải tại menu Site Documents.</div>
        <div className="grid gap-3 sm:grid-cols-2"><FormField label="Người liên hệ"><input required minLength={2} maxLength={200} value={contactName} onChange={(event) => setContactName(event.target.value)} className={textInputClass()} data-testid="input-location-contact-name" /></FormField><FormField label="Điện thoại liên hệ"><input required type="tel" minLength={8} maxLength={40} value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} className={textInputClass()} data-testid="input-location-contact-phone" /></FormField></div>
       <FormField label="Email liên hệ"><input type="email" maxLength={320} value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} className={textInputClass()} data-testid="input-location-contact-email" /></FormField>
+      <section className="rounded-xl border border-[#e2eae4] bg-white p-4" data-testid="site-development-contacts">
+        <div className="mb-3 flex items-center justify-between gap-3"><div><h3 className="text-xs font-bold text-[#46655a]">Liên hệ bổ sung</h3><p className="mt-1 text-[10px] text-[#83938c]">Thêm quản lý site, pháp lý, xây dựng hoặc vận hành.</p></div><button type="button" disabled={developmentProfile.contacts.length >= 10} onClick={() => setDevelopmentProfile((current) => ({ ...current, contacts: [...current.contacts, { role: "", name: "", phone: "", email: "" }] }))} className="rounded-lg border border-[#d8e6df] px-3 py-2 text-[10px] font-bold text-[#477767] disabled:opacity-50" data-testid="button-add-location-contact">+ Thêm liên hệ</button></div>
+        {developmentProfile.contacts.map((contact, index) => <div key={index} className="mb-3 grid gap-2 rounded-lg border border-[#edf1ed] bg-[#fafcf9] p-3 sm:grid-cols-2" data-testid={`location-contact-${index}`}>
+          <FormField label="Vai trò"><input maxLength={80} value={contact.role} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, contacts: current.contacts.map((row, rowIndex) => rowIndex === index ? { ...row, role: event.target.value } : row) }))} className={textInputClass()} placeholder="Quản lý site" data-testid={`input-location-contact-role-${index}`} /></FormField>
+          <FormField label="Họ tên"><input maxLength={200} value={contact.name} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, contacts: current.contacts.map((row, rowIndex) => rowIndex === index ? { ...row, name: event.target.value } : row) }))} className={textInputClass()} data-testid={`input-location-contact-name-${index}`} /></FormField>
+          <FormField label="Điện thoại"><input type="tel" maxLength={40} value={contact.phone} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, contacts: current.contacts.map((row, rowIndex) => rowIndex === index ? { ...row, phone: event.target.value } : row) }))} className={textInputClass()} data-testid={`input-location-contact-phone-${index}`} /></FormField>
+          <div className="flex items-end gap-2"><FormField label="Email"><input type="email" maxLength={320} value={contact.email} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, contacts: current.contacts.map((row, rowIndex) => rowIndex === index ? { ...row, email: event.target.value } : row) }))} className={textInputClass()} data-testid={`input-location-contact-email-${index}`} /></FormField><button type="button" onClick={() => setDevelopmentProfile((current) => ({ ...current, contacts: current.contacts.filter((_, rowIndex) => rowIndex !== index) }))} className="mb-1 rounded-lg px-3 py-2 text-xs font-bold text-[#9d5a4d] hover:bg-[#fff3ef]" aria-label="Xóa liên hệ">Xóa</button></div>
+        </div>)}
+      </section>
       <section className="rounded-xl border border-[#dce8e1] bg-[#f8fbf8] p-4"><h3 className="mb-3 text-xs font-bold uppercase tracking-[.08em] text-[#47796d]">Master data · pháp lý & năng lực</h3><div className="grid gap-3 sm:grid-cols-2">
         <FormField label="Hình thức phát triển"><select value={developmentType} onChange={event => setDevelopmentType(event.target.value as typeof developmentType)} className={textInputClass()} data-testid="select-location-development-type"><option value="company_owned">Công ty sở hữu</option><option value="franchise">Nhượng quyền</option><option value="licensed">Cấp phép</option><option value="joint_venture">Liên doanh</option></select></FormField>
         <FormField label="Chủ thể pháp lý"><input value={legalEntityName} onChange={event => setLegalEntityName(event.target.value)} className={textInputClass()} data-testid="input-location-legal-entity"/></FormField>
@@ -360,7 +447,22 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
         <FormField label="Kinh độ"><input type="number" min="-180" max="180" step="any" value={longitude} onChange={event => setLongitude(event.target.value)} className={textInputClass()} data-testid="input-location-longitude"/></FormField>
         <FormField label="Ngày khai trương dự kiến"><input type="date" value={plannedOpeningDate} onChange={event => setPlannedOpeningDate(event.target.value)} className={textInputClass()} data-testid="input-location-opening-date"/></FormField>
       </div></section>
-       <FormField label="Tỉnh / thành phố"><select required value={provinceId} onChange={(event) => { setProvinceId(event.target.value); setDistrictId(""); setWardId(""); }} className={textInputClass()} data-testid="select-location-province"><option value="">Chọn tỉnh/thành</option>{activeProvinces.map((province) => <option key={province.id} value={province.id}>{province.provinceName} · {regionsQuery.data?.find((item) => item.id === province.regionId)?.regionName ?? "Khu vực"}</option>)}</select></FormField>
+      <section className="rounded-xl border border-[#e2eae4] bg-white p-4" data-testid="site-development-holidays">
+        <div className="mb-3 flex items-center justify-between gap-3"><div><h3 className="text-xs font-bold text-[#46655a]">Ngày nghỉ / giờ đặc biệt</h3><p className="mt-1 text-[10px] text-[#83938c]">Lịch vận hành thường ngày sẽ được cấu hình tại Site Configuration.</p></div><button type="button" disabled={developmentProfile.holidaySchedule.length >= 100} onClick={() => setDevelopmentProfile((current) => ({ ...current, holidaySchedule: [...current.holidaySchedule, { date: "", name: "", isClosed: true, opensAt: null, closesAt: null }] }))} className="rounded-lg border border-[#d8e6df] px-3 py-2 text-[10px] font-bold text-[#477767] disabled:opacity-50" data-testid="button-add-location-holiday">+ Thêm ngày</button></div>
+        {developmentProfile.holidaySchedule.map((holiday, index) => <div key={index} className="mb-2 grid gap-2 rounded-lg border border-[#edf1ed] bg-[#fafcf9] p-3 sm:grid-cols-2" data-testid={`location-holiday-${index}`}>
+          <FormField label="Ngày"><input type="date" value={holiday.date} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, holidaySchedule: current.holidaySchedule.map((row, rowIndex) => rowIndex === index ? { ...row, date: event.target.value } : row) }))} className={textInputClass()} data-testid={`input-location-holiday-date-${index}`} /></FormField>
+          <FormField label="Tên ngày / sự kiện"><input maxLength={120} value={holiday.name} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, holidaySchedule: current.holidaySchedule.map((row, rowIndex) => rowIndex === index ? { ...row, name: event.target.value } : row) }))} className={textInputClass()} placeholder="Tết, bảo trì toàn trạm…" data-testid={`input-location-holiday-name-${index}`} /></FormField>
+          <label className="flex items-center gap-2 text-[10px] font-semibold text-[#607770]"><input type="checkbox" checked={holiday.isClosed} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, holidaySchedule: current.holidaySchedule.map((row, rowIndex) => rowIndex === index ? { ...row, isClosed: event.target.checked, opensAt: event.target.checked ? null : "08:00", closesAt: event.target.checked ? null : "17:00" } : row) }))} data-testid={`checkbox-location-holiday-closed-${index}`} />Đóng cửa cả ngày</label>
+          {!holiday.isClosed && <div className="grid grid-cols-2 gap-2"><FormField label="Mở cửa"><input type="time" value={holiday.opensAt ?? ""} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, holidaySchedule: current.holidaySchedule.map((row, rowIndex) => rowIndex === index ? { ...row, opensAt: event.target.value || null } : row) }))} className={textInputClass()} /></FormField><FormField label="Đóng cửa"><input type="time" value={holiday.closesAt ?? ""} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, holidaySchedule: current.holidaySchedule.map((row, rowIndex) => rowIndex === index ? { ...row, closesAt: event.target.value || null } : row) }))} className={textInputClass()} /></FormField></div>}
+          <div className="flex justify-end sm:col-span-2"><button type="button" onClick={() => setDevelopmentProfile((current) => ({ ...current, holidaySchedule: current.holidaySchedule.filter((_, rowIndex) => rowIndex !== index) }))} className="text-[10px] font-bold text-[#9d5a4d] hover:underline">Xóa ngày</button></div>
+        </div>)}
+      </section>
+      <section className="rounded-xl border border-[#e2eae4] bg-[#f8fbf8] p-4" data-testid="site-development-management">
+        <h3 className="mb-3 text-xs font-bold uppercase tracking-[.08em] text-[#47796d]">Quản lý & bước tiếp theo</h3>
+        <FormField label="Ghi chú phân công quản lý" hint="Tài khoản và vai trò site manager được gán tại Cấu hình → Nhân sự sau khi tạo Site."><textarea rows={3} maxLength={1000} value={developmentProfile.managementNotes} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, managementNotes: event.target.value }))} className={textInputClass()} data-testid="textarea-location-management-notes" /></FormField>
+        <div className="mt-3 flex flex-wrap gap-2"><Link href="/site-development/dossier" className="text-[10px] font-bold text-[#347c6d] hover:underline">Mở hồ sơ tài liệu Site</Link><span className="text-[10px] text-[#83938c]">Tài liệu và hình ảnh được tải vào hồ sơ Site sau khi lưu.</span></div>
+      </section>
+      <FormField label="Tỉnh / thành phố"><select required value={provinceId} onChange={(event) => { setProvinceId(event.target.value); setDistrictId(""); setWardId(""); }} className={textInputClass()} data-testid="select-location-province"><option value="">Chọn tỉnh/thành</option>{activeProvinces.map((province) => <option key={province.id} value={province.id}>{province.provinceName} · {regionsQuery.data?.find((item) => item.id === province.regionId)?.regionName ?? "Khu vực"}</option>)}</select></FormField>
       {provinceId && <FormField label="Quận / huyện"><select value={districtId} onChange={(event) => { setDistrictId(event.target.value); setWardId(""); }} className={textInputClass()} disabled={districtsQuery.isLoading || districtsQuery.isError} data-testid="select-location-district"><option value="">Chưa chọn</option>{(districtsQuery.data ?? []).map((district) => <option key={district.id} value={district.id}>{district.districtName}</option>)}</select></FormField>}
       {districtId && <FormField label="Phường / xã"><select value={wardId} onChange={(event) => setWardId(event.target.value)} className={textInputClass()} disabled={wardsQuery.isLoading || wardsQuery.isError} data-testid="select-location-ward"><option value="">Chưa chọn</option>{(wardsQuery.data ?? []).map((ward) => <option key={ward.id} value={ward.id}>{ward.wardName}</option>)}</select></FormField>}
       {districtsQuery.isError && provinceId && <Feedback message="Không thể tải quận/huyện của tỉnh đã chọn." error />}
@@ -369,18 +471,47 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
       <FormField label="Gắn thương hiệu"><select value={brandId} onChange={(event) => setBrandId(event.target.value)} className={textInputClass()} data-testid="select-location-brand"><option value="">Chưa gắn thương hiệu</option>{(brandsQuery.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.brandName} · {item.brandCode}</option>)}</select></FormField>
       {partnersQuery.isError && <Feedback message="Không thể tải danh sách đối tác. Hãy thử lại trước khi phân công." error />}
       {brandsQuery.isError && <Feedback message="Không thể tải danh sách thương hiệu. Hãy thử lại trước khi gắn thương hiệu." error />}
-      {washModelsQuery.isError && <Feedback message="Không thể tải danh mục Wash Model chuẩn." error />}
       {provincesQuery.isError && <Feedback message="Không thể tải danh sách tỉnh/thành. Hãy thử lại trước khi lưu địa điểm." error />}
       {notice.message && <Feedback message={notice.message} error={notice.error} />}
-      <div className="flex justify-end gap-2 pt-2"><ActionButton kind="secondary" onClick={() => setCreateOpen(false)}>Hủy</ActionButton><ActionButton type="submit" disabled={create.isPending || partnersQuery.isLoading || partnersQuery.isError || provincesQuery.isLoading || provincesQuery.isError || washModelsQuery.isLoading || washModelsQuery.isError || (Boolean(provinceId) && (districtsQuery.isLoading || districtsQuery.isError)) || (Boolean(districtId) && (wardsQuery.isLoading || wardsQuery.isError))} testId="button-submit-location"><SubmitLabel pending={create.isPending}>Tạo địa điểm</SubmitLabel></ActionButton></div>
+      <div className="flex justify-end gap-2 pt-2"><ActionButton kind="secondary" onClick={() => setCreateOpen(false)}>Hủy</ActionButton><ActionButton type="submit" disabled={create.isPending || partnersQuery.isLoading || partnersQuery.isError || provincesQuery.isLoading || provincesQuery.isError || (Boolean(provinceId) && (districtsQuery.isLoading || districtsQuery.isError)) || (Boolean(districtId) && (wardsQuery.isLoading || wardsQuery.isError))} testId="button-submit-location"><SubmitLabel pending={create.isPending}>Tạo Site Master</SubmitLabel></ActionButton></div>
     </form></Dialog>}
     {editing && <Dialog title={admin ? "Cập nhật hồ sơ và phân công" : "Cập nhật thông tin địa điểm"} onClose={() => setEditing(null)}><form noValidate onSubmit={saveAssignment} className="space-y-4">
       <div className="rounded-lg bg-[#f2f7f5] p-3"><p className="font-semibold text-[#30494a]">{editing.locationName}</p><p className="mt-1 font-mono text-[10px] text-[#82918f]">{editing.locationCode}</p></div>
       <FormField label="Tên địa điểm"><input value={editName} onChange={(event) => setEditName(event.target.value)} required minLength={2} maxLength={200} className={textInputClass()} data-testid="input-edit-location-name" /></FormField>
+      <section className="rounded-xl border border-[#dce8e1] bg-[#f8fbf8] p-4" data-testid="edit-site-development-identity">
+        <h3 className="mb-3 text-xs font-bold uppercase tracking-[.08em] text-[#47796d]">Master data · nhận diện & vận hành</h3>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <FormField label="Tên tiếng Anh"><input maxLength={200} value={editDevelopmentProfile.englishName} onChange={(event) => setEditDevelopmentProfile((current) => ({ ...current, englishName: event.target.value }))} className={textInputClass()} /></FormField>
+          <FormField label="Loại hình site"><input required minLength={2} maxLength={80} value={editDevelopmentProfile.siteType} onChange={(event) => setEditDevelopmentProfile((current) => ({ ...current, siteType: event.target.value }))} className={textInputClass()} /></FormField>
+          <FormField label="Nhóm / phân khúc"><input required minLength={2} maxLength={80} value={editDevelopmentProfile.siteCategory} onChange={(event) => setEditDevelopmentProfile((current) => ({ ...current, siteCategory: event.target.value }))} className={textInputClass()} /></FormField>
+          <FormField label="Múi giờ IANA"><input required maxLength={64} value={editDevelopmentProfile.timezone} onChange={(event) => setEditDevelopmentProfile((current) => ({ ...current, timezone: event.target.value }))} className={textInputClass()} /></FormField>
+          <FormField label="Nhân sự dự kiến"><input type="number" min="0" max="1000" step="1" value={editDevelopmentProfile.expectedStaffCount ?? ""} onChange={(event) => setEditDevelopmentProfile((current) => ({ ...current, expectedStaffCount: event.target.value === "" ? null : Number(event.target.value) }))} className={textInputClass()} /></FormField>
+        </div>
+      </section>
       <FormField label="Địa chỉ"><input value={editAddress} onChange={(event) => setEditAddress(event.target.value)} maxLength={500} className={textInputClass()} data-testid="input-edit-location-address" /></FormField>
       <FormField label="Liên kết Google Maps"><input type="url" required maxLength={2000} value={editGoogleMapsUrl} onChange={(event) => setEditGoogleMapsUrl(event.target.value)} className={textInputClass()} data-testid="input-edit-location-google-maps-url" /></FormField>
        <div className="grid gap-3 sm:grid-cols-2"><FormField label="Người liên hệ"><input minLength={2} maxLength={200} value={editContactName} onChange={(event) => setEditContactName(event.target.value)} className={textInputClass()} data-testid="input-edit-location-contact-name" /></FormField><FormField label="Điện thoại liên hệ"><input type="tel" minLength={8} maxLength={40} value={editContactPhone} onChange={(event) => setEditContactPhone(event.target.value)} className={textInputClass()} data-testid="input-edit-location-contact-phone" /></FormField></div>
       <FormField label="Email liên hệ"><input type="email" maxLength={320} value={editContactEmail} onChange={(event) => setEditContactEmail(event.target.value)} className={textInputClass()} data-testid="input-edit-location-contact-email" /></FormField>
+      <section className="rounded-xl border border-[#e2eae4] bg-white p-4" data-testid="edit-site-contacts">
+        <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="text-xs font-bold text-[#46655a]">Liên hệ bổ sung</h3><p className="mt-1 text-[10px] text-[#83938c]">Tối đa 10 đầu mối ngoài người liên hệ chính.</p></div><button type="button" disabled={editDevelopmentProfile.contacts.length >= 10} onClick={() => setEditDevelopmentProfile((current) => ({ ...current, contacts: [...current.contacts, { role: "", name: "", phone: "", email: "" }] }))} className="rounded-lg border border-[#d8e6df] px-3 py-2 text-[10px] font-bold text-[#477767] disabled:opacity-50">+ Thêm</button></div>
+        {editDevelopmentProfile.contacts.map((contact, index) => <div key={index} className="mb-2 grid gap-2 rounded-lg border border-[#edf1ed] bg-[#fafcf9] p-3 sm:grid-cols-2">
+          <FormField label="Vai trò"><input maxLength={80} value={contact.role} onChange={(event) => setEditDevelopmentProfile((current) => ({ ...current, contacts: current.contacts.map((row, rowIndex) => rowIndex === index ? { ...row, role: event.target.value } : row) }))} className={textInputClass()} /></FormField>
+          <FormField label="Họ tên"><input maxLength={200} value={contact.name} onChange={(event) => setEditDevelopmentProfile((current) => ({ ...current, contacts: current.contacts.map((row, rowIndex) => rowIndex === index ? { ...row, name: event.target.value } : row) }))} className={textInputClass()} /></FormField>
+          <FormField label="Điện thoại"><input type="tel" maxLength={40} value={contact.phone} onChange={(event) => setEditDevelopmentProfile((current) => ({ ...current, contacts: current.contacts.map((row, rowIndex) => rowIndex === index ? { ...row, phone: event.target.value } : row) }))} className={textInputClass()} /></FormField>
+          <div className="flex items-end gap-2"><FormField label="Email"><input type="email" maxLength={320} value={contact.email} onChange={(event) => setEditDevelopmentProfile((current) => ({ ...current, contacts: current.contacts.map((row, rowIndex) => rowIndex === index ? { ...row, email: event.target.value } : row) }))} className={textInputClass()} /></FormField><button type="button" onClick={() => setEditDevelopmentProfile((current) => ({ ...current, contacts: current.contacts.filter((_, rowIndex) => rowIndex !== index) }))} className="mb-1 rounded-lg px-3 py-2 text-xs font-bold text-[#9d5a4d]">Xóa</button></div>
+        </div>)}
+      </section>
+      <section className="rounded-xl border border-[#e2eae4] bg-white p-4" data-testid="edit-site-holidays">
+        <div className="mb-3 flex items-center justify-between gap-2"><div><h3 className="text-xs font-bold text-[#46655a]">Ngày nghỉ / giờ đặc biệt</h3><p className="mt-1 text-[10px] text-[#83938c]">Lịch thường ngày chỉnh trong Site Configuration.</p></div><button type="button" disabled={editDevelopmentProfile.holidaySchedule.length >= 100} onClick={() => setEditDevelopmentProfile((current) => ({ ...current, holidaySchedule: [...current.holidaySchedule, { date: "", name: "", isClosed: true, opensAt: null, closesAt: null }] }))} className="rounded-lg border border-[#d8e6df] px-3 py-2 text-[10px] font-bold text-[#477767] disabled:opacity-50">+ Thêm ngày</button></div>
+        {editDevelopmentProfile.holidaySchedule.map((holiday, index) => <div key={index} className="mb-2 grid gap-2 rounded-lg border border-[#edf1ed] bg-[#fafcf9] p-3 sm:grid-cols-2">
+          <FormField label="Ngày"><input type="date" value={holiday.date} onChange={(event) => setEditDevelopmentProfile((current) => ({ ...current, holidaySchedule: current.holidaySchedule.map((row, rowIndex) => rowIndex === index ? { ...row, date: event.target.value } : row) }))} className={textInputClass()} /></FormField>
+          <FormField label="Tên ngày / sự kiện"><input maxLength={120} value={holiday.name} onChange={(event) => setEditDevelopmentProfile((current) => ({ ...current, holidaySchedule: current.holidaySchedule.map((row, rowIndex) => rowIndex === index ? { ...row, name: event.target.value } : row) }))} className={textInputClass()} /></FormField>
+          <label className="flex items-center gap-2 text-[10px] font-semibold text-[#607770]"><input type="checkbox" checked={holiday.isClosed} onChange={(event) => setEditDevelopmentProfile((current) => ({ ...current, holidaySchedule: current.holidaySchedule.map((row, rowIndex) => rowIndex === index ? { ...row, isClosed: event.target.checked, opensAt: event.target.checked ? null : "08:00", closesAt: event.target.checked ? null : "17:00" } : row) }))} />Đóng cửa cả ngày</label>
+          {!holiday.isClosed && <div className="grid grid-cols-2 gap-2"><FormField label="Mở cửa"><input type="time" value={holiday.opensAt ?? ""} onChange={(event) => setEditDevelopmentProfile((current) => ({ ...current, holidaySchedule: current.holidaySchedule.map((row, rowIndex) => rowIndex === index ? { ...row, opensAt: event.target.value || null } : row) }))} className={textInputClass()} /></FormField><FormField label="Đóng cửa"><input type="time" value={holiday.closesAt ?? ""} onChange={(event) => setEditDevelopmentProfile((current) => ({ ...current, holidaySchedule: current.holidaySchedule.map((row, rowIndex) => rowIndex === index ? { ...row, closesAt: event.target.value || null } : row) }))} className={textInputClass()} /></FormField></div>}
+          <div className="flex justify-end sm:col-span-2"><button type="button" onClick={() => setEditDevelopmentProfile((current) => ({ ...current, holidaySchedule: current.holidaySchedule.filter((_, rowIndex) => rowIndex !== index) }))} className="text-[10px] font-bold text-[#9d5a4d]">Xóa ngày</button></div>
+        </div>)}
+        <FormField label="Ghi chú phân công quản lý"><textarea rows={2} maxLength={1000} value={editDevelopmentProfile.managementNotes} onChange={(event) => setEditDevelopmentProfile((current) => ({ ...current, managementNotes: event.target.value }))} className={textInputClass()} /></FormField>
+      </section>
       <section className="rounded-xl border border-[#dce8e1] bg-[#f8fbf8] p-4"><h3 className="mb-3 text-xs font-bold uppercase tracking-[.08em] text-[#47796d]">Master data · pháp lý & năng lực</h3><div className="grid gap-3 sm:grid-cols-2">
         <FormField label="Hình thức phát triển"><select value={editDevelopmentType} onChange={event => setEditDevelopmentType(event.target.value as typeof editDevelopmentType)} className={textInputClass()} data-testid="select-edit-location-development-type"><option value="company_owned">Công ty sở hữu</option><option value="franchise">Nhượng quyền</option><option value="licensed">Cấp phép</option><option value="joint_venture">Liên doanh</option></select></FormField>
         <FormField label="Chủ thể pháp lý"><input value={editLegalEntityName} onChange={event => setEditLegalEntityName(event.target.value)} className={textInputClass()} data-testid="input-edit-location-legal-entity"/></FormField>

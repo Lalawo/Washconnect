@@ -4413,17 +4413,6 @@ export interface WashModelEquipmentRequirement {
   status: WashModelEquipmentRequirementStatus;
 }
 
-export type WashModelBayRequirementBayType = typeof WashModelBayRequirementBayType[keyof typeof WashModelBayRequirementBayType];
-
-
-export const WashModelBayRequirementBayType = {
-  MANUAL_BAY: 'MANUAL_BAY',
-  SELF_SERVICE_BAY: 'SELF_SERVICE_BAY',
-  AUTOMATIC_BAY: 'AUTOMATIC_BAY',
-  WAITING_BAY: 'WAITING_BAY',
-  DETAILING_BAY: 'DETAILING_BAY',
-} as const;
-
 export type WashModelBayRequirementStatus = typeof WashModelBayRequirementStatus[keyof typeof WashModelBayRequirementStatus];
 
 
@@ -4433,7 +4422,11 @@ export const WashModelBayRequirementStatus = {
 } as const;
 
 export interface WashModelBayRequirement {
-  bayType: WashModelBayRequirementBayType;
+  /**
+     * @minLength 2
+     * @maxLength 50
+     */
+  bayType: string;
   /** @minimum 0 */
   minimumCount: number;
   required: boolean;
@@ -5629,17 +5622,6 @@ export interface LocationLaneInput {
   status: LocationLaneInputStatus;
 }
 
-export type LocationBayBayType = typeof LocationBayBayType[keyof typeof LocationBayBayType];
-
-
-export const LocationBayBayType = {
-  MANUAL_BAY: 'MANUAL_BAY',
-  SELF_SERVICE_BAY: 'SELF_SERVICE_BAY',
-  AUTOMATIC_BAY: 'AUTOMATIC_BAY',
-  WAITING_BAY: 'WAITING_BAY',
-  DETAILING_BAY: 'DETAILING_BAY',
-} as const;
-
 export type LocationBayStatus = typeof LocationBayStatus[keyof typeof LocationBayStatus];
 
 
@@ -5654,7 +5636,11 @@ export interface LocationBay {
   zoneCode: string;
   bayCode: string;
   bayName: string;
-  bayType: LocationBayBayType;
+  /**
+     * @minLength 2
+     * @maxLength 50
+     */
+  bayType: string;
   /** @nullable */
   washModelId: string | null;
   /**
@@ -5664,17 +5650,6 @@ export interface LocationBay {
   machineId: number | null;
   status: LocationBayStatus;
 }
-
-export type LocationBayInputBayType = typeof LocationBayInputBayType[keyof typeof LocationBayInputBayType];
-
-
-export const LocationBayInputBayType = {
-  MANUAL_BAY: 'MANUAL_BAY',
-  SELF_SERVICE_BAY: 'SELF_SERVICE_BAY',
-  AUTOMATIC_BAY: 'AUTOMATIC_BAY',
-  WAITING_BAY: 'WAITING_BAY',
-  DETAILING_BAY: 'DETAILING_BAY',
-} as const;
 
 export type LocationBayInputStatus = typeof LocationBayInputStatus[keyof typeof LocationBayInputStatus];
 
@@ -5702,7 +5677,11 @@ export interface LocationBayInput {
      * @maxLength 200
      */
   bayName: string;
-  bayType: LocationBayInputBayType;
+  /**
+     * @minLength 2
+     * @maxLength 50
+     */
+  bayType: string;
   /** @nullable */
   washModelId: string | null;
   /**
@@ -5842,6 +5821,73 @@ export interface ProvinceUpdateInput {
   status?: ProvinceUpdateInputStatus;
 }
 
+export interface LocationDevelopmentContact {
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  role: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  name: string;
+  /**
+     * @minLength 8
+     * @maxLength 40
+     */
+  phone: string;
+  /** @maxLength 320 */
+  email: string;
+}
+
+export interface LocationHolidayScheduleEntry {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  date: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  isClosed: boolean;
+  /**
+     * @nullable
+     * @pattern ^([01]\d|2[0-3]):[0-5]\d$
+     */
+  opensAt: string | null;
+  /**
+     * @nullable
+     * @pattern ^([01]\d|2[0-3]):[0-5]\d$
+     */
+  closesAt: string | null;
+}
+
+export interface LocationDevelopmentProfile {
+  /** @maxLength 200 */
+  englishName: string;
+  /** @maxLength 80 */
+  siteType: string;
+  /** @maxLength 80 */
+  siteCategory: string;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  timezone: string;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     * @nullable
+     */
+  expectedStaffCount: number | null;
+  /** @maxItems 10 */
+  contacts: LocationDevelopmentContact[];
+  /** @maxItems 100 */
+  holidaySchedule: LocationHolidayScheduleEntry[];
+  /** @maxLength 1000 */
+  managementNotes: string;
+}
+
 export type LocationDevelopmentType = typeof LocationDevelopmentType[keyof typeof LocationDevelopmentType];
 
 
@@ -5878,6 +5924,7 @@ export interface Location {
   legacyBranchId?: number | null;
   locationCode: string;
   locationName: string;
+  developmentProfile: LocationDevelopmentProfile;
   address: string;
   googleMapsUrl: string;
   contactName: string;
@@ -5964,7 +6011,8 @@ export interface LocationCreateInput {
   districtId?: string | null;
   /** @nullable */
   wardId?: string | null;
-  washModelId: string;
+  washModelId?: string;
+  developmentProfile?: LocationDevelopmentProfile;
   /**
      * @minLength 2
      * @maxLength 50
@@ -6092,6 +6140,7 @@ export interface LocationUpdateInput {
      * @maxLength 200
      */
   locationName?: string;
+  developmentProfile?: LocationDevelopmentProfile;
   /** @maxLength 500 */
   address?: string;
   /** @maxLength 2000 */
@@ -9624,21 +9673,14 @@ export interface OperationStationLane {
   status: string;
 }
 
-export type OperationStationBayBayType = typeof OperationStationBayBayType[keyof typeof OperationStationBayBayType];
-
-
-export const OperationStationBayBayType = {
-  MANUAL_BAY: 'MANUAL_BAY',
-  SELF_SERVICE_BAY: 'SELF_SERVICE_BAY',
-  AUTOMATIC_BAY: 'AUTOMATIC_BAY',
-  WAITING_BAY: 'WAITING_BAY',
-  DETAILING_BAY: 'DETAILING_BAY',
-} as const;
-
 export interface OperationStationBay {
   bayCode: string;
   bayName: string;
-  bayType: OperationStationBayBayType;
+  /**
+     * @minLength 2
+     * @maxLength 50
+     */
+  bayType: string;
   zoneCode: string;
   zoneName: string;
   /** @nullable */

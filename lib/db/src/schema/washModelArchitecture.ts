@@ -113,10 +113,6 @@ export const washModelBayRequirementsTable = pgTable(
   },
   (table) => [
     uniqueIndex("wash_model_bay_requirements_model_type_unique").on(table.platformModelCode, table.bayType),
-    check(
-      "wash_model_bay_requirements_type_check",
-      sql`${table.bayType} in ('MANUAL_BAY', 'SELF_SERVICE_BAY', 'AUTOMATIC_BAY', 'WAITING_BAY', 'DETAILING_BAY')`,
-    ),
     check("wash_model_bay_requirements_count_check", sql`${table.minimumCount} >= 0`),
     check("wash_model_bay_requirements_status_check", sql`${table.status} in ('active', 'suspended')`),
   ],

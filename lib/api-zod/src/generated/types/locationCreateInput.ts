@@ -7,6 +7,7 @@
  */
 import type { LocationCreateInputDevelopmentType } from './locationCreateInputDevelopmentType';
 import type { LocationCreateInputPropertyOwnership } from './locationCreateInputPropertyOwnership';
+import type { LocationDevelopmentProfile } from './locationDevelopmentProfile';
 
 export interface LocationCreateInput {
   /** @nullable */
@@ -18,7 +19,8 @@ export interface LocationCreateInput {
   districtId?: string | null;
   /** @nullable */
   wardId?: string | null;
-  washModelId: string;
+  washModelId?: string;
+  developmentProfile?: LocationDevelopmentProfile;
   /**
      * @minLength 2
      * @maxLength 50

@@ -6,6 +6,7 @@ import {
   getListStandardServiceCatalogItemsQueryKey,
   getListPartnerWashModelPermissionsQueryKey,
   getListPartnersQueryKey,
+  getListVehicleTypeProfilesQueryKey,
   useApprovePlatformWashModel,
   useCreatePlatformWashModel,
   useCreatePartnerWashModelPermission,
@@ -14,6 +15,7 @@ import {
   useListPartnerWashModelPermissions,
   useListPartners,
   useListStandardServiceCatalogItems,
+  useListVehicleTypeProfiles,
   useUpdatePlatformWashModel,
   useUpdatePlatformWashModelConfiguration,
   useUpdatePartnerWashModelPermission,
@@ -60,7 +62,7 @@ type ConfigurationKey =
 type SectionKey = "profile" | ConfigurationKey;
 type ModelStatus = "active" | "suspended";
 type VehicleCode = "MOTORCYCLE" | "CAR";
-type BayType = "MANUAL_BAY" | "SELF_SERVICE_BAY" | "AUTOMATIC_BAY" | "WAITING_BAY" | "DETAILING_BAY";
+type BayType = string;
 type CalculationMethod = "per_wash" | "per_minute" | "per_program" | "per_vehicle";
 type RequirementEntry = { key: string; value: string };
 type VehicleDraft = { vehicleTypeCode: VehicleCode | ""; isSupported: boolean; requirements: RequirementEntry[]; status: ModelStatus };
@@ -89,14 +91,6 @@ const ARRAY_SECTIONS: { id: ConfigurationKey; label: string; subtitle: string; i
   { id: "workflowTemplates", label: "Quy trình", subtitle: "Thứ tự bước vận hành, thời lượng và hướng dẫn.", icon: ArrowRight },
   { id: "qcTemplates", label: "Kiểm soát chất lượng", subtitle: "Các điểm kiểm tra và tiêu chí đạt.", icon: FileCheck2 },
 ];
-const vehicleNames: Record<VehicleCode, string> = { MOTORCYCLE: "Xe máy", CAR: "Ô tô" };
-const bayNames: Record<BayType, string> = {
-  MANUAL_BAY: "Khoang rửa thủ công",
-  SELF_SERVICE_BAY: "Khoang tự phục vụ",
-  AUTOMATIC_BAY: "Khoang tự động",
-  WAITING_BAY: "Khoang chờ",
-  DETAILING_BAY: "Khoang chăm sóc chi tiết",
-};
 const calculationNames: Record<CalculationMethod, string> = {
   per_wash: "Theo lượt rửa",
   per_minute: "Theo phút",
@@ -510,13 +504,18 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
   const servicesQuery = useListStandardServiceCatalogItems({
     query: { queryKey: getListStandardServiceCatalogItemsQueryKey(), ...washModelQueryOptions },
   });
+  const vehicleTypesQuery = useListVehicleTypeProfiles({
+    query: { queryKey: getListVehicleTypeProfilesQueryKey(), ...washModelQueryOptions },
+  });
   const schemaRetry = useSchemaReadinessRefresh([
     { error: query.error, isFetching: query.isFetching, retry: async () => { await query.refetch(); } },
     { error: servicesQuery.error, isFetching: servicesQuery.isFetching, retry: async () => { await servicesQuery.refetch(); } },
+    { error: vehicleTypesQuery.error, isFetching: vehicleTypesQuery.isFetching, retry: async () => { await vehicleTypesQuery.refetch(); } },
   ], () => {
     void Promise.all([
       client.invalidateQueries({ queryKey: getGetPlatformWashModelsQueryKey() }),
       client.invalidateQueries({ queryKey: getListStandardServiceCatalogItemsQueryKey() }),
+      client.invalidateQueries({ queryKey: getListVehicleTypeProfilesQueryKey() }),
     ]);
   });
   const profileUpdate = useUpdatePlatformWashModel();
@@ -568,6 +567,13 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
   const visibleSections = ARRAY_SECTIONS.filter((item) => enabledSections.includes(item.id));
   const activeSection = visibleSections.find((item) => item.id === section);
   const activeServices = (servicesQuery.data ?? []).filter((item) => item.itemType === "service" && item.status === "active");
+  const activeVehicleTypes = [...new Map((vehicleTypesQuery.data ?? [])
+    .filter((item) => item.status === "active")
+    .map((item) => [item.washTypeCode, {
+      typeCode: item.washTypeCode,
+      typeName: item.washTypeCode === "CAR" ? "Ô tô" : "Xe máy",
+    }])).values()];
+  const vehicleName = (code: string) => activeVehicleTypes.find((item) => item.typeCode === code)?.typeName ?? code;
   const sectionReadiness = visibleSections.map((item) => {
     const populated = item.id === "vehicleTypes"
       ? model.vehicleTypes.some((row) => row.isSupported && row.status === "active")
@@ -767,11 +773,13 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
         <SectionHeading title={activeSection.label} description={activeSection.subtitle} count={`${drafts[activeSection.id].length} mục`} />
         {(activeSection.id === "serviceCompatibilities" || activeSection.id === "pricingRules") && servicesQuery.isLoading && <div className="mb-3 h-12 animate-pulse rounded-lg bg-[#edf3ee]" aria-label="Đang tải danh mục dịch vụ" />}
         {(activeSection.id === "serviceCompatibilities" || activeSection.id === "pricingRules") && servicesQuery.isError && <div className="mb-3"><QueryState loading={false} error={servicesQuery.error} schemaRetry={schemaRetry} onRetry={() => void servicesQuery.refetch()} /></div>}
+        {activeSection.id === "vehicleTypes" && vehicleTypesQuery.isError && <div className="mb-3"><QueryState loading={false} error={vehicleTypesQuery.error} schemaRetry={schemaRetry} onRetry={() => void vehicleTypesQuery.refetch()} /></div>}
+        {activeSection.id === "vehicleTypes" && vehicleTypesQuery.isSuccess && activeVehicleTypes.length === 0 && <Feedback message="Chưa có loại phương tiện đang hoạt động. Hãy tạo loại xe trong Vehicle Types trước khi cấu hình mô hình." error />}
         {activeSection.id === "vehicleTypes" && <div className="space-y-3">
           {drafts.vehicleTypes.map((row, index) => <article key={`vehicle-${index}`} className="rounded-xl border border-[#e1e9e2] bg-[#fffefa] p-3.5" data-testid={`editor-row-vehicle-${index}`}>
             <div className="mb-3 flex items-center justify-between"><b className="text-[10px] font-bold text-[#4c685d]">Phương tiện {index + 1}</b><RemoveRowButton onClick={() => removeRow("vehicleTypes", index)} label="Xóa phương tiện" testId={`button-remove-vehicle-${index}`} /></div>
             <div className="grid gap-3 sm:grid-cols-3">
-              <Field label="Loại phương tiện"><select required className="model-data-input" value={row.vehicleTypeCode} onChange={(event) => patchRow("vehicleTypes", index, { vehicleTypeCode: event.target.value })} data-testid={`select-vehicle-code-${index}`}><option value="">Chọn loại xe</option>{(["MOTORCYCLE", "CAR"] as const).map((code) => <option key={code} value={code} disabled={drafts.vehicleTypes.some((other, otherIndex) => otherIndex !== index && other.vehicleTypeCode === code)}>{vehicleNames[code]} · {code}</option>)}</select></Field>
+              <Field label="Loại phương tiện"><select required className="model-data-input" value={row.vehicleTypeCode} onChange={(event) => patchRow("vehicleTypes", index, { vehicleTypeCode: event.target.value })} data-testid={`select-vehicle-code-${index}`}><option value="">Chọn loại xe</option>{activeVehicleTypes.map((item) => <option key={item.typeCode} value={item.typeCode} disabled={drafts.vehicleTypes.some((other, otherIndex) => otherIndex !== index && other.vehicleTypeCode === item.typeCode)}>{item.typeName} · {item.typeCode}</option>)}</select></Field>
               <ToggleField label="Được hỗ trợ" checked={row.isSupported} onChange={(checked) => patchRow("vehicleTypes", index, { isSupported: checked })} testId={`toggle-vehicle-supported-${index}`} />
               <StatusField value={row.status} onChange={(value) => patchRow("vehicleTypes", index, { status: value })} testId={`select-vehicle-status-${index}`} />
             </div>
@@ -805,7 +813,7 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
           {drafts.bayRequirements.map((row, index) => <article key={`bay-${index}`} className="rounded-xl border border-[#e1e9e2] bg-[#fffefa] p-3.5" data-testid={`editor-row-bay-${index}`}>
             <RowHeading title={`Yêu cầu khoang ${index + 1}`} onRemove={() => removeRow("bayRequirements", index)} testId={`button-remove-bay-${index}`} />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Field label="Loại khoang"><select required className="model-data-input" value={row.bayType} onChange={(event) => patchRow("bayRequirements", index, { bayType: event.target.value })} data-testid={`select-bay-type-${index}`}><option value="">Chọn loại khoang</option>{(Object.keys(bayNames) as BayType[]).map((code) => <option key={code} value={code} disabled={drafts.bayRequirements.some((other, otherIndex) => otherIndex !== index && other.bayType === code)}>{bayNames[code]}</option>)}</select></Field>
+              <Field label="Mã loại khoang"><input required minLength={2} maxLength={50} className="model-data-input font-mono uppercase" value={row.bayType} onChange={(event) => patchRow("bayRequirements", index, { bayType: event.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "_") })} placeholder="DETAILING_BAY" data-testid={`select-bay-type-${index}`} /><small className="mt-1 block text-[9px] text-[#819087]">Có thể khai báo mã mới cho loại khoang đặc thù.</small></Field>
               <Field label="Số lượng tối thiểu"><input required type="number" min={0} step={1} className="model-data-input" value={row.minimumCount} onChange={(event) => patchRow("bayRequirements", index, { minimumCount: event.target.value === "" ? "" : Number(event.target.value) })} data-testid={`input-bay-count-${index}`} /></Field>
               <StatusField value={row.status} onChange={(value) => patchRow("bayRequirements", index, { status: value })} testId={`select-bay-status-${index}`} />
               <ToggleField label="Bắt buộc" checked={row.required} onChange={(checked) => patchRow("bayRequirements", index, { required: checked })} testId={`toggle-bay-required-${index}`} />
@@ -821,7 +829,7 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
             <RowHeading title={`Dịch vụ tương thích ${index + 1}`} onRemove={() => removeRow("serviceCompatibilities", index)} testId={`button-remove-compatibility-${index}`} />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <Field label="Dịch vụ chuẩn"><select required className="model-data-input" value={row.serviceId} onChange={(event) => patchRow("serviceCompatibilities", index, { serviceId: event.target.value })} disabled={servicesQuery.isLoading || servicesQuery.isError} data-testid={`select-compatibility-service-${index}`}><option value="">Chọn dịch vụ đang hoạt động</option>{activeServices.map((service) => <option key={service.id} value={service.id}>{service.name} · {service.code}</option>)}</select></Field>
-              <Field label="Phương tiện hỗ trợ"><select required className="model-data-input" value={row.vehicleTypeCode} onChange={(event) => patchRow("serviceCompatibilities", index, { vehicleTypeCode: event.target.value })} data-testid={`select-compatibility-vehicle-${index}`}><option value="">Chọn phương tiện</option>{drafts.vehicleTypes.filter((vehicle) => vehicle.vehicleTypeCode && vehicle.isSupported && vehicle.status === "active").map((vehicle) => <option key={vehicle.vehicleTypeCode} value={vehicle.vehicleTypeCode}>{vehicleNames[vehicle.vehicleTypeCode as VehicleCode]}</option>)}</select></Field>
+              <Field label="Phương tiện hỗ trợ"><select required className="model-data-input" value={row.vehicleTypeCode} onChange={(event) => patchRow("serviceCompatibilities", index, { vehicleTypeCode: event.target.value })} data-testid={`select-compatibility-vehicle-${index}`}><option value="">Chọn phương tiện</option>{drafts.vehicleTypes.filter((vehicle) => vehicle.vehicleTypeCode && vehicle.isSupported && vehicle.status === "active").map((vehicle) => <option key={vehicle.vehicleTypeCode} value={vehicle.vehicleTypeCode}>{vehicleName(vehicle.vehicleTypeCode)}</option>)}</select></Field>
               <StatusField value={row.status} onChange={(value) => patchRow("serviceCompatibilities", index, { status: value })} testId={`select-compatibility-status-${index}`} />
               <Field label="Ghi chú"><input maxLength={1000} className="model-data-input" value={row.notes} onChange={(event) => patchRow("serviceCompatibilities", index, { notes: event.target.value })} data-testid={`input-compatibility-notes-${index}`} /></Field>
             </div>
@@ -836,7 +844,7 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
               <Field label="Tên quy tắc"><input required maxLength={200} className="model-data-input" value={row.ruleName} onChange={(event) => patchRow("pricingRules", index, { ruleName: event.target.value })} data-testid={`input-pricing-name-${index}`} /></Field>
               <Field label="Phương pháp tính"><select required className="model-data-input" value={row.calculationMethod} onChange={(event) => patchRow("pricingRules", index, { calculationMethod: event.target.value })} data-testid={`select-pricing-method-${index}`}><option value="">Chọn phương pháp</option>{(Object.keys(calculationNames) as CalculationMethod[]).map((code) => <option key={code} value={code}>{calculationNames[code]}</option>)}</select></Field>
               <Field label="Giá tối thiểu"><input type="number" min={0} step="any" className="model-data-input" value={row.minimumPrice} onChange={(event) => patchRow("pricingRules", index, { minimumPrice: event.target.value === "" ? "" : Number(event.target.value) })} placeholder="Không quy định" data-testid={`input-pricing-minimum-${index}`} /></Field>
-              <Field label="Phương tiện"><select className="model-data-input" value={row.vehicleTypeCode} onChange={(event) => patchRow("pricingRules", index, { vehicleTypeCode: event.target.value })} data-testid={`select-pricing-vehicle-${index}`}><option value="">Tất cả phương tiện</option>{drafts.vehicleTypes.filter((vehicle) => vehicle.vehicleTypeCode && vehicle.isSupported && vehicle.status === "active").map((vehicle) => <option key={vehicle.vehicleTypeCode} value={vehicle.vehicleTypeCode}>{vehicleNames[vehicle.vehicleTypeCode as VehicleCode]}</option>)}</select></Field>
+              <Field label="Phương tiện"><select className="model-data-input" value={row.vehicleTypeCode} onChange={(event) => patchRow("pricingRules", index, { vehicleTypeCode: event.target.value })} data-testid={`select-pricing-vehicle-${index}`}><option value="">Tất cả phương tiện</option>{drafts.vehicleTypes.filter((vehicle) => vehicle.vehicleTypeCode && vehicle.isSupported && vehicle.status === "active").map((vehicle) => <option key={vehicle.vehicleTypeCode} value={vehicle.vehicleTypeCode}>{vehicleName(vehicle.vehicleTypeCode)}</option>)}</select></Field>
               <Field label="Dịch vụ"><select className="model-data-input" value={row.serviceId} onChange={(event) => patchRow("pricingRules", index, { serviceId: event.target.value })} disabled={servicesQuery.isLoading || servicesQuery.isError} data-testid={`select-pricing-service-${index}`}><option value="">Tất cả dịch vụ</option>{activeServices.map((service) => <option key={service.id} value={service.id}>{service.name} · {service.code}</option>)}</select></Field>
               <StatusField value={row.status} onChange={(value) => patchRow("pricingRules", index, { status: value })} testId={`select-pricing-status-${index}`} />
               <Field label="Ghi chú"><input maxLength={1000} className="model-data-input" value={row.notes} onChange={(event) => patchRow("pricingRules", index, { notes: event.target.value })} data-testid={`input-pricing-notes-${index}`} /></Field>

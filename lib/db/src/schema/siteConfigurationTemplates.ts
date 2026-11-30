@@ -40,7 +40,7 @@ export type SiteConfigurationTemplateSnapshot = {
     zoneCode: string;
     bayCode: string;
     bayName: string;
-    bayType: "MANUAL_BAY" | "SELF_SERVICE_BAY" | "AUTOMATIC_BAY" | "WAITING_BAY" | "DETAILING_BAY";
+    bayType: string;
     washModelCode: string | null;
     status: "active" | "suspended" | "maintenance";
   }>;

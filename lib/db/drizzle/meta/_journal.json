@@ -176,6 +176,13 @@
       "when": 1796027397824,
       "tag": "0024_mysterious_shooting_star",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796053088241,
+      "tag": "0025_fantastic_black_knight",
+      "breakpoints": true
     }
   ]
 }

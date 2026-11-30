@@ -1,5 +1,5 @@
 import { siteLaunchState } from "../lib/siteLaunchApproval";
-import { Router, type IRouter } from "express";
+import { Router, type IRouter, type RequestHandler } from "express";
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import {
   CreateBrandBody,
@@ -55,6 +55,7 @@ import {
   locationStatusHistoriesTable,
   locationsTable,
   locationWashModelsTable,
+  type LocationDevelopmentProfile,
   organizationsTable,
   partnerBrandsTable,
   partnersTable,
@@ -75,6 +76,64 @@ import { isGoogleMapsUrl } from "../lib/googleMapsUrlPolicy";
 import { isCoordinatePairComplete, isValidContactEmail } from "../lib/siteMasterPolicy";
 
 const router: IRouter = Router();
+const requireLocationDevelopmentProfileSchema: RequestHandler = async (_req, res, next) => {
+  try {
+    const result = await db.execute(sql`
+      select exists (
+        select 1 from information_schema.columns
+        where table_schema = 'public'
+          and table_name = 'locations'
+          and column_name = 'development_profile'
+      ) as ready
+    `);
+    if (!(result.rows[0] as { ready?: boolean })?.ready) {
+      res.status(503).json({
+        error: "Site Master mới đang chờ migration database development.",
+        code: "schema_not_ready",
+      });
+      return;
+    }
+    next();
+  } catch (error) {
+    next(error);
+  }
+};
+
+const defaultLocationDevelopmentProfile: LocationDevelopmentProfile = {
+  englishName: "",
+  siteType: "",
+  siteCategory: "",
+  timezone: "Asia/Ho_Chi_Minh",
+  expectedStaffCount: null,
+  contacts: [],
+  holidaySchedule: [],
+  managementNotes: "",
+};
+
+function validateLocationDevelopmentProfile(profile?: LocationDevelopmentProfile): string | null {
+  if (!profile) return null;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: profile.timezone }).format(new Date());
+  } catch {
+    return "Múi giờ không hợp lệ.";
+  }
+  if (profile.contacts.some((contact) => !isValidContactEmail(contact.email))) {
+    return "Email của người liên hệ bổ sung không hợp lệ.";
+  }
+  for (const holiday of profile.holidaySchedule) {
+    const parsedDate = new Date(`${holiday.date}T00:00:00.000Z`);
+    if (Number.isNaN(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== holiday.date) {
+      return "Ngày nghỉ hoặc lịch đặc biệt không hợp lệ.";
+    }
+    if (!holiday.isClosed && (!holiday.opensAt || !holiday.closesAt || holiday.opensAt === holiday.closesAt)) {
+      return "Lịch mở cửa đặc biệt cần có giờ mở và giờ đóng khác nhau.";
+    }
+    if (holiday.isClosed && (holiday.opensAt || holiday.closesAt)) {
+      return "Ngày đóng cửa không được kèm giờ hoạt động.";
+    }
+  }
+  return null;
+}
 
 export async function scopedPartnerIds(context: AccessContext) {
   if (context.isPlatformAdmin) return null;
@@ -1365,6 +1424,7 @@ router.patch(
 router.get(
   "/v1/tenancy/locations",
   requirePermission("tenancy.read"),
+  requireLocationDevelopmentProfileSchema,
   async (_req, res, next): Promise<void> => {
     try {
       const context = res.locals.accessContext as AccessContext;
@@ -1378,7 +1438,8 @@ router.get(
 
 router.post(
   "/v1/tenancy/locations",
-  requirePermission("tenancy.write"),
+  requirePermission("tenancy.write", { platformOnly: true }),
+  requireLocationDevelopmentProfileSchema,
   async (req, res, next): Promise<void> => {
     try {
       const parsed = CreateLocationBody.safeParse(req.body);
@@ -1399,18 +1460,25 @@ router.post(
         res.status(400).json({ error: "Email liên hệ không hợp lệ." });
         return;
       }
-      const [selectedWashModel] = await db.select({ id: washModelsTable.id })
-        .from(washModelsTable)
-        .innerJoin(platformWashModelsTable, eq(washModelsTable.platformModelCode, platformWashModelsTable.modelCode))
-        .where(and(
-          eq(washModelsTable.id, parsed.data.washModelId),
-          eq(washModelsTable.status, "active"),
-          eq(platformWashModelsTable.status, "active"),
-        ))
-        .limit(1);
-      if (!selectedWashModel) {
-        res.status(400).json({ error: "Chọn một Wash Model đã chuẩn hóa và đang hoạt động." });
+      const profileError = validateLocationDevelopmentProfile(parsed.data.developmentProfile);
+      if (profileError) {
+        res.status(400).json({ error: profileError });
         return;
+      }
+      if (parsed.data.washModelId) {
+        const [selectedWashModel] = await db.select({ id: washModelsTable.id })
+          .from(washModelsTable)
+          .innerJoin(platformWashModelsTable, eq(washModelsTable.platformModelCode, platformWashModelsTable.modelCode))
+          .where(and(
+            eq(washModelsTable.id, parsed.data.washModelId),
+            eq(washModelsTable.status, "active"),
+            eq(platformWashModelsTable.status, "active"),
+          ))
+          .limit(1);
+        if (!selectedWashModel) {
+          res.status(400).json({ error: "Wash Model được chọn không còn hoạt động." });
+          return;
+        }
       }
       if (parsed.data.partnerId) {
         const [partner] = await db.select({ id: partnersTable.id }).from(partnersTable)
@@ -1462,6 +1530,7 @@ router.post(
       const [location] = await db.transaction(async (tx) => {
         const [created] = await tx.insert(locationsTable).values({
           ...locationData,
+          developmentProfile: parsed.data.developmentProfile ?? defaultLocationDevelopmentProfile,
           partnerId: parsed.data.partnerId ?? null,
           brandId: parsed.data.brandId ?? null,
           provinceId: parsed.data.provinceId ?? null,
@@ -1470,13 +1539,15 @@ router.post(
           address: parsed.data.address ?? "",
           status: "unassigned",
         }).returning();
-        await tx.insert(locationWashModelsTable).values({
-          locationId: created.id,
-          washModelId,
-          enabled: true,
-          effectiveFrom: new Date().toISOString().slice(0, 10),
-          status: "active",
-        });
+        if (washModelId) {
+          await tx.insert(locationWashModelsTable).values({
+            locationId: created.id,
+            washModelId,
+            enabled: true,
+            effectiveFrom: new Date().toISOString().slice(0, 10),
+            status: "active",
+          });
+        }
         await tx.insert(siteSetupProgressTable).values({
           locationId: created.id,
           currentStep: 1,
@@ -1555,6 +1626,7 @@ router.post(
 router.patch(
   "/v1/tenancy/locations/:id",
   requirePermission("tenancy.write"),
+  requireLocationDevelopmentProfileSchema,
   async (req, res, next): Promise<void> => {
     try {
       const params = UpdateLocationParams.safeParse(req.params);
@@ -1571,6 +1643,11 @@ router.patch(
       }
       if (parsed.data.contactEmail !== undefined && !isValidContactEmail(parsed.data.contactEmail)) {
         res.status(400).json({ error: "Email liên hệ không hợp lệ." });
+        return;
+      }
+      const profileError = validateLocationDevelopmentProfile(parsed.data.developmentProfile);
+      if (profileError) {
+        res.status(400).json({ error: profileError });
         return;
       }
       if (parsed.data.partnerId) {
@@ -1624,7 +1701,7 @@ router.patch(
           return;
         }
         const editableProfileFields = [
-          "locationName", "address", "provinceId", "districtId", "wardId",
+          "locationName", "developmentProfile", "address", "provinceId", "districtId", "wardId",
           "googleMapsUrl", "contactName", "contactPhone", "contactEmail",
           "developmentType", "legalEntityName", "taxCode", "businessRegistrationNumber",
           "propertyOwnership", "leaseExpiryDate", "landAreaSqm", "builtUpAreaSqm",

@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useFieldArray, useForm } from "react-hook-form";
 import { z } from "zod";
 import { ArrowRight, CalendarDays, Check, ClipboardList, Clock3, Droplets, ExternalLink, FilePlus2, History, MapPin, Pencil, Plus, Search, ShieldCheck, Trash2 } from "lucide-react";
-import { Link } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import {
   getListDistrictsQueryKey,
   getListFranchiseLocationProposalsQueryKey,
@@ -121,6 +121,8 @@ export default function FranchiseLocationProposalsPage() {
   const admin = isSuperAdmin(auth);
   const partner = isPartner(auth);
   const cache = useQueryClient();
+  const routeSearch = useSearch();
+  const [, setLocation] = useLocation();
   const { notice, setNotice } = useNotice();
   const [query, setQuery] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
@@ -190,6 +192,13 @@ export default function FranchiseLocationProposalsPage() {
     setDialogOpen(true);
     setNotice({ message: "" });
   };
+  useEffect(() => {
+    if (new URLSearchParams(routeSearch).get("create") !== "1" || !canCreate) return;
+    startCreate();
+    const next = new URLSearchParams(routeSearch);
+    next.delete("create");
+    setLocation(`/franchise/location-proposals${next.size ? `?${next.toString()}` : ""}`, { replace: true });
+  }, [canCreate, defaultPartnerId, routeSearch, setLocation]);
   const startEdit = (proposal: FranchiseLocationProposal) => {
     setEditing(proposal);
     form.reset({

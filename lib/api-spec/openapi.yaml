@@ -10643,7 +10643,7 @@ components:
       type: object
       required: [bayType, minimumCount, required, notes, status]
       properties:
-        bayType: { type: string, enum: [MANUAL_BAY, SELF_SERVICE_BAY, AUTOMATIC_BAY, WAITING_BAY, DETAILING_BAY] }
+        bayType: { type: string, minLength: 2, maxLength: 50 }
         minimumCount: { type: integer, minimum: 0 }
         required: { type: boolean }
         notes: { type: string }
@@ -11143,7 +11143,7 @@ components:
         zoneCode: { type: string }
         bayCode: { type: string }
         bayName: { type: string }
-        bayType: { type: string, enum: [MANUAL_BAY, SELF_SERVICE_BAY, AUTOMATIC_BAY, WAITING_BAY, DETAILING_BAY] }
+        bayType: { type: string, minLength: 2, maxLength: 50 }
         washModelId: { type: ["string", "null"], format: uuid }
         machineId: { type: ["integer", "null"], minimum: 1 }
         status: { type: string, enum: [active, suspended, maintenance] }
@@ -11156,7 +11156,7 @@ components:
         zoneCode: { type: string, minLength: 1, maxLength: 30 }
         bayCode: { type: string, minLength: 1, maxLength: 30 }
         bayName: { type: string, minLength: 2, maxLength: 200 }
-        bayType: { type: string, enum: [MANUAL_BAY, SELF_SERVICE_BAY, AUTOMATIC_BAY, WAITING_BAY, DETAILING_BAY] }
+        bayType: { type: string, minLength: 2, maxLength: 50 }
         washModelId: { type: ["string", "null"], format: uuid }
         machineId: { type: ["integer", "null"], minimum: 1 }
         status: { type: string, enum: [active, suspended, maintenance] }
@@ -11325,9 +11325,47 @@ components:
           type: string
           enum: [active, suspended]
 
+    LocationDevelopmentContact:
+      type: object
+      required: [role, name, phone, email]
+      properties:
+        role: { type: string, minLength: 2, maxLength: 80 }
+        name: { type: string, minLength: 2, maxLength: 200 }
+        phone: { type: string, minLength: 8, maxLength: 40 }
+        email: { type: string, maxLength: 320 }
+
+    LocationHolidayScheduleEntry:
+      type: object
+      required: [date, name, isClosed, opensAt, closesAt]
+      properties:
+        date: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        name: { type: string, minLength: 2, maxLength: 120 }
+        isClosed: { type: boolean }
+        opensAt: { type: ["string", "null"], pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }
+        closesAt: { type: ["string", "null"], pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" }
+
+    LocationDevelopmentProfile:
+      type: object
+      required: [englishName, siteType, siteCategory, timezone, expectedStaffCount, contacts, holidaySchedule, managementNotes]
+      properties:
+        englishName: { type: string, maxLength: 200 }
+        siteType: { type: string, maxLength: 80 }
+        siteCategory: { type: string, maxLength: 80 }
+        timezone: { type: string, minLength: 1, maxLength: 64 }
+        expectedStaffCount: { type: ["integer", "null"], minimum: 0, maximum: 1000 }
+        contacts:
+          type: array
+          maxItems: 10
+          items: { $ref: "#/components/schemas/LocationDevelopmentContact" }
+        holidaySchedule:
+          type: array
+          maxItems: 100
+          items: { $ref: "#/components/schemas/LocationHolidayScheduleEntry" }
+        managementNotes: { type: string, maxLength: 1000 }
+
     Location:
       type: object
-      required: [id, locationCode, locationName, address, googleMapsUrl, contactName, contactPhone, contactEmail, developmentType, legalEntityName, taxCode, businessRegistrationNumber, propertyOwnership, leaseExpiryDate, landAreaSqm, builtUpAreaSqm, plannedBayCount, expectedDailyCapacity, latitude, longitude, plannedOpeningDate, status, createdAt]
+      required: [id, locationCode, locationName, developmentProfile, address, googleMapsUrl, contactName, contactPhone, contactEmail, developmentType, legalEntityName, taxCode, businessRegistrationNumber, propertyOwnership, leaseExpiryDate, landAreaSqm, builtUpAreaSqm, plannedBayCount, expectedDailyCapacity, latitude, longitude, plannedOpeningDate, status, createdAt]
       properties:
         id:
           type: string
@@ -11353,6 +11391,8 @@ components:
           type: string
         locationName:
           type: string
+        developmentProfile:
+          $ref: "#/components/schemas/LocationDevelopmentProfile"
         address:
           type: string
         googleMapsUrl:
@@ -11409,7 +11449,7 @@ components:
 
     LocationCreateInput:
       type: object
-      required: [locationCode, locationName, address, googleMapsUrl, contactName, contactPhone, provinceId, washModelId, developmentType, propertyOwnership, plannedBayCount, expectedDailyCapacity]
+      required: [locationCode, locationName, address, googleMapsUrl, contactName, contactPhone, provinceId, developmentType, propertyOwnership, plannedBayCount, expectedDailyCapacity]
       properties:
         partnerId:
           type: ["string", "null"]
@@ -11429,6 +11469,8 @@ components:
         washModelId:
           type: string
           format: uuid
+        developmentProfile:
+          $ref: "#/components/schemas/LocationDevelopmentProfile"
         locationCode:
           type: string
           minLength: 2
@@ -11521,6 +11563,8 @@ components:
           type: string
           minLength: 2
           maxLength: 200
+        developmentProfile:
+          $ref: "#/components/schemas/LocationDevelopmentProfile"
         address:
           type: string
           maxLength: 500
@@ -14821,7 +14865,8 @@ components:
           type: string
         bayType:
           type: string
-          enum: [MANUAL_BAY, SELF_SERVICE_BAY, AUTOMATIC_BAY, WAITING_BAY, DETAILING_BAY]
+          minLength: 2
+          maxLength: 50
         zoneCode:
           type: string
         zoneName:

@@ -5,7 +5,6 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
-import type { LocationBayInputBayType } from './locationBayInputBayType';
 import type { LocationBayInputStatus } from './locationBayInputStatus';
 
 export interface LocationBayInput {
@@ -25,7 +24,11 @@ export interface LocationBayInput {
      * @maxLength 200
      */
   bayName: string;
-  bayType: LocationBayInputBayType;
+  /**
+     * @minLength 2
+     * @maxLength 50
+     */
+  bayType: string;
   /** @nullable */
   washModelId: string | null;
   /**

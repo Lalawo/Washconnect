@@ -5,6 +5,7 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { LocationDevelopmentProfile } from './locationDevelopmentProfile';
 import type { LocationDevelopmentType } from './locationDevelopmentType';
 import type { LocationPropertyOwnership } from './locationPropertyOwnership';
 
@@ -24,6 +25,7 @@ export interface Location {
   legacyBranchId?: number | null;
   locationCode: string;
   locationName: string;
+  developmentProfile: LocationDevelopmentProfile;
   address: string;
   googleMapsUrl: string;
   contactName: string;

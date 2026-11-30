@@ -5,11 +5,14 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
-import type { WashModelBayRequirementBayType } from './washModelBayRequirementBayType';
 import type { WashModelBayRequirementStatus } from './washModelBayRequirementStatus';
 
 export interface WashModelBayRequirement {
-  bayType: WashModelBayRequirementBayType;
+  /**
+     * @minLength 2
+     * @maxLength 50
+     */
+  bayType: string;
   /** @minimum 0 */
   minimumCount: number;
   required: boolean;

@@ -186,10 +186,6 @@ export const locationBaysTable = pgTable(
       foreignColumns: [locationZonesTable.id, locationZonesTable.locationId],
       name: "location_bays_zone_location_fk",
     }).onDelete("restrict"),
-    check(
-      "location_bays_type_check",
-      sql`${table.bayType} in ('MANUAL_BAY', 'SELF_SERVICE_BAY', 'AUTOMATIC_BAY', 'WAITING_BAY', 'DETAILING_BAY')`,
-    ),
     check("location_bays_status_check", sql`${table.status} in ('active', 'suspended', 'maintenance')`),
   ],
 );

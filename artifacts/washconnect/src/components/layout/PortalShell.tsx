@@ -67,11 +67,11 @@ const adminNavigation: NavigationSection[] = [
     menuItem("Franchise Fees & Royalties", "/franchise/fees", Banknote),
   ] },
   { title: "04. Site Development", description: "Theo dõi đề xuất, mốc phát triển và checklist khai trương.", items: [
-    menuItem("Development Pipeline & Proposals", "/franchise/location-proposals", LayoutDashboard),
-    menuItem("Development Projects", "/site-development?view=projects", Building2),
-    menuItem("Development Tasks", "/site-development?view=tasks", FileCheck2),
-    menuItem("Opening & Launch Checklist", "/site-development?view=launch", ShieldCheck),
-    menuItem("Ngân sách & hồ sơ", "/site-development/dossier", Banknote),
+    menuItem("Site Dashboard", "/site-development", LayoutDashboard),
+    menuItem("Site List", "/locations", MapPinned),
+    menuItem("Create New Site", "/locations?create=1", FilePlus2),
+    menuItem("Site Documents", "/site-development/dossier", FileText),
+    menuItem("Site Approval", "/franchise/location-proposals", ShieldCheck),
   ] },
   { title: "05. Wash Site Management", description: "Danh sách trạm, cấu hình và trạng thái hoạt động.", items: [
     menuItem("Site List", "/locations", MapPinned),
@@ -195,12 +195,10 @@ const partnerNavigation: NavigationSection[] = [
   ] },
   { title: "02. Site Development", description: "Theo dõi đề xuất, tiến độ và điều kiện khai trương.", items: [
     menuItem("Development Dashboard", "/site-development", LayoutDashboard),
-    menuItem("New Site Proposal", "/franchise/location-proposals", FilePlus2),
-    menuItem("Site Proposal Tracking", "/franchise/location-proposals", FileText),
-    menuItem("Development Progress", "/site-development?view=projects", Activity),
-    menuItem("Development Tasks", "/site-development?view=tasks", FileCheck2),
-    menuItem("Opening Checklist", "/site-development?view=launch", ShieldCheck),
-    menuItem("Ngân sách & hồ sơ", "/site-development/dossier", Banknote),
+    menuItem("My Wash Sites", "/locations", MapPinned),
+    menuItem("New Site Proposal", "/franchise/location-proposals?create=1", FilePlus2),
+    menuItem("Site Documents", "/site-development/dossier", FileText),
+    menuItem("Proposal Tracking", "/franchise/location-proposals", Activity),
   ] },
   { title: "03. Wash Site Management", description: "Quản lý cơ sở được phân công và cấu hình vận hành.", items: [
     menuItem("My Wash Sites", "/locations", MapPinned),

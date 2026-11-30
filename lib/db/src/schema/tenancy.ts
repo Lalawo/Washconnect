@@ -5,6 +5,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
@@ -187,6 +188,7 @@ export const locationsTable = pgTable(
     legacyBranchId: integer("legacy_branch_id").references(() => branchesTable.id, { onDelete: "restrict" }),
     locationCode: text("location_code").notNull(),
     locationName: text("location_name").notNull(),
+    developmentProfile: jsonb("development_profile").$type<LocationDevelopmentProfile>().notNull().default(sql`'{"englishName":"","siteType":"","siteCategory":"","timezone":"Asia/Ho_Chi_Minh","expectedStaffCount":null,"contacts":[],"holidaySchedule":[],"managementNotes":""}'::jsonb`),
     address: text("address").notNull().default(""),
     googleMapsUrl: text("google_maps_url").notNull().default(""),
     contactName: text("contact_name").notNull().default(""),
@@ -254,6 +256,17 @@ export const locationsTable = pgTable(
     }).onDelete("restrict"),
   ],
 );
+
+export type LocationDevelopmentProfile = {
+  englishName: string;
+  siteType: string;
+  siteCategory: string;
+  timezone: string;
+  expectedStaffCount: number | null;
+  contacts: Array<{ role: string; name: string; phone: string; email: string }>;
+  holidaySchedule: Array<{ date: string; name: string; isClosed: boolean; opensAt: string | null; closesAt: string | null }>;
+  managementNotes: string;
+};
 
 export const insertOrganizationSchema = createInsertSchema(organizationsTable).omit({
   id: true,
