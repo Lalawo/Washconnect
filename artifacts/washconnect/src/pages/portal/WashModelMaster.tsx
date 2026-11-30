@@ -103,6 +103,11 @@ const calculationNames: Record<CalculationMethod, string> = {
   per_program: "Theo chương trình",
   per_vehicle: "Theo loại phương tiện",
 };
+const washModelQueryOptions = {
+  staleTime: 60_000,
+  refetchOnWindowFocus: false,
+  retry: false,
+} as const;
 
 const formatDate = (value?: string | null) =>
   value ? new Date(value).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
@@ -133,7 +138,7 @@ function ModelLoading({ label = "Đang tải dữ liệu mô hình" }: { label?:
 
 export function WashModelListPage() {
   const client = useQueryClient();
-  const query = useGetPlatformWashModels({ query: { queryKey: getGetPlatformWashModelsQueryKey() } });
+  const query = useGetPlatformWashModels({ query: { queryKey: getGetPlatformWashModelsQueryKey(), ...washModelQueryOptions } });
   const schemaRetry = useSchemaReadinessRefresh([
     { error: query.error, isFetching: query.isFetching, retry: async () => { await query.refetch(); } },
   ], () => {
@@ -501,9 +506,9 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
   const [, navigate] = useLocation();
   const search = useSearch();
   const requestedSection = new URLSearchParams(search).get("section");
-  const query = useGetPlatformWashModels({ query: { queryKey: getGetPlatformWashModelsQueryKey() } });
+  const query = useGetPlatformWashModels({ query: { queryKey: getGetPlatformWashModelsQueryKey(), ...washModelQueryOptions } });
   const servicesQuery = useListStandardServiceCatalogItems({
-    query: { queryKey: getListStandardServiceCatalogItemsQueryKey() },
+    query: { queryKey: getListStandardServiceCatalogItemsQueryKey(), ...washModelQueryOptions },
   });
   const schemaRetry = useSchemaReadinessRefresh([
     { error: query.error, isFetching: query.isFetching, retry: async () => { await query.refetch(); } },
@@ -911,10 +916,10 @@ function InlineNotice({ message }: { message: string }) {
 
 export function PartnerModelPermissionsPage() {
   const client = useQueryClient();
-  const partnersQuery = useListPartners({ query: { queryKey: getListPartnersQueryKey() } });
-  const modelsQuery = useGetPlatformWashModels({ query: { queryKey: getGetPlatformWashModelsQueryKey() } });
+  const partnersQuery = useListPartners({ query: { queryKey: getListPartnersQueryKey(), ...washModelQueryOptions } });
+  const modelsQuery = useGetPlatformWashModels({ query: { queryKey: getGetPlatformWashModelsQueryKey(), ...washModelQueryOptions } });
   const permissionsQuery = useListPartnerWashModelPermissions(undefined, {
-    query: { queryKey: getListPartnerWashModelPermissionsQueryKey(), refetchOnMount: "always" },
+    query: { queryKey: getListPartnerWashModelPermissionsQueryKey(), ...washModelQueryOptions },
   });
   const schemaRetry = useSchemaReadinessRefresh([
     { error: partnersQuery.error, isFetching: partnersQuery.isFetching, retry: async () => { await partnersQuery.refetch(); } },
