@@ -23,7 +23,7 @@ export const configurationMenuGroups: ConfigurationMenuGroup[] = [
     id: "wash-models",
     label: "Wash Models",
     items: [
-      entry("Mô hình chuẩn", "/configuration/wash-models", "Hai loại mô hình cố định: rửa tự phục vụ và rửa tự động."),
+      entry("Mô hình chuẩn", "/configuration/wash-models", "Danh mục Wash Model động, cấu hình phiên bản, trạng thái và điều kiện áp dụng."),
       entry("Quyền mô hình đối tác", "/configuration/wash-models/permissions", "Cấp, thu hồi và xem lịch sử quyền mô hình theo đối tác."),
       entry("Phân công tại địa điểm", "/locations", "Tra cứu trạm và mở cấu hình để phân công mô hình theo hiệu lực."),
     ],

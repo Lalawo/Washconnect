@@ -31,9 +31,11 @@ import {
   platformWashModelsTable,
   platformWashModelVersionsTable,
   franchiseLocationProposalWashModelsTable,
+  franchiseLocationProposalsTable,
+  locationBaysTable,
   locationWashModelsTable,
-  siteBayWashModelsTable,
   siteWashModelHistoryTable,
+  serviceAddonModelCompatibilitiesTable,
   serviceCatalogItemsTable,
   washModelBayRequirementsTable,
   washModelEquipmentRequirementsTable,
@@ -249,45 +251,39 @@ async function createPlatformModel(
     : [];
   if (input.cloneFromModelCode && !source) throw new Error("SOURCE_MODEL_NOT_FOUND");
 
-  const [model] = await db.insert(platformWashModelsTable).values({
-    modelCode,
-    modelName: input.modelName.trim(),
-    description: input.description?.trim() ?? "",
-    category: input.category.trim(),
-    icon: input.icon?.trim() || "Droplets",
-    operatingMethod: input.operatingMethod?.trim() ?? "",
-    estimatedDurationMinutes: input.estimatedDurationMinutes ?? null,
-    pricingMethod: input.pricingMethod?.trim() ?? "",
-    configurationSections: input.configurationSections?.length ? input.configurationSections : defaultConfigurationSections,
-    facilityRequirements: input.facilityRequirements ?? {},
-    programCodes: input.programCodes ?? [],
-    integrationConfiguration: input.integrationConfiguration ?? {},
-    status: "draft",
-    approvalStatus: "draft",
-    currentVersion: 1,
-    effectiveFrom: input.effectiveFrom ?? new Date().toISOString().slice(0, 10),
-    createdBy: actorId,
-  }).returning();
-
   const [existingWashModel] = await db.select().from(washModelsTable)
     .where(eq(washModelsTable.modelCode, modelCode)).limit(1);
-  if (!existingWashModel) {
-    await db.insert(washModelsTable).values({
+  if (existingWashModel) throw new Error("WASH_MODEL_CODE_CONFLICT");
+
+  const model = await db.transaction(async (tx) => {
+    const [created] = await tx.insert(platformWashModelsTable).values({
       modelCode,
+      modelName: input.modelName.trim(),
+      description: input.description?.trim() ?? "",
+      category: input.category.trim(),
+      icon: input.icon?.trim() || "Droplets",
+      operatingMethod: input.operatingMethod?.trim() ?? "",
+      estimatedDurationMinutes: input.estimatedDurationMinutes ?? null,
+      pricingMethod: input.pricingMethod?.trim() ?? "",
+      configurationSections: input.configurationSections?.length ? input.configurationSections : defaultConfigurationSections,
+      facilityRequirements: input.facilityRequirements ?? {},
+      programCodes: input.programCodes ?? [],
+      integrationConfiguration: input.integrationConfiguration ?? {},
+      status: "draft",
+      approvalStatus: "draft",
+      currentVersion: 1,
+      effectiveFrom: input.effectiveFrom ?? new Date().toISOString().slice(0, 10),
+      createdBy: actorId,
+    }).returning();
+    await tx.insert(washModelsTable).values({
       platformModelCode: modelCode,
-      modelName: model.modelName,
-      description: model.description,
+      modelCode,
+      modelName: created.modelName,
+      description: created.description,
       status: "suspended",
     });
-  } else {
-    await db.update(washModelsTable).set({
-      platformModelCode: modelCode,
-      modelName: model.modelName,
-      description: model.description,
-      status: "suspended",
-      updatedAt: new Date(),
-    }).where(eq(washModelsTable.id, existingWashModel.id));
-  }
+    return created;
+  });
 
   if (source) {
     const sourceConfiguration = await readPlatformModelConfiguration(source.modelCode);
@@ -313,13 +309,14 @@ async function syncWashModelConfiguration(
   modelCode: string,
   input: ReturnType<typeof UpdatePlatformWashModelConfigurationBody.parse>,
 ) {
-  const vehicleTypeCodes = input.vehicleTypes.map((item) => item.vehicleTypeCode);
-  const serviceKeys = input.serviceCompatibilities.map((item) => `${item.serviceId}:${item.vehicleTypeCode}`);
-  const pricingCodes = input.pricingRules.map((item) => item.ruleCode.trim().toUpperCase());
-  const equipmentCodes = input.equipmentRequirements.map((item) => item.equipmentCode.trim().toUpperCase());
-  const bayTypes = input.bayRequirements.map((item) => item.bayType);
-  const workflowCodes = input.workflowTemplates.map((item) => item.stepCode.trim().toUpperCase());
-  const qcCodes = input.qcTemplates.map((item) => item.checkCode.trim().toUpperCase());
+  const configuration = normalizeConfiguration(input);
+  const vehicleTypeCodes = configuration.vehicleTypes.map((item) => item.vehicleTypeCode);
+  const serviceKeys = configuration.serviceCompatibilities.map((item) => `${item.serviceId}:${item.vehicleTypeCode}`);
+  const pricingCodes = configuration.pricingRules.map((item) => item.ruleCode.trim().toUpperCase());
+  const equipmentCodes = configuration.equipmentRequirements.map((item) => item.equipmentCode.trim().toUpperCase());
+  const bayTypes = configuration.bayRequirements.map((item) => item.bayType);
+  const workflowCodes = configuration.workflowTemplates.map((item) => item.stepCode.trim().toUpperCase());
+  const qcCodes = configuration.qcTemplates.map((item) => item.checkCode.trim().toUpperCase());
 
   const unique = (values: string[]) => new Set(values).size === values.length;
   if (
@@ -334,19 +331,19 @@ async function syncWashModelConfiguration(
     return { error: "Mỗi loại phương tiện, thiết bị, khoang, quy tắc giá và bước quy trình chỉ được khai báo một lần." } as const;
   }
 
-  const supportedVehicleTypes = new Set(input.vehicleTypes
+  const supportedVehicleTypes = new Set(configuration.vehicleTypes
     .filter((item) => item.isSupported && (item.status ?? "active") === "active")
     .map((item) => item.vehicleTypeCode));
   if (
-    input.serviceCompatibilities.some((item) => !supportedVehicleTypes.has(item.vehicleTypeCode)) ||
-    input.pricingRules.some((item) => item.vehicleTypeCode && !supportedVehicleTypes.has(item.vehicleTypeCode))
+    configuration.serviceCompatibilities.some((item) => !supportedVehicleTypes.has(item.vehicleTypeCode)) ||
+    configuration.pricingRules.some((item) => item.vehicleTypeCode && !supportedVehicleTypes.has(item.vehicleTypeCode))
   ) {
     return { error: "Dịch vụ và quy tắc giá phải dùng loại phương tiện đang được mô hình hỗ trợ." } as const;
   }
 
   const serviceIds = [...new Set([
-    ...input.serviceCompatibilities.map((item) => item.serviceId),
-    ...input.pricingRules.flatMap((item) => item.serviceId ? [item.serviceId] : []),
+    ...configuration.serviceCompatibilities.map((item) => item.serviceId),
+    ...configuration.pricingRules.flatMap((item) => item.serviceId ? [item.serviceId] : []),
   ])];
   if (serviceIds.length) {
     const services = await db.select({ id: serviceCatalogItemsTable.id, status: serviceCatalogItemsTable.status })
@@ -378,7 +375,7 @@ async function syncWashModelConfiguration(
     await tx.update(washModelQcTemplatesTable).set({ status: "suspended", updatedAt: now })
       .where(eq(washModelQcTemplatesTable.platformModelCode, modelCode));
 
-    for (const item of input.vehicleTypes) {
+    for (const item of configuration.vehicleTypes) {
       await tx.insert(washModelVehicleTypesTable).values({
         platformModelCode: modelCode,
         vehicleTypeCode: item.vehicleTypeCode,
@@ -396,7 +393,7 @@ async function syncWashModelConfiguration(
         },
       });
     }
-    for (const item of input.equipmentRequirements) {
+    for (const item of configuration.equipmentRequirements) {
       const equipmentCode = item.equipmentCode.trim().toUpperCase();
       await tx.insert(washModelEquipmentRequirementsTable).values({
         platformModelCode: modelCode,
@@ -419,7 +416,7 @@ async function syncWashModelConfiguration(
         },
       });
     }
-    for (const item of input.bayRequirements) {
+    for (const item of configuration.bayRequirements) {
       await tx.insert(washModelBayRequirementsTable).values({
         platformModelCode: modelCode,
         bayType: item.bayType,
@@ -439,7 +436,7 @@ async function syncWashModelConfiguration(
         },
       });
     }
-    for (const item of input.serviceCompatibilities) {
+    for (const item of configuration.serviceCompatibilities) {
       await tx.insert(washModelServiceCompatibilitiesTable).values({
         platformModelCode: modelCode,
         serviceId: item.serviceId,
@@ -456,7 +453,7 @@ async function syncWashModelConfiguration(
         set: { status: item.status ?? "active", notes: item.notes ?? "", updatedAt: now },
       });
     }
-    for (const item of input.pricingRules) {
+    for (const item of configuration.pricingRules) {
       const ruleCode = item.ruleCode.trim().toUpperCase();
       await tx.insert(washModelPricingRulesTable).values({
         platformModelCode: modelCode,
@@ -483,7 +480,7 @@ async function syncWashModelConfiguration(
         },
       });
     }
-    for (const item of input.workflowTemplates) {
+    for (const item of configuration.workflowTemplates) {
       const stepCode = item.stepCode.trim().toUpperCase();
       await tx.insert(washModelWorkflowTemplatesTable).values({
         platformModelCode: modelCode,
@@ -508,7 +505,7 @@ async function syncWashModelConfiguration(
         },
       });
     }
-    for (const item of input.qcTemplates) {
+    for (const item of configuration.qcTemplates) {
       const checkCode = item.checkCode.trim().toUpperCase();
       await tx.insert(washModelQcTemplatesTable).values({
         platformModelCode: modelCode,
@@ -580,6 +577,10 @@ router.post(
       }
       if ((error as Error)?.message === "SOURCE_MODEL_NOT_FOUND") {
         res.status(404).json({ error: "Không tìm thấy mô hình nguồn để sao chép." });
+        return;
+      }
+      if ((error as Error)?.message === "WASH_MODEL_CODE_CONFLICT") {
+        res.status(409).json({ error: "Mã mô hình đã được dùng làm danh mục mẫu rửa độc lập." });
         return;
       }
       next(error);
@@ -730,8 +731,12 @@ router.post(
     try {
       const params = DuplicatePlatformWashModelParams.safeParse(req.params);
       const parsed = DuplicatePlatformWashModelBody.safeParse(req.body);
-      if (!params.success || !parsed.success) {
-        res.status(400).json({ error: !params.success ? params.error.message : parsed.error.message });
+      if (!params.success) {
+        res.status(400).json({ error: params.error.message });
+        return;
+      }
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.message });
         return;
       }
       const [source] = await db.select().from(platformWashModelsTable)
@@ -766,6 +771,10 @@ router.post(
     } catch (error) {
       if ((error as { code?: string })?.code === "23505") {
         res.status(409).json({ error: "Mã mô hình đã được sử dụng." });
+        return;
+      }
+      if ((error as Error)?.message === "WASH_MODEL_CODE_CONFLICT") {
+        res.status(409).json({ error: "Mã mô hình đã được dùng làm danh mục mẫu rửa độc lập." });
         return;
       }
       next(error);
@@ -863,6 +872,9 @@ router.delete(
         partnerPermission,
         vehicleProfile,
         assignmentHistory,
+        locationBayReference,
+        legacyProposalReference,
+        addonCompatibility,
       ] = await Promise.all([
         db.select({ id: locationWashModelsTable.id }).from(locationWashModelsTable)
           .where(or(
@@ -879,13 +891,27 @@ router.delete(
           ? db.select({ id: siteWashModelHistoryTable.id }).from(siteWashModelHistoryTable)
             .where(inArray(siteWashModelHistoryTable.assignmentId, variantIds)).limit(1)
           : Promise.resolve([]),
+        variantIds.length
+          ? db.select({ id: locationBaysTable.id }).from(locationBaysTable)
+            .where(inArray(locationBaysTable.washModelId, variantIds)).limit(1)
+          : Promise.resolve([]),
+        variantIds.length
+          ? db.select({ id: franchiseLocationProposalsTable.id }).from(franchiseLocationProposalsTable)
+            .where(inArray(franchiseLocationProposalsTable.washModelId, variantIds)).limit(1)
+          : Promise.resolve([]),
+        db.select({ id: serviceAddonModelCompatibilitiesTable.id })
+          .from(serviceAddonModelCompatibilitiesTable)
+          .where(eq(serviceAddonModelCompatibilitiesTable.platformModelCode, modelCode)).limit(1),
       ]);
       if (
         locationAssignment.length ||
         proposalAssignment.length ||
         partnerPermission.length ||
         vehicleProfile.length ||
-        assignmentHistory.length
+        assignmentHistory.length ||
+        locationBayReference.length ||
+        legacyProposalReference.length ||
+        addonCompatibility.length
       ) {
         res.status(409).json({ error: "Mô hình đã được gán hoặc tham chiếu. Hãy ngừng sử dụng để giữ nguyên lịch sử." });
         return;

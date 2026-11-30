@@ -10,6 +10,7 @@ import {
   getListPartnersQueryKey,
   getListBrandsQueryKey,
   getListWashModelsQueryKey,
+  getGetPlatformWashModelsQueryKey,
   useCreateWashModel,
   useGetLocationConfiguration,
   useListDevices,
@@ -17,6 +18,7 @@ import {
   useListPartners,
   useListBrands,
   useListWashModels,
+  useGetPlatformWashModels,
   useUpdateLocationConfiguration,
   useUpdateWashModel,
   type LocationBayInput,
@@ -130,6 +132,9 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
     },
   });
   const washModelsQuery = useListWashModels({ query: { queryKey: getListWashModelsQueryKey(), enabled: admin || partner } });
+  const platformWashModelsQuery = useGetPlatformWashModels({
+    query: { queryKey: getGetPlatformWashModelsQueryKey(), enabled: admin },
+  });
   const serviceCatalogQuery = useListStandardServiceCatalogItems({
     query: {
       queryKey: getListStandardServiceCatalogItemsQueryKey(),
@@ -235,6 +240,9 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
   const washModels = washModelsQuery.data ?? [];
   const serviceCatalogItems = serviceCatalogQuery.data ?? [];
   const activeWashModels = washModels.filter((model) => model.status === "active" && model.platformModelCode);
+  const platformModelOptions = (platformWashModelsQuery.data ?? []).filter((model) =>
+    model.status === "active" && model.approvalStatus === "approved",
+  );
   const devices = deviceQuery.data ?? [];
   const assignedModelIds = useMemo(() => new Set(modelAssignments.map((item) => item.washModelId)), [modelAssignments]);
   const assignedServiceCatalogItemIds = useMemo(
@@ -360,9 +368,9 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
     };
     const onError = (error: unknown) => setNotice({ message: `Không thể lưu mẫu rửa. ${errorText(error)}`, error: true });
     if (catalogDialog === "create") {
-      createWashModel.mutate({ data: { modelCode: catalogCode.trim().toUpperCase(), platformModelCode: catalogPlatformModelCode as "SELF_WASH" | "AUTOMATIC_WASH", ...common } }, { onSuccess, onError });
+      createWashModel.mutate({ data: { modelCode: catalogCode.trim().toUpperCase(), platformModelCode: catalogPlatformModelCode, ...common } }, { onSuccess, onError });
     } else if (catalogDialog) {
-      updateWashModel.mutate({ id: catalogDialog.id, data: { ...common, platformModelCode: catalogPlatformModelCode as "SELF_WASH" | "AUTOMATIC_WASH", status: catalogStatus } }, { onSuccess, onError });
+      updateWashModel.mutate({ id: catalogDialog.id, data: { ...common, platformModelCode: catalogPlatformModelCode, status: catalogStatus } }, { onSuccess, onError });
     }
   };
 
@@ -542,7 +550,13 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
 
       {catalogDialog && <Dialog title={catalogDialog === "create" ? "Tạo mô hình rửa" : "Cập nhật mô hình rửa"} onClose={() => setCatalogDialog(null)}><form noValidate onSubmit={submitCatalog} className="space-y-4">
         {catalogDialog === "create" && <FormField label="Mã mô hình"><input value={catalogCode} onChange={(event) => setCatalogCode(event.target.value)} required minLength={2} maxLength={50} className={`${textInputClass()} font-mono uppercase`} /></FormField>}
-        <FormField label="Loại mô hình nền tảng"><select value={catalogPlatformModelCode} onChange={(event) => setCatalogPlatformModelCode(event.target.value)} required className={textInputClass()}><option value="">Chọn loại mô hình</option><option value="SELF_WASH">Rửa tự phục vụ</option><option value="AUTOMATIC_WASH">Rửa tự động</option></select></FormField>
+        <FormField label="Wash Model nền tảng" hint="Chỉ chọn mô hình đã được duyệt và đang hoạt động.">
+          <select value={catalogPlatformModelCode} onChange={(event) => setCatalogPlatformModelCode(event.target.value)} required disabled={platformWashModelsQuery.isLoading} className={textInputClass()} data-testid="select-platform-wash-model">
+            <option value="">Chọn Wash Model nền tảng</option>
+            {platformModelOptions.map((model) => <option key={model.modelCode} value={model.modelCode}>{model.modelName} · {model.modelCode}</option>)}
+            {catalogPlatformModelCode && !platformModelOptions.some((model) => model.modelCode === catalogPlatformModelCode) && <option value={catalogPlatformModelCode}>{catalogPlatformModelCode} · không còn nhận gán mới</option>}
+          </select>
+        </FormField>
         <FormField label="Tên mô hình"><input value={catalogName} onChange={(event) => setCatalogName(event.target.value)} required minLength={2} maxLength={200} className={textInputClass()} /></FormField>
         <FormField label="Mô tả"><textarea value={catalogDescription} onChange={(event) => setCatalogDescription(event.target.value)} maxLength={1000} className={`${textInputClass()} min-h-24 py-2`} /></FormField>
         {catalogDialog !== "create" && <FormField label="Trạng thái"><select value={catalogStatus} onChange={(event) => setCatalogStatus(event.target.value as typeof catalogStatus)} className={textInputClass()}><option value="active">Đang hoạt động</option><option value="suspended">Tạm ngưng</option></select></FormField>}

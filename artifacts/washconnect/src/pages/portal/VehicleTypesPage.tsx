@@ -85,6 +85,10 @@ function bodyStyleLabel(style: BodyStyle) {
   return bodyStyleLabels.get(style) ?? "Khác";
 }
 
+function washModelName(models: PlatformWashModelConfiguration[], code: string) {
+  return models.find((model) => model.modelCode === code)?.modelName ?? code;
+}
+
 const emptyForm = (): VehicleTypeProfileInput => ({
   typeCode: "",
   typeName: "",
@@ -439,6 +443,9 @@ export default function VehicleTypesPage() {
   const query = useListVehicleTypeProfiles({
     query: { queryKey: getListVehicleTypeProfilesQueryKey(), enabled: admin },
   });
+  const washModelsQuery = useGetPlatformWashModels({
+    query: { queryKey: getGetPlatformWashModelsQueryKey(), enabled: admin },
+  });
   const create = useCreateVehicleTypeProfile();
   const update = useUpdateVehicleTypeProfile();
   const [search, setSearch] = useState("");
@@ -591,7 +598,7 @@ export default function VehicleTypesPage() {
                             </span>
                             <span className="mt-1 block font-mono text-[10px] text-[#8a9995]">{profile.typeCode} · {classLabels[profile.vehicleClass]} · {bodyStyleLabel(profile.bodyStyle)}</span>
                             <span className="mt-1.5 flex flex-wrap gap-1">
-                              {profile.supportedWashModels.map((model) => <span key={model} className="rounded-full bg-[#eef5f2] px-2 py-0.5 text-[9px] font-medium text-[#5e7772]">{washModelLabels[model]}</span>)}
+                              {profile.supportedWashModels.map((model) => <span key={model} className="rounded-full bg-[#eef5f2] px-2 py-0.5 text-[9px] font-medium text-[#5e7772]">{washModelName(washModelsQuery.data ?? [], model)}</span>)}
                               {profile.oversized && <span className="rounded-full bg-[#fff6e7] px-2 py-0.5 text-[9px] font-medium text-[#8a6b29]">Kiểm tra kích thước</span>}
                             </span>
                           </span>
@@ -642,7 +649,7 @@ export default function VehicleTypesPage() {
                     <section>
                       <SectionTitle title="Mô hình rửa được phép" step="02" />
                       <div className="mt-2 flex flex-wrap gap-2">
-                        {selected.supportedWashModels.map((model) => <span key={model} className="inline-flex items-center gap-1.5 rounded-lg border border-[#dce9e2] bg-[#f6faf7] px-2.5 py-2 text-[10px] font-medium text-[#54736b]"><ShieldCheck className="h-3.5 w-3.5 text-[#388379]" />{washModelLabels[model]}</span>)}
+                        {selected.supportedWashModels.map((model) => <span key={model} className="inline-flex items-center gap-1.5 rounded-lg border border-[#dce9e2] bg-[#f6faf7] px-2.5 py-2 text-[10px] font-medium text-[#54736b]"><ShieldCheck className="h-3.5 w-3.5 text-[#388379]" />{washModelName(washModelsQuery.data ?? [], model)}</span>)}
                         {!selected.supportedWashModels.length && <p className="text-xs text-[#8a9995]">Chưa có mô hình rửa được chọn.</p>}
                       </div>
                     </section>
@@ -687,6 +694,7 @@ export default function VehicleTypesPage() {
             pending={create.isPending || update.isPending}
             message={formMessage}
             error={formError}
+            washModels={washModelsQuery.data ?? []}
           />
         </Dialog>
       )}
