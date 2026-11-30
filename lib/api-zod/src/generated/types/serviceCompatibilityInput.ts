@@ -5,12 +5,11 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
-import type { ServiceCompatibilityInputPlatformModelCode } from './serviceCompatibilityInputPlatformModelCode';
 import type { ServiceCompatibilityInputStatus } from './serviceCompatibilityInputStatus';
 import type { ServiceCompatibilityInputVehicleTypeCode } from './serviceCompatibilityInputVehicleTypeCode';
 
 export interface ServiceCompatibilityInput {
-  platformModelCode: ServiceCompatibilityInputPlatformModelCode;
+  platformModelCode: string;
   vehicleTypeCode: ServiceCompatibilityInputVehicleTypeCode;
   status: ServiceCompatibilityInputStatus;
   /** @maxLength 500 */

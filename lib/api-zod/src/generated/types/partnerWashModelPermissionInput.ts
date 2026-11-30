@@ -5,10 +5,9 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
-import type { PartnerWashModelPermissionInputPlatformModelCode } from './partnerWashModelPermissionInputPlatformModelCode';
 
 export interface PartnerWashModelPermissionInput {
-  platformModelCode: PartnerWashModelPermissionInputPlatformModelCode;
+  platformModelCode: string;
   validFrom: Date;
   /** @nullable */
   validTo?: Date | null;

@@ -269,6 +269,8 @@ import type {
   PlatformPaymentConfiguration,
   PlatformWashModelConfiguration,
   PlatformWashModelConfigurationInput,
+  PlatformWashModelCreate,
+  PlatformWashModelDuplicate,
   PlatformWashModelUpdate,
   PortalAuthContext,
   PortalRole,
@@ -4067,7 +4069,7 @@ export const getGetPlatformWashModelsUrl = () => {
 }
 
 /**
- * @summary Get fixed platform wash models and their configuration
+ * @summary Get dynamic platform wash models and their configuration
  */
 export const getPlatformWashModels = async ( options?: RequestInit): Promise<PlatformWashModelConfiguration[]> => {
 
@@ -4114,7 +4116,7 @@ export type GetPlatformWashModelsQueryError = ErrorType<unknown>
 
 
 /**
- * @summary Get fixed platform wash models and their configuration
+ * @summary Get dynamic platform wash models and their configuration
  */
 
 export function useGetPlatformWashModels<TData = Awaited<ReturnType<typeof getPlatformWashModels>>, TError = ErrorType<unknown>>(
@@ -4135,7 +4137,78 @@ export function useGetPlatformWashModels<TData = Awaited<ReturnType<typeof getPl
 
 
 
-export const getUpdatePlatformWashModelUrl = (modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH',) => {
+export const getCreatePlatformWashModelUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/platform-wash-models`
+}
+
+/**
+ * @summary Create a draft platform wash model
+ */
+export const createPlatformWashModel = async (platformWashModelCreate: PlatformWashModelCreate, options?: RequestInit): Promise<PlatformWashModelConfiguration> => {
+
+  return customFetch<PlatformWashModelConfiguration>(getCreatePlatformWashModelUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      platformWashModelCreate,)
+  }
+);}
+
+
+
+
+export const getCreatePlatformWashModelMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlatformWashModel>>, TError,{data: BodyType<PlatformWashModelCreate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createPlatformWashModel>>, TError,{data: BodyType<PlatformWashModelCreate>}, TContext> => {
+
+const mutationKey = ['createPlatformWashModel'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createPlatformWashModel>>, {data: BodyType<PlatformWashModelCreate>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createPlatformWashModel(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreatePlatformWashModelMutationResult = NonNullable<Awaited<ReturnType<typeof createPlatformWashModel>>>
+    export type CreatePlatformWashModelMutationBody = BodyType<PlatformWashModelCreate>
+    export type CreatePlatformWashModelMutationError = ErrorType<void>
+
+    /**
+ * @summary Create a draft platform wash model
+ */
+export const useCreatePlatformWashModel = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createPlatformWashModel>>, TError,{data: BodyType<PlatformWashModelCreate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createPlatformWashModel>>,
+        TError,
+        {data: BodyType<PlatformWashModelCreate>},
+        TContext
+      > => {
+      return useMutation(getCreatePlatformWashModelMutationOptions(options));
+    }
+
+export const getUpdatePlatformWashModelUrl = (modelCode: string,) => {
 
 
 
@@ -4144,9 +4217,9 @@ export const getUpdatePlatformWashModelUrl = (modelCode: 'SELF_WASH' | 'AUTOMATI
 }
 
 /**
- * @summary Update a fixed platform wash model
+ * @summary Update a platform wash model profile
  */
-export const updatePlatformWashModel = async (modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH',
+export const updatePlatformWashModel = async (modelCode: string,
     platformWashModelUpdate: PlatformWashModelUpdate, options?: RequestInit): Promise<PlatformWashModelConfiguration> => {
 
   return customFetch<PlatformWashModelConfiguration>(getUpdatePlatformWashModelUrl(modelCode),
@@ -4163,8 +4236,8 @@ export const updatePlatformWashModel = async (modelCode: 'SELF_WASH' | 'AUTOMATI
 
 
 export const getUpdatePlatformWashModelMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformWashModel>>, TError,{modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof updatePlatformWashModel>>, TError,{modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelUpdate>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformWashModel>>, TError,{modelCode: string;data: BodyType<PlatformWashModelUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePlatformWashModel>>, TError,{modelCode: string;data: BodyType<PlatformWashModelUpdate>}, TContext> => {
 
 const mutationKey = ['updatePlatformWashModel'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -4176,7 +4249,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePlatformWashModel>>, {modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelUpdate>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePlatformWashModel>>, {modelCode: string;data: BodyType<PlatformWashModelUpdate>}> = (props) => {
           const {modelCode,data} = props ?? {};
 
           return  updatePlatformWashModel(modelCode,data,requestOptions)
@@ -4194,20 +4267,20 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdatePlatformWashModelMutationError = ErrorType<void>
 
     /**
- * @summary Update a fixed platform wash model
+ * @summary Update a platform wash model profile
  */
 export const useUpdatePlatformWashModel = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformWashModel>>, TError,{modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformWashModel>>, TError,{modelCode: string;data: BodyType<PlatformWashModelUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof updatePlatformWashModel>>,
         TError,
-        {modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelUpdate>},
+        {modelCode: string;data: BodyType<PlatformWashModelUpdate>},
         TContext
       > => {
       return useMutation(getUpdatePlatformWashModelMutationOptions(options));
     }
 
-export const getUpdatePlatformWashModelConfigurationUrl = (modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH',) => {
+export const getUpdatePlatformWashModelConfigurationUrl = (modelCode: string,) => {
 
 
 
@@ -4216,9 +4289,9 @@ export const getUpdatePlatformWashModelConfigurationUrl = (modelCode: 'SELF_WASH
 }
 
 /**
- * @summary Replace the normalized configuration for a fixed wash model
+ * @summary Save the configuration for a platform wash model
  */
-export const updatePlatformWashModelConfiguration = async (modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH',
+export const updatePlatformWashModelConfiguration = async (modelCode: string,
     platformWashModelConfigurationInput: PlatformWashModelConfigurationInput, options?: RequestInit): Promise<PlatformWashModelConfiguration> => {
 
   return customFetch<PlatformWashModelConfiguration>(getUpdatePlatformWashModelConfigurationUrl(modelCode),
@@ -4235,8 +4308,8 @@ export const updatePlatformWashModelConfiguration = async (modelCode: 'SELF_WASH
 
 
 export const getUpdatePlatformWashModelConfigurationMutationOptions = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformWashModelConfiguration>>, TError,{modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelConfigurationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof updatePlatformWashModelConfiguration>>, TError,{modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelConfigurationInput>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformWashModelConfiguration>>, TError,{modelCode: string;data: BodyType<PlatformWashModelConfigurationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePlatformWashModelConfiguration>>, TError,{modelCode: string;data: BodyType<PlatformWashModelConfigurationInput>}, TContext> => {
 
 const mutationKey = ['updatePlatformWashModelConfiguration'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -4248,7 +4321,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePlatformWashModelConfiguration>>, {modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelConfigurationInput>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePlatformWashModelConfiguration>>, {modelCode: string;data: BodyType<PlatformWashModelConfigurationInput>}> = (props) => {
           const {modelCode,data} = props ?? {};
 
           return  updatePlatformWashModelConfiguration(modelCode,data,requestOptions)
@@ -4266,17 +4339,229 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type UpdatePlatformWashModelConfigurationMutationError = ErrorType<unknown>
 
     /**
- * @summary Replace the normalized configuration for a fixed wash model
+ * @summary Save the configuration for a platform wash model
  */
 export const useUpdatePlatformWashModelConfiguration = <TError = ErrorType<unknown>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformWashModelConfiguration>>, TError,{modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelConfigurationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePlatformWashModelConfiguration>>, TError,{modelCode: string;data: BodyType<PlatformWashModelConfigurationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof updatePlatformWashModelConfiguration>>,
         TError,
-        {modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<PlatformWashModelConfigurationInput>},
+        {modelCode: string;data: BodyType<PlatformWashModelConfigurationInput>},
         TContext
       > => {
       return useMutation(getUpdatePlatformWashModelConfigurationMutationOptions(options));
+    }
+
+export const getDeletePlatformWashModelUrl = (modelCode: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/platform-wash-models/${modelCode}`
+}
+
+/**
+ * @summary Delete an unused wash model
+ */
+export const deletePlatformWashModel = async (modelCode: string, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeletePlatformWashModelUrl(modelCode),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeletePlatformWashModelMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePlatformWashModel>>, TError,{modelCode: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deletePlatformWashModel>>, TError,{modelCode: string}, TContext> => {
+
+const mutationKey = ['deletePlatformWashModel'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePlatformWashModel>>, {modelCode: string}> = (props) => {
+          const {modelCode} = props ?? {};
+
+          return  deletePlatformWashModel(modelCode,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeletePlatformWashModelMutationResult = NonNullable<Awaited<ReturnType<typeof deletePlatformWashModel>>>
+
+    export type DeletePlatformWashModelMutationError = ErrorType<void>
+
+    /**
+ * @summary Delete an unused wash model
+ */
+export const useDeletePlatformWashModel = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePlatformWashModel>>, TError,{modelCode: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deletePlatformWashModel>>,
+        TError,
+        {modelCode: string},
+        TContext
+      > => {
+      return useMutation(getDeletePlatformWashModelMutationOptions(options));
+    }
+
+export const getDuplicatePlatformWashModelUrl = (modelCode: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/platform-wash-models/${modelCode}/duplicate`
+}
+
+/**
+ * @summary Duplicate a wash model into a draft
+ */
+export const duplicatePlatformWashModel = async (modelCode: string,
+    platformWashModelDuplicate: PlatformWashModelDuplicate, options?: RequestInit): Promise<PlatformWashModelConfiguration> => {
+
+  return customFetch<PlatformWashModelConfiguration>(getDuplicatePlatformWashModelUrl(modelCode),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      platformWashModelDuplicate,)
+  }
+);}
+
+
+
+
+export const getDuplicatePlatformWashModelMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof duplicatePlatformWashModel>>, TError,{modelCode: string;data: BodyType<PlatformWashModelDuplicate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof duplicatePlatformWashModel>>, TError,{modelCode: string;data: BodyType<PlatformWashModelDuplicate>}, TContext> => {
+
+const mutationKey = ['duplicatePlatformWashModel'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof duplicatePlatformWashModel>>, {modelCode: string;data: BodyType<PlatformWashModelDuplicate>}> = (props) => {
+          const {modelCode,data} = props ?? {};
+
+          return  duplicatePlatformWashModel(modelCode,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DuplicatePlatformWashModelMutationResult = NonNullable<Awaited<ReturnType<typeof duplicatePlatformWashModel>>>
+    export type DuplicatePlatformWashModelMutationBody = BodyType<PlatformWashModelDuplicate>
+    export type DuplicatePlatformWashModelMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Duplicate a wash model into a draft
+ */
+export const useDuplicatePlatformWashModel = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof duplicatePlatformWashModel>>, TError,{modelCode: string;data: BodyType<PlatformWashModelDuplicate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof duplicatePlatformWashModel>>,
+        TError,
+        {modelCode: string;data: BodyType<PlatformWashModelDuplicate>},
+        TContext
+      > => {
+      return useMutation(getDuplicatePlatformWashModelMutationOptions(options));
+    }
+
+export const getApprovePlatformWashModelUrl = (modelCode: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/platform-wash-models/${modelCode}/approve`
+}
+
+/**
+ * @summary Approve and activate a draft wash model version
+ */
+export const approvePlatformWashModel = async (modelCode: string, options?: RequestInit): Promise<PlatformWashModelConfiguration> => {
+
+  return customFetch<PlatformWashModelConfiguration>(getApprovePlatformWashModelUrl(modelCode),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getApprovePlatformWashModelMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvePlatformWashModel>>, TError,{modelCode: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approvePlatformWashModel>>, TError,{modelCode: string}, TContext> => {
+
+const mutationKey = ['approvePlatformWashModel'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approvePlatformWashModel>>, {modelCode: string}> = (props) => {
+          const {modelCode} = props ?? {};
+
+          return  approvePlatformWashModel(modelCode,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApprovePlatformWashModelMutationResult = NonNullable<Awaited<ReturnType<typeof approvePlatformWashModel>>>
+
+    export type ApprovePlatformWashModelMutationError = ErrorType<void>
+
+    /**
+ * @summary Approve and activate a draft wash model version
+ */
+export const useApprovePlatformWashModel = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approvePlatformWashModel>>, TError,{modelCode: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof approvePlatformWashModel>>,
+        TError,
+        {modelCode: string},
+        TContext
+      > => {
+      return useMutation(getApprovePlatformWashModelMutationOptions(options));
     }
 
 export const getListPartnerWashModelPermissionsUrl = (params?: ListPartnerWashModelPermissionsParams,) => {
@@ -6952,7 +7237,7 @@ export const useTransitionFranchiseLocationProposal = <TError = ErrorType<void>,
     }
 
 export const getReviewFranchiseLocationProposalWashModelUrl = (id: string,
-    modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH',) => {
+    modelCode: string,) => {
 
 
 
@@ -6964,7 +7249,7 @@ export const getReviewFranchiseLocationProposalWashModelUrl = (id: string,
  * @summary Review one wash model on a location proposal
  */
 export const reviewFranchiseLocationProposalWashModel = async (id: string,
-    modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH',
+    modelCode: string,
     franchiseLocationProposalWashModelReviewInput: FranchiseLocationProposalWashModelReviewInput, options?: RequestInit): Promise<FranchiseLocationProposalWashModel> => {
 
   return customFetch<FranchiseLocationProposalWashModel>(getReviewFranchiseLocationProposalWashModelUrl(id,modelCode),
@@ -6981,8 +7266,8 @@ export const reviewFranchiseLocationProposalWashModel = async (id: string,
 
 
 export const getReviewFranchiseLocationProposalWashModelMutationOptions = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewFranchiseLocationProposalWashModel>>, TError,{id: string;modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<FranchiseLocationProposalWashModelReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
-): UseMutationOptions<Awaited<ReturnType<typeof reviewFranchiseLocationProposalWashModel>>, TError,{id: string;modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<FranchiseLocationProposalWashModelReviewInput>}, TContext> => {
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewFranchiseLocationProposalWashModel>>, TError,{id: string;modelCode: string;data: BodyType<FranchiseLocationProposalWashModelReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof reviewFranchiseLocationProposalWashModel>>, TError,{id: string;modelCode: string;data: BodyType<FranchiseLocationProposalWashModelReviewInput>}, TContext> => {
 
 const mutationKey = ['reviewFranchiseLocationProposalWashModel'];
 const {mutation: mutationOptions, request: requestOptions} = options ?
@@ -6994,7 +7279,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
 
 
 
-      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewFranchiseLocationProposalWashModel>>, {id: string;modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<FranchiseLocationProposalWashModelReviewInput>}> = (props) => {
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof reviewFranchiseLocationProposalWashModel>>, {id: string;modelCode: string;data: BodyType<FranchiseLocationProposalWashModelReviewInput>}> = (props) => {
           const {id,modelCode,data} = props ?? {};
 
           return  reviewFranchiseLocationProposalWashModel(id,modelCode,data,requestOptions)
@@ -7015,11 +7300,11 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
  * @summary Review one wash model on a location proposal
  */
 export const useReviewFranchiseLocationProposalWashModel = <TError = ErrorType<void>,
-    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewFranchiseLocationProposalWashModel>>, TError,{id: string;modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<FranchiseLocationProposalWashModelReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof reviewFranchiseLocationProposalWashModel>>, TError,{id: string;modelCode: string;data: BodyType<FranchiseLocationProposalWashModelReviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
  ): UseMutationResult<
         Awaited<ReturnType<typeof reviewFranchiseLocationProposalWashModel>>,
         TError,
-        {id: string;modelCode: 'SELF_WASH' | 'AUTOMATIC_WASH';data: BodyType<FranchiseLocationProposalWashModelReviewInput>},
+        {id: string;modelCode: string;data: BodyType<FranchiseLocationProposalWashModelReviewInput>},
         TContext
       > => {
       return useMutation(getReviewFranchiseLocationProposalWashModelMutationOptions(options));

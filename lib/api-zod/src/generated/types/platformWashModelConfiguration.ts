@@ -5,8 +5,11 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
-import type { PlatformWashModelConfigurationModelCode } from './platformWashModelConfigurationModelCode';
+import type { PlatformWashModelConfigurationApprovalStatus } from './platformWashModelConfigurationApprovalStatus';
+import type { PlatformWashModelConfigurationFacilityRequirements } from './platformWashModelConfigurationFacilityRequirements';
+import type { PlatformWashModelConfigurationIntegrationConfiguration } from './platformWashModelConfigurationIntegrationConfiguration';
 import type { PlatformWashModelConfigurationStatus } from './platformWashModelConfigurationStatus';
+import type { PlatformWashModelVersion } from './platformWashModelVersion';
 import type { WashModelBayRequirement } from './washModelBayRequirement';
 import type { WashModelEquipmentRequirement } from './washModelEquipmentRequirement';
 import type { WashModelPricingRule } from './washModelPricingRule';
@@ -16,12 +19,35 @@ import type { WashModelVehicleTypeCapability } from './washModelVehicleTypeCapab
 import type { WashModelWorkflowStep } from './washModelWorkflowStep';
 
 export interface PlatformWashModelConfiguration {
-  modelCode: PlatformWashModelConfigurationModelCode;
+  modelCode: string;
   modelName: string;
   description: string;
+  category: string;
+  icon: string;
   operatingMethod: string;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  estimatedDurationMinutes: number | null;
   pricingMethod: string;
+  configurationSections: string[];
+  facilityRequirements: PlatformWashModelConfigurationFacilityRequirements;
+  programCodes: string[];
+  integrationConfiguration: PlatformWashModelConfigurationIntegrationConfiguration;
   status: PlatformWashModelConfigurationStatus;
+  approvalStatus: PlatformWashModelConfigurationApprovalStatus;
+  /** @minimum 1 */
+  currentVersion: number;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo: string | null;
+  /** @nullable */
+  approvedAt?: Date | null;
   vehicleTypes: WashModelVehicleTypeCapability[];
   equipmentRequirements: WashModelEquipmentRequirement[];
   bayRequirements: WashModelBayRequirement[];
@@ -29,4 +55,5 @@ export interface PlatformWashModelConfiguration {
   pricingRules: WashModelPricingRule[];
   workflowTemplates: WashModelWorkflowStep[];
   qcTemplates: WashModelQcCheck[];
+  versions: PlatformWashModelVersion[];
 }

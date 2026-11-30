@@ -5,6 +5,8 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { PlatformWashModelUpdateFacilityRequirements } from './platformWashModelUpdateFacilityRequirements';
+import type { PlatformWashModelUpdateIntegrationConfiguration } from './platformWashModelUpdateIntegrationConfiguration';
 import type { PlatformWashModelUpdateStatus } from './platformWashModelUpdateStatus';
 
 export interface PlatformWashModelUpdate {
@@ -15,9 +17,35 @@ export interface PlatformWashModelUpdate {
   modelName?: string;
   /** @maxLength 2000 */
   description?: string;
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  category?: string;
+  /** @maxLength 80 */
+  icon?: string;
   /** @maxLength 2000 */
   operatingMethod?: string;
+  /**
+     * @minimum 1
+     * @maximum 1440
+     * @nullable
+     */
+  estimatedDurationMinutes?: number | null;
   /** @maxLength 500 */
   pricingMethod?: string;
+  configurationSections?: string[];
+  facilityRequirements?: PlatformWashModelUpdateFacilityRequirements;
+  programCodes?: string[];
+  integrationConfiguration?: PlatformWashModelUpdateIntegrationConfiguration;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom?: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo?: string | null;
   status?: PlatformWashModelUpdateStatus;
+  /** @maxLength 1000 */
+  changeNote?: string;
 }

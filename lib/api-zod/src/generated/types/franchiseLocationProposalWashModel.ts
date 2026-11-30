@@ -6,10 +6,9 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { FranchiseLocationProposalWashModelApprovalStatus } from './franchiseLocationProposalWashModelApprovalStatus';
-import type { FranchiseLocationProposalWashModelPlatformModelCode } from './franchiseLocationProposalWashModelPlatformModelCode';
 
 export interface FranchiseLocationProposalWashModel {
-  platformModelCode: FranchiseLocationProposalWashModelPlatformModelCode;
+  platformModelCode: string;
   modelName: string;
   approvalStatus: FranchiseLocationProposalWashModelApprovalStatus;
   reviewNotes: string;

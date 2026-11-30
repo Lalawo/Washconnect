@@ -13,13 +13,16 @@ import {
   Truck,
 } from "lucide-react";
 import {
+  getGetPlatformWashModelsQueryKey,
   getListVehicleTypeProfilesQueryKey,
   useCreateVehicleTypeProfile,
+  useGetPlatformWashModels,
   useListVehicleTypeProfiles,
   useUpdateVehicleTypeProfile,
   type VehicleTypeProfile,
   type VehicleTypeProfileInput,
   type VehicleTypeProfileUpdate,
+  type PlatformWashModelConfiguration,
 } from "@workspace/api-client-react";
 import {
   ActionButton,
@@ -82,11 +85,6 @@ function bodyStyleLabel(style: BodyStyle) {
   return bodyStyleLabels.get(style) ?? "Khác";
 }
 
-const washModelLabels: Record<WashModel, string> = {
-  SELF_WASH: "Rửa tự phục vụ",
-  AUTOMATIC_WASH: "Rửa tự động",
-};
-
 const emptyForm = (): VehicleTypeProfileInput => ({
   typeCode: "",
   typeName: "",
@@ -101,7 +99,7 @@ const emptyForm = (): VehicleTypeProfileInput => ({
   heightMm: null,
   maxPayloadKg: null,
   maxGrossWeightKg: null,
-  supportedWashModels: ["SELF_WASH", "AUTOMATIC_WASH"],
+  supportedWashModels: [],
   requiresManualInspection: false,
   oversized: false,
   handlingNotes: "",
@@ -199,6 +197,7 @@ function VehicleTypeForm({
   pending,
   message,
   error,
+  washModels,
 }: {
   editing: boolean;
   value: VehicleTypeProfileInput;
@@ -208,6 +207,7 @@ function VehicleTypeForm({
   pending: boolean;
   message: string;
   error: boolean;
+  washModels: PlatformWashModelConfiguration[];
 }) {
   const set = <K extends keyof VehicleTypeProfileInput>(key: K, next: VehicleTypeProfileInput[K]) =>
     onChange({ ...value, [key]: next });
@@ -345,7 +345,9 @@ function VehicleTypeForm({
         <div className="rounded-lg border border-[#e3ebe7] bg-[#fbfdfb] p-3">
           <p className="text-[10px] font-semibold text-[#385052]">Mô hình rửa được phép</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {(Object.keys(washModelLabels) as WashModel[]).map((model) => (
+            {washModels.filter((model) => model.status === "active" && model.approvalStatus === "approved").map((washModel) => {
+              const model = washModel.modelCode as WashModel;
+              return (
               <label key={model} className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition ${value.supportedWashModels.includes(model) ? "border-[#9bc8b9] bg-[#edf7f2] text-[#326c5a]" : "border-[#dfe8e4] bg-white text-[#788985]"}`}>
                 <input
                   type="checkbox"
@@ -354,9 +356,10 @@ function VehicleTypeForm({
                   className="accent-[#176c70]"
                   data-testid={`checkbox-wash-model-${model}`}
                 />
-                {washModelLabels[model]}
+                {washModel.modelName}
               </label>
-            ))}
+              );
+            })}
           </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">

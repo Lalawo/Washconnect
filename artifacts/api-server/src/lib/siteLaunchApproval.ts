@@ -9,6 +9,7 @@ import {
   partnerPaymentMethodsTable, userDataScopesTable, washModelWorkflowTemplatesTable,
   devicesTable, washModelQcTemplatesTable, siteWashModelVehicleTypesTable, washModelVehicleTypesTable,
   userRoleAssignmentsTable, rolesTable, platformWashModelsTable,
+  washModelBayRequirementsTable,
 } from "@workspace/db";
 import { standardLaunchChecklist } from "./siteDevelopmentPolicy";
 
@@ -32,7 +33,7 @@ export async function siteLaunchState(locationId: string, reader: Reader = db) {
       .innerJoin(platformWashModelsTable, eq(platformWashModelsTable.modelCode, washModelsTable.platformModelCode))
       .where(and(eq(locationWashModelsTable.locationId, locationId), eq(locationWashModelsTable.enabled, true),
         eq(locationWashModelsTable.status, "active"), eq(washModelsTable.status, "active"),
-        eq(platformWashModelsTable.status, "active"),
+         eq(platformWashModelsTable.status, "active"), eq(platformWashModelsTable.approvalStatus, "approved"),
         inArray(locationWashModelsTable.assignmentStatus, ["active", "approved"]), effective(locationWashModelsTable)))
       .orderBy(asc(locationWashModelsTable.id)),
     reader.select({ assignment: locationServiceAssignmentsTable, catalog: serviceCatalogItemsTable }).from(locationServiceAssignmentsTable)
@@ -87,6 +88,13 @@ export async function siteLaunchState(locationId: string, reader: Reader = db) {
   ]);
   const modelCodes = models.map(row => row.model.platformModelCode).filter((code): code is string => Boolean(code));
   const modelAssignmentIds = models.map((row) => row.assignment.id);
+  const requiredBays = modelCodes.length ? await reader.select().from(washModelBayRequirementsTable)
+    .where(and(
+      inArray(washModelBayRequirementsTable.platformModelCode, modelCodes),
+      eq(washModelBayRequirementsTable.status, "active"),
+      eq(washModelBayRequirementsTable.required, true),
+    ))
+    .orderBy(asc(washModelBayRequirementsTable.platformModelCode), asc(washModelBayRequirementsTable.bayType)) : [];
   const workflows: Array<{ platformModelCode: string; stepCode: string; stepName: string }> = modelCodes.length ? await reader.select({
     platformModelCode: washModelWorkflowTemplatesTable.platformModelCode,
     stepCode: washModelWorkflowTemplatesTable.stepCode,
@@ -153,9 +161,12 @@ export async function siteLaunchState(locationId: string, reader: Reader = db) {
     { code: "hours", title: "Giờ hoạt động", passed: new Set(hours.map(hour => hour.dayOfWeek)).size === 7 && hours.some(hour => !hour.isClosed),
       detail: "Đủ lịch 7 ngày và có ít nhất một ngày mở cửa." },
     { code: "staff", title: "Nhân sự", passed: staff.length > 0 && complete("staff_readiness"), detail: `${staff.length} phân công địa điểm còn hiệu lực, có tài khoản hoạt động.` },
-    { code: "equipment", title: "Khoang & thiết bị", passed: bays.length > 0 && models.every(model => bays.some(bay =>
-      bay.washModelId === model.model.id &&
-      (model.model.platformModelCode === "SELF_WASH" ? bay.bayType === "SELF_SERVICE_BAY" : bay.bayType === "AUTOMATIC_BAY")))
+    { code: "equipment", title: "Khoang & thiết bị", passed: bays.length > 0 && models.every(({ model }) => {
+      const requirements = requiredBays.filter((item) => item.platformModelCode === model.platformModelCode);
+      if (!requirements.length) return bays.some((bay) => bay.washModelId === model.id);
+      return requirements.every((requirement) => bays.filter((bay) =>
+        bay.washModelId === model.id && bay.bayType === requirement.bayType).length >= requirement.minimumCount);
+    })
       && bays.every(bay =>
       !["AUTOMATIC_BAY", "SELF_SERVICE_BAY"].includes(bay.bayType) || devices.some(device => device.id === bay.machineId && device.status === "online")),
       detail: "Mỗi mô hình có khoang đúng loại; khoang tự động/tự phục vụ phải có máy online tại chi nhánh." },

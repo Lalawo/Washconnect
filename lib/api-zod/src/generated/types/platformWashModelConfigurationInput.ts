@@ -14,11 +14,11 @@ import type { WashModelVehicleTypeCapabilityInput } from './washModelVehicleType
 import type { WashModelWorkflowStepInput } from './washModelWorkflowStepInput';
 
 export interface PlatformWashModelConfigurationInput {
-  vehicleTypes: WashModelVehicleTypeCapabilityInput[];
-  equipmentRequirements: WashModelEquipmentRequirementInput[];
-  bayRequirements: WashModelBayRequirementInput[];
-  serviceCompatibilities: WashModelServiceCompatibilityInput[];
-  pricingRules: WashModelPricingRuleInput[];
-  workflowTemplates: WashModelWorkflowStepInput[];
-  qcTemplates: WashModelQcCheckInput[];
+  vehicleTypes?: WashModelVehicleTypeCapabilityInput[];
+  equipmentRequirements?: WashModelEquipmentRequirementInput[];
+  bayRequirements?: WashModelBayRequirementInput[];
+  serviceCompatibilities?: WashModelServiceCompatibilityInput[];
+  pricingRules?: WashModelPricingRuleInput[];
+  workflowTemplates?: WashModelWorkflowStepInput[];
+  qcTemplates?: WashModelQcCheckInput[];
 }

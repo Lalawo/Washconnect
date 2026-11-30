@@ -6,13 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { PartnerWashModelPermissionPermissionStatus } from './partnerWashModelPermissionPermissionStatus';
-import type { PartnerWashModelPermissionPlatformModelCode } from './partnerWashModelPermissionPlatformModelCode';
 
 export interface PartnerWashModelPermission {
   id: string;
   partnerId: string;
   partnerName: string;
-  platformModelCode: PartnerWashModelPermissionPlatformModelCode;
+  platformModelCode: string;
   modelName: string;
   permissionStatus: PartnerWashModelPermissionPermissionStatus;
   validFrom: Date;

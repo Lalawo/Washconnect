@@ -7,7 +7,6 @@
  */
 import type { VehicleTypeProfileUpdateBodyStyle } from './vehicleTypeProfileUpdateBodyStyle';
 import type { VehicleTypeProfileUpdateStatus } from './vehicleTypeProfileUpdateStatus';
-import type { VehicleTypeProfileUpdateSupportedWashModelsItem } from './vehicleTypeProfileUpdateSupportedWashModelsItem';
 import type { VehicleTypeProfileUpdateVehicleClass } from './vehicleTypeProfileUpdateVehicleClass';
 import type { VehicleTypeProfileUpdateWashTypeCode } from './vehicleTypeProfileUpdateWashTypeCode';
 
@@ -65,7 +64,7 @@ export interface VehicleTypeProfileUpdate {
      */
   maxGrossWeightKg?: number | null;
   /** @minItems 1 */
-  supportedWashModels?: VehicleTypeProfileUpdateSupportedWashModelsItem[];
+  supportedWashModels?: string[];
   requiresManualInspection?: boolean;
   oversized?: boolean;
   /** @maxLength 1000 */

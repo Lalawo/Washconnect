@@ -5,11 +5,10 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
-import type { WashModelUpdateInputPlatformModelCode } from './washModelUpdateInputPlatformModelCode';
 import type { WashModelUpdateInputStatus } from './washModelUpdateInputStatus';
 
 export interface WashModelUpdateInput {
-  platformModelCode?: WashModelUpdateInputPlatformModelCode;
+  platformModelCode?: string;
   /**
      * @minLength 2
      * @maxLength 200

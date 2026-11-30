@@ -4,6 +4,8 @@ import {
   getListServiceAddonsQueryKey,
   getListServiceCategoriesQueryKey,
   getListServiceMasterQueryKey,
+  getListAvailableWashModelsQueryKey,
+  useListAvailableWashModels,
   useCreateServiceAddon,
   useCreateServiceCategory,
   useCreateServiceMaster,
@@ -42,10 +44,6 @@ const tabs: Array<{ id: Tab; label: string; helper: string }> = [
   { id: "addons", label: "Add-on", helper: "Dịch vụ bổ sung, giá mặc định và quy tắc ghép hợp lệ." },
 ];
 
-const modelChoices = [
-  { code: "SELF_WASH" as const, label: "Tự phục vụ" },
-  { code: "AUTOMATIC_WASH" as const, label: "Tự động" },
-];
 const vehicleChoices = [
   { code: "MOTORCYCLE" as const, label: "Xe máy" },
   { code: "CAR" as const, label: "Ô tô" },
@@ -170,9 +168,14 @@ export default function ServiceConfigurationPage({ initialTab = "services" }: { 
   const categoriesQuery = useListServiceCategories();
   const servicesQuery = useListServiceMaster();
   const addonsQuery = useListServiceAddons();
+  const modelsQuery = useListAvailableWashModels(undefined, { query: { queryKey: getListAvailableWashModelsQueryKey() } });
   const categories = categoriesQuery.data ?? [];
   const services = servicesQuery.data ?? [];
   const addons = addonsQuery.data ?? [];
+  const modelChoices = (modelsQuery.data ?? []).map((model) => ({
+    code: model.platformModelCode,
+    label: `${model.modelName} · ${model.platformModelCode}`,
+  }));
 
   const createCategory = useCreateServiceCategory();
   const updateCategory = useUpdateServiceCategory();
@@ -341,7 +344,7 @@ export default function ServiceConfigurationPage({ initialTab = "services" }: { 
     clearFeedback();
   };
 
-  const toggleCompatibility = (modelCode: "SELF_WASH" | "AUTOMATIC_WASH", vehicleTypeCode: "MOTORCYCLE" | "CAR") => {
+  const toggleCompatibility = (modelCode: string, vehicleTypeCode: "MOTORCYCLE" | "CAR") => {
     setServiceDraft((current) => {
       const existing = current.compatibilities.find((item) => item.platformModelCode === modelCode && item.vehicleTypeCode === vehicleTypeCode);
       return {

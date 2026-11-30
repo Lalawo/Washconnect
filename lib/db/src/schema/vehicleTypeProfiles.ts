@@ -66,7 +66,6 @@ export const vehicleTypeProfilesTable = pgTable(
       (${table.maxPayloadKg} is null or ${table.maxPayloadKg} > 0) and
       (${table.maxGrossWeightKg} is null or ${table.maxGrossWeightKg} > 0)
     `),
-    check("vehicle_type_profiles_wash_models_check", sql`${table.supportedWashModels} <@ ARRAY['SELF_WASH', 'AUTOMATIC_WASH']::text[]`),
     check("vehicle_type_profiles_status_check", sql`${table.status} in ('active', 'suspended')`),
     check("vehicle_type_profiles_effective_dates_check", sql`
       ${table.effectiveTo} is null or ${table.effectiveFrom} is null or ${table.effectiveTo} >= ${table.effectiveFrom}

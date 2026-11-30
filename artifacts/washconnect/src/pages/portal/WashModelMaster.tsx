@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useParams, useSearch } from "wouter";
+import { Link, useLocation, useParams, useSearch } from "wouter";
 import {
   getGetPlatformWashModelsQueryKey,
   getListStandardServiceCatalogItemsQueryKey,
   getListPartnerWashModelPermissionsQueryKey,
   getListPartnersQueryKey,
+  useApprovePlatformWashModel,
+  useCreatePlatformWashModel,
   useCreatePartnerWashModelPermission,
+  useDeletePlatformWashModel,
   useGetPlatformWashModels,
   useListPartnerWashModelPermissions,
   useListPartners,
@@ -45,8 +48,15 @@ import {
 } from "lucide-react";
 import { Feedback, Module, PageHeading, Panel, QueryState, errorText } from "@/components/portal/PortalPrimitives";
 
-type ModelCode = "SELF_WASH" | "AUTOMATIC_WASH";
-type ConfigurationKey = keyof PlatformWashModelConfigurationInput;
+type ModelCode = string;
+type ConfigurationKey =
+  | "vehicleTypes"
+  | "equipmentRequirements"
+  | "bayRequirements"
+  | "serviceCompatibilities"
+  | "pricingRules"
+  | "workflowTemplates"
+  | "qcTemplates";
 type SectionKey = "profile" | ConfigurationKey;
 type ModelStatus = "active" | "suspended";
 type VehicleCode = "MOTORCYCLE" | "CAR";
@@ -70,10 +80,6 @@ type ModelEditorData = {
   qcTemplates: QcDraft[];
 };
 type EditorKey = keyof ModelEditorData;
-const MODEL_NAMES: Record<ModelCode, string> = {
-  SELF_WASH: "Rửa tự phục vụ",
-  AUTOMATIC_WASH: "Rửa tự động",
-};
 const ARRAY_SECTIONS: { id: ConfigurationKey; label: string; subtitle: string; icon: typeof CarFront }[] = [
   { id: "vehicleTypes", label: "Phương tiện", subtitle: "Loại xe được hỗ trợ và điều kiện tiếp nhận.", icon: CarFront },
   { id: "equipmentRequirements", label: "Thiết bị", subtitle: "Thiết bị bắt buộc, số lượng tối thiểu và ghi chú.", icon: Wrench },
@@ -100,10 +106,18 @@ const calculationNames: Record<CalculationMethod, string> = {
 
 const formatDate = (value?: string | null) =>
   value ? new Date(value).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
-const statusName = (status: string) => status === "active" ? "Đang hoạt động" : "Tạm ngưng";
+const statusName = (status: string) => ({
+  draft: "Bản nháp",
+  active: "Đang hoạt động",
+  inactive: "Tạm ngưng",
+  retired: "Ngừng vĩnh viễn",
+  suspended: "Tạm ngưng",
+}[status] ?? status);
 const statusClass = (status: string) => status === "active"
   ? "border-[#cce5d6] bg-[#edf7ef] text-[#36795e]"
-  : "border-[#eadad4] bg-[#fbf1ed] text-[#9b6252]";
+  : status === "draft"
+    ? "border-[#eadfbe] bg-[#faf6e9] text-[#857247]"
+    : "border-[#eadad4] bg-[#fbf1ed] text-[#9b6252]";
 
 function ModelShell({ children }: { children: React.ReactNode }) {
   return <div className="wc-model-master"><Module>{children}</Module></div>;
@@ -118,13 +132,54 @@ function ModelLoading({ label = "Đang tải dữ liệu mô hình" }: { label?:
 }
 
 export function WashModelListPage() {
+  const client = useQueryClient();
   const query = useGetPlatformWashModels({ query: { queryKey: getGetPlatformWashModelsQueryKey() } });
+  const createModel = useCreatePlatformWashModel();
   const [search, setSearch] = useState("");
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [newModel, setNewModel] = useState({
+    modelCode: "",
+    modelName: "",
+    category: "Rửa xe",
+    operatingMethod: "",
+    estimatedDurationMinutes: "",
+    pricingMethod: "",
+    cloneFromModelCode: "",
+  });
+  const [createFeedback, setCreateFeedback] = useState("");
+  const [createError, setCreateError] = useState(false);
   const models = query.data ?? [];
   const visible = useMemo(() => models
-    .filter((model) => `${model.modelName} ${model.modelCode} ${model.description}`.toLowerCase().includes(search.trim().toLowerCase()))
+    .filter((model) => `${model.modelName} ${model.modelCode} ${model.category} ${model.description}`.toLowerCase().includes(search.trim().toLowerCase()))
     .sort((a, b) => a.modelCode.localeCompare(b.modelCode)), [models, search]);
   const activeCount = models.filter((item) => item.status === "active").length;
+  const create = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    setCreateFeedback("");
+    const modelCode = newModel.modelCode.trim().toUpperCase();
+    createModel.mutate({
+      data: {
+        modelCode,
+        modelName: newModel.modelName.trim(),
+        category: newModel.category.trim(),
+        operatingMethod: newModel.operatingMethod.trim(),
+        estimatedDurationMinutes: newModel.estimatedDurationMinutes ? Number(newModel.estimatedDurationMinutes) : null,
+        pricingMethod: newModel.pricingMethod.trim(),
+        cloneFromModelCode: newModel.cloneFromModelCode || undefined,
+      },
+    }, {
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: getGetPlatformWashModelsQueryKey() });
+        setCreateFeedback(`Đã tạo bản nháp ${modelCode}. Hoàn tất cấu hình rồi phê duyệt để sử dụng.`);
+        setCreateError(false);
+        setNewModel({ modelCode: "", modelName: "", category: "Rửa xe", operatingMethod: "", estimatedDurationMinutes: "", pricingMethod: "", cloneFromModelCode: "" });
+      },
+      onError: (error) => {
+        setCreateFeedback(`Không thể tạo mô hình. ${errorText(error)}`);
+        setCreateError(true);
+      },
+    });
+  };
 
   return <ModelShell>
     <div className="model-hero mb-4 flex flex-col justify-between gap-5 p-5 sm:flex-row sm:items-end sm:p-7">
@@ -134,6 +189,9 @@ export function WashModelListPage() {
         <p className="mt-2 max-w-2xl text-xs leading-5 text-[#6a8179]">Hai mô hình vận hành cố định của WashConnect. Quản trị cấu hình gốc và quyền áp dụng theo từng đối tác.</p>
       </div>
       <div className="relative z-[1] flex gap-2">
+        <button type="button" onClick={() => { setShowCreateForm((value) => !value); setCreateFeedback(""); }} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#246f64] px-3 text-[11px] font-bold text-white hover:bg-[#1c5e56]" data-testid="button-create-platform-model">
+          <Plus className="h-3.5 w-3.5" /> Tạo mô hình
+        </button>
         <Link href="/configuration/wash-models/permissions" className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#cbded2] bg-white/80 px-3 text-[11px] font-bold text-[#3b7165] hover:bg-white" data-testid="link-partner-model-permissions">
           <LockKeyhole className="h-3.5 w-3.5" /> Quyền đối tác
         </Link>
@@ -144,25 +202,39 @@ export function WashModelListPage() {
       : query.isError ? <Panel><QueryState loading={false} error={query.error} onRetry={() => void query.refetch()} /></Panel>
         : <>
           <div className="mb-4 grid gap-2 sm:grid-cols-3">
-            <Summary label="Mô hình chuẩn" value={`${models.length} / 2`} detail="Không tạo thêm loại mô hình" icon={Droplets} />
+            <Summary label="Tổng mô hình" value={`${models.length}`} detail="Mã mô hình do quản trị viên định nghĩa" icon={Droplets} />
             <Summary label="Đang hoạt động" value={`${activeCount}`} detail="Có thể được cấp cho đối tác" icon={BadgeCheck} />
-            <Summary label="Cần rà soát" value={`${models.filter((item) => completeness(item) < 100).length}`} detail="Thiếu một hoặc nhiều cấu hình" icon={ShieldCheck} />
+            <Summary label="Bản nháp cần duyệt" value={`${models.filter((item) => item.status === "draft").length}`} detail="Chưa được gán cho đối tác hoặc site" icon={ShieldCheck} />
           </div>
+          {showCreateForm && <form onSubmit={create} className="mb-4 rounded-xl border border-[#cfe2d5] bg-[#f7fbf6] p-4 sm:p-5" data-testid="form-create-platform-model">
+            <div className="mb-4 flex items-start justify-between gap-4"><div><p className="model-kicker">Master data mới</p><h2 className="mt-1 text-sm font-bold text-[#33534a]">Tạo mô hình dạng bản nháp</h2><p className="mt-1 text-[10px] text-[#7e9086]">Có thể sao chép cấu hình đang có hoặc bắt đầu từ đầu; mô hình chỉ dùng được sau khi được duyệt.</p></div><button type="button" onClick={() => setShowCreateForm(false)} aria-label="Đóng biểu mẫu" className="rounded-md p-1.5 text-[#809187] hover:bg-white"><X className="h-4 w-4" /></button></div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <Field label="Mã mô hình"><input required pattern="[A-Za-z0-9][A-Za-z0-9_-]*" maxLength={50} className="model-data-input font-mono uppercase" value={newModel.modelCode} onChange={(event) => setNewModel({ ...newModel, modelCode: event.target.value.toUpperCase() })} placeholder="DETAILING" data-testid="input-new-model-code" /></Field>
+              <Field label="Tên mô hình"><input required minLength={2} maxLength={200} className="model-data-input" value={newModel.modelName} onChange={(event) => setNewModel({ ...newModel, modelName: event.target.value })} placeholder="Rửa thủ công / chăm sóc xe" data-testid="input-new-model-name" /></Field>
+              <Field label="Nhóm mô hình"><input required minLength={2} maxLength={80} className="model-data-input" value={newModel.category} onChange={(event) => setNewModel({ ...newModel, category: event.target.value })} data-testid="input-new-model-category" /></Field>
+              <Field label="Sao chép cấu hình"><select className="model-data-input" value={newModel.cloneFromModelCode} onChange={(event) => setNewModel({ ...newModel, cloneFromModelCode: event.target.value })} data-testid="select-clone-model"><option value="">Bắt đầu từ đầu</option>{models.filter((model) => model.status !== "retired").map((model) => <option key={model.modelCode} value={model.modelCode}>{model.modelName} · {model.modelCode}</option>)}</select></Field>
+              <Field label="Phương pháp vận hành" className="sm:col-span-2"><input required maxLength={2000} className="model-data-input" value={newModel.operatingMethod} onChange={(event) => setNewModel({ ...newModel, operatingMethod: event.target.value })} placeholder="Mô tả cách tiếp nhận và vận hành dịch vụ" data-testid="input-new-model-operation" /></Field>
+              <Field label="Thời lượng dự kiến (phút)"><input type="number" min={1} max={1440} className="model-data-input" value={newModel.estimatedDurationMinutes} onChange={(event) => setNewModel({ ...newModel, estimatedDurationMinutes: event.target.value })} placeholder="Ví dụ: 45" data-testid="input-new-model-duration" /></Field>
+              <Field label="Phương pháp định giá"><input maxLength={500} className="model-data-input" value={newModel.pricingMethod} onChange={(event) => setNewModel({ ...newModel, pricingMethod: event.target.value })} placeholder="Theo lượt, theo thời lượng..." data-testid="input-new-model-pricing" /></Field>
+            </div>
+            {createFeedback && <div className="mt-3"><Feedback message={createFeedback} error={createError} /></div>}
+            <div className="mt-4 flex justify-end"><button type="submit" disabled={createModel.isPending} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#246f64] px-4 text-[10px] font-bold text-white disabled:opacity-60" data-testid="button-submit-create-model">{createModel.isPending ? "Đang tạo…" : "Tạo bản nháp"}</button></div>
+          </form>}
           <Panel className="overflow-hidden">
             <div className="flex flex-col gap-3 border-b border-[#e5ece7] p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div><h2 className="text-sm font-bold text-[#34504a]">Danh mục mô hình nền tảng</h2><p className="mt-1 text-[10px] text-[#84938b]">Danh sách cố định, đọc trực tiếp từ cấu hình nền tảng.</p></div>
+              <div><h2 className="text-sm font-bold text-[#34504a]">Danh mục mô hình nền tảng</h2><p className="mt-1 text-[10px] text-[#84938b]">Quản lý mã, trạng thái, cấu hình và phiên bản của từng mô hình.</p></div>
               <label className="relative block w-full sm:w-64"><Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#8ba097]" /><input value={search} onChange={(event) => setSearch(event.target.value)} className="model-data-input pl-9" placeholder="Tìm tên hoặc mã mô hình" aria-label="Tìm mô hình" data-testid="input-search-platform-models" /></label>
             </div>
             <div className="grid gap-3 p-4 lg:grid-cols-2">
               {visible.map((model) => <ModelCard key={model.modelCode} model={model} />)}
               {!visible.length && <div className="col-span-full rounded-xl border border-dashed border-[#d8e5dc] px-4 py-12 text-center">
-                <Droplets className="mx-auto h-6 w-6 text-[#8aa99a]" /><p className="mt-3 text-sm font-semibold text-[#526d64]">Không tìm thấy mô hình</p><p className="mt-1 text-xs text-[#8b9992]">Thử từ khóa khác để tìm trong hai mô hình chuẩn.</p>
+                <Droplets className="mx-auto h-6 w-6 text-[#8aa99a]" /><p className="mt-3 text-sm font-semibold text-[#526d64]">Không tìm thấy mô hình</p><p className="mt-1 text-xs text-[#8b9992]">Thử từ khóa khác hoặc tạo mô hình mới.</p>
               </div>}
             </div>
           </Panel>
           <p className="mt-3 flex items-start gap-2 rounded-lg border border-[#dde8df] bg-[#f7faf6] px-3 py-2.5 text-[10px] leading-5 text-[#75867d]">
             <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#548978]" />
-            Không có luồng tạo mô hình mới. Việc gán mô hình cho địa điểm hiện hữu tiếp tục được quản lý tại cấu hình địa điểm.
+            Mô hình đã có liên kết site, quyền đối tác, hồ sơ đề xuất hoặc giao dịch không thể xóa; hãy tạm ngưng hoặc ngừng vĩnh viễn để giữ lịch sử.
           </p>
         </>}
   </ModelShell>;
@@ -170,24 +242,31 @@ export function WashModelListPage() {
 
 function ModelCard({ model }: { model: PlatformWashModelConfiguration }) {
   const progress = completeness(model);
-  const configuredCount = ARRAY_SECTIONS.filter(({ id }) => model[id].length > 0).length;
+  const configuredCount = model.configurationSections.filter((id) => {
+    if (id === "facilityRequirements") return Object.keys(model.facilityRequirements).length > 0;
+    if (id === "programCompatibility") return model.programCodes.length > 0;
+    if (id === "integrationConfiguration") return Object.keys(model.integrationConfiguration).length > 0;
+    const section = ARRAY_SECTIONS.find((item) => item.id === id);
+    return section ? model[section.id].length > 0 : false;
+  }).length;
   return <article className="rounded-xl border border-[#dfe9e2] bg-[#fffefa] p-4 transition hover:border-[#b9d5c7] hover:shadow-[0_8px_24px_rgba(31,77,60,.07)]" data-testid={`card-platform-model-${model.modelCode}`}>
     <div className="flex items-start justify-between gap-3">
       <div className="flex items-center gap-3">
         <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#e8f3e9] text-[#438674]"><Droplets className="h-5 w-5" /></span>
-        <div><h2 className="text-sm font-bold text-[#294744]">{model.modelName || MODEL_NAMES[model.modelCode]}</h2><p className="mt-1 font-mono text-[9px] tracking-wide text-[#82938a]">{model.modelCode}</p></div>
+        <div><h2 className="text-sm font-bold text-[#294744]">{model.modelName || model.modelCode}</h2><p className="mt-1 font-mono text-[9px] tracking-wide text-[#82938a]">{model.modelCode} · {model.category}</p></div>
       </div>
       <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[9px] font-bold ${statusClass(model.status)}`}><i className="h-1.5 w-1.5 rounded-full bg-current" />{statusName(model.status)}</span>
     </div>
     <p className="mt-4 min-h-10 text-xs leading-5 text-[#71827a]">{model.description || "Chưa có mô tả."}</p>
     <div className="mt-4 grid grid-cols-3 gap-2 border-y border-[#edf1ec] py-3">
-      <MiniStat label="Cấu hình" value={`${configuredCount}/7`} />
+      <MiniStat label="Cấu hình" value={`${configuredCount}/${model.configurationSections.length}`} />
       <MiniStat label="Phương tiện" value={`${model.vehicleTypes.filter((item) => item.isSupported).length}`} />
-      <MiniStat label="Hoàn thiện" value={`${progress}%`} />
+      <MiniStat label="Phiên bản" value={`v${model.currentVersion}`} />
     </div>
     <div className="mt-3 flex items-center justify-between">
       <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e9efea]"><div className="h-full rounded-full bg-[#55a287] transition-all" style={{ width: `${progress}%` }} /></div>
-      <Link href={`/configuration/wash-models/${model.modelCode}`} className="ml-4 inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[10px] font-bold text-[#347c6d] hover:bg-[#edf6ef]" data-testid={`link-open-model-${model.modelCode}`}>Mở hồ sơ <ChevronRight className="h-3.5 w-3.5" /></Link>
+      <span className="ml-3 text-[9px] text-[#819087]">{model.approvalStatus === "approved" ? "Đã duyệt" : "Chờ duyệt"}</span>
+      <Link href={`/configuration/wash-models/${model.modelCode}`} className="ml-2 inline-flex items-center gap-1.5 rounded-md px-2 py-1.5 text-[10px] font-bold text-[#347c6d] hover:bg-[#edf6ef]" data-testid={`link-open-model-${model.modelCode}`}>Mở hồ sơ <ChevronRight className="h-3.5 w-3.5" /></Link>
     </div>
   </article>;
 }
@@ -202,9 +281,16 @@ function MiniStat({ label, value }: { label: string; value: string }) {
   return <div><p className="text-[8px] font-bold uppercase tracking-[.1em] text-[#91a097]">{label}</p><p className="mt-1 font-mono text-xs font-semibold text-[#49645a]">{value}</p></div>;
 }
 function completeness(model: PlatformWashModelConfiguration) {
-  const detailFields = [model.description, model.operatingMethod, model.pricingMethod].filter((value) => Boolean(value?.trim())).length;
-  const populatedSections = ARRAY_SECTIONS.filter(({ id }) => model[id].length > 0).length;
-  return Math.round(((detailFields + populatedSections) / 10) * 100);
+  const detailFields = [model.description, model.operatingMethod, model.pricingMethod, model.category].filter((value) => Boolean(value?.trim())).length;
+  const enabled = model.configurationSections;
+  const populated = enabled.filter((id) => {
+    if (id === "facilityRequirements") return Object.keys(model.facilityRequirements).length > 0;
+    if (id === "programCompatibility") return model.programCodes.length > 0;
+    if (id === "integrationConfiguration") return Object.keys(model.integrationConfiguration).length > 0;
+    const section = ARRAY_SECTIONS.find((item) => item.id === id);
+    return section ? model[section.id].length > 0 : false;
+  }).length;
+  return Math.round(((detailFields + populated) / (4 + Math.max(enabled.length, 1))) * 100);
 }
 
 function toModelEditorData(model: PlatformWashModelConfiguration): ModelEditorData {
@@ -401,6 +487,7 @@ export function WashModelsRoute() {
 
 function WashModelProfilePage({ modelCode }: { modelCode: string }) {
   const client = useQueryClient();
+  const [, navigate] = useLocation();
   const search = useSearch();
   const requestedSection = new URLSearchParams(search).get("section");
   const query = useGetPlatformWashModels({ query: { queryKey: getGetPlatformWashModelsQueryKey() } });
@@ -409,9 +496,15 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
   });
   const profileUpdate = useUpdatePlatformWashModel();
   const configurationUpdate = useUpdatePlatformWashModelConfiguration();
+  const approveModel = useApprovePlatformWashModel();
+  const deleteModel = useDeletePlatformWashModel();
   const [section, setSection] = useState<SectionKey>(requestedSection === "pricingRules" ? "pricingRules" : "profile");
   const [profile, setProfile] = useState<PlatformWashModelUpdate | null>(null);
   const [drafts, setDrafts] = useState<ModelEditorData | null>(null);
+  const [facilityRequirementsText, setFacilityRequirementsText] = useState("{}");
+  const [integrationConfigurationText, setIntegrationConfigurationText] = useState("{}");
+  const [programCodesText, setProgramCodesText] = useState("");
+  const [changeNote, setChangeNote] = useState("");
   const [feedback, setFeedback] = useState("");
   const [feedbackError, setFeedbackError] = useState(false);
   const model = query.data?.find((item) => item.modelCode.toLowerCase() === modelCode.toLowerCase());
@@ -423,17 +516,32 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
       description: model.description,
       operatingMethod: model.operatingMethod,
       pricingMethod: model.pricingMethod,
+      category: model.category,
+      icon: model.icon,
+      estimatedDurationMinutes: model.estimatedDurationMinutes,
+      configurationSections: model.configurationSections,
+      facilityRequirements: model.facilityRequirements,
+      programCodes: model.programCodes,
+      integrationConfiguration: model.integrationConfiguration,
+      effectiveFrom: model.effectiveFrom,
+      effectiveTo: model.effectiveTo,
       status: model.status,
     });
+    setFacilityRequirementsText(JSON.stringify(model.facilityRequirements, null, 2));
+    setIntegrationConfigurationText(JSON.stringify(model.integrationConfiguration, null, 2));
+    setProgramCodesText(model.programCodes.join(", "));
+    setChangeNote("");
     setDrafts(toModelEditorData(model));
   }, [model]);
 
   if (query.isLoading) return <ModelShell><Panel><ModelLoading /></Panel></ModelShell>;
   if (query.isError) return <ModelShell><Panel><QueryState loading={false} error={query.error} onRetry={() => void query.refetch()} /></Panel></ModelShell>;
-  if (!model || (model.modelCode !== "SELF_WASH" && model.modelCode !== "AUTOMATIC_WASH")) {
+  if (!model) {
     return <ModelShell><PageHeading eyebrow="Cấu hình / Mô hình rửa" title="Không tìm thấy mô hình" description={`Không có hồ sơ chuẩn mang mã ${modelCode}.`} /><Link href="/configuration/wash-models" className="inline-flex items-center gap-2 text-xs font-bold text-[#367969]"><ArrowLeft className="h-4 w-4" /> Quay lại danh mục</Link></ModelShell>;
   }
-  const activeSection = ARRAY_SECTIONS.find((item) => item.id === section);
+  const enabledSections = profile?.configurationSections ?? model.configurationSections;
+  const visibleSections = ARRAY_SECTIONS.filter((item) => enabledSections.includes(item.id));
+  const activeSection = visibleSections.find((item) => item.id === section);
   const activeServices = (servicesQuery.data ?? []).filter((item) => item.itemType === "service" && item.status === "active");
   const patchRow = (key: EditorKey, index: number, patch: Record<string, unknown>) => {
     setDrafts((current) => {
@@ -464,7 +572,25 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
     if (!profile) return;
     setFeedback("");
     if (section === "profile") {
-      profileUpdate.mutate({ modelCode: model.modelCode, data: profile }, {
+      let facilityRequirements: Record<string, unknown>;
+      let integrationConfiguration: Record<string, unknown>;
+      try {
+        facilityRequirements = JSON.parse(facilityRequirementsText) as Record<string, unknown>;
+        integrationConfiguration = JSON.parse(integrationConfigurationText) as Record<string, unknown>;
+        if (!facilityRequirements || Array.isArray(facilityRequirements) || typeof facilityRequirements !== "object") throw new Error("Facility requirements phải là JSON object.");
+        if (!integrationConfiguration || Array.isArray(integrationConfiguration) || typeof integrationConfiguration !== "object") throw new Error("Integration configuration phải là JSON object.");
+      } catch (error) {
+        setFeedback(`JSON cấu hình chưa hợp lệ. ${error instanceof Error ? error.message : ""}`);
+        setFeedbackError(true);
+        return;
+      }
+      profileUpdate.mutate({ modelCode: model.modelCode, data: {
+        ...profile,
+        facilityRequirements,
+        integrationConfiguration,
+        programCodes: [...new Set(programCodesText.split(",").map((code) => code.trim().toUpperCase()).filter(Boolean))],
+        changeNote: changeNote.trim() || undefined,
+      } }, {
         onSuccess: () => {
           void client.invalidateQueries({ queryKey: getGetPlatformWashModelsQueryKey() });
           setFeedback("Đã lưu thông tin mô hình.");
@@ -496,33 +622,85 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
       onError: (error) => { setFeedback(`Không thể lưu cấu hình. ${errorText(error)}`); setFeedbackError(true); },
     });
   };
-  const pending = profileUpdate.isPending || configurationUpdate.isPending;
+  const pending = profileUpdate.isPending || configurationUpdate.isPending || approveModel.isPending || deleteModel.isPending;
+  const approve = () => {
+    approveModel.mutate({ modelCode: model.modelCode }, {
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: getGetPlatformWashModelsQueryKey() });
+        setFeedback("Phiên bản đã được duyệt và mô hình có thể gán cho đối tác, site.");
+        setFeedbackError(false);
+      },
+      onError: (error) => { setFeedback(`Không thể duyệt mô hình. ${errorText(error)}`); setFeedbackError(true); },
+    });
+  };
+  const removeUnused = () => {
+    if (!window.confirm(`Xóa mô hình ${model.modelCode}? Chỉ xóa được khi chưa có liên kết site, đối tác, proposal hoặc hồ sơ xe.`)) return;
+    deleteModel.mutate({ modelCode: model.modelCode }, {
+      onSuccess: () => {
+        void client.invalidateQueries({ queryKey: getGetPlatformWashModelsQueryKey() });
+        navigate("/configuration/wash-models");
+      },
+      onError: (error) => { setFeedback(`Không thể xóa mô hình. ${errorText(error)}`); setFeedbackError(true); },
+    });
+  };
 
   return <ModelShell>
     <div className="mb-3"><Link href="/configuration/wash-models" className="inline-flex items-center gap-2 text-[10px] font-bold text-[#518276] hover:text-[#28675e]" data-testid="link-back-platform-models"><ArrowLeft className="h-3.5 w-3.5" /> Danh mục mô hình</Link></div>
     <div className="model-hero mb-4 flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-end sm:p-6">
       <div className="relative z-[1]">
-        <p className="model-kicker">Hồ sơ dữ liệu chuẩn · {model.modelCode}</p>
-        <h1 className="mt-2 text-2xl font-bold tracking-[-.045em] text-[#1d3939]">{model.modelName || MODEL_NAMES[model.modelCode]}</h1>
-        <p className="mt-1 max-w-2xl text-xs leading-5 text-[#6b8078]">Mô tả phương pháp, năng lực hỗ trợ và cấu hình vận hành được lưu cho toàn nền tảng.</p>
+        <p className="model-kicker">Master data · {model.modelCode} · Phiên bản v{model.currentVersion}</p>
+        <h1 className="mt-2 text-2xl font-bold tracking-[-.045em] text-[#1d3939]">{model.modelName || model.modelCode}</h1>
+        <p className="mt-1 max-w-2xl text-xs leading-5 text-[#6b8078]">{model.category} · Có hiệu lực từ {formatDate(model.effectiveFrom)} · {model.approvalStatus === "approved" ? "Đã phê duyệt" : "Chờ phê duyệt"}</p>
       </div>
-      <span className={`relative z-[1] inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1.5 text-[9px] font-bold ${statusClass(model.status)}`}><i className="h-1.5 w-1.5 rounded-full bg-current" />{statusName(model.status)}</span>
+      <div className="relative z-[1] flex flex-wrap items-center gap-2">
+        <span className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1.5 text-[9px] font-bold ${statusClass(model.status)}`}><i className="h-1.5 w-1.5 rounded-full bg-current" />{statusName(model.status)}</span>
+        {model.status === "draft" && <button type="button" onClick={approve} disabled={pending} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#246f64] px-3 text-[10px] font-bold text-white disabled:opacity-50" data-testid="button-approve-platform-model"><BadgeCheck className="h-3.5 w-3.5" />Phê duyệt</button>}
+        {model.status === "draft" && <button type="button" onClick={removeUnused} disabled={pending} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#e8d8d1] bg-[#fffaf7] px-3 text-[10px] font-bold text-[#9b6654] disabled:opacity-50" data-testid="button-delete-platform-model"><Trash2 className="h-3.5 w-3.5" />Xóa nếu chưa liên kết</button>}
+      </div>
     </div>
     {feedback && <div className="mb-3"><Feedback message={feedback} error={feedbackError} /></div>}
     <div className="model-tabs mb-3" role="tablist" aria-label="Các phần hồ sơ mô hình">
       <button type="button" role="tab" aria-selected={section === "profile"} onClick={() => { setSection("profile"); setFeedback(""); }} data-testid="tab-model-profile">Tổng quan</button>
-      {ARRAY_SECTIONS.map((item) => <button key={item.id} type="button" role="tab" aria-selected={section === item.id} onClick={() => { setSection(item.id); setFeedback(""); }} data-testid={`tab-model-${item.id}`}>{item.label}</button>)}
+      {visibleSections.map((item) => <button key={item.id} type="button" role="tab" aria-selected={section === item.id} onClick={() => { setSection(item.id); setFeedback(""); }} data-testid={`tab-model-${item.id}`}>{item.label}</button>)}
     </div>
     <form onSubmit={submit} className="model-surface p-4 sm:p-5">
       {section === "profile" && profile && <div className="max-w-4xl">
-        <SectionHeading title="Thông tin vận hành" description="Các trường mô tả của mô hình chuẩn. Mã mô hình là cố định và không thể thay đổi." />
+        <SectionHeading title="Master data và quản trị phiên bản" description="Mã định danh ổn định; mỗi lần lưu tạo phiên bản có hiệu lực riêng. Bản nháp phải được duyệt trước khi cấp quyền." />
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Mã mô hình"><div className="flex h-[38px] items-center rounded-lg border border-[#e0e9e2] bg-[#f6f9f5] px-3 font-mono text-[10px] text-[#648078]">{model.modelCode}</div></Field>
-          <Field label="Trạng thái"><select className="model-data-input" value={profile.status} onChange={(event) => setProfile({ ...profile, status: event.target.value as PlatformWashModelUpdate["status"] })} data-testid="select-platform-model-status"><option value="active">Đang hoạt động</option><option value="suspended">Tạm ngưng</option></select></Field>
+          <Field label="Trạng thái sử dụng"><select className="model-data-input" value={profile.status ?? model.status} onChange={(event) => setProfile({ ...profile, status: event.target.value as PlatformWashModelUpdate["status"] })} data-testid="select-platform-model-status">
+            {model.status === "draft" && <option value="draft">Bản nháp</option>}
+            {model.status !== "draft" && <option value="active">Đang hoạt động</option>}
+            {model.status !== "draft" && <option value="inactive">Tạm ngưng</option>}
+            {model.status !== "draft" && <option value="suspended">Tạm ngưng (cũ)</option>}
+            {model.status !== "retired" && <option value="retired">Ngừng vĩnh viễn</option>}
+            {model.status === "retired" && <option value="retired">Ngừng vĩnh viễn</option>}
+          </select></Field>
           <Field label="Tên mô hình"><input required maxLength={200} className="model-data-input" value={profile.modelName ?? ""} onChange={(event) => setProfile({ ...profile, modelName: event.target.value })} data-testid="input-platform-model-name" /></Field>
+          <Field label="Nhóm mô hình"><input required maxLength={80} className="model-data-input" value={profile.category ?? ""} onChange={(event) => setProfile({ ...profile, category: event.target.value })} data-testid="input-platform-model-category" /></Field>
+          <Field label="Biểu tượng"><input maxLength={80} className="model-data-input" value={profile.icon ?? ""} onChange={(event) => setProfile({ ...profile, icon: event.target.value })} placeholder="Droplets, CarFront…" data-testid="input-platform-model-icon" /></Field>
+          <Field label="Thời lượng dự kiến (phút)"><input type="number" min={1} max={1440} className="model-data-input" value={profile.estimatedDurationMinutes ?? ""} onChange={(event) => setProfile({ ...profile, estimatedDurationMinutes: event.target.value === "" ? null : Number(event.target.value) })} data-testid="input-platform-model-duration" /></Field>
           <Field label="Phương pháp định giá"><input maxLength={500} className="model-data-input" value={profile.pricingMethod ?? ""} onChange={(event) => setProfile({ ...profile, pricingMethod: event.target.value })} data-testid="input-platform-model-pricing-method" /></Field>
+          <Field label="Ngày hiệu lực từ"><input required type="date" className="model-data-input" value={profile.effectiveFrom ?? model.effectiveFrom} onChange={(event) => setProfile({ ...profile, effectiveFrom: event.target.value })} data-testid="input-platform-model-effective-from" /></Field>
+          <Field label="Ngày hiệu lực đến"><input type="date" className="model-data-input" value={profile.effectiveTo ?? ""} onChange={(event) => setProfile({ ...profile, effectiveTo: event.target.value || null })} data-testid="input-platform-model-effective-to" /></Field>
           <Field label="Mô tả" className="sm:col-span-2"><textarea rows={3} maxLength={2000} className="model-data-input" value={profile.description ?? ""} onChange={(event) => setProfile({ ...profile, description: event.target.value })} data-testid="input-platform-model-description" /></Field>
           <Field label="Phương pháp vận hành" className="sm:col-span-2"><textarea rows={4} maxLength={2000} className="model-data-input" value={profile.operatingMethod ?? ""} onChange={(event) => setProfile({ ...profile, operatingMethod: event.target.value })} data-testid="input-platform-model-operating-method" /></Field>
+          <Field label="Ghi chú phiên bản" className="sm:col-span-2"><input maxLength={1000} className="model-data-input" value={changeNote} onChange={(event) => setChangeNote(event.target.value)} placeholder="Ví dụ: Bổ sung quy trình chăm sóc xe điện" data-testid="input-platform-model-change-note" /></Field>
+        </div>
+        <div className="mt-5 rounded-xl border border-[#e2ebe4] bg-[#f9fbf8] p-4">
+          <SectionHeading title="Nhóm cấu hình áp dụng" description="Tắt nhóm không dùng để ẩn khỏi màn hình cấu hình; dữ liệu đã lưu vẫn được giữ nguyên." />
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {[...ARRAY_SECTIONS.map(({ id, label }) => ({ id, label })), { id: "facilityRequirements", label: "Yêu cầu mặt bằng" }, { id: "programCompatibility", label: "Chương trình tương thích" }, { id: "integrationConfiguration", label: "Tích hợp ANPR / PLC / thanh toán" }].map((item) => <ToggleField key={item.id} label={item.label} checked={enabledSections.includes(item.id)} onChange={(checked) => setProfile({ ...profile, configurationSections: checked ? [...new Set([...enabledSections, item.id])] : enabledSections.filter((sectionId) => sectionId !== item.id) })} testId={`toggle-model-section-${item.id}`} />)}
+          </div>
+        </div>
+        <div className="mt-5 grid gap-4 lg:grid-cols-3">
+          <Field label="Yêu cầu mặt bằng (JSON)"><textarea rows={7} className="model-data-input font-mono text-[10px]" value={facilityRequirementsText} onChange={(event) => setFacilityRequirementsText(event.target.value)} placeholder='{"areaSqm": 120, "waterSupply": true}' data-testid="textarea-model-facility-requirements" /></Field>
+          <Field label="Mã chương trình tương thích (phân cách bằng dấu phẩy)"><textarea rows={7} className="model-data-input font-mono text-[10px]" value={programCodesText} onChange={(event) => setProgramCodesText(event.target.value)} placeholder="WELCOME_2026, MEMBER_PLUS" data-testid="textarea-model-program-codes" /></Field>
+          <Field label="Cấu hình tích hợp (JSON)"><textarea rows={7} className="model-data-input font-mono text-[10px]" value={integrationConfigurationText} onChange={(event) => setIntegrationConfigurationText(event.target.value)} placeholder='{"anpr": {"enabled": false}, "machineController": {"enabled": false}}' data-testid="textarea-model-integrations" /></Field>
+        </div>
+        <div className="mt-5 rounded-xl border border-[#e2ebe4] bg-white p-4">
+          <SectionHeading title="Lịch sử phiên bản" description="Lưu dấu nội dung, thời điểm hiệu lực và phê duyệt; đơn hàng đã hoàn tất không bị ghi đè." />
+          {model.versions.length ? <div className="space-y-2">{model.versions.map((version) => <div key={`${version.version}-${version.createdAt}`} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-[#f8faf7] px-3 py-2.5"><span className="text-[10px] font-bold text-[#46655a]">v{version.version} · {version.changeNote || "Cập nhật cấu hình"}</span><span className="text-[9px] text-[#829188]">{statusName(version.approvalStatus)} · Hiệu lực {formatDate(version.effectiveFrom)} · {formatDate(version.createdAt)}</span></div>)}</div> : <p className="text-[10px] text-[#87968d]">Chưa có lịch sử trước khi bật quản lý phiên bản; phiên bản hiện tại là v{model.currentVersion}.</p>}
         </div>
       </div>}
       {activeSection && !drafts && <ModelLoading label="Đang chuẩn bị biểu mẫu" />}
@@ -640,7 +818,7 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
         {feedback && feedbackError && <div role="alert" className="mt-3"><Feedback message={feedback} error /></div>}
       </div>}
       <div className="mt-5 flex flex-col-reverse gap-2 border-t border-[#edf1ec] pt-4 sm:flex-row sm:items-center sm:justify-between">
-        <span className="text-[9px] text-[#8a9991]">Thay đổi được lưu trực tiếp vào master data nền tảng.</span>
+        <span className="text-[9px] text-[#8a9991]">{model.status === "draft" ? "Bản nháp chưa thể gán cho đối tác hoặc site." : "Thay đổi trên mô hình đang hoạt động sẽ áp dụng theo phiên bản mới và được ghi lịch sử."}</span>
         <button type="submit" disabled={pending || (section === "profile" && !profile) || (section !== "profile" && !drafts) || ((section === "serviceCompatibilities" || section === "pricingRules") && (servicesQuery.isLoading || servicesQuery.isError))} className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-[#246f64] px-4 text-[10px] font-bold text-white hover:bg-[#1c5e56] disabled:cursor-wait disabled:opacity-60" data-testid="button-save-model-master">
           {pending ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : <Save className="h-3.5 w-3.5" />}{pending ? "Đang lưu…" : "Lưu cấu hình"}
         </button>
@@ -680,6 +858,7 @@ function InlineNotice({ message }: { message: string }) {
 export function PartnerModelPermissionsPage() {
   const client = useQueryClient();
   const partnersQuery = useListPartners({ query: { queryKey: getListPartnersQueryKey() } });
+  const modelsQuery = useGetPlatformWashModels({ query: { queryKey: getGetPlatformWashModelsQueryKey() } });
   const permissionsQuery = useListPartnerWashModelPermissions(undefined, {
     query: { queryKey: getListPartnerWashModelPermissionsQueryKey(), refetchOnMount: "always" },
   });
@@ -688,7 +867,7 @@ export function PartnerModelPermissionsPage() {
   const [partnerId, setPartnerId] = useState("");
   const [search, setSearch] = useState("");
   const [showGrantForm, setShowGrantForm] = useState(false);
-  const [grantModel, setGrantModel] = useState<ModelCode>("SELF_WASH");
+  const [grantModel, setGrantModel] = useState<ModelCode>("");
   const [validFrom, setValidFrom] = useState(new Date().toISOString().slice(0, 10));
   const [validTo, setValidTo] = useState("");
   const [revoking, setRevoking] = useState<PartnerWashModelPermission | null>(null);
@@ -698,6 +877,7 @@ export function PartnerModelPermissionsPage() {
   const [isError, setIsError] = useState(false);
   const permissions = permissionsQuery.data?.permissions ?? [];
   const partners = partnersQuery.data ?? [];
+  const availableModels = (modelsQuery.data ?? []).filter((model) => model.status === "active" && model.approvalStatus === "approved");
   const selectedPermissions = useMemo(() => permissions
     .filter((permission) => !partnerId || permission.partnerId === partnerId)
     .filter((permission) => `${permission.partnerName} ${permission.modelName} ${permission.platformModelCode} ${permission.permissionStatus}`.toLowerCase().includes(search.trim().toLowerCase()))
@@ -709,7 +889,7 @@ export function PartnerModelPermissionsPage() {
   };
   const beginGrant = () => {
     setFeedback("");
-    setGrantModel("SELF_WASH");
+    setGrantModel(availableModels[0]?.modelCode ?? "");
     setValidFrom(new Date().toISOString().slice(0, 10));
     setValidTo("");
     setShowGrantForm(true);
@@ -731,7 +911,7 @@ export function PartnerModelPermissionsPage() {
       onSuccess: () => {
         refresh();
         setShowGrantForm(false);
-        setFeedback(`Đã cấp quyền ${MODEL_NAMES[grantModel]}.`);
+        setFeedback(`Đã cấp quyền ${availableModels.find((model) => model.modelCode === grantModel)?.modelName ?? grantModel}.`);
         setIsError(false);
       },
       onError: (error) => { setFeedback(`Không thể cấp quyền. ${errorText(error)}`); setIsError(true); },
@@ -755,8 +935,8 @@ export function PartnerModelPermissionsPage() {
   return <ModelShell>
     <div className="mb-3"><Link href="/configuration/wash-models" className="inline-flex items-center gap-2 text-[10px] font-bold text-[#518276]" data-testid="link-back-model-list"><ArrowLeft className="h-3.5 w-3.5" /> Danh mục mô hình</Link></div>
     <div className="model-hero mb-4 flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-end sm:p-6">
-      <div className="relative z-[1]"><p className="model-kicker">Quản trị nền tảng / Phân quyền</p><h1 className="mt-2 text-2xl font-bold tracking-[-.045em] text-[#1d3939]">Quyền mô hình theo đối tác</h1><p className="mt-2 max-w-2xl text-xs leading-5 text-[#6b8078]">Cấp hoặc thu hồi quyền sử dụng một trong hai mô hình chuẩn. Mọi lần cấp quyền vẫn được lưu trong lịch sử.</p></div>
-      <button type="button" onClick={beginGrant} disabled={!partners.length} className="relative z-[1] inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-[#246f64] px-3.5 text-[10px] font-bold text-white hover:bg-[#1c5e56] disabled:opacity-50" data-testid="button-open-grant-model-permission"><Plus className="h-3.5 w-3.5" /> Cấp quyền</button>
+      <div className="relative z-[1]"><p className="model-kicker">Quản trị nền tảng / Phân quyền</p><h1 className="mt-2 text-2xl font-bold tracking-[-.045em] text-[#1d3939]">Quyền mô hình theo đối tác</h1><p className="mt-2 max-w-2xl text-xs leading-5 text-[#6b8078]">Chỉ mô hình đã được duyệt và đang hoạt động mới có thể cấp quyền. Lịch sử cấp, thu hồi luôn được giữ nguyên.</p></div>
+      <button type="button" onClick={beginGrant} disabled={!partners.length || !availableModels.length} className="relative z-[1] inline-flex min-h-9 items-center justify-center gap-2 rounded-lg bg-[#246f64] px-3.5 text-[10px] font-bold text-white hover:bg-[#1c5e56] disabled:opacity-50" data-testid="button-open-grant-model-permission"><Plus className="h-3.5 w-3.5" /> Cấp quyền</button>
     </div>
     {feedback && <div className="mb-3"><Feedback message={feedback} error={isError} /></div>}
     <div className="mb-3 grid gap-2 sm:grid-cols-3">
@@ -766,13 +946,13 @@ export function PartnerModelPermissionsPage() {
     </div>
     {showGrantForm && <form onSubmit={grant} className="mb-3 rounded-xl border border-[#cfe2d5] bg-[#f7fbf6] p-4 sm:p-5" data-testid="form-grant-model-permission">
       <div className="mb-4 flex items-start justify-between gap-4"><div><p className="model-kicker">Cấp quyền mới</p><h2 className="mt-1 text-sm font-bold text-[#33534a]">Chọn đối tác và mô hình chuẩn</h2></div><button type="button" onClick={() => setShowGrantForm(false)} className="rounded-md p-1.5 text-[#7d9185] hover:bg-white" aria-label="Đóng biểu mẫu"><X className="h-4 w-4" /></button></div>
-      {partnersQuery.isLoading ? <div className="h-10 animate-pulse rounded-md bg-[#e8f0e9]" /> : partnersQuery.isError ? <QueryState loading={false} error={partnersQuery.error} onRetry={() => void partnersQuery.refetch()} /> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {partnersQuery.isLoading || modelsQuery.isLoading ? <div className="h-10 animate-pulse rounded-md bg-[#e8f0e9]" /> : partnersQuery.isError ? <QueryState loading={false} error={partnersQuery.error} onRetry={() => void partnersQuery.refetch()} /> : modelsQuery.isError ? <QueryState loading={false} error={modelsQuery.error} onRetry={() => void modelsQuery.refetch()} /> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Đối tác"><select required value={partnerId} onChange={(event) => setPartnerId(event.target.value)} className="model-data-input" data-testid="select-permission-partner"><option value="">Chọn đối tác</option>{partners.map((partner) => <option key={partner.id} value={partner.id}>{partner.partnerName} · {partner.partnerCode}</option>)}</select></Field>
-        <Field label="Mô hình"><select value={grantModel} onChange={(event) => setGrantModel(event.target.value as ModelCode)} className="model-data-input" data-testid="select-permission-model"><option value="SELF_WASH">Rửa tự phục vụ</option><option value="AUTOMATIC_WASH">Rửa tự động</option></select></Field>
+        <Field label="Mô hình"><select required value={grantModel} onChange={(event) => setGrantModel(event.target.value)} className="model-data-input" data-testid="select-permission-model"><option value="">Chọn mô hình đã duyệt</option>{availableModels.map((model) => <option key={model.modelCode} value={model.modelCode}>{model.modelName} · {model.modelCode}</option>)}</select></Field>
         <Field label="Có hiệu lực từ"><input required type="date" value={validFrom} onChange={(event) => setValidFrom(event.target.value)} className="model-data-input" data-testid="input-permission-valid-from" /></Field>
         <Field label="Có hiệu lực đến (không bắt buộc)"><input type="date" min={validFrom} value={validTo} onChange={(event) => setValidTo(event.target.value)} className="model-data-input" data-testid="input-permission-valid-to" /></Field>
       </div>}
-      <div className="mt-4 flex flex-wrap justify-end gap-2"><button type="button" onClick={() => setShowGrantForm(false)} className="rounded-lg border border-[#d9e5dd] bg-white px-3 py-2 text-[10px] font-bold text-[#648076]">Hủy</button><button type="submit" disabled={createPermission.isPending || partnersQuery.isLoading} className="inline-flex items-center gap-2 rounded-lg bg-[#246f64] px-3.5 py-2 text-[10px] font-bold text-white disabled:opacity-60" data-testid="button-submit-model-permission"><Check className="h-3.5 w-3.5" />{createPermission.isPending ? "Đang cấp…" : "Xác nhận cấp quyền"}</button></div>
+      <div className="mt-4 flex flex-wrap justify-end gap-2"><button type="button" onClick={() => setShowGrantForm(false)} className="rounded-lg border border-[#d9e5dd] bg-white px-3 py-2 text-[10px] font-bold text-[#648076]">Hủy</button><button type="submit" disabled={createPermission.isPending || partnersQuery.isLoading || modelsQuery.isLoading || !grantModel} className="inline-flex items-center gap-2 rounded-lg bg-[#246f64] px-3.5 py-2 text-[10px] font-bold text-white disabled:opacity-60" data-testid="button-submit-model-permission"><Check className="h-3.5 w-3.5" />{createPermission.isPending ? "Đang cấp…" : "Xác nhận cấp quyền"}</button></div>
     </form>}
     <Panel className="overflow-hidden">
       <div className="flex flex-col gap-3 border-b border-[#e5ece7] p-4 sm:flex-row sm:items-end sm:justify-between">

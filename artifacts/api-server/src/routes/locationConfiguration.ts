@@ -196,6 +196,7 @@ router.post(
         .where(and(
           eq(platformWashModelsTable.modelCode, parsed.data.platformModelCode),
           eq(platformWashModelsTable.status, "active"),
+          eq(platformWashModelsTable.approvalStatus, "approved"),
         ))
         .limit(1);
       if (!platformModel) {
@@ -245,6 +246,7 @@ router.patch(
           .where(and(
             eq(platformWashModelsTable.modelCode, parsed.data.platformModelCode),
             eq(platformWashModelsTable.status, "active"),
+            eq(platformWashModelsTable.approvalStatus, "approved"),
           ))
           .limit(1);
         if (!platformModel) {

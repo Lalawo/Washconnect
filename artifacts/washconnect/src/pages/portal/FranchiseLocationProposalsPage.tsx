@@ -68,7 +68,7 @@ const schema = z.object({
   expectedDailyCapacity: z.coerce.number().int().min(1).max(100000),
   latitude: optionalLatitudeText,
   longitude: optionalLongitudeText,
-  platformModelCodes: z.array(z.enum(["SELF_WASH", "AUTOMATIC_WASH"])).min(1, "Chọn ít nhất một mô hình rửa.").max(2, "Mỗi site chỉ chọn tối đa hai mô hình chuẩn."),
+  platformModelCodes: z.array(z.string().min(2)).min(1, "Chọn ít nhất một mô hình rửa."),
   provinceId: z.string().min(1, "Chọn tỉnh / thành."),
   districtId: z.string(),
   wardId: z.string(),

@@ -1147,29 +1147,47 @@ paths:
     get:
       operationId: getPlatformWashModels
       tags: [tenancy]
-      summary: Get fixed platform wash models and their configuration
+      summary: Get dynamic platform wash models and their configuration
       responses:
         "200":
-          description: Fixed wash model definitions
+          description: Wash model definitions and configuration
           content:
             application/json:
               schema:
                 type: array
                 items:
                   $ref: "#/components/schemas/PlatformWashModelConfiguration"
+    post:
+      operationId: createPlatformWashModel
+      tags: [tenancy]
+      summary: Create a draft platform wash model
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlatformWashModelCreate"
+      responses:
+        "201":
+          description: Draft wash model created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformWashModelConfiguration"
+        "409":
+          description: Model code is already in use
 
   /v1/tenancy/platform-wash-models/{modelCode}:
     patch:
       operationId: updatePlatformWashModel
       tags: [tenancy]
-      summary: Update a fixed platform wash model
+      summary: Update a platform wash model profile
       parameters:
         - name: modelCode
           in: path
           required: true
           schema:
             type: string
-            enum: [SELF_WASH, AUTOMATIC_WASH]
       requestBody:
         required: true
         content:
@@ -1188,14 +1206,13 @@ paths:
     put:
       operationId: updatePlatformWashModelConfiguration
       tags: [tenancy]
-      summary: Replace the normalized configuration for a fixed wash model
+      summary: Save the configuration for a platform wash model
       parameters:
         - name: modelCode
           in: path
           required: true
           schema:
             type: string
-            enum: [SELF_WASH, AUTOMATIC_WASH]
       requestBody:
         required: true
         content:
@@ -1209,6 +1226,64 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/PlatformWashModelConfiguration"
+    delete:
+      operationId: deletePlatformWashModel
+      tags: [tenancy]
+      summary: Delete an unused wash model
+      parameters:
+        - name: modelCode
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "204":
+          description: Unreferenced wash model deleted
+        "409":
+          description: Wash model is used by sites, partners, or proposals
+
+  /v1/tenancy/platform-wash-models/{modelCode}/duplicate:
+    post:
+      operationId: duplicatePlatformWashModel
+      tags: [tenancy]
+      summary: Duplicate a wash model into a draft
+      parameters:
+        - name: modelCode
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlatformWashModelDuplicate"
+      responses:
+        "201":
+          description: Draft duplicate created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformWashModelConfiguration"
+
+  /v1/tenancy/platform-wash-models/{modelCode}/approve:
+    post:
+      operationId: approvePlatformWashModel
+      tags: [tenancy]
+      summary: Approve and activate a draft wash model version
+      parameters:
+        - name: modelCode
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: Wash model version approved and activated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformWashModelConfiguration"
+        "409":
+          description: Model is not ready to be approved
 
   /v1/tenancy/partner-wash-model-permissions:
     get:
@@ -2072,7 +2147,7 @@ paths:
         - name: modelCode
           in: path
           required: true
-          schema: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+          schema: { type: string }
       requestBody:
         required: true
         content:
@@ -9197,10 +9272,10 @@ components:
         washModelId: { type: ["string", "null"], format: uuid }
         washModelCode: { type: ["string", "null"] }
         washModelName: { type: ["string", "null"] }
-        platformModelCode: { type: [string, "null"], enum: [SELF_WASH, AUTOMATIC_WASH, null] }
+        platformModelCode: { type: [string, "null"] }
         platformModelCodes:
           type: array
-          items: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+          items: { type: string }
         washModels:
           type: array
           items:
@@ -9267,7 +9342,7 @@ components:
       type: object
       required: [platformModelCode, modelName, approvalStatus, reviewNotes, approvedAt, revisionNumber]
       properties:
-        platformModelCode: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+        platformModelCode: { type: string }
         modelName: { type: string }
         approvalStatus: { type: string, enum: [submitted, under_review, needs_revision, approved, rejected] }
         reviewNotes: { type: string }
@@ -9355,8 +9430,7 @@ components:
         platformModelCodes:
           type: array
           minItems: 1
-          maxItems: 2
-          items: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+          items: { type: string }
         provinceId: { type: string, format: uuid }
         districtId: { type: ["string", "null"], format: uuid }
         wardId: { type: ["string", "null"], format: uuid }
@@ -9417,8 +9491,7 @@ components:
         platformModelCodes:
           type: array
           minItems: 1
-          maxItems: 2
-          items: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+          items: { type: string }
         provinceId: { type: string, format: uuid }
         districtId: { type: ["string", "null"], format: uuid }
         wardId: { type: ["string", "null"], format: uuid }
@@ -10210,7 +10283,7 @@ components:
         maxGrossWeightKg: { type: ["integer", "null"] }
         supportedWashModels:
           type: array
-          items: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+          items: { type: string }
         requiresManualInspection: { type: boolean }
         oversized: { type: boolean }
         handlingNotes: { type: string }
@@ -10238,7 +10311,7 @@ components:
         heightMm: { type: ["integer", "null"], minimum: 1, maximum: 8000 }
         maxPayloadKg: { type: ["integer", "null"], minimum: 1, maximum: 100000 }
         maxGrossWeightKg: { type: ["integer", "null"], minimum: 1, maximum: 100000 }
-        supportedWashModels: { type: array, minItems: 1, uniqueItems: true, items: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] } }
+        supportedWashModels: { type: array, minItems: 1, uniqueItems: true, items: { type: string } }
         requiresManualInspection: { type: boolean }
         oversized: { type: boolean }
         handlingNotes: { type: string, maxLength: 1000 }
@@ -10263,7 +10336,7 @@ components:
         heightMm: { type: ["integer", "null"], minimum: 1, maximum: 8000 }
         maxPayloadKg: { type: ["integer", "null"], minimum: 1, maximum: 100000 }
         maxGrossWeightKg: { type: ["integer", "null"], minimum: 1, maximum: 100000 }
-        supportedWashModels: { type: array, minItems: 1, uniqueItems: true, items: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] } }
+        supportedWashModels: { type: array, minItems: 1, uniqueItems: true, items: { type: string } }
         requiresManualInspection: { type: boolean }
         oversized: { type: boolean }
         handlingNotes: { type: string, maxLength: 1000 }
@@ -10361,7 +10434,6 @@ components:
         modelCode: { type: string }
         platformModelCode:
           type: [string, "null"]
-          enum: [SELF_WASH, AUTOMATIC_WASH, null]
         modelName: { type: string }
         description: { type: string }
         status: { type: string, enum: [active, suspended] }
@@ -10373,7 +10445,7 @@ components:
       required: [modelCode, platformModelCode, modelName]
       properties:
         modelCode: { type: string, minLength: 2, maxLength: 50 }
-        platformModelCode: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+        platformModelCode: { type: string }
         modelName: { type: string, minLength: 2, maxLength: 200 }
         description: { type: string, maxLength: 1000 }
 
@@ -10381,21 +10453,37 @@ components:
       type: object
       minProperties: 1
       properties:
-        platformModelCode: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+        platformModelCode: { type: string }
         modelName: { type: string, minLength: 2, maxLength: 200 }
         description: { type: string, maxLength: 1000 }
         status: { type: string, enum: [active, suspended] }
 
     PlatformWashModelConfiguration:
       type: object
-      required: [modelCode, modelName, description, operatingMethod, pricingMethod, status, vehicleTypes, equipmentRequirements, bayRequirements, serviceCompatibilities, pricingRules, workflowTemplates, qcTemplates]
+      required: [modelCode, modelName, description, category, icon, operatingMethod, estimatedDurationMinutes, pricingMethod, configurationSections, facilityRequirements, programCodes, integrationConfiguration, status, approvalStatus, currentVersion, effectiveFrom, effectiveTo, vehicleTypes, equipmentRequirements, bayRequirements, serviceCompatibilities, pricingRules, workflowTemplates, qcTemplates, versions]
       properties:
-        modelCode: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+        modelCode: { type: string }
         modelName: { type: string }
         description: { type: string }
+        category: { type: string }
+        icon: { type: string }
         operatingMethod: { type: string }
+        estimatedDurationMinutes: { type: ["integer", "null"], minimum: 1 }
         pricingMethod: { type: string }
-        status: { type: string, enum: [active, suspended] }
+        configurationSections:
+          type: array
+          items: { type: string }
+        facilityRequirements: { type: object, additionalProperties: true }
+        programCodes:
+          type: array
+          items: { type: string }
+        integrationConfiguration: { type: object, additionalProperties: true }
+        status: { type: string, enum: [draft, active, inactive, retired, suspended] }
+        approvalStatus: { type: string, enum: [draft, submitted, approved, returned] }
+        currentVersion: { type: integer, minimum: 1 }
+        effectiveFrom: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        effectiveTo: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        approvedAt: { type: ["string", "null"], format: date-time }
         vehicleTypes:
           type: array
           items: { $ref: "#/components/schemas/WashModelVehicleTypeCapability" }
@@ -10417,6 +10505,54 @@ components:
         qcTemplates:
           type: array
           items: { $ref: "#/components/schemas/WashModelQcCheck" }
+        versions:
+          type: array
+          items: { $ref: "#/components/schemas/PlatformWashModelVersion" }
+
+    PlatformWashModelCreate:
+      type: object
+      required: [modelCode, modelName, category]
+      properties:
+        modelCode: { type: string, minLength: 2, maxLength: 50, pattern: "^[A-Za-z0-9][A-Za-z0-9_-]*$" }
+        modelName: { type: string, minLength: 2, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        category: { type: string, minLength: 2, maxLength: 80 }
+        icon: { type: string, maxLength: 80 }
+        operatingMethod: { type: string, maxLength: 2000 }
+        estimatedDurationMinutes: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
+        pricingMethod: { type: string, maxLength: 500 }
+        configurationSections:
+          type: array
+          uniqueItems: true
+          items: { type: string }
+        facilityRequirements: { type: object, additionalProperties: true }
+        programCodes:
+          type: array
+          uniqueItems: true
+          items: { type: string }
+        integrationConfiguration: { type: object, additionalProperties: true }
+        effectiveFrom: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        cloneFromModelCode: { type: string }
+
+    PlatformWashModelDuplicate:
+      type: object
+      required: [modelCode, modelName]
+      properties:
+        modelCode: { type: string, minLength: 2, maxLength: 50, pattern: "^[A-Za-z0-9][A-Za-z0-9_-]*$" }
+        modelName: { type: string, minLength: 2, maxLength: 200 }
+        effectiveFrom: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+
+    PlatformWashModelVersion:
+      type: object
+      required: [version, approvalStatus, effectiveFrom, effectiveTo, changeNote, createdAt, approvedAt]
+      properties:
+        version: { type: integer, minimum: 1 }
+        approvalStatus: { type: string, enum: [draft, submitted, approved, returned, superseded] }
+        effectiveFrom: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        effectiveTo: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        changeNote: { type: string }
+        createdAt: { type: string, format: date-time }
+        approvedAt: { type: ["string", "null"], format: date-time }
 
     PlatformWashModelUpdate:
       type: object
@@ -10424,13 +10560,28 @@ components:
       properties:
         modelName: { type: string, minLength: 2, maxLength: 200 }
         description: { type: string, maxLength: 2000 }
+        category: { type: string, minLength: 2, maxLength: 80 }
+        icon: { type: string, maxLength: 80 }
         operatingMethod: { type: string, maxLength: 2000 }
+        estimatedDurationMinutes: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
         pricingMethod: { type: string, maxLength: 500 }
-        status: { type: string, enum: [active, suspended] }
+        configurationSections:
+          type: array
+          uniqueItems: true
+          items: { type: string }
+        facilityRequirements: { type: object, additionalProperties: true }
+        programCodes:
+          type: array
+          uniqueItems: true
+          items: { type: string }
+        integrationConfiguration: { type: object, additionalProperties: true }
+        effectiveFrom: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        effectiveTo: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        status: { type: string, enum: [draft, active, inactive, retired, suspended] }
+        changeNote: { type: string, maxLength: 1000 }
 
     PlatformWashModelConfigurationInput:
       type: object
-      required: [vehicleTypes, equipmentRequirements, bayRequirements, serviceCompatibilities, pricingRules, workflowTemplates, qcTemplates]
       properties:
         vehicleTypes:
           type: array
@@ -10578,7 +10729,7 @@ components:
         id: { type: string, format: uuid }
         partnerId: { type: string, format: uuid }
         partnerName: { type: string }
-        platformModelCode: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+        platformModelCode: { type: string }
         modelName: { type: string }
         permissionStatus: { type: string, enum: [active, inactive] }
         validFrom: { type: string, format: date-time }
@@ -10598,7 +10749,7 @@ components:
       type: object
       required: [platformModelCode, validFrom]
       properties:
-        platformModelCode: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+        platformModelCode: { type: string }
         validFrom: { type: string, format: date-time }
         validTo: { type: ["string", "null"], format: date-time }
 
@@ -10614,7 +10765,7 @@ components:
       type: object
       required: [platformModelCode, modelName, description, operatingMethod, pricingMethod]
       properties:
-        platformModelCode: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+        platformModelCode: { type: string }
         modelName: { type: string }
         description: { type: string }
         operatingMethod: { type: string }
@@ -10688,7 +10839,7 @@ components:
       type: object
       required: [platformModelCode, vehicleTypeCode, status, notes]
       properties:
-        platformModelCode: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+        platformModelCode: { type: string }
         vehicleTypeCode: { type: string, enum: [MOTORCYCLE, CAR] }
         status: { type: string, enum: [active, suspended] }
         notes: { type: string, maxLength: 500 }
@@ -10785,7 +10936,7 @@ components:
           items: { type: string, format: uuid }
         washModelCodes:
           type: array
-          items: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+          items: { type: string }
         vehicleTypeCodes:
           type: array
           items: { type: string, enum: [MOTORCYCLE, CAR] }

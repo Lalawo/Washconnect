@@ -1,6 +1,12 @@
 import { Router, type IRouter } from "express";
-import { and, asc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
+import { and, arrayContains, asc, desc, eq, gte, inArray, isNull, lte, or } from "drizzle-orm";
 import {
+  ApprovePlatformWashModelParams,
+  ApprovePlatformWashModelResponse,
+  CreatePlatformWashModelBody,
+  DeletePlatformWashModelParams,
+  DuplicatePlatformWashModelBody,
+  DuplicatePlatformWashModelParams,
   CreatePartnerWashModelPermissionBody,
   CreatePartnerWashModelPermissionParams,
   GetPlatformWashModelsResponse,
@@ -23,6 +29,11 @@ import {
   partnerWashModelPermissionsTable,
   partnersTable,
   platformWashModelsTable,
+  platformWashModelVersionsTable,
+  franchiseLocationProposalWashModelsTable,
+  locationWashModelsTable,
+  siteBayWashModelsTable,
+  siteWashModelHistoryTable,
   serviceCatalogItemsTable,
   washModelBayRequirementsTable,
   washModelEquipmentRequirementsTable,
@@ -32,11 +43,26 @@ import {
   washModelVehicleTypesTable,
   washModelWorkflowTemplatesTable,
   vehicleTypesTable,
+  vehicleTypeProfilesTable,
+  washModelsTable,
 } from "@workspace/db";
 import { requirePermission, type AccessContext } from "../lib/access-control";
 import { recordTenancyAudit, scopedPartnerIds } from "./tenancy";
 
 const router: IRouter = Router();
+
+const defaultConfigurationSections = [
+  "vehicleTypes",
+  "facilityRequirements",
+  "bayRequirements",
+  "equipmentRequirements",
+  "serviceCompatibilities",
+  "programCompatibility",
+  "pricingRules",
+  "workflowTemplates",
+  "qcTemplates",
+  "integrationConfiguration",
+];
 
 function getPermissionStateContext(value: typeof partnerWashModelPermissionsTable.$inferSelect) {
   return {
@@ -64,6 +90,7 @@ async function readPlatformModelConfiguration(modelCode: string) {
     pricingRules,
     workflowTemplates,
     qcTemplates,
+    versions,
   ] = await Promise.all([
     db.select({
       vehicleTypeCode: washModelVehicleTypesTable.vehicleTypeCode,
@@ -103,15 +130,39 @@ async function readPlatformModelConfiguration(modelCode: string) {
     db.select().from(washModelQcTemplatesTable)
       .where(eq(washModelQcTemplatesTable.platformModelCode, modelCode))
       .orderBy(asc(washModelQcTemplatesTable.sequence)),
+    db.select({
+      version: platformWashModelVersionsTable.version,
+      approvalStatus: platformWashModelVersionsTable.approvalStatus,
+      effectiveFrom: platformWashModelVersionsTable.effectiveFrom,
+      effectiveTo: platformWashModelVersionsTable.effectiveTo,
+      changeNote: platformWashModelVersionsTable.changeNote,
+      createdAt: platformWashModelVersionsTable.createdAt,
+      approvedAt: platformWashModelVersionsTable.approvedAt,
+    })
+      .from(platformWashModelVersionsTable)
+      .where(eq(platformWashModelVersionsTable.modelCode, modelCode))
+      .orderBy(desc(platformWashModelVersionsTable.version)),
   ]);
 
   return GetPlatformWashModelsResponseItem.parse({
     modelCode: model.modelCode,
     modelName: model.modelName,
     description: model.description,
+    category: model.category,
+    icon: model.icon,
     operatingMethod: model.operatingMethod,
+    estimatedDurationMinutes: model.estimatedDurationMinutes,
     pricingMethod: model.pricingMethod,
+    configurationSections: model.configurationSections,
+    facilityRequirements: model.facilityRequirements,
+    programCodes: model.programCodes,
+    integrationConfiguration: model.integrationConfiguration,
     status: model.status,
+    approvalStatus: model.approvalStatus,
+    currentVersion: model.currentVersion,
+    effectiveFrom: model.effectiveFrom,
+    effectiveTo: model.effectiveTo,
+    approvedAt: model.approvedAt,
     vehicleTypes,
     equipmentRequirements,
     bayRequirements,
@@ -144,7 +195,118 @@ async function readPlatformModelConfiguration(modelCode: string) {
       acceptanceCriteria: item.acceptanceCriteria,
       status: item.status,
     })),
+    versions,
   });
+}
+
+async function recordCurrentVersion(modelCode: string, changeNote: string, createdBy: string | null) {
+  const configuration = await readPlatformModelConfiguration(modelCode);
+  if (!configuration) throw new Error("MODEL_NOT_FOUND");
+  const alreadyRecorded = await db.select({ id: platformWashModelVersionsTable.id })
+    .from(platformWashModelVersionsTable)
+    .where(and(
+      eq(platformWashModelVersionsTable.modelCode, modelCode),
+      eq(platformWashModelVersionsTable.version, configuration.currentVersion),
+    ))
+    .limit(1);
+  if (alreadyRecorded.length) return;
+  const snapshot = JSON.parse(JSON.stringify({ ...configuration, versions: undefined })) as Record<string, unknown>;
+  const isApproved = configuration.approvalStatus === "approved";
+  await db.insert(platformWashModelVersionsTable).values({
+    modelCode,
+    version: configuration.currentVersion,
+    approvalStatus: isApproved ? "approved" : "draft",
+    effectiveFrom: configuration.effectiveFrom,
+    effectiveTo: configuration.effectiveTo,
+    configurationSnapshot: snapshot,
+    changeNote,
+    createdBy,
+    approvedBy: isApproved ? createdBy : null,
+    approvedAt: isApproved ? configuration.approvedAt ?? new Date() : null,
+  });
+}
+
+function normalizeConfiguration(input: ReturnType<typeof UpdatePlatformWashModelConfigurationBody.parse>) {
+  return {
+    vehicleTypes: input.vehicleTypes ?? [],
+    equipmentRequirements: input.equipmentRequirements ?? [],
+    bayRequirements: input.bayRequirements ?? [],
+    serviceCompatibilities: input.serviceCompatibilities ?? [],
+    pricingRules: input.pricingRules ?? [],
+    workflowTemplates: input.workflowTemplates ?? [],
+    qcTemplates: input.qcTemplates ?? [],
+  };
+}
+
+async function createPlatformModel(
+  input: ReturnType<typeof CreatePlatformWashModelBody.parse>,
+  actorId: string | null,
+) {
+  const modelCode = input.modelCode.trim().toUpperCase();
+  const [source] = input.cloneFromModelCode
+    ? await db.select().from(platformWashModelsTable)
+      .where(eq(platformWashModelsTable.modelCode, input.cloneFromModelCode.trim().toUpperCase())).limit(1)
+    : [];
+  if (input.cloneFromModelCode && !source) throw new Error("SOURCE_MODEL_NOT_FOUND");
+
+  const [model] = await db.insert(platformWashModelsTable).values({
+    modelCode,
+    modelName: input.modelName.trim(),
+    description: input.description?.trim() ?? "",
+    category: input.category.trim(),
+    icon: input.icon?.trim() || "Droplets",
+    operatingMethod: input.operatingMethod?.trim() ?? "",
+    estimatedDurationMinutes: input.estimatedDurationMinutes ?? null,
+    pricingMethod: input.pricingMethod?.trim() ?? "",
+    configurationSections: input.configurationSections?.length ? input.configurationSections : defaultConfigurationSections,
+    facilityRequirements: input.facilityRequirements ?? {},
+    programCodes: input.programCodes ?? [],
+    integrationConfiguration: input.integrationConfiguration ?? {},
+    status: "draft",
+    approvalStatus: "draft",
+    currentVersion: 1,
+    effectiveFrom: input.effectiveFrom ?? new Date().toISOString().slice(0, 10),
+    createdBy: actorId,
+  }).returning();
+
+  const [existingWashModel] = await db.select().from(washModelsTable)
+    .where(eq(washModelsTable.modelCode, modelCode)).limit(1);
+  if (!existingWashModel) {
+    await db.insert(washModelsTable).values({
+      modelCode,
+      platformModelCode: modelCode,
+      modelName: model.modelName,
+      description: model.description,
+      status: "suspended",
+    });
+  } else {
+    await db.update(washModelsTable).set({
+      platformModelCode: modelCode,
+      modelName: model.modelName,
+      description: model.description,
+      status: "suspended",
+      updatedAt: new Date(),
+    }).where(eq(washModelsTable.id, existingWashModel.id));
+  }
+
+  if (source) {
+    const sourceConfiguration = await readPlatformModelConfiguration(source.modelCode);
+    if (sourceConfiguration) {
+      const clonedConfiguration = UpdatePlatformWashModelConfigurationBody.parse({
+        vehicleTypes: sourceConfiguration.vehicleTypes,
+        equipmentRequirements: sourceConfiguration.equipmentRequirements,
+        bayRequirements: sourceConfiguration.bayRequirements,
+        serviceCompatibilities: sourceConfiguration.serviceCompatibilities,
+        pricingRules: sourceConfiguration.pricingRules,
+        workflowTemplates: sourceConfiguration.workflowTemplates,
+        qcTemplates: sourceConfiguration.qcTemplates,
+      });
+      const result = await syncWashModelConfiguration(modelCode, normalizeConfiguration(clonedConfiguration));
+      if (result.error) throw new Error(result.error);
+    }
+  }
+  await recordCurrentVersion(modelCode, source ? `Bản sao từ ${source.modelCode}` : "Tạo mô hình mới", actorId);
+  return readPlatformModelConfiguration(modelCode);
 }
 
 async function syncWashModelConfiguration(
@@ -393,6 +555,38 @@ router.get(
   },
 );
 
+router.post(
+  "/v1/tenancy/platform-wash-models",
+  requirePermission("tenancy.write", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    try {
+      const parsed = CreatePlatformWashModelBody.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: parsed.error.message });
+        return;
+      }
+      const context = res.locals.accessContext as AccessContext;
+      const configuration = await createPlatformModel(parsed.data, context.user.id);
+      await recordTenancyAudit(context, "create", "platform_wash_model", parsed.data.modelCode.toUpperCase(), {
+        status: "draft",
+        category: parsed.data.category,
+        clonedFrom: parsed.data.cloneFromModelCode ?? null,
+      });
+      res.status(201).json(configuration);
+    } catch (error) {
+      if ((error as { code?: string })?.code === "23505") {
+        res.status(409).json({ error: "Mã mô hình đã được sử dụng." });
+        return;
+      }
+      if ((error as Error)?.message === "SOURCE_MODEL_NOT_FOUND") {
+        res.status(404).json({ error: "Không tìm thấy mô hình nguồn để sao chép." });
+        return;
+      }
+      next(error);
+    }
+  },
+);
+
 router.patch(
   "/v1/tenancy/platform-wash-models/:modelCode",
   requirePermission("tenancy.write", { platformOnly: true }),
@@ -411,21 +605,67 @@ router.patch(
         res.status(404).json({ error: "Platform wash model not found." });
         return;
       }
+      const requestedStatus = parsed.data.status ?? before.status;
+      if (before.status === "draft" && requestedStatus === "active") {
+        res.status(409).json({ error: "Mô hình nháp cần được duyệt bằng thao tác phê duyệt riêng." });
+        return;
+      }
+      if (before.status === "retired" && requestedStatus !== "retired") {
+        res.status(409).json({ error: "Mô hình đã ngừng vĩnh viễn không thể kích hoạt lại." });
+        return;
+      }
+      if (requestedStatus === "draft" && before.status !== "draft") {
+        res.status(409).json({ error: "Không thể chuyển mô hình đã công bố trở lại trạng thái nháp." });
+        return;
+      }
+      if (before.status === "draft" && requestedStatus !== "draft" && requestedStatus !== "retired") {
+        res.status(409).json({ error: "Chỉ có thể duyệt mô hình nháp hoặc ngừng mô hình." });
+        return;
+      }
+      if (requestedStatus === "active" && before.approvalStatus !== "approved") {
+        res.status(409).json({ error: "Chỉ phiên bản đã được duyệt mới có thể hoạt động." });
+        return;
+      }
+      const context = res.locals.accessContext as AccessContext;
+      const nextVersion = before.currentVersion + 1;
+      const approvedAt = requestedStatus === "active" ? new Date() : before.approvedAt;
       const [updated] = await db.update(platformWashModelsTable).set({
-        ...parsed.data,
-        modelName: parsed.data.modelName?.trim(),
-        description: parsed.data.description?.trim(),
-        operatingMethod: parsed.data.operatingMethod?.trim(),
-        pricingMethod: parsed.data.pricingMethod?.trim(),
+        modelName: parsed.data.modelName?.trim() ?? before.modelName,
+        description: parsed.data.description?.trim() ?? before.description,
+        category: parsed.data.category?.trim() ?? before.category,
+        icon: parsed.data.icon?.trim() ?? before.icon,
+        operatingMethod: parsed.data.operatingMethod?.trim() ?? before.operatingMethod,
+        estimatedDurationMinutes: parsed.data.estimatedDurationMinutes === undefined
+          ? before.estimatedDurationMinutes
+          : parsed.data.estimatedDurationMinutes,
+        pricingMethod: parsed.data.pricingMethod?.trim() ?? before.pricingMethod,
+        configurationSections: parsed.data.configurationSections ?? before.configurationSections,
+        facilityRequirements: parsed.data.facilityRequirements ?? before.facilityRequirements,
+        programCodes: parsed.data.programCodes ?? before.programCodes,
+        integrationConfiguration: parsed.data.integrationConfiguration ?? before.integrationConfiguration,
+        effectiveFrom: parsed.data.effectiveFrom ?? before.effectiveFrom,
+        effectiveTo: parsed.data.effectiveTo === undefined ? before.effectiveTo : parsed.data.effectiveTo,
+        status: requestedStatus,
+        approvalStatus: requestedStatus === "active" ? "approved" : before.approvalStatus,
+        currentVersion: nextVersion,
+        approvedBy: requestedStatus === "active" ? context.user.id : before.approvedBy,
+        approvedAt,
         updatedAt: new Date(),
       }).where(eq(platformWashModelsTable.modelCode, before.modelCode)).returning();
+      await db.update(washModelsTable).set({
+        modelName: updated.modelName,
+        description: updated.description,
+        status: requestedStatus === "active" ? "active" : "suspended",
+        updatedAt: new Date(),
+      }).where(eq(washModelsTable.platformModelCode, before.modelCode));
+      await recordCurrentVersion(before.modelCode, parsed.data.changeNote ?? "Cập nhật hồ sơ mô hình", context.user.id);
       await recordTenancyAudit(
-        res.locals.accessContext as AccessContext,
+        context,
         "update",
         "platform_wash_model",
         before.modelCode,
-        { modelName: updated.modelName, status: updated.status },
-        { modelName: before.modelName, status: before.status },
+        { modelName: updated.modelName, status: updated.status, version: updated.currentVersion },
+        { modelName: before.modelName, status: before.status, version: before.currentVersion },
       );
       const configuration = await readPlatformModelConfiguration(before.modelCode);
       res.json(UpdatePlatformWashModelResponse.parse(configuration));
@@ -447,20 +687,29 @@ router.put(
         res.status(400).json({ error: errorMessage });
         return;
       }
-      const [model] = await db.select({ modelCode: platformWashModelsTable.modelCode })
-        .from(platformWashModelsTable)
+      const [model] = await db.select().from(platformWashModelsTable)
         .where(eq(platformWashModelsTable.modelCode, params.data.modelCode)).limit(1);
       if (!model) {
         res.status(404).json({ error: "Platform wash model not found." });
         return;
       }
-      const result = await syncWashModelConfiguration(params.data.modelCode, parsed.data);
+      if (model.status === "retired") {
+        res.status(409).json({ error: "Không thể chỉnh sửa mô hình đã ngừng vĩnh viễn." });
+        return;
+      }
+      const result = await syncWashModelConfiguration(params.data.modelCode, normalizeConfiguration(parsed.data));
       if (result.error) {
         res.status(400).json({ error: result.error });
         return;
       }
+      await db.update(platformWashModelsTable).set({
+        currentVersion: model.currentVersion + 1,
+        updatedAt: new Date(),
+      }).where(eq(platformWashModelsTable.modelCode, model.modelCode));
+      const context = res.locals.accessContext as AccessContext;
+      await recordCurrentVersion(model.modelCode, "Cập nhật cấu hình vận hành", context.user.id);
       await recordTenancyAudit(
-        res.locals.accessContext as AccessContext,
+        context,
         "update",
         "platform_wash_model_configuration",
         model.modelCode,
@@ -468,6 +717,196 @@ router.put(
       );
       const configuration = await readPlatformModelConfiguration(model.modelCode);
       res.json(UpdatePlatformWashModelConfigurationResponse.parse(configuration));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.post(
+  "/v1/tenancy/platform-wash-models/:modelCode/duplicate",
+  requirePermission("tenancy.write", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    try {
+      const params = DuplicatePlatformWashModelParams.safeParse(req.params);
+      const parsed = DuplicatePlatformWashModelBody.safeParse(req.body);
+      if (!params.success || !parsed.success) {
+        res.status(400).json({ error: !params.success ? params.error.message : parsed.error.message });
+        return;
+      }
+      const [source] = await db.select().from(platformWashModelsTable)
+        .where(eq(platformWashModelsTable.modelCode, params.data.modelCode)).limit(1);
+      if (!source || source.status === "retired") {
+        res.status(404).json({ error: "Không tìm thấy mô hình nguồn có thể sao chép." });
+        return;
+      }
+      const context = res.locals.accessContext as AccessContext;
+      const createInput = CreatePlatformWashModelBody.parse({
+        modelCode: parsed.data.modelCode,
+        modelName: parsed.data.modelName,
+        description: source.description,
+        category: source.category,
+        icon: source.icon,
+        operatingMethod: source.operatingMethod,
+        estimatedDurationMinutes: source.estimatedDurationMinutes,
+        pricingMethod: source.pricingMethod,
+        configurationSections: source.configurationSections,
+        facilityRequirements: source.facilityRequirements,
+        programCodes: source.programCodes,
+        integrationConfiguration: source.integrationConfiguration,
+        effectiveFrom: parsed.data.effectiveFrom ?? new Date().toISOString().slice(0, 10),
+        cloneFromModelCode: source.modelCode,
+      });
+      const configuration = await createPlatformModel(createInput, context.user.id);
+      await recordTenancyAudit(context, "create", "platform_wash_model", parsed.data.modelCode.toUpperCase(), {
+        status: "draft",
+        clonedFrom: source.modelCode,
+      });
+      res.status(201).json(configuration);
+    } catch (error) {
+      if ((error as { code?: string })?.code === "23505") {
+        res.status(409).json({ error: "Mã mô hình đã được sử dụng." });
+        return;
+      }
+      next(error);
+    }
+  },
+);
+
+router.post(
+  "/v1/tenancy/platform-wash-models/:modelCode/approve",
+  requirePermission("tenancy.write", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    try {
+      const params = ApprovePlatformWashModelParams.safeParse(req.params);
+      if (!params.success) {
+        res.status(400).json({ error: params.error.message });
+        return;
+      }
+      const [model] = await db.select().from(platformWashModelsTable)
+        .where(eq(platformWashModelsTable.modelCode, params.data.modelCode)).limit(1);
+      if (!model || model.status !== "draft" || model.approvalStatus !== "draft") {
+        res.status(409).json({ error: "Chỉ có thể phê duyệt mô hình đang ở trạng thái nháp." });
+        return;
+      }
+      if (!model.modelName.trim() || !model.category.trim() || !model.operatingMethod.trim()) {
+        res.status(400).json({ error: "Cần hoàn tất tên, nhóm mô hình và phương pháp vận hành trước khi duyệt." });
+        return;
+      }
+      const current = await readPlatformModelConfiguration(model.modelCode);
+      if (!current) {
+        res.status(404).json({ error: "Không tìm thấy cấu hình mô hình." });
+        return;
+      }
+      if (model.configurationSections.includes("vehicleTypes") && !current.vehicleTypes.some((item) => item.isSupported && item.status === "active")) {
+        res.status(400).json({ error: "Cần khai báo ít nhất một loại phương tiện được hỗ trợ." });
+        return;
+      }
+      const context = res.locals.accessContext as AccessContext;
+      const now = new Date();
+      await db.transaction(async (tx) => {
+        await tx.update(platformWashModelsTable).set({
+          status: "active",
+          approvalStatus: "approved",
+          approvedBy: context.user.id,
+          approvedAt: now,
+          updatedAt: now,
+        }).where(eq(platformWashModelsTable.modelCode, model.modelCode));
+        await tx.update(washModelsTable).set({
+          status: "active",
+          updatedAt: now,
+        }).where(eq(washModelsTable.platformModelCode, model.modelCode));
+        await tx.update(platformWashModelVersionsTable).set({
+          approvalStatus: "approved",
+          approvedBy: context.user.id,
+          approvedAt: now,
+        }).where(and(
+          eq(platformWashModelVersionsTable.modelCode, model.modelCode),
+          eq(platformWashModelVersionsTable.version, model.currentVersion),
+        ));
+      });
+      await recordCurrentVersion(model.modelCode, "Phiên bản được phê duyệt và kích hoạt", context.user.id);
+      await recordTenancyAudit(context, "approve", "platform_wash_model", model.modelCode, {
+        status: "active",
+        version: model.currentVersion,
+      });
+      res.json(ApprovePlatformWashModelResponse.parse(await readPlatformModelConfiguration(model.modelCode)));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.delete(
+  "/v1/tenancy/platform-wash-models/:modelCode",
+  requirePermission("tenancy.write", { platformOnly: true }),
+  async (req, res, next): Promise<void> => {
+    try {
+      const params = DeletePlatformWashModelParams.safeParse(req.params);
+      if (!params.success) {
+        res.status(400).json({ error: params.error.message });
+        return;
+      }
+      const modelCode = params.data.modelCode;
+      const [model] = await db.select().from(platformWashModelsTable)
+        .where(eq(platformWashModelsTable.modelCode, modelCode)).limit(1);
+      if (!model) {
+        res.status(404).json({ error: "Platform wash model not found." });
+        return;
+      }
+      const variants = await db.select({ id: washModelsTable.id }).from(washModelsTable)
+        .where(eq(washModelsTable.platformModelCode, modelCode));
+      const variantIds = variants.map((item) => item.id);
+      const [
+        locationAssignment,
+        proposalAssignment,
+        partnerPermission,
+        vehicleProfile,
+        assignmentHistory,
+      ] = await Promise.all([
+        db.select({ id: locationWashModelsTable.id }).from(locationWashModelsTable)
+          .where(or(
+            eq(locationWashModelsTable.platformModelCode, modelCode),
+            ...(variantIds.length ? [inArray(locationWashModelsTable.washModelId, variantIds)] : []),
+          )).limit(1),
+        db.select({ id: franchiseLocationProposalWashModelsTable.id }).from(franchiseLocationProposalWashModelsTable)
+          .where(eq(franchiseLocationProposalWashModelsTable.platformModelCode, modelCode)).limit(1),
+        db.select({ id: partnerWashModelPermissionsTable.id }).from(partnerWashModelPermissionsTable)
+          .where(eq(partnerWashModelPermissionsTable.platformModelCode, modelCode)).limit(1),
+        db.select({ typeCode: vehicleTypeProfilesTable.typeCode }).from(vehicleTypeProfilesTable)
+          .where(arrayContains(vehicleTypeProfilesTable.supportedWashModels, [modelCode])).limit(1),
+        variantIds.length
+          ? db.select({ id: siteWashModelHistoryTable.id }).from(siteWashModelHistoryTable)
+            .where(inArray(siteWashModelHistoryTable.assignmentId, variantIds)).limit(1)
+          : Promise.resolve([]),
+      ]);
+      if (
+        locationAssignment.length ||
+        proposalAssignment.length ||
+        partnerPermission.length ||
+        vehicleProfile.length ||
+        assignmentHistory.length
+      ) {
+        res.status(409).json({ error: "Mô hình đã được gán hoặc tham chiếu. Hãy ngừng sử dụng để giữ nguyên lịch sử." });
+        return;
+      }
+      await db.transaction(async (tx) => {
+        await tx.delete(washModelVehicleTypesTable).where(eq(washModelVehicleTypesTable.platformModelCode, modelCode));
+        await tx.delete(washModelEquipmentRequirementsTable).where(eq(washModelEquipmentRequirementsTable.platformModelCode, modelCode));
+        await tx.delete(washModelBayRequirementsTable).where(eq(washModelBayRequirementsTable.platformModelCode, modelCode));
+        await tx.delete(washModelServiceCompatibilitiesTable).where(eq(washModelServiceCompatibilitiesTable.platformModelCode, modelCode));
+        await tx.delete(washModelPricingRulesTable).where(eq(washModelPricingRulesTable.platformModelCode, modelCode));
+        await tx.delete(washModelWorkflowTemplatesTable).where(eq(washModelWorkflowTemplatesTable.platformModelCode, modelCode));
+        await tx.delete(washModelQcTemplatesTable).where(eq(washModelQcTemplatesTable.platformModelCode, modelCode));
+        await tx.delete(platformWashModelVersionsTable).where(eq(platformWashModelVersionsTable.modelCode, modelCode));
+        await tx.delete(washModelsTable).where(eq(washModelsTable.platformModelCode, modelCode));
+        await tx.delete(platformWashModelsTable).where(eq(platformWashModelsTable.modelCode, modelCode));
+      });
+      await recordTenancyAudit(res.locals.accessContext as AccessContext, "delete", "platform_wash_model", modelCode, {
+        deletedStatus: model.status,
+        currentVersion: model.currentVersion,
+      });
+      res.status(204).end();
     } catch (error) {
       next(error);
     }
@@ -540,6 +979,7 @@ router.post(
         .where(and(
           eq(platformWashModelsTable.modelCode, parsed.data.platformModelCode),
           eq(platformWashModelsTable.status, "active"),
+          eq(platformWashModelsTable.approvalStatus, "approved"),
         )).limit(1);
       if (!partner || !model) {
         res.status(404).json({ error: !partner ? "Partner not found." : "Active platform wash model not found." });
@@ -660,7 +1100,10 @@ router.get(
     try {
       const context = res.locals.accessContext as AccessContext;
       const models = await db.select().from(platformWashModelsTable)
-        .where(eq(platformWashModelsTable.status, "active"))
+        .where(and(
+          eq(platformWashModelsTable.status, "active"),
+          eq(platformWashModelsTable.approvalStatus, "approved"),
+        ))
         .orderBy(asc(platformWashModelsTable.modelCode));
       if (context.isPlatformAdmin) {
         res.json(ListAvailableWashModelsResponse.parse(models.map((model) => ({

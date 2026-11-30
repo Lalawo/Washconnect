@@ -10,6 +10,9 @@ export type PlatformWashModelUpdateStatus = typeof PlatformWashModelUpdateStatus
 
 
 export const PlatformWashModelUpdateStatus = {
+  draft: 'draft',
   active: 'active',
+  inactive: 'inactive',
+  retired: 'retired',
   suspended: 'suspended',
 } as const;

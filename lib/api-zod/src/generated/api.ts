@@ -1195,7 +1195,7 @@ export const ListVehicleTypeProfilesResponseItem = zod.object({
   "heightMm": zod.number().nullable(),
   "maxPayloadKg": zod.number().nullable(),
   "maxGrossWeightKg": zod.number().nullable(),
-  "supportedWashModels": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])),
+  "supportedWashModels": zod.array(zod.string()),
   "requiresManualInspection": zod.boolean(),
   "oversized": zod.boolean(),
   "handlingNotes": zod.string(),
@@ -1257,7 +1257,7 @@ export const CreateVehicleTypeProfileBody = zod.object({
   "heightMm": zod.number().min(1).max(createVehicleTypeProfileBodyHeightMmMax).nullable(),
   "maxPayloadKg": zod.number().min(1).max(createVehicleTypeProfileBodyMaxPayloadKgMax).nullable(),
   "maxGrossWeightKg": zod.number().min(1).max(createVehicleTypeProfileBodyMaxGrossWeightKgMax).nullable(),
-  "supportedWashModels": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])).min(1),
+  "supportedWashModels": zod.array(zod.string()).min(1),
   "requiresManualInspection": zod.boolean(),
   "oversized": zod.boolean(),
   "handlingNotes": zod.string().max(createVehicleTypeProfileBodyHandlingNotesMax),
@@ -1316,7 +1316,7 @@ export const UpdateVehicleTypeProfileBody = zod.object({
   "heightMm": zod.number().min(1).max(updateVehicleTypeProfileBodyHeightMmMax).nullish(),
   "maxPayloadKg": zod.number().min(1).max(updateVehicleTypeProfileBodyMaxPayloadKgMax).nullish(),
   "maxGrossWeightKg": zod.number().min(1).max(updateVehicleTypeProfileBodyMaxGrossWeightKgMax).nullish(),
-  "supportedWashModels": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])).min(1).optional(),
+  "supportedWashModels": zod.array(zod.string()).min(1).optional(),
   "requiresManualInspection": zod.boolean().optional(),
   "oversized": zod.boolean().optional(),
   "handlingNotes": zod.string().max(updateVehicleTypeProfileBodyHandlingNotesMax).optional(),
@@ -1345,7 +1345,7 @@ export const UpdateVehicleTypeProfileResponse = zod.object({
   "heightMm": zod.number().nullable(),
   "maxPayloadKg": zod.number().nullable(),
   "maxGrossWeightKg": zod.number().nullable(),
-  "supportedWashModels": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])),
+  "supportedWashModels": zod.array(zod.string()),
   "requiresManualInspection": zod.boolean(),
   "oversized": zod.boolean(),
   "handlingNotes": zod.string(),
@@ -1552,7 +1552,7 @@ export const UpdateWardResponse = zod.object({
 export const ListWashModelsResponseItem = zod.object({
   "id": zod.string().uuid(),
   "modelCode": zod.string(),
-  "platformModelCode": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable(),
+  "platformModelCode": zod.string().nullable(),
   "modelName": zod.string(),
   "description": zod.string(),
   "status": zod.enum(['active', 'suspended']),
@@ -1577,7 +1577,7 @@ export const createWashModelBodyDescriptionMax = 1000;
 
 export const CreateWashModelBody = zod.object({
   "modelCode": zod.string().min(createWashModelBodyModelCodeMin).max(createWashModelBodyModelCodeMax),
-  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "platformModelCode": zod.string(),
   "modelName": zod.string().min(createWashModelBodyModelNameMin).max(createWashModelBodyModelNameMax),
   "description": zod.string().max(createWashModelBodyDescriptionMax).optional()
 })
@@ -1598,7 +1598,7 @@ export const updateWashModelBodyDescriptionMax = 1000;
 
 
 export const UpdateWashModelBody = zod.object({
-  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']).optional(),
+  "platformModelCode": zod.string().optional(),
   "modelName": zod.string().min(updateWashModelBodyModelNameMin).max(updateWashModelBodyModelNameMax).optional(),
   "description": zod.string().max(updateWashModelBodyDescriptionMax).optional(),
   "status": zod.enum(['active', 'suspended']).optional()
@@ -1607,7 +1607,7 @@ export const UpdateWashModelBody = zod.object({
 export const UpdateWashModelResponse = zod.object({
   "id": zod.string().uuid(),
   "modelCode": zod.string(),
-  "platformModelCode": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable(),
+  "platformModelCode": zod.string().nullable(),
   "modelName": zod.string(),
   "description": zod.string(),
   "status": zod.enum(['active', 'suspended']),
@@ -1617,8 +1617,12 @@ export const UpdateWashModelResponse = zod.object({
 
 
 /**
- * @summary Get fixed platform wash models and their configuration
+ * @summary Get dynamic platform wash models and their configuration
  */
+
+
+export const getPlatformWashModelsResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getPlatformWashModelsResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 
 export const getPlatformWashModelsResponseBayRequirementsItemMinimumCountMin = 0;
 
@@ -1628,14 +1632,29 @@ export const getPlatformWashModelsResponsePricingRulesItemMinimumPriceMin = 0;
 
 
 
+export const getPlatformWashModelsResponseVersionsItemEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getPlatformWashModelsResponseVersionsItemEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
 
 export const GetPlatformWashModelsResponseItem = zod.object({
-  "modelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "modelCode": zod.string(),
   "modelName": zod.string(),
   "description": zod.string(),
+  "category": zod.string(),
+  "icon": zod.string(),
   "operatingMethod": zod.string(),
+  "estimatedDurationMinutes": zod.number().min(1).nullable(),
   "pricingMethod": zod.string(),
-  "status": zod.enum(['active', 'suspended']),
+  "configurationSections": zod.array(zod.string()),
+  "facilityRequirements": zod.record(zod.string(), zod.unknown()),
+  "programCodes": zod.array(zod.string()),
+  "integrationConfiguration": zod.record(zod.string(), zod.unknown()),
+  "status": zod.enum(['draft', 'active', 'inactive', 'retired', 'suspended']),
+  "approvalStatus": zod.enum(['draft', 'submitted', 'approved', 'returned']),
+  "currentVersion": zod.number().min(1),
+  "effectiveFrom": zod.string().regex(getPlatformWashModelsResponseEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(getPlatformWashModelsResponseEffectiveToRegExp).nullable(),
+  "approvedAt": zod.coerce.date().nullish(),
   "vehicleTypes": zod.array(zod.object({
   "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
   "vehicleTypeName": zod.string(),
@@ -1693,16 +1712,70 @@ export const GetPlatformWashModelsResponseItem = zod.object({
   "required": zod.boolean(),
   "acceptanceCriteria": zod.string(),
   "status": zod.enum(['active', 'suspended'])
+})),
+  "versions": zod.array(zod.object({
+  "version": zod.number().min(1),
+  "approvalStatus": zod.enum(['draft', 'submitted', 'approved', 'returned', 'superseded']),
+  "effectiveFrom": zod.string().regex(getPlatformWashModelsResponseVersionsItemEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(getPlatformWashModelsResponseVersionsItemEffectiveToRegExp).nullable(),
+  "changeNote": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "approvedAt": zod.coerce.date().nullable()
 }))
 })
 export const GetPlatformWashModelsResponse = zod.array(GetPlatformWashModelsResponseItem)
 
 
 /**
- * @summary Update a fixed platform wash model
+ * @summary Create a draft platform wash model
+ */
+export const createPlatformWashModelBodyModelCodeMin = 2;
+export const createPlatformWashModelBodyModelCodeMax = 50;
+
+
+export const createPlatformWashModelBodyModelCodeRegExp = new RegExp('^[A-Za-z0-9][A-Za-z0-9_-]\*$');
+export const createPlatformWashModelBodyModelNameMin = 2;
+export const createPlatformWashModelBodyModelNameMax = 200;
+
+export const createPlatformWashModelBodyDescriptionMax = 2000;
+
+export const createPlatformWashModelBodyCategoryMin = 2;
+export const createPlatformWashModelBodyCategoryMax = 80;
+
+export const createPlatformWashModelBodyIconMax = 80;
+
+export const createPlatformWashModelBodyOperatingMethodMax = 2000;
+
+export const createPlatformWashModelBodyEstimatedDurationMinutesMax = 1440;
+
+export const createPlatformWashModelBodyPricingMethodMax = 500;
+
+export const createPlatformWashModelBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const CreatePlatformWashModelBody = zod.object({
+  "modelCode": zod.string().min(createPlatformWashModelBodyModelCodeMin).max(createPlatformWashModelBodyModelCodeMax).regex(createPlatformWashModelBodyModelCodeRegExp),
+  "modelName": zod.string().min(createPlatformWashModelBodyModelNameMin).max(createPlatformWashModelBodyModelNameMax),
+  "description": zod.string().max(createPlatformWashModelBodyDescriptionMax).optional(),
+  "category": zod.string().min(createPlatformWashModelBodyCategoryMin).max(createPlatformWashModelBodyCategoryMax),
+  "icon": zod.string().max(createPlatformWashModelBodyIconMax).optional(),
+  "operatingMethod": zod.string().max(createPlatformWashModelBodyOperatingMethodMax).optional(),
+  "estimatedDurationMinutes": zod.number().min(1).max(createPlatformWashModelBodyEstimatedDurationMinutesMax).nullish(),
+  "pricingMethod": zod.string().max(createPlatformWashModelBodyPricingMethodMax).optional(),
+  "configurationSections": zod.array(zod.string()).optional(),
+  "facilityRequirements": zod.record(zod.string(), zod.unknown()).optional(),
+  "programCodes": zod.array(zod.string()).optional(),
+  "integrationConfiguration": zod.record(zod.string(), zod.unknown()).optional(),
+  "effectiveFrom": zod.string().regex(createPlatformWashModelBodyEffectiveFromRegExp).optional(),
+  "cloneFromModelCode": zod.string().optional()
+})
+
+
+/**
+ * @summary Update a platform wash model profile
  */
 export const UpdatePlatformWashModelParams = zod.object({
-  "modelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])
+  "modelCode": zod.coerce.string()
 })
 
 export const updatePlatformWashModelBodyModelNameMin = 2;
@@ -1710,20 +1783,45 @@ export const updatePlatformWashModelBodyModelNameMax = 200;
 
 export const updatePlatformWashModelBodyDescriptionMax = 2000;
 
+export const updatePlatformWashModelBodyCategoryMin = 2;
+export const updatePlatformWashModelBodyCategoryMax = 80;
+
+export const updatePlatformWashModelBodyIconMax = 80;
+
 export const updatePlatformWashModelBodyOperatingMethodMax = 2000;
 
+export const updatePlatformWashModelBodyEstimatedDurationMinutesMax = 1440;
+
 export const updatePlatformWashModelBodyPricingMethodMax = 500;
+
+export const updatePlatformWashModelBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updatePlatformWashModelBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updatePlatformWashModelBodyChangeNoteMax = 1000;
 
 
 
 export const UpdatePlatformWashModelBody = zod.object({
   "modelName": zod.string().min(updatePlatformWashModelBodyModelNameMin).max(updatePlatformWashModelBodyModelNameMax).optional(),
   "description": zod.string().max(updatePlatformWashModelBodyDescriptionMax).optional(),
+  "category": zod.string().min(updatePlatformWashModelBodyCategoryMin).max(updatePlatformWashModelBodyCategoryMax).optional(),
+  "icon": zod.string().max(updatePlatformWashModelBodyIconMax).optional(),
   "operatingMethod": zod.string().max(updatePlatformWashModelBodyOperatingMethodMax).optional(),
+  "estimatedDurationMinutes": zod.number().min(1).max(updatePlatformWashModelBodyEstimatedDurationMinutesMax).nullish(),
   "pricingMethod": zod.string().max(updatePlatformWashModelBodyPricingMethodMax).optional(),
-  "status": zod.enum(['active', 'suspended']).optional()
+  "configurationSections": zod.array(zod.string()).optional(),
+  "facilityRequirements": zod.record(zod.string(), zod.unknown()).optional(),
+  "programCodes": zod.array(zod.string()).optional(),
+  "integrationConfiguration": zod.record(zod.string(), zod.unknown()).optional(),
+  "effectiveFrom": zod.string().regex(updatePlatformWashModelBodyEffectiveFromRegExp).optional(),
+  "effectiveTo": zod.string().regex(updatePlatformWashModelBodyEffectiveToRegExp).nullish(),
+  "status": zod.enum(['draft', 'active', 'inactive', 'retired', 'suspended']).optional(),
+  "changeNote": zod.string().max(updatePlatformWashModelBodyChangeNoteMax).optional()
 })
 
+
+
+export const updatePlatformWashModelResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updatePlatformWashModelResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 
 export const updatePlatformWashModelResponseBayRequirementsItemMinimumCountMin = 0;
 
@@ -1733,14 +1831,29 @@ export const updatePlatformWashModelResponsePricingRulesItemMinimumPriceMin = 0;
 
 
 
+export const updatePlatformWashModelResponseVersionsItemEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updatePlatformWashModelResponseVersionsItemEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
 
 export const UpdatePlatformWashModelResponse = zod.object({
-  "modelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "modelCode": zod.string(),
   "modelName": zod.string(),
   "description": zod.string(),
+  "category": zod.string(),
+  "icon": zod.string(),
   "operatingMethod": zod.string(),
+  "estimatedDurationMinutes": zod.number().min(1).nullable(),
   "pricingMethod": zod.string(),
-  "status": zod.enum(['active', 'suspended']),
+  "configurationSections": zod.array(zod.string()),
+  "facilityRequirements": zod.record(zod.string(), zod.unknown()),
+  "programCodes": zod.array(zod.string()),
+  "integrationConfiguration": zod.record(zod.string(), zod.unknown()),
+  "status": zod.enum(['draft', 'active', 'inactive', 'retired', 'suspended']),
+  "approvalStatus": zod.enum(['draft', 'submitted', 'approved', 'returned']),
+  "currentVersion": zod.number().min(1),
+  "effectiveFrom": zod.string().regex(updatePlatformWashModelResponseEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(updatePlatformWashModelResponseEffectiveToRegExp).nullable(),
+  "approvedAt": zod.coerce.date().nullish(),
   "vehicleTypes": zod.array(zod.object({
   "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
   "vehicleTypeName": zod.string(),
@@ -1798,15 +1911,24 @@ export const UpdatePlatformWashModelResponse = zod.object({
   "required": zod.boolean(),
   "acceptanceCriteria": zod.string(),
   "status": zod.enum(['active', 'suspended'])
+})),
+  "versions": zod.array(zod.object({
+  "version": zod.number().min(1),
+  "approvalStatus": zod.enum(['draft', 'submitted', 'approved', 'returned', 'superseded']),
+  "effectiveFrom": zod.string().regex(updatePlatformWashModelResponseVersionsItemEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(updatePlatformWashModelResponseVersionsItemEffectiveToRegExp).nullable(),
+  "changeNote": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "approvedAt": zod.coerce.date().nullable()
 }))
 })
 
 
 /**
- * @summary Replace the normalized configuration for a fixed wash model
+ * @summary Save the configuration for a platform wash model
  */
 export const UpdatePlatformWashModelConfigurationParams = zod.object({
-  "modelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])
+  "modelCode": zod.coerce.string()
 })
 
 
@@ -1827,7 +1949,7 @@ export const UpdatePlatformWashModelConfigurationBody = zod.object({
   "isSupported": zod.boolean(),
   "requirements": zod.record(zod.string(), zod.unknown()).optional(),
   "status": zod.enum(['active', 'suspended']).optional()
-})),
+})).optional(),
   "equipmentRequirements": zod.array(zod.object({
   "equipmentCode": zod.string(),
   "equipmentName": zod.string(),
@@ -1835,20 +1957,20 @@ export const UpdatePlatformWashModelConfigurationBody = zod.object({
   "minimumQuantity": zod.number().min(1),
   "notes": zod.string(),
   "status": zod.enum(['active', 'suspended'])
-})),
+})).optional(),
   "bayRequirements": zod.array(zod.object({
   "bayType": zod.enum(['MANUAL_BAY', 'SELF_SERVICE_BAY', 'AUTOMATIC_BAY', 'WAITING_BAY', 'DETAILING_BAY']),
   "minimumCount": zod.number().min(updatePlatformWashModelConfigurationBodyBayRequirementsItemOneMinimumCountMin),
   "required": zod.boolean(),
   "notes": zod.string(),
   "status": zod.enum(['active', 'suspended'])
-})),
+})).optional(),
   "serviceCompatibilities": zod.array(zod.object({
   "serviceId": zod.string().uuid(),
   "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
   "status": zod.enum(['active', 'suspended']).optional(),
   "notes": zod.string().max(updatePlatformWashModelConfigurationBodyServiceCompatibilitiesItemNotesMax).optional()
-})),
+})).optional(),
   "pricingRules": zod.array(zod.object({
   "ruleCode": zod.string(),
   "ruleName": zod.string(),
@@ -1858,7 +1980,7 @@ export const UpdatePlatformWashModelConfigurationBody = zod.object({
   "minimumPrice": zod.number().min(updatePlatformWashModelConfigurationBodyPricingRulesItemOneMinimumPriceMin).nullable(),
   "notes": zod.string(),
   "status": zod.enum(['active', 'suspended'])
-})),
+})).optional(),
   "workflowTemplates": zod.array(zod.object({
   "stepCode": zod.string(),
   "stepName": zod.string(),
@@ -1867,7 +1989,7 @@ export const UpdatePlatformWashModelConfigurationBody = zod.object({
   "durationMinutes": zod.number().min(1).nullable(),
   "instructions": zod.string(),
   "status": zod.enum(['active', 'suspended'])
-})),
+})).optional(),
   "qcTemplates": zod.array(zod.object({
   "checkCode": zod.string(),
   "checkName": zod.string(),
@@ -1876,9 +1998,13 @@ export const UpdatePlatformWashModelConfigurationBody = zod.object({
   "required": zod.boolean(),
   "acceptanceCriteria": zod.string(),
   "status": zod.enum(['active', 'suspended'])
-}))
+})).optional()
 })
 
+
+
+export const updatePlatformWashModelConfigurationResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updatePlatformWashModelConfigurationResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 
 export const updatePlatformWashModelConfigurationResponseBayRequirementsItemMinimumCountMin = 0;
 
@@ -1888,14 +2014,29 @@ export const updatePlatformWashModelConfigurationResponsePricingRulesItemMinimum
 
 
 
+export const updatePlatformWashModelConfigurationResponseVersionsItemEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updatePlatformWashModelConfigurationResponseVersionsItemEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
 
 export const UpdatePlatformWashModelConfigurationResponse = zod.object({
-  "modelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "modelCode": zod.string(),
   "modelName": zod.string(),
   "description": zod.string(),
+  "category": zod.string(),
+  "icon": zod.string(),
   "operatingMethod": zod.string(),
+  "estimatedDurationMinutes": zod.number().min(1).nullable(),
   "pricingMethod": zod.string(),
-  "status": zod.enum(['active', 'suspended']),
+  "configurationSections": zod.array(zod.string()),
+  "facilityRequirements": zod.record(zod.string(), zod.unknown()),
+  "programCodes": zod.array(zod.string()),
+  "integrationConfiguration": zod.record(zod.string(), zod.unknown()),
+  "status": zod.enum(['draft', 'active', 'inactive', 'retired', 'suspended']),
+  "approvalStatus": zod.enum(['draft', 'submitted', 'approved', 'returned']),
+  "currentVersion": zod.number().min(1),
+  "effectiveFrom": zod.string().regex(updatePlatformWashModelConfigurationResponseEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(updatePlatformWashModelConfigurationResponseEffectiveToRegExp).nullable(),
+  "approvedAt": zod.coerce.date().nullish(),
   "vehicleTypes": zod.array(zod.object({
   "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
   "vehicleTypeName": zod.string(),
@@ -1953,6 +2094,161 @@ export const UpdatePlatformWashModelConfigurationResponse = zod.object({
   "required": zod.boolean(),
   "acceptanceCriteria": zod.string(),
   "status": zod.enum(['active', 'suspended'])
+})),
+  "versions": zod.array(zod.object({
+  "version": zod.number().min(1),
+  "approvalStatus": zod.enum(['draft', 'submitted', 'approved', 'returned', 'superseded']),
+  "effectiveFrom": zod.string().regex(updatePlatformWashModelConfigurationResponseVersionsItemEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(updatePlatformWashModelConfigurationResponseVersionsItemEffectiveToRegExp).nullable(),
+  "changeNote": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "approvedAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
+ * @summary Delete an unused wash model
+ */
+export const DeletePlatformWashModelParams = zod.object({
+  "modelCode": zod.coerce.string()
+})
+
+
+/**
+ * @summary Duplicate a wash model into a draft
+ */
+export const DuplicatePlatformWashModelParams = zod.object({
+  "modelCode": zod.coerce.string()
+})
+
+export const duplicatePlatformWashModelBodyModelCodeMin = 2;
+export const duplicatePlatformWashModelBodyModelCodeMax = 50;
+
+
+export const duplicatePlatformWashModelBodyModelCodeRegExp = new RegExp('^[A-Za-z0-9][A-Za-z0-9_-]\*$');
+export const duplicatePlatformWashModelBodyModelNameMin = 2;
+export const duplicatePlatformWashModelBodyModelNameMax = 200;
+
+export const duplicatePlatformWashModelBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const DuplicatePlatformWashModelBody = zod.object({
+  "modelCode": zod.string().min(duplicatePlatformWashModelBodyModelCodeMin).max(duplicatePlatformWashModelBodyModelCodeMax).regex(duplicatePlatformWashModelBodyModelCodeRegExp),
+  "modelName": zod.string().min(duplicatePlatformWashModelBodyModelNameMin).max(duplicatePlatformWashModelBodyModelNameMax),
+  "effectiveFrom": zod.string().regex(duplicatePlatformWashModelBodyEffectiveFromRegExp).optional()
+})
+
+
+/**
+ * @summary Approve and activate a draft wash model version
+ */
+export const ApprovePlatformWashModelParams = zod.object({
+  "modelCode": zod.coerce.string()
+})
+
+
+
+export const approvePlatformWashModelResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const approvePlatformWashModelResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+export const approvePlatformWashModelResponseBayRequirementsItemMinimumCountMin = 0;
+
+export const approvePlatformWashModelResponsePricingRulesItemMinimumPriceMin = 0;
+
+
+
+
+
+export const approvePlatformWashModelResponseVersionsItemEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const approvePlatformWashModelResponseVersionsItemEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const ApprovePlatformWashModelResponse = zod.object({
+  "modelCode": zod.string(),
+  "modelName": zod.string(),
+  "description": zod.string(),
+  "category": zod.string(),
+  "icon": zod.string(),
+  "operatingMethod": zod.string(),
+  "estimatedDurationMinutes": zod.number().min(1).nullable(),
+  "pricingMethod": zod.string(),
+  "configurationSections": zod.array(zod.string()),
+  "facilityRequirements": zod.record(zod.string(), zod.unknown()),
+  "programCodes": zod.array(zod.string()),
+  "integrationConfiguration": zod.record(zod.string(), zod.unknown()),
+  "status": zod.enum(['draft', 'active', 'inactive', 'retired', 'suspended']),
+  "approvalStatus": zod.enum(['draft', 'submitted', 'approved', 'returned']),
+  "currentVersion": zod.number().min(1),
+  "effectiveFrom": zod.string().regex(approvePlatformWashModelResponseEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(approvePlatformWashModelResponseEffectiveToRegExp).nullable(),
+  "approvedAt": zod.coerce.date().nullish(),
+  "vehicleTypes": zod.array(zod.object({
+  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "vehicleTypeName": zod.string(),
+  "isSupported": zod.boolean(),
+  "requirements": zod.record(zod.string(), zod.unknown()),
+  "status": zod.enum(['active', 'suspended'])
+})),
+  "equipmentRequirements": zod.array(zod.object({
+  "equipmentCode": zod.string(),
+  "equipmentName": zod.string(),
+  "required": zod.boolean(),
+  "minimumQuantity": zod.number().min(1),
+  "notes": zod.string(),
+  "status": zod.enum(['active', 'suspended'])
+})),
+  "bayRequirements": zod.array(zod.object({
+  "bayType": zod.enum(['MANUAL_BAY', 'SELF_SERVICE_BAY', 'AUTOMATIC_BAY', 'WAITING_BAY', 'DETAILING_BAY']),
+  "minimumCount": zod.number().min(approvePlatformWashModelResponseBayRequirementsItemMinimumCountMin),
+  "required": zod.boolean(),
+  "notes": zod.string(),
+  "status": zod.enum(['active', 'suspended'])
+})),
+  "serviceCompatibilities": zod.array(zod.object({
+  "serviceId": zod.string().uuid(),
+  "serviceCode": zod.string(),
+  "serviceName": zod.string(),
+  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "status": zod.enum(['active', 'suspended']),
+  "notes": zod.string()
+})),
+  "pricingRules": zod.array(zod.object({
+  "ruleCode": zod.string(),
+  "ruleName": zod.string(),
+  "calculationMethod": zod.enum(['per_wash', 'per_minute', 'per_program', 'per_vehicle']),
+  "vehicleTypeCode": zod.union([zod.literal('MOTORCYCLE'),zod.literal('CAR'),zod.literal(null)]).nullable(),
+  "serviceId": zod.string().uuid().nullable(),
+  "minimumPrice": zod.number().min(approvePlatformWashModelResponsePricingRulesItemMinimumPriceMin).nullable(),
+  "notes": zod.string(),
+  "status": zod.enum(['active', 'suspended'])
+})),
+  "workflowTemplates": zod.array(zod.object({
+  "stepCode": zod.string(),
+  "stepName": zod.string(),
+  "sequence": zod.number().min(1),
+  "required": zod.boolean(),
+  "durationMinutes": zod.number().min(1).nullable(),
+  "instructions": zod.string(),
+  "status": zod.enum(['active', 'suspended'])
+})),
+  "qcTemplates": zod.array(zod.object({
+  "checkCode": zod.string(),
+  "checkName": zod.string(),
+  "stage": zod.string(),
+  "sequence": zod.number().min(1),
+  "required": zod.boolean(),
+  "acceptanceCriteria": zod.string(),
+  "status": zod.enum(['active', 'suspended'])
+})),
+  "versions": zod.array(zod.object({
+  "version": zod.number().min(1),
+  "approvalStatus": zod.enum(['draft', 'submitted', 'approved', 'returned', 'superseded']),
+  "effectiveFrom": zod.string().regex(approvePlatformWashModelResponseVersionsItemEffectiveFromRegExp),
+  "effectiveTo": zod.string().regex(approvePlatformWashModelResponseVersionsItemEffectiveToRegExp).nullable(),
+  "changeNote": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "approvedAt": zod.coerce.date().nullable()
 }))
 })
 
@@ -1969,7 +2265,7 @@ export const ListPartnerWashModelPermissionsResponse = zod.object({
   "id": zod.string().uuid(),
   "partnerId": zod.string().uuid(),
   "partnerName": zod.string(),
-  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "platformModelCode": zod.string(),
   "modelName": zod.string(),
   "permissionStatus": zod.enum(['active', 'inactive']),
   "validFrom": zod.coerce.date(),
@@ -1988,7 +2284,7 @@ export const CreatePartnerWashModelPermissionParams = zod.object({
 })
 
 export const CreatePartnerWashModelPermissionBody = zod.object({
-  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "platformModelCode": zod.string(),
   "validFrom": zod.coerce.date(),
   "validTo": zod.coerce.date().nullish()
 })
@@ -2015,7 +2311,7 @@ export const UpdatePartnerWashModelPermissionResponse = zod.object({
   "id": zod.string().uuid(),
   "partnerId": zod.string().uuid(),
   "partnerName": zod.string(),
-  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "platformModelCode": zod.string(),
   "modelName": zod.string(),
   "permissionStatus": zod.enum(['active', 'inactive']),
   "validFrom": zod.coerce.date(),
@@ -2029,7 +2325,7 @@ export const UpdatePartnerWashModelPermissionResponse = zod.object({
  * @summary List active wash models authorized for the current partner
  */
 export const ListAvailableWashModelsResponseItem = zod.object({
-  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "platformModelCode": zod.string(),
   "modelName": zod.string(),
   "description": zod.string(),
   "operatingMethod": zod.string(),
@@ -2258,7 +2554,7 @@ export const ListServiceMasterResponseItem = zod.object({
   "effectiveFrom": zod.string().regex(listServiceMasterResponseOneEffectiveFromRegExp).nullable(),
   "effectiveTo": zod.string().regex(listServiceMasterResponseOneEffectiveToRegExp).nullable(),
   "compatibilities": zod.array(zod.object({
-  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "platformModelCode": zod.string(),
   "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
   "status": zod.enum(['active', 'suspended']),
   "notes": zod.string().max(listServiceMasterResponseOneCompatibilitiesItemNotesMax)
@@ -2347,7 +2643,7 @@ export const CreateServiceMasterBody = zod.object({
   "effectiveFrom": zod.string().regex(createServiceMasterBodyEffectiveFromRegExp).nullable(),
   "effectiveTo": zod.string().regex(createServiceMasterBodyEffectiveToRegExp).nullable(),
   "compatibilities": zod.array(zod.object({
-  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "platformModelCode": zod.string(),
   "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
   "status": zod.enum(['active', 'suspended']),
   "notes": zod.string().max(createServiceMasterBodyCompatibilitiesItemNotesMax)
@@ -2432,7 +2728,7 @@ export const UpdateServiceMasterBody = zod.object({
   "effectiveFrom": zod.string().regex(updateServiceMasterBodyEffectiveFromRegExp).nullable(),
   "effectiveTo": zod.string().regex(updateServiceMasterBodyEffectiveToRegExp).nullable(),
   "compatibilities": zod.array(zod.object({
-  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "platformModelCode": zod.string(),
   "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
   "status": zod.enum(['active', 'suspended']),
   "notes": zod.string().max(updateServiceMasterBodyCompatibilitiesItemNotesMax)
@@ -2509,7 +2805,7 @@ export const UpdateServiceMasterResponse = zod.object({
   "effectiveFrom": zod.string().regex(updateServiceMasterResponseOneEffectiveFromRegExp).nullable(),
   "effectiveTo": zod.string().regex(updateServiceMasterResponseOneEffectiveToRegExp).nullable(),
   "compatibilities": zod.array(zod.object({
-  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "platformModelCode": zod.string(),
   "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
   "status": zod.enum(['active', 'suspended']),
   "notes": zod.string().max(updateServiceMasterResponseOneCompatibilitiesItemNotesMax)
@@ -2567,7 +2863,7 @@ export const ListServiceAddonsResponseItem = zod.object({
   "maxQuantity": zod.number().min(1),
   "selectionStage": zod.enum(['checkin', 'order', 'operation']),
   "compatibleServiceIds": zod.array(zod.string().uuid()),
-  "washModelCodes": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])),
+  "washModelCodes": zod.array(zod.string()),
   "vehicleTypeCodes": zod.array(zod.enum(['MOTORCYCLE', 'CAR']))
 }).and(zod.object({
   "id": zod.string().uuid(),
@@ -2620,7 +2916,7 @@ export const CreateServiceAddonBody = zod.object({
   "maxQuantity": zod.number().min(1),
   "selectionStage": zod.enum(['checkin', 'order', 'operation']),
   "compatibleServiceIds": zod.array(zod.string().uuid()),
-  "washModelCodes": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])),
+  "washModelCodes": zod.array(zod.string()),
   "vehicleTypeCodes": zod.array(zod.enum(['MOTORCYCLE', 'CAR']))
 })
 
@@ -2672,7 +2968,7 @@ export const UpdateServiceAddonBody = zod.object({
   "maxQuantity": zod.number().min(1),
   "selectionStage": zod.enum(['checkin', 'order', 'operation']),
   "compatibleServiceIds": zod.array(zod.string().uuid()),
-  "washModelCodes": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])),
+  "washModelCodes": zod.array(zod.string()),
   "vehicleTypeCodes": zod.array(zod.enum(['MOTORCYCLE', 'CAR']))
 })
 
@@ -2716,7 +3012,7 @@ export const UpdateServiceAddonResponse = zod.object({
   "maxQuantity": zod.number().min(1),
   "selectionStage": zod.enum(['checkin', 'order', 'operation']),
   "compatibleServiceIds": zod.array(zod.string().uuid()),
-  "washModelCodes": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])),
+  "washModelCodes": zod.array(zod.string()),
   "vehicleTypeCodes": zod.array(zod.enum(['MOTORCYCLE', 'CAR']))
 }).and(zod.object({
   "id": zod.string().uuid(),
@@ -3498,10 +3794,10 @@ export const ListFranchiseLocationProposalsResponse = zod.object({
   "washModelId": zod.string().uuid().nullable(),
   "washModelCode": zod.string().nullable(),
   "washModelName": zod.string().nullable(),
-  "platformModelCode": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable(),
-  "platformModelCodes": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])),
+  "platformModelCode": zod.string().nullable(),
+  "platformModelCodes": zod.array(zod.string()),
   "washModels": zod.array(zod.object({
-  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "platformModelCode": zod.string(),
   "modelName": zod.string(),
   "approvalStatus": zod.enum(['submitted', 'under_review', 'needs_revision', 'approved', 'rejected']),
   "reviewNotes": zod.string(),
@@ -3588,7 +3884,6 @@ export const createFranchiseLocationProposalBodyLatitudeMax = 90;
 export const createFranchiseLocationProposalBodyLongitudeMin = -180;
 export const createFranchiseLocationProposalBodyLongitudeMax = 180;
 
-export const createFranchiseLocationProposalBodyPlatformModelCodesMax = 2;
 
 export const createFranchiseLocationProposalBodyPlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const createFranchiseLocationProposalBodyProposalNotesMax = 4000;
@@ -3625,7 +3920,7 @@ export const CreateFranchiseLocationProposalBody = zod.object({
   "latitude": zod.number().min(createFranchiseLocationProposalBodyLatitudeMin).max(createFranchiseLocationProposalBodyLatitudeMax).nullish(),
   "longitude": zod.number().min(createFranchiseLocationProposalBodyLongitudeMin).max(createFranchiseLocationProposalBodyLongitudeMax).nullish(),
   "washModelId": zod.string().uuid().optional(),
-  "platformModelCodes": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])).min(1).max(createFranchiseLocationProposalBodyPlatformModelCodesMax).optional(),
+  "platformModelCodes": zod.array(zod.string()).min(1).optional(),
   "provinceId": zod.string().uuid(),
   "districtId": zod.string().uuid().nullish(),
   "wardId": zod.string().uuid().nullish(),
@@ -3683,7 +3978,6 @@ export const updateFranchiseLocationProposalBodyLatitudeMax = 90;
 export const updateFranchiseLocationProposalBodyLongitudeMin = -180;
 export const updateFranchiseLocationProposalBodyLongitudeMax = 180;
 
-export const updateFranchiseLocationProposalBodyPlatformModelCodesMax = 2;
 
 export const updateFranchiseLocationProposalBodyPlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const updateFranchiseLocationProposalBodyProposalNotesMax = 4000;
@@ -3719,7 +4013,7 @@ export const UpdateFranchiseLocationProposalBody = zod.object({
   "latitude": zod.number().min(updateFranchiseLocationProposalBodyLatitudeMin).max(updateFranchiseLocationProposalBodyLatitudeMax).nullish(),
   "longitude": zod.number().min(updateFranchiseLocationProposalBodyLongitudeMin).max(updateFranchiseLocationProposalBodyLongitudeMax).nullish(),
   "washModelId": zod.string().uuid().optional(),
-  "platformModelCodes": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])).min(1).max(updateFranchiseLocationProposalBodyPlatformModelCodesMax).optional(),
+  "platformModelCodes": zod.array(zod.string()).min(1).optional(),
   "provinceId": zod.string().uuid().optional(),
   "districtId": zod.string().uuid().nullish(),
   "wardId": zod.string().uuid().nullish(),
@@ -3783,10 +4077,10 @@ export const UpdateFranchiseLocationProposalResponse = zod.object({
   "washModelId": zod.string().uuid().nullable(),
   "washModelCode": zod.string().nullable(),
   "washModelName": zod.string().nullable(),
-  "platformModelCode": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable(),
-  "platformModelCodes": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])),
+  "platformModelCode": zod.string().nullable(),
+  "platformModelCodes": zod.array(zod.string()),
   "washModels": zod.array(zod.object({
-  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "platformModelCode": zod.string(),
   "modelName": zod.string(),
   "approvalStatus": zod.enum(['submitted', 'under_review', 'needs_revision', 'approved', 'rejected']),
   "reviewNotes": zod.string(),
@@ -3894,10 +4188,10 @@ export const TransitionFranchiseLocationProposalResponse = zod.object({
   "washModelId": zod.string().uuid().nullable(),
   "washModelCode": zod.string().nullable(),
   "washModelName": zod.string().nullable(),
-  "platformModelCode": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable(),
-  "platformModelCodes": zod.array(zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])),
+  "platformModelCode": zod.string().nullable(),
+  "platformModelCodes": zod.array(zod.string()),
   "washModels": zod.array(zod.object({
-  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "platformModelCode": zod.string(),
   "modelName": zod.string(),
   "approvalStatus": zod.enum(['submitted', 'under_review', 'needs_revision', 'approved', 'rejected']),
   "reviewNotes": zod.string(),
@@ -3945,7 +4239,7 @@ export const TransitionFranchiseLocationProposalResponse = zod.object({
  */
 export const ReviewFranchiseLocationProposalWashModelParams = zod.object({
   "id": zod.coerce.string().uuid(),
-  "modelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])
+  "modelCode": zod.coerce.string()
 })
 
 export const reviewFranchiseLocationProposalWashModelBodyReviewNotesMin = 3;
@@ -3962,7 +4256,7 @@ export const ReviewFranchiseLocationProposalWashModelBody = zod.object({
 
 
 export const ReviewFranchiseLocationProposalWashModelResponse = zod.object({
-  "platformModelCode": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "platformModelCode": zod.string(),
   "modelName": zod.string(),
   "approvalStatus": zod.enum(['submitted', 'under_review', 'needs_revision', 'approved', 'rejected']),
   "reviewNotes": zod.string(),

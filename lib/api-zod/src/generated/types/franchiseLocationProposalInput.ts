@@ -7,7 +7,6 @@
  */
 import type { FranchiseLocationMilestoneInput } from './franchiseLocationMilestoneInput';
 import type { FranchiseLocationProposalInputDevelopmentType } from './franchiseLocationProposalInputDevelopmentType';
-import type { FranchiseLocationProposalInputPlatformModelCodesItem } from './franchiseLocationProposalInputPlatformModelCodesItem';
 import type { FranchiseLocationProposalInputPropertyOwnership } from './franchiseLocationProposalInputPropertyOwnership';
 
 export interface FranchiseLocationProposalInput {
@@ -84,11 +83,8 @@ export interface FranchiseLocationProposalInput {
      */
   longitude?: number | null;
   washModelId?: string;
-  /**
-     * @minItems 1
-     * @maxItems 2
-     */
-  platformModelCodes?: FranchiseLocationProposalInputPlatformModelCodesItem[];
+  /** @minItems 1 */
+  platformModelCodes?: string[];
   provinceId: string;
   /** @nullable */
   districtId?: string | null;
