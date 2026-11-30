@@ -155,7 +155,6 @@ export function WashModelListPage() {
   const [createError, setCreateError] = useState(false);
   const [createdModelCode, setCreatedModelCode] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [selectedModelCode, setSelectedModelCode] = useState("");
   const models = query.data ?? [];
   const visible = useMemo(() => models
     .filter((model) => (statusFilter === "all" ||
@@ -164,7 +163,6 @@ export function WashModelListPage() {
     .sort((a, b) => a.modelCode.localeCompare(b.modelCode)), [models, search, statusFilter]);
   const activeCount = models.filter((item) => item.status === "active").length;
   const draftCount = models.filter((item) => item.status === "draft").length;
-  const selectedModel = visible.find((model) => model.modelCode === selectedModelCode) ?? visible[0] ?? null;
   const create = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setCreateFeedback("");
@@ -187,7 +185,6 @@ export function WashModelListPage() {
         setCreateFeedback(`Đã tạo bản nháp ${modelCode}. Hoàn tất cấu hình rồi phê duyệt để sử dụng.`);
         setCreatedModelCode(modelCode);
         setCreateError(false);
-        setSelectedModelCode(modelCode);
         setShowCreateForm(false);
         setNewModel({ modelCode: "", modelName: "", category: "Rửa xe", description: "", operatingMethod: "", estimatedDurationMinutes: "", pricingMethod: "", cloneFromModelCode: "" });
       },
@@ -221,8 +218,15 @@ export function WashModelListPage() {
     </div>}
 
     {query.isLoading ? <Panel><ModelLoading /></Panel>
-      : query.isError ? <Panel><QueryState loading={false} error={query.error} schemaRetry={schemaRetry} onRetry={() => void query.refetch()} /></Panel>
-        : <>
+      : <>
+          {query.isError && <div className="mb-4 flex flex-col gap-2 rounded-lg bg-[#fff9e9] px-4 py-3 text-[#765f2d]" role="status" data-testid="wash-model-data-notice">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-[11px] font-semibold"><CircleAlert className="h-4 w-4 shrink-0" />Chưa tải được dữ liệu Wash Model</div>
+              <button type="button" onClick={() => { schemaRetry.restartPolling(); void query.refetch(); }} className="rounded-md bg-white/80 px-3 py-1.5 text-[10px] font-bold text-[#765f2d] hover:bg-white" data-testid="button-retry-wash-models">Thử tải lại</button>
+            </div>
+            <p className="text-[10px] leading-4">{errorText(query.error)}</p>
+            {schemaRetry.isPolling && <p className="text-[9px] leading-4">Hệ thống đang tự kiểm tra lại; còn {schemaRetry.attemptsRemaining} lần.</p>}
+          </div>}
           <div className="mb-4 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
             <Summary label="Tổng model" value={`${models.length}`} detail="Master model trên toàn nền tảng" icon={Droplets} />
             <Summary label="Đang hoạt động" value={`${activeCount}`} detail="Sẵn sàng cấp theo quyền" icon={BadgeCheck} />
@@ -230,31 +234,25 @@ export function WashModelListPage() {
             <Summary label="Chưa cấu hình đủ" value={`${models.filter((model) => completeness(model) < 70).length}`} detail="Cần rà soát trước khi đưa vào dùng" icon={CircleAlert} />
           </div>
 
-          <div className="grid items-start gap-4 xl:grid-cols-[minmax(330px,.88fr)_minmax(0,1.45fr)]">
-            <Panel className="overflow-hidden">
-              <div className="border-b border-[#e5ece7] p-4">
-                <div className="flex items-start justify-between gap-3">
-                  <div><h2 className="text-sm font-bold text-[#34504a]">Danh mục Wash Model</h2><p className="mt-1 text-[10px] text-[#84938b]">{visible.length} model phù hợp</p></div>
-                  <span className="rounded-full bg-[#edf5ef] px-2.5 py-1 text-[9px] font-bold text-[#4d7968]">Master data</span>
-                </div>
-                <label className="relative mt-3 block">
-                  <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#8ba097]" />
-                  <input value={search} onChange={(event) => setSearch(event.target.value)} className="model-data-input pl-9" placeholder="Tìm tên, mã hoặc nhóm model" aria-label="Tìm mô hình" data-testid="input-search-platform-models" />
-                </label>
-                <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Lọc trạng thái model">
-                  {[["all", "Tất cả"], ["active", "Hoạt động"], ["draft", "Bản nháp"], ["paused", "Ngừng / tạm dừng"]].map(([value, label]) =>
-                    <button key={value} type="button" onClick={() => setStatusFilter(value)} aria-pressed={statusFilter === value} className={`rounded-full border px-2.5 py-1.5 text-[9px] font-bold transition ${statusFilter === value ? "border-[#9fc5b1] bg-[#eaf5ed] text-[#286958]" : "border-[#e5ece7] bg-white text-[#7a8b82] hover:bg-[#f5f8f4]"}`} data-testid={`filter-wash-model-${value}`}>{label}</button>)}
-                </div>
-              </div>
-              <div className="max-h-[680px] space-y-2 overflow-y-auto p-3">
-                {visible.map((model) => <ModelCard key={model.modelCode} model={model} selected={selectedModel?.modelCode === model.modelCode} onSelect={() => setSelectedModelCode(model.modelCode)} />)}
-                {!visible.length && <div className="rounded-xl border border-dashed border-[#d8e5dc] px-4 py-12 text-center">
-                  <Droplets className="mx-auto h-6 w-6 text-[#8aa99a]" /><p className="mt-3 text-sm font-semibold text-[#526d64]">{models.length ? "Không tìm thấy model" : "Chưa có Wash Model"}</p><p className="mt-1 text-xs text-[#8b9992]">{models.length ? "Thử từ khóa hoặc trạng thái khác." : "Tạo model đầu tiên để bắt đầu cấu hình dịch vụ rửa."}</p>
-                  {!models.length && <button type="button" onClick={() => setShowCreateForm(true)} className="mt-4 rounded-lg bg-[#246f64] px-3 py-2 text-[10px] font-bold text-white">Tạo model đầu tiên</button>}
-                </div>}
-              </div>
-            </Panel>
-            <ModelDetailsPanel model={selectedModel} />
+          <Panel className="mb-4 overflow-hidden">
+            <div className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div><h2 className="text-sm font-bold text-[#34504a]">Danh mục Wash Model</h2><p className="mt-1 text-[10px] text-[#84938b]">{visible.length} model phù hợp · chọn thẻ để mở toàn bộ hồ sơ</p></div>
+              <label className="relative block w-full sm:max-w-xs">
+                <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-[#8ba097]" />
+                <input value={search} onChange={(event) => setSearch(event.target.value)} className="model-data-input pl-9" placeholder="Tìm tên, mã hoặc nhóm model" aria-label="Tìm mô hình" data-testid="input-search-platform-models" />
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-1.5 border-t border-[#edf1ec] px-4 py-3" role="group" aria-label="Lọc trạng thái model">
+              {[["all", "Tất cả"], ["active", "Hoạt động"], ["draft", "Bản nháp"], ["paused", "Ngừng / tạm dừng"]].map(([value, label]) =>
+                <button key={value} type="button" onClick={() => setStatusFilter(value)} aria-pressed={statusFilter === value} className={`rounded-full border px-2.5 py-1.5 text-[9px] font-bold transition ${statusFilter === value ? "border-[#9fc5b1] bg-[#eaf5ed] text-[#286958]" : "border-[#e5ece7] bg-white text-[#7a8b82] hover:bg-[#f5f8f4]"}`} data-testid={`filter-wash-model-${value}`}>{label}</button>)}
+            </div>
+          </Panel>
+          <div className="grid gap-3 lg:grid-cols-2">
+            {visible.map((model, index) => <ModelCard key={model.modelCode} model={model} index={index} />)}
+            {!visible.length && <div className="col-span-full rounded-xl border border-dashed border-[#d8e5dc] bg-white px-4 py-12 text-center">
+              <Droplets className="mx-auto h-6 w-6 text-[#8aa99a]" /><p className="mt-3 text-sm font-semibold text-[#526d64]">{models.length ? "Không tìm thấy model" : "Chưa có Wash Model"}</p><p className="mt-1 text-xs text-[#8b9992]">{models.length ? "Thử từ khóa hoặc trạng thái khác." : "Tạo model đầu tiên để bắt đầu cấu hình dịch vụ rửa."}</p>
+              {!models.length && <button type="button" onClick={() => setShowCreateForm(true)} className="mt-4 rounded-lg bg-[#246f64] px-3 py-2 text-[10px] font-bold text-white">Tạo model đầu tiên</button>}
+            </div>}
           </div>
           <p className="mt-3 flex items-start gap-2 rounded-lg border border-[#dde8df] bg-[#f7faf6] px-3 py-2.5 text-[10px] leading-5 text-[#75867d]">
             <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#548978]" />
@@ -288,7 +286,7 @@ export function WashModelListPage() {
   </ModelShell>;
 }
 
-function ModelCard({ model, selected, onSelect }: { model: PlatformWashModelConfiguration; selected: boolean; onSelect: () => void }) {
+function ModelCard({ model, index }: { model: PlatformWashModelConfiguration; index: number }) {
   const progress = completeness(model);
   const configuredCount = model.configurationSections.filter((id) => {
     if (id === "facilityRequirements") return Object.keys(model.facilityRequirements).length > 0;
@@ -297,90 +295,59 @@ function ModelCard({ model, selected, onSelect }: { model: PlatformWashModelConf
     const section = ARRAY_SECTIONS.find((item) => item.id === id);
     return section ? model[section.id].length > 0 : false;
   }).length;
-  return <article className={`rounded-xl border bg-white p-3 transition ${selected ? "border-[#84b7a2] shadow-[0_5px_20px_rgba(35,100,76,.09)] ring-1 ring-[#b9d8c5]" : "border-[#e3ebe5] hover:border-[#bfd8c9] hover:bg-[#fcfefa]"}`} data-testid={`card-platform-model-${model.modelCode}`}>
-    <button type="button" onClick={onSelect} aria-pressed={selected} className="w-full text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#72a993] focus-visible:ring-offset-2">
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${selected ? "bg-[#e3f1e7] text-[#32806e]" : "bg-[#f0f5ef] text-[#638b7a]"}`}><Droplets className="h-4 w-4" /></span>
-          <div className="min-w-0"><h3 className="truncate text-xs font-bold text-[#294744]">{model.modelName || model.modelCode}</h3><p className="mt-1 truncate font-mono text-[9px] text-[#82938a]">{model.modelCode} · {model.category}</p></div>
-        </div>
-        <span className={`inline-flex shrink-0 rounded-full border px-2 py-1 text-[8px] font-bold ${statusClass(model.status)}`}>{statusName(model.status)}</span>
+  const vehicles = model.vehicleTypes.filter((item) => item.isSupported && item.status === "active").map((item) => item.vehicleTypeName || item.vehicleTypeCode);
+  const bayTypes = model.bayRequirements.filter((item) => item.status === "active").map((item) => item.bayType).slice(0, 3);
+  const equipment = model.equipmentRequirements.filter((item) => item.status === "active").map((item) => item.equipmentName).slice(0, 3);
+  const operations = [
+    { label: "Khoang rửa", icon: SlidersHorizontal, value: bayTypes.join(", ") || "Chưa cấu hình khoang" },
+    { label: "Thiết bị", icon: Wrench, value: equipment.join(", ") || "Chưa khai báo thiết bị" },
+    { label: "Dịch vụ & giá", icon: Droplets, value: `${model.serviceCompatibilities.filter((item) => item.status === "active").length} dịch vụ · ${model.pricingRules.filter((item) => item.status === "active").length} quy tắc giá` },
+    { label: "Quy trình & QC", icon: FileCheck2, value: `${model.workflowTemplates.filter((item) => item.status === "active").length} bước · ${model.qcTemplates.filter((item) => item.status === "active").length} tiêu chí` },
+  ];
+  const extra = [
+    model.programCodes.length ? `Chương trình: ${model.programCodes.join(", ")}` : "",
+    Object.keys(model.integrationConfiguration).length ? `Tích hợp: ${Object.keys(model.integrationConfiguration).join(", ")}` : "",
+    Object.keys(model.facilityRequirements).length ? `${Object.keys(model.facilityRequirements).length} yêu cầu cơ sở` : "",
+  ].filter(Boolean).join(" · ");
+  return <article className="flex h-full flex-col overflow-hidden rounded-2xl border border-[#dce7dd] bg-[#fffefa] p-4 shadow-[0_3px_14px_rgba(35,71,56,.045)] transition hover:-translate-y-0.5 hover:border-[#b5d0bd] hover:shadow-[0_12px_26px_rgba(35,71,56,.09)] sm:p-5" data-testid={`card-platform-model-${model.modelCode}`}>
+    <div className="flex items-center justify-between gap-3">
+      <p className="model-kicker">MODEL {String(index + 1).padStart(2, "0")} · {model.modelCode}</p>
+      <span className={`inline-flex shrink-0 rounded-full border px-2.5 py-1 text-[8px] font-bold ${statusClass(model.status)}`}>{statusName(model.status)}</span>
+    </div>
+    <div className="mt-2 flex items-start justify-between gap-3">
+      <div><h3 className="text-sm font-bold text-[#294744]">{model.modelName || model.modelCode}</h3><p className="mt-1 text-[9px] font-medium text-[#71877c]">{model.category} · v{model.currentVersion}</p></div>
+      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#eaf3ea] text-[#438674]"><Droplets className="h-4 w-4" /></span>
+    </div>
+    <p className="mt-2 min-h-9 text-[10px] leading-4 text-[#78877f]">{model.description || "Chưa có mô tả cho mô hình này."}</p>
+
+    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+      <div className="rounded-lg border border-[#e6ede7] bg-[#fbfcf9] p-2.5">
+        <div className="flex items-center gap-1.5 text-[9px] font-bold text-[#527667]"><ArrowRight className="h-3 w-3" />Vận hành</div>
+        <p className="mt-1 line-clamp-2 text-[9px] leading-4 text-[#71827a]">{model.operatingMethod || "Chưa mô tả phương pháp"}</p>
       </div>
-      <p className="mt-2 line-clamp-2 text-[10px] leading-4 text-[#78877f]">{model.description || "Chưa có mô tả cho mô hình này."}</p>
-      <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[#edf1ec] pt-2.5">
-        <MiniStat label="Cấu hình" value={`${configuredCount}/${model.configurationSections.length}`} />
-        <MiniStat label="Loại xe" value={`${model.vehicleTypes.filter((item) => item.isSupported && item.status === "active").length}`} />
-        <MiniStat label="Phiên bản" value={`v${model.currentVersion}`} />
+      <div className="rounded-lg border border-[#e6ede7] bg-[#fbfcf9] p-2.5">
+        <div className="flex items-center gap-1.5 text-[9px] font-bold text-[#527667]"><CarFront className="h-3 w-3" />Phương tiện</div>
+        <p className="mt-1 line-clamp-2 text-[9px] leading-4 text-[#71827a]">{vehicles.join(", ") || "Chưa khai báo"}{model.estimatedDurationMinutes ? ` · ${model.estimatedDurationMinutes} phút` : ""}</p>
       </div>
-      <div className="mt-2 flex items-center gap-2"><div className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#e9efea]"><div className="h-full rounded-full bg-[#55a287] transition-all" style={{ width: `${progress}%` }} /></div><span className="text-[9px] font-semibold text-[#71867a]">{progress}%</span></div>
-    </button>
-    <div className="mt-2 flex items-center justify-between border-t border-[#f0f3ef] pt-2">
-      <span className="text-[9px] text-[#819087]">{model.approvalStatus === "approved" ? "Đã phê duyệt" : "Chờ phê duyệt"}</span>
-      <Link href={`/configuration/wash-models/${model.modelCode}`} className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-[9px] font-bold text-[#347c6d] hover:bg-[#edf6ef]" data-testid={`link-open-model-${model.modelCode}`}>Cấu hình <ChevronRight className="h-3 w-3" /></Link>
+    </div>
+
+    <div className="mt-3">
+      <p className="mb-2 text-[9px] font-bold text-[#536d61]">CẤU HÌNH MODEL</p>
+      <div className="grid gap-x-3 gap-y-2 sm:grid-cols-2">
+        {operations.map(({ label, icon: Icon, value }) => <div key={label} className="flex min-w-0 items-start gap-1.5 text-[9px] leading-4 text-[#6e8177]"><Icon className="mt-0.5 h-3 w-3 shrink-0 text-[#709785]" /><span className="min-w-0"><b className="font-semibold text-[#50675b]">{label}:</b> {value}</span></div>)}
+      </div>
+      {extra && <p className="mt-2 rounded-md bg-[#f4f7f1] px-2.5 py-2 text-[8px] leading-4 text-[#7a897c]">{extra}</p>}
+    </div>
+
+    <div className="mt-auto pt-4">
+      <div className="mb-2 flex items-center justify-between gap-3 rounded-lg bg-[#f8f6ea] px-2.5 py-2 text-[8px] leading-4 text-[#806f48]">
+        <span>{model.approvalStatus === "approved" ? "Đã phê duyệt · có thể cấp quyền" : model.approvalStatus === "returned" ? "Cần cập nhật trước khi gửi duyệt" : "Cần hoàn thiện và phê duyệt"}</span>
+        <span className="shrink-0 font-bold">{configuredCount}/{model.configurationSections.length} · {progress}%</span>
+      </div>
+      <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-[#e8eee7]"><div className="h-full rounded-full bg-[#4c9481] transition-all" style={{ width: `${progress}%` }} /></div>
+      <Link href={`/configuration/wash-models/${model.modelCode}`} className="flex min-h-9 w-full items-center justify-center gap-2 rounded-lg bg-[#26766b] px-3 text-[10px] font-bold text-white transition hover:bg-[#1d635b]" data-testid={`link-open-model-${model.modelCode}`}>Mở hồ sơ model <ArrowRight className="h-3.5 w-3.5" /></Link>
     </div>
   </article>;
-}
-
-function ModelDetailsPanel({ model }: { model: PlatformWashModelConfiguration | null }) {
-  if (!model) return <Panel className="flex min-h-[380px] items-center justify-center p-8 text-center">
-    <div><Droplets className="mx-auto h-8 w-8 text-[#9db9aa]" /><h2 className="mt-3 text-sm font-bold text-[#46655a]">Chọn một Wash Model</h2><p className="mt-1 max-w-sm text-xs leading-5 text-[#829188]">Thông tin tổng quan, cấu hình và phiên bản sẽ hiển thị tại đây.</p></div>
-  </Panel>;
-  const configuredCount = model.configurationSections.filter((id) => {
-    if (id === "facilityRequirements") return Object.keys(model.facilityRequirements).length > 0;
-    if (id === "programCompatibility") return model.programCodes.length > 0;
-    if (id === "integrationConfiguration") return Object.keys(model.integrationConfiguration).length > 0;
-    const section = ARRAY_SECTIONS.find((item) => item.id === id);
-    return section ? model[section.id].length > 0 : false;
-  }).length;
-  const information = [
-    { label: "Phương tiện", icon: CarFront, value: model.vehicleTypes.filter((row) => row.isSupported && row.status === "active").map((row) => row.vehicleTypeName || row.vehicleTypeCode).join(", ") || "Chưa khai báo" },
-    { label: "Thiết bị", icon: Wrench, value: model.equipmentRequirements.filter((row) => row.status === "active").map((row) => row.equipmentName).join(", ") || "Chưa khai báo" },
-    { label: "Khoang rửa", icon: SlidersHorizontal, value: model.bayRequirements.filter((row) => row.status === "active").map((row) => `${row.bayType} × ${row.minimumCount}`).join(", ") || "Chưa khai báo" },
-    { label: "Quy trình", icon: ArrowRight, value: `${model.workflowTemplates.filter((row) => row.status === "active").length} bước` },
-    { label: "Kiểm soát chất lượng", icon: FileCheck2, value: `${model.qcTemplates.filter((row) => row.status === "active").length} tiêu chí` },
-    { label: "Giá & dịch vụ", icon: Gauge, value: `${model.pricingRules.filter((row) => row.status === "active").length} quy tắc giá · ${model.serviceCompatibilities.filter((row) => row.status === "active").length} dịch vụ` },
-    { label: "Chương trình áp dụng", icon: BadgeCheck, value: model.programCodes.join(", ") || "Chưa gắn chương trình" },
-    { label: "Tích hợp hệ thống", icon: LockKeyhole, value: Object.keys(model.integrationConfiguration).join(", ") || "Chưa cấu hình tích hợp" },
-    { label: "Yêu cầu cơ sở", icon: CircleAlert, value: Object.entries(model.facilityRequirements).slice(0, 3).map(([key, value]) => `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`).join(" · ") || "Chưa khai báo yêu cầu" },
-  ];
-  return <Panel className="overflow-hidden">
-    <div className="border-b border-[#e5ece7] bg-[linear-gradient(120deg,#f8fbf6,#eef6ef)] p-4 sm:p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-white text-[#388373] shadow-sm"><Droplets className="h-5 w-5" /></span>
-          <div className="min-w-0"><p className="model-kicker">Thông tin Wash Model</p><h2 className="mt-1 break-words text-lg font-bold tracking-tight text-[#23413e]">{model.modelName || model.modelCode}</h2><p className="mt-1 font-mono text-[10px] text-[#71877c]">{model.modelCode} <span className="font-sans">·</span> {model.category}</p></div>
-        </div>
-        <span className={`inline-flex shrink-0 rounded-full border px-2.5 py-1.5 text-[9px] font-bold ${statusClass(model.status)}`}>{statusName(model.status)}</span>
-      </div>
-      <p className="mt-3 max-w-3xl text-xs leading-5 text-[#60766c]">{model.description || "Mô hình chưa có mô tả. Mở hồ sơ để bổ sung thông tin master."}</p>
-    </div>
-    <div className="space-y-4 p-4 sm:p-5">
-      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-        <DetailValue label="Phiên bản hiện tại" value={`v${model.currentVersion}`} />
-        <DetailValue label="Phê duyệt" value={model.approvalStatus === "approved" ? "Đã phê duyệt" : model.approvalStatus === "returned" ? "Cần cập nhật" : "Chờ phê duyệt"} />
-        <DetailValue label="Hiệu lực từ" value={formatDate(model.effectiveFrom)} />
-        <DetailValue label="Hiệu lực đến" value={formatDate(model.effectiveTo)} />
-      </div>
-      <div className="grid gap-3 md:grid-cols-2">
-        <div className="rounded-lg border border-[#e6ede7] bg-[#fcfdfa] p-3"><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#829188]">Vận hành</p><p className="mt-1.5 text-[11px] leading-5 text-[#506a60]">{model.operatingMethod || "Chưa mô tả quy trình vận hành."}</p></div>
-        <div className="rounded-lg border border-[#e6ede7] bg-[#fcfdfa] p-3"><p className="text-[9px] font-bold uppercase tracking-[.08em] text-[#829188]">Định giá & thời lượng</p><p className="mt-1.5 text-[11px] leading-5 text-[#506a60]">{model.pricingMethod || "Chưa khai báo phương pháp định giá."}{model.estimatedDurationMinutes ? ` · ${model.estimatedDurationMinutes} phút` : ""}</p></div>
-      </div>
-      <div>
-        <div className="mb-2 flex items-center justify-between gap-3"><div><h3 className="text-xs font-bold text-[#34504a]">Cấu hình theo model</h3><p className="mt-1 text-[9px] text-[#87958d]">{configuredCount}/{model.configurationSections.length} nhóm đã có dữ liệu · {completeness(model)}% hoàn thiện</p></div><Link href={`/configuration/wash-models/${model.modelCode}`} className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg bg-[#246f64] px-3 text-[9px] font-bold text-white hover:bg-[#1c5e56]" data-testid={`link-open-model-details-${model.modelCode}`}>Mở cấu hình đầy đủ <ArrowRight className="h-3 w-3" /></Link></div>
-        <div className="grid gap-2 sm:grid-cols-2">
-          {information.map(({ label, icon: Icon, value }) => <div key={label} className="flex min-w-0 items-start gap-2.5 rounded-lg border border-[#e8eee9] bg-white p-3"><span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#eff6ef] text-[#588875]"><Icon className="h-3.5 w-3.5" /></span><div className="min-w-0"><p className="text-[9px] font-semibold text-[#819087]">{label}</p><p className="mt-1 break-words text-[10px] leading-4 text-[#456158]">{value}</p></div></div>)}
-        </div>
-      </div>
-      <div className="flex items-center justify-between gap-3 rounded-lg border border-[#e4ebe5] bg-[#f8faf7] px-3 py-2.5">
-        <div className="flex items-center gap-2 text-[9px] text-[#788980]"><Clock3 className="h-3.5 w-3.5 text-[#67917f]" />{model.versions.length} phiên bản lưu trong lịch sử</div>
-        <span className="text-[9px] font-semibold text-[#5e7d6c]">{model.approvalStatus === "approved" ? "Có thể xem xét cấp quyền" : "Chưa thể gán cho site"}</span>
-      </div>
-    </div>
-  </Panel>;
-}
-
-function DetailValue({ label, value }: { label: string; value: string }) {
-  return <div className="rounded-lg border border-[#e5ece6] bg-[#fbfcfa] p-3"><p className="text-[8px] font-bold uppercase tracking-[.08em] text-[#89968e]">{label}</p><p className="mt-1 text-[10px] font-semibold text-[#426054]">{value}</p></div>;
 }
 
 function Summary({ label, value, detail, icon: Icon }: { label: string; value: string; detail: string; icon: typeof Droplets }) {
@@ -388,9 +355,6 @@ function Summary({ label, value, detail, icon: Icon }: { label: string; value: s
     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#edf5ed] text-[#4a8875]"><Icon className="h-4 w-4" /></span>
     <div className="min-w-0"><p className="text-[9px] font-bold uppercase tracking-[.1em] text-[#85948c]">{label}</p><p className="mt-0.5 text-lg font-bold leading-5 text-[#2b4844]">{value}</p><p className="mt-1 truncate text-[9px] text-[#89978f]">{detail}</p></div>
   </div>;
-}
-function MiniStat({ label, value }: { label: string; value: string }) {
-  return <div><p className="text-[8px] font-bold uppercase tracking-[.1em] text-[#91a097]">{label}</p><p className="mt-1 font-mono text-xs font-semibold text-[#49645a]">{value}</p></div>;
 }
 function completeness(model: PlatformWashModelConfiguration) {
   const detailFields = [model.description, model.operatingMethod, model.pricingMethod, model.category].filter((value) => Boolean(value?.trim())).length;
