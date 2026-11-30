@@ -8782,6 +8782,58 @@ export const ListEligibleCustomerPackagesResponse = zod.array(ListEligibleCustom
 
 
 /**
+ * @summary List customer package balances approaching or past expiry
+ */
+export const listPackageExpiriesQueryStatusDefault = `expiring`;
+export const listPackageExpiriesQueryDaysDefault = 30;
+export const listPackageExpiriesQueryDaysMax = 365;
+
+export const listPackageExpiriesQuerySearchMax = 120;
+
+export const listPackageExpiriesQueryLimitDefault = 50;
+export const listPackageExpiriesQueryLimitMax = 200;
+
+export const listPackageExpiriesQueryOffsetDefault = 0;
+export const listPackageExpiriesQueryOffsetMin = 0;
+
+
+
+export const ListPackageExpiriesQueryParams = zod.object({
+  "status": zod.enum(['expiring', 'expired', 'all']).default(listPackageExpiriesQueryStatusDefault),
+  "days": zod.coerce.number().min(1).max(listPackageExpiriesQueryDaysMax).default(listPackageExpiriesQueryDaysDefault).describe('Upcoming expiry window, from 1 to 365 days'),
+  "search": zod.coerce.string().max(listPackageExpiriesQuerySearchMax).optional(),
+  "limit": zod.coerce.number().min(1).max(listPackageExpiriesQueryLimitMax).default(listPackageExpiriesQueryLimitDefault),
+  "offset": zod.coerce.number().min(listPackageExpiriesQueryOffsetMin).default(listPackageExpiriesQueryOffsetDefault)
+})
+
+export const ListPackageExpiriesResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.number(),
+  "customerId": zod.number(),
+  "customerName": zod.string(),
+  "customerPhone": zod.string().nullable(),
+  "vehicleId": zod.number().nullable(),
+  "vehiclePlate": zod.string().nullable(),
+  "packageId": zod.number(),
+  "packageCode": zod.string(),
+  "packageName": zod.string(),
+  "status": zod.enum(['active', 'exhausted', 'expired', 'suspended']),
+  "totalUses": zod.number(),
+  "remainingUses": zod.number(),
+  "reservedUses": zod.number(),
+  "issuedAt": zod.coerce.date(),
+  "validFrom": zod.coerce.date(),
+  "expiresAt": zod.coerce.date(),
+  "daysUntilExpiry": zod.number(),
+  "branchIds": zod.array(zod.number())
+})),
+  "total": zod.number(),
+  "limit": zod.number(),
+  "offset": zod.number()
+})
+
+
+/**
  * @summary List an entitlement's issue and usage history
  */
 

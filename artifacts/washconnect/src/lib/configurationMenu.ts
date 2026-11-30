@@ -62,6 +62,7 @@ export const configurationMenuGroups: ConfigurationMenuGroup[] = [
       entry("Combo Management", "/configuration/programs-packages/combos", "Kết hợp nhiều dịch vụ trong một gói bán."),
       entry("Program Rules", "/configuration/programs-packages/program-rules", "Điều kiện tham gia và phạm vi áp dụng chương trình.", ["Đối tượng khách hàng", "Loại xe", "Đối tác / trạm", "Thời gian áp dụng"]),
       entry("Redemption Rules", "/configuration/programs-packages/redemption-rules", "Quy tắc đổi và sử dụng quyền lợi.", ["Giới hạn lượt đổi", "Trạm đủ điều kiện", "Thời hạn sử dụng"]),
+      entry("Package Balances & Expiry", "/configuration/programs-packages/expiry", "Theo dõi lượt còn lại, phạm vi trạm và hạn dùng của gói đã cấp."),
     ],
   },
   {

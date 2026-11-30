@@ -7712,6 +7712,47 @@ export interface CustomerPackage {
   voucherCode?: string | null;
 }
 
+export type PackageExpiryItemStatus = typeof PackageExpiryItemStatus[keyof typeof PackageExpiryItemStatus];
+
+
+export const PackageExpiryItemStatus = {
+  active: 'active',
+  exhausted: 'exhausted',
+  expired: 'expired',
+  suspended: 'suspended',
+} as const;
+
+export interface PackageExpiryItem {
+  id: number;
+  customerId: number;
+  customerName: string;
+  /** @nullable */
+  customerPhone: string | null;
+  /** @nullable */
+  vehicleId: number | null;
+  /** @nullable */
+  vehiclePlate: string | null;
+  packageId: number;
+  packageCode: string;
+  packageName: string;
+  status: PackageExpiryItemStatus;
+  totalUses: number;
+  remainingUses: number;
+  reservedUses: number;
+  issuedAt: string;
+  validFrom: string;
+  expiresAt: string;
+  daysUntilExpiry: number;
+  branchIds: number[];
+}
+
+export interface PackageExpiryReport {
+  items: PackageExpiryItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export interface IssueCustomerPackageInput {
   /** @minimum 1 */
   packageId: number;
@@ -10469,6 +10510,38 @@ export const ListEligibleCustomerPackagesMode = {
   manual: 'manual',
   self: 'self',
   automatic: 'automatic',
+} as const;
+
+export type ListPackageExpiriesParams = {
+status?: ListPackageExpiriesStatus;
+/**
+ * Upcoming expiry window, from 1 to 365 days
+ * @minimum 1
+ * @maximum 365
+ */
+days?: number;
+/**
+ * @maxLength 120
+ */
+search?: string;
+/**
+ * @minimum 1
+ * @maximum 200
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
+};
+
+export type ListPackageExpiriesStatus = typeof ListPackageExpiriesStatus[keyof typeof ListPackageExpiriesStatus];
+
+
+export const ListPackageExpiriesStatus = {
+  expiring: 'expiring',
+  expired: 'expired',
+  all: 'all',
 } as const;
 
 export type GetNationwideBiParams = {

@@ -46,6 +46,7 @@ const orderIds: number[] = [];
 const paymentIds: number[] = [];
 const refundIds: number[] = [];
 const entitlementIds: number[] = [];
+const extraCustomerIds: number[] = [];
 const managedPackageIds: number[] = [];
 const managedProgramIds: number[] = [];
 const runId = randomUUID().replaceAll("-", "").slice(0, 12);
@@ -192,6 +193,7 @@ after(async () => {
     await db.delete(loyaltyProgramsTable).where(inArray(loyaltyProgramsTable.id, managedProgramIds));
   }
   if (customerId) await db.delete(usersTable).where(eq(usersTable.id, customerId));
+  if (extraCustomerIds.length) await db.delete(usersTable).where(inArray(usersTable.id, extraCustomerIds));
   if (branchId) await db.delete(branchesTable).where(eq(branchesTable.id, branchId));
   if (reviewer) {
     await db.delete(userDataScopesTable).where(eq(userDataScopesTable.userId, reviewer.id));
@@ -287,6 +289,14 @@ test("packages lock published terms and require a live program before activation
     status: "active",
   });
   assert.equal(activePackageWithDraftProgram.response.status, 409);
+  const activeBundleWithoutItems = await request("/api/packages", "POST", {
+    ...packageBody,
+    packageCode: `EMPTY-${runId}`,
+    commerceType: "service_bundle",
+    benefits: [],
+    status: "active",
+  });
+  assert.equal(activeBundleWithoutItems.response.status, 409);
 
   const changedPrice = await request(`/api/packages/${managedPackageId}`, "PATCH", {
     ...packageBody,
@@ -321,6 +331,46 @@ test("packages lock published terms and require a live program before activation
     status: "active",
   });
   assert.equal(reopened.response.status, 409);
+});
+
+test("package expiry report filters upcoming and expired balances across the network", async () => {
+  const [expiryCustomer] = await db.insert(usersTable).values({
+    name: `Expiry report customer ${runId}`,
+    phone: `+844${runId.slice(0, 9)}`,
+    passwordHash: "integration-test-only",
+    role: "customer",
+  }).returning({ id: usersTable.id });
+  extraCustomerIds.push(expiryCustomer.id);
+
+  const soonExpiry = await request(`/api/customers/${expiryCustomer.id}/packages`, "POST", {
+    packageId,
+    idempotencyKey: `expiry-soon-${runId}`,
+    expiresAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000).toISOString(),
+    reason: "Expiry report integration test",
+  });
+  assert.equal(soonExpiry.response.status, 201, JSON.stringify(soonExpiry.body));
+  entitlementIds.push(soonExpiry.body.id);
+
+  const pastExpiry = await request(`/api/customers/${expiryCustomer.id}/packages`, "POST", {
+    packageId,
+    idempotencyKey: `expiry-past-${runId}`,
+    expiresAt: new Date(Date.now() - 3 * 24 * 60 * 60 * 1000).toISOString(),
+    reason: "Expiry report integration test",
+  });
+  assert.equal(pastExpiry.response.status, 201, JSON.stringify(pastExpiry.body));
+  entitlementIds.push(pastExpiry.body.id);
+
+  const search = encodeURIComponent(`Expiry report customer ${runId}`);
+  const expiring = await request(`/api/package-expiries?status=expiring&days=7&search=${search}`);
+  assert.equal(expiring.response.status, 200, JSON.stringify(expiring.body));
+  assert.ok(expiring.body.items.some((item: Record<string, unknown>) => item.id === soonExpiry.body.id));
+  assert.ok(!expiring.body.items.some((item: Record<string, unknown>) => item.id === pastExpiry.body.id));
+  assert.equal(expiring.body.total, expiring.body.items.length);
+
+  const expired = await request(`/api/package-expiries?status=expired&search=${search}`);
+  assert.equal(expired.response.status, 200, JSON.stringify(expired.body));
+  assert.ok(expired.body.items.some((item: Record<string, unknown>) => item.id === pastExpiry.body.id));
+  assert.equal(expired.body.items.find((item: Record<string, any>) => item.id === pastExpiry.body.id)?.status, "expired");
 });
 
 test("manual installments issue package rights once and refunds revoke unused uses", async () => {

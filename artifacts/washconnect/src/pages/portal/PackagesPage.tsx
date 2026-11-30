@@ -145,7 +145,6 @@ export function PackagesPage({ initialTab = "programs" }: { initialTab?: Tab } =
   const [programServiceCodesText, setProgramServiceCodesText] = useState("");
   const [programPartnerIdsText, setProgramPartnerIdsText] = useState("");
   const [programBranchIdsText, setProgramBranchIdsText] = useState("");
-  const [packageBenefitsText, setPackageBenefitsText] = useState(() => JSON.stringify(emptyPackage().benefits, null, 2));
   const [historyProgramId, setHistoryProgramId] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -181,6 +180,9 @@ export function PackagesPage({ initialTab = "programs" }: { initialTab?: Tab } =
   });
   const selectedPackageProgram = (programsQuery.data ?? []).find((program) => program.id === packageDraft.programId);
   const packageCanBeActive = !packageDraft.programId || selectedPackageProgram?.status === "active";
+  const packageBenefitPreview = packageDraft.commerceType === "wash_uses"
+    ? [{ benefitName: "Lượt rửa", quantity: packageDraft.includedUses }]
+    : packageDraft.benefits;
   const packageStatusOptions = packageId
     ? packageDraft.status === "draft"
       ? [{ value: "draft", label: "Nháp" }, ...(packageCanBeActive ? [{ value: "active", label: "Đang bán" }] : []), { value: "archived", label: "Lưu trữ" }]
@@ -261,16 +263,18 @@ export function PackagesPage({ initialTab = "programs" }: { initialTab?: Tab } =
       return;
     }
     try {
-      let benefits: ServicePackageInput["benefits"];
-      try {
-        const parsedBenefits: unknown = JSON.parse(packageBenefitsText || "[]");
-        if (!Array.isArray(parsedBenefits)) throw new Error();
-        benefits = parsedBenefits as ServicePackageInput["benefits"];
-      } catch {
-        throw new Error("Danh sách quyền lợi phải là JSON dạng mảng hợp lệ.");
-      }
-      if (!benefits.length) {
-        throw new Error("Thêm ít nhất một quyền lợi cho gói.");
+      const benefits: ServicePackageInput["benefits"] = packageDraft.commerceType === "wash_uses"
+        ? [{
+            benefitCode: "WASH",
+            benefitName: "Lượt rửa",
+            benefitType: "wash_uses",
+            quantity: packageDraft.includedUses,
+            serviceCode: null,
+            value: null,
+          }]
+        : packageDraft.benefits;
+      if (packageDraft.status === "active" && packageDraft.commerceType !== "wash_uses" && !benefits.length) {
+        throw new Error("Hãy thêm dịch vụ hoặc add-on tại mục Cấu phần trước khi mở bán gói.");
       }
       const payload = { ...packageDraft, benefits };
       const existingPackage = allPackages.find((item) => item.id === packageId);
@@ -284,7 +288,6 @@ export function PackagesPage({ initialTab = "programs" }: { initialTab?: Tab } =
       await invalidate(getListServicePackagesQueryKey());
       setPackageDraft(emptyPackage());
       setPackageId(null);
-      setPackageBenefitsText(JSON.stringify(emptyPackage().benefits, null, 2));
       setNotice(packageId ? "Đã cập nhật gói dịch vụ." : "Đã tạo gói dịch vụ.");
     } catch (caught) { setError(messageFrom(caught)); }
   };
@@ -337,7 +340,6 @@ export function PackagesPage({ initialTab = "programs" }: { initialTab?: Tab } =
   const startEditPackage = (item: ServicePackage) => {
     setPackageId(item.id);
     setPackageDraft({ ...item });
-    setPackageBenefitsText(JSON.stringify(item.benefits?.length ? item.benefits : emptyPackage().benefits, null, 2));
     clearNotice();
   };
   const startEditVoucher = (item: PackageVoucher) => {
@@ -500,7 +502,14 @@ export function PackagesPage({ initialTab = "programs" }: { initialTab?: Tab } =
                 <FormField label="Mã gói"><input required maxLength={40} disabled={packageFieldsLocked} value={packageDraft.packageCode} onChange={(e) => setPackageDraft({ ...packageDraft, packageCode: e.target.value.toUpperCase() })} className={textInputClass()} /></FormField>
                 <FormField label="Tên gói"><input required maxLength={120} disabled={packageFieldsLocked} value={packageDraft.packageName} onChange={(e) => setPackageDraft({ ...packageDraft, packageName: e.target.value })} className={textInputClass()} /></FormField>
               </div>
-              <FormField label="Loại thương mại"><select data-testid="select-package-commerce-type" disabled={packageFieldsLocked} value={packageDraft.commerceType} onChange={(e) => setPackageDraft({ ...packageDraft, commerceType: e.target.value as ServicePackageInput["commerceType"] })} className={textInputClass()}><option value="wash_uses">Gói lượt rửa</option><option value="service_bundle">Gói dịch vụ</option><option value="discount_bundle">Gói giảm giá</option><option value="corporate">Gói doanh nghiệp</option></select></FormField>
+              <FormField label="Loại thương mại"><select data-testid="select-package-commerce-type" disabled={packageFieldsLocked} value={packageDraft.commerceType} onChange={(e) => {
+                const commerceType = e.target.value as ServicePackageInput["commerceType"];
+                setPackageDraft({
+                  ...packageDraft,
+                  commerceType,
+                  benefits: commerceType === "wash_uses" ? emptyPackage().benefits : [],
+                });
+              }} className={textInputClass()}><option value="wash_uses">Gói lượt rửa</option><option value="service_bundle">Gói dịch vụ</option><option value="discount_bundle">Gói giảm giá</option><option value="corporate">Gói doanh nghiệp</option></select></FormField>
               <FormField label="Chương trình"><select disabled={packageFieldsLocked} value={packageDraft.programId ?? ""} onChange={(e) => setPackageDraft({ ...packageDraft, programId: e.target.value ? Number(e.target.value) : null })} className={textInputClass()}><option value="">Không gắn chương trình</option>{(programsQuery.data ?? []).map((program) => <option key={program.id} value={program.id}>{program.programName} · {program.status}</option>)}</select></FormField>
               <FormField label="Mô tả / điều kiện"><textarea maxLength={1000} disabled={packageFieldsLocked} value={packageDraft.description} onChange={(e) => setPackageDraft({ ...packageDraft, description: e.target.value })} className={`${textInputClass()} min-h-16 py-2`} /></FormField>
               <div className="grid gap-3 sm:grid-cols-3">
@@ -510,7 +519,11 @@ export function PackagesPage({ initialTab = "programs" }: { initialTab?: Tab } =
               </div>
               <fieldset className="space-y-2"><legend className="text-xs font-semibold text-[#385052]">Đối tượng mua</legend><div className="flex flex-wrap gap-x-4 gap-y-2">{(["individual", "business", "fleet", "member"] as const).map((item) => <label key={item} className="flex items-center gap-2 text-xs text-[#526c69]"><input data-testid={`checkbox-package-audience-${item}`} type="checkbox" disabled={packageFieldsLocked} checked={packageDraft.targetAudience.includes(item)} onChange={(e) => setPackageDraft({ ...packageDraft, targetAudience: e.target.checked ? [...packageDraft.targetAudience, item] : packageDraft.targetAudience.filter((value) => value !== item) })} />{item}</label>)}</div></fieldset>
               <fieldset className="space-y-2"><legend className="text-xs font-semibold text-[#385052]">Kênh bán</legend><div className="flex flex-wrap gap-x-4 gap-y-2">{(["admin", "partner", "customer", "voucher"] as const).map((item) => <label key={item} className="flex items-center gap-2 text-xs text-[#526c69]"><input data-testid={`checkbox-package-channel-${item}`} type="checkbox" disabled={packageFieldsLocked} checked={packageDraft.salesChannels.includes(item)} onChange={(e) => setPackageDraft({ ...packageDraft, salesChannels: e.target.checked ? [...packageDraft.salesChannels, item] : packageDraft.salesChannels.filter((value) => value !== item) })} />{item}</label>)}</div></fieldset>
-              <FormField label="Quyền lợi (JSON array)"><textarea data-testid="input-package-benefits-json" disabled={packageFieldsLocked} value={packageBenefitsText} onChange={(e) => setPackageBenefitsText(e.target.value)} className={`${textInputClass()} min-h-28 py-2 font-mono text-xs`} /><span className="mt-1 block text-[10px] text-[#81918e]">Gói đã lưu có thể cấu hình dịch vụ/add-on chi tiết bằng nút “Cấu phần”. Quyền lợi được chụp vào đơn tại thời điểm mua.</span></FormField>
+              <div className="rounded-xl border border-[#e2ebe8] bg-[#f8fbf9] p-3">
+                <p className="text-xs font-semibold text-[#385052]">Quyền lợi gói</p>
+                {packageBenefitPreview.length ? <div className="mt-2 space-y-1">{packageBenefitPreview.map((benefit, index) => <p key={`${benefit.benefitName}-${index}`} className="text-xs text-[#526c69]">{benefit.benefitName} · {benefit.quantity} lượt / đơn vị</p>)}</div> : <p className="mt-1 text-xs leading-5 text-[#718481]">Chưa có cấu phần. Lưu bản nháp trước, sau đó thêm dịch vụ/add-on trong Package Items. Gói chưa thể mở bán khi chưa có quyền lợi.</p>}
+                {packageId && <Link href={`/configuration/programs-packages/package-items?packageId=${packageId}`} className="mt-2 inline-flex text-xs font-semibold text-[#176c70] hover:underline">Cấu hình dịch vụ và add-on →</Link>}
+              </div>
               <fieldset className="space-y-2"><legend className="text-xs font-semibold text-[#385052]">Áp dụng cho loại xe</legend><div className="flex flex-wrap gap-x-4 gap-y-2">{vehicles.map((item) => <label key={item} className="flex items-center gap-2 text-xs text-[#526c69]"><input type="checkbox" disabled={packageFieldsLocked} checked={packageDraft.coveredVehicleTypes.includes(item)} onChange={(e) => setPackageDraft({ ...packageDraft, coveredVehicleTypes: e.target.checked ? [...packageDraft.coveredVehicleTypes, item] : packageDraft.coveredVehicleTypes.filter((value) => value !== item) })} />{vehicleLabels[item]}</label>)}</div></fieldset>
               <fieldset className="space-y-2"><legend className="text-xs font-semibold text-[#385052]">Hình thức rửa</legend><div className="flex flex-wrap gap-x-4 gap-y-2">{modes.map((item) => <label key={item} className="flex items-center gap-2 text-xs text-[#526c69]"><input type="checkbox" disabled={packageFieldsLocked} checked={packageDraft.coveredModes.includes(item)} onChange={(e) => setPackageDraft({ ...packageDraft, coveredModes: e.target.checked ? [...packageDraft.coveredModes, item] : packageDraft.coveredModes.filter((value) => value !== item) })} />{modeLabels[item]}</label>)}</div></fieldset>
               <fieldset className="space-y-2"><legend className="text-xs font-semibold text-[#385052]">Cơ sở áp dụng</legend><label className="flex items-center gap-2 text-xs text-[#526c69]"><input type="checkbox" disabled={packageFieldsLocked} checked={!packageDraft.branchIds.length} onChange={(e) => setPackageDraft({ ...packageDraft, branchIds: e.target.checked ? [] : (branchesQuery.data ?? []).slice(0, 1).map((branch) => branch.id) })} />Toàn mạng lưới</label>{!packageDraft.branchIds.length ? <p className="text-[10px] text-[#81918e]">Gói có thể sử dụng tại tất cả cơ sở.</p> : <div className="max-h-28 space-y-1 overflow-y-auto rounded-lg border border-[#e0e9e5] p-2">{(branchesQuery.data ?? []).map((branch) => <label key={branch.id} className="flex items-center gap-2 text-xs text-[#526c69]"><input type="checkbox" disabled={packageFieldsLocked} checked={packageDraft.branchIds.includes(branch.id)} onChange={(e) => setPackageDraft({ ...packageDraft, branchIds: e.target.checked ? [...packageDraft.branchIds, branch.id] : packageDraft.branchIds.filter((id) => id !== branch.id) })} />{branch.name}</label>)}</div>}</fieldset>

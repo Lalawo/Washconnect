@@ -12,6 +12,8 @@ import {
   CreateServicePackageBody,
   IssueCustomerPackageBody,
   IssueCustomerPackageParams,
+  ListPackageExpiriesQueryParams,
+  ListPackageExpiriesResponse,
   ListCustomerPackageLedgerParams,
   ListCustomerPackageLedgerResponse,
   ListCustomerPackagesParams,
@@ -58,8 +60,9 @@ import {
   servicePackagesTable,
   usersTable,
   partnersTable,
+  vehiclesTable,
 } from "@workspace/db";
-import { and, asc, desc, eq, inArray, isNull } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, ilike, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
 import { getEntitlementStatus, entitlementFitsVisit, issueCustomerPackage, lockIdempotencyKey } from "../lib/customer-packages";
 import { requirePermission } from "../lib/access-control";
 import type { DbTransaction } from "../lib/customer-packages";
@@ -549,6 +552,10 @@ router.post("/packages", writePlatform, async (req, res): Promise<void> => {
     res.status(409).json({ error: "Chỉ được mở bán gói khi chương trình đã công bố và đang trong thời hạn áp dụng." });
     return;
   }
+  if (parsed.data.status === "active" && parsed.data.commerceType !== "wash_uses" && !parsed.data.benefits.length) {
+    res.status(409).json({ error: "Gói dịch vụ cần có ít nhất một quyền lợi dịch vụ/add-on trước khi mở bán." });
+    return;
+  }
   if (parsed.data.status !== "draft" && parsed.data.status !== "active") {
     res.status(400).json({ error: "Gói mới chỉ được tạo ở trạng thái nháp hoặc đang bán." });
     return;
@@ -610,6 +617,10 @@ router.patch("/packages/:id", writePlatform, async (req, res): Promise<void> => 
   }
   if (!await programExists(parsed.data.programId)) {
     res.status(400).json({ error: "Không tìm thấy chương trình." });
+    return;
+  }
+  if (parsed.data.status === "active" && parsed.data.commerceType !== "wash_uses" && !parsed.data.benefits.length) {
+    res.status(409).json({ error: "Gói dịch vụ cần có ít nhất một quyền lợi dịch vụ/add-on trước khi mở bán." });
     return;
   }
   try {
@@ -796,6 +807,92 @@ router.get("/customer-packages", requirePermission("operations.read", { branchDo
       voucherCode: entitlement.voucherCode,
     }));
   res.json(ListEligibleCustomerPackagesResponse.parse(eligible));
+});
+
+router.get("/package-expiries", readPlatform, async (req, res): Promise<void> => {
+  const parsed = ListPackageExpiriesQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const now = new Date();
+  const cutoff = new Date(now.getTime() + parsed.data.days * 24 * 60 * 60 * 1000);
+  const conditions = [isNotNull(customerPackageEntitlementsTable.expiresAt)];
+  if (parsed.data.status === "expiring") {
+    conditions.push(
+      eq(customerPackageEntitlementsTable.status, "active"),
+      gt(customerPackageEntitlementsTable.remainingUses, 0),
+      gt(customerPackageEntitlementsTable.expiresAt, now),
+      lte(customerPackageEntitlementsTable.expiresAt, cutoff),
+    );
+  } else if (parsed.data.status === "expired") {
+    const expiredCondition = or(
+      lte(customerPackageEntitlementsTable.expiresAt, now),
+      eq(customerPackageEntitlementsTable.status, "expired"),
+    );
+    if (expiredCondition) conditions.push(expiredCondition);
+  }
+  const search = parsed.data.search?.trim();
+  if (search) {
+    const pattern = `%${search}%`;
+    const searchCondition = or(
+      ilike(usersTable.name, pattern),
+      ilike(usersTable.phone, pattern),
+      ilike(servicePackagesTable.packageCode, pattern),
+      ilike(servicePackagesTable.packageName, pattern),
+      ilike(vehiclesTable.plateNumber, pattern),
+    );
+    if (searchCondition) conditions.push(searchCondition);
+  }
+  const where = and(...conditions);
+  const [totalRow] = await db.select({ total: count() })
+    .from(customerPackageEntitlementsTable)
+    .innerJoin(servicePackagesTable, eq(customerPackageEntitlementsTable.packageId, servicePackagesTable.id))
+    .innerJoin(usersTable, eq(customerPackageEntitlementsTable.customerId, usersTable.id))
+    .leftJoin(vehiclesTable, eq(customerPackageEntitlementsTable.vehicleId, vehiclesTable.id))
+    .where(where);
+  const rows = await db.select({
+    entitlement: customerPackageEntitlementsTable,
+    packageCode: servicePackagesTable.packageCode,
+    packageName: servicePackagesTable.packageName,
+    customerName: usersTable.name,
+    customerPhone: usersTable.phone,
+    vehiclePlate: vehiclesTable.plateNumber,
+  })
+    .from(customerPackageEntitlementsTable)
+    .innerJoin(servicePackagesTable, eq(customerPackageEntitlementsTable.packageId, servicePackagesTable.id))
+    .innerJoin(usersTable, eq(customerPackageEntitlementsTable.customerId, usersTable.id))
+    .leftJoin(vehiclesTable, eq(customerPackageEntitlementsTable.vehicleId, vehiclesTable.id))
+    .where(where)
+    .orderBy(asc(customerPackageEntitlementsTable.expiresAt), asc(customerPackageEntitlementsTable.id))
+    .limit(parsed.data.limit)
+    .offset(parsed.data.offset);
+  const items = rows.map(({ entitlement, packageCode, packageName, customerName, customerPhone, vehiclePlate }) => ({
+    id: entitlement.id,
+    customerId: entitlement.customerId,
+    customerName,
+    customerPhone,
+    vehicleId: entitlement.vehicleId,
+    vehiclePlate,
+    packageId: entitlement.packageId,
+    packageCode,
+    packageName,
+    status: getEntitlementStatus(entitlement),
+    totalUses: entitlement.totalUses,
+    remainingUses: entitlement.remainingUses,
+    reservedUses: entitlement.reservedUses,
+    issuedAt: entitlement.issuedAt,
+    validFrom: entitlement.validFrom,
+    expiresAt: entitlement.expiresAt,
+    daysUntilExpiry: Math.ceil((entitlement.expiresAt!.getTime() - now.getTime()) / (24 * 60 * 60 * 1000)),
+    branchIds: entitlement.branchIds,
+  }));
+  res.json(ListPackageExpiriesResponse.parse({
+    items,
+    total: totalRow?.total ?? 0,
+    limit: parsed.data.limit,
+    offset: parsed.data.offset,
+  }));
 });
 
 router.get("/customer-packages/:id/ledger", readPlatform, async (req, res): Promise<void> => {

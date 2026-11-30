@@ -169,6 +169,7 @@ import type {
   ListOperationServicesParams,
   ListOperationTransactionsParams,
   ListOperationVisitsParams,
+  ListPackageExpiriesParams,
   ListPartnerServiceHistoryParams,
   ListPartnerWashModelPermissionsParams,
   ListPaymentLedgerParams,
@@ -233,6 +234,7 @@ import type {
   PackageAdjustmentInput,
   PackageAssignment,
   PackageAssignmentReviewInput,
+  PackageExpiryReport,
   PackageLedgerEntry,
   PackageVoucher,
   PackageVoucherInput,
@@ -15962,6 +15964,90 @@ export function useListEligibleCustomerPackages<TData = Awaited<ReturnType<typeo
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getListEligibleCustomerPackagesQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListPackageExpiriesUrl = (params?: ListPackageExpiriesParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/package-expiries?${stringifiedParams}` : `/api/package-expiries`
+}
+
+/**
+ * @summary List customer package balances approaching or past expiry
+ */
+export const listPackageExpiries = async (params?: ListPackageExpiriesParams, options?: RequestInit): Promise<PackageExpiryReport> => {
+
+  return customFetch<PackageExpiryReport>(getListPackageExpiriesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPackageExpiriesQueryKey = (params?: ListPackageExpiriesParams,) => {
+    return [
+    `/api/package-expiries`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPackageExpiriesQueryOptions = <TData = Awaited<ReturnType<typeof listPackageExpiries>>, TError = ErrorType<void>>(params?: ListPackageExpiriesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPackageExpiries>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPackageExpiriesQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPackageExpiries>>> = ({ signal }) => listPackageExpiries(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPackageExpiries>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPackageExpiriesQueryResult = NonNullable<Awaited<ReturnType<typeof listPackageExpiries>>>
+export type ListPackageExpiriesQueryError = ErrorType<void>
+
+
+/**
+ * @summary List customer package balances approaching or past expiry
+ */
+
+export function useListPackageExpiries<TData = Awaited<ReturnType<typeof listPackageExpiries>>, TError = ErrorType<void>>(
+ params?: ListPackageExpiriesParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPackageExpiries>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPackageExpiriesQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

@@ -12,6 +12,7 @@ import PackageItemsPage from "./PackageItemsPage";
 import PackageAssignmentsPage from "./PackageAssignmentsPage";
 import VehicleTypesPage from "./VehicleTypesPage";
 import { PricingManagementPage } from "./PricingManagementPage";
+import PackageExpiryPage from "./PackageExpiryPage";
 
 export { PartnerModelPermissionsPage, WashModelListPage, WashModelsRoute };
 
@@ -33,6 +34,7 @@ export function ConfigurationModulePage({ category, slug }: { category: string; 
   if (category === "programs-packages" && ["packages", "combos"].includes(slug)) return <PackagesPage initialTab="packages" />;
   if (category === "programs-packages" && slug === "package-items") return <PackageItemsPage />;
   if (category === "programs-packages" && slug === "assignments") return <PackageAssignmentsPage />;
+  if (category === "programs-packages" && slug === "expiry") return <PackageExpiryPage />;
   if (category === "programs-packages" && slug === "redemption-rules") return <PackagesPage initialTab="vouchers" />;
   if (category === "vehicle-configuration" && slug === "brands") return <BrandsPage />;
   if (category === "vehicle-configuration" && slug === "types") return <VehicleTypesPage />;
