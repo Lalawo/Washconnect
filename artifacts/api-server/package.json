@@ -10,7 +10,8 @@
     "start": "node --enable-source-maps ./dist/index.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test:payment-config": "node --experimental-strip-types --test src/lib/paymentConfigurationPolicy.test.mjs",
-    "test:franchise": "node --experimental-strip-types --test src/lib/franchisePolicy.test.mjs src/lib/franchiseLocationDevelopmentPolicy.test.mjs src/lib/siteMasterPolicy.test.mjs src/lib/franchiseFeePolicy.test.mjs"
+    "test:franchise": "node --experimental-strip-types --test src/lib/franchisePolicy.test.mjs src/lib/franchiseLocationDevelopmentPolicy.test.mjs src/lib/siteMasterPolicy.test.mjs src/lib/franchiseFeePolicy.test.mjs",
+    "test:franchise-fees": "esbuild test/franchise-fees.integration.test.ts --bundle --platform=node --format=cjs --outfile=node_modules/.cache/franchise-fees.integration.test.cjs --external:@clerk/express --external:express --external:pino --external:pino-http && WASHCONNECT_INTEGRATION_TESTS=1 DB_MIGRATION_TARGET=development NODE_ENV=development node --test \"$PWD/node_modules/.cache/franchise-fees.integration.test.cjs\""
   },
   "dependencies": {
     "@clerk/express": "^2.1.94",
