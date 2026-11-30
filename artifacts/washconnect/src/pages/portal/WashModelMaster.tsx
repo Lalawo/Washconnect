@@ -46,7 +46,7 @@ import {
   Wrench,
   X,
 } from "lucide-react";
-import { Feedback, Module, PageHeading, Panel, QueryState, errorText } from "@/components/portal/PortalPrimitives";
+import { Feedback, Module, PageHeading, Panel, QueryState, errorText, useSchemaReadinessRefresh } from "@/components/portal/PortalPrimitives";
 
 type ModelCode = string;
 type ConfigurationKey =
@@ -134,6 +134,11 @@ function ModelLoading({ label = "Đang tải dữ liệu mô hình" }: { label?:
 export function WashModelListPage() {
   const client = useQueryClient();
   const query = useGetPlatformWashModels({ query: { queryKey: getGetPlatformWashModelsQueryKey() } });
+  const schemaRetry = useSchemaReadinessRefresh([
+    { error: query.error, isFetching: query.isFetching, retry: async () => { await query.refetch(); } },
+  ], () => {
+    void client.invalidateQueries({ queryKey: getGetPlatformWashModelsQueryKey() });
+  });
   const createModel = useCreatePlatformWashModel();
   const [search, setSearch] = useState("");
   const [showCreateForm, setShowCreateForm] = useState(false);
@@ -199,7 +204,7 @@ export function WashModelListPage() {
     </div>
 
     {query.isLoading ? <Panel><ModelLoading /></Panel>
-      : query.isError ? <Panel><QueryState loading={false} error={query.error} onRetry={() => void query.refetch()} /></Panel>
+      : query.isError ? <Panel><QueryState loading={false} error={query.error} schemaRetry={schemaRetry} onRetry={() => void query.refetch()} /></Panel>
         : <>
           <div className="mb-4 grid gap-2 sm:grid-cols-3">
             <Summary label="Tổng mô hình" value={`${models.length}`} detail="Mã mô hình do quản trị viên định nghĩa" icon={Droplets} />
@@ -494,6 +499,15 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
   const servicesQuery = useListStandardServiceCatalogItems({
     query: { queryKey: getListStandardServiceCatalogItemsQueryKey() },
   });
+  const schemaRetry = useSchemaReadinessRefresh([
+    { error: query.error, isFetching: query.isFetching, retry: async () => { await query.refetch(); } },
+    { error: servicesQuery.error, isFetching: servicesQuery.isFetching, retry: async () => { await servicesQuery.refetch(); } },
+  ], () => {
+    void Promise.all([
+      client.invalidateQueries({ queryKey: getGetPlatformWashModelsQueryKey() }),
+      client.invalidateQueries({ queryKey: getListStandardServiceCatalogItemsQueryKey() }),
+    ]);
+  });
   const profileUpdate = useUpdatePlatformWashModel();
   const configurationUpdate = useUpdatePlatformWashModelConfiguration();
   const approveModel = useApprovePlatformWashModel();
@@ -535,7 +549,7 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
   }, [model]);
 
   if (query.isLoading) return <ModelShell><Panel><ModelLoading /></Panel></ModelShell>;
-  if (query.isError) return <ModelShell><Panel><QueryState loading={false} error={query.error} onRetry={() => void query.refetch()} /></Panel></ModelShell>;
+  if (query.isError) return <ModelShell><Panel><QueryState loading={false} error={query.error} schemaRetry={schemaRetry} onRetry={() => void query.refetch()} /></Panel></ModelShell>;
   if (!model) {
     return <ModelShell><PageHeading eyebrow="Cấu hình / Mô hình rửa" title="Không tìm thấy mô hình" description={`Không có hồ sơ chuẩn mang mã ${modelCode}.`} /><Link href="/configuration/wash-models" className="inline-flex items-center gap-2 text-xs font-bold text-[#367969]"><ArrowLeft className="h-4 w-4" /> Quay lại danh mục</Link></ModelShell>;
   }
@@ -707,7 +721,7 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
       {activeSection && drafts && <div className="max-w-6xl">
         <SectionHeading title={activeSection.label} description={activeSection.subtitle} count={`${drafts[activeSection.id].length} mục`} />
         {(activeSection.id === "serviceCompatibilities" || activeSection.id === "pricingRules") && servicesQuery.isLoading && <div className="mb-3 h-12 animate-pulse rounded-lg bg-[#edf3ee]" aria-label="Đang tải danh mục dịch vụ" />}
-        {(activeSection.id === "serviceCompatibilities" || activeSection.id === "pricingRules") && servicesQuery.isError && <div className="mb-3"><QueryState loading={false} error={servicesQuery.error} onRetry={() => void servicesQuery.refetch()} /></div>}
+        {(activeSection.id === "serviceCompatibilities" || activeSection.id === "pricingRules") && servicesQuery.isError && <div className="mb-3"><QueryState loading={false} error={servicesQuery.error} schemaRetry={schemaRetry} onRetry={() => void servicesQuery.refetch()} /></div>}
         {activeSection.id === "vehicleTypes" && <div className="space-y-3">
           {drafts.vehicleTypes.map((row, index) => <article key={`vehicle-${index}`} className="rounded-xl border border-[#e1e9e2] bg-[#fffefa] p-3.5" data-testid={`editor-row-vehicle-${index}`}>
             <div className="mb-3 flex items-center justify-between"><b className="text-[10px] font-bold text-[#4c685d]">Phương tiện {index + 1}</b><RemoveRowButton onClick={() => removeRow("vehicleTypes", index)} label="Xóa phương tiện" testId={`button-remove-vehicle-${index}`} /></div>
@@ -862,6 +876,17 @@ export function PartnerModelPermissionsPage() {
   const permissionsQuery = useListPartnerWashModelPermissions(undefined, {
     query: { queryKey: getListPartnerWashModelPermissionsQueryKey(), refetchOnMount: "always" },
   });
+  const schemaRetry = useSchemaReadinessRefresh([
+    { error: partnersQuery.error, isFetching: partnersQuery.isFetching, retry: async () => { await partnersQuery.refetch(); } },
+    { error: modelsQuery.error, isFetching: modelsQuery.isFetching, retry: async () => { await modelsQuery.refetch(); } },
+    { error: permissionsQuery.error, isFetching: permissionsQuery.isFetching, retry: async () => { await permissionsQuery.refetch(); } },
+  ], () => {
+    void Promise.all([
+      client.invalidateQueries({ queryKey: getListPartnersQueryKey() }),
+      client.invalidateQueries({ queryKey: getGetPlatformWashModelsQueryKey() }),
+      client.invalidateQueries({ queryKey: getListPartnerWashModelPermissionsQueryKey() }),
+    ]);
+  });
   const createPermission = useCreatePartnerWashModelPermission();
   const updatePermission = useUpdatePartnerWashModelPermission();
   const [partnerId, setPartnerId] = useState("");
@@ -946,7 +971,7 @@ export function PartnerModelPermissionsPage() {
     </div>
     {showGrantForm && <form onSubmit={grant} className="mb-3 rounded-xl border border-[#cfe2d5] bg-[#f7fbf6] p-4 sm:p-5" data-testid="form-grant-model-permission">
       <div className="mb-4 flex items-start justify-between gap-4"><div><p className="model-kicker">Cấp quyền mới</p><h2 className="mt-1 text-sm font-bold text-[#33534a]">Chọn đối tác và mô hình chuẩn</h2></div><button type="button" onClick={() => setShowGrantForm(false)} className="rounded-md p-1.5 text-[#7d9185] hover:bg-white" aria-label="Đóng biểu mẫu"><X className="h-4 w-4" /></button></div>
-      {partnersQuery.isLoading || modelsQuery.isLoading ? <div className="h-10 animate-pulse rounded-md bg-[#e8f0e9]" /> : partnersQuery.isError ? <QueryState loading={false} error={partnersQuery.error} onRetry={() => void partnersQuery.refetch()} /> : modelsQuery.isError ? <QueryState loading={false} error={modelsQuery.error} onRetry={() => void modelsQuery.refetch()} /> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {partnersQuery.isLoading || modelsQuery.isLoading ? <div className="h-10 animate-pulse rounded-md bg-[#e8f0e9]" /> : partnersQuery.isError ? <QueryState loading={false} error={partnersQuery.error} schemaRetry={schemaRetry} onRetry={() => void partnersQuery.refetch()} /> : modelsQuery.isError ? <QueryState loading={false} error={modelsQuery.error} schemaRetry={schemaRetry} onRetry={() => void modelsQuery.refetch()} /> : <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Field label="Đối tác"><select required value={partnerId} onChange={(event) => setPartnerId(event.target.value)} className="model-data-input" data-testid="select-permission-partner"><option value="">Chọn đối tác</option>{partners.map((partner) => <option key={partner.id} value={partner.id}>{partner.partnerName} · {partner.partnerCode}</option>)}</select></Field>
         <Field label="Mô hình"><select required value={grantModel} onChange={(event) => setGrantModel(event.target.value)} className="model-data-input" data-testid="select-permission-model"><option value="">Chọn mô hình đã duyệt</option>{availableModels.map((model) => <option key={model.modelCode} value={model.modelCode}>{model.modelName} · {model.modelCode}</option>)}</select></Field>
         <Field label="Có hiệu lực từ"><input required type="date" value={validFrom} onChange={(event) => setValidFrom(event.target.value)} className="model-data-input" data-testid="input-permission-valid-from" /></Field>
@@ -963,7 +988,7 @@ export function PartnerModelPermissionsPage() {
         </div>
       </div>
       {permissionsQuery.isLoading || partnersQuery.isLoading ? <ModelLoading label="Đang tải sổ quyền" />
-        : permissionsQuery.isError ? <QueryState loading={false} error={permissionsQuery.error} onRetry={() => void permissionsQuery.refetch()} />
+        : permissionsQuery.isError ? <QueryState loading={false} error={permissionsQuery.error} schemaRetry={schemaRetry} onRetry={() => void permissionsQuery.refetch()} />
           : <div className="overflow-x-auto">
             <table className="w-full min-w-[820px] text-left">
               <thead><tr><th>Đối tác / mô hình</th><th>Trạng thái</th><th>Hiệu lực</th><th>Phê duyệt</th><th>Lý do thu hồi</th><th className="text-right">Thao tác</th></tr></thead>

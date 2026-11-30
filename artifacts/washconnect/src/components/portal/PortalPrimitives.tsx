@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertCircle, CheckCircle2, LoaderCircle, X } from "lucide-react";
 import { useGetMe, getGetMeQueryKey, type PortalAuthContext } from "@workspace/api-client-react";
 
@@ -42,6 +42,84 @@ function schemaReadinessNotice(error: unknown) {
     action: typeof response.action === "string"
       ? response.action
       : "Áp dụng migration đang chờ trong Replit rồi thử tải lại.",
+  };
+}
+
+export const SCHEMA_READINESS_POLL_INTERVAL_MS = 5_000;
+export const SCHEMA_READINESS_MAX_ATTEMPTS = 6;
+
+type SchemaReadinessTarget = {
+  error: unknown;
+  isFetching?: boolean;
+  retry: () => Promise<unknown>;
+};
+
+export function useSchemaReadinessRefresh(
+  targets: SchemaReadinessTarget[],
+  onReady: () => void,
+) {
+  const [generation, setGeneration] = useState(0);
+  const [pollState, setPollState] = useState({ isPolling: false, attempts: 0 });
+  const latestTargets = useRef(targets);
+  const onReadyRef = useRef(onReady);
+  const wasWaiting = useRef(false);
+  const schemaPending = targets.some((target) => schemaReadinessNotice(target.error) !== null);
+  latestTargets.current = targets;
+  onReadyRef.current = onReady;
+
+  useEffect(() => {
+    if (!schemaPending) {
+      if (wasWaiting.current) {
+        wasWaiting.current = false;
+        onReadyRef.current();
+      }
+      setPollState({ isPolling: false, attempts: 0 });
+      return;
+    }
+
+    wasWaiting.current = true;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let attempts = 0;
+    setPollState({ isPolling: true, attempts: 0 });
+
+    const scheduleRetry = () => {
+      timer = setTimeout(async () => {
+        if (cancelled) return;
+        attempts += 1;
+        setPollState({ isPolling: true, attempts });
+        const pendingTargets = latestTargets.current.filter((target) =>
+          !target.isFetching && schemaReadinessNotice(target.error) !== null,
+        );
+        await Promise.all(pendingTargets.map(async (target) => {
+          try {
+            await target.retry();
+          } catch {
+            // A failed retry is surfaced by the query; the bounded timer continues.
+          }
+        }));
+        if (cancelled) return;
+        if (attempts >= SCHEMA_READINESS_MAX_ATTEMPTS) {
+          setPollState({ isPolling: false, attempts });
+          return;
+        }
+        scheduleRetry();
+      }, SCHEMA_READINESS_POLL_INTERVAL_MS);
+    };
+
+    scheduleRetry();
+    return () => {
+      cancelled = true;
+      if (timer) clearTimeout(timer);
+    };
+  }, [schemaPending, generation]);
+
+  return {
+    isPolling: pollState.isPolling,
+    attemptsRemaining: Math.max(0, SCHEMA_READINESS_MAX_ATTEMPTS - pollState.attempts),
+    restartPolling: () => {
+      if (schemaPending) setGeneration((current) => current + 1);
+    },
   };
 }
 
@@ -141,23 +219,34 @@ export function QueryState({
   loading,
   error,
   onRetry,
+  schemaRetry,
   empty,
   emptyTitle = "Chưa có dữ liệu",
 }: {
   loading: boolean;
   error?: unknown;
   onRetry: () => void;
+  schemaRetry?: ReturnType<typeof useSchemaReadinessRefresh>;
   empty?: boolean;
   emptyTitle?: string;
 }) {
   if (loading) return <LoadingRows />;
   if (error) {
     const schemaNotice = schemaReadinessNotice(error);
+    const retry = () => {
+      if (schemaNotice) schemaRetry?.restartPolling();
+      onRetry();
+    };
     return (
       <div className={`m-4 flex flex-col items-start gap-3 rounded-lg border p-5 text-sm ${schemaNotice ? "border-[#eadcb4] bg-[#fff9e9] text-[#765f2d]" : "border-[#efcfca] bg-[#fff5f2] text-[#8c493e]"}`} role="alert" data-testid={schemaNotice ? "database-schema-not-ready" : undefined}>
         <div className="flex items-center gap-2 font-semibold"><AlertCircle className="h-4 w-4" />{schemaNotice ? "Đang chờ cập nhật database" : "Không thể tải dữ liệu"}</div>
         <p className="break-words text-xs leading-5">{errorText(error)}</p>
-        <button onClick={onRetry} className={`rounded-md border px-3 py-1.5 text-xs font-semibold hover:bg-white ${schemaNotice ? "border-[#d8c68b]" : "border-[#d9aaa1]"}`} data-testid="button-retry-query">{schemaNotice ? "Thử tải lại sau khi cập nhật" : "Thử lại"}</button>
+        {schemaNotice && schemaRetry && <p className="text-[11px] leading-4" role="status" data-testid="schema-readiness-retry-status">
+          {schemaRetry.isPolling
+            ? `Tự kiểm tra lại mỗi ${SCHEMA_READINESS_POLL_INTERVAL_MS / 1000} giây; còn ${schemaRetry.attemptsRemaining} lần.`
+            : "Đã dừng kiểm tra tự động để tránh gửi yêu cầu liên tục; bạn vẫn có thể thử lại thủ công."}
+        </p>}
+        <button onClick={retry} className={`rounded-md border px-3 py-1.5 text-xs font-semibold hover:bg-white ${schemaNotice ? "border-[#d8c68b]" : "border-[#d9aaa1]"}`} data-testid="button-retry-query">{schemaNotice ? "Thử tải lại sau khi cập nhật" : "Thử lại"}</button>
       </div>
     );
   }

@@ -5,7 +5,7 @@ import {
   useDecideSiteLaunchApproval, useGetSiteLaunchApproval,
 } from "@workspace/api-client-react";
 import { CheckCircle2, AlertCircle, ShieldCheck } from "lucide-react";
-import { ActionButton, errorText, QueryState, textInputClass } from "./PortalPrimitives";
+import { ActionButton, errorText, QueryState, textInputClass, useSchemaReadinessRefresh } from "./PortalPrimitives";
 
 const labels: Record<string, string> = {
   not_submitted: "Chưa gửi", submitted: "Chờ Super Admin duyệt", approved: "Đã duyệt", returned: "Đã trả lại",
@@ -13,7 +13,19 @@ const labels: Record<string, string> = {
 export function SiteLaunchApprovalPanel({ locationId, admin }: { locationId: string; admin: boolean }) {
   const cache = useQueryClient();
   const query = useGetSiteLaunchApproval(locationId, {
-    query: { queryKey: getGetSiteLaunchApprovalQueryKey(locationId), enabled: Boolean(locationId), refetchInterval: 30000 },
+    query: {
+      queryKey: getGetSiteLaunchApprovalQueryKey(locationId),
+      enabled: Boolean(locationId),
+      refetchInterval: (result) => result.state.error ? false : 30000,
+    },
+  });
+  const schemaRetry = useSchemaReadinessRefresh([
+    { error: query.error, isFetching: query.isFetching, retry: async () => { await query.refetch(); } },
+  ], () => {
+    void Promise.all([
+      cache.invalidateQueries({ queryKey: getGetSiteLaunchApprovalQueryKey(locationId) }),
+      cache.invalidateQueries({ queryKey: getListLocationsQueryKey() }),
+    ]);
   });
   const mutation = useDecideSiteLaunchApproval();
   const [note, setNote] = useState("");
@@ -40,7 +52,7 @@ export function SiteLaunchApprovalPanel({ locationId, admin }: { locationId: str
       </div>
     </header>
     {query.isLoading ? <QueryState loading onRetry={() => void query.refetch()} /> : query.isError
-      ? <QueryState loading={false} error={query.error} onRetry={() => void query.refetch()} /> : state && <>
+      ? <QueryState loading={false} error={query.error} schemaRetry={schemaRetry} onRetry={() => void query.refetch()} /> : state && <>
         <div className="flex flex-wrap items-center gap-2 px-4 pt-4 text-xs">
           <b className="rounded-full bg-[#edf4f0] px-3 py-1.5 text-[#376e5c]">{labels[state.status]}</b>
           {state.status === "approved" && !state.approvalValid && <span className="text-amber-700">Phê duyệt không còn hợp lệ với cấu hình hiện tại</span>}

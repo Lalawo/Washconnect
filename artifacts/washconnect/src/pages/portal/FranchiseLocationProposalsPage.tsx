@@ -30,7 +30,7 @@ import {
   type FranchiseLocationProposalUpdate,
 } from "@workspace/api-client-react";
 import { Form, FormControl, FormField as ShadFormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { ActionButton, Dialog, errorText, Feedback, formatDate, isPartner, isSuperAdmin, Module, PageHeading, Panel, QueryState, SubmitLabel, textInputClass, useNotice, usePortalAuth } from "@/components/portal/PortalPrimitives";
+import { ActionButton, Dialog, errorText, Feedback, formatDate, isPartner, isSuperAdmin, Module, PageHeading, Panel, QueryState, SubmitLabel, textInputClass, useNotice, usePortalAuth, useSchemaReadinessRefresh } from "@/components/portal/PortalPrimitives";
 
 const statuses = ["submitted", "needs_information", "approved", "rejected"] as const;
 const statusLabel: Record<string, string> = { submitted: "Đã gửi", needs_information: "Cần bổ sung", approved: "Đã duyệt", rejected: "Từ chối" };
@@ -159,6 +159,26 @@ export default function FranchiseLocationProposalsPage() {
   const wardParams = useMemo(() => ({ districtId }), [districtId]);
   const districts = useListDistricts(districtParams, { query: { enabled: Boolean(provinceId), queryKey: getListDistrictsQueryKey(districtParams) } });
   const wards = useListWards(wardParams, { query: { enabled: Boolean(districtId), queryKey: getListWardsQueryKey(wardParams) } });
+  const schemaRetry = useSchemaReadinessRefresh([
+    { error: proposals.error, isFetching: proposals.isFetching, retry: async () => { await proposals.refetch(); } },
+    { error: partners.error, isFetching: partners.isFetching, retry: async () => { await partners.refetch(); } },
+    { error: brands.error, isFetching: brands.isFetching, retry: async () => { await brands.refetch(); } },
+    { error: provinces.error, isFetching: provinces.isFetching, retry: async () => { await provinces.refetch(); } },
+    { error: washModelsQuery.error, isFetching: washModelsQuery.isFetching, retry: async () => { await washModelsQuery.refetch(); } },
+    { error: districts.error, isFetching: districts.isFetching, retry: async () => { await districts.refetch(); } },
+    { error: wards.error, isFetching: wards.isFetching, retry: async () => { await wards.refetch(); } },
+  ], () => {
+    void Promise.all([
+      cache.invalidateQueries({ queryKey: getListFranchiseLocationProposalsQueryKey() }),
+      cache.invalidateQueries({ queryKey: getListPartnersQueryKey() }),
+      cache.invalidateQueries({ queryKey: getListBrandsQueryKey() }),
+      cache.invalidateQueries({ queryKey: getListProvincesQueryKey() }),
+      cache.invalidateQueries({ queryKey: getListAvailableWashModelsQueryKey() }),
+      cache.invalidateQueries({ queryKey: getListDistrictsQueryKey(districtParams) }),
+      cache.invalidateQueries({ queryKey: getListWardsQueryKey(wardParams) }),
+    ]);
+  });
+  const lookupFailure = [partners.error, brands.error, provinces.error, districts.error, wards.error].find(Boolean);
   const items = proposals.data?.items ?? [];
   const refresh = () => void cache.invalidateQueries({ queryKey: getListFranchiseLocationProposalsQueryKey() });
   const defaultPartnerId = auth?.scopes.find(scope => scope.scopeType.toLowerCase() === "partner")?.scopeId ?? partners.data?.[0]?.id ?? "";
@@ -286,13 +306,16 @@ export default function FranchiseLocationProposalsPage() {
       <div><span className="font-mono text-[9px] font-bold tracking-[.14em] text-[#488273]">LOCATION PIPELINE / 01</span><h2 className="mt-2 text-xl font-semibold tracking-[-.04em] text-[#294849]">{admin ? "Từ đề xuất đến điểm vận hành." : "Một điểm mới, từng bước rõ ràng."}</h2><p className="mt-1 max-w-2xl text-xs leading-5 text-[#71867d]">Được duyệt chưa có nghĩa là sẵn sàng hoạt động. Mỗi địa điểm mới cần hoàn tất thiết lập tại trạm trước khi vận hành.</p></div>
       <div className="mt-4 flex shrink-0 items-center gap-3 rounded-xl border border-[#d3e3d8] bg-white/75 px-4 py-3 sm:mt-0"><span className="grid h-9 w-9 place-items-center rounded-lg bg-[#e5f2eb] text-[#41816e]"><ShieldCheck size={17}/></span><span><b className="block font-mono text-xl text-[#315f54]" data-testid="text-proposal-total">{proposals.data?.total ?? "—"}</b><small className="text-[9px] font-bold uppercase tracking-[.1em] text-[#7b9187]">Đề xuất trong phạm vi</small></span></div>
     </section>
+    {lookupFailure && <QueryState loading={false} error={lookupFailure} schemaRetry={schemaRetry} onRetry={() => {
+      void Promise.all([partners.refetch(), brands.refetch(), provinces.refetch(), districts.refetch(), wards.refetch()]);
+    }} />}
     <Panel className="overflow-hidden">
       <div className="flex flex-col gap-2 border-b border-[#e5ede9] bg-[#fbfdfb] p-3 sm:flex-row sm:items-center">
         <label className="relative flex min-w-0 flex-1 items-center"><Search size={14} className="absolute left-3 text-[#7f9990]"/><input value={query} onChange={event => { setQuery(event.target.value); setOffset(0); }} placeholder="Tìm tên trạm, địa chỉ hoặc đối tác" className={`${textInputClass()} pl-9`} aria-label="Tìm đề xuất địa điểm" data-testid="input-search-location-proposals"/></label>
         <select value={filterStatus} onChange={event => { setFilterStatus(event.target.value); setOffset(0); }} className={`${textInputClass()} sm:w-48`} aria-label="Lọc trạng thái" data-testid="select-location-proposal-status"><option value="">Mọi trạng thái</option>{statuses.map(value => <option key={value} value={value}>{statusLabel[value]}</option>)}</select>
         <span className="px-2 text-[10px] text-[#82938c]" data-testid="text-location-proposal-results">{proposals.data?.total ?? 0} kết quả</span>
       </div>
-      {proposals.isLoading ? <div className="p-4"><div className="wc-admin-skeleton"><i/><i/><i/><i/></div></div> : proposals.isError ? <QueryState loading={false} error={proposals.error} onRetry={() => void proposals.refetch()}/> : items.length ? <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,.78fr)]">
+      {proposals.isLoading ? <div className="p-4"><div className="wc-admin-skeleton"><i/><i/><i/><i/></div></div> : proposals.isError ? <QueryState loading={false} error={proposals.error} schemaRetry={schemaRetry} onRetry={() => void proposals.refetch()}/> : items.length ? <div className="grid lg:grid-cols-[minmax(0,1fr)_minmax(320px,.78fr)]">
         <div className="divide-y divide-[#e9efec]" data-testid="location-proposals-list">
           {items.map(item => <button key={item.id} type="button" onClick={() => setSelected(item)} className={`group block w-full p-4 text-left transition-colors hover:bg-[#f6faf7] ${selected?.id === item.id ? "bg-[#f1f8f4] shadow-[inset_3px_0_#448c78]" : ""}`} data-testid={`button-select-proposal-${item.id}`}>
             <div className="flex items-start justify-between gap-3"><span className="min-w-0"><b className="block truncate text-sm text-[#304b49]" data-testid={`text-proposal-name-${item.id}`}>{item.locationName}</b><small className="mt-1 block truncate text-[10px] text-[#84948d]">{item.partnerName} · {item.locationCode || "Chưa có mã trạm"}</small></span><span className={`shrink-0 rounded-full border px-2 py-1 text-[9px] font-semibold ${statusClass[item.status]}`} data-testid={`status-proposal-${item.id}`}>{statusLabel[item.status]}</span></div>
@@ -322,7 +345,7 @@ export default function FranchiseLocationProposalsPage() {
             <FormControl>
               <div className="grid gap-2 sm:grid-cols-2" data-testid="select-proposal-wash-models">
                 {washModelsQuery.isLoading ? <div className="rounded-lg border border-[#e0e9e4] bg-white p-3 text-[11px] text-[#82918a]">Đang tải mô hình được cấp quyền…</div>
-                   : washModelsQuery.isError ? <QueryState loading={false} error={washModelsQuery.error} onRetry={() => void washModelsQuery.refetch()} />
+                   : washModelsQuery.isError ? <QueryState loading={false} error={washModelsQuery.error} schemaRetry={schemaRetry} onRetry={() => void washModelsQuery.refetch()} />
                     : (washModelsQuery.data ?? []).map(model => {
                       const selected = field.value.includes(model.platformModelCode);
                       const lockedByLimit = !selected && field.value.length >= 2;
@@ -384,7 +407,7 @@ export default function FranchiseLocationProposalsPage() {
           </div></div>)}</div>{form.formState.errors.milestones?.root?.message && <p className="text-[10px] text-[#a44e3d]" role="alert">{form.formState.errors.milestones.root.message}</p>}
         </section>
         {(provinces.isError || districts.isError || wards.isError) && <Feedback message="Không tải được đầy đủ địa giới hành chính. Thử tải lại trang trước khi gửi." error/>}
-        {washModelsQuery.isError && <QueryState loading={false} error={washModelsQuery.error} onRetry={() => void washModelsQuery.refetch()}/>}
+        {washModelsQuery.isError && <QueryState loading={false} error={washModelsQuery.error} schemaRetry={schemaRetry} onRetry={() => void washModelsQuery.refetch()}/>}
         {washModelsQuery.isSuccess && !washModelsQuery.data.length && <Feedback message="Đối tác chưa có quyền sử dụng mô hình rửa nào. Liên hệ Super Admin để được cấp quyền." error/>}
         <div className="flex justify-end gap-2"><ActionButton kind="secondary" onClick={() => setDialogOpen(false)} testId="button-cancel-location-proposal">Hủy</ActionButton><ActionButton type="submit" disabled={busy || washModelsQuery.isLoading || washModelsQuery.isError || !washModelsQuery.data?.length} testId="button-save-location-proposal"><SubmitLabel pending={busy}>{editing ? "Lưu cập nhật" : "Gửi đề xuất"}</SubmitLabel></ActionButton></div>
       </form></Form>

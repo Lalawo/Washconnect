@@ -32,6 +32,7 @@ import {
   PageHeading,
   Panel,
   QueryState,
+  useSchemaReadinessRefresh,
   StatusTag,
   SubmitLabel,
   textInputClass,
@@ -169,6 +170,19 @@ export default function ServiceConfigurationPage({ initialTab = "services" }: { 
   const servicesQuery = useListServiceMaster();
   const addonsQuery = useListServiceAddons();
   const modelsQuery = useListAvailableWashModels({ query: { queryKey: getListAvailableWashModelsQueryKey() } });
+  const schemaRetry = useSchemaReadinessRefresh([
+    { error: categoriesQuery.error, isFetching: categoriesQuery.isFetching, retry: async () => { await categoriesQuery.refetch(); } },
+    { error: servicesQuery.error, isFetching: servicesQuery.isFetching, retry: async () => { await servicesQuery.refetch(); } },
+    { error: addonsQuery.error, isFetching: addonsQuery.isFetching, retry: async () => { await addonsQuery.refetch(); } },
+    { error: modelsQuery.error, isFetching: modelsQuery.isFetching, retry: async () => { await modelsQuery.refetch(); } },
+  ], () => {
+    void Promise.all([
+      cache.invalidateQueries({ queryKey: getListServiceCategoriesQueryKey() }),
+      cache.invalidateQueries({ queryKey: getListServiceMasterQueryKey() }),
+      cache.invalidateQueries({ queryKey: getListServiceAddonsQueryKey() }),
+      cache.invalidateQueries({ queryKey: getListAvailableWashModelsQueryKey() }),
+    ]);
+  });
   const categories = categoriesQuery.data ?? [];
   const services = servicesQuery.data ?? [];
   const addons = addonsQuery.data ?? [];
@@ -379,6 +393,7 @@ export default function ServiceConfigurationPage({ initialTab = "services" }: { 
       </div>
       <p className="mb-4 text-xs text-[#718481]">{tabs.find((item) => item.id === tab)?.helper}</p>
       <div className="mb-4 space-y-2"><Feedback message={notice} /><Feedback message={error} error /></div>
+      {modelsQuery.isError && <div className="mb-4"><QueryState loading={false} error={modelsQuery.error} schemaRetry={schemaRetry} onRetry={() => void modelsQuery.refetch()} /></div>}
       <div className="mb-4 relative">
         <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#82918e]" />
         <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm theo mã, tên hoặc mô tả…" className={`${textInputClass()} pl-9`} aria-label="Tìm trong danh mục" />
@@ -388,7 +403,7 @@ export default function ServiceConfigurationPage({ initialTab = "services" }: { 
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(320px,.75fr)]">
           <Panel className="overflow-hidden">
             <div className="border-b border-[#e2ebe8] px-4 py-3"><h2 className="text-sm font-semibold text-[#304649]">Nhóm dịch vụ ({filteredCategories.length})</h2></div>
-            <QueryState loading={categoriesQuery.isLoading} error={categoriesQuery.error} onRetry={() => void categoriesQuery.refetch()} empty={!categoriesQuery.isLoading && !categoriesQuery.isError && filteredCategories.length === 0} emptyTitle="Chưa có nhóm dịch vụ" />
+            <QueryState loading={categoriesQuery.isLoading} error={categoriesQuery.error} schemaRetry={schemaRetry} onRetry={() => void categoriesQuery.refetch()} empty={!categoriesQuery.isLoading && !categoriesQuery.isError && filteredCategories.length === 0} emptyTitle="Chưa có nhóm dịch vụ" />
             {!categoriesQuery.isLoading && !categoriesQuery.isError && filteredCategories.length > 0 && <div className="divide-y divide-[#edf1ef]">
               {filteredCategories.map((item) => <div key={item.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="font-mono text-[10px] text-[#81918e]">{item.categoryCode}</span><StatusTag value={item.status} /></div><p className="mt-1 text-sm font-semibold text-[#304649]">{item.categoryName}</p><p className="mt-1 text-xs text-[#718481]">{item.description || "Chưa có mô tả"} · Thứ tự {item.sortOrder}</p></div>
@@ -414,7 +429,7 @@ export default function ServiceConfigurationPage({ initialTab = "services" }: { 
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.1fr)_minmax(360px,.9fr)]">
           <Panel className="overflow-hidden">
             <div className="border-b border-[#e2ebe8] px-4 py-3"><h2 className="text-sm font-semibold text-[#304649]">Dịch vụ chuẩn ({filteredServices.length})</h2></div>
-            <QueryState loading={servicesQuery.isLoading} error={servicesQuery.error} onRetry={() => void servicesQuery.refetch()} empty={!servicesQuery.isLoading && !servicesQuery.isError && filteredServices.length === 0} emptyTitle="Chưa có dịch vụ chuẩn" />
+            <QueryState loading={servicesQuery.isLoading} error={servicesQuery.error} schemaRetry={schemaRetry} onRetry={() => void servicesQuery.refetch()} empty={!servicesQuery.isLoading && !servicesQuery.isError && filteredServices.length === 0} emptyTitle="Chưa có dịch vụ chuẩn" />
             {!servicesQuery.isLoading && !servicesQuery.isError && filteredServices.length > 0 && <div className="divide-y divide-[#edf1ef]">
               {filteredServices.map((item) => <div key={item.id} className="flex items-start justify-between gap-3 px-4 py-3">
                 <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="font-mono text-[10px] text-[#81918e]">{item.code}</span><StatusTag value={item.status} /></div><p className="mt-1 text-sm font-semibold text-[#304649]">{item.name}</p><p className="mt-1 text-xs text-[#718481]">{item.categoryId ? categories.find((category) => category.id === item.categoryId)?.categoryName ?? "Nhóm dịch vụ" : "Chưa phân nhóm"} · {item.standardDurationMinutes ?? "—"} phút · {item.compatibilities.filter((pair) => pair.status === "active").length} cấu hình xe</p><p className="mt-1 text-[10px] text-[#879693]">{item.isPackageEligible ? "Được đưa vào gói" : "Không đưa vào gói"} · {item.requiresStaff ? `${item.requiredStaffCount} nhân sự` : "Không yêu cầu nhân sự"}</p></div>
@@ -485,7 +500,7 @@ export default function ServiceConfigurationPage({ initialTab = "services" }: { 
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(360px,.9fr)]">
           <Panel className="overflow-hidden">
             <div className="border-b border-[#e2ebe8] px-4 py-3"><h2 className="text-sm font-semibold text-[#304649]">Add-on ({filteredAddons.length})</h2></div>
-            <QueryState loading={addonsQuery.isLoading} error={addonsQuery.error} onRetry={() => void addonsQuery.refetch()} empty={!addonsQuery.isLoading && !addonsQuery.isError && filteredAddons.length === 0} emptyTitle="Chưa có add-on" />
+            <QueryState loading={addonsQuery.isLoading} error={addonsQuery.error} schemaRetry={schemaRetry} onRetry={() => void addonsQuery.refetch()} empty={!addonsQuery.isLoading && !addonsQuery.isError && filteredAddons.length === 0} emptyTitle="Chưa có add-on" />
             {!addonsQuery.isLoading && !addonsQuery.isError && filteredAddons.length > 0 && <div className="divide-y divide-[#edf1ef]">
               {filteredAddons.map((item) => <div key={item.id} className="flex items-start justify-between gap-3 px-4 py-3">
                 <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="font-mono text-[10px] text-[#81918e]">{item.addonCode}</span><StatusTag value={item.status} /></div><p className="mt-1 text-sm font-semibold text-[#304649]">{item.addonName}</p><p className="mt-1 text-xs text-[#718481]">{new Intl.NumberFormat("vi-VN").format(item.defaultPrice)} ₫ · {item.durationMinutes ?? "—"} phút · {item.isMandatory ? "Bắt buộc" : item.isOptional ? "Tùy chọn" : "Theo quy tắc"}</p><p className="mt-1 text-[10px] text-[#879693]">{item.compatibleServiceIds.length} dịch vụ · {item.washModelCodes.length} mô hình · {item.vehicleTypeCodes.length} loại xe</p></div>
