@@ -15,8 +15,10 @@ import {
   territoriesTable,
   territoryProvincesTable,
   territoryStatusHistoryTable,
+  territoryUserAssignmentsTable,
 } from "@workspace/db";
 import { requirePermission, type AccessContext } from "../lib/access-control";
+import { isGoogleMapsUrl } from "../lib/googleMapsUrlPolicy";
 import { recordTenancyAudit } from "./tenancy";
 
 const router: IRouter = Router();
@@ -337,12 +339,35 @@ router.get(
       const rows = await db.select({
         territory: territoriesTable,
         parentName: sql<string | null>`parent.territory_name`,
-        managerName: appUsersTable.displayName,
+        managerName: sql<string | null>`coalesce(
+          (select manager.display_name
+             from territory_user_assignments assignment
+             join app_users manager on manager.id = assignment.user_id
+            where assignment.territory_id = ${territoriesTable.id}
+              and assignment.assignment_role = 'territory_manager'
+              and assignment.status = 'active'
+              and assignment.is_primary = true
+              and assignment.effective_from <= current_date
+              and (assignment.effective_to is null or assignment.effective_to >= current_date)
+            order by assignment.effective_from desc limit 1),
+          ${appUsersTable.displayName}
+        )`,
+        assignedProvinceNames: sql<string[]>`coalesce(
+          (select array_agg(distinct province.province_name order by province.province_name)
+             from territory_provinces territory_province
+             join administrative_provinces province on province.id = territory_province.province_id
+             join administrative_versions version on version.id = province.administrative_version_id
+            where territory_province.territory_id = ${territoriesTable.id}
+              and version.status = 'active'
+              and territory_province.effective_from <= current_date
+              and (territory_province.effective_to is null or territory_province.effective_to >= current_date)),
+          '{}'::text[]
+        )`,
       }).from(territoriesTable)
         .leftJoin(sql`territories as parent`, sql`parent.id = ${territoriesTable.parentTerritoryId}`)
         .leftJoin(appUsersTable, eq(appUsersTable.id, territoriesTable.managerUserId))
         .orderBy(asc(territoriesTable.territoryName));
-      res.json(rows.map(({ territory, parentName, managerName }) => ({ ...territory, parentName, managerName })));
+      res.json(rows.map(({ territory, parentName, managerName, assignedProvinceNames }) => ({ ...territory, parentName, managerName, assignedProvinceNames })));
     } catch (error) { next(error); }
   },
 );
@@ -471,6 +496,111 @@ router.post(
 );
 
 router.get(
+  "/v1/admin/territories/:id/provinces",
+  requirePermission("tenancy.read", { platformOnly: true }),
+  async (req, res, next) => {
+    try {
+      const id = z.string().uuid().safeParse(req.params.id);
+      if (!id.success) { res.status(400).json({ error: "Mã Territory không hợp lệ." }); return; }
+      const rows = await db.select({
+        assignment: territoryProvincesTable,
+        provinceName: administrativeProvincesTable.provinceName,
+        provinceCode: administrativeProvincesTable.provinceCode,
+      }).from(territoryProvincesTable)
+        .innerJoin(administrativeProvincesTable, eq(administrativeProvincesTable.id, territoryProvincesTable.provinceId))
+        .where(eq(territoryProvincesTable.territoryId, id.data))
+        .orderBy(asc(territoryProvincesTable.effectiveFrom), asc(administrativeProvincesTable.provinceName));
+      res.json(rows.map(({ assignment, provinceName, provinceCode }) => ({ ...assignment, provinceName, provinceCode })));
+    } catch (error) { next(error); }
+  },
+);
+
+router.get(
+  "/v1/admin/territory-users",
+  requirePermission("tenancy.read", { platformOnly: true }),
+  async (_req, res, next) => {
+    try {
+      const users = await db.select({
+        id: appUsersTable.id,
+        displayName: appUsersTable.displayName,
+        email: appUsersTable.email,
+      }).from(appUsersTable).where(eq(appUsersTable.status, "active"))
+        .orderBy(asc(appUsersTable.displayName), asc(appUsersTable.email));
+      res.json(users);
+    } catch (error) { next(error); }
+  },
+);
+
+router.get(
+  "/v1/admin/territories/:id/users",
+  requirePermission("tenancy.read", { platformOnly: true }),
+  async (req, res, next) => {
+    try {
+      const id = z.string().uuid().safeParse(req.params.id);
+      if (!id.success) { res.status(400).json({ error: "Mã Territory không hợp lệ." }); return; }
+      const rows = await db.select({
+        assignment: territoryUserAssignmentsTable,
+        displayName: appUsersTable.displayName,
+        email: appUsersTable.email,
+      }).from(territoryUserAssignmentsTable)
+        .innerJoin(appUsersTable, eq(appUsersTable.id, territoryUserAssignmentsTable.userId))
+        .where(eq(territoryUserAssignmentsTable.territoryId, id.data))
+        .orderBy(desc(territoryUserAssignmentsTable.effectiveFrom));
+      res.json(rows.map(({ assignment, displayName, email }) => ({ ...assignment, displayName, email })));
+    } catch (error) { next(error); }
+  },
+);
+
+router.post(
+  "/v1/admin/territories/:id/users",
+  requirePermission("tenancy.write", { platformOnly: true }),
+  async (req, res, next) => {
+    try {
+      const id = z.string().uuid().safeParse(req.params.id);
+      const body = z.object({
+        userId: z.string().uuid(),
+        assignmentRole: z.enum(["territory_manager", "supervisor", "viewer"]),
+        effectiveFrom: dateField,
+        effectiveTo: nullableDateField,
+        isPrimary: z.boolean().default(false),
+      }).safeParse(req.body);
+      if (!id.success || !body.success) { res.status(400).json({ error: !id.success ? "Mã Territory không hợp lệ." : body.error?.message ?? "Dữ liệu phân công không hợp lệ." }); return; }
+      if (body.data.effectiveTo && body.data.effectiveTo < body.data.effectiveFrom) {
+        res.status(400).json({ error: "Ngày kết thúc phải sau hoặc bằng ngày bắt đầu." }); return;
+      }
+      const [[territory], [user]] = await Promise.all([
+        db.select({ id: territoriesTable.id }).from(territoriesTable).where(eq(territoriesTable.id, id.data)).limit(1),
+        db.select({ id: appUsersTable.id }).from(appUsersTable).where(and(eq(appUsersTable.id, body.data.userId), eq(appUsersTable.status, "active"))).limit(1),
+      ]);
+      if (!territory) { res.status(404).json({ error: "Không tìm thấy Territory." }); return; }
+      if (!user) { res.status(400).json({ error: "Người dùng không tồn tại hoặc chưa được kích hoạt." }); return; }
+      if (body.data.isPrimary) {
+        const rangeEnd = body.data.effectiveTo ?? "9999-12-31";
+        const [conflict] = await db.select({ id: territoryUserAssignmentsTable.id })
+          .from(territoryUserAssignmentsTable)
+          .where(and(
+            eq(territoryUserAssignmentsTable.territoryId, id.data),
+            eq(territoryUserAssignmentsTable.isPrimary, true),
+            eq(territoryUserAssignmentsTable.status, "active"),
+            sql`${territoryUserAssignmentsTable.effectiveFrom} <= ${rangeEnd}::date`,
+            sql`(${territoryUserAssignmentsTable.effectiveTo} is null or ${territoryUserAssignmentsTable.effectiveTo} >= ${body.data.effectiveFrom}::date)`,
+          )).limit(1);
+        if (conflict) { res.status(409).json({ error: "Đã có người phụ trách chính trong khoảng thời gian bị trùng." }); return; }
+      }
+      const [assignment] = await db.insert(territoryUserAssignmentsTable).values({
+        ...body.data,
+        territoryId: id.data,
+        effectiveTo: body.data.effectiveTo ?? null,
+      }).returning();
+      await recordTenancyAudit(contextOf(res), "assign_user", "territory", id.data, {
+        assignmentId: assignment.id, userId: assignment.userId, assignmentRole: assignment.assignmentRole,
+      });
+      res.status(201).json(assignment);
+    } catch (error) { next(error); }
+  },
+);
+
+router.get(
   "/v1/admin/partner-coverage",
   requirePermission("tenancy.read", { platformOnly: true }),
   async (_req, res, next) => {
@@ -581,6 +711,10 @@ router.post(
     try {
       const parsed = siteAddressBody.safeParse(req.body);
       if (!parsed.success) { res.status(400).json({ error: parsed.error.message }); return; }
+      if (parsed.data.googleMapsUrl && !isGoogleMapsUrl(parsed.data.googleMapsUrl)) {
+        res.status(400).json({ error: "Google Maps URL không hợp lệ." });
+        return;
+      }
       if ((parsed.data.latitude == null) !== (parsed.data.longitude == null)) {
         res.status(400).json({ error: "Cần nhập đồng thời vĩ độ và kinh độ." }); return;
       }

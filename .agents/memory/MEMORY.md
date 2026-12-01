@@ -8,3 +8,4 @@
 - [Wash and payment reporting](wash-payment-reporting.md) — Completed wash value and recorded money are different measures; package usage is not cash collection.
 - [Test data storage](test-data-storage.md) — Store this app’s reusable test fixtures in Replit’s development database, not only in frontend mock data.
 - [Site configuration templates](site-configuration-templates.md) — Copy only active operational settings; rebase effective dates and never copy customer, transaction, credential, or physical-device data.
+- [Composite foreign key migration order](composite-foreign-key-migration-order.md) — Create the referenced composite unique index before applying a foreign key that depends on it.
