@@ -3,6 +3,7 @@
 .replitignore
 .agents
 .local
+.github
 attached_assets
 generated-artifacts
 node_modules
@@ -12,6 +13,6 @@ node_modules
 **/.cache
 .env
 .env.*
-!.env.railway.example
 *.log
 *.tsbuildinfo
+lib/db/scripts/seed-*-test-data.mjs
