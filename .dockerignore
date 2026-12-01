@@ -1,0 +1,17 @@
+.git
+.replit
+.replitignore
+.agents
+.local
+attached_assets
+generated-artifacts
+node_modules
+**/node_modules
+**/dist
+**/coverage
+**/.cache
+.env
+.env.*
+!.env.railway.example
+*.log
+*.tsbuildinfo

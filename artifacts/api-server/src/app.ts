@@ -5,6 +5,7 @@ import { publishableKeyFromHost } from "@clerk/shared/keys";
 import router from "./routes";
 import { logger } from "./lib/logger";
 import { schemaReadinessErrorHandler } from "./lib/schemaReadiness";
+import { mountStaticFrontends } from "./lib/staticFrontends";
 import {
   CLERK_PROXY_PATH,
   clerkProxyMiddleware,
@@ -49,5 +50,9 @@ app.use(
 
 app.use("/api", router);
 app.use("/api", schemaReadinessErrorHandler);
+
+if (process.env.SERVE_FRONTENDS === "true") {
+  mountStaticFrontends(app);
+}
 
 export default app;

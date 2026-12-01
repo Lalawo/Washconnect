@@ -11,24 +11,58 @@ import {
 } from './objectAcl';
 
 const REPLIT_SIDECAR_ENDPOINT = 'http://127.0.0.1:1106';
+const isReplitRuntime = () => Boolean(process.env.REPL_ID || process.env.REPLIT_DEPLOYMENT);
 
-export const objectStorageClient = new Storage({
-  credentials: {
-    audience: 'replit',
-    subject_token_type: 'access_token',
-    token_url: `${REPLIT_SIDECAR_ENDPOINT}/token`,
-    type: 'external_account',
-    credential_source: {
-      url: `${REPLIT_SIDECAR_ENDPOINT}/credential`,
-      format: {
-        type: 'json',
-        subject_token_field_name: 'access_token',
-      },
+function getExternalServiceAccount() {
+  const raw = process.env.GCS_SERVICE_ACCOUNT_JSON?.trim();
+  if (!raw) return undefined;
+
+  let credentials: unknown;
+  try {
+    credentials = JSON.parse(raw);
+  } catch {
+    throw new Error('GCS_SERVICE_ACCOUNT_JSON must contain valid service-account JSON.');
+  }
+
+  if (
+    !credentials ||
+    typeof credentials !== 'object' ||
+    typeof (credentials as Record<string, unknown>).client_email !== 'string' ||
+    typeof (credentials as Record<string, unknown>).private_key !== 'string'
+  ) {
+    throw new Error('GCS_SERVICE_ACCOUNT_JSON is missing client_email or private_key.');
+  }
+
+  return credentials as { client_email: string; private_key: string; project_id?: string };
+}
+
+const externalServiceAccount = getExternalServiceAccount();
+const replitSidecarCredentials = {
+  audience: 'replit',
+  subject_token_type: 'access_token',
+  token_url: `${REPLIT_SIDECAR_ENDPOINT}/token`,
+  type: 'external_account',
+  credential_source: {
+    url: `${REPLIT_SIDECAR_ENDPOINT}/credential`,
+    format: {
+      type: 'json',
+      subject_token_field_name: 'access_token',
     },
-    universe_domain: 'googleapis.com',
   },
-  projectId: '',
-});
+  universe_domain: 'googleapis.com',
+};
+
+export const objectStorageClient = externalServiceAccount
+  ? new Storage({
+      projectId: externalServiceAccount.project_id,
+      credentials: externalServiceAccount,
+    })
+  : isReplitRuntime()
+    ? new Storage({
+        credentials: replitSidecarCredentials,
+        projectId: '',
+      })
+    : new Storage();
 
 export class ObjectNotFoundError extends Error {
   constructor() {
@@ -243,6 +277,24 @@ async function signObjectURL({
   method: 'GET' | 'PUT' | 'DELETE' | 'HEAD';
   ttlSec: number;
 }): Promise<string> {
+  if (!isReplitRuntime()) {
+    const action = {
+      GET: 'read',
+      PUT: 'write',
+      DELETE: 'delete',
+      HEAD: 'read',
+    }[method] as 'read' | 'write' | 'delete';
+    const [signedURL] = await objectStorageClient
+      .bucket(bucketName)
+      .file(objectName)
+      .getSignedUrl({
+        version: 'v4',
+        action,
+        expires: Date.now() + ttlSec * 1000,
+      });
+    return signedURL;
+  }
+
   const request = {
     bucket_name: bucketName,
     object_name: objectName,
