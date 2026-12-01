@@ -42,3 +42,6 @@ channel = "stable-25_05"
 
 [userenv.development]
 PLATFORM_ADMIN_EMAIL = "couqpp@gmail.com"
+
+[userenv.production]
+PLATFORM_ADMIN_EMAIL = "couqpp@gmail.com"

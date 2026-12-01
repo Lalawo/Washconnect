@@ -1,5 +1,4 @@
 import express, { type Express } from "express";
-import cors from "cors";
 import pinoHttp from "pino-http";
 import { clerkMiddleware } from "@clerk/express";
 import { publishableKeyFromHost } from "@clerk/shared/keys";
@@ -34,7 +33,8 @@ app.use(
   }),
 );
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
-app.use(cors({ credentials: true, origin: true }));
+// Replit routes the frontends and API through the same origin. Keep browser
+// API access same-origin instead of reflecting arbitrary credentialed origins.
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
