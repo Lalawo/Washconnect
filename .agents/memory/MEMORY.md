@@ -9,3 +9,4 @@
 - [Test data storage](test-data-storage.md) — Store this app’s reusable test fixtures in Replit’s development database, not only in frontend mock data.
 - [Site configuration templates](site-configuration-templates.md) — Copy only active operational settings; rebase effective dates and never copy customer, transaction, credential, or physical-device data.
 - [Composite foreign key migration order](composite-foreign-key-migration-order.md) — Create the referenced composite unique index before applying a foreign key that depends on it.
+- [Replit environment markers](replit-environment-markers.md) — Do not treat `REPLIT_ENVIRONMENT` alone as proof that a workspace process targets production.

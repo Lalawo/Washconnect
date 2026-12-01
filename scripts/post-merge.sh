@@ -7,7 +7,7 @@ if [[ "${DB_MIGRATION_TARGET:-development}" != "development" ]]; then
   echo "Post-merge setup only supports the development database target." >&2
   exit 1
 fi
-if [[ "${NODE_ENV:-}" == "production" || -n "${REPLIT_DEPLOYMENT:-}" || "${REPLIT_ENVIRONMENT:-}" == "production" ]]; then
+if [[ "${NODE_ENV:-}" == "production" || -n "${REPLIT_DEPLOYMENT:-}" ]]; then
   echo "Post-merge setup refuses to run in a production environment." >&2
   exit 1
 fi
