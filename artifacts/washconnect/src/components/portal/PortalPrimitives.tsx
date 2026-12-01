@@ -281,14 +281,16 @@ export function Dialog({
   title,
   children,
   onClose,
+  size = "default",
 }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  size?: "default" | "wide";
 }) {
   return (
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-[#17383a]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
-      <section className="max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border border-[#d6e3e0] bg-white shadow-[0_24px_90px_rgba(13,46,48,.22)] sm:max-w-xl sm:rounded-2xl" role="dialog" aria-modal="true" aria-labelledby="wc-dialog-title">
+      <section className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border border-[#d6e3e0] bg-white shadow-[0_24px_90px_rgba(13,46,48,.22)] sm:rounded-2xl ${size === "wide" ? "sm:max-w-5xl" : "sm:max-w-xl"}`} role="dialog" aria-modal="true" aria-labelledby="wc-dialog-title">
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-[#e4ece9] bg-white/95 px-4 py-3 backdrop-blur sm:px-5">
           <h2 id="wc-dialog-title" className="text-base font-semibold tracking-tight text-[#20383a]">{title}</h2>
           <button onClick={onClose} aria-label="Đóng hộp thoại" className="rounded-lg p-2 text-[#738684] transition hover:bg-[#eef5f2] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#79b9b4]" data-testid="button-close-dialog"><X className="h-4 w-4" /></button>

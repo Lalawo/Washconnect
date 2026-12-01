@@ -29,11 +29,13 @@ import {
   ArrowLeft,
   ArrowRight,
   BadgeCheck,
+  Camera,
   CarFront,
   Check,
   ChevronRight,
   CircleAlert,
   Clock3,
+  CreditCard,
   Droplets,
   FileCheck2,
   Gauge,
@@ -103,6 +105,82 @@ const washModelQueryOptions = {
   retry: false,
 } as const;
 
+const MODEL_CONFIGURATION_SECTIONS = [
+  "vehicleTypes",
+  "facilityRequirements",
+  "bayRequirements",
+  "equipmentRequirements",
+  "serviceCompatibilities",
+  "programCompatibility",
+  "pricingRules",
+  "workflowTemplates",
+  "qcTemplates",
+  "integrationConfiguration",
+] as const;
+
+const MODEL_STARTER_TEMPLATES = [
+  {
+    id: "manual",
+    mode: "MODE 01",
+    tag: "Rửa thủ công",
+    title: "Manual Bay",
+    description: "Mẫu cơ sở cho trạm rửa thủ công, linh hoạt theo số khoang và nhóm dịch vụ.",
+    lanes: "1–2 khoang · nhân viên vận hành",
+    vehicles: "Xe máy · ô tô",
+    payment: "Tiền mặt · QR",
+    equipment: "Máy rửa áp lực · máy hút bụi · cấp thoát nước",
+    duration: 30,
+    pricing: "Theo lượt rửa / loại xe",
+    facilityRequirements: { minimumBays: 1, minimumAreaSqm: 100, waterSupply: "Cần cấp nước ổn định", drainage: "Cần hệ thống thu gom nước thải" },
+    integrationConfiguration: { anpr: { enabled: false }, machineController: { enabled: false }, payment: { suggestedMethods: ["cash", "qr"], providerSetupRequired: true } },
+  },
+  {
+    id: "automatic",
+    mode: "MODE 02",
+    tag: "Rửa tự động",
+    title: "Automatic In-bay",
+    description: "Mẫu cho khoang rửa tự động, có thể bổ sung nhận diện xe và bộ điều khiển thiết bị.",
+    lanes: "1 khoang tự động · máy điều khiển",
+    vehicles: "Ô tô",
+    payment: "QR · thẻ",
+    equipment: "Máy rửa tự động · bộ điều khiển · cảm biến an toàn",
+    duration: 12,
+    pricing: "Theo chương trình rửa",
+    facilityRequirements: { minimumBays: 1, minimumAreaSqm: 200, powerSupply: "Cần xác nhận theo máy", waterSupply: "Cần cấp nước ổn định", safetyClearance: "Theo thông số nhà sản xuất" },
+    integrationConfiguration: { anpr: { enabled: false, optional: true }, machineController: { enabled: false, setupRequired: true }, payment: { suggestedMethods: ["qr", "card"], providerSetupRequired: true } },
+  },
+  {
+    id: "self-service",
+    mode: "MODE 03",
+    tag: "Tự phục vụ",
+    title: "Self-service Bays",
+    description: "Mẫu cho khách tự thao tác tại khoang; cần xác định rõ thời lượng, hướng dẫn và giám sát an toàn.",
+    lanes: "2–4 khoang · khách tự thao tác",
+    vehicles: "Xe máy · ô tô",
+    payment: "QR trả trước",
+    equipment: "Vòi phun · bộ định thời · nút dừng khẩn",
+    duration: 15,
+    pricing: "Theo phút / chương trình",
+    facilityRequirements: { minimumBays: 2, minimumAreaSqm: 180, waterSupply: "Cần cấp nước ổn định", drainage: "Cần hệ thống thu gom nước thải", customerSafetySigns: true },
+    integrationConfiguration: { anpr: { enabled: false }, machineController: { enabled: false, setupRequired: true }, payment: { suggestedMethods: ["qr"], providerSetupRequired: true } },
+  },
+  {
+    id: "hybrid",
+    mode: "MODE 04",
+    tag: "Mô hình kết hợp",
+    title: "Hybrid Multi-bay",
+    description: "Mẫu nhiều khoang kết hợp rửa thủ công và tự động, phù hợp khi cần mở rộng theo từng giai đoạn.",
+    lanes: "2–4 khoang · nhiều quy trình",
+    vehicles: "Xe máy · ô tô",
+    payment: "Tiền mặt · QR · thẻ",
+    equipment: "Thiết bị thủ công và tự động theo từng khoang",
+    duration: 25,
+    pricing: "Theo lượt / chương trình",
+    facilityRequirements: { minimumBays: 2, minimumAreaSqm: 250, waterSupply: "Cần cấp nước ổn định", drainage: "Tách khu vực thiết bị và lưu thông xe", expansionReady: true },
+    integrationConfiguration: { anpr: { enabled: false, optional: true }, machineController: { enabled: false, setupRequired: true }, payment: { suggestedMethods: ["cash", "qr", "card"], providerSetupRequired: true } },
+  },
+] as const;
+
 const formatDate = (value?: string | null) =>
   value ? new Date(value).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
 const statusName = (status: string) => ({
@@ -130,6 +208,52 @@ function ModelLoading({ label = "Đang tải dữ liệu mô hình" }: { label?:
   </div>;
 }
 
+function suggestModelCode(prefix: string, models: PlatformWashModelConfiguration[]) {
+  const existing = new Set(models.map((model) => model.modelCode.toUpperCase()));
+  let suffix = 1;
+  let code = `${prefix.toUpperCase()}_${String(suffix).padStart(2, "0")}`;
+  while (existing.has(code)) {
+    suffix += 1;
+    code = `${prefix.toUpperCase()}_${String(suffix).padStart(2, "0")}`;
+  }
+  return code;
+}
+
+function ModelStarterCard({ template, onChoose }: {
+  template: (typeof MODEL_STARTER_TEMPLATES)[number];
+  onChoose: () => void;
+}) {
+  return <article className="flex h-full flex-col rounded-xl border border-[#e2e9e2] bg-[#fffefa] p-4 shadow-[0_2px_10px_rgba(37,67,51,.035)] transition hover:border-[#b6d1bd] hover:shadow-[0_8px_20px_rgba(37,67,51,.08)]">
+    <div className="flex items-center justify-between gap-2">
+      <span className="model-kicker">{template.mode}</span>
+      <span className="rounded-full bg-[#f1f2eb] px-2 py-1 text-[8px] font-semibold text-[#687c6e]">{template.tag}</span>
+    </div>
+    <h3 className="mt-2 text-sm font-bold text-[#294744]">{template.title}</h3>
+    <p className="mt-1 min-h-9 text-[9px] leading-4 text-[#79877f]">{template.description}</p>
+    <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="rounded-lg border border-[#e7ece6] bg-[#fcfcf9] p-2">
+        <p className="flex items-center gap-1 text-[8px] font-bold text-[#527667]"><SlidersHorizontal className="h-3 w-3" />Khoang</p>
+        <p className="mt-1 text-[8px] leading-3 text-[#75837a]">{template.lanes}</p>
+      </div>
+      <div className="rounded-lg border border-[#e7ece6] bg-[#fcfcf9] p-2">
+        <p className="flex items-center gap-1 text-[8px] font-bold text-[#527667]"><CarFront className="h-3 w-3" />Loại xe</p>
+        <p className="mt-1 text-[8px] leading-3 text-[#75837a]">{template.vehicles}</p>
+      </div>
+    </div>
+    <div className="mt-3">
+      <p className="text-[9px] font-bold text-[#536d61]">THIẾT BỊ VÀ TÍCH HỢP GỢI Ý</p>
+      <div className="mt-2 space-y-1.5 text-[8px] leading-3 text-[#748279]">
+        <p className="flex items-start gap-1.5"><Wrench className="mt-0.5 h-3 w-3 shrink-0 text-[#789786]" />{template.equipment}</p>
+        <p className="flex items-start gap-1.5"><CreditCard className="mt-0.5 h-3 w-3 shrink-0 text-[#789786]" />Thanh toán gợi ý: {template.payment}</p>
+        <p className="flex items-start gap-1.5"><Clock3 className="mt-0.5 h-3 w-3 shrink-0 text-[#789786]" />Khoảng {template.duration} phút · {template.pricing}</p>
+        <p className="flex items-start gap-1.5"><Camera className="mt-0.5 h-3 w-3 shrink-0 text-[#789786]" />ANPR / bộ điều khiển chỉ là gợi ý; cần cấu hình và kiểm thử riêng.</p>
+      </div>
+    </div>
+    <p className="mt-3 rounded-lg bg-[#faf4e7] px-2.5 py-2 text-[8px] leading-4 text-[#816d42]">Mẫu sẽ tạo bản nháp với thông tin khởi tạo. Rà soát mặt bằng, thiết bị, giá và tích hợp trước khi phê duyệt.</p>
+    <button type="button" onClick={onChoose} className="mt-auto flex min-h-9 w-full items-center justify-center gap-2 rounded-lg bg-[#28766b] px-3 py-2 text-[9px] font-bold text-white transition hover:bg-[#1f635a]" data-testid={`button-use-model-template-${template.id}`}>Tạo model theo mẫu này <ArrowRight className="h-3 w-3" /></button>
+  </article>;
+}
+
 export function WashModelListPage() {
   const client = useQueryClient();
   const query = useGetPlatformWashModels({ query: { queryKey: getGetPlatformWashModelsQueryKey(), ...washModelQueryOptions } });
@@ -141,6 +265,8 @@ export function WashModelListPage() {
   const createModel = useCreatePlatformWashModel();
   const [search, setSearch] = useState("");
   const [showCreateForm, setShowCreateForm] = useState(false);
+  const [createStep, setCreateStep] = useState<"templates" | "details">("templates");
+  const [selectedTemplateId, setSelectedTemplateId] = useState("");
   const [newModel, setNewModel] = useState({
     modelCode: "",
     modelName: "",
@@ -156,6 +282,7 @@ export function WashModelListPage() {
   const [createdModelCode, setCreatedModelCode] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const models = query.data ?? [];
+  const selectedTemplate = MODEL_STARTER_TEMPLATES.find((template) => template.id === selectedTemplateId);
   const visible = useMemo(() => models
     .filter((model) => (statusFilter === "all" ||
       (statusFilter === "paused" ? ["inactive", "retired", "suspended"].includes(model.status) : model.status === statusFilter)) &&
@@ -178,6 +305,10 @@ export function WashModelListPage() {
         estimatedDurationMinutes: newModel.estimatedDurationMinutes ? Number(newModel.estimatedDurationMinutes) : null,
         pricingMethod: newModel.pricingMethod.trim() || undefined,
         cloneFromModelCode: newModel.cloneFromModelCode || undefined,
+        configurationSections: selectedTemplate ? [...MODEL_CONFIGURATION_SECTIONS] : undefined,
+        facilityRequirements: selectedTemplate?.facilityRequirements,
+        integrationConfiguration: selectedTemplate?.integrationConfiguration,
+        programCodes: selectedTemplate ? [] : undefined,
       },
     }, {
       onSuccess: () => {
@@ -186,6 +317,8 @@ export function WashModelListPage() {
         setCreatedModelCode(modelCode);
         setCreateError(false);
         setShowCreateForm(false);
+        setCreateStep("templates");
+        setSelectedTemplateId("");
         setNewModel({ modelCode: "", modelName: "", category: "Rửa xe", description: "", operatingMethod: "", estimatedDurationMinutes: "", pricingMethod: "", cloneFromModelCode: "" });
       },
       onError: (error) => {
@@ -193,6 +326,35 @@ export function WashModelListPage() {
         setCreateError(true);
       },
     });
+  };
+  const openCreateDialog = () => {
+    setShowCreateForm(true);
+    setCreateStep("templates");
+    setSelectedTemplateId("");
+    setNewModel({ modelCode: "", modelName: "", category: "Rửa xe", description: "", operatingMethod: "", estimatedDurationMinutes: "", pricingMethod: "", cloneFromModelCode: "" });
+    setCreateFeedback("");
+    setCreateError(false);
+    setCreatedModelCode("");
+  };
+  const chooseTemplate = (template: (typeof MODEL_STARTER_TEMPLATES)[number]) => {
+    const codePrefix = template.id === "self-service" ? "SELF" : template.id.toUpperCase();
+    setSelectedTemplateId(template.id);
+    setNewModel({
+      modelCode: suggestModelCode(codePrefix, models),
+      modelName: template.title,
+      category: template.tag,
+      description: template.description,
+      operatingMethod: template.lanes,
+      estimatedDurationMinutes: String(template.duration),
+      pricingMethod: template.pricing,
+      cloneFromModelCode: "",
+    });
+    setCreateStep("details");
+  };
+  const chooseBlankModel = () => {
+    setSelectedTemplateId("");
+    setNewModel({ modelCode: "", modelName: "", category: "Rửa xe", description: "", operatingMethod: "", estimatedDurationMinutes: "", pricingMethod: "", cloneFromModelCode: "" });
+    setCreateStep("details");
   };
 
   return <ModelShell>
@@ -203,7 +365,7 @@ export function WashModelListPage() {
         <p className="mt-2 max-w-2xl text-xs leading-5 text-[#6a8179]">Xem thông tin mô hình, cấu hình phương tiện–khoang–quy trình và quản lý trạng thái sử dụng. Chỉ model đã phê duyệt mới được cấp cho đối tác hoặc Site.</p>
       </div>
       <div className="relative z-[1] flex flex-wrap gap-2">
-        <button type="button" onClick={() => { setShowCreateForm(true); setCreateFeedback(""); setCreateError(false); setCreatedModelCode(""); }} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#246f64] px-4 text-[11px] font-bold text-white shadow-sm hover:bg-[#1c5e56]" data-testid="button-create-platform-model">
+        <button type="button" onClick={openCreateDialog} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#246f64] px-4 text-[11px] font-bold text-white shadow-sm hover:bg-[#1c5e56]" data-testid="button-create-platform-model">
           <Plus className="h-4 w-4" /> Tạo model mới
         </button>
         <Link href="/configuration/wash-models/permissions" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#cbded2] bg-white/90 px-3 text-[11px] font-bold text-[#3b7165] hover:bg-white" data-testid="link-partner-model-permissions">
@@ -251,7 +413,7 @@ export function WashModelListPage() {
             {visible.map((model, index) => <ModelCard key={model.modelCode} model={model} index={index} />)}
             {!visible.length && <div className="col-span-full rounded-xl border border-dashed border-[#d8e5dc] bg-white px-4 py-12 text-center">
               <Droplets className="mx-auto h-6 w-6 text-[#8aa99a]" /><p className="mt-3 text-sm font-semibold text-[#526d64]">{models.length ? "Không tìm thấy model" : "Chưa có Wash Model"}</p><p className="mt-1 text-xs text-[#8b9992]">{models.length ? "Thử từ khóa hoặc trạng thái khác." : "Tạo model đầu tiên để bắt đầu cấu hình dịch vụ rửa."}</p>
-              {!models.length && <button type="button" onClick={() => setShowCreateForm(true)} className="mt-4 rounded-lg bg-[#246f64] px-3 py-2 text-[10px] font-bold text-white">Tạo model đầu tiên</button>}
+              {!models.length && <button type="button" onClick={openCreateDialog} className="mt-4 rounded-lg bg-[#246f64] px-3 py-2 text-[10px] font-bold text-white">Tạo model đầu tiên</button>}
             </div>}
           </div>
           <p className="mt-3 flex items-start gap-2 rounded-lg border border-[#dde8df] bg-[#f7faf6] px-3 py-2.5 text-[10px] leading-5 text-[#75867d]">
@@ -260,17 +422,34 @@ export function WashModelListPage() {
           </p>
         </>}
 
-    {showCreateForm && <Dialog title="Tạo Wash Model mới" onClose={() => setShowCreateForm(false)}>
-      <form onSubmit={create} className="space-y-4" data-testid="form-create-platform-model">
+    {showCreateForm && <Dialog title={createStep === "templates" ? "Chọn mẫu Wash Model" : "Thông tin bản nháp Wash Model"} size="wide" onClose={() => setShowCreateForm(false)}>
+      {createStep === "templates" ? <div className="space-y-4">
         <div className="rounded-xl border border-[#dce9df] bg-[#f6faf5] p-3">
-          <p className="model-kicker">Tạo bản nháp</p>
-          <p className="mt-1 text-[11px] leading-5 text-[#6c8077]">Model mới chưa được áp dụng cho site cho đến khi cấu hình và phê duyệt.</p>
+          <p className="model-kicker">Chọn cấu hình khởi tạo</p>
+          <p className="mt-1 text-[10px] leading-4 text-[#6c8077]">Các thẻ là mẫu gợi ý. Chọn một mẫu để điền trước thông tin; bạn vẫn rà soát và chỉnh sửa trước khi lưu bản nháp.</p>
+        </div>
+        <div className="grid gap-3 md:grid-cols-2">
+          {MODEL_STARTER_TEMPLATES.map((template) => <ModelStarterCard key={template.id} template={template} onChoose={() => chooseTemplate(template)} />)}
+        </div>
+        <div className="flex flex-col justify-between gap-2 border-t border-[#e8efea] pt-3 sm:flex-row sm:items-center">
+          <p className="text-[9px] leading-4 text-[#829087]">Nếu đã có Wash Model tương tự, bạn có thể sao chép cấu hình ở bước tiếp theo.</p>
+          <button type="button" onClick={chooseBlankModel} className="inline-flex min-h-9 shrink-0 items-center justify-center gap-2 rounded-lg border border-[#d3e2d6] bg-white px-3 text-[9px] font-bold text-[#4d7365] hover:bg-[#f5f8f4]" data-testid="button-start-blank-model">Bắt đầu từ model trống <ArrowRight className="h-3 w-3" /></button>
+        </div>
+      </div> : <form onSubmit={create} className="space-y-4" data-testid="form-create-platform-model">
+        <button type="button" onClick={() => setCreateStep("templates")} className="inline-flex items-center gap-1.5 text-[9px] font-bold text-[#4c796b] hover:text-[#285d52]"><ArrowLeft className="h-3 w-3" />Chọn mẫu khác</button>
+        {selectedTemplate && <div className="rounded-xl border border-[#dce9df] bg-[#f6faf5] p-3">
+          <div className="flex items-center justify-between gap-2"><p className="model-kicker">{selectedTemplate.mode} · {selectedTemplate.tag}</p><span className="text-[8px] font-semibold text-[#6e8376]">{selectedTemplate.lanes}</span></div>
+          <p className="mt-1 text-[10px] leading-4 text-[#6c8077]">Thông tin cơ sở, cấu hình yêu cầu và gợi ý tích hợp sẽ được đưa vào hồ sơ model. ANPR, thiết bị và thanh toán vẫn cần cấu hình thực tế riêng.</p>
+        </div>}
+        <div className="rounded-xl border border-[#dce9df] bg-white p-3">
+          <p className="model-kicker">Thông tin master</p>
+          <p className="mt-1 text-[10px] leading-4 text-[#829087]">Lưu bản nháp trước; sau đó cấu hình đầy đủ dịch vụ, loại xe, khoang, thiết bị, quy trình và QC trong hồ sơ.</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <Field label="Mã model"><input required minLength={2} pattern="[A-Za-z0-9][A-Za-z0-9_-]*" maxLength={50} className="model-data-input font-mono uppercase" value={newModel.modelCode} onChange={(event) => setNewModel({ ...newModel, modelCode: event.target.value.toUpperCase() })} placeholder="DETAILING" data-testid="input-new-model-code" /></Field>
+          <Field label="Mã model"><input required minLength={2} pattern="[A-Za-z0-9][A-Za-z0-9_-]*" maxLength={50} className="model-data-input font-mono uppercase" value={newModel.modelCode} onChange={(event) => setNewModel({ ...newModel, modelCode: event.target.value.toUpperCase() })} placeholder="DETAILING_01" data-testid="input-new-model-code" /></Field>
           <Field label="Tên model"><input required minLength={2} maxLength={200} className="model-data-input" value={newModel.modelName} onChange={(event) => setNewModel({ ...newModel, modelName: event.target.value })} placeholder="Chăm sóc xe chuyên sâu" data-testid="input-new-model-name" /></Field>
           <Field label="Nhóm model"><input required minLength={2} maxLength={80} className="model-data-input" value={newModel.category} onChange={(event) => setNewModel({ ...newModel, category: event.target.value })} placeholder="Rửa xe, detailing…" data-testid="input-new-model-category" /></Field>
-          <Field label="Tạo theo mẫu"><select className="model-data-input" value={newModel.cloneFromModelCode} onChange={(event) => setNewModel({ ...newModel, cloneFromModelCode: event.target.value })} data-testid="select-clone-model"><option value="">Bắt đầu từ đầu</option>{models.filter((model) => model.status !== "retired").map((model) => <option key={model.modelCode} value={model.modelCode}>{model.modelName} · {model.modelCode}</option>)}</select></Field>
+          <Field label="Sao chép cấu hình từ model"><select className="model-data-input" value={newModel.cloneFromModelCode} onChange={(event) => setNewModel({ ...newModel, cloneFromModelCode: event.target.value })} data-testid="select-clone-model"><option value="">Không sao chép model khác</option>{models.filter((model) => model.status !== "retired").map((model) => <option key={model.modelCode} value={model.modelCode}>{model.modelName} · {model.modelCode}</option>)}</select></Field>
           <Field label="Mô tả" className="sm:col-span-2"><textarea rows={2} maxLength={2000} className="model-data-input" value={newModel.description} onChange={(event) => setNewModel({ ...newModel, description: event.target.value })} placeholder="Mục tiêu vận hành và phạm vi áp dụng" data-testid="input-new-model-description" /></Field>
           <Field label="Phương pháp vận hành" className="sm:col-span-2"><textarea rows={3} maxLength={2000} className="model-data-input" value={newModel.operatingMethod} onChange={(event) => setNewModel({ ...newModel, operatingMethod: event.target.value })} placeholder="Các đặc điểm vận hành chính; có thể hoàn thiện trong hồ sơ model" data-testid="input-new-model-operation" /></Field>
           <Field label="Thời lượng dự kiến (phút)"><input type="number" min={1} max={1440} step={1} className="model-data-input" value={newModel.estimatedDurationMinutes} onChange={(event) => setNewModel({ ...newModel, estimatedDurationMinutes: event.target.value })} placeholder="Ví dụ: 45" data-testid="input-new-model-duration" /></Field>
@@ -281,7 +460,7 @@ export function WashModelListPage() {
           <button type="button" onClick={() => setShowCreateForm(false)} className="rounded-lg border border-[#dce6de] px-3.5 py-2 text-[10px] font-bold text-[#657c71]">Hủy</button>
           <button type="submit" disabled={createModel.isPending} className="inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#246f64] px-4 text-[10px] font-bold text-white disabled:opacity-60" data-testid="button-submit-create-model">{createModel.isPending ? "Đang tạo…" : "Tạo bản nháp"}</button>
         </div>
-      </form>
+      </form>}
     </Dialog>}
   </ModelShell>;
 }
