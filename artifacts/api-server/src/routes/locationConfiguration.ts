@@ -596,6 +596,15 @@ router.put(
             throw new Error(`Wash model ${assignment.washModelId} is suspended and cannot be enabled.`);
           }
           const effectiveFrom = asDate(assignment.effectiveFrom)!;
+          const existingAssignment = currentAssignments.find((current) =>
+            current.washModelId === assignment.washModelId &&
+            current.effectiveFrom === effectiveFrom,
+          );
+          const assignmentStatus = assignment.enabled && assignment.status !== "suspended"
+            ? "active"
+            : existingAssignment?.assignmentStatus === "active"
+              ? "suspended"
+              : existingAssignment?.assignmentStatus ?? "draft";
           await tx.insert(locationWashModelsTable).values({
             locationId: location.id,
             washModelId: assignment.washModelId,
@@ -603,6 +612,7 @@ router.put(
             effectiveFrom,
             effectiveTo: asDate(assignment.effectiveTo),
             status: assignment.status ?? "active",
+            assignmentStatus,
           }).onConflictDoUpdate({
             target: [
               locationWashModelsTable.locationId,
@@ -613,6 +623,7 @@ router.put(
               enabled: assignment.enabled,
               effectiveTo: asDate(assignment.effectiveTo),
               status: assignment.status ?? "active",
+              assignmentStatus,
               updatedAt: new Date(),
             },
           });

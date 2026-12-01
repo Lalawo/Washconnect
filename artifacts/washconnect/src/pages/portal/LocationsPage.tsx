@@ -1,7 +1,7 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearch } from "wouter";
-import { ArrowDownToLine, Link2, Pencil, Plus, Search, Settings2 } from "lucide-react";
+import { ArrowDownToLine, Check, ChevronLeft, ChevronRight, Link2, MapPin, Pencil, Plus, Search, Settings2, ShieldCheck, Store } from "lucide-react";
 import {
   getListBrandsQueryKey,
   getListDistrictsQueryKey,
@@ -10,6 +10,7 @@ import {
   getListProvincesQueryKey,
   getListRegionsQueryKey,
   getListWardsQueryKey,
+  getListWashModelsQueryKey,
   useCreateLocation,
   useListBrands,
   useListDistricts,
@@ -18,6 +19,7 @@ import {
   useListProvinces,
   useListRegions,
   useListWards,
+  useListWashModels,
   useSyncLegacyBranches,
   useUpdateLocation,
   type Location,
@@ -28,6 +30,57 @@ import { ActionButton, Dialog, errorText, Feedback, FormField, Module, PageHeadi
 import { PartnerAdminAssignment } from "./PartnerAdminAssignment";
 
 const locationStatuses = ["unassigned", "active", "suspended", "maintenance"] as const;
+const createSiteDraftPrefix = "washconnect:create-site-draft:v1";
+type CreateSiteDraft = {
+  version: 1;
+  step: 1 | 2 | 3;
+  partnerId: string;
+  partnerSearch: string;
+  partnerSearchMode: "tax" | "code" | "name";
+  initialWashModelId: string;
+  name: string;
+  code: string;
+  developmentProfile: LocationDevelopmentProfile;
+  address: string;
+  googleMapsUrl: string;
+  contactName: string;
+  contactPhone: string;
+  contactEmail: string;
+  provinceId: string;
+  districtId: string;
+  wardId: string;
+  brandId: string;
+  developmentType: "company_owned" | "franchise" | "licensed" | "joint_venture";
+  propertyOwnership: "owned" | "leased" | "subleased" | "other";
+  leaseExpiryDate: string;
+  landAreaSqm: string;
+  builtUpAreaSqm: string;
+  plannedBayCount: string;
+  expectedDailyCapacity: string;
+  latitude: string;
+  longitude: string;
+  plannedOpeningDate: string;
+};
+function readCreateSiteDraft(key: string): CreateSiteDraft | null {
+  try {
+    const raw = window.sessionStorage.getItem(key);
+    if (!raw) return null;
+    const value = JSON.parse(raw) as Partial<CreateSiteDraft>;
+    if (
+      value.version !== 1 ||
+      ![1, 2, 3].includes(value.step ?? 0) ||
+      typeof value.partnerId !== "string" ||
+      typeof value.name !== "string" ||
+      typeof value.code !== "string" ||
+      !value.developmentProfile ||
+      !Array.isArray(value.developmentProfile.contacts) ||
+      !Array.isArray(value.developmentProfile.holidaySchedule)
+    ) return null;
+    return value as CreateSiteDraft;
+  } catch {
+    return null;
+  }
+}
 const emptyDevelopmentProfile = (): LocationDevelopmentProfile => ({
   englishName: "",
   siteType: "",
@@ -64,46 +117,51 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
   const { auth, query: authQuery } = usePortalAuth(authContext);
   const admin = isSuperAdmin(auth);
   const partner = isPartner(auth);
+  const createSiteDraftKey = `${createSiteDraftPrefix}:${auth?.id ?? "anonymous"}`;
+  const [savedCreateDraft] = useState(() => (typeof window === "undefined" ? null : readCreateSiteDraft(createSiteDraftKey)));
+  const createDraftReady = useRef(Boolean(savedCreateDraft));
   const statusView = admin && requestedStatusView;
   const routeStatus = statusView ? routeParams.get("status") ?? "" : "";
   const locationsQuery = useListLocations({ query: { queryKey: getListLocationsQueryKey(), enabled: admin || partner } });
   const partnersQuery = useListPartners({ query: { queryKey: getListPartnersQueryKey(), enabled: admin || partner } });
   const brandsQuery = useListBrands({ query: { queryKey: getListBrandsQueryKey(), enabled: admin || partner } });
   const regionsQuery = useListRegions({ query: { queryKey: getListRegionsQueryKey(), enabled: admin || partner } });
+  const washModelsQuery = useListWashModels({ query: { queryKey: getListWashModelsQueryKey(), enabled: admin || partner } });
   const provincesQuery = useListProvinces(undefined, { query: { queryKey: getListProvincesQueryKey(), enabled: admin || partner } });
   const create = useCreateLocation();
   const sync = useSyncLegacyBranches();
   const update = useUpdateLocation();
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState(routeStatus);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [createOpen, setCreateOpen] = useState(Boolean(savedCreateDraft && admin));
+  const [createStep, setCreateStep] = useState<1 | 2 | 3>(savedCreateDraft?.step ?? 1);
+  const [partnerSearch, setPartnerSearch] = useState(savedCreateDraft?.partnerSearch ?? "");
+  const [partnerSearchMode, setPartnerSearchMode] = useState<"tax" | "code" | "name">(savedCreateDraft?.partnerSearchMode ?? "tax");
+  const [initialWashModelId, setInitialWashModelId] = useState(savedCreateDraft?.initialWashModelId ?? "");
   const [editing, setEditing] = useState<Location | null>(null);
-  const [name, setName] = useState("");
-  const [code, setCode] = useState("");
-  const [developmentProfile, setDevelopmentProfile] = useState<LocationDevelopmentProfile>(emptyDevelopmentProfile);
-  const [address, setAddress] = useState("");
-  const [googleMapsUrl, setGoogleMapsUrl] = useState("");
-  const [contactName, setContactName] = useState("");
-  const [contactPhone, setContactPhone] = useState("");
-  const [contactEmail, setContactEmail] = useState("");
-  const [provinceId, setProvinceId] = useState("");
-  const [districtId, setDistrictId] = useState("");
-  const [wardId, setWardId] = useState("");
-  const [partnerId, setPartnerId] = useState("");
-  const [brandId, setBrandId] = useState("");
-  const [developmentType, setDevelopmentType] = useState<"company_owned" | "franchise" | "licensed" | "joint_venture">("franchise");
-  const [legalEntityName, setLegalEntityName] = useState("");
-  const [taxCode, setTaxCode] = useState("");
-  const [businessRegistrationNumber, setBusinessRegistrationNumber] = useState("");
-  const [propertyOwnership, setPropertyOwnership] = useState<"owned" | "leased" | "subleased" | "other">("leased");
-  const [leaseExpiryDate, setLeaseExpiryDate] = useState("");
-  const [landAreaSqm, setLandAreaSqm] = useState("");
-  const [builtUpAreaSqm, setBuiltUpAreaSqm] = useState("");
-  const [plannedBayCount, setPlannedBayCount] = useState("1");
-  const [expectedDailyCapacity, setExpectedDailyCapacity] = useState("1");
-  const [latitude, setLatitude] = useState("");
-  const [longitude, setLongitude] = useState("");
-  const [plannedOpeningDate, setPlannedOpeningDate] = useState("");
+  const [name, setName] = useState(savedCreateDraft?.name ?? "");
+  const [code, setCode] = useState(savedCreateDraft?.code ?? "");
+  const [developmentProfile, setDevelopmentProfile] = useState<LocationDevelopmentProfile>(savedCreateDraft?.developmentProfile ?? emptyDevelopmentProfile());
+  const [address, setAddress] = useState(savedCreateDraft?.address ?? "");
+  const [googleMapsUrl, setGoogleMapsUrl] = useState(savedCreateDraft?.googleMapsUrl ?? "");
+  const [contactName, setContactName] = useState(savedCreateDraft?.contactName ?? "");
+  const [contactPhone, setContactPhone] = useState(savedCreateDraft?.contactPhone ?? "");
+  const [contactEmail, setContactEmail] = useState(savedCreateDraft?.contactEmail ?? "");
+  const [provinceId, setProvinceId] = useState(savedCreateDraft?.provinceId ?? "");
+  const [districtId, setDistrictId] = useState(savedCreateDraft?.districtId ?? "");
+  const [wardId, setWardId] = useState(savedCreateDraft?.wardId ?? "");
+  const [partnerId, setPartnerId] = useState(savedCreateDraft?.partnerId ?? "");
+  const [brandId, setBrandId] = useState(savedCreateDraft?.brandId ?? "");
+  const [developmentType, setDevelopmentType] = useState<"company_owned" | "franchise" | "licensed" | "joint_venture">(savedCreateDraft?.developmentType ?? "franchise");
+  const [propertyOwnership, setPropertyOwnership] = useState<"owned" | "leased" | "subleased" | "other">(savedCreateDraft?.propertyOwnership ?? "leased");
+  const [leaseExpiryDate, setLeaseExpiryDate] = useState(savedCreateDraft?.leaseExpiryDate ?? "");
+  const [landAreaSqm, setLandAreaSqm] = useState(savedCreateDraft?.landAreaSqm ?? "");
+  const [builtUpAreaSqm, setBuiltUpAreaSqm] = useState(savedCreateDraft?.builtUpAreaSqm ?? "");
+  const [plannedBayCount, setPlannedBayCount] = useState(savedCreateDraft?.plannedBayCount ?? "1");
+  const [expectedDailyCapacity, setExpectedDailyCapacity] = useState(savedCreateDraft?.expectedDailyCapacity ?? "1");
+  const [latitude, setLatitude] = useState(savedCreateDraft?.latitude ?? "");
+  const [longitude, setLongitude] = useState(savedCreateDraft?.longitude ?? "");
+  const [plannedOpeningDate, setPlannedOpeningDate] = useState(savedCreateDraft?.plannedOpeningDate ?? "");
   const [editPartnerId, setEditPartnerId] = useState("");
   const [editBrandId, setEditBrandId] = useState("");
   const [editStatus, setEditStatus] = useState("unassigned");
@@ -142,7 +200,66 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
     { query: { queryKey: getListWardsQueryKey({ districtId: addressDistrictId }), enabled: Boolean(addressDistrictId) && (admin || partner) } },
   );
   const { notice, setNotice } = useNotice();
+  const createDraftSnapshot: CreateSiteDraft = {
+    version: 1,
+    step: createStep,
+    partnerId,
+    partnerSearch,
+    partnerSearchMode,
+    initialWashModelId,
+    name,
+    code,
+    developmentProfile,
+    address,
+    googleMapsUrl,
+    contactName,
+    contactPhone,
+    contactEmail,
+    provinceId,
+    districtId,
+    wardId,
+    brandId,
+    developmentType,
+    propertyOwnership,
+    leaseExpiryDate,
+    landAreaSqm,
+    builtUpAreaSqm,
+    plannedBayCount,
+    expectedDailyCapacity,
+    latitude,
+    longitude,
+    plannedOpeningDate,
+  };
+  const serializedCreateDraft = JSON.stringify(createDraftSnapshot);
+  useEffect(() => {
+    if (!createOpen || !admin || !createDraftReady.current) return;
+    try {
+      window.sessionStorage.setItem(createSiteDraftKey, serializedCreateDraft);
+    } catch {
+      setNotice({ message: "Không thể lưu nháp vào phiên trình duyệt. Dữ liệu hiện vẫn còn trên màn hình; hãy hoàn tất hoặc ghi chú trước khi tải lại.", error: true });
+    }
+  }, [createOpen, admin, createSiteDraftKey, serializedCreateDraft]);
+  useEffect(() => {
+    if (admin && savedCreateDraft && !createOpen) setCreateOpen(true);
+  }, [admin, savedCreateDraft, createOpen]);
   const provinces = provincesQuery.data ?? [];
+  const eligiblePartners = (partnersQuery.data ?? []).filter((item) =>
+    item.status === "active" && item.onboardingStatus === "approved",
+  );
+  const selectedPartner = partnersQuery.data?.find((item) => item.id === partnerId);
+  const partnerMatches = eligiblePartners.filter((item) => {
+    const keyword = partnerSearch.trim().toLowerCase();
+    if (!keyword) return true;
+    const searchable = partnerSearchMode === "tax"
+      ? item.taxCode ?? ""
+      : partnerSearchMode === "code"
+        ? item.partnerCode
+        : `${item.partnerName} ${item.legalEntityName}`;
+    return searchable.toLowerCase().includes(keyword);
+  }).slice(0, 12);
+  const availableInitialWashModels = (washModelsQuery.data ?? []).filter((model) =>
+    model.status === "active" && Boolean(model.platformModelCode),
+  );
   const activeRegionIds = new Set((regionsQuery.data ?? []).filter((region) => region.status === "active").map((region) => region.id));
   const activeProvinces = provinces.filter((province) => province.status === "active" && activeRegionIds.has(province.regionId));
   const locations = (locationsQuery.data ?? []).filter((location) =>
@@ -178,7 +295,7 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
   useEffect(() => setStatusFilter(routeStatus), [routeStatus]);
   useEffect(() => {
     if (routeParams.get("create") !== "1" || !canCreateLocation) return;
-    setPartnerId(admin ? "" : partnersQuery.data?.[0]?.id ?? "");
+    createDraftReady.current = true;
     setCreateOpen(true);
     const next = new URLSearchParams(routeSearch);
     next.delete("create");
@@ -194,8 +311,8 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
       setNotice({ message: "Nhập địa chỉ chi tiết và chọn tỉnh/thành của trạm.", error: true });
       return;
     }
-    if (partner && !partnerId) {
-      setNotice({ message: "Chọn đối tác trong phạm vi được phân công cho tài khoản này.", error: true });
+    if (!partnerId || !selectedPartner || selectedPartner.status !== "active" || selectedPartner.onboardingStatus !== "approved") {
+      setNotice({ message: "Chọn Partner đang hoạt động và đã được phê duyệt ở bước 1.", error: true });
       return;
     }
     if (developmentProfile.siteType.trim().length < 2 || developmentProfile.siteCategory.trim().length < 2) {
@@ -250,10 +367,22 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
       setNotice({ message: "Email liên hệ không hợp lệ.", error: true });
       return;
     }
-    create.mutate({ data: { locationName: name.trim(), locationCode: code.trim(), developmentProfile, address: address.trim(), googleMapsUrl: googleMapsUrl.trim(), contactName: contactName.trim(), contactPhone: contactPhone.trim(), contactEmail: contactEmail.trim(), provinceId, districtId: districtId || null, wardId: wardId || null, partnerId: partnerId || null, brandId: brandId || null, developmentType, legalEntityName, taxCode, businessRegistrationNumber, propertyOwnership, leaseExpiryDate: leaseExpiryDate || null, landAreaSqm: landAreaSqm ? Number(landAreaSqm) : null, builtUpAreaSqm: builtUpAreaSqm ? Number(builtUpAreaSqm) : null, plannedBayCount: Number(plannedBayCount), expectedDailyCapacity: Number(expectedDailyCapacity), latitude: latitude ? Number(latitude) : null, longitude: longitude ? Number(longitude) : null, plannedOpeningDate: plannedOpeningDate || null } }, {
-      onSuccess: () => {
-        refreshLocations(); setCreateOpen(false); setName(""); setCode(""); setDevelopmentProfile(emptyDevelopmentProfile()); setAddress(""); setGoogleMapsUrl(""); setContactName(""); setContactPhone(""); setContactEmail(""); setProvinceId(""); setDistrictId(""); setWardId(""); setPartnerId(""); setBrandId(""); setLegalEntityName(""); setTaxCode(""); setBusinessRegistrationNumber(""); setLeaseExpiryDate(""); setLandAreaSqm(""); setBuiltUpAreaSqm(""); setPlannedBayCount("1"); setExpectedDailyCapacity("1"); setLatitude(""); setLongitude(""); setPlannedOpeningDate("");
-        setNotice({ message: "Đã tạo hồ sơ Site. Tiếp theo, mở Cấu hình để gán Wash Model, dịch vụ, khoang và giờ hoạt động." });
+    create.mutate({ data: { locationName: name.trim(), locationCode: code.trim(), developmentProfile, address: address.trim(), googleMapsUrl: googleMapsUrl.trim(), contactName: contactName.trim(), contactPhone: contactPhone.trim(), contactEmail: contactEmail.trim(), provinceId, districtId: districtId || null, wardId: wardId || null, partnerId, brandId: brandId || null, washModelId: initialWashModelId || undefined, developmentType, propertyOwnership, leaseExpiryDate: leaseExpiryDate || null, landAreaSqm: landAreaSqm ? Number(landAreaSqm) : null, builtUpAreaSqm: builtUpAreaSqm ? Number(builtUpAreaSqm) : null, plannedBayCount: Number(plannedBayCount), expectedDailyCapacity: Number(expectedDailyCapacity), latitude: latitude ? Number(latitude) : null, longitude: longitude ? Number(longitude) : null, plannedOpeningDate: plannedOpeningDate || null } }, {
+      onSuccess: (created) => {
+        try {
+          window.sessionStorage.removeItem(createSiteDraftKey);
+        } catch {
+          setNotice({ message: "Site đã được lưu, nhưng không xóa được bản nháp trình duyệt.", error: true });
+        }
+        createDraftReady.current = false;
+        refreshLocations();
+        setCreateOpen(false);
+        setCreateStep(1);
+        setPartnerId("");
+        setInitialWashModelId("");
+        setName(""); setCode(""); setDevelopmentProfile(emptyDevelopmentProfile()); setAddress(""); setGoogleMapsUrl(""); setContactName(""); setContactPhone(""); setContactEmail(""); setProvinceId(""); setDistrictId(""); setWardId(""); setBrandId(""); setLeaseExpiryDate(""); setLandAreaSqm(""); setBuiltUpAreaSqm(""); setPlannedBayCount("1"); setExpectedDailyCapacity("1"); setLatitude(""); setLongitude(""); setPlannedOpeningDate("");
+        setNotice({ message: "Đã lưu Site ở trạng thái chưa vận hành. Cấu hình ban đầu đang chờ hoàn tất và phê duyệt." });
+        setLocation(`/location-setup?locationId=${encodeURIComponent(created.id)}&tab=models`);
       },
       onError: (error) => setNotice({ message: `Không thể tạo địa điểm. ${errorText(error)}`, error: true }),
     });
@@ -390,7 +519,7 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
   return <Module>
     <PageHeading eyebrow="Quản trị mạng lưới / địa điểm" title={statusView ? "Trạng thái & kích hoạt trạm" : "Địa điểm"} description={statusView ? "Theo dõi trạng thái vận hành, địa điểm chưa phân công và các cơ sở cần được kích hoạt." : admin ? "Quản lý các cơ sở được phân công và đồng bộ chi nhánh cũ chưa được gán vào mạng lưới." : "Các địa điểm được phân công cho tài khoản đối tác của bạn."} action={<>
       {admin && <ActionButton kind="secondary" onClick={syncBranches} disabled={sync.isPending} testId="button-sync-legacy"><ArrowDownToLine className="h-4 w-4" /><SubmitLabel pending={sync.isPending}>Đồng bộ chi nhánh cũ</SubmitLabel></ActionButton>}
-      {canCreateLocation && <ActionButton onClick={() => { setNotice({ message: "" }); setPartnerId(admin ? "" : partnersQuery.data?.[0]?.id ?? ""); setCreateOpen(true); }} testId="button-create-location"><Plus className="h-4 w-4" />Thêm địa điểm</ActionButton>}
+      {canCreateLocation && <ActionButton onClick={() => { setNotice({ message: "" }); createDraftReady.current = true; setCreateOpen(true); }} testId="button-create-location"><Plus className="h-4 w-4" />Thêm địa điểm</ActionButton>}
     </>} />
     {notice.message && <div className="mb-4"><Feedback message={notice.message} error={notice.error} /></div>}
     {admin && statusView && <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -404,8 +533,95 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
          {locationsQuery.isLoading ? <QueryState loading onRetry={() => void locationsQuery.refetch()} /> : locationsQuery.isError ? <QueryState loading={false} error={locationsQuery.error} onRetry={() => void locationsQuery.refetch()} /> : locations.length ? <div className="overflow-x-auto"><table className="w-full min-w-[1180px] text-left"><thead><tr className="bg-[#f2f7f5] text-[10px] uppercase tracking-[.14em] text-[#718481]"><th className="px-5 py-3 font-bold">Địa điểm</th><th className="px-5 py-3 font-bold">Đối tác</th><th className="px-5 py-3 font-bold">Thương hiệu</th><th className="px-5 py-3 font-bold">Địa chỉ / bản đồ</th><th className="px-5 py-3 font-bold">Tỉnh / thành</th><th className="px-5 py-3 font-bold">Khu vực</th><th className="px-5 py-3 font-bold">Trạng thái</th><th className="px-5 py-3 font-bold">Mã chi nhánh cũ</th><th className="px-5 py-3" /></tr></thead><tbody className="divide-y divide-[#edf1ef]">{locations.map((location) => <tr key={location.id} data-testid={`location-row-${location.id}`}><td className="px-5 py-4"><p className="font-semibold text-[#2e4648]">{location.locationName}</p><p className="mt-1 font-mono text-[10px] text-[#839492]">{location.locationCode}</p></td><td className="px-5 py-4 text-sm text-[#526c6b]">{partnerName(location.partnerId)}</td><td className="px-5 py-4 text-sm text-[#526c6b]">{brandName(location.brandId)}</td><td className="max-w-[260px] px-5 py-4 text-xs text-[#718481]"><p className="truncate">{location.address || "Chưa có địa chỉ"}</p>{location.googleMapsUrl && <a href={location.googleMapsUrl} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[10px] font-semibold text-[#478173] hover:underline">Mở Google Maps <Link2 className="h-3 w-3" /></a>}</td><td className="px-5 py-4 text-sm text-[#526c6b]">{provinceName(location.provinceId)}</td><td className="px-5 py-4 text-sm text-[#526c6b]">{regionName(location.provinceId)}</td><td className="px-5 py-4"><StatusTag value={location.status} /></td><td className="px-5 py-4 font-mono text-xs text-[#718481]">{location.legacyBranchId ?? "—"}</td><td className="px-5 py-4 text-right"><div className="flex justify-end gap-1">{(partner || admin) && <Link href={`/site-360/${location.id}`} className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] hover:bg-[#eef6f3]">Site 360</Link>}<Link href={`/location-setup?locationId=${location.id}`} className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] hover:bg-[#eef6f3]"><Settings2 className="h-3.5 w-3.5" />Cấu hình</Link>{(admin || canEditScopedLocations) && <button type="button" className="inline-flex items-center gap-1.5 rounded-md px-2.5 py-2 text-xs font-semibold text-[#477b77] hover:bg-[#eef6f3]" onClick={() => openEdit(location)} data-testid={`button-edit-assignment-${location.id}`}>{admin ? <Settings2 className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}{admin ? "Phân công" : "Sửa hồ sơ"}</button>}{location.partnerId && <PartnerAdminAssignment partnerId={location.partnerId} partnerName={partnerName(location.partnerId)} auth={auth} />}</div></td></tr>)}</tbody></table></div> : <QueryState loading={false} onRetry={() => void locationsQuery.refetch()} empty emptyTitle={search || statusFilter ? "Không tìm thấy địa điểm phù hợp" : "Chưa có địa điểm trong phạm vi này"} />}
       </Panel>
     )}
-    {createOpen && <Dialog title="Tạo địa điểm" onClose={() => setCreateOpen(false)}><form noValidate onSubmit={submitCreate} className="space-y-4">
-      <p className="text-sm leading-6 text-[#718381]">Thêm hồ sơ địa điểm vào mạng lưới và chọn tỉnh/thành để tổng hợp theo khu vực.</p>
+    {createOpen && <Dialog title="Create New Site · Site Development" onClose={() => setCreateOpen(false)}><form noValidate onSubmit={(event) => {
+      if (createStep === 1) {
+        event.preventDefault();
+        if (!selectedPartner || selectedPartner.status !== "active" || selectedPartner.onboardingStatus !== "approved") {
+          setNotice({ message: "Chọn một Partner đang hoạt động và đã được duyệt trước khi tiếp tục.", error: true });
+          return;
+        }
+        setNotice({ message: "" });
+        setCreateStep(2);
+        return;
+      }
+      if (createStep === 2) {
+        event.preventDefault();
+        if (!event.currentTarget.reportValidity()) return;
+        setNotice({ message: "" });
+        setCreateStep(3);
+        return;
+      }
+      submitCreate(event);
+    }} className="space-y-4">
+      <div className="grid grid-cols-3 gap-2" aria-label="Các bước tạo Site">
+        {[
+          { step: 1, label: "Chọn Partner" },
+          { step: 2, label: "Thông tin Site" },
+          { step: 3, label: "Cấu hình ban đầu" },
+        ].map(({ step, label }) => (
+          <div key={step} aria-current={createStep === step ? "step" : undefined} className={`rounded-lg border px-3 py-2.5 ${createStep === step ? "border-[#77a99a] bg-[#edf7f1]" : createStep > step ? "border-[#d5e5dc] bg-[#f5faf6]" : "border-[#e4ebe7] bg-white"}`}>
+            <span className="flex items-center gap-2 text-[10px] font-semibold text-[#47645d]">{createStep > step ? <Check size={13} /> : <span className="font-mono">{String(step).padStart(2, "0")}</span>}{label}</span>
+          </div>
+        ))}
+      </div>
+      {createStep === 1 && <section className="space-y-4" data-testid="create-site-step-partner">
+        <div>
+          <h3 className="text-sm font-semibold text-[#30494a]">Chọn Partner đã có trong hệ thống</h3>
+          <p className="mt-1 text-xs leading-5 text-[#7a8c87]">Tìm bằng mã số thuế, Partner Code hoặc tên. Hồ sơ pháp lý được lấy từ Partner Master; Site chỉ lưu liên kết Partner ID.</p>
+        </div>
+        <div className="grid gap-2 sm:grid-cols-[180px_1fr]">
+          <FormField label="Tìm theo">
+            <select value={partnerSearchMode} onChange={(event) => setPartnerSearchMode(event.target.value as typeof partnerSearchMode)} className={textInputClass()} data-testid="select-site-partner-search-mode">
+              <option value="tax">Mã số thuế</option>
+              <option value="code">Partner Code</option>
+              <option value="name">Tên Partner / pháp lý</option>
+            </select>
+          </FormField>
+          <FormField label="Từ khóa">
+            <div className="relative">
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-[#8ba09d]" />
+              <input autoFocus value={partnerSearch} onChange={(event) => setPartnerSearch(event.target.value)} className={`${textInputClass()} pl-9`} placeholder={partnerSearchMode === "tax" ? "Nhập mã số thuế Partner" : partnerSearchMode === "code" ? "Nhập Partner Code" : "Nhập tên thương mại hoặc pháp lý"} data-testid="input-site-partner-search" />
+            </div>
+          </FormField>
+        </div>
+        {partnersQuery.isLoading ? <QueryState loading onRetry={() => void partnersQuery.refetch()} />
+          : partnersQuery.isError ? <QueryState loading={false} error={partnersQuery.error} onRetry={() => void partnersQuery.refetch()} />
+            : <div className="max-h-64 space-y-2 overflow-y-auto pr-1" data-testid="site-partner-search-results">
+              {partnerMatches.map((item) => {
+                const chosen = partnerId === item.id;
+                return <button key={item.id} type="button" onClick={() => setPartnerId(item.id)} aria-pressed={chosen} className={`w-full rounded-xl border p-3 text-left transition ${chosen ? "border-[#7eaf9d] bg-[#eff8f2] ring-1 ring-[#cfe4d7]" : "border-[#e4ebe7] bg-white hover:border-[#bfd8cb] hover:bg-[#f9fcfa]"}`} data-testid={`button-select-site-partner-${item.id}`}>
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2"><b className="text-xs text-[#30494a]">{item.partnerName}</b><span className="rounded-full bg-[#eaf2ed] px-2 py-0.5 font-mono text-[9px] text-[#648078]">{item.partnerCode}</span></div>
+                      <p className="mt-1 truncate text-[10px] text-[#718481]">{item.legalEntityName || "Chưa có tên pháp lý"}</p>
+                      <div className="mt-2 grid gap-1 text-[10px] text-[#758780] sm:grid-cols-2">
+                        <span>MST: <b className="font-mono text-[#4f6961]">{item.taxCode || "Chưa khai báo"}</b></span>
+                        <span>ĐKKD: {item.businessRegistrationNumber || "Chưa khai báo"}</span>
+                        <span>Đại diện: {item.representativeName || "—"} · {item.representativeTitle || "—"}</span>
+                        <span>Liên hệ: {item.contactName || item.representativeName || "—"} · {item.contactPhone || "Chưa có số"}</span>
+                        <span>Email: {item.contactEmail || "Chưa khai báo"}</span>
+                        <span>Partner: {item.partnerTypeCode || "Chưa phân loại"} · {item.status} / {item.onboardingStatus}</span>
+                      </div>
+                    </div>
+                    <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full ${chosen ? "bg-[#d9eee1] text-[#347a62]" : "bg-[#f1f5f2] text-[#9aaba3]"}`}>{chosen ? <Check size={14} /> : <Store size={13} />}</span>
+                  </div>
+                </button>;
+              })}
+              {!partnerMatches.length && <div className="rounded-lg border border-dashed border-[#d9e4dd] p-6 text-center text-xs text-[#82918f]">{eligiblePartners.length ? "Không tìm thấy Partner phù hợp với từ khóa." : "Chưa có Partner đang hoạt động và đã được phê duyệt."}</div>}
+            </div>}
+        {selectedPartner && <div className="rounded-xl border border-[#cfe3d5] bg-[#f3faf4] p-3.5" data-testid="selected-site-partner-summary">
+          <div className="flex items-center gap-2 text-[10px] font-semibold uppercase tracking-wide text-[#4e7a61]"><ShieldCheck size={14} />Partner được chọn · đủ điều kiện tạo Site</div>
+          <p className="mt-1 text-xs font-semibold text-[#2f5144]">{selectedPartner.partnerName} · {selectedPartner.partnerCode}</p>
+          <p className="mt-1 text-[10px] text-[#71877a]">{selectedPartner.legalEntityName} · MST {selectedPartner.taxCode || "chưa khai báo"} · {selectedPartner.registeredAddress || "Chưa có địa chỉ đăng ký"}</p>
+        </div>}
+        <p className="rounded-lg bg-[#f7faf8] px-3 py-2 text-[10px] leading-4 text-[#82918f]">Partner bị tạm ngưng hoặc chưa được duyệt sẽ không xuất hiện trong danh sách. Không tạo Partner mới tại bước này.</p>
+      </section>}
+      {createStep === 2 && <>
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#dce8e1] bg-[#f8fbf8] p-3" data-testid="site-create-partner-reference">
+        <div><p className="text-[9px] font-bold uppercase tracking-wide text-[#6f8980]">Site thuộc Partner</p><p className="mt-1 text-xs font-semibold text-[#30494a]">{selectedPartner?.partnerName} · {selectedPartner?.partnerCode}</p><p className="mt-0.5 font-mono text-[10px] text-[#718481]">MST {selectedPartner?.taxCode || "chưa khai báo"}</p></div>
+        <button type="button" onClick={() => setCreateStep(1)} className="rounded-lg border border-[#d2dfd8] bg-white px-3 py-2 text-[10px] font-semibold text-[#51766a] hover:bg-[#f2f8f4]">Đổi Partner</button>
+      </div>
+      <p className="text-sm leading-6 text-[#718381]">Nhập thông tin riêng của địa điểm kinh doanh. Thông tin pháp lý của Partner không cần nhập lại.</p>
       <FormField label="Tên địa điểm"><input required minLength={2} maxLength={200} value={name} onChange={(event) => setName(event.target.value)} className={textInputClass()} placeholder="Tên cơ sở" data-testid="input-location-name" /></FormField>
       <FormField label="Mã địa điểm"><input required minLength={2} maxLength={50} value={code} onChange={(event) => setCode(event.target.value)} className={`${textInputClass()} font-mono uppercase`} placeholder="MA-DIA-DIEM" data-testid="input-location-code" /></FormField>
       <section className="rounded-xl border border-[#dce8e1] bg-[#f8fbf8] p-4" data-testid="site-development-identity">
@@ -434,9 +650,6 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
       </section>
       <section className="rounded-xl border border-[#dce8e1] bg-[#f8fbf8] p-4"><h3 className="mb-3 text-xs font-bold uppercase tracking-[.08em] text-[#47796d]">Master data · pháp lý & năng lực</h3><div className="grid gap-3 sm:grid-cols-2">
         <FormField label="Hình thức phát triển"><select value={developmentType} onChange={event => setDevelopmentType(event.target.value as typeof developmentType)} className={textInputClass()} data-testid="select-location-development-type"><option value="company_owned">Công ty sở hữu</option><option value="franchise">Nhượng quyền</option><option value="licensed">Cấp phép</option><option value="joint_venture">Liên doanh</option></select></FormField>
-        <FormField label="Chủ thể pháp lý"><input value={legalEntityName} onChange={event => setLegalEntityName(event.target.value)} className={textInputClass()} data-testid="input-location-legal-entity"/></FormField>
-        <FormField label="Mã số thuế"><input value={taxCode} onChange={event => setTaxCode(event.target.value)} className={textInputClass()} data-testid="input-location-tax-code"/></FormField>
-        <FormField label="Số đăng ký kinh doanh"><input value={businessRegistrationNumber} onChange={event => setBusinessRegistrationNumber(event.target.value)} className={textInputClass()} data-testid="input-location-registration-number"/></FormField>
         <FormField label="Quyền sở hữu"><select value={propertyOwnership} onChange={event => setPropertyOwnership(event.target.value as typeof propertyOwnership)} className={textInputClass()} data-testid="select-location-ownership"><option value="owned">Sở hữu</option><option value="leased">Thuê</option><option value="subleased">Thuê lại</option><option value="other">Khác</option></select></FormField>
         <FormField label="Ngày hết hạn thuê"><input type="date" value={leaseExpiryDate} onChange={event => setLeaseExpiryDate(event.target.value)} className={textInputClass()} data-testid="input-location-lease-expiry"/></FormField>
          <FormField label="Diện tích đất (m²)"><input type="number" min="0" step="1" value={landAreaSqm} onChange={event => setLandAreaSqm(event.target.value)} className={textInputClass()} data-testid="input-location-land-area"/></FormField>
@@ -467,13 +680,54 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
       {districtId && <FormField label="Phường / xã"><select value={wardId} onChange={(event) => setWardId(event.target.value)} className={textInputClass()} disabled={wardsQuery.isLoading || wardsQuery.isError} data-testid="select-location-ward"><option value="">Chưa chọn</option>{(wardsQuery.data ?? []).map((ward) => <option key={ward.id} value={ward.id}>{ward.wardName}</option>)}</select></FormField>}
       {districtsQuery.isError && provinceId && <Feedback message="Không thể tải quận/huyện của tỉnh đã chọn." error />}
       {wardsQuery.isError && districtId && <Feedback message="Không thể tải phường/xã của quận/huyện đã chọn." error />}
-       <FormField label="Phân công đối tác" hint={partner ? "Chỉ chọn đối tác trong phạm vi quản lý của bạn." : "Không bắt buộc. Có thể phân công địa điểm sau."}><select required={partner} value={partnerId} onChange={(event) => setPartnerId(event.target.value)} className={textInputClass()} data-testid="select-location-partner"><option value="">{partner ? "Chọn đối tác được phân công" : "Để trống, chưa phân công"}</option>{(partnersQuery.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.partnerName} · {item.partnerCode}</option>)}</select></FormField>
       <FormField label="Gắn thương hiệu"><select value={brandId} onChange={(event) => setBrandId(event.target.value)} className={textInputClass()} data-testid="select-location-brand"><option value="">Chưa gắn thương hiệu</option>{(brandsQuery.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.brandName} · {item.brandCode}</option>)}</select></FormField>
-      {partnersQuery.isError && <Feedback message="Không thể tải danh sách đối tác. Hãy thử lại trước khi phân công." error />}
       {brandsQuery.isError && <Feedback message="Không thể tải danh sách thương hiệu. Hãy thử lại trước khi gắn thương hiệu." error />}
       {provincesQuery.isError && <Feedback message="Không thể tải danh sách tỉnh/thành. Hãy thử lại trước khi lưu địa điểm." error />}
+      </>}
+      {createStep === 3 && <section className="space-y-4" data-testid="create-site-step-initial-configuration">
+        <div>
+          <h3 className="text-sm font-semibold text-[#30494a]">Cấu hình khởi tạo · chưa kích hoạt vận hành</h3>
+          <p className="mt-1 text-xs leading-5 text-[#7a8c87]">Chọn Wash Model mẫu nếu đã xác định. Lựa chọn được lưu dưới dạng tạm ngưng; dịch vụ, bay, thiết bị, giá và thanh toán cần hoàn thiện tại Site Setup trước khi gửi duyệt.</p>
+        </div>
+        <FormField label="Wash Model ban đầu" hint="Không bắt buộc. Chỉ chọn model đang hoạt động; lựa chọn sẽ được lưu nhưng chưa bật.">
+          <select value={initialWashModelId} onChange={(event) => setInitialWashModelId(event.target.value)} className={textInputClass()} data-testid="select-initial-site-wash-model">
+            <option value="">Chưa chọn · cấu hình sau</option>
+            {availableInitialWashModels.map((model) => <option key={model.id} value={model.id}>{model.modelName} · {model.modelCode}</option>)}
+          </select>
+        </FormField>
+        {washModelsQuery.isLoading && <p className="text-[10px] text-[#84938c]">Đang tải Wash Model…</p>}
+        {washModelsQuery.isError && <Feedback message="Không tải được Wash Model. Có thể lưu Site rồi cấu hình sau." error />}
+        {initialWashModelId && <div className="rounded-xl border border-[#dce8e1] bg-[#f8fbf8] p-3" data-testid="initial-site-wash-model-summary">
+          {(() => {
+            const selectedModel = availableInitialWashModels.find((model) => model.id === initialWashModelId);
+            return selectedModel ? <><p className="text-xs font-semibold text-[#38524e]">{selectedModel.modelName} · {selectedModel.modelCode}</p><p className="mt-1 text-[10px] leading-4 text-[#778a83]">{selectedModel.description || "Chưa có mô tả."}</p></> : null;
+          })()}
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-[#fff5e7] px-2.5 py-1 text-[9px] font-semibold text-[#8a6b29]"><ShieldCheck size={12} />Lưu ở trạng thái chưa kích hoạt</p>
+        </div>}
+        <div className="grid gap-2 sm:grid-cols-2">
+          {[
+            ["Loại xe", "Chọn theo khả năng hỗ trợ của Wash Model tại Site Setup"],
+            ["Bay & thiết bị", "Chưa cấu hình · không gửi lệnh tới thiết bị"],
+            ["Dịch vụ & chương trình", "Chưa cấu hình · chọn Master Data sau khi tạo Site"],
+            ["Pricing & thanh toán", "Chưa cấu hình · cần kiểm tra phê duyệt và nhà cung cấp"],
+          ].map(([title, detail]) => <div key={title} className="rounded-lg border border-[#e5ece7] bg-white p-3">
+            <p className="text-[10px] font-semibold text-[#526d64]">{title}</p>
+            <p className="mt-1 text-[10px] leading-4 text-[#8a9993]">{detail}</p>
+          </div>)}
+        </div>
+        <div className="rounded-lg border border-[#eadfbd] bg-[#fffaf0] px-3 py-2.5 text-[10px] leading-4 text-[#79683d]">Site mới sẽ ở trạng thái <b>Chưa phân công / chưa vận hành</b>. Sau khi lưu, hệ thống mở Site Setup để gán Vehicle Type, khoang, dịch vụ, giá, phương thức thanh toán và hoàn thiện phê duyệt.</div>
+        {washModelsQuery.isSuccess && availableInitialWashModels.length === 0 && <div className="flex items-start gap-2 rounded-lg border border-[#eadfbd] bg-[#fffaf0] p-3 text-[10px] text-[#79683d]"><MapPin size={14} className="mt-0.5 shrink-0" />Chưa có Wash Model hoạt động trong Master Data. Có thể tiếp tục tạo Site và bổ sung cấu hình sau.</div>}
+      </section>}
       {notice.message && <Feedback message={notice.message} error={notice.error} />}
-      <div className="flex justify-end gap-2 pt-2"><ActionButton kind="secondary" onClick={() => setCreateOpen(false)}>Hủy</ActionButton><ActionButton type="submit" disabled={create.isPending || partnersQuery.isLoading || partnersQuery.isError || provincesQuery.isLoading || provincesQuery.isError || (Boolean(provinceId) && (districtsQuery.isLoading || districtsQuery.isError)) || (Boolean(districtId) && (wardsQuery.isLoading || wardsQuery.isError))} testId="button-submit-location"><SubmitLabel pending={create.isPending}>Tạo Site Master</SubmitLabel></ActionButton></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#e8eeeb] pt-3">
+        <div className="flex gap-2">
+          <ActionButton kind="secondary" onClick={() => setCreateOpen(false)}>Đóng</ActionButton>
+          {createStep > 1 && <ActionButton kind="secondary" onClick={() => { setNotice({ message: "" }); setCreateStep((step) => (step - 1) as 1 | 2 | 3); }}><ChevronLeft size={14} />Quay lại</ActionButton>}
+        </div>
+        {createStep < 3
+          ? <ActionButton type="submit" disabled={createStep === 1 ? partnersQuery.isLoading || partnersQuery.isError || !selectedPartner : provincesQuery.isLoading || provincesQuery.isError || (Boolean(provinceId) && (districtsQuery.isLoading || districtsQuery.isError)) || (Boolean(districtId) && (wardsQuery.isLoading || wardsQuery.isError))} testId="button-next-create-site">Tiếp tục<ChevronRight size={14} /></ActionButton>
+          : <ActionButton type="submit" disabled={create.isPending || !selectedPartner || provincesQuery.isLoading || provincesQuery.isError} testId="button-submit-location"><SubmitLabel pending={create.isPending}>Lưu Site · Chưa vận hành</SubmitLabel></ActionButton>}
+      </div>
     </form></Dialog>}
     {editing && <Dialog title={admin ? "Cập nhật hồ sơ và phân công" : "Cập nhật thông tin địa điểm"} onClose={() => setEditing(null)}><form noValidate onSubmit={saveAssignment} className="space-y-4">
       <div className="rounded-lg bg-[#f2f7f5] p-3"><p className="font-semibold text-[#30494a]">{editing.locationName}</p><p className="mt-1 font-mono text-[10px] text-[#82918f]">{editing.locationCode}</p></div>

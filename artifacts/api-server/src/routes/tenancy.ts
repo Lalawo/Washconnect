@@ -1473,6 +1473,7 @@ router.post(
             eq(washModelsTable.id, parsed.data.washModelId),
             eq(washModelsTable.status, "active"),
             eq(platformWashModelsTable.status, "active"),
+            eq(platformWashModelsTable.approvalStatus, "approved"),
           ))
           .limit(1);
         if (!selectedWashModel) {
@@ -1481,10 +1482,18 @@ router.post(
         }
       }
       if (parsed.data.partnerId) {
-        const [partner] = await db.select({ id: partnersTable.id }).from(partnersTable)
+        const [partner] = await db.select({
+          id: partnersTable.id,
+          status: partnersTable.status,
+          onboardingStatus: partnersTable.onboardingStatus,
+        }).from(partnersTable)
           .where(eq(partnersTable.id, parsed.data.partnerId)).limit(1);
         if (!partner) {
           res.status(404).json({ error: "Partner not found." });
+          return;
+        }
+        if (partner.status !== "active" || partner.onboardingStatus !== "approved") {
+          res.status(400).json({ error: "Site can only be created for an active, approved partner." });
           return;
         }
         if (!await canManagePartnerProfile(context, partner.id)) {
@@ -1543,9 +1552,10 @@ router.post(
           await tx.insert(locationWashModelsTable).values({
             locationId: created.id,
             washModelId,
-            enabled: true,
+            enabled: false,
             effectiveFrom: new Date().toISOString().slice(0, 10),
-            status: "active",
+            status: "suspended",
+            assignmentStatus: "draft",
           });
         }
         await tx.insert(siteSetupProgressTable).values({
