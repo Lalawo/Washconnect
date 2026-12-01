@@ -183,6 +183,20 @@
       "when": 1796053088241,
       "tag": "0025_fantastic_black_knight",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796088353195,
+      "tag": "0026_quiet_oracle",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796088388361,
+      "tag": "0027_naive_silk_fever",
+      "breakpoints": true
     }
   ]
 }

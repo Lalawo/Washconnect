@@ -14,6 +14,7 @@ export * from "./vehicleRecognition";
 export * from "./visitWorkflow";
 export * from "./washServices";
 export * from "./tenancy";
+export * from "./administrativeGeography";
 export * from "./locationMaster";
 export * from "./locationServices";
 export * from "./servicePricing";

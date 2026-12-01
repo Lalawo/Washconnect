@@ -52,11 +52,15 @@ const unavailableMenuItem = (label: string, icon: typeof LayoutDashboard): Navig
 
 const adminNavigation: NavigationSection[] = [
   { title: "01. Dashboard", items: [menuItem("Dashboard", "/dashboard", LayoutDashboard)] },
-  { title: "02. Network & Territory", description: "Danh mục địa lý và phạm vi mạng lưới.", items: [
-    menuItem("Province & City", "/geography", MapPinned),
-    menuItem("Regions", "/regions", Building2),
-    menuItem("Territories", "/regions?view=territories", MapPinned),
-    menuItem("Network Map", "/reports?view=province", MapPinned),
+  { title: "02. Province & Territory Management", description: "Tách địa giới chính thức, territory nội bộ và quyền phủ đối tác.", items: [
+    menuItem("Province / City Dashboard", "/network-territory?view=dashboard", LayoutDashboard),
+    menuItem("Province / City List", "/network-territory?view=provinces", MapPinned),
+    menuItem("Province / City Detail", "/network-territory?view=provinces", Building2),
+    menuItem("Territory Management", "/network-territory?view=territories", MapPinned),
+    menuItem("Partner & Site Coverage", "/network-territory?view=coverage", UsersRound),
+    menuItem("Province Performance", "/network-territory?view=performance", FileChartColumn),
+    menuItem("Province Statistics", "/network-territory?view=performance", Activity),
+    menuItem("Administrative Versions", "/network-territory?view=versions", History),
   ] },
   { title: "03. Partner & Franchise", description: "Quản lý đối tác, hồ sơ nhượng quyền và quyền phát triển.", items: [
     menuItem("Partner Management", "/partners", UsersRound),

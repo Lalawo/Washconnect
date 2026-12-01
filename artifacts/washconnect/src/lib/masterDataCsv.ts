@@ -1,6 +1,6 @@
 export type ParsedCsvRow = { line: number; values: Record<string, string> };
 
-export function parseMasterDataCsv(text: string, requiredHeaders: string[]): ParsedCsvRow[] {
+export function parseMasterDataCsv(text: string, requiredHeaders: string[], maxRows = 100): ParsedCsvRow[] {
   const source = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
   const records: { line: number; fields: string[] }[] = [];
   let fields: string[] = [];
@@ -54,7 +54,10 @@ export function parseMasterDataCsv(text: string, requiredHeaders: string[]): Par
   if (missingHeaders.length) throw new Error(`Thiếu cột bắt buộc: ${missingHeaders.join(", ")}.`);
   const dataRows = records.slice(1).filter(({ fields: row }) => row.some((value) => value.trim()));
   if (!dataRows.length) throw new Error("Tệp CSV chưa có dòng dữ liệu.");
-  if (dataRows.length > 100) throw new Error("Mỗi lần nhập tối đa 100 dòng dữ liệu.");
+  if (!Number.isInteger(maxRows) || maxRows < 1 || maxRows > 100_000) {
+    throw new Error("Giới hạn số dòng CSV không hợp lệ.");
+  }
+  if (dataRows.length > maxRows) throw new Error(`Tệp có ${dataRows.length} dòng; giới hạn cho lần nhập này là ${maxRows.toLocaleString("vi-VN")}.`);
 
   return dataRows.map(({ line: rowLine, fields: row }) => {
     if (row.length > headers.length) {

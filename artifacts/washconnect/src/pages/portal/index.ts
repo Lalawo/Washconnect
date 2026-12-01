@@ -10,6 +10,7 @@ export { BrandsPage } from "./BrandsPage";
 export { PartnerOperationsPage } from "./PartnerOperationsPage";
 export { RegionsPage } from "./RegionsPage";
 export { GeographyMasterPage } from "./GeographyMasterPage";
+export { NetworkTerritoryPage } from "./NetworkTerritoryPage";
 export { LocationSetupPage } from "./LocationSetupPage";
 export { CustomerMasterPrototype } from "./CustomerMasterPrototype";
 export { VehicleMasterPrototype } from "./VehicleMasterPrototype";

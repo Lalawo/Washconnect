@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "administrative_versions_single_active_unique" ON "administrative_versions" USING btree ("status") WHERE "administrative_versions"."status" = 'active';--> statement-breakpoint
