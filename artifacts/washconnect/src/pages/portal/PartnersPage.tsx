@@ -49,6 +49,13 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
   const partners = (partnersQuery.data ?? []).filter((partner) => `${partner.partnerName} ${partner.partnerCode} ${partner.taxCode ?? ""}`.toLowerCase().includes(search.toLowerCase()));
   const allPartners = partnersQuery.data ?? [];
   const organizationName = (id: string) => organizations.find((organization) => organization.id === id)?.organizationName ?? "Không có thông tin tổ chức";
+  const closeCreate = () => {
+    setOpen(false);
+    if (!routeParams.has("create")) return;
+    const next = new URLSearchParams(routeSearch);
+    next.delete("create");
+    setLocation(`/partners${next.size ? `?${next.toString()}` : ""}`, { replace: true });
+  };
 
   useEffect(() => {
     if (!franchiseMode || !allPartners.length) return;
@@ -57,6 +64,15 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
       : allPartners[0].id;
     setFranchisePartnerId((current) => current === nextPartnerId ? current : nextPartnerId);
   }, [allPartners, franchiseMode, requestedPartnerId]);
+
+  useEffect(() => {
+    if (routeParams.get("create") !== "1" || !admin) return;
+    setNotice({ message: "" });
+    setOpen(true);
+    const next = new URLSearchParams(routeSearch);
+    next.delete("create");
+    setLocation(`/partners${next.size ? `?${next.toString()}` : ""}`, { replace: true });
+  }, [admin, routeSearch, setLocation]);
 
   const chooseFranchisePartner = (partnerId: string) => {
     setFranchisePartnerId(partnerId);
@@ -84,7 +100,7 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
       onSuccess: () => {
         void client.invalidateQueries({ queryKey: getListPartnersQueryKey() });
         setNotice({ message: "Đã tạo đối tác." });
-        setOpen(false); setPartnerName(""); setPartnerCode(""); setPartnerTaxCode(""); setOrganizationId("");
+        closeCreate(); setPartnerName(""); setPartnerCode(""); setPartnerTaxCode(""); setOrganizationId("");
       },
       onError: (error) => setNotice({ message: `Không thể tạo đối tác. ${errorText(error)}`, error: true }),
     });
@@ -221,7 +237,7 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
         ) : <QueryState loading={false} onRetry={() => void partnersQuery.refetch()} empty emptyTitle={search ? "Không tìm thấy đối tác phù hợp" : "Chưa có đối tác"} />}
       </Panel>
     )}
-    {open && <Dialog title="Tạo đối tác" onClose={() => setOpen(false)}><form noValidate onSubmit={submit} className="space-y-4">
+    {open && <Dialog title="Tạo đối tác" onClose={closeCreate}><form noValidate onSubmit={submit} className="space-y-4">
       <p className="text-sm leading-6 text-[#718381]">Đặt đối tác thuộc một tổ chức hiện có. Việc phân công địa điểm được quản lý trong danh mục địa điểm.</p>
       <FormField label="Tổ chức cấp trên"><select value={organizationId} onChange={(event) => setOrganizationId(event.target.value)} required className={textInputClass()} data-testid="select-partner-organization"><option value="">Chọn tổ chức</option>{organizations.map((organization) => <option key={organization.id} value={organization.id}>{organization.organizationName} · {organization.organizationCode}</option>)}</select></FormField>
       <FormField label="Tên đối tác"><input value={partnerName} onChange={(event) => setPartnerName(event.target.value)} required minLength={2} maxLength={200} className={textInputClass()} placeholder="Tên pháp lý hoặc tên vận hành" data-testid="input-partner-name" /></FormField>
@@ -229,7 +245,7 @@ export function PartnersPage({ authContext }: { authContext?: PortalAuthContext 
       <FormField label="Mã số thuế pháp nhân"><input inputMode="numeric" pattern="[0-9]{10}" maxLength={10} value={partnerTaxCode} onChange={(event) => setPartnerTaxCode(event.target.value.replace(/\D/g, ""))} className={`${textInputClass()} font-mono`} placeholder="10 chữ số" data-testid="input-partner-tax-code" /><span className="mt-1 block text-[11px] text-[#82918f]">Nhập mã số thuế doanh nghiệp đã đối chiếu nguồn công khai.</span></FormField>
       {organizationsQuery.isError && <Feedback message="Không thể tải danh sách tổ chức. Hãy thử lại trước khi tạo đối tác." error />}
       {notice.message && <Feedback message={notice.message} error={notice.error} />}
-      <div className="flex justify-end gap-2 pt-2"><ActionButton kind="secondary" onClick={() => setOpen(false)}>Hủy</ActionButton><ActionButton type="submit" disabled={create.isPending || !organizations.length} testId="button-submit-partner"><SubmitLabel pending={create.isPending}>Tạo đối tác</SubmitLabel></ActionButton></div>
+      <div className="flex justify-end gap-2 pt-2"><ActionButton kind="secondary" onClick={closeCreate}>Hủy</ActionButton><ActionButton type="submit" disabled={create.isPending || !organizations.length} testId="button-submit-partner"><SubmitLabel pending={create.isPending}>Tạo đối tác</SubmitLabel></ActionButton></div>
     </form></Dialog>}
     {editing && <Dialog title="Cập nhật hồ sơ đối tác" onClose={() => setEditing(null)}><form noValidate onSubmit={saveEdit} className="space-y-4">
       <div className="rounded-lg bg-[#f2f7f5] px-3 py-2 font-mono text-xs text-[#718481]">{editing.partnerCode}</div>

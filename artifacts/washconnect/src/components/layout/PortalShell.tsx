@@ -51,142 +51,80 @@ const menuItem = (label: string, href: string, icon: typeof LayoutDashboard): Na
 const unavailableMenuItem = (label: string, icon: typeof LayoutDashboard): NavigationItem => ({ label, icon, disabled: true });
 
 const adminNavigation: NavigationSection[] = [
-  { title: "01. Dashboard", items: [menuItem("Dashboard", "/dashboard", LayoutDashboard)] },
-  { title: "02. Province & Territory Management", description: "Tách địa giới chính thức, territory nội bộ và quyền phủ đối tác.", items: [
+  { title: "01. Dashboard", description: "Tổng quan nền tảng, hiệu quả kinh doanh và doanh thu.", items: [
+    menuItem("Platform Overview", "/dashboard", LayoutDashboard),
+    menuItem("Business Performance", "/reports?view=sites", FileChartColumn),
+    menuItem("Revenue Overview", "/reports?view=revenue", Banknote),
+  ] },
+  { title: "02. Province & Territory Management", description: "Địa giới hành chính, territory nội bộ và phạm vi đối tác.", items: [
     menuItem("Province / City Dashboard", "/network-territory?view=dashboard", LayoutDashboard),
     menuItem("Province / City List", "/network-territory?view=provinces", MapPinned),
-    menuItem("Province / City Detail", "/network-territory?view=provinces", Building2),
+    menuItem("Province / City Detail", "/network-territory?view=provinces&focus=detail", Building2),
     menuItem("Territory Management", "/network-territory?view=territories", MapPinned),
     menuItem("Partner & Site Coverage", "/network-territory?view=coverage", UsersRound),
     menuItem("Province Performance", "/network-territory?view=performance", FileChartColumn),
-    menuItem("Province Statistics", "/network-territory?view=performance", Activity),
-    menuItem("Administrative Versions", "/network-territory?view=versions", History),
+    menuItem("Province Statistics", "/network-territory?view=dashboard&focus=statistics", Activity),
   ] },
-  { title: "03. Partner & Franchise", description: "Quản lý đối tác, hồ sơ nhượng quyền và quyền phát triển.", items: [
-    menuItem("Partner Management", "/partners", UsersRound),
-    menuItem("Partner & Franchise Applications", "/franchise/applications", FileText),
-    menuItem("Franchise Agreements", "/partners?view=agreements", FileCheck2),
-    menuItem("Territory Assignment", "/partners?view=territories", MapPinned),
-    menuItem("Development Plans", "/site-development?view=projects", FilePlus2),
-    menuItem("Franchise Fees & Royalties", "/franchise/fees", Banknote),
+  { title: "03. Partner Management", description: "Hồ sơ đối tác, thỏa thuận, quyền truy cập và hiệu quả.", items: [
+    menuItem("Partner Dashboard", "/dashboard?view=partner", LayoutDashboard),
+    menuItem("Partner List", "/partners", UsersRound),
+    menuItem("Create Partner", "/partners?create=1", FilePlus2),
+    menuItem("Partner 360", "/partners?view=360", Building2),
+    menuItem("Partner Agreements & Documents", "/partners?view=agreements", FileCheck2),
+    menuItem("Partner Users & Roles", "/access", UsersRound),
+    menuItem("Partner Permissions", "/access?view=permissions", ShieldCheck),
+    menuItem("Partner Performance", "/reports?view=partners&focus=performance", FileChartColumn),
   ] },
-  { title: "04. Site Development", description: "Theo dõi đề xuất, mốc phát triển và checklist khai trương.", items: [
-    menuItem("Site Dashboard", "/site-development", LayoutDashboard),
+  { title: "04. Site Development", description: "Theo dõi đề xuất, tiến độ, phê duyệt và trạng thái địa điểm.", items: [
+    menuItem("Site Dashboard", "/site-development?view=overview", LayoutDashboard),
     menuItem("Site List", "/locations", MapPinned),
     menuItem("Create New Site", "/locations?create=1", FilePlus2),
-    menuItem("Site Documents", "/site-development/dossier", FileText),
+    menuItem("Site 360", "/site-360", Building2),
     menuItem("Site Approval", "/franchise/location-proposals", ShieldCheck),
+    menuItem("Site Status & History", "/locations?view=status", History),
   ] },
-  { title: "05. Wash Site Management", description: "Danh sách trạm, cấu hình và trạng thái hoạt động.", items: [
-    menuItem("Site List", "/locations", MapPinned),
-     menuItem("Site 360", "/site-360", Building2),
-    menuItem("Site Configuration", "/location-setup", Settings2),
-    menuItem("Bays & Equipment", "/location-setup?tab=bays", Cpu),
-    menuItem("Site Staff", "/location-setup?tab=staff", UsersRound),
-    menuItem("Operating Hours", "/location-setup?tab=hours", Activity),
-    menuItem("Site Status & Activation", "/locations?view=status", ShieldCheck),
+  { title: "05. Wash Configuration", description: "Danh mục mô hình, phương tiện, thiết bị, dịch vụ, giá và quy trình rửa.", items: [
+    menuItem("Wash Model Management", "/configuration/wash-models", Droplets),
+    menuItem("Vehicle Type Master", "/configuration/vehicle-configuration/types", CarFront),
+    menuItem("Bay Type Master", "/location-setup?tab=bays", Building2),
+    menuItem("Equipment Master", "/devices", Cpu),
+    menuItem("Service Management", "/configuration/services/details", Tags),
+    menuItem("Program Management", "/configuration/programs-packages/programs", Tags),
+    menuItem("Package Management", "/configuration/programs-packages/packages", Layers3),
+    menuItem("Pricing Configuration", "/configuration/service-pricing/price-lists", Banknote),
+    menuItem("Payment Method Configuration", "/payment-configuration?tab=methods", CreditCard),
+    menuItem("Workflow & QC Configuration", "/configuration/operations-configuration/process-steps", Settings2),
   ] },
-  { title: "06. Customer & Vehicle", description: "Quản lý hồ sơ khách, phương tiện, quan hệ sở hữu và chất lượng dữ liệu trong cùng một không gian.", items: [
-    menuItem("Customer & Vehicle", "/customer-vehicle?view=customers", UsersRound),
+  { title: "06. Customer & Vehicle", description: "Hồ sơ khách, phương tiện, lịch sử biển số và quan hệ sở hữu.", items: [
+    menuItem("Customer Dashboard", "/reports?view=customers", LayoutDashboard),
+    menuItem("Individual Customers", "/customers?type=individual", UserRoundSearch),
+    menuItem("Business Customers", "/customers?type=business", Building2),
+    menuItem("Customer 360", "/customers/360", UsersRound),
+    menuItem("Vehicle Master", "/vehicles", CarFront),
+    menuItem("Vehicle 360", "/vehicles/360", CarFront),
+    menuItem("License Plate History", "/customer-vehicle?view=vehicles", History),
+    menuItem("Customer–Vehicle Relationships", "/customer-vehicle?view=relationships", UsersRound),
   ] },
-  { title: "07. Service & Product Configuration", description: "Mô hình rửa, dịch vụ chuẩn và phạm vi áp dụng.", items: [
-    menuItem("Wash Models", "/configuration/wash-models", Droplets),
-    menuItem("Vehicle Types", "/configuration/vehicle-configuration/types", CarFront),
-    menuItem("Service Categories", "/configuration/services/categories", Tags),
-    menuItem("Services & Applicability", "/configuration/services/details", Tags),
-    menuItem("Service Add-ons", "/configuration/services/add-ons", Tags),
-    menuItem("Add-on Compatibility", "/configuration/services/compatibility", Wrench),
-    menuItem("Site Service Assignment", "/location-setup?tab=services", Settings2),
+  { title: "07. Operations & Finance", description: "Đơn rửa, phiên vận hành, giao dịch, hoàn tiền và quyết toán.", items: [
+    menuItem("Wash Orders", "/wash-orders", ReceiptText),
+    menuItem("Wash Sessions", "/operations/sessions", History),
+    menuItem("Queue Management", "/operations", Activity),
+    menuItem("ANPR Monitoring", "/anpr/events", UserRoundSearch),
+    menuItem("Payment Transactions", "/sales/receipts", CreditCard),
+    menuItem("Refunds", "/sales/refunds", Banknote),
+    menuItem("Package & Wallet Transactions", "/sales/ledger", Layers3),
+    menuItem("Partner Settlement", "/finance/settlements", FileCheck2),
+    menuItem("Revenue & Fee Management", "/franchise/fees", Banknote),
   ] },
-  { title: "08. Pricing Management", description: "Giá nền tảng, giá theo trạm và các quy tắc áp dụng.", items: [
-    menuItem("Price Lists", "/configuration/service-pricing/price-lists", Banknote),
-    menuItem("Platform Pricing", "/configuration/service-pricing/platform-pricing", CreditCard),
-    menuItem("Vehicle Pricing", "/configuration/service-pricing/vehicle-pricing", CarFront),
-    menuItem("Partner Pricing", "/configuration/service-pricing/partner-pricing", UsersRound),
-    menuItem("Site Pricing", "/configuration/service-pricing/site-pricing", MapPinned),
-    menuItem("Pricing Rules", "/configuration/service-pricing/price-rules", Settings2),
-    menuItem("Discounts & Promotions", "/configuration/service-pricing/discounts-promotions", Tags),
-    menuItem("Approval Requests", "/configuration/service-pricing/approval-requests", ShieldCheck),
-    menuItem("Price History", "/configuration/service-pricing/price-history", History),
-  ] },
-  { title: "09. Programs & Packages", description: "Chương trình, gói dịch vụ, bán hàng và đổi quyền lợi.", items: [
-    menuItem("Programs & Eligibility", "/configuration/programs-packages/programs", Tags),
-    menuItem("Packages & Items", "/configuration/programs-packages/packages", FileText),
-    menuItem("Package Items", "/configuration/programs-packages/package-items", Layers3),
-    menuItem("Partner & Site Assignment", "/configuration/programs-packages/assignments", Settings2),
-    menuItem("Combo Management", "/configuration/programs-packages/combos", Tags),
-    menuItem("Package Sales", "/sales/orders", ReceiptText),
-    menuItem("Customer Packages", "/customers/360?tab=programs", UserRoundSearch),
-    menuItem("Package Redemption Analytics", "/reports?view=programs", CreditCard),
-    menuItem("Customer Package Balances & Expiry", "/configuration/programs-packages/expiry", History),
-    menuItem("Package Refund Requests", "/sales/refunds", Banknote),
-  ] },
-  { title: "10. Payment Management", description: "Phương thức, nhà cung cấp, giao dịch và đối soát.", items: [
-    menuItem("Payment Ledger", "/sales/ledger", LayoutDashboard),
-    menuItem("Payment Methods", "/payment-configuration?tab=methods", CreditCard),
-    menuItem("Payment Providers", "/payment-configuration?tab=providers", Banknote),
-    menuItem("Payment Provider Setup", "/payment-configuration?tab=providers", Wrench),
-    unavailableMenuItem("Merchant Accounts", Building2),
-    unavailableMenuItem("Payment Terminals", CreditCard),
-    menuItem("Payment Transactions", "/sales/receipts", ReceiptText),
-    menuItem("Transaction Events & Ledger", "/sales/ledger", History),
-    menuItem("Refund Management", "/sales/refunds", Banknote),
-    menuItem("Reconciliation & Settlement", "/finance/settlements", History),
-    menuItem("Settlement Discrepancies", "/finance/settlements", TriangleAlert),
-    menuItem("Cash Management", "/finance/settlements", Banknote),
-  ] },
-  { title: "11. Operations Control", description: "Giám sát lượt xe, hàng đợi, khoang rửa và sự cố.", items: [
-    menuItem("Live Operations Dashboard", "/operations", Activity),
-    menuItem("Wash Order Monitoring", "/wash-orders", ReceiptText),
-    menuItem("Queue Monitoring", "/operations", Activity),
-    menuItem("Bay Monitoring", "/operations/bays", Building2),
-    menuItem("Wash Session Monitoring", "/operations/sessions", History),
-    menuItem("Automatic Wash Sessions", "/operations/sessions", Cpu),
-    menuItem("Quality Control", "/operations/qc", ShieldCheck),
-    menuItem("QC & Rework Monitoring", "/operations/qc", Wrench),
-    menuItem("Incidents & Exceptions", "/incidents", TriangleAlert),
-  ] },
-  { title: "12. Finance & Franchise Accounting", description: "Doanh thu, sổ giao dịch và đối soát đối tác.", items: [
-    menuItem("Network Revenue", "/reports?view=revenue", Banknote),
-    unavailableMenuItem("Gateway Fees", CreditCard),
-    menuItem("Franchise Fees", "/franchise/fees?view=charges", ReceiptText),
-    unavailableMenuItem("Marketing Fees", ReceiptText),
-  ] },
-  { title: "13. Reports & Analytics", description: "Báo cáo mạng lưới, đối tác, trạm, khách hàng và doanh thu.", items: [
-    menuItem("Network Analytics", "/reports?view=platform", FileChartColumn),
-    menuItem("Partner Analytics", "/reports?view=partners", UsersRound),
-    menuItem("Site Analytics", "/reports?view=sites", MapPinned),
-    menuItem("Customer Analytics", "/reports?view=customers", UserRoundSearch),
-    unavailableMenuItem("Vehicle Analytics", CarFront),
-    menuItem("Service Analytics", "/reports?view=washes", Tags),
-    menuItem("Payment & Revenue Analytics", "/reports?view=revenue", CreditCard),
-    menuItem("Franchise Analytics", "/franchise/fees?view=charges", Building2),
-    menuItem("Operational Analytics", "/reports?view=washes", Activity),
-    menuItem("Province & Network Map", "/reports?view=province", MapPinned),
-    unavailableMenuItem("Custom Reports", FileChartColumn),
-  ] },
-  { title: "14. User & Access Management", description: "Người dùng, vai trò, quyền và phạm vi truy cập.", items: [
-    menuItem("Users, Roles & Scopes", "/access", UsersRound),
-  ] },
-  { title: "15. System & Integration", description: "Thiết lập quy trình và quản lý tích hợp nền tảng.", items: [
-    unavailableMenuItem("General Settings", Settings2),
-    menuItem("Workflow Configuration", "/location-setup?tab=workflow", Settings2),
-    unavailableMenuItem("Notification Center", Activity),
-    unavailableMenuItem("Notification Templates", FileText),
-    menuItem("ANPR Event Review", "/anpr/events", UserRoundSearch),
-    menuItem("Machine & Device Inventory", "/devices", Cpu),
-    menuItem("Payment Provider Setup", "/payment-configuration?tab=providers", CreditCard),
-    unavailableMenuItem("API Management", Wrench),
-    unavailableMenuItem("Webhooks", Wrench),
-    menuItem("System Activity Logs", "/logs", History),
-    menuItem("System Monitoring", "/dashboard", Activity),
-  ] },
-  { title: "16. Audit & Data Governance", description: "Nhật ký kiểm toán và quản trị chất lượng dữ liệu.", items: [
-    menuItem("Audit & Change History", "/logs", History),
-    unavailableMenuItem("Customer Data Requests", UserRoundSearch),
-    menuItem("Data Quality Review", "/customer-vehicle?view=duplicates", ShieldCheck),
-    unavailableMenuItem("Merge History", History),
-    menuItem("Security & Audit Events", "/logs", ShieldCheck),
+  { title: "08. Reports & Platform Administration", description: "Báo cáo kinh doanh và quản trị người dùng, hệ thống, tích hợp, kiểm toán.", items: [
+    menuItem("Business Reports", "/reports?view=platform", FileChartColumn),
+    menuItem("Partner Reports", "/reports?view=partners", UsersRound),
+    menuItem("Site Reports", "/reports?view=sites", MapPinned),
+    menuItem("Customer & Vehicle Reports", "/reports?view=customers", UserRoundSearch),
+    menuItem("User & Role Management", "/access", ShieldCheck),
+    unavailableMenuItem("System Settings", Settings2),
+    menuItem("Integration Management", "/devices", Wrench),
+    menuItem("Audit Logs", "/logs", History),
   ] },
 ];
 
@@ -365,7 +303,7 @@ export function PortalShell({
       setMobileAdminGroup(groups[0].title);
     }
   }, [selectedMobileSection, mobileAdminGroup]);
-  const roleLabel = isAdmin ? "QUẢN TRỊ NỀN TẢNG" : "PHẠM VI ĐỐI TÁC";
+  const roleLabel = isAdmin ? "SUPER ADMIN PORTAL" : "PHẠM VI ĐỐI TÁC";
   const devPortal = import.meta.env.DEV ? sessionStorage.getItem("washconnect-dev-portal") : null;
   const isDevelopmentPortal =
     devPortal === "super_admin" || devPortal === "partner";
@@ -400,7 +338,7 @@ export function PortalShell({
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#176c70]"><Droplets size={16} /></span>
           <span className="min-w-0"><span className="block text-[9px] font-bold uppercase tracking-[.16em] text-[#9ec7bd]">Network control</span><span className="block text-base font-bold tracking-tight">WashConnect</span></span>
         </Link>
-        <div className="px-4 pb-2 pt-3"><span className="rounded-full border border-[#315457] bg-[#1b3639] px-2 py-1 font-mono text-[8px] font-semibold tracking-[.12em] text-[#b9d8d1]">{roleLabel}</span></div>
+        <div className="px-4 pb-2 pt-3"><span className="rounded-full border border-[#315457] bg-[#1b3639] px-2 py-1 font-mono text-[8px] font-semibold tracking-[.12em] text-[#b9d8d1]">{roleLabel}</span>{isAdmin && <p className="mt-1 pl-1 font-mono text-[8px] tracking-[.12em] text-[#718f89]">BASELINE 1.0</p>}</div>
         <div className="relative mx-2 mb-2">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#7f9c98]" />
           <input value={navigationSearch} onChange={(event) => setNavigationSearch(event.target.value)} className="h-8 w-full rounded-lg border border-white/10 bg-white/[.04] pl-8 pr-2 text-[10px] text-white outline-none placeholder:text-[#78918b] focus:border-[#6fbca6]" placeholder="Tìm nhanh menu…" aria-label="Tìm nhanh menu portal" data-testid="input-superadmin-menu-search" />
@@ -438,7 +376,7 @@ export function PortalShell({
                     <Icon size={14} className="shrink-0 text-[#718984]/70" /><span className="min-w-0 flex-1 truncate">{label}</span><span className="shrink-0 text-[8px] text-[#78918b]">Chưa có UI</span>
                   </div>;
                   if (!href) return null;
-                  return <Link key={href} href={href} className={`group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[11px] font-medium transition-all ${active ? "bg-[#1c4547] text-white shadow-[inset_2px_0_0_#56ba9e]" : "text-[#a8bfbb] hover:bg-white/5 hover:text-white"}`} data-testid={`portal-nav-${href.split("?")[0].slice(1).replaceAll("/", "-")}`}><Icon size={14} className={active ? "text-[#76d0b5]" : "text-[#7f9c98]"} /><span className="flex-1 truncate">{label}</span>{badge != null && badge > 0 && <span className="rounded-full bg-[#8d4433] px-1.5 py-0.5 text-[8px] font-bold text-white">{badge > 99 ? "99+" : badge}</span>}{active && <ChevronRight size={12} className="text-[#76d0b5]" />}</Link>;
+                  return <Link key={`${sectionKey}-${label}`} href={href} className={`group flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-[11px] font-medium transition-all ${active ? "bg-[#1c4547] text-white shadow-[inset_2px_0_0_#56ba9e]" : "text-[#a8bfbb] hover:bg-white/5 hover:text-white"}`} data-testid={`portal-nav-${slugify(label)}`}><Icon size={14} className={active ? "text-[#76d0b5]" : "text-[#7f9c98]"} /><span className="flex-1 truncate">{label}</span>{badge != null && badge > 0 && <span className="rounded-full bg-[#8d4433] px-1.5 py-0.5 text-[8px] font-bold text-white">{badge > 99 ? "99+" : badge}</span>}{active && <ChevronRight size={12} className="text-[#76d0b5]" />}</Link>;
                 })}</div>
                 {section.groups?.map((group) => {
                   const GroupIcon = group.icon;
@@ -502,7 +440,7 @@ export function PortalShell({
                 const { label, href, icon: Icon, disabled } = item;
                 const badge = badgeCountFor(item);
                 if (disabled) return <span key={label} aria-disabled="true" title="Chưa có màn hình quản trị riêng" className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-dashed border-[#dce7e3] px-2.5 py-1.5 text-[10px] font-medium text-[#81918d]" data-testid={`portal-mobile-nav-disabled-${slugify(label)}`}><Icon size={12} />{label}<span className="text-[8px]">· Chưa có UI</span></span>;
-                return href ? <Link key={href} href={href} className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[10px] font-semibold ${currentNavigationItem === item ? "bg-[#e7f3ee] text-[#176c70]" : "text-[#6c817c] hover:bg-[#f1f6f3]"}`} data-testid={`portal-mobile-nav-${href.split("?")[0].slice(1).replaceAll("/", "-")}`}><Icon size={12} />{selectedMobileSectionIsSingleLink ? selectedMobileSection.title : label}{badge != null && badge > 0 && <span className="rounded-full bg-[#8d4433] px-1.5 py-0.5 text-[8px] font-bold text-white">{badge > 99 ? "99+" : badge}</span>}</Link> : null;
+                return href ? <Link key={label} href={href} className={`inline-flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[10px] font-semibold ${currentNavigationItem === item ? "bg-[#e7f3ee] text-[#176c70]" : "text-[#6c817c] hover:bg-[#f1f6f3]"}`} data-testid={`portal-mobile-nav-${slugify(label)}`}><Icon size={12} />{selectedMobileSectionIsSingleLink ? selectedMobileSection.title : label}{badge != null && badge > 0 && <span className="rounded-full bg-[#8d4433] px-1.5 py-0.5 text-[8px] font-bold text-white">{badge > 99 ? "99+" : badge}</span>}</Link> : null;
               })}
             </div> : null}
             {selectedMobileSection?.groups?.length ? <>
