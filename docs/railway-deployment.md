@@ -83,16 +83,54 @@ Lưu ý: một số màn hình hiện vẫn dùng dữ liệu mẫu cục bộ t
 và dashboard). Gói có thể chạy để staging/kiểm thử giao diện, nhưng cần thay
 những màn hình đó bằng API thật trước khi mở công khai.
 
-Công cụ migration hiện tại của repository chủ động từ chối migration vào
-production. Không vượt qua giới hạn này bằng cách gắn nhãn database Railway thành
-`development` hoặc `test`, và không chạy migration tự động khi ứng dụng khởi
-động. Trước lần chạy thật đầu tiên, cần tạo database đích, chuẩn bị và xác minh
-khả năng backup/restore do nhà cung cấp quản lý, sau đó duyệt riêng việc khởi
-tạo schema production. Cần rà soát migration guard cho database đích trước khi
-áp dụng thay đổi schema.
+### Khởi tạo schema lần đầu trên Railway
 
-Trong lúc chuẩn bị gói này, không có migration production hay nhập database nào
-được chạy.
+Chỉ dùng quy trình này cho PostgreSQL Railway mới, đang trống. Lệnh bootstrap
+không nhập dữ liệu từ Replit Development và không chạy seed script kiểm thử.
+Các migration có một số master/reference rows như country, permissions,
+payment methods, vehicle/wash models và service/package configuration.
+
+1. Trên Railway, xác nhận đúng project, environment và PostgreSQL service.
+   Tạo/kiểm tra backup và xác nhận có thể khôi phục trước khi tiếp tục.
+2. Trong Variables của service dùng cho lệnh một lần, tham chiếu biến Railway:
+   - `MIGRATION_DATABASE_URL=${{Postgres.DATABASE_URL}}`
+   - `DB_MIGRATION_EXPECT_HOST` — host trong Railway database URL.
+   - `DB_MIGRATION_EXPECT_DATABASE` — database name từ PostgreSQL service.
+   - `DB_MIGRATION_EXPECT_USER` — database username từ PostgreSQL service.
+3. Chạy migration status ở chế độ chỉ đọc trước. Kết quả phải nhận diện đúng
+   host/database/user, trạng thái `EMPTY`, và `railwayBootstrapReady: true`:
+
+   ```sh
+   railway run pnpm --filter @workspace/db run migration:railway:status
+   ```
+
+4. Chỉ khi đúng database trống, backup đã kiểm tra, và app chưa kết nối/ghi vào
+   database đó, chạy lệnh khởi tạo đầy đủ `0000`–`0027`:
+
+   ```sh
+   railway run pnpm --filter @workspace/db run migration:railway:bootstrap -- --confirm-railway-production-bootstrap
+   ```
+
+   Lệnh yêu cầu target Railway tường minh, host/database/user khớp chính xác,
+   database trống, `MIGRATION_DATABASE_URL` và cờ xác nhận. Nó từ chối schema,
+   bảng, sequence, view, routine hoặc kiểu dữ liệu đã tồn tại; không chạy theo
+   `DATABASE_URL` mặc định và không hỗ trợ chạy một phần.
+5. Xác nhận kết quả có trạng thái `TRACKED`, migration cuối là
+   `0027_naive_silk_fever`, rồi kiểm tra `/api/healthz` sau khi cấu hình runtime
+   `DATABASE_URL=${{Postgres.DATABASE_URL}}`.
+6. Gỡ các biến `MIGRATION_DATABASE_URL`, `DB_MIGRATION_EXPECT_HOST`,
+   `DB_MIGRATION_EXPECT_DATABASE` và `DB_MIGRATION_EXPECT_USER` nếu chúng chỉ
+   được tạo để chạy migration một lần.
+
+Chế độ Railway chỉ cho phép `status` đọc dữ liệu và `bootstrap` trên database
+trống; các lệnh `push`, `baseline` và `migrate` vẫn bị chặn cho production.
+Không đặt `DB_MIGRATION_TARGET=development` hoặc `test` để lách giới hạn.
+Bootstrap tạo schema và các master/reference rows trong migration, nhưng không
+tạo hồ sơ partner/customer/site demo. Nó không tự chạy khi app khởi động.
+
+Nếu lệnh bootstrap dừng giữa chừng, **không chạy lại bootstrap**. Chạy status
+chỉ đọc để xem trạng thái, giữ backup nguyên vẹn và xử lý/reconcile riêng trước
+khi thử tiếp. Lệnh không xóa hoặc tự rollback database khi có lỗi.
 
 ## Kiểm tra sau khi cấu hình
 
