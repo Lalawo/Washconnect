@@ -42,7 +42,17 @@ jobs:
         id: secrets
         env:
           VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
+          VITE_CLERK_PROXY_URL: ${{ secrets.VITE_CLERK_PROXY_URL }}
         run: |
+          # VITE_* values are embedded in public JavaScript: never accept a secret key there.
+          case "$VITE_CLERK_PUBLISHABLE_KEY" in
+            ""|pk_test_*|pk_live_*) ;;
+            *) echo "::error::VITE_CLERK_PUBLISHABLE_KEY must start with pk_test_ or pk_live_ (the PUBLISHABLE key, never the sk_ secret key)."; exit 1 ;;
+          esac
+          case "$VITE_CLERK_PROXY_URL" in
+            ""|https://*/api/__clerk) ;;
+            *) echo "::error::VITE_CLERK_PROXY_URL must be empty or look like https://your-domain/api/__clerk. Delete this secret if you have no domain yet. Never put the Clerk secret key here."; exit 1 ;;
+          esac
           if [ -z "$VITE_CLERK_PUBLISHABLE_KEY" ]; then
             echo "::warning::Secret VITE_CLERK_PUBLISHABLE_KEY is missing: the code is built and tested, but NOT published to vibe-deploy. Add it in Settings → Secrets and variables → Actions, then re-run."
             echo "publish=false" >> "$GITHUB_OUTPUT"
@@ -82,6 +92,10 @@ jobs:
           cp lib/db/scripts/migrations.mjs lib/db/scripts/railway-bootstrap-guards.mjs "$OUT/db/scripts/"
           cp deploy/vibe/Dockerfile deploy/vibe/package.json deploy/vibe/start.mjs "$OUT/"
           cp deploy/vibe/README.md "$OUT/README.md"
+          # Fail if any server secret ended up in the public browser bundles.
+          if grep -rEl 'sk_(test|live)_[A-Za-z0-9]{10,}' "$OUT/artifacts/smartwash/dist/public" "$OUT/artifacts/washconnect/dist/public"; then
+            echo "::error::A Clerk SECRET key was found in the public website files. Fix the GitHub secrets and rotate the key in Clerk."; exit 1
+          fi
           printf 'node_modules\n' > "$OUT/.dockerignore"
           printf 'node_modules\n.env\n' > "$OUT/.gitignore"
           echo "${GITHUB_SHA}" > "$OUT/BUILD_COMMIT"
