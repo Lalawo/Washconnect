@@ -1,6 +1,32 @@
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { logger } from "./logger";
 import path from "node:path";
 import express, { type Express } from "express";
+
+// The browser bundles carry the Clerk publishable key chosen at build time
+// (GitHub secret). It must be the same Clerk application as the server's
+// CLERK_PUBLISHABLE_KEY, otherwise every signed-in API call returns 401.
+function checkBundledClerkKey(label: string, root: string) {
+  const serverKey = process.env.CLERK_PUBLISHABLE_KEY?.trim();
+  const assetsDir = path.join(root, "assets");
+  if (!serverKey || !existsSync(assetsDir)) return;
+  const bundledKeys = new Set<string>();
+  for (const file of readdirSync(assetsDir)) {
+    if (!file.endsWith(".js")) continue;
+    for (const match of readFileSync(path.join(assetsDir, file), "utf8").matchAll(/pk_(?:test|live)_[A-Za-z0-9]{10,}/g)) {
+      bundledKeys.add(match[0]);
+    }
+  }
+  if (!bundledKeys.size) return;
+  if (bundledKeys.has(serverKey)) {
+    logger.info({ portal: label }, "Clerk publishable key matches the web portal build");
+  } else {
+    logger.error(
+      { portal: label, serverKeyType: serverKey.slice(0, 8), bundledKeyTypes: [...bundledKeys].map((key) => key.slice(0, 8)) },
+      "Clerk key mismatch: CLERK_PUBLISHABLE_KEY on the server differs from VITE_CLERK_PUBLISHABLE_KEY used to build the website. Sign-in will fail with 401. Use the same Clerk application (and the matching secret key) in both places.",
+    );
+  }
+}
 
 export function mountStaticFrontends(app: Express) {
   const artifactsRoot = path.resolve(
@@ -19,6 +45,9 @@ export function mountStaticFrontends(app: Express) {
       throw new Error(`${label} production files are missing: ${indexPath}`);
     }
   }
+
+  checkBundledClerkKey("SmartWash", smartWashRoot);
+  checkBundledClerkKey("WashConnect", washConnectRoot);
 
   // Vite emits content-hashed files under /assets: cache them for a year.
   // Everything else (index.html, favicon, manifest) must revalidate so a new
