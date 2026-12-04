@@ -34,7 +34,7 @@ service. Railway sẽ build từ Dockerfile ở root.
 4. Đặt `VITE_CLERK_PUBLISHABLE_KEY` ở build variables bằng publishable key của
    Clerk instance dùng cho domain bên ngoài. Đặt `CLERK_PUBLISHABLE_KEY` và
    `CLERK_SECRET_KEY` ở runtime variables.
-5. Đặt health-check path là `/api/healthz`. Endpoint này kiểm tra kết nối
+5. Health-check path `/api/healthz` đã khai báo sẵn trong `railway.json`. Endpoint này kiểm tra kết nối
    PostgreSQL và trả lỗi nếu database không truy cập được.
 6. Tạo domain Railway, sau đó cấu hình domain được phép và trang đăng nhập trong
    Clerk trước khi mời người dùng.
@@ -78,10 +78,9 @@ Gói xuất không chứa database dump hay các script seed dữ liệu kiểm 
 chuyển các dòng dữ liệu từ Replit Development sang Railway. Không dùng database
 Replit Development cho ứng dụng đang chạy thật.
 
-Lưu ý: một số màn hình hiện vẫn dùng dữ liệu mẫu cục bộ trong
-`artifacts/washconnect/src/lib/mockData.ts` (ví dụ tự rửa, rửa tự động, hỗ trợ
-và dashboard). Gói có thể chạy để staging/kiểm thử giao diện, nhưng cần thay
-những màn hình đó bằng API thật trước khi mở công khai.
+Các màn hình dùng dữ liệu mẫu cục bộ (`mockData.ts`, kiosk mô phỏng thanh
+toán, các trang admin cũ không còn được định tuyến) đã được gỡ bỏ. `/support`
+trong WashConnect chuyển sang Incident Management dùng API thật.
 
 ### Khởi tạo schema lần đầu trên Railway
 

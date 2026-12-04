@@ -26,7 +26,7 @@ export const schemaReadinessErrorHandler: ErrorRequestHandler = (error, _req, re
   }
   res.status(503).json({
     code: "schema_not_ready",
-    error: "Cấu trúc database development chưa được cập nhật đầy đủ cho chức năng này. Dữ liệu hiện có không bị xóa.",
-    action: "Áp dụng các migration database đang chờ trong Replit, sau đó nhấn Thử tải lại.",
+    error: "Cấu trúc database chưa được cập nhật đầy đủ cho chức năng này. Dữ liệu hiện có không bị xóa.",
+    action: "Liên hệ quản trị hệ thống để áp dụng các migration database đang chờ, sau đó nhấn Thử tải lại.",
   });
 };

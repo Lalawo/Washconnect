@@ -1,0 +1,19 @@
+{
+  "name": "washconnect-runtime",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Runtime dependencies that the prebuilt API bundle and the database bootstrap script load at run time.",
+  "scripts": {
+    "start": "node start.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@google-cloud/storage": "7.22.0",
+    "drizzle-orm": "0.45.2",
+    "google-auth-library": "9.15.1",
+    "pg": "8.20.0"
+  }
+}

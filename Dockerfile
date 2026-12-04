@@ -26,5 +26,8 @@ COPY --from=build /app/artifacts/api-server/dist ./artifacts/api-server/dist
 COPY --from=build /app/artifacts/smartwash/dist/public ./artifacts/smartwash/dist/public
 COPY --from=build /app/artifacts/washconnect/dist/public ./artifacts/washconnect/dist/public
 
+EXPOSE 3000
+STOPSIGNAL SIGTERM
 USER node
+# Exec form so SIGTERM reaches Node directly and the API shuts down gracefully.
 CMD ["node", "--enable-source-maps", "artifacts/api-server/dist/index.mjs"]

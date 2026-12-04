@@ -39,8 +39,8 @@ test("missing database relations return actionable 503 without exposing SQL deta
   assert.equal(response.status, 503);
   assert.deepEqual(Object.keys(body).sort(), ["action", "code", "error"]);
   assert.equal(body.code, "schema_not_ready");
-  assert.match(body.error, /database development/);
-  assert.match(body.action, /migration.*Replit/i);
+  assert.match(body.error, /database/);
+  assert.match(body.action, /migration/i);
   assert.ok(!JSON.stringify(body).includes("private_service_master"));
 });
 

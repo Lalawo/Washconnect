@@ -20,11 +20,24 @@ export function mountStaticFrontends(app: Express) {
     }
   }
 
-  app.use(
-    "/washconnect",
-    express.static(washConnectRoot, { fallthrough: true, index: false }),
-  );
-  app.use(express.static(smartWashRoot, { fallthrough: true, index: false }));
+  // Vite emits content-hashed files under /assets: cache them for a year.
+  // Everything else (index.html, favicon, manifest) must revalidate so a new
+  // deploy is picked up immediately.
+  const staticOptions = {
+    fallthrough: true,
+    index: false as const,
+    setHeaders(res: express.Response, filePath: string) {
+      res.setHeader(
+        "Cache-Control",
+        filePath.includes(`${path.sep}assets${path.sep}`)
+          ? "public, max-age=31536000, immutable"
+          : "no-cache",
+      );
+    },
+  };
+
+  app.use("/washconnect", express.static(washConnectRoot, staticOptions));
+  app.use(express.static(smartWashRoot, staticOptions));
 
   app.use((req, res, next) => {
     if (
@@ -41,6 +54,7 @@ export function mountStaticFrontends(app: Express) {
       req.path === "/washconnect" || req.path.startsWith("/washconnect/")
         ? washConnectIndex
         : smartWashIndex;
+    res.setHeader("Cache-Control", "no-cache");
     res.sendFile(indexPath, (error) => {
       if (error) next(error);
     });

@@ -41,7 +41,7 @@ function schemaReadinessNotice(error: unknown) {
       : "Cấu trúc database development chưa sẵn sàng.",
     action: typeof response.action === "string"
       ? response.action
-      : "Áp dụng migration đang chờ trong Replit rồi thử tải lại.",
+      : "Liên hệ quản trị hệ thống để áp dụng migration đang chờ rồi thử tải lại.",
   };
 }
 

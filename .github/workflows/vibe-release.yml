@@ -1,0 +1,108 @@
+name: Build release for Vibe Hosting
+
+# Builds the whole monorepo on GitHub's servers (plenty of RAM/disk), then
+# publishes ONLY the ready-to-run files to the `vibe-deploy` branch.
+# Vibe Hosting deploys from that branch, so the small host never has to
+# install build tools or compile anything.
+#
+# Required repository secrets (Settings → Secrets and variables → Actions):
+#   VITE_CLERK_PUBLISHABLE_KEY  – Clerk production publishable key (pk_live_…)
+# Optional:
+#   VITE_CLERK_PROXY_URL        – e.g. https://your-domain/api/__clerk
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: vibe-release
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Check required secrets
+        env:
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
+        run: |
+          if [ -z "$VITE_CLERK_PUBLISHABLE_KEY" ]; then
+            echo "::error::Secret VITE_CLERK_PUBLISHABLE_KEY is missing. Add it in Settings → Secrets and variables → Actions."
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build TypeScript libraries
+        run: pnpm exec tsc --build --force
+
+      - name: Unit tests
+        run: |
+          pnpm --filter @workspace/api-server run test:franchise
+          pnpm --filter @workspace/api-server run test:payment-config
+          pnpm --filter @workspace/db run test:migration-safety
+
+      - name: Build API and web portals
+        env:
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
+          VITE_CLERK_PROXY_URL: ${{ secrets.VITE_CLERK_PROXY_URL }}
+        run: pnpm run build
+
+      - name: Assemble runtime package
+        run: |
+          set -euo pipefail
+          OUT="$RUNNER_TEMP/release"
+          rm -rf "$OUT" && mkdir -p "$OUT/artifacts/api-server" "$OUT/artifacts/smartwash/dist" "$OUT/artifacts/washconnect/dist" "$OUT/db"
+          cp -r artifacts/api-server/dist "$OUT/artifacts/api-server/dist"
+          cp -r artifacts/smartwash/dist/public "$OUT/artifacts/smartwash/dist/public"
+          cp -r artifacts/washconnect/dist/public "$OUT/artifacts/washconnect/dist/public"
+          cp -r lib/db/drizzle "$OUT/db/drizzle"
+          mkdir -p "$OUT/db/scripts"
+          cp lib/db/scripts/migrations.mjs lib/db/scripts/railway-bootstrap-guards.mjs "$OUT/db/scripts/"
+          cp deploy/vibe/Dockerfile deploy/vibe/package.json deploy/vibe/start.mjs "$OUT/"
+          cp deploy/vibe/README.md "$OUT/README.md"
+          printf 'node_modules\n' > "$OUT/.dockerignore"
+          printf 'node_modules\n.env\n' > "$OUT/.gitignore"
+          echo "${GITHUB_SHA}" > "$OUT/BUILD_COMMIT"
+          du -sh "$OUT"
+
+      - name: Smoke-test the runtime package
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/release"
+          npm install --omit=dev --no-audit --no-fund
+          node -e "import('./db/scripts/railway-bootstrap-guards.mjs').then(()=>console.log('migration script loads'))"
+          # The API must refuse to start in production without its secrets.
+          if PORT=3999 NODE_ENV=production DATABASE_URL=postgresql://u:p@127.0.0.1:1/db timeout 20 node start.mjs; then
+            echo "::error::API started without required secrets"; exit 1
+          fi
+          rm -rf node_modules
+
+      - name: Publish to the vibe-deploy branch
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/release"
+          git init -q -b vibe-deploy
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Release build of ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" vibe-deploy
+          echo "Published vibe-deploy for commit ${GITHUB_SHA}"

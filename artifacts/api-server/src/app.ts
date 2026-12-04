@@ -11,8 +11,23 @@ import {
   clerkProxyMiddleware,
   getClerkProxyHost,
 } from "./middlewares/clerkProxyMiddleware";
+import {
+  apiNotFound,
+  apiRateLimit,
+  finalErrorHandler,
+  securityHeaders,
+} from "./middlewares/security";
 
 const app: Express = express();
+
+app.disable("x-powered-by");
+// Railway/Replit terminate TLS at one proxy hop. TRUST_PROXY accepts a hop
+// count or an Express trust-proxy expression.
+{
+  const trustProxy = process.env.TRUST_PROXY ?? (process.env.NODE_ENV === "production" ? "1" : "loopback");
+  app.set("trust proxy", /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
+}
+app.use(securityHeaders);
 
 app.use(
   pinoHttp({
@@ -36,8 +51,10 @@ app.use(
 app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 // Replit routes the frontends and API through the same origin. Keep browser
 // API access same-origin instead of reflecting arbitrary credentialed origins.
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+const bodyLimit = process.env.JSON_BODY_LIMIT || "2mb";
+app.use(express.json({ limit: bodyLimit }));
+app.use(express.urlencoded({ extended: true, limit: bodyLimit }));
+app.use("/api", apiRateLimit());
 
 app.use(
   clerkMiddleware((req) => ({
@@ -50,9 +67,12 @@ app.use(
 
 app.use("/api", router);
 app.use("/api", schemaReadinessErrorHandler);
+app.use("/api", apiNotFound);
 
 if (process.env.SERVE_FRONTENDS === "true") {
   mountStaticFrontends(app);
 }
+
+app.use(finalErrorHandler);
 
 export default app;

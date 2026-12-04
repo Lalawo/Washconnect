@@ -16,7 +16,6 @@ import { HeaderProvider } from "@/contexts/HeaderContext";
 import { PortalDashboard, OrganizationsPage, PartnersPage, Partner360Page, PartnerProfilePage, BrandsPage, LocationsPage, PartnerSite360Page, RegionsPage, GeographyMasterPage, NetworkTerritoryPage, LocationSetupPage, AccessUsersPage, PartnerOperationsPage, FranchiseLocationProposalsPage } from "@/pages/portal";
 import { clerkAppearance, clerkProxyUrl, basePath, stripBase } from "@/auth/clerk";
 import { getGetMeQueryKey, useBootstrapPlatformAdmin, useGetMe } from "@workspace/api-client-react";
-import Support from "@/pages/support";
 import PackagesPage from "@/pages/portal/PackagesPage";
 import { ConfigurationModuleRoute, WashModelListPage, WashModelsRoute } from "@/pages/portal/ConfigurationPages";
 import SalesPaymentsPage from "@/pages/portal/SalesPaymentsPage";
@@ -262,7 +261,8 @@ function ClerkProviderWithRoutes() {
             <Route path="/sales/refunds"><PortalGate adminOnly><SalesPaymentsPage view="refunds" /></PortalGate></Route>
             <Route path="/sales/ledger"><PortalGate adminOnly><SalesPaymentsPage view="ledger" /></PortalGate></Route>
             <Route path="/service-catalog"><PortalGate adminOnly><ServiceCatalogPage /></PortalGate></Route>
-            <Route path="/support"><PortalGate><Support /></PortalGate></Route>
+            {/* Support requests are handled as incidents (real API, scoped by permission). */}
+            <Route path="/support"><Redirect to="/incidents" /></Route>
             <Route><PortalGate><NotFound /></PortalGate></Route>
           </Switch>
         </HeaderProvider>

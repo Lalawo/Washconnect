@@ -16,3 +16,5 @@ node_modules
 *.log
 *.tsbuildinfo
 lib/db/scripts/seed-*-test-data.mjs
+.config
+.replit-artifact
