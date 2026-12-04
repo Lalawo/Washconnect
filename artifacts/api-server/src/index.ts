@@ -1,4 +1,5 @@
 import type { Server } from "node:http";
+import { clerkClient } from "@clerk/express";
 import { pool } from "@workspace/db";
 import app from "./app";
 import { logger } from "./lib/logger";
@@ -67,7 +68,33 @@ async function startServer() {
   server.headersTimeout = server.keepAliveTimeout + 5_000;
 }
 
-void startServer().catch((err: unknown) => {
+function clerkFrontendApiFromPublishableKey(key: string | undefined) {
+  const encoded = key?.trim().replace(/^pk_(test|live)_/, "");
+  if (!encoded) return null;
+  try {
+    return Buffer.from(encoded, "base64").toString("utf8").replace(/\$$/, "");
+  } catch {
+    return null;
+  }
+}
+
+// Verifies at start-up that CLERK_SECRET_KEY is accepted by Clerk. A wrong,
+// revoked or mismatched key makes every signed-in API call return 401.
+async function checkClerkKeys() {
+  const frontendApi = clerkFrontendApiFromPublishableKey(process.env.CLERK_PUBLISHABLE_KEY);
+  try {
+    const users = await clerkClient.users.getCount();
+    logger.info({ clerkFrontendApi: frontendApi, clerkUserCount: users }, "Clerk secret key accepted");
+  } catch (err) {
+    const status = (err as { status?: number }).status;
+    logger.error(
+      { clerkFrontendApi: frontendApi, status },
+      "CLERK_SECRET_KEY was rejected by Clerk. Sign-in will not work: copy the Secret key from the SAME Clerk application as the publishable key and redeploy.",
+    );
+  }
+}
+
+void startServer().then(() => checkClerkKeys()).catch((err: unknown) => {
   logger.error({ err }, "Error preparing API server");
   process.exit(1);
 });
