@@ -83,14 +83,17 @@ function readCreateSiteDraft(key: string): CreateSiteDraft | null {
 }
 const emptyDevelopmentProfile = (): LocationDevelopmentProfile => ({
   englishName: "",
-  siteType: "",
-  siteCategory: "",
+  siteType: "Rửa xe thủ công",
+  siteCategory: "Đô thị",
   timezone: "Asia/Ho_Chi_Minh",
   expectedStaffCount: null,
   contacts: [],
   holidaySchedule: [],
   managementNotes: "",
 });
+/** "TEST Trạm Quận 1" → "TEST-TRAM-QUAN-1" */
+const suggestSiteCode = (name: string) => name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "D")
+  .toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
 const optionalNonnegativeInteger = (value: string) => value === "" || (Number.isSafeInteger(Number(value)) && Number(value) >= 0);
 const optionalLatitude = (value: string) => value === "" || (Number.isFinite(Number(value)) && Number(value) >= -90 && Number(value) <= 90);
 const optionalLongitude = (value: string) => value === "" || (Number.isFinite(Number(value)) && Number(value) >= -180 && Number(value) <= 180);
@@ -557,6 +560,7 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
       }
       if (createStep === 2) {
         event.preventDefault();
+        event.currentTarget.querySelectorAll(":invalid").forEach((element) => { const details = element.closest("details"); if (details) details.open = true; });
         if (!event.currentTarget.reportValidity()) return;
         setNotice({ message: "" });
         setCreateStep(3);
@@ -632,24 +636,37 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
         <div><p className="text-[9px] font-bold uppercase tracking-wide text-[#6f8980]">Site thuộc Partner</p><p className="mt-1 text-xs font-semibold text-[#30494a]">{selectedPartner?.partnerName} · {selectedPartner?.partnerCode}</p><p className="mt-0.5 font-mono text-[10px] text-[#718481]">MST {selectedPartner?.taxCode || "chưa khai báo"}</p></div>
         <button type="button" onClick={() => setCreateStep(1)} className="rounded-lg border border-[#d2dfd8] bg-white px-3 py-2 text-[10px] font-semibold text-[#51766a] hover:bg-[#f2f8f4]">Đổi Partner</button>
       </div>
-      <p className="text-sm leading-6 text-[#718381]">Nhập thông tin riêng của địa điểm kinh doanh. Thông tin pháp lý của Partner không cần nhập lại.</p>
-      <FormField label="Tên địa điểm"><input required minLength={2} maxLength={200} value={name} onChange={(event) => setName(event.target.value)} className={textInputClass()} placeholder="Tên cơ sở" data-testid="input-location-name" /></FormField>
-      <FormField label="Mã địa điểm"><input required minLength={2} maxLength={50} value={code} onChange={(event) => setCode(event.target.value)} className={`${textInputClass()} font-mono uppercase`} placeholder="MA-DIA-DIEM" data-testid="input-location-code" /></FormField>
+      <p className="text-sm leading-6 text-[#718381]">Chỉ cần điền phần <b>Thông tin cơ bản</b> (dấu *). Phần mở rộng có thể bổ sung sau trong hồ sơ địa điểm.</p>
+      <datalist id="site-type-options"><option value="Rửa xe thủ công" /><option value="Rửa xe tự động" /><option value="Rửa xe tự phục vụ" /><option value="Rửa & chăm sóc xe" /></datalist>
+      <fieldset className="space-y-3 rounded-xl border border-[#cfe3d8] bg-[#fbfdfb] p-4" data-testid="site-create-basic"><legend className="px-1 text-[10px] font-bold uppercase tracking-[.1em] text-[#528273]">Thông tin cơ bản</legend>
+      <div className="grid gap-3 sm:grid-cols-2">
+      <FormField label="Tên địa điểm *"><input required minLength={2} maxLength={200} value={name} onChange={(event) => { const value = event.target.value; if (!code || code === suggestSiteCode(name)) setCode(suggestSiteCode(value)); setName(value); }} className={textInputClass()} placeholder="Tên cơ sở" data-testid="input-location-name" /></FormField>
+      <FormField label="Mã địa điểm *" hint="Tự tạo từ tên, có thể sửa."><input required minLength={2} maxLength={50} value={code} onChange={(event) => setCode(event.target.value)} className={`${textInputClass()} font-mono uppercase`} placeholder="MA-DIA-DIEM" data-testid="input-location-code" /></FormField>
+</div>
+          <FormField label="Loại hình trạm *"><input list="site-type-options" required minLength={2} maxLength={80} value={developmentProfile.siteType} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, siteType: event.target.value }))} className={textInputClass()} placeholder="Rửa thủ công, tự động, tự phục vụ…" data-testid="input-location-site-type" /></FormField>
+      <FormField label="Tỉnh / thành phố"><select required value={provinceId} onChange={(event) => { setProvinceId(event.target.value); setDistrictId(""); setWardId(""); }} className={textInputClass()} data-testid="select-location-province"><option value="">Chọn tỉnh/thành</option>{activeProvinces.map((province) => <option key={province.id} value={province.id}>{province.provinceName} · {regionsQuery.data?.find((item) => item.id === province.regionId)?.regionName ?? "Khu vực"}</option>)}</select></FormField>
+      {provinceId && <FormField label="Quận / huyện"><select value={districtId} onChange={(event) => { setDistrictId(event.target.value); setWardId(""); }} className={textInputClass()} disabled={districtsQuery.isLoading || districtsQuery.isError} data-testid="select-location-district"><option value="">Chưa chọn</option>{(districtsQuery.data ?? []).map((district) => <option key={district.id} value={district.id}>{district.districtName}</option>)}</select></FormField>}
+      {districtId && <FormField label="Phường / xã"><select value={wardId} onChange={(event) => setWardId(event.target.value)} className={textInputClass()} disabled={wardsQuery.isLoading || wardsQuery.isError} data-testid="select-location-ward"><option value="">Chưa chọn</option>{(wardsQuery.data ?? []).map((ward) => <option key={ward.id} value={ward.id}>{ward.wardName}</option>)}</select></FormField>}
+      {districtsQuery.isError && provinceId && <Feedback message="Không thể tải quận/huyện của tỉnh đã chọn." error />}
+      {wardsQuery.isError && districtId && <Feedback message="Không thể tải phường/xã của quận/huyện đã chọn." error />}
+      {provincesQuery.isError && <Feedback message="Không thể tải danh sách tỉnh/thành. Hãy thử lại trước khi lưu địa điểm." error />}
+       <FormField label="Địa chỉ chi tiết"><input required minLength={3} maxLength={500} value={address} onChange={(event) => setAddress(event.target.value)} className={textInputClass()} placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố" data-testid="input-location-address" /></FormField>
+      <FormField label="Liên kết Google Maps *" hint="Dán link chia sẻ vị trí, hoặc bấm “Tạo từ địa chỉ” bên dưới."><input type="url" required maxLength={2000} value={googleMapsUrl} onChange={(event) => setGoogleMapsUrl(event.target.value)} className={textInputClass()} placeholder="https://maps.google.com/..." data-testid="input-location-google-maps-url" /></FormField>
+      <button type="button" onClick={() => address.trim() && setGoogleMapsUrl(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address.trim())}`)} disabled={!address.trim()} className="rounded-lg border border-[#d2dfd8] bg-white px-3 py-2 text-[10px] font-semibold text-[#51766a] hover:bg-[#f2f8f4] disabled:opacity-50" data-testid="button-maps-from-address">Tạo link Google Maps từ địa chỉ</button>
+       <div className="grid gap-3 sm:grid-cols-2"><FormField label="Người liên hệ"><input required minLength={2} maxLength={200} value={contactName} onChange={(event) => setContactName(event.target.value)} className={textInputClass()} data-testid="input-location-contact-name" /></FormField><FormField label="Điện thoại liên hệ"><input required type="tel" minLength={8} maxLength={40} value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} className={textInputClass()} data-testid="input-location-contact-phone" /></FormField></div>
+      <FormField label="Email liên hệ"><input type="email" maxLength={320} value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} className={textInputClass()} data-testid="input-location-contact-email" /></FormField>
+      </fieldset>
+      <details className="rounded-xl border border-[#e0e9e3] p-3" data-testid="site-create-extended"><summary className="cursor-pointer text-[11px] font-bold text-[#3f6f63]">Thông tin mở rộng <span className="font-normal text-[#8a9b96]">· pháp lý, diện tích, công suất, liên hệ khác, ngày nghỉ — không bắt buộc</span></summary><div className="mt-3 space-y-4">
+      <div className="rounded-lg border border-[#dce8e1] bg-[#f6faf7] px-3 py-2.5 text-[10px] leading-5 text-[#627a70]">Form này tạo <b>Site Master</b>. Sau khi lưu, gán Wash Model, bay, thiết bị, dịch vụ, giá, giờ hoạt động và nhân sự trong <b>Site Configuration</b>; tài liệu tải tại menu Site Documents.</div>
       <section className="rounded-xl border border-[#dce8e1] bg-[#f8fbf8] p-4" data-testid="site-development-identity">
         <h3 className="mb-3 text-xs font-bold uppercase tracking-[.08em] text-[#47796d]">Master data · nhận diện địa điểm</h3>
         <div className="grid gap-3 sm:grid-cols-2">
           <FormField label="Tên tiếng Anh"><input maxLength={200} value={developmentProfile.englishName} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, englishName: event.target.value }))} className={textInputClass()} data-testid="input-location-english-name" /></FormField>
-          <FormField label="Loại hình site"><input required minLength={2} maxLength={80} value={developmentProfile.siteType} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, siteType: event.target.value }))} className={textInputClass()} placeholder="Rửa thủ công, tự động, tự phục vụ…" data-testid="input-location-site-type" /></FormField>
           <FormField label="Nhóm / phân khúc"><input required minLength={2} maxLength={80} value={developmentProfile.siteCategory} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, siteCategory: event.target.value }))} className={textInputClass()} placeholder="Đô thị, cao tốc, trung tâm thương mại…" data-testid="input-location-site-category" /></FormField>
           <FormField label="Múi giờ IANA"><input required maxLength={64} value={developmentProfile.timezone} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, timezone: event.target.value }))} className={textInputClass()} placeholder="Asia/Ho_Chi_Minh" data-testid="input-location-timezone" /></FormField>
           <FormField label="Nhân sự dự kiến"><input type="number" min="0" max="1000" step="1" value={developmentProfile.expectedStaffCount ?? ""} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, expectedStaffCount: event.target.value === "" ? null : Number(event.target.value) }))} className={textInputClass()} data-testid="input-location-staff-capacity" /></FormField>
         </div>
       </section>
-       <FormField label="Địa chỉ chi tiết"><input required minLength={3} maxLength={500} value={address} onChange={(event) => setAddress(event.target.value)} className={textInputClass()} placeholder="Số nhà, đường, phường/xã, tỉnh/thành phố" data-testid="input-location-address" /></FormField>
-      <FormField label="Liên kết vị trí Google Maps" hint="Dán liên kết chia sẻ vị trí từ Google Maps."><input type="url" required maxLength={2000} value={googleMapsUrl} onChange={(event) => setGoogleMapsUrl(event.target.value)} className={textInputClass()} placeholder="https://maps.google.com/..." data-testid="input-location-google-maps-url" /></FormField>
-      <div className="rounded-lg border border-[#dce8e1] bg-[#f6faf7] px-3 py-2.5 text-[10px] leading-5 text-[#627a70]">Form này tạo <b>Site Master</b>. Sau khi lưu, gán Wash Model, bay, thiết bị, dịch vụ, giá, giờ hoạt động và nhân sự trong <b>Site Configuration</b>; tài liệu tải tại menu Site Documents.</div>
-       <div className="grid gap-3 sm:grid-cols-2"><FormField label="Người liên hệ"><input required minLength={2} maxLength={200} value={contactName} onChange={(event) => setContactName(event.target.value)} className={textInputClass()} data-testid="input-location-contact-name" /></FormField><FormField label="Điện thoại liên hệ"><input required type="tel" minLength={8} maxLength={40} value={contactPhone} onChange={(event) => setContactPhone(event.target.value)} className={textInputClass()} data-testid="input-location-contact-phone" /></FormField></div>
-      <FormField label="Email liên hệ"><input type="email" maxLength={320} value={contactEmail} onChange={(event) => setContactEmail(event.target.value)} className={textInputClass()} data-testid="input-location-contact-email" /></FormField>
       <section className="rounded-xl border border-[#e2eae4] bg-white p-4" data-testid="site-development-contacts">
         <div className="mb-3 flex items-center justify-between gap-3"><div><h3 className="text-xs font-bold text-[#46655a]">Liên hệ bổ sung</h3><p className="mt-1 text-[10px] text-[#83938c]">Thêm quản lý site, pháp lý, xây dựng hoặc vận hành.</p></div><button type="button" disabled={developmentProfile.contacts.length >= 10} onClick={() => setDevelopmentProfile((current) => ({ ...current, contacts: [...current.contacts, { role: "", name: "", phone: "", email: "" }] }))} className="rounded-lg border border-[#d8e6df] px-3 py-2 text-[10px] font-bold text-[#477767] disabled:opacity-50" data-testid="button-add-location-contact">+ Thêm liên hệ</button></div>
         {developmentProfile.contacts.map((contact, index) => <div key={index} className="mb-3 grid gap-2 rounded-lg border border-[#edf1ed] bg-[#fafcf9] p-3 sm:grid-cols-2" data-testid={`location-contact-${index}`}>
@@ -686,14 +703,9 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
         <FormField label="Ghi chú phân công quản lý" hint="Tài khoản và vai trò site manager được gán tại Cấu hình → Nhân sự sau khi tạo Site."><textarea rows={3} maxLength={1000} value={developmentProfile.managementNotes} onChange={(event) => setDevelopmentProfile((current) => ({ ...current, managementNotes: event.target.value }))} className={textInputClass()} data-testid="textarea-location-management-notes" /></FormField>
         <div className="mt-3 flex flex-wrap gap-2"><Link href="/site-development/dossier" className="text-[10px] font-bold text-[#347c6d] hover:underline">Mở hồ sơ tài liệu Site</Link><span className="text-[10px] text-[#83938c]">Tài liệu và hình ảnh được tải vào hồ sơ Site sau khi lưu.</span></div>
       </section>
-      <FormField label="Tỉnh / thành phố"><select required value={provinceId} onChange={(event) => { setProvinceId(event.target.value); setDistrictId(""); setWardId(""); }} className={textInputClass()} data-testid="select-location-province"><option value="">Chọn tỉnh/thành</option>{activeProvinces.map((province) => <option key={province.id} value={province.id}>{province.provinceName} · {regionsQuery.data?.find((item) => item.id === province.regionId)?.regionName ?? "Khu vực"}</option>)}</select></FormField>
-      {provinceId && <FormField label="Quận / huyện"><select value={districtId} onChange={(event) => { setDistrictId(event.target.value); setWardId(""); }} className={textInputClass()} disabled={districtsQuery.isLoading || districtsQuery.isError} data-testid="select-location-district"><option value="">Chưa chọn</option>{(districtsQuery.data ?? []).map((district) => <option key={district.id} value={district.id}>{district.districtName}</option>)}</select></FormField>}
-      {districtId && <FormField label="Phường / xã"><select value={wardId} onChange={(event) => setWardId(event.target.value)} className={textInputClass()} disabled={wardsQuery.isLoading || wardsQuery.isError} data-testid="select-location-ward"><option value="">Chưa chọn</option>{(wardsQuery.data ?? []).map((ward) => <option key={ward.id} value={ward.id}>{ward.wardName}</option>)}</select></FormField>}
-      {districtsQuery.isError && provinceId && <Feedback message="Không thể tải quận/huyện của tỉnh đã chọn." error />}
-      {wardsQuery.isError && districtId && <Feedback message="Không thể tải phường/xã của quận/huyện đã chọn." error />}
       <FormField label="Gắn thương hiệu"><select value={brandId} onChange={(event) => setBrandId(event.target.value)} className={textInputClass()} data-testid="select-location-brand"><option value="">Chưa gắn thương hiệu</option>{(brandsQuery.data ?? []).map((item) => <option key={item.id} value={item.id}>{item.brandName} · {item.brandCode}</option>)}</select></FormField>
       {brandsQuery.isError && <Feedback message="Không thể tải danh sách thương hiệu. Hãy thử lại trước khi gắn thương hiệu." error />}
-      {provincesQuery.isError && <Feedback message="Không thể tải danh sách tỉnh/thành. Hãy thử lại trước khi lưu địa điểm." error />}
+      </div></details>
       </>}
       {createStep === 3 && <section className="space-y-4" data-testid="create-site-step-initial-configuration">
         <div>

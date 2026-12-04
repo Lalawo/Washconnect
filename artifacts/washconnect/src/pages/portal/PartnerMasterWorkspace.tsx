@@ -25,23 +25,41 @@ const emptyDraft = (): PartnerDraft => ({
   settlementAccountLast4: "", settlementBranch: "",
 });
 const partnerTypeCodes = ["COMPANY_OWNED", "FRANCHISE", "MANAGED_OPERATOR"] as const;
-const fieldGroups: Array<{ title: string; fields: Array<{ key: keyof PartnerDraft; label: string; required?: boolean; type?: string; wide?: boolean; max?: number }> }> = [
-  { title: "Định danh & pháp nhân", fields: [
-    { key: "partnerCode", label: "Mã đối tác", required: true }, { key: "partnerName", label: "Tên đối tác", required: true },
-    { key: "taxCode", label: "Mã số thuế", max: 10 },
-    { key: "legalEntityName", label: "Tên pháp nhân" }, { key: "businessRegistrationNumber", label: "Số đăng ký kinh doanh" },
-    { key: "registeredAddress", label: "Địa chỉ đăng ký", wide: true },
+type PartnerField = { key: keyof PartnerDraft; label: string; required?: boolean; type?: string; wide?: boolean; max?: number; placeholder?: string; onboarding?: boolean };
+// Primary fields are shown first; the rest is grouped in collapsible sections
+// and only needed before submitting onboarding (marked "cần khi gửi duyệt").
+const fieldGroups: Array<{ title: string; collapsible?: boolean; fields: PartnerField[] }> = [
+  { title: "Thông tin chính", fields: [
+    { key: "partnerName", label: "Tên đối tác", required: true, placeholder: "VD: Công ty Rửa xe Sài Gòn" },
+    { key: "partnerCode", label: "Mã đối tác", required: true, placeholder: "Tự tạo từ tên, có thể sửa" },
+    { key: "taxCode", label: "Mã số thuế (10 số)", max: 10, onboarding: true, placeholder: "0312345678" },
+    { key: "contactName", label: "Người liên hệ", onboarding: true },
+    { key: "contactPhone", label: "Điện thoại", type: "tel", onboarding: true },
+    { key: "contactEmail", label: "Email", type: "email", onboarding: true },
   ] },
-  { title: "Người đại diện & đầu mối", fields: [
-    { key: "representativeName", label: "Người đại diện" }, { key: "representativeTitle", label: "Chức danh" },
-    { key: "contactName", label: "Người liên hệ" }, { key: "contactPhone", label: "Điện thoại", type: "tel" },
-    { key: "contactEmail", label: "Email", type: "email" }, { key: "websiteUrl", label: "Website", type: "url" },
+  { title: "Thông tin pháp lý", collapsible: true, fields: [
+    { key: "legalEntityName", label: "Tên pháp nhân", onboarding: true, placeholder: "Để trống sẽ dùng tên đối tác" },
+    { key: "businessRegistrationNumber", label: "Số đăng ký kinh doanh", onboarding: true, placeholder: "Để trống sẽ dùng mã số thuế" },
+    { key: "registeredAddress", label: "Địa chỉ đăng ký", wide: true, onboarding: true },
+    { key: "representativeName", label: "Người đại diện pháp luật", onboarding: true }, { key: "representativeTitle", label: "Chức danh" },
+    { key: "websiteUrl", label: "Website", type: "url" },
   ] },
-  { title: "Thanh toán · chỉ lưu 4 số cuối", fields: [
+  { title: "Tài khoản nhận thanh toán · chỉ lưu 4 số cuối", collapsible: true, fields: [
     { key: "settlementBankName", label: "Ngân hàng" }, { key: "settlementBranch", label: "Chi nhánh" },
     { key: "settlementAccountHolder", label: "Chủ tài khoản" }, { key: "settlementAccountLast4", label: "4 số cuối", max: 4 },
   ] },
 ];
+const onboardingFields: Array<{ key: keyof Partner; label: string }> = [
+  { key: "partnerTypeCode", label: "Mô hình đối tác" }, { key: "taxCode", label: "Mã số thuế" },
+  { key: "legalEntityName", label: "Tên pháp nhân" }, { key: "businessRegistrationNumber", label: "Số đăng ký kinh doanh" },
+  { key: "registeredAddress", label: "Địa chỉ đăng ký" }, { key: "representativeName", label: "Người đại diện" },
+  { key: "contactName", label: "Người liên hệ" }, { key: "contactEmail", label: "Email" }, { key: "contactPhone", label: "Điện thoại" },
+];
+/** "Công ty Rửa xe Sài Gòn" → "CONG-TY-RUA-XE-SAI-GON" */
+function suggestCode(name: string) {
+  return name.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "D")
+    .toUpperCase().replace(/[^A-Z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40);
+}
 
 export function PartnerMasterWorkspace() {
   const client = useQueryClient();
@@ -67,7 +85,7 @@ export function PartnerMasterWorkspace() {
     void client.invalidateQueries({ queryKey: getListPartnersQueryKey() });
     if (partnerId) void client.invalidateQueries({ queryKey: getGetPartner360QueryKey(partnerId) });
   };
-  const openCreate = () => { setEditing(null); setDraft(emptyDraft()); setNotice({ message: "" }); setDialogOpen(true); };
+  const openCreate = () => { setEditing(null); setDraft({ ...emptyDraft(), organizationId: organizations.length === 1 ? organizations[0].id : "" }); setNotice({ message: "" }); setDialogOpen(true); };
   const [, setLocation] = useLocation();
   // Menu entry "Create Partner" links to /partners?create=1: open the form once, then drop the flag.
   useEffect(() => {
@@ -87,7 +105,12 @@ export function PartnerMasterWorkspace() {
     setDraft(fields); setReviewNote(partner.onboardingReviewNote ?? "");
     setNotice({ message: "" }); setDialogOpen(true);
   };
-  const setField = (key: keyof PartnerDraft, value: string) => setDraft((old) => ({ ...old, [key]: value }));
+  const setField = (key: keyof PartnerDraft, value: string) => setDraft((old) => {
+    const next = { ...old, [key]: value };
+    if (key === "partnerName" && !editing && (!old.partnerCode || old.partnerCode === suggestCode(old.partnerName))) next.partnerCode = suggestCode(value);
+    if (key === "taxCode") next.taxCode = value.replace(/\D/g, "").slice(0, 10);
+    return next;
+  });
   const submitDraft = (event: FormEvent) => {
     event.preventDefault();
     if (!draft.organizationId || draft.partnerCode.trim().length < 2 || draft.partnerName.trim().length < 2) {
@@ -106,6 +129,8 @@ export function PartnerMasterWorkspace() {
       setNotice({ message: "Email liên hệ không hợp lệ.", error: true }); return;
     }
     const data = Object.fromEntries(Object.entries(draft).map(([key, value]) => [key, typeof value === "string" ? value.trim() : value])) as PartnerDraft;
+    if (!data.legalEntityName) data.legalEntityName = data.partnerName;
+    if (!data.businessRegistrationNumber && data.taxCode) data.businessRegistrationNumber = data.taxCode;
     if (editing) {
       const { organizationId, ...updates } = data;
       void organizationId;
@@ -134,8 +159,12 @@ export function PartnerMasterWorkspace() {
         partner.contactEmail,
         partner.contactPhone,
       ];
-      if (required.some((value) => !value?.trim()) || !/^\d{10}$/.test(partner.taxCode ?? "")) {
-        setNotice({ message: "Hoàn tất loại đối tác, pháp nhân, MST 10 số, đăng ký kinh doanh, địa chỉ, đại diện và thông tin liên hệ trước khi gửi onboarding.", error: true }); return;
+      void required;
+      const missing = onboardingFields.filter(({ key }) => !String(partner[key] ?? "").trim()).map(({ label }) => label);
+      if (partner.taxCode && !/^\d{10}$/.test(partner.taxCode)) missing.push("Mã số thuế đúng 10 số");
+      if (missing.length) {
+        openEdit(partner);
+        setNotice({ message: `Cần bổ sung trước khi gửi duyệt: ${missing.join(", ")}.`, error: true }); return;
       }
     }
     const note = onboardingStatus === "returned" ? window.prompt("Nêu lý do trả hồ sơ:")?.trim() : "";
@@ -169,10 +198,16 @@ export function PartnerMasterWorkspace() {
       </Panel>}
     {dialogOpen && <Dialog title={editing ? "Cập nhật hồ sơ master" : "Tạo partner master"} onClose={() => setDialogOpen(false)}>
       <form noValidate onSubmit={submitDraft} className="max-h-[78vh] space-y-4 overflow-y-auto pr-1">
-        <p className="rounded-lg border border-[#dce9e1] bg-[#f4f8f4] p-3 text-[11px] leading-5 text-[#687e75]">Tạo hoặc cập nhật master record không đồng nghĩa với chấp thuận onboarding, kích hoạt partner hoặc phê duyệt địa điểm.</p>
+        <p className="rounded-lg border border-[#dce9e1] bg-[#f4f8f4] p-3 text-[11px] leading-5 text-[#687e75]">Chỉ cần nhập các trường có dấu * để tạo hồ sơ. Các thông tin khác bổ sung sau, trước khi bấm “Gửi rà soát”.</p>
         <FormField label="Tổ chức quản lý"><select value={draft.organizationId} onChange={(e) => setField("organizationId", e.target.value)} className={textInputClass()} required disabled={Boolean(editing)}><option value="">Chọn tổ chức</option>{organizations.map((org) => <option key={org.id} value={org.id}>{org.organizationName} · {org.organizationCode}</option>)}</select></FormField>
          <fieldset className="rounded-xl border border-[#e0e9e3] p-3"><legend className="px-1 text-[10px] font-bold uppercase tracking-[.1em] text-[#528273]">Loại đối tác</legend><FormField label="Mô hình đối tác"><select value={draft.partnerTypeCode ?? ""} onChange={(e) => setField("partnerTypeCode", e.target.value)} className={textInputClass()}><option value="">Chọn mô hình</option><option value="COMPANY_OWNED">Công ty sở hữu</option><option value="FRANCHISE">Nhượng quyền</option><option value="MANAGED_OPERATOR">Đơn vị vận hành</option></select></FormField></fieldset>
-         {fieldGroups.map((group) => <fieldset key={group.title} className="rounded-xl border border-[#e0e9e3] p-3"><legend className="px-1 text-[10px] font-bold uppercase tracking-[.1em] text-[#528273]">{group.title}</legend><div className="grid gap-3 sm:grid-cols-2">{group.fields.map((field) => <div key={field.key} className={field.wide ? "sm:col-span-2" : ""}><FormField label={field.label}><input type={field.type ?? "text"} value={String(draft[field.key] ?? "")} onChange={(e) => setField(field.key, e.target.value)} required={field.required} maxLength={field.max ?? (field.key === "registeredAddress" ? 500 : 320)} inputMode={field.key === "taxCode" || field.key === "settlementAccountLast4" ? "numeric" : undefined} className={textInputClass()} /></FormField></div>)}</div>{group.title.startsWith("Thanh toán") && <p className="mt-2 text-[9px] text-[#9b7652]">Không nhập hoặc lưu toàn bộ số tài khoản. Chỉ cung cấp bốn số cuối.</p>}</fieldset>)}
+         {fieldGroups.map((group) => {
+           const fields = <div className="grid gap-3 sm:grid-cols-2">{group.fields.map((field) => <div key={field.key} className={field.wide ? "sm:col-span-2" : ""}><FormField label={`${field.label}${field.required ? " *" : ""}`} hint={field.onboarding && !field.required ? "Cần khi gửi duyệt" : undefined}><input type={field.type ?? "text"} value={String(draft[field.key] ?? "")} onChange={(e) => setField(field.key, e.target.value)} required={field.required} placeholder={field.placeholder} maxLength={field.max ?? (field.key === "registeredAddress" ? 500 : 320)} inputMode={field.key === "taxCode" || field.key === "settlementAccountLast4" ? "numeric" : undefined} className={textInputClass()} /></FormField></div>)}</div>;
+           const filled = group.fields.filter((field) => String(draft[field.key] ?? "").trim()).length;
+           return group.collapsible
+             ? <details key={group.title} className="rounded-xl border border-[#e0e9e3] p-3" open={Boolean(editing) && filled > 0}><summary className="cursor-pointer text-[11px] font-bold text-[#3f6f63]">{group.title} <span className="font-normal text-[#8a9b96]">· {filled}/{group.fields.length} đã nhập · có thể bổ sung sau</span></summary><div className="mt-3">{fields}</div>{group.title.startsWith("Tài khoản") && <p className="mt-2 text-[9px] text-[#9b7652]">Không nhập hoặc lưu toàn bộ số tài khoản. Chỉ cung cấp bốn số cuối.</p>}</details>
+             : <fieldset key={group.title} className="rounded-xl border border-[#cfe3d8] bg-[#fbfdfb] p-3"><legend className="px-1 text-[10px] font-bold uppercase tracking-[.1em] text-[#528273]">{group.title}</legend>{fields}</fieldset>;
+         })}
          {editing && <><FormField label="Ghi chú rà soát onboarding"><textarea value={reviewNote} onChange={(e) => setReviewNote(e.target.value)} maxLength={1000} className={`${textInputClass()} min-h-20`} /></FormField><FormField label="Trạng thái master"><select value={editing.status} onChange={(e) => update.mutate({ id: editing.id, data: { status: e.target.value as "active" | "suspended" } }, { onSuccess: () => refresh(editing.id) })} className={textInputClass()}><option value="active">Đang hoạt động</option><option value="suspended">Tạm ngưng</option></select></FormField></>}
         {notice.message && <Feedback message={notice.message} error={notice.error} />}
         <div className="sticky bottom-0 flex justify-end gap-2 border-t border-[#e4ece7] bg-white py-3"><ActionButton kind="secondary" onClick={() => setDialogOpen(false)}>Hủy</ActionButton><ActionButton type="submit" disabled={create.isPending || update.isPending}><SubmitLabel pending={create.isPending || update.isPending}>{editing ? "Lưu hồ sơ" : "Tạo hồ sơ"}</SubmitLabel></ActionButton></div>
