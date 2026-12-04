@@ -78,20 +78,15 @@ Supabase) — xem mục *Phương án dự phòng* ở cuối.
 
 ## Bước 4 — Cho GitHub tự build bản chạy
 
-1. Trên trang repository GitHub: **Settings → Secrets and variables →
-   Actions → New repository secret**. Tạo 2 secret:
+Không cần thêm secret nào trên GitHub: website đọc key Clerk từ máy chủ
+(biến `CLERK_PUBLISHABLE_KEY` trên Vibe) mỗi khi tải trang.
 
-   | Name | Secret |
-   |---|---|
-   | `VITE_CLERK_PUBLISHABLE_KEY` | `pk_live_…` (Bước 3.4) |
-   | `VITE_CLERK_PROXY_URL` | `https://<tên-miền-của-bạn>/api/__clerk` |
-
-2. Vào tab **Actions**. Nếu GitHub hỏi, bấm **I understand my workflows, go
-   ahead and enable them**.
-3. Chọn **Build release for Vibe Hosting** ở cột trái → **Run workflow** →
-   **Run workflow**.
-4. Đợi 5–10 phút. Dấu ✅ xanh là thành công. Lúc này repository có thêm nhánh
-   **`vibe-deploy`** (bấm nút chọn nhánh, cạnh chữ `main`, sẽ thấy).
+1. Vào tab **Actions** của repository. Nếu GitHub hỏi, bấm **I understand my
+   workflows, go ahead and enable them**.
+2. Chọn **Build release for Vibe Hosting** → **Run workflow** → **Run
+   workflow** (bấm một lần).
+3. Đợi 2–3 phút. Dấu ✅ xanh là thành công; repository có thêm nhánh
+   **`vibe-deploy`**.
 
 > Nếu thấy ❌ đỏ: bấm vào lần chạy → bấm bước bị đỏ → chụp màn hình phần chữ đỏ
 > gửi cho lập trình viên (hoặc gửi lại cho Claude). Không cần sửa gì trên host.
@@ -125,8 +120,9 @@ nhật `vibe-deploy`.
    |---|---|
    | `NODE_ENV` | `production` |
    | `DATABASE_URL` | chuỗi kết nối ở Bước 5.3 |
-   | `CLERK_PUBLISHABLE_KEY` | `pk_live_…` |
-   | `CLERK_SECRET_KEY` | `sk_live_…` |
+   | `CLERK_PUBLISHABLE_KEY` | `pk_…` (cùng một ứng dụng Clerk với secret key) |
+   | `CLERK_SECRET_KEY` | `sk_…` |
+   | `CLERK_PROXY_URL` | *(chỉ khi đã có tên miền và bật proxy ở Clerk)* `https://<tên-miền>/api/__clerk` |
    | `PLATFORM_ADMIN_EMAIL` | email Super Admin (Bước 1.6) |
    | `AUTO_INIT_DATABASE` | `true` *(chỉ cho lần chạy đầu)* |
 
