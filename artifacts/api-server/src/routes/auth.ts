@@ -302,7 +302,12 @@ router.get(
   "/v1/access/roles",
   requirePermission("access.manage", { platformOnly: true }),
   (_req, res) => {
-    res.json(ListAccessRolesResponse.parse(builtInRoles));
+    res.json(ListAccessRolesResponse.parse(builtInRoles.map((role) => ({
+      code: role.roleCode,
+      name: role.roleName,
+      portalType: role.portalType,
+      scopeType: role.scopeType,
+    }))));
   },
 );
 

@@ -347,7 +347,9 @@
   background: linear-gradient(180deg, #3aa18b, #1a696c);
   content: "";
 }
-.wc-superadmin .module-heading :is(.inline-flex, .wc-eyebrow) {
+/* Badges/eyebrows only: buttons and links keep their own colours, otherwise
+   filled (teal) action buttons render teal-on-teal and look blank. */
+.wc-superadmin .module-heading :is(.inline-flex:not(button):not(a), .wc-eyebrow) {
   color: #216c68;
 }
 .wc-superadmin .module-heading .wc-eyebrow {

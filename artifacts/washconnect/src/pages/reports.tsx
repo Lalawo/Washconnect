@@ -103,6 +103,12 @@ export default function Reports() {
     },
   });
   const report = reportQuery.data;
+  // Show the period the user selected (YYYY-MM-DD) as dd/MM/yyyy, not raw API timestamps.
+  const displayDate = (value: string) => {
+    const [year, month, day] = value.slice(0, 10).split("-");
+    return year && month && day ? `${day}/${month}/${year}` : value;
+  };
+  const periodLabel = `${displayDate(filters.from)} – ${displayDate(filters.to)}`;
   const summary = report?.summary;
   const activeView = reportViews.find((item) => item.id === view) ?? reportViews[0];
   const visibleViews = superAdmin ? reportViews : reportViews.filter((item) => item.id === "platform");
@@ -184,7 +190,7 @@ export default function Reports() {
   const exportReport = () => {
     if (!report) return;
     const rows: (string | number | null | undefined)[][] = [
-      ["Báo cáo hoạt động WashConnect", `${report.from} – ${report.to}`],
+      ["Báo cáo hoạt động WashConnect", periodLabel],
       ["Chỉ số", "Giá trị"],
       ["Giá trị phiên hoàn tất (VND)", report.summary.revenue],
       ["Tiền đã thu (VND)", report.summary.grossCollected],
@@ -225,7 +231,7 @@ export default function Reports() {
         branch.onlineDevices, branch.totalDevices,
       ]),
     ];
-    csvDownload(`washconnect-bi-${report.from}-${report.to}.csv`, rows);
+    csvDownload(`washconnect-bi-${filters.from}-${filters.to}.csv`, rows);
   };
 
   return (
@@ -277,7 +283,7 @@ export default function Reports() {
       ) : report && summary ? (
         <>
           {(view === "platform" || view === "revenue" || view === "customers" || view === "programs") && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            <MetricCard label="Giá trị phiên hoàn tất" value={formatMoney(summary.revenue)} note={`${report.from} – ${report.to}`} color="green" />
+            <MetricCard label="Giá trị phiên hoàn tất" value={formatMoney(summary.revenue)} note={periodLabel} color="green" />
             {(view === "platform" || view === "revenue") && <>
               <MetricCard label="Tiền đã thu" value={formatMoney(summary.grossCollected)} note="Giao dịch thanh toán đã ghi nhận" color="blue" />
               <MetricCard label="Tiền hoàn đã ghi nhận" value={formatMoney(summary.refunds)} note="Không tính yêu cầu hoàn đang chờ" color="rose" />
