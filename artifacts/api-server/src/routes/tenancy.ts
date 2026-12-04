@@ -1558,6 +1558,7 @@ router.post(
             assignmentStatus: "draft",
           });
         }
+        const legacyBranchId = await provisionOperationalBranch(tx, created);
         await tx.insert(siteSetupProgressTable).values({
           locationId: created.id,
           currentStep: 1,
@@ -1570,7 +1571,7 @@ router.post(
           reason: "Location created",
           changedBy: context.user.id,
         });
-        return [created];
+        return [{ ...created, legacyBranchId }];
       });
       await recordTenancyAudit(
         context,
@@ -1595,6 +1596,31 @@ router.post(
   },
 );
 
+
+// Every location needs an operational branch: visits, shifts, devices and the
+// launch checklist are keyed on it. New sites get one automatically (closed
+// until launch approval governs operation).
+type TenancyTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
+async function provisionOperationalBranch(
+  tx: TenancyTx,
+  location: typeof locationsTable.$inferSelect,
+) {
+  if (location.legacyBranchId) return location.legacyBranchId;
+  const [branch] = await tx.insert(branchesTable).values({
+    name: location.locationName,
+    address: location.address || location.locationName,
+    status: "closed",
+    totalBoxes: location.plannedBayCount ?? 0,
+    availableBoxes: 0,
+    lat: location.latitude == null ? null : String(location.latitude),
+    lng: location.longitude == null ? null : String(location.longitude),
+  }).returning({ id: branchesTable.id });
+  await tx.update(locationsTable)
+    .set({ legacyBranchId: branch.id, updatedAt: new Date() })
+    .where(eq(locationsTable.id, location.id));
+  return branch.id;
+}
+
 router.post(
   "/v1/tenancy/locations/sync-branches",
   requirePermission("tenancy.write", { platformOnly: true }),
@@ -1617,6 +1643,12 @@ router.post(
             updatedAt: new Date(),
           },
         });
+        synced += 1;
+      }
+      // Give locations created without an operational branch their own one.
+      const unlinked = await db.select().from(locationsTable).where(isNull(locationsTable.legacyBranchId));
+      for (const location of unlinked) {
+        await db.transaction((tx) => provisionOperationalBranch(tx, location));
         synced += 1;
       }
       await recordTenancyAudit(
