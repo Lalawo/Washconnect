@@ -230,6 +230,9 @@ export default function Operations({
   const [search, setSearch] = useState("");
   const [arrivalOpen, setArrivalOpen] = useState(false);
   const [overrideOpen, setOverrideOpen] = useState(false);
+  const [exitOpen, setExitOpen] = useState(false);
+  const [exitPlate, setExitPlate] = useState("");
+  const [exitKeys, setExitKeys] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
   const [toast, setToast] = useState("");
   const [draft, setDraft] = useState<VisitDraft>(emptyDraft);
@@ -501,11 +504,16 @@ export default function Operations({
     try {
       const updated = await actionMutation.mutateAsync({
         id: selected.id,
-        data: { action, ...(exitOverrideReason ? { exitOverrideReason } : {}) },
+        data: {
+          action,
+          ...(exitOverrideReason ? { exitOverrideReason } : {}),
+          ...(action === "exit" ? { exitPlate: exitPlate.trim().toUpperCase(), keysReturned: exitKeys } : {}),
+        },
       });
       updateCache(updated);
       setOverrideOpen(false);
       setOverrideReason("");
+      if (action === "exit") setExitOpen(false);
       setToast(
         action === "mark_paid"
           ? "Đã ghi nhận đã thu tiền. Chưa kết nối cổng thanh toán."
@@ -914,7 +922,7 @@ export default function Operations({
                   </div>
                   {selected.reworkCount > 0 && <div className="mt-2 flex items-center gap-1.5 text-xs text-amber-700"><RefreshCw className="h-3.5 w-3.5" />Đã làm lại {selected.reworkCount} lần · không tạo phí mới</div>}
                   <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-                    {stageAction && stageLabel && <Button disabled={busy || !selected.orderConfirmed} onClick={() => void applyAction(stageAction)} className="h-9 gap-2 bg-slate-900 text-white hover:bg-slate-800" data-testid="button-advance-stage">{stageLabel}<ArrowRight className="h-3.5 w-3.5" /></Button>}
+                    {stageAction && stageLabel && <Button disabled={busy || !selected.orderConfirmed} onClick={() => { if (stageAction === "exit") { setExitPlate(""); setExitKeys(false); setExitOpen(true); } else void applyAction(stageAction); }} className="h-9 gap-2 bg-slate-900 text-white hover:bg-slate-800" data-testid="button-advance-stage">{stageLabel}<ArrowRight className="h-3.5 w-3.5" /></Button>}
                     {selected.status === "quality" && <Button disabled={busy} onClick={() => void applyAction("rework")} variant="outline" className="h-9 gap-2 border-amber-300 text-amber-800 hover:bg-amber-50" data-testid="button-rework"><RefreshCw className="h-3.5 w-3.5" />Yêu cầu làm lại</Button>}
                     {selected.orderConfirmed && !selected.paid && selected.paymentMethod !== "package" && selected.paymentMethod !== "corporate" && <Button disabled={busy} onClick={() => void applyAction("mark_paid")} variant="outline" className="h-9 gap-2 border-emerald-300 text-emerald-800 hover:bg-emerald-50" data-testid="button-mark-paid"><CheckCircle2 className="h-4 w-4" />Ghi nhận đã thu tiền</Button>}
                     {selected.paid && <span className="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-50 px-3 text-xs font-semibold text-emerald-800"><CheckCircle2 className="h-4 w-4" />Đã đủ điều kiện thanh toán</span>}
@@ -1003,6 +1011,19 @@ export default function Operations({
             <div className="flex justify-end gap-2 border-t border-slate-100 pt-4">
               <Button variant="outline" onClick={() => setArrivalOpen(false)} data-testid="button-cancel-arrival">Hủy</Button>
               <Button disabled={busy || !arrivalDraft.plate.trim() || (arrivalDraft.customerKind === "customer" && !arrivalDraft.customerId)} onClick={() => void createArrival()} className="gap-2 bg-blue-700 text-white hover:bg-blue-800" data-testid="button-create-arrival"><Plus className="h-4 w-4" />Thêm vào hàng chờ</Button>
+            </div>
+          </div>
+        </Modal>
+      )}
+      {exitOpen && selected && (
+        <Modal title="Trả xe cho khách" subtitle={`Đối chiếu biển số trước khi xe rời trạm · ${selected.plate}`} onClose={() => setExitOpen(false)}>
+          <div className="space-y-4">
+            <Field label="Biển số xe ra"><Input autoFocus value={exitPlate} placeholder={selected.plate} onChange={(event) => setExitPlate(event.target.value.toUpperCase())} data-testid="input-exit-plate" /></Field>
+            <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={exitKeys} onChange={(event) => setExitKeys(event.target.checked)} data-testid="checkbox-keys-returned" />Đã trả chìa khóa / đồ cá nhân cho khách</label>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setExitOpen(false)}>Quay lại</Button>
+              <Button variant="outline" onClick={() => { setExitOpen(false); setOverrideOpen(true); }} className="border-amber-300 text-amber-800">Trả xe ngoại lệ</Button>
+              <Button disabled={busy || !exitPlate.trim() || !exitKeys} onClick={() => void applyAction("exit")} className="bg-slate-900 text-white hover:bg-slate-800" data-testid="button-confirm-exit">Xác nhận xe ra</Button>
             </div>
           </div>
         </Modal>

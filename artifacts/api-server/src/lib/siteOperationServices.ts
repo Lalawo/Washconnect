@@ -41,7 +41,8 @@ export async function syncSiteOperationServices(branchId: number) {
     for (const [index, service] of services.entries()) {
       const price = prices.find((record) => record.catalogItemId === service.id);
       if (!price) continue;
-      offered.push(service.code);
+      const code = service.code.toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+      offered.push(code);
       const values = {
         name: service.name,
         description: service.description ?? "",
@@ -54,9 +55,9 @@ export async function syncSiteOperationServices(branchId: number) {
         updatedAt: new Date(),
       };
       const [existing] = await tx.select({ id: washServicesTable.id }).from(washServicesTable)
-        .where(and(eq(washServicesTable.branchId, branchId), eq(washServicesTable.code, service.code))).limit(1);
+        .where(and(eq(washServicesTable.branchId, branchId), eq(washServicesTable.code, code))).limit(1);
       if (existing) await tx.update(washServicesTable).set(values).where(eq(washServicesTable.id, existing.id));
-      else await tx.insert(washServicesTable).values({ ...values, branchId, code: service.code });
+      else await tx.insert(washServicesTable).values({ ...values, branchId, code });
     }
     await tx.update(washServicesTable).set({ isActive: false, updatedAt: new Date() }).where(and(
       eq(washServicesTable.branchId, branchId),

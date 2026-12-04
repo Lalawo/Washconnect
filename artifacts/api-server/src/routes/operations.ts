@@ -1053,6 +1053,7 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
 });
 
 router.post("/operations/visits/:id/actions", async (req, res): Promise<void> => {
+  let exitBlockers: string[] = [];
   const params = ApplyOperationVisitActionParams.safeParse(req.params);
   if (!params.success) {
     res.status(400).json({ error: params.error.message });
@@ -1205,7 +1206,7 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
         );
         if (!canOverride) return { error: "permission_denied" as const };
       }
-      if (blockers.length > 0 && !overrideRequested) return { error: "exit_blocked" as const };
+      if (blockers.length > 0 && !overrideRequested) { exitBlockers = blockers; return { error: "exit_blocked" as const }; }
       patch.status = "exited";
       patch.exitedAt = new Date();
       eventType = blockers.length === 0 && !overrideRequested ? "exit" : "exit_override";
@@ -1454,7 +1455,8 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
         : result.error === "recipient_required"
           ? 400
           : 409;
-    res.status(statusCode).json({ error: messages[result.error] });
+    const detail = result.error === "exit_blocked" && exitBlockers.length ? ` ${exitBlockers.join(" ")}` : "";
+    res.status(statusCode).json({ error: messages[result.error] + detail, ...(exitBlockers.length ? { blockers: exitBlockers } : {}) });
     return;
   }
   const response = await getOperationVisitView(result.id);
