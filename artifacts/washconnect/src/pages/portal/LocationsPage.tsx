@@ -504,6 +504,17 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
     setEditStatus(location.status);
     setEditStatusReason("");
   };
+  // /locations?edit=<id> (e.g. from site setup) opens the edit dialog directly.
+  useEffect(() => {
+    const editId = routeParams.get("edit");
+    if (!editId || !locationsQuery.data) return;
+    const target = locationsQuery.data.find((location) => location.id === editId);
+    if (target) openEdit(target);
+    const next = new URLSearchParams(routeSearch);
+    next.delete("edit");
+    setLocation(`/locations${next.size ? `?${next.toString()}` : ""}`, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locationsQuery.data, routeSearch]);
 
   const syncBranches = () => {
     setNotice({ message: "" });

@@ -381,21 +381,71 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
     ...(admin ? [{ id: "catalog" as const, label: "Danh mục mẫu rửa", count: washModels.length }] : []),
   ];
 
+  const stepOrder: Tab[] = ["site", "models", "services", "pricing", "payments", "bays", "hours", "staff", "workflow", "launch"];
+  const stepMeta: Record<Tab, { title: string; hint: string }> = {
+    site: { title: "Thông tin trạm", hint: "Kiểm tra tên, địa chỉ, Google Maps và người liên hệ. Nếu cần sửa, mở hồ sơ địa điểm." },
+    models: { title: "Mô hình rửa & loại xe", hint: "Chọn mô hình rửa trạm sử dụng, bấm Lưu; sau đó tick loại xe được phục vụ cho từng mô hình." },
+    services: { title: "Dịch vụ & tiện ích", hint: "Chọn các dịch vụ trạm cung cấp từ danh mục trung tâm rồi bấm Lưu." },
+    pricing: { title: "Giá dịch vụ", hint: "Mỗi dịch vụ cần một giá đã duyệt. Giá do đối tác đề xuất sẽ chờ Super Admin duyệt." },
+    payments: { title: "Thanh toán", hint: "Bật các phương thức thanh toán trạm nhận (tiền mặt, chuyển khoản, QR…)." },
+    bays: { title: "Khu vực, khoang & thiết bị", hint: "Tạo ít nhất một khu vực và một khoang rửa cho mỗi mô hình. Khoang tự động/tự phục vụ cần gắn máy." },
+    hours: { title: "Giờ hoạt động", hint: "Nhập giờ mở/đóng cửa cho đủ 7 ngày hoặc đánh dấu ngày nghỉ." },
+    staff: { title: "Nhân sự", hint: "Phân công quản lý trạm và nhân viên. Tài khoản phải đăng ký trước khi được phân công." },
+    workflow: { title: "Quy trình & QC", hint: "Quy trình rửa và tiêu chí kiểm tra chất lượng lấy theo mô hình rửa đã chọn." },
+    launch: { title: "Checklist & phê duyệt khai trương", hint: "Hoàn tất checklist, gửi duyệt; trạm chỉ nhận xe sau khi Super Admin phê duyệt." },
+    catalog: { title: "Danh mục mẫu rửa (Super Admin)", hint: "Tạo mô hình rửa của mạng lưới từ mô hình nền tảng đã duyệt." },
+  };
+  const stepIndex = stepOrder.indexOf(tab);
+  const goStep = (offset: number) => {
+    const next = stepOrder[Math.min(stepOrder.length - 1, Math.max(0, (stepIndex < 0 ? 0 : stepIndex) + offset))];
+    setNotice({ message: "" });
+    setTab(next);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const configurationStep = tab === "models" || tab === "bays" || tab === "hours";
+  const saveStep = (andContinue: boolean) => {
+    if (configurationStep) {
+      if (!locationId || !configurationValid) {
+        setNotice({ message: "Kiểm tra giờ hoạt động, mã khu vực và liên kết khoang rửa trước khi lưu.", error: true });
+        return;
+      }
+      updateConfiguration.mutate({ locationId, data: { washModels: modelAssignments, operatingHours: hours, zones, lanes, bays } }, {
+        onSuccess: () => {
+          void client.invalidateQueries({ queryKey: getGetLocationConfigurationQueryKey(locationId) });
+          void client.invalidateQueries();
+          setNotice({ message: "Đã lưu." });
+          if (andContinue) goStep(1);
+        },
+        onError: (error) => setNotice({ message: `Không thể lưu. ${errorText(error)}`, error: true }),
+      });
+    } else if (tab === "services") {
+      updateServiceAssignments.mutate({ locationId, data: { assignments: serviceAssignments } }, {
+        onSuccess: () => {
+          void client.invalidateQueries();
+          setNotice({ message: "Đã lưu dịch vụ." });
+          if (andContinue) goStep(1);
+        },
+        onError: (error) => setNotice({ message: `Không thể lưu dịch vụ. ${errorText(error)}`, error: true }),
+      });
+    } else if (andContinue) {
+      goStep(1);
+    }
+  };
+  const savingStep = updateConfiguration.isPending || updateServiceAssignments.isPending;
+
   return (
     <Module>
       <PageHeading
         eyebrow="Quản trị mạng lưới / địa điểm"
         title="Cấu hình trạm rửa"
-        description="Quản lý mô hình rửa, lịch mở cửa, khu vực, làn xe, khoang rửa và lịch sử trạng thái trong đúng phạm vi được cấp."
+        description="Làm lần lượt 10 bước bên trái. Mỗi bước có nút Lưu; tiến độ được ghi lại để làm tiếp sau."
         action={
           <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
             <select value={locationId} onChange={(event) => { setLocationId(event.target.value); setNotice({ message: "" }); }} className={`${textInputClass()} sm:min-w-64`} aria-label="Chọn địa điểm" data-testid="select-setup-location">
               <option value="">Chọn địa điểm</option>
               {locations.map((location) => <option key={location.id} value={location.id}>{location.locationName} · {location.locationCode}</option>)}
             </select>
-            <ActionButton onClick={saveConfiguration} disabled={!locationId || !configurationValid || updatePending || configurationQuery.isLoading || configurationQuery.isError} testId="button-save-location-configuration">
-              <Save className="h-4 w-4" /><SubmitLabel pending={updatePending}>Lưu cấu hình</SubmitLabel>
-            </ActionButton>
+            {admin && <ActionButton kind="secondary" onClick={() => setTab("catalog")} testId="button-open-wash-model-catalog"><Settings2 className="h-4 w-4" />Danh mục mẫu rửa</ActionButton>}
           </div>
         }
       />
@@ -409,18 +459,23 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
             : (
               <>
                 {selectedLocation && <Panel className="mb-5 flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between"><div><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#6e8984]">Địa điểm đang cấu hình</p><h2 className="mt-1 text-lg font-semibold text-[#2e4648]">{selectedLocation.locationName}</h2><p className="mt-1 font-mono text-xs text-[#82918f]">{selectedLocation.locationCode} · {selectedLocation.address || "Chưa có địa chỉ"}</p></div><div className="flex flex-wrap gap-2"><StatusTag value={selectedLocation.status} /><span className="rounded-full border border-[#dce7e5] bg-[#f7faf8] px-3 py-1 text-[10px] font-semibold text-[#687d78]">{modelAssignments.filter((item) => item.enabled && item.status === "active").length} mô hình rửa đang bật</span></div></Panel>}
-                 {selectedLocation && <SiteSetupWorkflow locationId={selectedLocation.id} locationName={selectedLocation.locationName} canCreateTemplate={admin} onStep={setTab} />}
-                {selectedLocation && <div className="mb-4 flex items-center gap-2 text-[10px] text-[#6f8580]"><span className="rounded-full bg-[#e8f2ed] px-2.5 py-1 font-bold uppercase tracking-wider text-[#37766a]">Phạm vi trạm</span><span>Danh mục dịch vụ, phương tiện, giá và quy trình thuộc cấu hình trung tâm; chỉ nội dung có API mới có thể chỉnh tại đây.</span></div>}
                 {configurationQuery.isLoading ? <Panel><QueryState loading onRetry={() => void configurationQuery.refetch()} /></Panel>
                   : configurationQuery.isError ? <Panel><QueryState loading={false} error={configurationQuery.error} onRetry={() => void configurationQuery.refetch()} /></Panel>
                     : (
+                      <div className="grid gap-5 lg:grid-cols-[250px_minmax(0,1fr)]">
+                        <aside className="lg:sticky lg:top-4 lg:self-start">
+                          {selectedLocation && <SiteSetupWorkflow section="stepper" activeTab={tab} locationId={selectedLocation.id} locationName={selectedLocation.locationName} canCreateTemplate={admin} onStep={setTab} />}
+                        </aside>
                       <Panel className="overflow-hidden">
-                        <nav className="flex gap-1 overflow-x-auto border-b border-[#e4ece9] bg-[#f8fbf9] p-2" aria-label="Cấu hình trạm">
-                          {tabItems.map((item) => <button type="button" key={item.id} onClick={() => setTab(item.id)} className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition ${tab === item.id ? "bg-white text-[#176c70] shadow-sm" : "text-[#718481] hover:bg-white/70"}`} data-testid={`setup-tab-${item.id}`}>{item.label}{item.count !== undefined && <span className="rounded-full bg-[#edf5f2] px-1.5 py-0.5 font-mono text-[10px]">{item.count}</span>}</button>)}
-                        </nav>
+                        <header className="flex items-start gap-3 border-b border-[#e4ece9] bg-[#f8fbf9] px-4 py-4 sm:px-6">
+                          {stepIndex >= 0 && <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#1d6867] text-xs font-bold text-white">{stepIndex + 1}</span>}
+                          <div><h2 className="text-base font-semibold text-[#26403f]">{stepMeta[tab].title}</h2><p className="mt-0.5 text-xs leading-5 text-[#6f8580]">{stepMeta[tab].hint}</p></div>
+                        </header>
                         <div className="p-4 sm:p-6">
                            {tab === "site" && <section data-testid="setup-group-site-information">
-                             <SectionIntro title="Thông tin trạm" description="Thông tin nhận dạng và trạng thái đọc trực tiếp từ hồ sơ địa điểm. Các trường này chưa thể sửa trong cấu hình trạm." />
+                             {selectedLocation && <details className="mb-4 rounded-xl border border-[#e2ebe7] bg-white p-4"><summary className="cursor-pointer text-xs font-semibold text-[#30494a]">Bắt đầu nhanh: áp dụng mẫu cấu hình của trạm khác</summary><div className="mt-3"><SiteSetupWorkflow section="templates" locationId={selectedLocation.id} locationName={selectedLocation.locationName} canCreateTemplate={admin} onStep={setTab} /></div></details>}
+                             {selectedLocation && <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d7e8df] bg-[#f6fbf8] p-4"><div><p className="text-sm font-semibold text-[#2e4648]">{selectedLocation.locationName}</p><p className="mt-0.5 text-xs text-[#6f8580]">{selectedLocation.address || "Chưa có địa chỉ"} · {selectedLocation.contactName || "chưa có người liên hệ"} {selectedLocation.contactPhone ? `· ${selectedLocation.contactPhone}` : ""}</p></div><Link href={`/locations?edit=${selectedLocation.id}`} className="inline-flex min-h-9 items-center rounded-lg border border-[#cfe0d9] bg-white px-3 text-xs font-semibold text-[#3f8277] hover:bg-[#eef7f2]">Sửa hồ sơ địa điểm</Link></div>}
+                             <details className="group"><summary className="mb-3 cursor-pointer text-xs font-semibold text-[#3f8277]">Xem toàn bộ hồ sơ trạm</summary>
                              {selectedLocation && <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{[
                                ["Mã địa điểm", selectedLocation.locationCode],
                                ["Tên địa điểm", selectedLocation.locationName],
@@ -447,7 +502,8 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
                                ["Mã chi nhánh thiết bị", selectedLocation.legacyBranchId ? String(selectedLocation.legacyBranchId) : "Chưa liên kết"],
                              ].map(([label, value]) => <div key={label} className="rounded-xl border border-[#e2ebe7] bg-[#fbfdfb] p-4"><p className="text-[10px] font-bold uppercase tracking-wider text-[#82918f]">{label}</p><p className="mt-2 break-words text-sm font-semibold text-[#354b4d]" data-testid={`site-info-${label.toLowerCase().replaceAll(" ", "-")}`}>{value}</p></div>)}</div>}
                               {selectedLocation?.googleMapsUrl && <a href={selectedLocation.googleMapsUrl} target="_blank" rel="noreferrer" className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#cfe0d9] bg-white px-3 py-2 text-xs font-semibold text-[#3f8277] hover:bg-[#eef7f2]"><MapPin className="h-3.5 w-3.5"/>Mở vị trí Google Maps</a>}
-                           </section>}
+                           </details>
+                             </section>}
                            {tab === "services" && <section data-testid="setup-group-services">
                              <SectionIntro title="Dịch vụ và tiện ích được cung cấp tại trạm" description="Danh mục tên và mô tả do Super Admin quản lý tập trung. Tại đây, đối tác chỉ gán, bật/tắt và đặt ngày hiệu lực cho địa điểm đang được cấp quyền; giá được quản lý ở phần riêng." />
                              <div className="mb-5 rounded-xl border border-[#cfe1dc] bg-[#f4faf7] p-4">
@@ -483,7 +539,21 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
                            </section>}
                            {tab === "payments" && <PaymentSetupPanel locationId={locationId} />}
                             {tab === "staff" && selectedLocation && <SiteStaffPanel locationId={selectedLocation.id} />}
-                           {tab === "workflow" && <UnavailableSetupGroup title="Quy trình & kiểm tra chất lượng" description="Mẫu quy trình và checklist QC được quản lý tập trung; cấu hình gắn mẫu theo trạm chưa được API hỗ trợ." />}
+                           {tab === "workflow" && <section data-testid="setup-group-workflow">
+                             {modelAssignments.filter((item) => item.enabled).length === 0 ? <div className="rounded-lg border border-dashed border-[#d6e4df] p-6 text-center text-xs text-[#82918f]">Chưa có mô hình rửa đang bật. Hoàn tất bước 2 trước.</div>
+                               : <div className="space-y-4">{modelAssignments.filter((item) => item.enabled).map((item) => {
+                                 const model = washModels.find((entry) => entry.id === item.washModelId);
+                                 const platform = (platformWashModelsQuery.data ?? []).find((entry) => entry.modelCode === model?.platformModelCode);
+                                 return <div key={item.washModelId} className="rounded-xl border border-[#e2ebe7] bg-white p-4">
+                                   <p className="text-sm font-semibold text-[#354b4d]">{model?.modelName ?? "Mô hình"} <span className="font-mono text-[10px] text-[#899a97]">{model?.platformModelCode}</span></p>
+                                   {!platform ? <p className="mt-2 text-xs text-[#82918f]">Quy trình và tiêu chí QC do Super Admin quản lý theo mô hình nền tảng.</p> : <div className="mt-3 grid gap-4 md:grid-cols-2">
+                                     <div><p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#6e8984]">Các bước quy trình</p><ol className="space-y-1.5">{(platform.workflowTemplates ?? []).filter((step) => step.status === "active").sort((x, y) => x.sequence - y.sequence).map((step) => <li key={step.stepCode} className="flex gap-2 text-xs text-[#4b625f]"><span className="font-mono text-[#8aa09a]">{step.sequence}.</span>{step.stepName}{step.durationMinutes ? <span className="text-[#9aa8a3]"> · {step.durationMinutes} phút</span> : null}</li>)}</ol></div>
+                                     <div><p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-[#6e8984]">Tiêu chí kiểm tra chất lượng</p><ul className="space-y-1.5">{(platform.qcTemplates ?? []).filter((check) => check.status === "active").sort((x, y) => x.sequence - y.sequence).map((check) => <li key={check.checkCode} className="text-xs text-[#4b625f]">✓ {check.checkName}{check.acceptanceCriteria ? <span className="block pl-4 text-[10px] text-[#8a9b96]">{check.acceptanceCriteria}</span> : null}</li>)}</ul></div>
+                                   </div>}
+                                 </div>;
+                               })}</div>}
+                             <p className="mt-4 rounded-lg bg-[#f4faf7] p-3 text-xs text-[#617773]">Sau khi chạy thử quy trình tại trạm, đánh dấu mục “Quy trình rửa & QC” là hoàn tất ở bước 10.</p>
+                           </section>}
                            {tab === "launch" && <section data-testid="setup-group-launch-checklist">
                               <SiteLaunchApprovalPanel key={locationId} locationId={locationId} admin={admin} />
                               <SectionIntro title="Checklist khai trương" description="Checklist từng mục, người phụ trách, hạn và lịch sử được lưu trong Site Development." />
@@ -500,13 +570,13 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
                               const model = washModels.find((entry) => entry.id === item.washModelId);
                               return <div key={`${item.washModelId}-${item.effectiveFrom}-${index}`} className="grid gap-3 rounded-xl border border-[#e2ebe7] bg-white p-3 sm:grid-cols-[1fr_150px_140px_auto] sm:items-center"><div><p className="text-sm font-semibold text-[#354b4d]">{model?.modelName ?? "Mẫu rửa không khả dụng"}</p><p className="font-mono text-[10px] text-[#8a9a96]">{model?.modelCode ?? item.washModelId}</p></div><label className="flex items-center gap-2 text-xs text-[#617773]"><input type="checkbox" checked={item.enabled} onChange={(event) => setModelAssignments((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, enabled: event.target.checked, status: event.target.checked ? "active" : row.status } : row))} />Bật tại trạm</label><input type="date" value={item.effectiveFrom} onChange={(event) => setModelAssignments((rows) => rows.map((row, rowIndex) => rowIndex === index ? { ...row, effectiveFrom: event.target.value } : row))} className={textInputClass()} aria-label="Ngày hiệu lực mẫu rửa" /><button type="button" onClick={() => setModelAssignments((rows) => rows.filter((_, rowIndex) => rowIndex !== index))} className="rounded-lg p-2 text-[#a45c4e] hover:bg-[#fff3ef]" aria-label="Gỡ mô hình rửa"><Trash2 className="h-4 w-4" /></button></div>;
                             }) : <div className="rounded-lg border border-dashed border-[#d6e4df] p-5 text-center text-xs text-[#82918f]">Chưa gắn mô hình rửa cho trạm.</div>}</div>
-                             <section className="rounded-xl border border-[#d7e8df] bg-[#f6fbf8] p-5 text-xs leading-5 text-[#5d756f]" data-testid="setup-vehicle-types-hint"><h3 className="font-semibold text-[#30494a]">Loại phương tiện</h3><p className="mt-1">Loại xe được phục vụ cấu hình theo từng mô hình rửa ở khung <b>“Loại xe tương thích”</b> phía trên (chọn loại xe rồi bấm <b>Lưu lựa chọn</b>). Danh sách loại xe lấy từ cấu hình mô hình nền tảng.</p></section>
+                             <div className="rounded-xl border border-[#d7e8df] bg-[#f6fbf8] p-4"><p className="mb-2 text-xs font-semibold text-[#30494a]">Loại xe được phục vụ</p><p className="mb-3 text-[11px] text-[#6f8580]">Sau khi lưu mô hình rửa, chọn loại xe cho từng mô hình rồi bấm “Lưu lựa chọn”.</p>{selectedLocation && <SiteSetupWorkflow section="vehicles" locationId={selectedLocation.id} locationName={selectedLocation.locationName} canCreateTemplate={admin} onStep={setTab} />}</div>
                              </>}
                              {tab === "hours" && <>
                             <div className="mb-3 flex items-center gap-2"><Clock3 className="h-4 w-4 text-[#43827d]" /><h4 className="font-semibold text-[#354b4d]">Lịch mở cửa theo tuần</h4></div>
                             <div className="overflow-x-auto rounded-lg border border-[#e2ebe7]"><table className="w-full min-w-[780px] text-left"><thead><tr className="bg-[#f2f7f5] text-[10px] uppercase tracking-[.12em] text-[#718481]"><th className="px-4 py-3">Ngày</th><th className="px-4 py-3">Mở cửa</th><th className="px-4 py-3">Đóng cửa</th><th className="px-4 py-3">Đóng cả ngày</th><th className="px-4 py-3">Hiệu lực từ</th></tr></thead><tbody className="divide-y divide-[#edf1ef]">{days.map(({ value, label }) => { const item = hours.find((row) => row.dayOfWeek === value); if (!item) return null; return <tr key={value}><td className="px-4 py-3 text-sm font-semibold text-[#405a57]">{label}</td><td className="px-4 py-3"><input type="time" value={item.opensAt ?? ""} disabled={item.isClosed} onChange={(event) => setHour(value, { opensAt: event.target.value || null })} className={`${textInputClass()} max-w-36`} aria-label={`${label} mở cửa`} /></td><td className="px-4 py-3"><input type="time" value={item.closesAt ?? ""} disabled={item.isClosed} onChange={(event) => setHour(value, { closesAt: event.target.value || null })} className={`${textInputClass()} max-w-36`} aria-label={`${label} đóng cửa`} /></td><td className="px-4 py-3"><input type="checkbox" checked={item.isClosed} onChange={(event) => setHour(value, { isClosed: event.target.checked, opensAt: event.target.checked ? null : item.opensAt, closesAt: event.target.checked ? null : item.closesAt })} aria-label={`${label} đóng cả ngày`} /></td><td className="px-4 py-3"><input type="date" value={item.effectiveFrom} onChange={(event) => setHour(value, { effectiveFrom: event.target.value })} className={`${textInputClass()} max-w-44`} aria-label={`${label} ngày hiệu lực`} /></td></tr>; })}</tbody></table></div>
                             {!configurationValid && <p className="mt-3 text-xs text-[#a45c4e]">Hãy nhập giờ mở/đóng hợp lệ hoặc đánh dấu ngày nghỉ trước khi lưu.</p>}
-                             <UnavailableSetupGroup title="Công suất phục vụ" description="API chưa có trường công suất hoặc năng lực theo khung giờ; chưa thể cấu hình tại đây." />
+                             <p className="mt-4 rounded-lg bg-[#f4faf7] p-3 text-xs text-[#617773]">Công suất dự kiến: <b>{selectedLocation?.expectedDailyCapacity ?? "chưa nhập"}</b> xe/ngày · {selectedLocation?.plannedBayCount ?? 0} khoang dự kiến (chỉnh trong hồ sơ địa điểm).</p>
                              </>}
                           </section>}
 
@@ -535,7 +605,16 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
                                   : <QueryState loading={false} onRetry={() => void washModelsQuery.refetch()} empty emptyTitle="Chưa có mô hình rửa" />}
                           </section>}
                         </div>
+                        <footer className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 border-t border-[#e4ece9] bg-white/95 px-4 py-3 backdrop-blur sm:px-6">
+                          <ActionButton kind="secondary" onClick={() => goStep(-1)} disabled={stepIndex <= 0} testId="button-setup-previous">← Bước trước</ActionButton>
+                          <div className="flex flex-wrap gap-2">
+                            {(configurationStep || tab === "services") && <ActionButton kind="secondary" onClick={() => saveStep(false)} disabled={savingStep || !locationId} testId="button-setup-save"><Save className="h-4 w-4" /><SubmitLabel pending={savingStep}>Lưu</SubmitLabel></ActionButton>}
+                            {stepIndex >= 0 && stepIndex < stepOrder.length - 1 && <ActionButton onClick={() => saveStep(true)} disabled={savingStep || !locationId} testId="button-setup-next">{configurationStep || tab === "services" ? "Lưu & tiếp tục →" : "Tiếp tục →"}</ActionButton>}
+                            {tab === "catalog" && <ActionButton onClick={() => setTab("models")}>Quay lại bước 2 →</ActionButton>}
+                          </div>
+                        </footer>
                       </Panel>
+                      </div>
                     )}
               </>
             )}

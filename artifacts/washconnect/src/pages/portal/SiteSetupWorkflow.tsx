@@ -29,7 +29,8 @@ import {
   type SiteSetupStep,
 } from "@workspace/api-client-react";
 
-const setupTabs = ["site", "models", "services", "pricing", "payments", "bays", "hours", "launch", "launch", "launch"] as const;
+// Same order as the server-side setup steps 1–10.
+export const setupTabs = ["site", "models", "services", "pricing", "payments", "bays", "hours", "staff", "workflow", "launch"] as const;
 const stepStatusLabel: Record<string, string> = {
   complete: "Hoàn tất",
   in_progress: "Đang thực hiện",
@@ -42,11 +43,16 @@ export function SiteSetupWorkflow({
   locationName,
   canCreateTemplate,
   onStep,
+  section = "full",
+  activeTab,
 }: {
   locationId: string;
   locationName: string;
   canCreateTemplate: boolean;
   onStep: (tab: typeof setupTabs[number]) => void;
+  /** stepper: vertical step list; vehicles: per-model vehicle types; templates: template tools. */
+  section?: "full" | "stepper" | "vehicles" | "templates";
+  activeTab?: string;
 }) {
   const client = useQueryClient();
   const progressQuery = useGetSiteSetupProgress(locationId, {
@@ -150,6 +156,85 @@ export function SiteSetupWorkflow({
       onError: (e) => { setError(true); setMessage(e instanceof Error ? e.message : "Không thể áp dụng mẫu."); },
     });
   };
+
+  const messageView = message ? <div>{message && <p role={error ? "alert" : "status"} className={`mt-3 flex items-start gap-2 rounded-lg px-3 py-2 text-[10px] ${error ? "bg-[#fff3ef] text-[#995b4d]" : "bg-[#edf7f0] text-[#397765]"}`}><ChevronRight size={13} />{message}</p>}</div> : null;
+  if (section === "vehicles") return <div>
+          <section className="rounded-xl border border-[#e2eae5] bg-[#fbfdfb] p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div><p className="flex items-center gap-2 font-mono text-[9px] font-semibold uppercase tracking-[.13em] text-[#558274]"><Tags size={13} /> Per-model vehicle fit</p><h3 className="mt-1 text-sm font-bold text-[#2e4946]">Loại xe tương thích</h3></div>
+              <button type="button" onClick={saveVehicles} disabled={!models.length || updateVehicles.isPending || vehiclesQuery.isLoading} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#276f68] px-3 text-[10px] font-bold text-white disabled:opacity-50"><Save size={12} />{updateVehicles.isPending ? "Đang lưu" : "Lưu lựa chọn"}</button>
+            </div>
+            {vehiclesQuery.isLoading ? <div className="mt-3 h-20 animate-pulse rounded-lg bg-[#eef3ef]" />
+              : vehiclesQuery.isError ? <p className="mt-3 text-xs text-[#966052]">Không tải được cấu hình phương tiện. <button type="button" onClick={() => void vehiclesQuery.refetch()} className="font-semibold underline">Thử lại</button></p>
+                : !models.length ? <p className="mt-3 rounded-lg border border-dashed border-[#d8e4dd] p-4 text-xs text-[#84948d]">Chưa có Wash Model được gán cho địa điểm.</p>
+                  : <div className="mt-3 space-y-2">{models.map((model) => <div key={model.washModelId} className="rounded-lg border border-[#e5ece7] bg-white p-3">
+                    <div className="flex flex-wrap items-baseline justify-between gap-1"><span className="text-xs font-semibold text-[#38524e]">{model.modelName}</span><code className="font-mono text-[9px] text-[#81918a]">{model.modelCode}</code></div>
+                    <div className="mt-2 flex flex-wrap gap-1.5">{model.supportedVehicleTypes.map((vehicle) => {
+                      const selected = (vehicleSelections[model.washModelId] ?? []).includes(vehicle.typeCode);
+                      return <label key={vehicle.typeCode} className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1.5 text-[10px] ${selected ? "border-[#a7d1bd] bg-[#eff8f1] text-[#397866]" : "border-[#e1e8e3] text-[#76857f]"}`}>
+                        <input type="checkbox" checked={selected} onChange={(event) => setVehicleSelections((old) => ({ ...old, [model.washModelId]: event.target.checked ? [...(old[model.washModelId] ?? []), vehicle.typeCode] : (old[model.washModelId] ?? []).filter((code) => code !== vehicle.typeCode) }))} className="accent-[#357d69]" />
+                        {vehicle.typeName}
+                      </label>;
+                    })}</div>
+                  </div>)}</div>}
+          </section>
+    {messageView}
+  </div>;
+  if (section === "templates") return <div>
+          <section className="rounded-xl border border-[#e2eae5] bg-[#fbfdfb] p-4">
+            <div className="flex items-center gap-2 font-mono text-[9px] font-semibold uppercase tracking-[.13em] text-[#558274]"><FileStack size={13} /> Templates có phiên bản</div>
+            <h3 className="mt-1 text-sm font-bold text-[#2e4946]">Xem trước & áp dụng an toàn</h3>
+            <label className="mt-3 block text-[10px] font-semibold text-[#72847d]">Chọn mẫu</label>
+            <select value={templateId} onChange={(event) => { setTemplateId(event.target.value); setConfirmApply(false); setMessage(""); }} className="mt-1 min-h-9 w-full rounded-lg border border-[#d5e2da] bg-white px-2 text-xs text-[#38524e]">
+              <option value="">Chọn mẫu cấu hình</option>
+              {(templatesQuery.data ?? []).filter((item) => item.status === "active").map((item) => <option key={item.id} value={item.id}>{item.name} · v{item.version}</option>)}
+            </select>
+            {templatesQuery.isLoading && <p className="mt-2 animate-pulse text-[10px] text-[#91a099]">Đang tải danh mục mẫu…</p>}
+            {templatesQuery.isError && <p className="mt-2 text-[10px] text-[#9c6051]">Không tải được mẫu. <button type="button" onClick={() => void templatesQuery.refetch()} className="underline">Thử lại</button></p>}
+            {previewQuery.isLoading && templateId && <div className="mt-3 h-20 animate-pulse rounded-lg bg-[#eef3ef]" />}
+            {previewQuery.isError && templateId && <p className="mt-2 text-[10px] text-[#9c6051]">Không thể xem trước mẫu này.</p>}
+            {previewQuery.data && <div className="mt-3 rounded-lg border border-[#dce8df] bg-white p-3">
+              <div className="flex items-center justify-between gap-2"><strong className="text-xs text-[#38524e]">{previewQuery.data.name}</strong><span className="font-mono text-[9px] text-[#73857d]">v{previewQuery.data.version} · {previewQuery.data.templateCode}</span></div>
+              <p className="mt-2 flex items-start gap-1.5 rounded-md border border-[#eadfbe] bg-[#fff9e9] p-2 text-[10px] leading-4 text-[#876f3f]"><AlertTriangle size={13} className="mt-0.5 shrink-0" />{previewQuery.data.warning || "Kiểm tra cấu hình hiện có trước khi áp dụng."}</p>
+              <div className="mt-2 flex flex-wrap gap-1">{previewQuery.data.sections.map((section) => <span key={section} className="rounded-full bg-[#eff5f0] px-2 py-1 text-[9px] text-[#5d796e]">{section}</span>)}</div>
+              <p className="mt-2 text-[9px] text-[#84938c]">{previewQuery.data.hasExistingConfiguration ? "Địa điểm đã có cấu hình." : "Chưa có cấu hình hiện hữu."}</p>
+              {previewQuery.data.canApply && <label className="mt-3 flex items-start gap-2 text-[10px] leading-4 text-[#4e6961]"><input type="checkbox" checked={confirmApply} onChange={(event) => setConfirmApply(event.target.checked)} className="mt-0.5 accent-[#357d69]" />Tôi đã xem trước các mục và xác nhận áp dụng lên địa điểm này.</label>}
+              <button type="button" onClick={apply} disabled={!previewQuery.data.canApply || !confirmApply || applyTemplate.isPending} className="mt-3 inline-flex min-h-9 w-full items-center justify-center gap-2 rounded-lg bg-[#276f68] px-3 text-[10px] font-bold text-white disabled:cursor-not-allowed disabled:opacity-45"><ShieldCheck size={13} />{applyTemplate.isPending ? "Đang áp dụng…" : "Áp dụng mẫu"}</button>
+              {!previewQuery.data.canApply && <p className="mt-1 text-center text-[9px] text-[#9b7a53]">Mẫu hiện không đủ điều kiện áp dụng.</p>}
+            </div>}
+            {canCreateTemplate && <div className="mt-4 border-t border-[#e4ece7] pt-3">
+              <p className="text-[10px] font-semibold text-[#536d64]">Lưu cấu hình hiện tại thành mẫu</p>
+              <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                <input value={templateCode} onChange={(e) => setTemplateCode(e.target.value)} placeholder="Mã mẫu" maxLength={50} className="min-h-8 rounded-md border border-[#d5e2da] px-2 text-[10px]" />
+                <input value={templateName} onChange={(e) => setTemplateName(e.target.value)} placeholder="Tên mẫu" maxLength={160} className="min-h-8 rounded-md border border-[#d5e2da] px-2 text-[10px]" />
+              </div>
+              <input value={templateDescription} onChange={(e) => setTemplateDescription(e.target.value)} placeholder="Mô tả (không bắt buộc)" maxLength={1000} className="mt-2 min-h-8 w-full rounded-md border border-[#d5e2da] px-2 text-[10px]" />
+              <button type="button" onClick={submitTemplate} disabled={!locationId || templateCode.trim().length < 2 || templateName.trim().length < 2 || createTemplate.isPending} className="mt-2 inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#cbded2] bg-white px-3 text-[10px] font-semibold text-[#47756a] disabled:opacity-50"><Save size={12} />Tạo phiên bản mẫu</button>
+            </div>}
+          </section>
+    {messageView}
+  </div>;
+  if (section === "stepper") {
+    const activeIndex = activeTab ? setupTabs.findIndex((tab) => tab === activeTab) : -1;
+    return <nav aria-label="Các bước cấu hình trạm" className="rounded-2xl border border-[#d7e6df] bg-[#fffefa] p-3 shadow-[0_5px_22px_rgba(30,67,57,.05)]">
+      <div className="mb-3 px-1">
+        <div className="flex items-center justify-between text-[10px] font-semibold text-[#668078]"><span>Tiến độ cấu hình</span><span className="font-mono text-[#275e58]">{progress?.completionPercent ?? 0}%</span></div>
+        <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#e5eee8]"><div className="h-full rounded-full bg-[#4fa183] transition-[width] duration-300" style={{ width: `${progress?.completionPercent ?? 0}%` }} /></div>
+      </div>
+      {progressQuery.isLoading ? <div className="space-y-2">{Array.from({ length: 10 }, (_, i) => <div key={i} className="h-10 animate-pulse rounded-lg bg-[#edf3ef]" />)}</div>
+        : progressQuery.isError ? <p className="rounded-lg bg-[#fff8f4] p-3 text-xs text-[#965d50]">Không tải được tiến độ. <button type="button" onClick={() => void progressQuery.refetch()} className="font-semibold underline">Thử lại</button></p>
+          : <ol className="space-y-1">{steps.map((step, index) => {
+            const active = index === activeIndex;
+            const done = step.status === "complete";
+            return <li key={step.step}><button type="button" onClick={() => chooseStep(step)} disabled={updateProgress.isPending}
+              className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left transition ${active ? "bg-[#e6f3ec] shadow-[inset_3px_0_0_#32816e]" : "hover:bg-[#f2f7f4]"}`}
+              aria-current={active ? "step" : undefined} data-testid={`setup-step-${step.step}`}>
+              <span className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full text-[10px] font-bold ${done ? "bg-[#3f9277] text-white" : step.status === "blocked" ? "bg-[#f6e3dc] text-[#a35b49]" : active ? "bg-[#1d6867] text-white" : "bg-[#edf3ef] text-[#5c7a72]"}`}>{done ? <Check size={12} /> : step.step}</span>
+              <span className="min-w-0"><span className={`block text-xs font-semibold ${active ? "text-[#1f4f4b]" : "text-[#3b5751]"}`}>{step.label}</span><span className="block text-[10px] text-[#7f938c]">{stepStatusLabel[step.status] ?? "Cần kiểm tra"}</span></span>
+            </button></li>;
+          })}</ol>}
+    </nav>;
+  }
 
   return (
     <section className="mb-5 overflow-hidden rounded-2xl border border-[#d7e6df] bg-[#fffefa] shadow-[0_5px_22px_rgba(30,67,57,.05)]" aria-label="Site Setup Center">
