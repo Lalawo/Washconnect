@@ -39,12 +39,15 @@ jobs:
           cache: pnpm
 
       - name: Check required secrets
+        id: secrets
         env:
           VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
         run: |
           if [ -z "$VITE_CLERK_PUBLISHABLE_KEY" ]; then
-            echo "::error::Secret VITE_CLERK_PUBLISHABLE_KEY is missing. Add it in Settings → Secrets and variables → Actions."
-            exit 1
+            echo "::warning::Secret VITE_CLERK_PUBLISHABLE_KEY is missing: the code is built and tested, but NOT published to vibe-deploy. Add it in Settings → Secrets and variables → Actions, then re-run."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Install dependencies
@@ -61,7 +64,8 @@ jobs:
 
       - name: Build API and web portals
         env:
-          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
+          # Placeholder only lets the build be verified before the real key exists; such a build is never published.
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY || 'pk_test_Y2xlcmsuZXhhbXBsZS5jb20k' }}
           VITE_CLERK_PROXY_URL: ${{ secrets.VITE_CLERK_PROXY_URL }}
         run: pnpm run build
 
@@ -96,6 +100,7 @@ jobs:
           rm -rf node_modules
 
       - name: Publish to the vibe-deploy branch
+        if: steps.secrets.outputs.publish == 'true'
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/release"
