@@ -1,6 +1,6 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Link, useSearch } from "wouter";
+import { Link, useLocation, useSearch } from "wouter";
 import { ArrowUpRight, Check, ClipboardList, Pencil, Plus, Search, Send, ShieldCheck } from "lucide-react";
 import {
   getGetPartner360QueryKey,
@@ -68,6 +68,15 @@ export function PartnerMasterWorkspace() {
     if (partnerId) void client.invalidateQueries({ queryKey: getGetPartner360QueryKey(partnerId) });
   };
   const openCreate = () => { setEditing(null); setDraft(emptyDraft()); setNotice({ message: "" }); setDialogOpen(true); };
+  const [, setLocation] = useLocation();
+  // Menu entry "Create Partner" links to /partners?create=1: open the form once, then drop the flag.
+  useEffect(() => {
+    if (!admin || params.get("create") !== "1") return;
+    openCreate();
+    params.delete("create");
+    setLocation(`/partners${params.size ? `?${params.toString()}` : ""}`, { replace: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [admin, routeSearch]);
   const openEdit = (partner: Partner) => {
     setEditing(partner);
     const fields = emptyDraft();

@@ -174,7 +174,7 @@ export function SiteSetupWorkflow({
             : <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
               {steps.map((step) => <button key={step.step} type="button" onClick={() => chooseStep(step)} disabled={updateProgress.isPending}
                 className={`group min-h-[74px] rounded-lg border px-2.5 py-2 text-left transition hover:-translate-y-0.5 ${step.step === progress?.currentStep ? "border-[#6fa99a] bg-[#eaf5ee] shadow-[inset_3px_0_0_#32816e]" : "border-[#e1eae5] bg-white hover:border-[#b6d2c5]"}`}
-                aria-current={step.step === progress?.currentStep ? "step" : undefined} title={step.href}>
+                aria-current={step.step === progress?.currentStep ? "step" : undefined} title={`${String(step.step).padStart(2, "0")} · ${step.label}`}>
                 <span className="flex items-center justify-between gap-1"><span className="font-mono text-[9px] font-semibold text-[#548577]">{String(step.step).padStart(2, "0")}</span>{step.status === "complete" ? <Check size={12} className="text-[#388369]" /> : step.status === "blocked" ? <AlertTriangle size={12} className="text-[#b77b51]" /> : <Circle size={10} className="text-[#bdc9c1]" />}</span>
                 <span className="mt-1 block truncate text-[10px] font-semibold text-[#3b5751]">{step.label}</span>
                 <span className="block text-[9px] font-medium text-[#6f8980]">{stepStatusLabel[step.status] ?? "Cần kiểm tra"}</span>
