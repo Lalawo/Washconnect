@@ -1,3 +1,4 @@
+import { syncSiteOperationServices } from "../lib/siteOperationServices";
 import { Router, type IRouter } from "express";
 import {
   CreateOperationServiceBody,
@@ -160,6 +161,8 @@ router.get("/operations/services", async (req, res): Promise<void> => {
     return;
   }
   const branchId = parsed.data.branchId;
+  // Keep the counter's service list in line with the site configuration.
+  if (branchId) await syncSiteOperationServices(branchId).catch((error) => req.log?.warn({ err: error }, "Could not sync site services"));
   const filter = branchId
     ? or(isNull(washServicesTable.branchId), eq(washServicesTable.branchId, branchId))
     : undefined;

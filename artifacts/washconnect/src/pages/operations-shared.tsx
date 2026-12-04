@@ -20,6 +20,8 @@ import {
   type OperationVisitActionInput,
   type OperationVisitInput,
   type OperationVisitUpdate,
+  getGetOperationLocationContextQueryKey,
+  useGetOperationLocationContext,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -170,6 +172,14 @@ export default function Operations({
     : branches.some((branch) => branch.id === initialBranchId)
       ? initialBranchId!
       : branches[0]?.id ?? 0;
+  // Lanes and wash modes come from the site's configuration, not a fixed list.
+  const locationContextQuery = useGetOperationLocationContext({ branchId: activeBranchId }, {
+    query: { queryKey: getGetOperationLocationContextQueryKey({ branchId: activeBranchId }), enabled: activeBranchId > 0 },
+  });
+  const siteLanes = (locationContextQuery.data?.lanes ?? [])
+    .filter((lane) => lane.status === "active" && lane.direction !== "exit")
+    .map((lane) => lane.laneName || lane.laneCode);
+  const laneOptions = siteLanes.length ? siteLanes : ["Làn 01"];
   const serviceQuery = useListOperationServices(
     { branchId: activeBranchId },
     {
@@ -197,6 +207,8 @@ export default function Operations({
     }
     return Array.from(effectiveByCode.values());
   }, [activeBranchId, serviceQuery.data]);
+  const siteModes = [...new Set(serviceOptions.flatMap((service) => service.modes))];
+  const siteVehicleTypes = [...new Set(serviceOptions.flatMap((service) => service.types))];
   const visitsQuery = useListOperationVisits(
     { branchId: activeBranchId },
     {
@@ -571,11 +583,16 @@ export default function Operations({
           {onBack && <Button variant="outline" onClick={onBack} className="h-10 gap-2 rounded-lg border-slate-200"><ArrowLeft className="h-4 w-4" />Quay lại tổng quan</Button>}
           <span className="flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
-            Đồng bộ từ máy chủ · ANPR mô phỏng
+            Đồng bộ từ máy chủ
           </span>
           <Button
             onClick={() => {
-              setArrivalDraft(emptyDraft());
+              setArrivalDraft({
+                ...emptyDraft(),
+                lane: laneOptions[0],
+                mode: siteModes.includes("manual") || !siteModes.length ? "manual" : siteModes[0],
+                type: siteVehicleTypes.includes("car") || !siteVehicleTypes.length ? "car" : siteVehicleTypes[0],
+              });
               setCustomerSearch("");
               setArrivalOpen(true);
             }}
@@ -583,7 +600,7 @@ export default function Operations({
             data-testid="button-simulate-arrival"
           >
             <Plus className="h-4 w-4" />
-            Mô phỏng xe vào
+            Tiếp nhận xe
           </Button>
         </div>
       </div>
@@ -933,15 +950,15 @@ export default function Operations({
       </div>
 
       {arrivalOpen && (
-        <Modal title="Mô phỏng xe vào" subtitle="Nhập dữ liệu ANPR mẫu. Camera thực chưa được kết nối." onClose={() => setArrivalOpen(false)}>
+        <Modal title="Tiếp nhận xe" subtitle="Nhập biển số xe vào trạm. Khi camera ANPR được kết nối, lượt xe sẽ được tạo tự động." onClose={() => setArrivalOpen(false)}>
           <div className="space-y-4">
             <Notice tone="blue"><Activity className="mt-0.5 h-4 w-4 shrink-0" /><span>Lượt mới sẽ được lưu trên máy chủ cho cơ sở đã chọn. Biển số có độ tin cậy thấp cần được nhân viên xác nhận.</span></Notice>
             <div className="grid gap-3 sm:grid-cols-2">
               <Field label="Biển số xe"><Input value={arrivalDraft.plate} onChange={(event) => setArrivalDraft((current) => ({ ...current, plate: event.target.value.toUpperCase() }))} placeholder="51A-123.45" className="font-mono uppercase" data-testid="input-arrival-plate" /></Field>
-              <Field label="Độ tin cậy mẫu (%)"><Input type="number" min="0" max="100" value={arrivalDraft.confidence} onChange={(event) => setArrivalDraft((current) => ({ ...current, confidence: Number(event.target.value) }))} data-testid="input-arrival-confidence" /></Field>
-              <Field label="Làn vào"><select value={arrivalDraft.lane} onChange={(event) => setArrivalDraft((current) => ({ ...current, lane: event.target.value }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-lane"><option>Làn 01</option><option>Làn 02</option><option>Làn 03</option></select></Field>
-              <Field label="Loại xe"><select value={arrivalDraft.type} onChange={(event) => setArrivalDraft((current) => ({ ...current, type: event.target.value as VehicleType }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-type">{Object.entries(typeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
-              <Field label="Hình thức rửa"><select value={arrivalDraft.mode} onChange={(event) => setArrivalDraft((current) => ({ ...current, mode: event.target.value as WashMode }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-mode">{Object.entries(modeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
+              
+              <Field label="Làn vào"><select value={arrivalDraft.lane} onChange={(event) => setArrivalDraft((current) => ({ ...current, lane: event.target.value }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-lane">{laneOptions.map((lane) => <option key={lane} value={lane}>{lane}</option>)}{arrivalDraft.lane && !laneOptions.includes(arrivalDraft.lane) && <option value={arrivalDraft.lane}>{arrivalDraft.lane}</option>}</select></Field>
+              <Field label="Loại xe"><select value={arrivalDraft.type} onChange={(event) => setArrivalDraft((current) => ({ ...current, type: event.target.value as VehicleType }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-type">{Object.entries(typeLabels).filter(([key]) => !siteVehicleTypes.length || siteVehicleTypes.includes(key as VehicleType)).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
+              <Field label="Hình thức rửa"><select value={arrivalDraft.mode} onChange={(event) => setArrivalDraft((current) => ({ ...current, mode: event.target.value as WashMode }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-mode">{Object.entries(modeLabels).filter(([key]) => !siteModes.length || siteModes.includes(key as WashMode)).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
               <Field label="Loại khách"><select value={arrivalDraft.customerKind} onChange={(event) => {
                 const customerKind = event.target.value as VisitDraft["customerKind"];
                 setArrivalDraft((current) => ({

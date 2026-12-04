@@ -45,6 +45,7 @@ export function SiteSetupWorkflow({
   onStep,
   section = "full",
   activeTab,
+  syncFromProgress = true,
 }: {
   locationId: string;
   locationName: string;
@@ -53,6 +54,8 @@ export function SiteSetupWorkflow({
   /** stepper: vertical step list; vehicles: per-model vehicle types; templates: template tools. */
   section?: "full" | "stepper" | "vehicles" | "templates";
   activeTab?: string;
+  /** Follow the saved current step when the page opens (off when the URL names a step). */
+  syncFromProgress?: boolean;
 }) {
   const client = useQueryClient();
   const progressQuery = useGetSiteSetupProgress(locationId, {
@@ -94,7 +97,7 @@ export function SiteSetupWorkflow({
     ));
   }, [vehiclesQuery.data, locationId]);
   useEffect(() => {
-    if (!progress || progress.locationId !== locationId) return;
+    if (!progress || progress.locationId !== locationId || !syncFromProgress) return;
     const stepIndex = Math.min(10, Math.max(1, progress.currentStep)) - 1;
     onStep(setupTabs[stepIndex]);
   }, [progress?.currentStep, progress?.locationId, locationId, onStep]);

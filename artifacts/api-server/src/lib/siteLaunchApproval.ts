@@ -214,6 +214,14 @@ export async function siteLaunchState(locationId: string, reader: Reader = db) {
     locationId, status, ready, fingerprint,
     approvalValid: status === "approved" && ready && latest?.afterData?.fingerprint === fingerprint,
     checks,
+    // What the site actually offers, used to build the operational service list.
+    operational: {
+      legacyBranchId: location.legacyBranchId,
+      services: serviceItems.map((row) => row.catalog),
+      prices: appliedPrices,
+      platformModelCodes: modelCodes,
+      vehicleTypeCodes: [...new Set(siteVehicleTypes.map((item) => item.vehicleTypeCode))],
+    },
     history: history.map(({ event, actorName }) => ({
       id: event.id, action: event.action, note: String(event.afterData?.note ?? ""), actorName, createdAt: event.createdAt,
     })),

@@ -1,3 +1,4 @@
+import { syncSiteOperationServices } from "../lib/siteOperationServices";
 import { Router, type IRouter } from "express";
 import {
   and,
@@ -36,6 +37,8 @@ import {
   franchiseLocationMilestonesTable,
   franchiseLocationProposalsTable,
   locationsTable,
+  locationStatusHistoriesTable,
+  branchesTable,
   partnersTable,
   siteDevelopmentTaskEventsTable,
   siteDevelopmentTasksTable,
@@ -101,9 +104,27 @@ router.post("/v1/franchise/locations/:locationId/launch-approval", requirePermis
       beforeData: { status: state.status },
       afterData: { note: parsed.data.note.trim(), fingerprint: state.fingerprint, checks: state.checks },
     });
+    // Approval activates the site in the same step (status is not part of the
+    // reviewed fingerprint), and opens its operational branch.
+    if (action === "approve" && location.status !== "active") {
+      await tx.update(locationsTable).set({ status: "active", updatedAt: new Date() }).where(eq(locationsTable.id, location.id));
+      await tx.insert(locationStatusHistoriesTable).values({
+        locationId: location.id,
+        previousStatus: location.status,
+        nextStatus: "active",
+        reason: `Kích hoạt sau phê duyệt khai trương: ${parsed.data.note.trim()}`.slice(0, 500),
+        changedBy: context.user.id,
+      });
+    }
+    if (action === "approve" && location.legacyBranchId) {
+      await tx.update(branchesTable).set({ status: "open" }).where(eq(branchesTable.id, location.legacyBranchId));
+    }
     return null;
   });
   if (result) { res.status(409).json({ error: result }); return; }
+  if (parsed.data.action === "approve" && location.legacyBranchId) {
+    await syncSiteOperationServices(location.legacyBranchId).catch((error) => req.log?.warn({ err: error }, "Could not sync site services"));
+  }
   res.json(GetSiteLaunchApprovalResponse.parse(await siteLaunchState(location.id)));
 });
 

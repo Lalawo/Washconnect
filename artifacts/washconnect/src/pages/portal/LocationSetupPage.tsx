@@ -22,6 +22,8 @@ import {
   useGetPlatformWashModels,
   useUpdateLocationConfiguration,
   useUpdateWashModel,
+  useUpdateSiteSetupProgress,
+  getGetSiteSetupProgressQueryKey,
   type LocationBayInput,
   type LocationConfigurationInput,
   type LocationLaneInput,
@@ -152,6 +154,7 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
   );
 
   const updateConfiguration = useUpdateLocationConfiguration();
+  const updateProgress = useUpdateSiteSetupProgress();
   const updateServiceAssignments = useUpdateLocationServiceAssignments();
   const createWashModel = useCreateWashModel();
   const updateWashModel = useUpdateWashModel();
@@ -410,6 +413,11 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
     setNotice({ message: "" });
     setTab(next);
     window.scrollTo({ top: 0, behavior: "smooth" });
+    if (locationId) {
+      updateProgress.mutate({ locationId, data: { currentStep: stepOrder.indexOf(next) + 1 } }, {
+        onSuccess: () => void client.invalidateQueries({ queryKey: getGetSiteSetupProgressQueryKey(locationId) }),
+      });
+    }
   };
   const configurationStep = tab === "models" || tab === "bays" || tab === "hours";
   const saveStep = (andContinue: boolean) => {
@@ -473,7 +481,7 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
                     : (
                       <div className="grid gap-5 lg:grid-cols-[250px_minmax(0,1fr)]">
                         <aside className="lg:sticky lg:top-4 lg:self-start">
-                          {selectedLocation && <SiteSetupWorkflow section="stepper" activeTab={tab} locationId={selectedLocation.id} locationName={selectedLocation.locationName} canCreateTemplate={admin} onStep={setTab} />}
+                          {selectedLocation && <SiteSetupWorkflow section="stepper" activeTab={tab} syncFromProgress={!requestedTab} locationId={selectedLocation.id} locationName={selectedLocation.locationName} canCreateTemplate={admin} onStep={setTab} />}
                         </aside>
                       <Panel className="overflow-hidden">
                         <header className="flex items-start gap-3 border-b border-[#e4ece9] bg-[#f8fbf9] px-4 py-4 sm:px-6">

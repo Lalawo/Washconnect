@@ -1,4 +1,5 @@
 import { siteCanOperate } from "../lib/siteLaunchApproval";
+import { syncSiteOperationServices } from "../lib/siteOperationServices";
 import { Router, type IRouter, type Response } from "express";
 import {
   ApplyOperationVisitActionBody,
@@ -776,6 +777,10 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
     res.status(400).json({ error: parsed.error.message });
     return;
   }
+
+  const [visitBranch] = await db.select({ branchId: washVisitsTable.branchId }).from(washVisitsTable)
+    .where(eq(washVisitsTable.id, params.data.id)).limit(1);
+  if (visitBranch) await syncSiteOperationServices(visitBranch.branchId).catch((error) => req.log?.warn({ err: error }, "Could not sync site services"));
 
   type ConfirmOrderError =
     | "launch_not_approved"
