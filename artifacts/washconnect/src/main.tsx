@@ -1,6 +1,6 @@
 import { createRoot } from "react-dom/client";
 import { setRequestHeadersGetter } from "@workspace/api-client-react";
-import App from "./App";
+import { loadRuntimeConfig } from "./runtimeConfig";
 import "./index.css";
 
 if (import.meta.env.DEV) {
@@ -12,4 +12,9 @@ if (import.meta.env.DEV) {
   });
 }
 
-createRoot(document.getElementById("root")!).render(<App />);
+// Load server-provided settings (Clerk key) before the app modules evaluate.
+void loadRuntimeConfig()
+  .then(() => import("./App"))
+  .then(({ default: App }) => {
+    createRoot(document.getElementById("root")!).render(<App />);
+  });

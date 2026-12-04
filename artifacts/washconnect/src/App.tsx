@@ -6,7 +6,6 @@ import {
   useAuth,
   useClerk,
 } from "@clerk/react";
-import { publishableKeyFromHost } from "@clerk/react/internal";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Link, Redirect, Route, Router as WouterRouter, Switch, useLocation } from "wouter";
 import { Toaster } from "@/components/ui/toaster";
@@ -14,7 +13,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { PortalShell } from "@/components/layout/PortalShell";
 import { HeaderProvider } from "@/contexts/HeaderContext";
 import { PortalDashboard, OrganizationsPage, PartnersPage, Partner360Page, PartnerProfilePage, BrandsPage, LocationsPage, PartnerSite360Page, RegionsPage, GeographyMasterPage, NetworkTerritoryPage, LocationSetupPage, AccessUsersPage, PartnerOperationsPage, FranchiseLocationProposalsPage } from "@/pages/portal";
-import { clerkAppearance, clerkProxyUrl, basePath, stripBase } from "@/auth/clerk";
+import { clerkAppearance, clerkProxyUrl, clerkPubKey, basePath, stripBase } from "@/auth/clerk";
 import { getGetMeQueryKey, useBootstrapPlatformAdmin, useGetMe } from "@workspace/api-client-react";
 import PackagesPage from "@/pages/portal/PackagesPage";
 import { ConfigurationModuleRoute, WashModelListPage, WashModelsRoute } from "@/pages/portal/ConfigurationPages";
@@ -43,10 +42,6 @@ import SiteDossierPage from "@/pages/portal/SiteDossierPage";
 import FranchiseFeesPage from "@/pages/portal/FranchiseFeesPage";
 
 const queryClient = new QueryClient();
-const clerkPubKey = publishableKeyFromHost(
-  window.location.hostname,
-  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
-);
 
 function ClerkQueryCacheInvalidator() {
   const { addListener } = useClerk();

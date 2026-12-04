@@ -5,10 +5,8 @@ name: Build release for Vibe Hosting
 # Vibe Hosting deploys from that branch, so the small host never has to
 # install build tools or compile anything.
 #
-# Required repository secrets (Settings → Secrets and variables → Actions):
-#   VITE_CLERK_PUBLISHABLE_KEY  – Clerk production publishable key (pk_live_…)
-# Optional:
-#   VITE_CLERK_PROXY_URL        – e.g. https://your-domain/api/__clerk
+# No repository secrets are required: the portals load the Clerk key from the
+# server (CLERK_PUBLISHABLE_KEY, optional CLERK_PROXY_URL on the host).
 
 on:
   push:
@@ -53,12 +51,9 @@ jobs:
             ""|https://*/api/__clerk) ;;
             *) echo "::error::VITE_CLERK_PROXY_URL must be empty or look like https://your-domain/api/__clerk. Delete this secret if you have no domain yet. Never put the Clerk secret key here."; exit 1 ;;
           esac
-          if [ -z "$VITE_CLERK_PUBLISHABLE_KEY" ]; then
-            echo "::warning::Secret VITE_CLERK_PUBLISHABLE_KEY is missing: the code is built and tested, but NOT published to vibe-deploy. Add it in Settings → Secrets and variables → Actions, then re-run."
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          fi
+          # The portals read the Clerk key from the server at load time
+          # (CLERK_PUBLISHABLE_KEY on the host), so no GitHub secret is required.
+          echo "publish=true" >> "$GITHUB_OUTPUT"
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
@@ -74,8 +69,8 @@ jobs:
 
       - name: Build API and web portals
         env:
-          # Placeholder only lets the build be verified before the real key exists; such a build is never published.
-          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY || 'pk_test_Y2xlcmsuZXhhbXBsZS5jb20k' }}
+          # Optional fallbacks only; the server's CLERK_PUBLISHABLE_KEY / CLERK_PROXY_URL win at run time.
+          VITE_CLERK_PUBLISHABLE_KEY: ${{ secrets.VITE_CLERK_PUBLISHABLE_KEY }}
           VITE_CLERK_PROXY_URL: ${{ secrets.VITE_CLERK_PROXY_URL }}
         run: pnpm run build
 

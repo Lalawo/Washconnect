@@ -1,6 +1,5 @@
 import { useEffect, type ReactNode } from "react";
 import { ClerkProvider, SignIn, SignUp, useAuth, useClerk } from "@clerk/react";
-import { publishableKeyFromHost } from "@clerk/react/internal";
 import { QueryClient, QueryClientProvider, useQueryClient } from "@tanstack/react-query";
 import { Link, Redirect, Route, Router as WouterRouter, Switch, useLocation } from "wouter";
 import { Toaster } from "@/components/ui/toaster";
@@ -10,15 +9,11 @@ import { StaffDevicesPage, StaffIncidentsPage, StaffOperationsPage, StaffSupport
 import { StaffCashPage, StaffCustomersPage, StaffModuleStatusPage } from "@/pages/staff-portal/StaffModulePages";
 import CustomerPortal from "@/pages/customer-portal";
 import BusinessPortal from "@/pages/business-portal";
-import { clerkAppearance, clerkProxyUrl, basePath, stripBase } from "@/auth/clerk";
+import { clerkAppearance, clerkProxyUrl, clerkPubKey, basePath, stripBase } from "@/auth/clerk";
 import { getGetMeQueryKey, useGetMe } from "@workspace/api-client-react";
 import { ArrowRight, Building2, CarFront, Droplets, LockKeyhole, ShieldCheck, Users, Wrench } from "lucide-react";
 
 const queryClient = new QueryClient();
-const clerkPubKey = publishableKeyFromHost(
-  window.location.hostname,
-  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
-);
 
 function ClerkQueryCacheInvalidator() {
   const { addListener } = useClerk();

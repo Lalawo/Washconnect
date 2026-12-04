@@ -15,4 +15,12 @@ router.get("/healthz", async (_req, res) => {
   }
 });
 
+// Public, non-secret settings the web portals read when they load, so the
+// Clerk application is configured in one place (the server's environment).
+router.get("/public-config", (_req, res) => {
+  const clerkPublishableKey = process.env.CLERK_PUBLISHABLE_KEY?.trim() || undefined;
+  const clerkProxyUrl = process.env.CLERK_PROXY_URL?.trim() || undefined;
+  res.json({ clerkPublishableKey, clerkProxyUrl });
+});
+
 export default router;

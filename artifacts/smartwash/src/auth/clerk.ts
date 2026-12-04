@@ -1,15 +1,18 @@
 import { publishableKeyFromHost } from "@clerk/react/internal";
 import { shadcn } from "@clerk/themes";
+import { getRuntimeConfig } from "@/runtimeConfig";
 
 export const basePath = import.meta.env.BASE_URL.replace(/\/$/, "");
+const runtimeConfig = getRuntimeConfig();
 export const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
-  import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
+  runtimeConfig.clerkPublishableKey || import.meta.env.VITE_CLERK_PUBLISHABLE_KEY,
 );
-export const clerkProxyUrl = import.meta.env.VITE_CLERK_PROXY_URL;
+export const clerkProxyUrl: string | undefined =
+  runtimeConfig.clerkProxyUrl || import.meta.env.VITE_CLERK_PROXY_URL || undefined;
 
 if (!clerkPubKey) {
-  throw new Error("Missing VITE_CLERK_PUBLISHABLE_KEY for SmartWash.");
+  throw new Error("Missing Clerk publishable key for SmartWash: set CLERK_PUBLISHABLE_KEY on the server.");
 }
 
 export function stripBase(path: string) {

@@ -35,6 +35,15 @@ export function validateRuntimeConfig() {
     );
   }
 
+  const publishable = process.env.CLERK_PUBLISHABLE_KEY?.trim();
+  if (publishable && !/^pk_(test|live)_/.test(publishable)) {
+    errors.push("CLERK_PUBLISHABLE_KEY must start with pk_test_ or pk_live_ (it is sent to browsers; never put the sk_ secret key there).");
+  }
+  const proxyUrl = process.env.CLERK_PROXY_URL?.trim();
+  if (proxyUrl && !/^https:\/\/[^/]+\/api\/__clerk\/?$/.test(proxyUrl)) {
+    errors.push("CLERK_PROXY_URL must look like https://your-domain/api/__clerk (it is sent to browsers; never put a secret there). Remove it if you have no domain yet.");
+  }
+
   if (nodeEnv === "production") {
     for (const name of ["DATABASE_URL", "CLERK_SECRET_KEY", "CLERK_PUBLISHABLE_KEY"]) {
       if (!process.env[name]?.trim()) errors.push(`${name} is required in production.`);
