@@ -12,6 +12,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const appDir = path.dirname(fileURLToPath(import.meta.url));
+
+// Defaults that the Dockerfile also sets. Some hosts (e.g. Dokploy/Railpack
+// auto-detection) ignore the Dockerfile, so set them here too.
+process.env.NODE_ENV ||= "production";
+process.env.SERVE_FRONTENDS ||= "true";
+process.env.PORT ||= "3000";
 const migrationScript = path.join(appDir, "db", "scripts", "migrations.mjs");
 
 function log(message, extra) {
@@ -88,6 +94,15 @@ if (process.env.AUTO_INIT_DATABASE === "true") {
   initialiseDatabaseIfEmpty();
 }
 
-process.env.PORT ||= "3000";
+log("Starting API server", {
+  port: process.env.PORT,
+  nodeEnv: process.env.NODE_ENV,
+  hasDatabaseUrl: Boolean(process.env.DATABASE_URL),
+  hasClerkSecret: Boolean(process.env.CLERK_SECRET_KEY),
+  hasClerkPublishable: Boolean(process.env.CLERK_PUBLISHABLE_KEY),
+});
+if (!process.env.DATABASE_URL) {
+  fatal("DATABASE_URL is not set. Add it in the app's Environment variables (connection string of the PostgreSQL database), then redeploy.");
+}
 process.chdir(appDir);
 await import("./artifacts/api-server/dist/index.mjs");
