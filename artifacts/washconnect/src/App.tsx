@@ -40,6 +40,7 @@ import CustomerVehicleManagementPage from "@/pages/portal/CustomerVehicleManagem
 import SiteDevelopmentPage from "@/pages/portal/SiteDevelopmentPage";
 import SiteDossierPage from "@/pages/portal/SiteDossierPage";
 import FranchiseFeesPage from "@/pages/portal/FranchiseFeesPage";
+import { BayTypeMasterPage, EquipmentMasterPage, WorkflowQcPage } from "@/pages/portal/WashCatalogPages";
 
 const queryClient = new QueryClient();
 
@@ -245,6 +246,9 @@ function ClerkProviderWithRoutes() {
             <Route path="/vehicles"><PortalGate adminOnly><VehiclesPage /></PortalGate></Route>
             <Route path="/master-data/duplicates"><PortalGate adminOnly><MasterDataDuplicatesPage /></PortalGate></Route>
             <Route path="/packages"><PortalGate adminOnly><PackagesPage /></PortalGate></Route>
+            <Route path="/configuration/bay-types"><PortalGate adminOnly><BayTypeMasterPage /></PortalGate></Route>
+            <Route path="/configuration/equipment"><PortalGate adminOnly><EquipmentMasterPage /></PortalGate></Route>
+            <Route path="/configuration/workflow-qc"><PortalGate adminOnly><WorkflowQcPage /></PortalGate></Route>
             <Route path="/configuration/wash-models"><PortalGate adminOnly><WashModelListPage /></PortalGate></Route>
             <Route path="/configuration/wash-models/:view"><PortalGate adminOnly><WashModelsRoute /></PortalGate></Route>
             <Route path="/configuration/programs-packages/programs"><PortalGate adminOnly><PackagesPage key="configuration-programs" initialTab="programs" /></PortalGate></Route>

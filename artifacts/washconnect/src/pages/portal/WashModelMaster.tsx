@@ -1,3 +1,4 @@
+import { BAY_TYPES } from "@/lib/washCatalog";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useParams, useSearch } from "wouter";
@@ -1058,7 +1059,7 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
           {drafts.bayRequirements.map((row, index) => <article key={`bay-${index}`} className="rounded-xl border border-[#e1e9e2] bg-[#fffefa] p-3.5" data-testid={`editor-row-bay-${index}`}>
             <RowHeading title={`Yêu cầu khoang ${index + 1}`} onRemove={() => removeRow("bayRequirements", index)} testId={`button-remove-bay-${index}`} />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Field label="Mã loại khoang"><input required minLength={2} maxLength={50} className="model-data-input font-mono uppercase" value={row.bayType} onChange={(event) => patchRow("bayRequirements", index, { bayType: event.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, "_") })} placeholder="DETAILING_BAY" data-testid={`select-bay-type-${index}`} /><small className="mt-1 block text-[9px] text-[#819087]">Có thể khai báo mã mới cho loại khoang đặc thù.</small></Field>
+              <Field label="Loại khoang"><select required className="model-data-input" value={row.bayType} onChange={(event) => patchRow("bayRequirements", index, { bayType: event.target.value })} data-testid={`select-bay-type-${index}`}><option value="">Chọn loại khoang</option>{BAY_TYPES.map((type) => <option key={type.code} value={type.code}>{type.label} · {type.code}</option>)}{row.bayType && !BAY_TYPES.some((type) => type.code === row.bayType) && <option value={row.bayType}>{row.bayType}</option>}</select><small className="mt-1 block text-[9px] text-[#819087]">Danh mục chuẩn xem tại Bay Type Master.</small></Field>
               <Field label="Số lượng tối thiểu"><input required type="number" min={0} step={1} className="model-data-input" value={row.minimumCount} onChange={(event) => patchRow("bayRequirements", index, { minimumCount: event.target.value === "" ? "" : Number(event.target.value) })} data-testid={`input-bay-count-${index}`} /></Field>
               <StatusField value={row.status} onChange={(value) => patchRow("bayRequirements", index, { status: value })} testId={`select-bay-status-${index}`} />
               <ToggleField label="Bắt buộc" checked={row.required} onChange={(checked) => patchRow("bayRequirements", index, { required: checked })} testId={`toggle-bay-required-${index}`} />

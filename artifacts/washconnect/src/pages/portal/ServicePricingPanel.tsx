@@ -5,6 +5,8 @@ import {
   getListPartnersQueryKey,
   getListServicePricingQueryKey,
   getListStandardServiceCatalogItemsQueryKey,
+  getGetLocationServiceAssignmentsQueryKey,
+  useGetLocationServiceAssignments,
   useListLocations,
   useListPartners,
   useListServicePricing,
@@ -95,7 +97,12 @@ export function ServicePricingPanel({
   const review = useReviewServicePrice();
   const items = catalogQuery.data ?? [];
   const records = pricesQuery.data?.records ?? [];
-  const activeItems = items.filter((item) => item.status === "active");
+  // In a site's setup, only offer the services assigned to that site.
+  const siteAssignmentsQuery = useGetLocationServiceAssignments(locationId ?? "", {
+    query: { queryKey: getGetLocationServiceAssignmentsQueryKey(locationId ?? ""), enabled: Boolean(locationId) && !standalone },
+  });
+  const assignedIds = new Set((siteAssignmentsQuery.data?.assignments ?? []).filter((item) => item.enabled).map((item) => item.catalogItemId));
+  const activeItems = items.filter((item) => item.status === "active" && (!locationId || standalone || !siteAssignmentsQuery.data || assignedIds.has(item.id)));
   const effectiveByItem = useMemo(() => {
     const todayDate = today();
     const byItem = new Map<string, ServicePriceRecord>();
@@ -279,7 +286,7 @@ export function ServicePricingPanel({
                       <div className="min-w-0"><p className="text-xs font-semibold text-[#405a57]">{record.itemName} · {money(record.price)} · {record.scopeName}</p><p className="mt-1 text-[10px] leading-4 text-[#82918f]">{dateLabel(record.effectiveFrom)}–{dateLabel(record.effectiveTo)} · {record.requestedByName} · {record.reason}</p></div>
                       <input value={reviewReasons[record.id] ?? ""} onChange={(event) => setReviewReasons((currentReasons) => ({ ...currentReasons, [record.id]: event.target.value }))} placeholder="Lý do duyệt / từ chối" className="h-9 rounded-md border border-[#e5dcc2] bg-white px-3 text-xs" />
                       <div className="flex gap-2">
-                        <ActionButton kind="secondary" disabled={mutationBusy || busyId === record.id} onClick={() => void decide(record, "approve")}><Check className="h-4 w-4" />Duyệt</ActionButton>
+                        {record.requestedBy === auth?.id ? <span className="inline-flex min-h-9 items-center rounded-md bg-[#f6f1e2] px-2.5 text-[10px] font-semibold text-[#8a7340]" title="Người đề xuất không thể tự duyệt giá">Chờ người khác duyệt</span> : <ActionButton kind="secondary" disabled={mutationBusy || busyId === record.id} onClick={() => void decide(record, "approve")}><Check className="h-4 w-4" />Duyệt</ActionButton>}
                         <ActionButton kind="quiet" disabled={mutationBusy || busyId === record.id} onClick={() => void decide(record, "reject")}><X className="h-4 w-4" />Từ chối</ActionButton>
                       </div>
                     </div>)}</div>

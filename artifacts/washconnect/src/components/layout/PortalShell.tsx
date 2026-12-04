@@ -86,14 +86,14 @@ const adminNavigation: NavigationSection[] = [
   { title: "05. Wash Configuration", description: "Danh mục mô hình, phương tiện, thiết bị, dịch vụ, giá và quy trình rửa.", items: [
     menuItem("Wash Model Management", "/configuration/wash-models", Droplets),
     menuItem("Vehicle Type Master", "/configuration/vehicle-configuration/types", CarFront),
-    menuItem("Bay Type Master", "/location-setup?tab=bays", Building2),
-    menuItem("Equipment Master", "/devices", Cpu),
+    menuItem("Bay Type Master", "/configuration/bay-types", Building2),
+    menuItem("Equipment Master", "/configuration/equipment", Cpu),
     menuItem("Service Management", "/configuration/services/details", Tags),
     menuItem("Program Management", "/configuration/programs-packages/programs", Tags),
     menuItem("Package Management", "/configuration/programs-packages/packages", Layers3),
     menuItem("Pricing Configuration", "/configuration/service-pricing/price-lists", Banknote),
     menuItem("Payment Method Configuration", "/payment-configuration?tab=methods", CreditCard),
-    menuItem("Workflow & QC Configuration", "/configuration/operations-configuration/process-steps", Settings2),
+    menuItem("Workflow & QC Configuration", "/configuration/workflow-qc", Settings2),
   ] },
   { title: "06. Customer & Vehicle", description: "Hồ sơ khách, phương tiện, lịch sử biển số và quan hệ sở hữu.", items: [
     menuItem("Customer Dashboard", "/reports?view=customers", LayoutDashboard),
