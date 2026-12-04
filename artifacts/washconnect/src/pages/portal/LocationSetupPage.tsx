@@ -543,7 +543,7 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
                                      </>}
                            </section>}
                            {tab === "pricing" && <section data-testid="setup-group-pricing">
-                             <SectionIntro title="Giá dịch vụ theo cấp kế thừa" description="Giá tại trạm ghi đè giá đối tác; nếu chưa có thì dùng giá đối tác, rồi đến giá nền tảng. Thay đổi do đối tác gửi sẽ chờ Super Admin duyệt." />
+                             
                              {selectedLocation && <ServicePricingPanel locationId={selectedLocation.id} partnerId={selectedLocation.partnerId ?? null} />}
                            </section>}
                            {tab === "payments" && <PaymentSetupPanel locationId={locationId} />}

@@ -102,7 +102,7 @@ export function ServicePricingPanel({
     query: { queryKey: getGetLocationServiceAssignmentsQueryKey(locationId ?? ""), enabled: Boolean(locationId) && !standalone },
   });
   const assignedIds = new Set((siteAssignmentsQuery.data?.assignments ?? []).filter((item) => item.enabled).map((item) => item.catalogItemId));
-  const activeItems = items.filter((item) => item.status === "active" && (!locationId || standalone || !siteAssignmentsQuery.data || assignedIds.has(item.id)));
+  const activeItems = items.filter((item) => item.status === "active" && item.itemType === "service" && (!locationId || standalone || !siteAssignmentsQuery.data || assignedIds.has(item.id)));
   const effectiveByItem = useMemo(() => {
     const todayDate = today();
     const byItem = new Map<string, ServicePriceRecord>();
