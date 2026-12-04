@@ -65,6 +65,27 @@ app.use(
   })),
 );
 
+// Diagnostics for sign-in problems: when an API call is rejected as
+// unauthenticated, log why Clerk did not accept the session (never the token).
+app.use("/api", (req, res, next) => {
+  res.on("finish", () => {
+    if (res.statusCode !== 401) return;
+    const cookies = req.headers.cookie ?? "";
+    req.log?.warn(
+      {
+        clerkAuthStatus: res.getHeader("x-clerk-auth-status"),
+        clerkAuthReason: res.getHeader("x-clerk-auth-reason"),
+        clerkAuthMessage: res.getHeader("x-clerk-auth-message"),
+        hasSessionCookie: /(?:^|;\s*)__session(?:_[^=]+)?=/.test(cookies),
+        hasClientUatCookie: /(?:^|;\s*)__client_uat(?:_[^=]+)?=/.test(cookies),
+        hasAuthorizationHeader: Boolean(req.headers.authorization),
+      },
+      "Unauthenticated API request",
+    );
+  });
+  next();
+});
+
 app.use("/api", router);
 app.use("/api", schemaReadinessErrorHandler);
 app.use("/api", apiNotFound);
