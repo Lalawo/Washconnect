@@ -1,5 +1,6 @@
 import { siteCanOperate } from "../lib/siteLaunchApproval";
 import { syncSiteOperationServices } from "../lib/siteOperationServices";
+import { bankLabel, readBankQr, transferContentForVisit, vietQrImageUrl } from "../lib/bankQr";
 import { Router, type IRouter, type Response } from "express";
 import {
   ApplyOperationVisitActionBody,
@@ -1462,6 +1463,40 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
   const response = await getOperationVisitView(result.id);
   if (response) publishOperationVisitChange(response.branchId, response.id);
   res.json(response);
+});
+
+// Transfer QR for the visit's order: amount and transfer content are fixed so the
+// cashier (or a bank webhook later) can match the incoming transfer to this visit.
+router.get("/operations/visits/:id/payment-qr", async (req, res): Promise<void> => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id <= 0) {
+    res.status(400).json({ error: "Mã lượt xe không hợp lệ." });
+    return;
+  }
+  const [visit] = await db.select({ id: washVisitsTable.id, locationId: washVisitsTable.locationId, branchId: washVisitsTable.branchId })
+    .from(washVisitsTable).where(eq(washVisitsTable.id, id)).limit(1);
+  if (!visit) {
+    res.status(404).json({ error: "Không tìm thấy lượt xe." });
+    return;
+  }
+  const [order] = await db.select({ totalAmount: washOrdersTable.totalAmount, paymentStatus: washOrdersTable.paymentStatus, paymentMethod: washOrdersTable.paymentMethod })
+    .from(washOrdersTable).where(eq(washOrdersTable.visitId, id)).limit(1);
+  const [location] = visit.locationId
+    ? await db.select({ profile: locationsTable.developmentProfile }).from(locationsTable).where(eq(locationsTable.id, visit.locationId)).limit(1)
+    : [];
+  const config = readBankQr(location?.profile);
+  const amount = Number(order?.totalAmount ?? 0);
+  const content = transferContentForVisit(visit.id);
+  res.json({
+    configured: Boolean(config),
+    amount,
+    transferContent: content,
+    paymentStatus: order?.paymentStatus ?? null,
+    bankName: config ? bankLabel(config.bankBin) : null,
+    accountNumber: config?.accountNumber ?? null,
+    accountName: config?.accountName ?? null,
+    imageUrl: config && amount > 0 ? vietQrImageUrl(config, amount, content) : null,
+  });
 });
 
 router.get("/operations/visits/:id/workflow", async (req, res): Promise<void> => {

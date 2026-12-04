@@ -39,6 +39,7 @@ import {
   paymentProvidersTable,
 } from "@workspace/db";
 import { canManageLocation, visibleLocations } from "./tenancy";
+import { BankQrInput, VIETQR_BANKS, readBankQr } from "../lib/bankQr";
 import { getAccessContextForRequest, requirePermission, type AccessContext } from "../lib/access-control";
 import {
   evaluateLocationPaymentMethod,
@@ -788,6 +789,63 @@ router.put(
         return;
       }
       res.json(UpdateLocationCashSettingResponse.parse(setting));
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+// Site bank account for transfer QR (VietQR). Stored on the location profile; account
+// numbers are not secrets (they are printed on the QR), so no secret store is needed.
+router.get(
+  "/v1/payment-config/locations/:locationId/bank-qr",
+  readScoped,
+  async (req, res, next): Promise<void> => {
+    try {
+      const locationId = String(req.params.locationId ?? "");
+      const context = res.locals.accessContext as AccessContext | undefined ?? await getAccessContextForRequest(req);
+      if (!context || !(await canViewLocation(context, locationId))) {
+        res.status(404).json({ error: "Location not found in the current scope." });
+        return;
+      }
+      const [location] = await db.select({ profile: locationsTable.developmentProfile }).from(locationsTable)
+        .where(eq(locationsTable.id, locationId)).limit(1);
+      if (!location) {
+        res.status(404).json({ error: "Location not found." });
+        return;
+      }
+      res.json({ bankQr: readBankQr(location.profile), banks: VIETQR_BANKS });
+    } catch (error) {
+      next(error);
+    }
+  },
+);
+
+router.put(
+  "/v1/payment-config/locations/:locationId/bank-qr",
+  writeScoped,
+  async (req, res, next): Promise<void> => {
+    try {
+      const locationId = String(req.params.locationId ?? "");
+      const remove = (req.body as { remove?: unknown } | undefined)?.remove === true;
+      const parsed = remove ? null : BankQrInput.safeParse(req.body);
+      if (parsed && !parsed.success) {
+        res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Thông tin tài khoản chưa hợp lệ." });
+        return;
+      }
+      const context = res.locals.accessContext as AccessContext | undefined ?? await getAccessContextForRequest(req);
+      const [location] = await db.select().from(locationsTable).where(eq(locationsTable.id, locationId)).limit(1);
+      if (!context || !location || !(await canManageLocation(context, location))) {
+        res.status(404).json({ error: "Location not found in the current scope." });
+        return;
+      }
+      const profile = { ...(location.developmentProfile as Record<string, unknown>) };
+      if (parsed?.success) profile.bankQr = parsed.data;
+      else delete profile.bankQr;
+      await db.update(locationsTable)
+        .set({ developmentProfile: profile as typeof location.developmentProfile, updatedAt: new Date() })
+        .where(eq(locationsTable.id, locationId));
+      res.json({ bankQr: readBankQr(profile), banks: VIETQR_BANKS });
     } catch (error) {
       next(error);
     }

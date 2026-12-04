@@ -6,6 +6,7 @@ import {
   useGetLocationPaymentConfiguration,
   useSetLocationPaymentMethod,
 } from "@workspace/api-client-react";
+import { BankQrSetupCard } from "./BankQrSetupCard";
 
 type Props = { locationId: string };
 
@@ -48,7 +49,7 @@ export function PaymentSetupPanel({ locationId }: Props) {
         </div>
         <span className="wc-scope-pill"><LockKeyhole size={12} /> Phạm vi địa điểm</span>
       </div>
-      <div className="wc-payment-disclaimer">Đây là cấu hình hiển thị tại trạm. Không xử lý giao dịch, kết nối cổng hay xác minh nhà cung cấp.</div>
+      <div className="wc-payment-disclaimer">Bật phương thức khách được dùng tại trạm. Với chuyển khoản QR, khai báo tài khoản nhận tiền ở cuối trang.</div>
 
       {query.isLoading ? <div className="wc-payment-skeleton" aria-label="Đang tải cấu hình"><i /><i /><i /></div> : null}
       {query.isError ? <div className="wc-payment-state wc-payment-error" role="alert"><AlertCircle size={18} /><div><b>Không tải được cấu hình</b><span>Kiểm tra kết nối rồi thử lại.</span></div><button type="button" onClick={() => void query.refetch()} aria-label="Tải lại" data-testid="button-retry-location-payments"><RefreshCw size={15} /> Thử lại</button></div> : null}
@@ -78,6 +79,7 @@ export function PaymentSetupPanel({ locationId }: Props) {
       </div> : null}
       {setMethod.isPending && <p className="wc-payment-feedback"><LoaderCircle size={14} className="animate-spin" /> Đang lưu thay đổi…</p>}
       {notice && <p className={`wc-payment-feedback ${notice.startsWith("Chưa") ? "is-error" : "is-success"}`} role="status">{notice}</p>}
+      <BankQrSetupCard locationId={locationId} />
     </section>
   );
 }

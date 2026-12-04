@@ -21,6 +21,7 @@ import {
   type OperationVisitInput,
   type OperationVisitUpdate,
   getGetOperationLocationContextQueryKey,
+  useOpenOperationShift,
   useGetOperationLocationContext,
 } from "@workspace/api-client-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -45,6 +46,7 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { OperationPaymentPanel } from "./OperationPaymentPanel";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 
@@ -96,7 +98,7 @@ const modeLabels: Record<WashMode, string> = {
 };
 const paymentLabels: Record<PaymentMethod, string> = {
   cash: "Tiền mặt",
-  qr: "QR (ghi nhận thủ công)",
+  qr: "Chuyển khoản QR",
   wallet: "Ví khách hàng",
   package: "Gói dịch vụ khách hàng",
   corporate: "Công nợ doanh nghiệp",
@@ -231,6 +233,8 @@ export default function Operations({
   const [arrivalOpen, setArrivalOpen] = useState(false);
   const [overrideOpen, setOverrideOpen] = useState(false);
   const [exitOpen, setExitOpen] = useState(false);
+  const [needShift, setNeedShift] = useState(false);
+  const openShiftMutation = useOpenOperationShift();
   const [exitPlate, setExitPlate] = useState("");
   const [exitKeys, setExitKeys] = useState(false);
   const [overrideReason, setOverrideReason] = useState("");
@@ -522,6 +526,18 @@ export default function Operations({
             : "Đã cập nhật tiến trình lượt xe.",
       );
     } catch (error) {
+      const message = getErrorMessage(error);
+      if (action === "mark_paid" && message.includes("Mở ca")) setNeedShift(true);
+      setToast(message);
+    }
+  };
+
+  const openShiftAndCollect = async () => {
+    try {
+      await openShiftMutation.mutateAsync({ data: { branchId: activeBranchId, openingCash: 0, openingNote: "Mở ca từ Trung tâm vận hành" } });
+      setNeedShift(false);
+      await applyAction("mark_paid");
+    } catch (error) {
       setToast(getErrorMessage(error));
     }
   };
@@ -743,7 +759,7 @@ export default function Operations({
                         className="h-9 font-mono font-semibold uppercase tracking-wider"
                         data-testid="input-plate-correction"
                       />
-                      <span className={`flex shrink-0 items-center rounded-md px-2 text-[10px] font-semibold ${selected.confidence >= 80 ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{selected.confidence}%</span>
+                      {selected.anprEventId != null && <span className={`flex shrink-0 items-center rounded-md px-2 text-[10px] font-semibold ${selected.confidence >= 80 ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>{selected.confidence}%</span>}
                     </div>
                   </Field>
                   <Field label="Phân loại xe">
@@ -924,11 +940,21 @@ export default function Operations({
                   <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
                     {stageAction && stageLabel && <Button disabled={busy || !selected.orderConfirmed} onClick={() => { if (stageAction === "exit") { setExitPlate(""); setExitKeys(false); setExitOpen(true); } else void applyAction(stageAction); }} className="h-9 gap-2 bg-slate-900 text-white hover:bg-slate-800" data-testid="button-advance-stage">{stageLabel}<ArrowRight className="h-3.5 w-3.5" /></Button>}
                     {selected.status === "quality" && <Button disabled={busy} onClick={() => void applyAction("rework")} variant="outline" className="h-9 gap-2 border-amber-300 text-amber-800 hover:bg-amber-50" data-testid="button-rework"><RefreshCw className="h-3.5 w-3.5" />Yêu cầu làm lại</Button>}
-                    {selected.orderConfirmed && !selected.paid && selected.paymentMethod !== "package" && selected.paymentMethod !== "corporate" && <Button disabled={busy} onClick={() => void applyAction("mark_paid")} variant="outline" className="h-9 gap-2 border-emerald-300 text-emerald-800 hover:bg-emerald-50" data-testid="button-mark-paid"><CheckCircle2 className="h-4 w-4" />Ghi nhận đã thu tiền</Button>}
+                    
                     {selected.paid && <span className="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-50 px-3 text-xs font-semibold text-emerald-800"><CheckCircle2 className="h-4 w-4" />Đã đủ điều kiện thanh toán</span>}
                     {showExitException && <Button disabled={busy} onClick={() => setOverrideOpen(true)} variant="outline" className="h-9 border-amber-300 text-amber-800" data-testid="button-open-exit-override">Ghi nhận xe rời trạm ngoại lệ</Button>}
                   </div>
-                  <p className="mt-3 text-[10px] text-slate-400">Thông tin trạng thái máy rửa chưa được kết nối.</p>
+                  {selected.orderConfirmed && !selected.paid && (selected.paymentMethod === "cash" || selected.paymentMethod === "qr") && (
+                    <OperationPaymentPanel
+                      visitId={selected.id}
+                      method={selected.paymentMethod}
+                      amount={selected.totalAmount}
+                      busy={busy || openShiftMutation.isPending}
+                      needShift={needShift}
+                      onCollect={() => void applyAction("mark_paid")}
+                      onOpenShiftAndCollect={() => void openShiftAndCollect()}
+                    />
+                  )}
                 </CardContent>
               </Card>
               <Card className="rounded-xl border-slate-200 shadow-sm">
@@ -951,7 +977,7 @@ export default function Operations({
             <div className="p-6 text-center">
               <Droplets className="mx-auto mb-3 h-8 w-8 text-slate-400" />
               <p className="font-semibold text-slate-700">{visitsQuery.isLoading ? "Đang tải lượt xe…" : "Chưa có lượt xe tại cơ sở này"}</p>
-              <p className="mt-1 text-xs text-slate-500">Thêm lượt xe mô phỏng để bắt đầu quy trình vận hành.</p>
+              <p className="mt-1 text-xs text-slate-500">Bấm “Tiếp nhận xe” để bắt đầu một lượt rửa.</p>
             </div>
           </Card>
         )}

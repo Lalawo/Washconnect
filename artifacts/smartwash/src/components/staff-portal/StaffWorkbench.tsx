@@ -32,6 +32,7 @@ import {
   ClipboardCheck, Clock3, Droplets, Plus, RefreshCw, Search, ShieldCheck, SlidersHorizontal,
   Sparkles, Waves, X,
 } from "lucide-react";
+import { StaffPaymentQr } from "./StaffPaymentQr";
 import "./staff-portal.css";
 
 export type StaffWorkbenchView =
@@ -66,7 +67,7 @@ const statusTone: Record<VisitStatus, string> = {
 };
 const vehicleLabels = { car: "Ô tô", motorcycle: "Xe máy", commercial: "Xe thương mại" };
 const modeLabels = { manual: "Rửa thủ công", self: "Tự phục vụ", automatic: "Tự động" };
-const paymentLabels = { cash: "Tiền mặt", qr: "QR", wallet: "Ví khách hàng", package: "Gói dịch vụ", corporate: "Doanh nghiệp" };
+const paymentLabels = { cash: "Tiền mặt", qr: "Chuyển khoản QR", wallet: "Ví khách hàng", package: "Gói dịch vụ", corporate: "Doanh nghiệp" };
 const tierLabels: Record<string, string> = { bronze: "Đồng", silver: "Bạc", gold: "Vàng", platinum: "Bạch kim" };
 const money = (amount: number) => new Intl.NumberFormat("vi-VN").format(amount) + " ₫";
 const timeLabel = (date: string) => new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit" }).format(new Date(date));
@@ -412,7 +413,7 @@ export function StaffWorkbench({ technician = false, view = "dashboard" }: Props
     });
   };
   const performAction = (visit: OperationVisit, action: OperationVisitActionInput["action"]) => {
-    if (action === "quality_fail" || action === "handover" || action === "exit") {
+    if (action === "quality_fail" || action === "handover" || action === "exit" || (action === "mark_paid" && visit.paymentMethod === "qr")) {
       setError("");
       setActionReason("");
       setRecipientName(visit.customer || "");
@@ -592,9 +593,10 @@ export function StaffWorkbench({ technician = false, view = "dashboard" }: Props
       <div className="sw-modal-actions"><button className="sw-text-button" onClick={() => setReviewingEvent(null)}>Hủy</button><button className="sw-primary-button" onClick={submitAnprReview} disabled={reviewAnprEvent.isPending} data-testid="button-submit-anpr-review">{reviewAnprEvent.isPending ? "Đang lưu…" : reviewDecision === "accepted" ? <><Check size={16} /> Xác nhận & tạo lượt xe</> : "Lưu từ chối"}</button></div>
     </Modal>}
 
-    {actionForm && <Modal title={actionForm.action === "quality_fail" ? "Ghi nhận QC không đạt" : actionForm.action === "handover" ? "Xác nhận bàn giao xe" : "Kiểm tra điều kiện xe ra"} eyebrow={`LƯỢT #${actionForm.visit.id} / ${actionForm.visit.plate}`} onClose={() => setActionForm(null)}>
+    {actionForm && <Modal title={actionForm.action === "quality_fail" ? "Ghi nhận QC không đạt" : actionForm.action === "handover" ? "Xác nhận bàn giao xe" : actionForm.action === "mark_paid" ? "Thu tiền chuyển khoản QR" : "Kiểm tra điều kiện xe ra"} eyebrow={`LƯỢT #${actionForm.visit.id} / ${actionForm.visit.plate}`} onClose={() => setActionForm(null)}>
       {actionForm.action === "quality_fail" && <div className="sw-form-grid"><FormField label="Lý do làm lại" wide><textarea autoFocus value={actionReason} onChange={(event) => setActionReason(event.target.value)} rows={3} maxLength={500} placeholder="Nêu rõ mục QC chưa đạt và việc cần xử lý" data-testid="input-qc-fail-reason" /></FormField></div>}
       {actionForm.action === "handover" && <div className="sw-form-grid"><FormField label="Người nhận xe" wide><input autoFocus value={recipientName} onChange={(event) => setRecipientName(event.target.value)} placeholder="Tên người nhận" data-testid="input-handover-recipient" /></FormField></div>}
+      {actionForm.action === "mark_paid" && <div className="sw-form-grid"><StaffPaymentQr visitId={actionForm.visit.id} /></div>}
       {actionForm.action === "exit" && <div className="sw-form-grid">
         <FormField label="Biển số đối chiếu" wide><input autoFocus value={exitPlate} onChange={(event) => setExitPlate(event.target.value.toUpperCase())} data-testid="input-exit-plate" /></FormField>
         <label className="sw-field sw-field-wide flex-row items-center gap-2"><input type="checkbox" checked={keysReturned} onChange={(event) => setKeysReturned(event.target.checked)} data-testid="checkbox-keys-returned" /><span>Đã trả chìa khóa cho khách</span></label>
