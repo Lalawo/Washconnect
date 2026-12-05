@@ -22,4 +22,6 @@ export interface DevicePaymentStatus {
   /** @nullable */
   paidMethod: DevicePaymentStatusPaidMethod;
   expiresAt: Date;
+  /** Total reported by the bill acceptor so far */
+  cashReceived: number;
 }

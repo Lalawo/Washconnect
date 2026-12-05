@@ -9262,10 +9262,11 @@ components:
 
     DeviceWorkflow:
       type: object
-      required: [code, name, version, isDefault, totalSeconds, stages]
+      required: [code, name, washModel, version, isDefault, totalSeconds, stages]
       properties:
         code: { type: string }
         name: { type: string }
+        washModel: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
         version: { type: integer }
         isDefault: { type: boolean }
         totalSeconds: { type: integer }
@@ -9276,7 +9277,7 @@ components:
 
     DeviceWorkflowStage:
       type: object
-      required: [sequenceNo, stageCode, stageName, controlType, deviceFunction, targetSeconds, warningBeforeSeconds, autoAdvance, autoComplete, confirmationBy, pauseAllowed]
+      required: [sequenceNo, stageCode, stageName, controlType, deviceFunction, targetSeconds, minSeconds, warningBeforeSeconds, timeoutAction, overtimeLimitSeconds, autoAdvance, autoComplete, confirmationBy, pauseAllowed]
       properties:
         sequenceNo: { type: integer }
         stageCode: { type: string }
@@ -9284,7 +9285,10 @@ components:
         controlType: { type: string, enum: [TIMER, DEVICE, MANUAL, TIMER_DEVICE] }
         deviceFunction: { type: ["string", "null"], description: "Output the kiosk switches on during the stage, e.g. WATER, FOAM, BRUSH" }
         targetSeconds: { type: integer }
+        minSeconds: { type: integer, description: Earliest the customer may finish a timer stage }
         warningBeforeSeconds: { type: integer }
+        timeoutAction: { type: string, enum: [advance, wait, end_session, fault], description: "advance waits overtimeLimitSeconds (grace) after the target, then moves on" }
+        overtimeLimitSeconds: { type: ["integer", "null"] }
         autoAdvance: { type: boolean }
         autoComplete: { type: boolean }
         confirmationBy: { type: string, enum: [customer, staff, any] }
@@ -9292,7 +9296,7 @@ components:
 
     DeviceSessionStep:
       type: object
-      required: [sequenceNo, stageCode, stageName, controlType, deviceFunction, status, targetSeconds, elapsedSeconds, remainingSeconds, phase, startedAt, completedAt, completionSource, canComplete, canPause]
+      required: [sequenceNo, stageCode, stageName, controlType, deviceFunction, status, targetSeconds, minSeconds, timeoutAction, overtimeLimitSeconds, elapsedSeconds, remainingSeconds, phase, startedAt, completedAt, completionSource, canComplete, canPause]
       properties:
         sequenceNo: { type: integer }
         stageCode: { type: string }
@@ -9301,6 +9305,9 @@ components:
         deviceFunction: { type: ["string", "null"] }
         status: { type: string, enum: [pending, running, paused, completed, skipped, timed_out, failed] }
         targetSeconds: { type: integer, description: Target including extensions }
+        minSeconds: { type: integer }
+        timeoutAction: { type: string, enum: [advance, wait, end_session, fault] }
+        overtimeLimitSeconds: { type: ["integer", "null"] }
         elapsedSeconds: { type: integer }
         remainingSeconds: { type: integer, description: Negative when in overtime }
         phase: { type: ["string", "null"], enum: [running, warning, overtime, null] }
@@ -9383,16 +9390,17 @@ components:
 
     DevicePaymentStatus:
       type: object
-      required: [visitId, visitStatus, paymentStatus, paidAmount, paidAt, confirmedBy, paidMethod, expiresAt]
+      required: [visitId, visitStatus, paymentStatus, paidAmount, paidAt, confirmedBy, paidMethod, expiresAt, cashReceived]
       properties:
         visitId: { type: integer }
         visitStatus: { type: string, enum: [waiting, washing, exited, cancelled] }
         paymentStatus: { type: string, enum: [unpaid, paid, refunded, credited] }
         paidAmount: { type: integer }
         paidAt: { type: ["string", "null"], format: date-time }
-        confirmedBy: { type: ["string", "null"], enum: [webhook, staff, wallet, momo, zalopay, vnpay, null] }
-        paidMethod: { type: ["string", "null"], enum: [vietqr, momo, zalopay, vnpay, null] }
+        confirmedBy: { type: ["string", "null"], enum: [webhook, staff, wallet, momo, zalopay, vnpay, cash_acceptor, null] }
+        paidMethod: { type: ["string", "null"], enum: [vietqr, momo, zalopay, vnpay, cash, null] }
         expiresAt: { type: string, format: date-time }
+        cashReceived: { type: integer, description: Total reported by the bill acceptor so far }
 
     DeviceEventInput:
       type: object

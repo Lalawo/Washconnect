@@ -34,6 +34,7 @@ import siteDevelopmentRouter from "./siteDevelopment";
 import siteDossiersRouter from "./siteDossiers";
 import siteSetupRouter from "./siteSetup";
 import washModelsRouter from "./washModels";
+import washWorkflowsRouter from "./washWorkflows";
 import customerPortalRouter from "./customerPortal";
 import incidentsRouter from "./incidents";
 import masterDataDuplicatesRouter from "./masterDataDuplicates";
@@ -60,6 +61,7 @@ router.use(siteDevelopmentRouter);
 router.use(siteDossiersRouter);
 router.use(siteSetupRouter);
 router.use(washModelsRouter);
+router.use(washWorkflowsRouter);
 router.use(incidentsRouter);
 router.use(
   "/branches",

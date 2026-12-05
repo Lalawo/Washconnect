@@ -19,7 +19,7 @@ function selfWash() {
   return [
     step(1, "TIMER_DEVICE", 30),
     step(2, "TIMER_DEVICE", 20),
-    step(3, "MANUAL", 60, { confirmationBy: "customer", overtimeLimitSec: 300 }),
+    step(3, "MANUAL", 60, { confirmationBy: "customer", overtimeLimitSec: 300, timeoutAction: "advance" }),
     step(4, "TIMER_DEVICE", 30),
     step(5, "MANUAL", 10, { timeoutAction: "end_session", overtimeLimitSec: 120, pauseAllowed: false }),
   ];
@@ -36,10 +36,31 @@ test("timer stages chain exactly even when read late", () => {
   assert.equal(steps[2].startedAt.getTime(), at(50).getTime());
   assert.equal(remainingSeconds(steps[2], at(75)), 35);
   assert.equal(out.outcome, null);
-  // manual brush stage does not finish by itself
+  // manual brush stage waits for the customer, then advances after its grace period
   advance(steps, at(200));
   assert.equal(steps[2].status, "running");
   assert.equal(phase(steps[2], at(200)), "overtime");
+  advance(steps, at(50 + 60 + 300));
+  assert.equal(steps[2].status, "completed");
+  assert.equal(steps[2].completionSource, "timer");
+  assert.equal(steps[3].startedAt.getTime(), at(410).getTime());
+});
+
+test("server clock never faults or ends a session by itself", () => {
+  const steps = [step(1, "DEVICE", 40, { timeoutAction: "fault" })];
+  startSession(steps, at(0));
+  const quiet = advance(steps, at(500), undefined, { applyTimeoutActions: false });
+  assert.equal(quiet.outcome, null);
+  assert.equal(steps[0].status, "running");
+  assert.ok(steps[0].timeoutRecordedAt);
+  assert.equal(advance(steps, at(500)).outcome, "fault");
+});
+
+test("kiosk timer may close a manual stage after its grace", () => {
+  const steps = [step(1, "MANUAL", 10, { overtimeLimitSec: 60 })];
+  startSession(steps, at(0));
+  assert.equal(applyAction(steps, { type: "complete", sequenceNo: 1 }, at(30), "device").error, "SOURCE_NOT_ALLOWED");
+  assert.equal(applyAction(steps, { type: "complete", sequenceNo: 1 }, at(70), "device").error, null);
 });
 
 test("customer completes manual stages; session completes", () => {

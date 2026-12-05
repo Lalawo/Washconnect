@@ -7,6 +7,7 @@
  */
 import type { DeviceWorkflowStageConfirmationBy } from './deviceWorkflowStageConfirmationBy';
 import type { DeviceWorkflowStageControlType } from './deviceWorkflowStageControlType';
+import type { DeviceWorkflowStageTimeoutAction } from './deviceWorkflowStageTimeoutAction';
 
 export interface DeviceWorkflowStage {
   sequenceNo: number;
@@ -19,7 +20,13 @@ export interface DeviceWorkflowStage {
      */
   deviceFunction: string | null;
   targetSeconds: number;
+  /** Earliest the customer may finish a timer stage */
+  minSeconds: number;
   warningBeforeSeconds: number;
+  /** advance waits overtimeLimitSeconds (grace) after the target, then moves on */
+  timeoutAction: DeviceWorkflowStageTimeoutAction;
+  /** @nullable */
+  overtimeLimitSeconds: number | null;
   autoAdvance: boolean;
   autoComplete: boolean;
   confirmationBy: DeviceWorkflowStageConfirmationBy;

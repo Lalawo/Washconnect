@@ -19,4 +19,5 @@ export const DevicePaymentStatusConfirmedBy = {
   momo: 'momo',
   zalopay: 'zalopay',
   vnpay: 'vnpay',
+  cash_acceptor: 'cash_acceptor',
 } as const;

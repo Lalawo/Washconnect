@@ -9,6 +9,7 @@ import type { DeviceSessionStepCompletionSource } from './deviceSessionStepCompl
 import type { DeviceSessionStepControlType } from './deviceSessionStepControlType';
 import type { DeviceSessionStepPhase } from './deviceSessionStepPhase';
 import type { DeviceSessionStepStatus } from './deviceSessionStepStatus';
+import type { DeviceSessionStepTimeoutAction } from './deviceSessionStepTimeoutAction';
 
 export interface DeviceSessionStep {
   sequenceNo: number;
@@ -20,6 +21,10 @@ export interface DeviceSessionStep {
   status: DeviceSessionStepStatus;
   /** Target including extensions */
   targetSeconds: number;
+  minSeconds: number;
+  timeoutAction: DeviceSessionStepTimeoutAction;
+  /** @nullable */
+  overtimeLimitSeconds: number | null;
   elapsedSeconds: number;
   /** Negative when in overtime */
   remainingSeconds: number;

@@ -167,15 +167,24 @@ export function startSession(steps: StepState[], at: Date): EngineResult {
   return out;
 }
 
+export type AdvanceOptions = {
+  /**
+   * Apply `fault` / `end_session` timeout actions. Off for the server clock: the kiosk runs the
+   * same engine locally and reports what really happened, so a silent kiosk is never faulted.
+   */
+  applyTimeoutActions?: boolean;
+};
+
 /** Move time forward to `now`: auto-complete timer stages, record timeouts, apply timeout actions. */
-export function advance(steps: StepState[], now: Date, out: EngineResult = result()): EngineResult {
+export function advance(steps: StepState[], now: Date, out: EngineResult = result(), options: AdvanceOptions = {}): EngineResult {
+  const applyTimeoutActions = options.applyTimeoutActions ?? true;
   for (let guard = 0; guard < steps.length * 2 + 2; guard += 1) {
     const step = current(steps);
     if (!step || step.status !== "running") break;
     if (remainingSeconds(step, now) > 0) break;
     const endAt = expiryTime(step);
     const timerDriven = step.controlType === "TIMER" || step.controlType === "TIMER_DEVICE";
-    if ((timerDriven && step.autoComplete) || step.timeoutAction === "advance") {
+    if (timerDriven && step.autoComplete) {
       finishStep(step, endAt, "timer", null, out);
       afterFinish(steps, step, endAt, out);
       continue;
@@ -185,6 +194,15 @@ export function advance(steps: StepState[], now: Date, out: EngineResult = resul
       out.changed.add(step.sequenceNo);
       out.events.push(event(step, "timeout", endAt, "timer", null));
     }
+    if (step.timeoutAction === "advance") {
+      // overtimeLimitSec is the grace period after the target before moving on.
+      const advanceAt = new Date(endAt.getTime() + (step.overtimeLimitSec ?? 0) * 1000);
+      if (now.getTime() < advanceAt.getTime()) break;
+      finishStep(step, advanceAt, "timer", null, out);
+      afterFinish(steps, step, advanceAt, out);
+      continue;
+    }
+    if (!applyTimeoutActions) break;
     if (step.timeoutAction === "fault") {
       finishStep(step, endAt, "system", null, out, "failed");
       out.outcome = "fault";
@@ -223,11 +241,11 @@ export function applyAction(
   action: StepAction,
   at: Date,
   source: StepSource,
-  options: { actorId?: string | null; allowManualOverride?: boolean; now?: Date } = {},
+  options: { actorId?: string | null; allowManualOverride?: boolean; now?: Date } & AdvanceOptions = {},
 ): EngineResult {
   const now = options.now ?? at;
   const actorId = options.actorId ?? null;
-  const out = advance(steps, at);
+  const out = advance(steps, at, undefined, options);
   if (out.outcome) return out;
   const fail = (error: string) => ({ ...out, error });
 
@@ -269,7 +287,10 @@ export function applyAction(
         startStep(step, at, source, out, actorId);
       }
       const override = source === "staff" && step.controlType === "DEVICE";
-      if (!sourceAllowed(step, source, options.allowManualOverride ?? false)) return fail("SOURCE_NOT_ALLOWED");
+      // The kiosk's own timer may close a manual stage once its grace period has run out.
+      const deviceTimeout = source === "device" && step.controlType === "MANUAL"
+        && remainingSeconds(step, at) <= -(step.overtimeLimitSec ?? 0);
+      if (!deviceTimeout && !sourceAllowed(step, source, options.allowManualOverride ?? false)) return fail("SOURCE_NOT_ALLOWED");
       if (action.type === "complete" && source === "customer" && step.controlType !== "MANUAL"
         && elapsedSeconds(step, at) < step.minDurationSec) {
         return fail("MIN_DURATION_NOT_REACHED");
@@ -309,7 +330,7 @@ export function applyAction(
       break;
     }
   }
-  advance(steps, now, out);
+  advance(steps, now, out, options);
   settle(steps, out);
   return out;
 }

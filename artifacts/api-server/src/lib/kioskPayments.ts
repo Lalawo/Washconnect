@@ -15,8 +15,8 @@ import { readBankQr } from "./bankQr";
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-export type PaidMethod = "vietqr" | "momo" | "zalopay" | "vnpay";
-export type ConfirmedBy = "webhook" | "staff" | "momo" | "zalopay" | "vnpay";
+export type PaidMethod = "vietqr" | "momo" | "zalopay" | "vnpay" | "cash";
+export type ConfirmedBy = "webhook" | "staff" | "momo" | "zalopay" | "vnpay" | "cash_acceptor";
 export type CreditReason =
   | "faulted"
   | "abandoned"
@@ -113,6 +113,8 @@ async function recordReceipt(
     idempotencyKey: string;
     reference: string;
     reason: string | null;
+    method?: "qr" | "cash";
+    actorId?: string;
   },
 ): Promise<number | null> {
   const [row] = await tx.insert(branchTransactionsTable).values({
@@ -122,11 +124,11 @@ async function recordReceipt(
     orderId: input.orderId,
     customerId: input.customerId,
     transactionType: "payment",
-    paymentMethod: "qr",
+    paymentMethod: input.method ?? "qr",
     amount: input.amount.toFixed(2),
     status: "recorded",
     idempotencyKey: input.idempotencyKey,
-    actorId: SYSTEM_ACTOR,
+    actorId: input.actorId ?? SYSTEM_ACTOR,
     reference: input.reference,
     reason: input.reason,
   }).onConflictDoNothing().returning({ id: branchTransactionsTable.id });
@@ -141,6 +143,7 @@ const METHOD_LABEL: Record<PaidMethod, string> = {
   momo: "MoMo",
   zalopay: "ZaloPay",
   vnpay: "VNPay",
+  cash: "tiền mặt",
 };
 
 /**
@@ -304,4 +307,101 @@ export async function applyIncomingPayment(tx: Tx, input: IncomingPayment): Prom
     matchStatus: "credited",
     note: notes[reason],
   };
+}
+
+const CASH_ACTOR = "system:kiosk-cash";
+
+/**
+ * A bill acceptor on the kiosk reported a note. Notes add up on the session;
+ * once they cover the order it is paid (excess becomes an overpayment credit).
+ * Notes arriving when the visit no longer waits for payment are credited.
+ */
+export async function applyCashInserted(
+  tx: Tx,
+  input: { visitId: number; amount: number; key: string; noteId?: string | null },
+): Promise<{ status: "accumulating" | "paid" | "credited"; received: number; creditId: string | null } | null> {
+  const [visit] = await tx.select().from(washVisitsTable).where(eq(washVisitsTable.id, input.visitId)).for("update");
+  if (!visit) return null;
+  const [order] = await tx.select().from(washOrdersTable).where(eq(washOrdersTable.visitId, visit.id)).for("update");
+  const [session] = await tx.select().from(machineSessionsTable)
+    .where(eq(machineSessionsTable.visitId, visit.id)).for("update");
+  if (!order || !session) return null;
+  await tx.execute(sql`select pg_advisory_xact_lock(${visit.branchId}, 0)`);
+  const total = Math.round(Number(order.totalAmount));
+  const waiting = session.status === "pending_payment" && order.paymentStatus === "unpaid" && visit.status !== "exited";
+  const reference = input.noteId ? `cash:${input.noteId}` : `cash:${input.key}`;
+  if (!waiting) {
+    await recordReceipt(tx, {
+      branchId: visit.branchId, visitId: visit.id, orderId: null, customerId: visit.customerId, amount: input.amount,
+      idempotencyKey: `kiosk-cash:${input.key}`, reference, reason: "Tiền mặt vào máy sau khi lượt không còn chờ thanh toán",
+      method: "cash", actorId: CASH_ACTOR,
+    });
+    const reason: CreditReason = order.paymentStatus !== "unpaid" ? "duplicate_payment" : "late_payment";
+    const creditId = await issueCredit(tx, {
+      branchId: visit.branchId, visitId: visit.id, machineSessionId: session.id, amount: input.amount, reason,
+      note: `Máy nhận tiền ghi nhận ${input.amount} khi lượt không còn chờ thanh toán.`,
+      customerPhone: session.customerPhone, plateNumber: visit.detectedPlate,
+    });
+    return { status: "credited", received: session.cashReceived, creditId };
+  }
+  const received = session.cashReceived + input.amount;
+  const now = new Date();
+  if (order.paymentMethod !== "cash") {
+    await tx.update(washOrdersTable).set({ paymentMethod: "cash" }).where(eq(washOrdersTable.id, order.id));
+  }
+  if (received < total) {
+    await tx.update(machineSessionsTable).set({ cashReceived: received, updatedAt: now })
+      .where(eq(machineSessionsTable.id, session.id));
+    return { status: "accumulating", received, creditId: null };
+  }
+  await recordReceipt(tx, {
+    branchId: visit.branchId, visitId: visit.id, orderId: order.id, customerId: visit.customerId, amount: total,
+    idempotencyKey: `wash-order:${order.id}:payment`, reference, reason: null, method: "cash", actorId: CASH_ACTOR,
+  });
+  await tx.update(washOrdersTable).set({ paymentStatus: "paid", paymentMethod: "cash" }).where(eq(washOrdersTable.id, order.id));
+  await tx.update(machineSessionsTable).set({
+    status: "paid", cashReceived: received, paidAt: now, paidAmount: received.toFixed(2), paidMethod: "cash",
+    confirmedBy: "cash_acceptor", updatedAt: now,
+  }).where(eq(machineSessionsTable.id, session.id));
+  await tx.update(paymentIntentsTable).set({ status: "cancelled" })
+    .where(and(eq(paymentIntentsTable.machineSessionId, session.id), eq(paymentIntentsTable.status, "pending")));
+  let creditId: string | null = null;
+  const excess = received - total;
+  if (excess > 0) {
+    await recordReceipt(tx, {
+      branchId: visit.branchId, visitId: visit.id, orderId: null, customerId: visit.customerId, amount: excess,
+      idempotencyKey: `wash-order:${order.id}:cash-excess`, reference, reason: "Khách đưa dư tiền mặt",
+      method: "cash", actorId: CASH_ACTOR,
+    });
+    creditId = await issueCredit(tx, {
+      branchId: visit.branchId, visitId: visit.id, machineSessionId: session.id, amount: excess, reason: "overpayment",
+      note: `Đưa dư ${excess} tiền mặt so với đơn ${total}.`, customerPhone: session.customerPhone, plateNumber: visit.detectedPlate,
+    });
+  }
+  await tx.insert(washVisitEventsTable).values({
+    visitId: visit.id,
+    eventType: "payment_confirmed",
+    message: `Máy nhận tiền đã nhận đủ ${received} tiền mặt cho đơn ${total}${excess > 0 ? `; dư ${excess} ghi credit` : ""}.`,
+    actorId: CASH_ACTOR,
+  });
+  return { status: "paid", received, creditId };
+}
+
+/** Cash already in the acceptor when a session is cancelled or expires is owed back to the customer. */
+export async function creditUnusedCash(
+  tx: Tx,
+  session: { id: string; cashReceived: number; customerPhone: string | null },
+  visit: { id: number; branchId: number; customerId: number | null; detectedPlate: string | null },
+) {
+  if (session.cashReceived <= 0) return null;
+  await recordReceipt(tx, {
+    branchId: visit.branchId, visitId: visit.id, orderId: null, customerId: visit.customerId, amount: session.cashReceived,
+    idempotencyKey: `kiosk-cash:${session.id}:unused`, reference: `cash:${session.id}`,
+    reason: "Tiền mặt đã đưa vào máy nhưng lượt bị hủy trước khi đủ tiền", method: "cash", actorId: CASH_ACTOR,
+  });
+  return issueCredit(tx, {
+    branchId: visit.branchId, visitId: visit.id, machineSessionId: session.id, amount: session.cashReceived,
+    reason: "underpayment", note: `Đã đưa ${session.cashReceived} tiền mặt nhưng lượt bị hủy trước khi đủ tiền.`,
+    customerPhone: session.customerPhone, plateNumber: visit.detectedPlate,
+  });
 }

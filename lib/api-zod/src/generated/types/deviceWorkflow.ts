@@ -6,10 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DeviceWorkflowStage } from './deviceWorkflowStage';
+import type { DeviceWorkflowWashModel } from './deviceWorkflowWashModel';
 
 export interface DeviceWorkflow {
   code: string;
   name: string;
+  washModel: DeviceWorkflowWashModel;
   version: number;
   isDefault: boolean;
   totalSeconds: number;

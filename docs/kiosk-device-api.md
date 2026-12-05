@@ -90,6 +90,19 @@ Camera đặt ở cửa vào khoang rửa đọc biển số và gửi lên máy
    - Lỗi: `422 ANPR_NOT_FOUND` (không có lần đọc này ở khoang), `409 ANPR_ALREADY_USED` (đã dùng cho lượt khác), `422 PLATE_REQUIRED`.
 4. **Camera cửa ra** gửi `direction: exit`: máy chủ ghi giờ xe ra thực tế vào lịch sử của lượt rửa gần nhất có cùng biển (trong 6 giờ). Trạng thái lượt rửa không đổi.
 
+## Quy trình rửa, thời gian từng công đoạn, tự rửa và tiền mặt
+
+Đặc tả đầy đủ: [docs/specs/wash-workflow.md](specs/wash-workflow.md).
+
+- Loại khoang quyết định mô hình rửa: `SELF_SERVICE_BAY` là tự rửa (giá theo mode `self`), `AUTOMATIC_BAY` là rửa tự động (giá theo mode `automatic`).
+- Quy trình và thời gian từng công đoạn do Super Admin cấu hình (`/api/v1/wash-workflows`). Đối tác và trạm chỉ chọn quy trình và chỉnh thời gian trong giới hạn ±% được cấp (`/api/v1/wash-workflow-assignments`).
+- Kiosk nhận các quy trình đã áp dụng trong `GET /api/device/config` (`workflows`). Mỗi lượt rửa chụp lại cấu hình lúc tạo lượt, nên đổi cấu hình không ảnh hưởng lượt đang chạy.
+- Gán quy trình riêng cho một gói: `configuration.kiosk.packages.<mã gói>.workflowCode`.
+- Tiền mặt: bật trong `configuration.kiosk.cash`:
+  - `staff: true`: nhân viên bấm "Đã thu" ở màn hình vận hành.
+  - `acceptor: true`: máy nhận tiền giấy gửi sự kiện `cash.inserted`.
+- Màn hình giám sát trực tiếp: `GET /api/v1/operations/wash-monitor?locationId=...`. Nhân viên xác nhận, bỏ qua hoặc xác nhận thay máy (có lý do) qua `POST /api/v1/operations/wash-sessions/{id}/steps/{n}`.
+
 ## Lệnh từ xa
 
 `POST /api/devices/{id}/commands` với `type` là `pause_sales`, `resume_sales`,

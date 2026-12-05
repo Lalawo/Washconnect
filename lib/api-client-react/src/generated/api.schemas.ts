@@ -88,6 +88,14 @@ export type DeviceKioskConfigPayment = {
   bankAccount: DeviceKioskConfigPaymentBankAccount;
 };
 
+export type DeviceWorkflowWashModel = typeof DeviceWorkflowWashModel[keyof typeof DeviceWorkflowWashModel];
+
+
+export const DeviceWorkflowWashModel = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
 export type DeviceWorkflowStageControlType = typeof DeviceWorkflowStageControlType[keyof typeof DeviceWorkflowStageControlType];
 
 
@@ -96,6 +104,19 @@ export const DeviceWorkflowStageControlType = {
   DEVICE: 'DEVICE',
   MANUAL: 'MANUAL',
   TIMER_DEVICE: 'TIMER_DEVICE',
+} as const;
+
+/**
+ * advance waits overtimeLimitSeconds (grace) after the target, then moves on
+ */
+export type DeviceWorkflowStageTimeoutAction = typeof DeviceWorkflowStageTimeoutAction[keyof typeof DeviceWorkflowStageTimeoutAction];
+
+
+export const DeviceWorkflowStageTimeoutAction = {
+  advance: 'advance',
+  wait: 'wait',
+  end_session: 'end_session',
+  fault: 'fault',
 } as const;
 
 export type DeviceWorkflowStageConfirmationBy = typeof DeviceWorkflowStageConfirmationBy[keyof typeof DeviceWorkflowStageConfirmationBy];
@@ -118,7 +139,13 @@ export interface DeviceWorkflowStage {
      */
   deviceFunction: string | null;
   targetSeconds: number;
+  /** Earliest the customer may finish a timer stage */
+  minSeconds: number;
   warningBeforeSeconds: number;
+  /** advance waits overtimeLimitSeconds (grace) after the target, then moves on */
+  timeoutAction: DeviceWorkflowStageTimeoutAction;
+  /** @nullable */
+  overtimeLimitSeconds: number | null;
   autoAdvance: boolean;
   autoComplete: boolean;
   confirmationBy: DeviceWorkflowStageConfirmationBy;
@@ -128,6 +155,7 @@ export interface DeviceWorkflowStage {
 export interface DeviceWorkflow {
   code: string;
   name: string;
+  washModel: DeviceWorkflowWashModel;
   version: number;
   isDefault: boolean;
   totalSeconds: number;
@@ -928,6 +956,16 @@ export const DeviceSessionStepStatus = {
   failed: 'failed',
 } as const;
 
+export type DeviceSessionStepTimeoutAction = typeof DeviceSessionStepTimeoutAction[keyof typeof DeviceSessionStepTimeoutAction];
+
+
+export const DeviceSessionStepTimeoutAction = {
+  advance: 'advance',
+  wait: 'wait',
+  end_session: 'end_session',
+  fault: 'fault',
+} as const;
+
 /**
  * @nullable
  */
@@ -964,6 +1002,10 @@ export interface DeviceSessionStep {
   status: DeviceSessionStepStatus;
   /** Target including extensions */
   targetSeconds: number;
+  minSeconds: number;
+  timeoutAction: DeviceSessionStepTimeoutAction;
+  /** @nullable */
+  overtimeLimitSeconds: number | null;
   elapsedSeconds: number;
   /** Negative when in overtime */
   remainingSeconds: number;
@@ -1350,6 +1392,7 @@ export const DevicePaymentStatusConfirmedBy = {
   momo: 'momo',
   zalopay: 'zalopay',
   vnpay: 'vnpay',
+  cash_acceptor: 'cash_acceptor',
 } as const;
 
 /**
@@ -1363,6 +1406,7 @@ export const DevicePaymentStatusPaidMethod = {
   momo: 'momo',
   zalopay: 'zalopay',
   vnpay: 'vnpay',
+  cash: 'cash',
 } as const;
 
 export interface DevicePaymentStatus {
@@ -1377,6 +1421,8 @@ export interface DevicePaymentStatus {
   /** @nullable */
   paidMethod: DevicePaymentStatusPaidMethod;
   expiresAt: string;
+  /** Total reported by the bill acceptor so far */
+  cashReceived: number;
 }
 
 /**
