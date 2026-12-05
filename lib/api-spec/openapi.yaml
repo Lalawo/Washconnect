@@ -8739,7 +8739,7 @@ components:
           enum: ["off", optional, required]
           description: |
             Whether the kiosk asks for the owner's name and phone when the plate is not registered
-            (devices.configuration.kiosk.ownerInfo, default optional).
+            (devices.configuration.kiosk.ownerInfo, default required).
         washModel: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH], description: Wash model of the device's bay }
         workflows:
           type: array

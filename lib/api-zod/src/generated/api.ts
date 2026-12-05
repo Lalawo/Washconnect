@@ -14354,7 +14354,7 @@ export const deviceGetConfigResponsePackagesItemOptionsItemBitMax = 15;
 
 export const DeviceGetConfigResponse = zod.object({
   "configVersion": zod.string(),
-  "ownerInfo": zod.enum(['off', 'optional', 'required']).describe('Whether the kiosk asks for the owner\'s name and phone when the plate is not registered\n(devices.configuration.kiosk.ownerInfo, default optional).\n'),
+  "ownerInfo": zod.enum(['off', 'optional', 'required']).describe('Whether the kiosk asks for the owner\'s name and phone when the plate is not registered\n(devices.configuration.kiosk.ownerInfo, default required).\n'),
   "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']).describe('Wash model of the device\'s bay'),
   "workflows": zod.array(zod.object({
   "code": zod.string(),

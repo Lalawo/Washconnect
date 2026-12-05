@@ -126,6 +126,7 @@ before(async () => {
     configuration: {
       kiosk: {
         vehicleTypes: ["car"],
+        ownerInfo: "optional",
         options: { [`WAX_${runId}`]: { bit: 2 } },
         packages: { [`BASIC_${runId}`]: { programId: 3, durationSeconds: 300, steps: ["Xịt", "Bọt", "Sấy"] } },
       },
@@ -567,6 +568,16 @@ test("unregistered plate: kiosk captures the owner, registered plates ignore it"
   });
   const cancel = async (id: number) => assert.equal((await call(`/api/device/visits/${id}/cancel`, { method: "POST", body: { reason: "customer_cancelled" } })).status, 200);
 
+  const setOwnerInfo = async (ownerInfo: string | undefined) => {
+    const [row] = await db.select().from(devicesTable).where(eq(devicesTable.id, deviceId));
+    const cfg = row!.configuration as { kiosk: Record<string, unknown> };
+    const kiosk = { ...cfg.kiosk };
+    if (ownerInfo) kiosk.ownerInfo = ownerInfo; else delete kiosk.ownerInfo;
+    await db.update(devicesTable).set({ configuration: { ...cfg, kiosk }, updatedAt: new Date() }).where(eq(devicesTable.id, deviceId));
+  };
+  await setOwnerInfo(undefined);
+  assert.equal((await call("/api/device/config")).body.ownerInfo, "required", "required by default");
+  await setOwnerInfo("optional");
   assert.equal((await call("/api/device/config")).body.ownerInfo, "optional");
   for (const owner of [
     { name: "A", phone, consent: true },
@@ -587,10 +598,7 @@ test("unregistered plate: kiosk captures the owner, registered plates ignore it"
   assert.equal((await db.select().from(vehiclePlateHistoryTable).where(eq(vehiclePlateHistoryTable.normalizedPlate, key))).length, 0);
 
   // Required mode refuses an unregistered plate without owner.
-  const [device] = await db.select().from(devicesTable).where(eq(devicesTable.id, deviceId));
-  const configuration = device!.configuration as { kiosk: Record<string, unknown> };
-  await db.update(devicesTable).set({ configuration: { ...configuration, kiosk: { ...configuration.kiosk, ownerInfo: "required" } }, updatedAt: new Date() })
-    .where(eq(devicesTable.id, deviceId));
+  await setOwnerInfo(undefined);
   assert.equal((await call("/api/device/config")).body.ownerInfo, "required");
   const missing = await visitWith({});
   assert.equal(missing.status, 422);
@@ -636,7 +644,7 @@ test("unregistered plate: kiosk captures the owner, registered plates ignore it"
   assert.equal((await db.select().from(vehiclePlateHistoryTable).where(eq(vehiclePlateHistoryTable.normalizedPlate, key))).length, 1);
   await cancel(again.body.id);
 
-  await db.update(devicesTable).set({ configuration, updatedAt: new Date() }).where(eq(devicesTable.id, deviceId));
+  await setOwnerInfo("optional");
 });
 
 test("revoked credential is refused (runs last)", async () => {

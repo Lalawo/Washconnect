@@ -185,7 +185,7 @@ function kioskSettings(device: Device): KioskSettings {
       acceptor: (kiosk.cash as { acceptor?: unknown } | undefined)?.acceptor === true,
     },
     washModel: kiosk.washModel,
-    ownerInfo: kiosk.ownerInfo === "off" || kiosk.ownerInfo === "required" ? kiosk.ownerInfo : "optional",
+    ownerInfo: kiosk.ownerInfo === "off" || kiosk.ownerInfo === "optional" ? kiosk.ownerInfo : "required",
   };
 }
 

@@ -8,7 +8,7 @@
 
 /**
  * Whether the kiosk asks for the owner's name and phone when the plate is not registered
-(devices.configuration.kiosk.ownerInfo, default optional).
+(devices.configuration.kiosk.ownerInfo, default required).
 
  */
 export type DeviceKioskConfigOwnerInfo = typeof DeviceKioskConfigOwnerInfo[keyof typeof DeviceKioskConfigOwnerInfo];
