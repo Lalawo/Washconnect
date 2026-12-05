@@ -340,10 +340,6 @@ test("commands are delivered once and acknowledged", async () => {
   assert.equal((await call("/api/device/commands")).body.commands.length, 0);
 });
 
-test("revoked credential is refused", async () => {
-  await db.update(deviceCredentialsTable).set({ revokedAt: new Date() }).where(and(eq(deviceCredentialsTable.id, credentialId)));
-  assert.equal((await call("/api/device/config")).status, 401);
-});
 
 test("rating after exit is stored; credits carry phone and plate", async () => {
   token = await (async () => {
@@ -369,4 +365,110 @@ test("rating after exit is stored; credits carry phone and plate", async () => {
   const [credit] = await db.select().from(kioskCreditsTable).where(eq(kioskCreditsTable.visitId, created.body.id));
   assert.equal(credit!.customerPhone, "0901234567");
   assert.equal(credit!.plateNumber, `51K-${runId.slice(0, 5)}`.toUpperCase());
+});
+
+test("wallet payments: MoMo, ZaloPay and VNPay intents are confirmed by signed callbacks", async () => {
+  const wallet = await import("../src/lib/walletPayments");
+  Object.assign(process.env, {
+    MOMO_PARTNER_CODE: "MOMOTEST", MOMO_ACCESS_KEY: "ak", MOMO_SECRET_KEY: "sk",
+    ZALOPAY_APP_ID: "2553", ZALOPAY_KEY1: "k1", ZALOPAY_KEY2: "k2",
+    VNPAY_TMN_CODE: "TMNTEST", VNPAY_HASH_SECRET: "vnsecret",
+    PUBLIC_BASE_URL: "https://wc.example",
+  });
+  const requests: Array<{ url: string; body: string }> = [];
+  wallet.setWalletFetcherForTests(async (url, init) => {
+    requests.push({ url, body: init.body });
+    if (url.includes("momo")) {
+      const body = JSON.parse(init.body);
+      return { ok: true, status: 200, json: async () => ({ resultCode: 0, orderId: body.orderId, qrCodeUrl: "momo://qr", deeplink: "momo://app", payUrl: "https://test-payment.momo.vn/pay" }) };
+    }
+    return { ok: true, status: 200, json: async () => ({ return_code: 1, order_url: "https://zp/order", qr_code: "zp-qr", zp_trans_token: "tok" }) };
+  });
+  const config = await call("/api/device/config");
+  assert.deepEqual(config.body.payment.methods, ["vietqr", "momo", "zalopay", "vnpay"]);
+
+  // MoMo
+  let created = await createVisit();
+  let visitId = created.body.id;
+  const momo = await call(`/api/device/visits/${visitId}/payment-intents`, { method: "POST", headers: { "idempotency-key": randomUUID() }, body: { method: "momo" } });
+  assert.equal(momo.status, 201, JSON.stringify(momo.body));
+  assert.equal(momo.body.method, "momo");
+  assert.equal(momo.body.qrString, "momo://qr");
+  const momoCreate = JSON.parse(requests.at(-1)!.body);
+  assert.equal(momoCreate.ipnUrl, "https://wc.example/api/payment-callbacks/momo");
+  assert.equal(momoCreate.signature, wallet.momoSignature("sk", { ...momoCreate, accessKey: "ak" }, ["accessKey", "amount", "extraData", "ipnUrl", "orderId", "orderInfo", "partnerCode", "redirectUrl", "requestId", "requestType"]));
+  const ipn: Record<string, unknown> = {
+    partnerCode: "MOMOTEST", orderId: momoCreate.orderId, requestId: momoCreate.requestId, amount: 60000, orderInfo: momoCreate.orderInfo,
+    orderType: "momo_wallet", transId: 4088878653, resultCode: 0, message: "Thành công.", payType: "qr", responseTime: Date.now(), extraData: "",
+  };
+  ipn.signature = wallet.momoSignature("sk", { ...ipn, accessKey: "ak" }, ["accessKey", "amount", "extraData", "message", "orderId", "orderInfo", "orderType", "partnerCode", "payType", "requestId", "responseTime", "resultCode", "transId"]);
+  assert.equal((await call("/api/payment-callbacks/momo", { method: "POST", auth: null, body: { ...ipn, signature: "00" } })).status, 400);
+  assert.equal((await call("/api/payment-callbacks/momo", { method: "POST", auth: null, body: ipn })).status, 204);
+  let status = await call(`/api/device/visits/${visitId}/payment`);
+  assert.equal(status.body.paymentStatus, "paid");
+  assert.equal(status.body.paidMethod, "momo");
+  assert.equal((await call("/api/payment-callbacks/momo", { method: "POST", auth: null, body: ipn })).status, 204, "retry is acknowledged");
+  assert.equal((await db.select().from(branchTransactionsTable).where(eq(branchTransactionsTable.visitId, visitId))).length, 1);
+  await postEvents(event("wash.started", visitId), event("wash.completed", visitId));
+
+  // ZaloPay
+  created = await createVisit();
+  visitId = created.body.id;
+  const zp = await call(`/api/device/visits/${visitId}/payment-intents`, { method: "POST", headers: { "idempotency-key": randomUUID() }, body: { method: "zalopay" } });
+  assert.equal(zp.status, 201);
+  assert.equal(zp.body.qrString, "zp-qr");
+  const zpForm = new URLSearchParams(requests.at(-1)!.body);
+  assert.match(zpForm.get("app_trans_id")!, /^\d{6}_WC\d+X/);
+  assert.equal(zpForm.get("mac"), wallet.zalopayOrderMac("k1", {
+    app_id: "2553", app_trans_id: zpForm.get("app_trans_id")!, app_user: zpForm.get("app_user")!, amount: 60000,
+    app_time: Number(zpForm.get("app_time")), embed_data: "{}", item: "[]",
+  }));
+  const data = JSON.stringify({ app_id: 2553, app_trans_id: zpForm.get("app_trans_id"), amount: 60000, zp_trans_id: 240101000000001, server_time: Date.now() });
+  const { createHmac } = await import("node:crypto");
+  const bad = await call("/api/payment-callbacks/zalopay", { method: "POST", auth: null, body: { data, mac: "00", type: 1 } });
+  assert.equal(bad.body.return_code, -1);
+  const good = await call("/api/payment-callbacks/zalopay", { method: "POST", auth: null, body: { data, mac: createHmac("sha256", "k2").update(data).digest("hex"), type: 1 } });
+  assert.equal(good.body.return_code, 1);
+  status = await call(`/api/device/visits/${visitId}/payment`);
+  assert.equal(status.body.paidMethod, "zalopay");
+  await postEvents(event("wash.started", visitId), event("wash.completed", visitId));
+
+  // VNPay: URL is the QR; IPN arrives as a signed GET.
+  created = await createVisit();
+  visitId = created.body.id;
+  const vn = await call(`/api/device/visits/${visitId}/payment-intents`, { method: "POST", headers: { "idempotency-key": randomUUID() }, body: { method: "vnpay" } });
+  assert.equal(vn.status, 201);
+  const url = new URL(vn.body.qrString);
+  assert.equal(url.searchParams.get("vnp_Amount"), "6000000");
+  const signed: Record<string, string> = {};
+  url.searchParams.forEach((value, key) => { if (key !== "vnp_SecureHash") signed[key] = value; });
+  assert.equal(url.searchParams.get("vnp_SecureHash"), wallet.vnpaySignature("vnsecret", signed));
+  const ipnParams: Record<string, string> = {
+    vnp_TmnCode: "TMNTEST", vnp_Amount: "6000000", vnp_TxnRef: url.searchParams.get("vnp_TxnRef")!, vnp_OrderInfo: "Rua xe thanh toan",
+    vnp_ResponseCode: "00", vnp_TransactionStatus: "00", vnp_TransactionNo: "14000001", vnp_PayDate: "20261205140000", vnp_BankCode: "NCB",
+  };
+  const query = `${wallet.vnpayQuery(ipnParams)}&vnp_SecureHash=${wallet.vnpaySignature("vnsecret", ipnParams)}`;
+  assert.equal((await call(`/api/payment-callbacks/vnpay?${query.replace("vnp_Amount=6000000", "vnp_Amount=100")}`, { auth: null })).body.RspCode, "97");
+  assert.equal((await call(`/api/payment-callbacks/vnpay?${query}`, { auth: null })).body.RspCode, "00");
+  assert.equal((await call(`/api/payment-callbacks/vnpay?${query}`, { auth: null })).body.RspCode, "02");
+  status = await call(`/api/device/visits/${visitId}/payment`);
+  assert.equal(status.body.paidMethod, "vnpay");
+  assert.equal(status.body.confirmedBy, "vnpay");
+  await postEvents(event("wash.started", visitId), event("wash.completed", visitId));
+
+  // Switching back to VietQR cancels the pending wallet intent.
+  created = await createVisit();
+  visitId = created.body.id;
+  await call(`/api/device/visits/${visitId}/payment-intents`, { method: "POST", headers: { "idempotency-key": randomUUID() }, body: { method: "momo" } });
+  const back = await call(`/api/device/visits/${visitId}/payment-intents`, { method: "POST", headers: { "idempotency-key": randomUUID() }, body: { method: "vietqr" } });
+  assert.equal(back.body.method, "vietqr");
+  assert.match(back.body.qrString, /^000201/);
+  await call(`/api/device/visits/${visitId}/cancel`, { method: "POST", body: {} });
+  wallet.setWalletFetcherForTests(null);
+});
+
+test("revoked credential is refused (runs last)", async () => {
+  await db.update(deviceCredentialsTable).set({ revokedAt: new Date() }).where(and(eq(deviceCredentialsTable.deviceId, deviceId)));
+  assert.ok(credentialId);
+  assert.equal((await call("/api/device/config")).status, 401);
 });

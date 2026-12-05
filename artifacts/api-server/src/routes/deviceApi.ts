@@ -47,6 +47,8 @@ import {
 import {
   createWalletPayment,
   enabledWalletMethods,
+  isWalletProvider,
+  parseWalletCallback,
   WalletProviderError,
   type WalletProvider,
 } from "../lib/walletPayments";
@@ -825,12 +827,12 @@ deviceRouter.post("/visits/:visitId/payment-intents", async (req, res): Promise<
   )).limit(1);
   if (!existing) {
     const amount = Math.round(Number(row.order.totalAmount));
-    const providerOrderId = `WC${visitId}-${Date.now().toString(36).toUpperCase()}`;
+    const reference = `WC${visitId}X${Date.now().toString(36).toUpperCase()}`;
     const expiresAt = new Date(Math.max(row.session.paymentExpiresAt.getTime(), Date.now() + 5 * 60 * 1000));
     let response;
     try {
       response = await createWalletPayment(method, {
-        orderId: providerOrderId,
+        reference,
         amount,
         description: `Rua xe ${transferContentForVisit(visitId)}`,
         expiresAt,
@@ -854,7 +856,7 @@ deviceRouter.post("/visits/:visitId/payment-intents", async (req, res): Promise<
         visitId,
         branchId: row.session.branchId,
         provider: method,
-        providerOrderId,
+        providerOrderId: response.providerOrderId,
         providerRef: response.providerRef,
         amount: amount.toFixed(2),
         qrString: response.qrString,
@@ -1202,5 +1204,104 @@ router.post("/payment-webhooks/:provider", async (req, res): Promise<void> => {
   }
   res.status(200).json({ success: true, processed });
 });
+
+// ---------------------------------------------------------------------------
+// Wallet callbacks: MoMo IPN (POST), ZaloPay callback (POST), VNPay IPN (GET)
+// ---------------------------------------------------------------------------
+
+type WalletAck = { status: number; body?: Record<string, unknown> };
+
+function walletAck(provider: WalletProvider, kind: "ok" | "bad_signature" | "not_found" | "amount" | "duplicate" | "error"): WalletAck {
+  if (provider === "momo") return { status: kind === "bad_signature" ? 400 : 204 };
+  if (provider === "zalopay") {
+    return kind === "bad_signature"
+      ? { status: 200, body: { return_code: -1, return_message: "mac not equal" } }
+      : kind === "error"
+        ? { status: 200, body: { return_code: 0, return_message: "retry" } }
+        : { status: 200, body: { return_code: 1, return_message: "success" } };
+  }
+  const codes = {
+    ok: ["00", "Confirm Success"],
+    duplicate: ["02", "Order already confirmed"],
+    not_found: ["01", "Order not found"],
+    amount: ["04", "Invalid amount"],
+    bad_signature: ["97", "Invalid signature"],
+    error: ["99", "Unknown error"],
+  } as const;
+  return { status: 200, body: { RspCode: codes[kind][0], Message: codes[kind][1] } };
+}
+
+async function handleWalletCallback(req: Request, res: Response, payload: Record<string, unknown>) {
+  const provider = String(req.params.provider ?? "");
+  if (!isWalletProvider(provider)) {
+    fail(res, 404, "UNKNOWN_PROVIDER", "Cổng không được hỗ trợ.");
+    return;
+  }
+  const send = (ack: WalletAck) => (ack.body ? res.status(ack.status).json(ack.body) : res.status(ack.status).end());
+  const callback = parseWalletCallback(provider, payload);
+  if (!callback) {
+    req.log?.warn({ provider }, "Rejected wallet callback with invalid signature");
+    send(walletAck(provider, "bad_signature"));
+    return;
+  }
+  const [intent] = await db.select().from(paymentIntentsTable).where(and(
+    eq(paymentIntentsTable.provider, provider),
+    eq(paymentIntentsTable.providerOrderId, callback.providerOrderId),
+  )).limit(1);
+  if (!intent) {
+    send(walletAck(provider, "not_found"));
+    return;
+  }
+  if (Math.round(callback.amount) !== Math.round(Number(intent.amount))) {
+    send(walletAck(provider, "amount"));
+    return;
+  }
+  try {
+    const kind = await db.transaction(async (tx) => {
+      const [event] = await tx.insert(paymentWebhookEventsTable).values({
+        provider,
+        providerTransactionId: `${callback.providerOrderId}:${callback.providerTransactionId}:${callback.success ? "ok" : "fail"}`,
+        amount: callback.amount.toFixed(2),
+        content: callback.providerOrderId,
+        direction: "in",
+        matchStatus: "received",
+        visitId: intent.visitId,
+        branchId: intent.branchId,
+        rawPayload: callback.raw,
+      }).onConflictDoNothing().returning({ id: paymentWebhookEventsTable.id });
+      if (!event) return "duplicate" as const;
+      if (!callback.success) {
+        await tx.update(paymentIntentsTable).set({ status: "failed" })
+          .where(and(eq(paymentIntentsTable.id, intent.id), eq(paymentIntentsTable.status, "pending")));
+        await tx.update(paymentWebhookEventsTable).set({ matchStatus: "ignored", note: "Ví báo giao dịch không thành công." })
+          .where(eq(paymentWebhookEventsTable.id, event.id));
+        return "ok" as const;
+      }
+      const outcome = await applyIncomingPayment(tx, {
+        visitId: intent.visitId,
+        amount: callback.amount,
+        method: provider,
+        confirmedBy: provider,
+        reference: `${provider}:${callback.providerTransactionId}`,
+        idempotencyKey: `wallet:${provider}:${callback.providerOrderId}`,
+        webhookEventId: event.id,
+        paymentIntentId: intent.id,
+      });
+      await tx.update(paymentWebhookEventsTable).set({
+        matchStatus: outcome.matchStatus,
+        note: outcome.note,
+        branchTransactionId: outcome.branchTransactionId,
+      }).where(eq(paymentWebhookEventsTable.id, event.id));
+      return "ok" as const;
+    });
+    send(walletAck(provider, kind));
+  } catch (error) {
+    req.log?.error({ err: error, provider }, "Wallet callback processing failed");
+    send(walletAck(provider, "error"));
+  }
+}
+
+router.post("/payment-callbacks/:provider", (req, res) => handleWalletCallback(req, res, (req.body ?? {}) as Record<string, unknown>));
+router.get("/payment-callbacks/:provider", (req, res) => handleWalletCallback(req, res, req.query as Record<string, unknown>));
 
 export default router;
