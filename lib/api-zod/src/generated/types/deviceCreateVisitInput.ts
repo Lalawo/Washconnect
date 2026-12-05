@@ -5,6 +5,7 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { DeviceCreateVisitInputPlateSource } from './deviceCreateVisitInputPlateSource';
 import type { DeviceCreateVisitInputVehicleType } from './deviceCreateVisitInputVehicleType';
 
 export interface DeviceCreateVisitInput {
@@ -32,4 +33,13 @@ export interface DeviceCreateVisitInput {
   configVersion?: string;
   /** @maxLength 100 */
   localSessionId?: string;
+  /**
+     * Detection from GET /device/anpr/latest that the customer confirmed on screen.
+     * @nullable
+     */
+  anprEventId?: string | null;
+  /** anpr = plate taken as read; anpr_corrected = customer edited the plate (plateNumber required);
+  manual = typed without ANPR. Defaults to anpr when anprEventId is set, otherwise manual.
+   */
+  plateSource?: DeviceCreateVisitInputPlateSource;
 }

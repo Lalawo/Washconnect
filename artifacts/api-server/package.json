@@ -13,7 +13,7 @@
     "test:franchise": "node --experimental-strip-types --test src/lib/franchisePolicy.test.mjs src/lib/franchiseLocationDevelopmentPolicy.test.mjs src/lib/siteMasterPolicy.test.mjs src/lib/franchiseFeePolicy.test.mjs",
     "test:franchise-fees": "esbuild test/franchise-fees.integration.test.ts --bundle --platform=node --format=cjs --outfile=node_modules/.cache/franchise-fees.integration.test.cjs --external:@clerk/express --external:express --external:pino --external:pino-http && WASHCONNECT_INTEGRATION_TESTS=1 DB_MIGRATION_TARGET=development NODE_ENV=development node --test \"$PWD/node_modules/.cache/franchise-fees.integration.test.cjs\"",
     "test:device-kiosk": "esbuild test/device-kiosk.integration.test.ts --bundle --platform=node --format=cjs --outfile=node_modules/.cache/device-kiosk.integration.test.cjs --external:@clerk/express --external:express --external:pino --external:pino-http && WASHCONNECT_INTEGRATION_TESTS=1 NODE_ENV=development node --test \"$PWD/node_modules/.cache/device-kiosk.integration.test.cjs\"",
-    "test:payments": "node --experimental-strip-types --test src/lib/bankQr.test.mjs src/lib/bankWebhooks.test.mjs"
+    "test:payments": "node --experimental-strip-types --test src/lib/bankQr.test.mjs src/lib/bankWebhooks.test.mjs src/lib/anprKiosk.test.mjs"
   },
   "dependencies": {
     "@clerk/express": "^2.1.94",

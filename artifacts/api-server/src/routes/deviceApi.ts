@@ -2,17 +2,25 @@ import { createHash } from "node:crypto";
 import { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
 import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import {
+  anprEventsTable,
+  anprReviewDecisionsTable,
   db,
   deviceCredentialsTable,
   deviceEventsTable,
   devicesTable,
   kioskCreditsTable,
   locationBaysTable,
+  locationLanesTable,
   locationsTable,
   machineCommandsTable,
   machineSessionsTable,
   paymentIntentsTable,
   paymentWebhookEventsTable,
+  membershipsTable,
+  usersTable,
+  vehiclePlateHistoryTable,
+  vehicleRecognitionResultsTable,
+  vehiclesTable,
   washOrdersTable,
   washServicesTable,
   washVisitEventsTable,
@@ -25,6 +33,8 @@ import {
 } from "@workspace/db";
 import {
   DeviceAckCommandBody,
+  DeviceAnprEventBody,
+  DeviceAnprLatestQueryParams,
   DeviceCancelVisitBody,
   DeviceCreatePaymentIntentBody,
   DeviceCreateVisitBody,
@@ -36,6 +46,15 @@ import { parseDeviceToken, secretMatches } from "../lib/deviceTokens";
 import { siteCanOperate } from "../lib/siteLaunchApproval";
 import { syncSiteOperationServices } from "../lib/siteOperationServices";
 import { applyIncomingPayment, issueCredit } from "../lib/kioskPayments";
+import {
+  ANPR_EXIT_LOOKBACK_MS,
+  ANPR_LATEST_DEFAULT_SECONDS,
+  confirmThreshold,
+  displayPlate,
+  maskName,
+  maskPhone,
+  plateKey,
+} from "../lib/anprKiosk";
 import {
   isBankProvider,
   parseWebhook,
@@ -618,7 +637,14 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
     return;
   }
   const optionsMask = options.reduce((mask, option) => mask | (1 << option!.bit), 0);
-  const plate = body.plateNumber?.trim().toUpperCase().replace(/\s+/g, " ") || null;
+  const anprEventId = body.anprEventId ?? null;
+  let plateSource = body.plateSource ?? (anprEventId ? "anpr" : "manual");
+  if (anprEventId && plateSource === "manual") plateSource = "anpr_corrected";
+  const typedPlate = body.plateNumber?.trim().toUpperCase().replace(/\s+/g, " ") || null;
+  if (plateSource === "anpr_corrected" && !typedPlate) {
+    fail(res, 422, "PLATE_REQUIRED", "Cần nhập biển số khi khách sửa biển đọc từ camera.");
+    return;
+  }
   const publicId = `WV-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
   const location = context.location;
   const bay = context.bay;
@@ -635,20 +661,57 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
         inArray(machineSessionsTable.status, ["pending_payment", "paid", "washing"]),
       )).limit(1);
       if (open) return { error: "BAY_BUSY" as const };
+      let anpr: { event: typeof anprEventsTable.$inferSelect; resultId: string; confidence: number } | null = null;
+      if (anprEventId) {
+        const [event] = await tx.select().from(anprEventsTable).where(and(
+          eq(anprEventsTable.id, anprEventId),
+          eq(anprEventsTable.locationId, location.id),
+          sql`${anprEventsTable.payload}->'input'->>'bayId' = ${bay.id}`,
+          sql`coalesce(${anprEventsTable.payload}->'input'->>'direction', 'entry') = 'entry'`,
+          sql`${anprEventsTable.processingStatus} <> 'rejected'`,
+        )).for("update").limit(1);
+        const [result] = event
+          ? await tx.select().from(vehicleRecognitionResultsTable)
+            .where(eq(vehicleRecognitionResultsTable.eventId, event.id))
+            .orderBy(desc(vehicleRecognitionResultsTable.createdAt)).limit(1)
+          : [];
+        if (!event || !result) return { error: "ANPR_NOT_FOUND" as const };
+        const [used] = await tx.select({ id: washVisitsTable.id }).from(washVisitsTable)
+          .where(eq(washVisitsTable.anprEventId, event.id)).limit(1);
+        if (used) return { error: "ANPR_ALREADY_USED" as const };
+        anpr = { event, resultId: result.id, confidence: result.confidence };
+      }
+      const plate = plateSource === "anpr" && anpr ? anpr.event.rawPlate : typedPlate;
+      const match = plate ? await matchVehicle(tx, plateKey(plate)) : null;
       const [visit] = await tx.insert(washVisitsTable).values({
         publicId,
         branchId: context.branchId,
         locationId: location.id,
+        anprEventId: anpr?.event.id ?? null,
         plateNumber: plate ?? `KIOSK-${publicId.slice(3)}`,
-        detectedPlate: plate,
-        confidence: plate ? 80 : 0,
+        detectedPlate: anpr?.event.rawPlate ?? plate,
+        confidence: anpr ? (plateSource === "anpr" ? anpr.confidence : 100) : plate ? 80 : 0,
         lane: bay.bayCode,
         vehicleType,
-        customerName: "Khách tự phục vụ",
+        customerName: match?.name || "Khách tự phục vụ",
         customerKind: "walkin",
+        customerId: match?.customerId ?? null,
+        vehicleId: match?.vehicleId ?? null,
         washMode: "automatic",
         status: "waiting",
       }).returning();
+      if (anpr) {
+        await tx.insert(anprReviewDecisionsTable).values({
+          eventId: anpr.event.id,
+          resultId: anpr.resultId,
+          locationId: location.id,
+          decision: "accepted",
+          acceptedPlate: plate!.slice(0, 20),
+          reason: plateSource === "anpr" ? "Khách xác nhận tại kiosk" : "Khách sửa biển số tại kiosk",
+          actorId: null,
+        }).onConflictDoNothing();
+        await tx.update(anprEventsTable).set({ processingStatus: "accepted" }).where(eq(anprEventsTable.id, anpr.event.id));
+      }
       const [order] = await tx.insert(washOrdersTable).values({
         publicId: `WO-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
         visitId: visit!.id,
@@ -686,13 +749,15 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
         optionsMask,
         createIdempotencyKey: idempotencyKey,
         localSessionId: body.localSessionId ?? null,
-        customerPhone: body.customerPhone?.replace(/[^0-9+]/g, "").slice(0, 15) || null,
+        customerPhone: body.customerPhone?.replace(/[^0-9+]/g, "").slice(0, 15) || match?.phone?.slice(0, 15) || null,
         paymentExpiresAt: new Date(Date.now() + context.settings.qrExpiresSeconds * 1000),
       });
       return { visitId: visit!.id };
     });
     if ("error" in visitId) {
-      fail(res, 409, "BAY_BUSY", "Máy đang có lượt chưa kết thúc.");
+      if (visitId.error === "ANPR_NOT_FOUND") fail(res, 422, "ANPR_NOT_FOUND", "Không tìm thấy lần đọc biển số này tại khoang.");
+      else if (visitId.error === "ANPR_ALREADY_USED") fail(res, 409, "ANPR_ALREADY_USED", "Lần đọc biển số này đã gắn với lượt rửa khác.");
+      else fail(res, 409, "BAY_BUSY", "Máy đang có lượt chưa kết thúc.");
       return;
     }
     res.status(201).json(await deviceVisitView(device.id, visitId.visitId));
@@ -710,12 +775,240 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
       fail(res, 409, "BAY_BUSY", "Máy đang có lượt chưa kết thúc.");
       return;
     }
+    if (isUniqueViolation(error, "wash_visits_anpr_event_unique")) {
+      fail(res, 409, "ANPR_ALREADY_USED", "Lần đọc biển số này đã gắn với lượt rửa khác.");
+      return;
+    }
     if (isUniqueViolation(error)) {
       fail(res, 409, "PLATE_OPEN", "Biển số này đang có lượt chưa kết thúc.");
       return;
     }
     throw error;
   }
+});
+
+// ---------------------------------------------------------------------------
+// ANPR: camera plate reads at the bay, used by the kiosk to pre-fill the plate
+// ---------------------------------------------------------------------------
+
+type AnprInput = { deviceId: number; bayId: string | null; direction: "entry" | "exit"; vehicleCategory?: string | null };
+type AnprEventRow = typeof anprEventsTable.$inferSelect;
+
+function anprInput(event: AnprEventRow): AnprInput {
+  return (event.payload?.input ?? {}) as unknown as AnprInput;
+}
+
+/** Vehicle and owner registered with this plate (active plate history first, then the vehicle's own plate). */
+async function matchVehicle(executor: Tx | typeof db, key: string) {
+  if (key.length < 2) return null;
+  const columns = {
+    vehicleId: vehiclesTable.id,
+    vehicleType: vehiclesTable.vehicleType,
+    customerId: usersTable.id,
+    name: usersTable.name,
+    phone: usersTable.phone,
+  };
+  let [row] = await executor.select(columns).from(vehiclePlateHistoryTable)
+    .innerJoin(vehiclesTable, eq(vehiclesTable.id, vehiclePlateHistoryTable.vehicleId))
+    .leftJoin(usersTable, eq(usersTable.id, vehiclesTable.customerId))
+    .where(and(
+      eq(vehiclePlateHistoryTable.normalizedPlate, key),
+      isNull(vehiclePlateHistoryTable.effectiveTo),
+      isNull(vehiclesTable.mergedIntoVehicleId),
+    ))
+    .limit(1);
+  if (!row) {
+    [row] = await executor.select(columns).from(vehiclesTable)
+      .leftJoin(usersTable, eq(usersTable.id, vehiclesTable.customerId))
+      .where(and(
+        sql`regexp_replace(upper(${vehiclesTable.plateNumber}), '[^A-Z0-9]', '', 'g') = ${key}`,
+        isNull(vehiclesTable.mergedIntoVehicleId),
+      ))
+      .orderBy(desc(vehiclesTable.id))
+      .limit(1);
+  }
+  if (!row) return null;
+  const [membership] = row.customerId
+    ? await executor.select({ tier: membershipsTable.tier }).from(membershipsTable)
+      .where(and(eq(membershipsTable.userId, row.customerId), eq(membershipsTable.status, "active"))).limit(1)
+    : [];
+  return { ...row, tier: membership?.tier ?? null };
+}
+
+async function detectionView(event: AnprEventRow, device: Device) {
+  const [recognition] = await db.select().from(vehicleRecognitionResultsTable)
+    .where(eq(vehicleRecognitionResultsTable.eventId, event.id))
+    .orderBy(desc(vehicleRecognitionResultsTable.createdAt))
+    .limit(1);
+  const confidence = Number((recognition?.resultPayload as { confidence?: unknown } | undefined)?.confidence ?? recognition?.confidence ?? 0);
+  const match = await matchVehicle(db, event.normalizedPlate);
+  return {
+    eventId: event.id,
+    plateNumber: event.normalizedPlate,
+    displayPlate: displayPlate(event.normalizedPlate),
+    confidence,
+    capturedAt: event.capturedAt.toISOString(),
+    direction: anprInput(event).direction === "exit" ? "exit" as const : "entry" as const,
+    needsConfirmation: confidence < confirmThreshold(device.configuration),
+    vehicle: match ? { id: match.vehicleId, vehicleType: match.vehicleType ?? null } : null,
+    customer: match?.customerId ? {
+      id: String(match.customerId),
+      displayName: maskName(match.name),
+      tier: match.tier,
+      phoneMasked: maskPhone(match.phone),
+    } : null,
+  };
+}
+
+/** Bay the camera read belongs to: the device's own bay, else bayCode from the body, else configuration.anpr.bayCode. */
+async function resolveAnprBay(device: Device, bayCode: string | undefined) {
+  const [own] = await db.select().from(locationBaysTable).where(eq(locationBaysTable.machineId, device.id)).limit(1);
+  if (own) return own;
+  const configured = ((device.configuration ?? {}) as { anpr?: { bayCode?: unknown } }).anpr?.bayCode;
+  const code = bayCode?.trim() || (typeof configured === "string" ? configured.trim() : "");
+  const [location] = await db.select({ id: locationsTable.id }).from(locationsTable)
+    .where(eq(locationsTable.legacyBranchId, device.branchId)).limit(1);
+  if (!code || !location) return null;
+  const [bay] = await db.select().from(locationBaysTable)
+    .where(and(eq(locationBaysTable.locationId, location.id), eq(locationBaysTable.bayCode, code))).limit(1);
+  return bay ?? null;
+}
+
+async function recordExit(event: AnprEventRow) {
+  const since = new Date(event.capturedAt.getTime() - ANPR_EXIT_LOOKBACK_MS);
+  const [visit] = await db.select({ id: washVisitsTable.id }).from(washVisitsTable).where(and(
+    eq(washVisitsTable.locationId, event.locationId),
+    sql`regexp_replace(upper(${washVisitsTable.plateNumber}), '[^A-Z0-9]', '', 'g') = ${event.normalizedPlate}`,
+    sql`${washVisitsTable.createdAt} >= ${since.toISOString()}`,
+    sql`${washVisitsTable.createdAt} <= ${event.capturedAt.toISOString()}`,
+  )).orderBy(desc(washVisitsTable.createdAt)).limit(1);
+  if (!visit) return;
+  const time = event.capturedAt.toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" });
+  await db.insert(washVisitEventsTable).values({
+    visitId: visit.id,
+    eventType: "anpr_exit",
+    message: `Camera ghi nhận xe ${displayPlate(event.normalizedPlate)} rời bãi lúc ${time} (sự kiện ${event.id}).`,
+    actorId: SYSTEM_ACTOR,
+    createdAt: event.capturedAt,
+  });
+}
+
+deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
+  const parsed = DeviceAnprEventBody.safeParse(req.body);
+  if (!parsed.success) {
+    fail(res, 400, "INVALID_BODY", parsed.error.message);
+    return;
+  }
+  const body = parsed.data;
+  const key = plateKey(body.rawPlate);
+  if (key.length < 2 || key.length > 20) {
+    fail(res, 400, "INVALID_PLATE", "Biển số đọc được không hợp lệ.");
+    return;
+  }
+  const capturedAt = new Date(body.capturedAt);
+  if (Number.isNaN(capturedAt.getTime())) {
+    fail(res, 400, "INVALID_BODY", "capturedAt không hợp lệ.");
+    return;
+  }
+  const device = currentDevice(res);
+  const bay = await resolveAnprBay(device, body.bayCode);
+  if (!bay) {
+    fail(res, 409, "NO_BAY", "Thiết bị chưa được gắn với khoang rửa nào.");
+    return;
+  }
+  const externalEventId = `${device.id}:${body.externalEventId}`;
+  const [existing] = await db.select().from(anprEventsTable).where(and(
+    eq(anprEventsTable.locationId, bay.locationId),
+    eq(anprEventsTable.source, "provider"),
+    eq(anprEventsTable.externalEventId, externalEventId),
+  )).limit(1);
+  if (existing) {
+    res.status(200).json(await detectionView(existing, device));
+    return;
+  }
+  const [lane] = body.laneCode
+    ? await db.select({ id: locationLanesTable.id }).from(locationLanesTable)
+      .where(and(eq(locationLanesTable.locationId, bay.locationId), eq(locationLanesTable.laneCode, body.laneCode))).limit(1)
+    : [];
+  const direction = body.direction ?? "entry";
+  const match = await matchVehicle(db, key);
+  const rawPlate = body.rawPlate.trim().toUpperCase().replace(/\s+/g, " ").slice(0, 20);
+  let event: AnprEventRow;
+  try {
+    event = await db.transaction(async (tx) => {
+      const [created] = await tx.insert(anprEventsTable).values({
+        locationId: bay.locationId,
+        laneId: lane?.id ?? null,
+        source: "provider",
+        externalEventId,
+        rawPlate: rawPlate.length >= 2 ? rawPlate : key,
+        normalizedPlate: key,
+        capturedAt,
+        processingStatus: "review_required",
+        payload: {
+          adapterLabel: `kiosk:${device.id}`,
+          demoOnly: false,
+          input: { deviceId: device.id, bayId: bay.id, direction, vehicleCategory: body.vehicleCategory ?? null },
+        },
+      }).returning();
+      await tx.insert(vehicleRecognitionResultsTable).values({
+        eventId: created!.id,
+        locationId: bay.locationId,
+        providerCode: "kiosk_camera",
+        providerLabel: [device.manufacturer, device.model].filter(Boolean).join(" ") || `Camera thiết bị ${device.id}`,
+        recognizedPlate: rawPlate.length >= 2 ? rawPlate : key,
+        normalizedPlate: key,
+        confidence: Math.round(body.confidence),
+        candidateVehicleId: match?.vehicleId ?? null,
+        resultPayload: { demoOnly: false, confidence: body.confidence, direction, deviceId: device.id },
+      });
+      return created!;
+    });
+  } catch (error) {
+    if (isUniqueViolation(error, "anpr_events_location_source_external_unique")) {
+      const [again] = await db.select().from(anprEventsTable).where(and(
+        eq(anprEventsTable.locationId, bay.locationId),
+        eq(anprEventsTable.source, "provider"),
+        eq(anprEventsTable.externalEventId, externalEventId),
+      )).limit(1);
+      if (again) {
+        res.status(200).json(await detectionView(again, device));
+        return;
+      }
+    }
+    throw error;
+  }
+  if (direction === "exit") await recordExit(event);
+  res.status(201).json(await detectionView(event, device));
+});
+
+deviceRouter.get("/anpr/latest", async (req, res): Promise<void> => {
+  const parsed = DeviceAnprLatestQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    fail(res, 400, "INVALID_QUERY", parsed.error.message);
+    return;
+  }
+  const device = currentDevice(res);
+  const [bay] = await db.select().from(locationBaysTable).where(eq(locationBaysTable.machineId, device.id)).limit(1);
+  if (!bay) {
+    fail(res, 409, "NO_BAY", "Thiết bị chưa được gắn với khoang rửa nào.");
+    return;
+  }
+  const maxAge = parsed.data.maxAgeSeconds ?? ANPR_LATEST_DEFAULT_SECONDS;
+  const since = new Date(Date.now() - maxAge * 1000);
+  const [row] = await db.select({ event: anprEventsTable }).from(anprEventsTable)
+    .leftJoin(washVisitsTable, eq(washVisitsTable.anprEventId, anprEventsTable.id))
+    .where(and(
+      eq(anprEventsTable.locationId, bay.locationId),
+      sql`${anprEventsTable.payload}->'input'->>'bayId' = ${bay.id}`,
+      sql`coalesce(${anprEventsTable.payload}->'input'->>'direction', 'entry') = 'entry'`,
+      sql`${anprEventsTable.processingStatus} <> 'rejected'`,
+      sql`${anprEventsTable.capturedAt} >= ${since.toISOString()}`,
+      isNull(washVisitsTable.id),
+    ))
+    .orderBy(desc(anprEventsTable.capturedAt))
+    .limit(1);
+  res.json({ detection: row ? await detectionView(row.event, device) : null });
 });
 
 function parseVisitId(value: string | undefined) {

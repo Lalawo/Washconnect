@@ -71,14 +71,15 @@ async function selectEventViews(where: ReturnType<typeof eq> | ReturnType<typeof
 
 function mapEventView(row: Awaited<ReturnType<typeof selectEventViews>>[number]) {
   const result = row.recognition;
-  if (!result || row.branchId === null || !row.laneCode) {
+  if (!result || row.branchId === null) {
     throw new Error(`Recognition event ${row.event.id} is missing its required location, lane, or result.`);
   }
   return CreateAnprEventResponse.parse({
     id: row.event.id,
     branchId: row.branchId,
     locationId: row.event.locationId,
-    laneCode: row.laneCode,
+    // Kiosk cameras read at a bay, not at an entry lane.
+    laneCode: row.laneCode ?? "KIOSK",
     source: row.event.source,
     externalEventId: row.event.externalEventId,
     rawPlate: row.event.rawPlate,

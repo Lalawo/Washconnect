@@ -70,6 +70,26 @@ và tạo **credit** (`kiosk_credits`) để hoàn tiền hoặc cho rửa lần
 Mọi thông báo của cổng được lưu ở `payment_webhook_events`, gửi lại không bị
 ghi trùng.
 
+## Nhận diện biển số (ANPR)
+
+Camera đặt ở cửa vào khoang rửa đọc biển số và gửi lên máy chủ; kiosk lấy biển vừa đọc để điền sẵn cho khách.
+
+1. **Camera gửi biển**: `POST /api/device/anpr/events` với `{externalEventId, rawPlate, confidence (0–100), capturedAt, direction: entry|exit}`.
+   - Camera dùng chính token của kiosk, hoặc có token riêng (tạo thiết bị loại camera rồi cấp khóa như kiosk).
+   - Nếu camera không gắn vào khoang nào, ghi `bayCode` trong body hoặc đặt `configuration.anpr.bayCode` cho thiết bị camera.
+   - Gửi lại cùng `externalEventId` không tạo bản ghi trùng.
+2. **Kiosk lấy biển**: `GET /api/device/anpr/latest?maxAgeSeconds=180` trả biển đọc gần nhất ở khoang này mà chưa gắn vào lượt rửa nào.
+   - Kết quả có xe và khách quen nếu biển đã đăng ký. Tên và số điện thoại luôn được che bớt.
+   - `needsConfirmation = true` khi độ tin cậy thấp hơn `configuration.kiosk.anprConfirmBelow` (mặc định 90). Khi đó kiosk nên hỏi khách xác nhận biển.
+3. **Tạo lượt rửa**: gửi thêm `anprEventId` và `plateSource`:
+   - `anpr`: dùng đúng biển camera đọc.
+   - `anpr_corrected`: khách sửa biển, bắt buộc gửi `plateNumber`.
+   - `manual`: khách tự nhập, không dùng camera.
+   - Nếu biển khớp xe đã đăng ký, lượt rửa được gắn với xe và khách đó. Tiền ghi có cho khách (nếu có) cũng theo số điện thoại của khách.
+   - Lần đọc được ghi nhận "đã duyệt" trong màn hình ANPR của nhân viên, với lý do "Khách xác nhận tại kiosk".
+   - Lỗi: `422 ANPR_NOT_FOUND` (không có lần đọc này ở khoang), `409 ANPR_ALREADY_USED` (đã dùng cho lượt khác), `422 PLATE_REQUIRED`.
+4. **Camera cửa ra** gửi `direction: exit`: máy chủ ghi giờ xe ra thực tế vào lịch sử của lượt rửa gần nhất có cùng biển (trong 6 giờ). Trạng thái lượt rửa không đổi.
+
 ## Lệnh từ xa
 
 `POST /api/devices/{id}/commands` với `type` là `pause_sales`, `resume_sales`,

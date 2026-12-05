@@ -176,6 +176,20 @@ export const DeviceCreateVisitInputVehicleType = {
   commercial: 'commercial',
 } as const;
 
+/**
+ * anpr = plate taken as read; anpr_corrected = customer edited the plate (plateNumber required);
+manual = typed without ANPR. Defaults to anpr when anprEventId is set, otherwise manual.
+
+ */
+export type DeviceCreateVisitInputPlateSource = typeof DeviceCreateVisitInputPlateSource[keyof typeof DeviceCreateVisitInputPlateSource];
+
+
+export const DeviceCreateVisitInputPlateSource = {
+  anpr: 'anpr',
+  anpr_corrected: 'anpr_corrected',
+  manual: 'manual',
+} as const;
+
 export interface DeviceCreateVisitInput {
   /**
      * @minLength 1
@@ -201,6 +215,107 @@ export interface DeviceCreateVisitInput {
   configVersion?: string;
   /** @maxLength 100 */
   localSessionId?: string;
+  /**
+     * Detection from GET /device/anpr/latest that the customer confirmed on screen.
+     * @nullable
+     */
+  anprEventId?: string | null;
+  /** anpr = plate taken as read; anpr_corrected = customer edited the plate (plateNumber required);
+  manual = typed without ANPR. Defaults to anpr when anprEventId is set, otherwise manual.
+   */
+  plateSource?: DeviceCreateVisitInputPlateSource;
+}
+
+export type DeviceAnprEventInputDirection = typeof DeviceAnprEventInputDirection[keyof typeof DeviceAnprEventInputDirection];
+
+
+export const DeviceAnprEventInputDirection = {
+  entry: 'entry',
+  exit: 'exit',
+} as const;
+
+export interface DeviceAnprEventInput {
+  /**
+     * Camera-side id; repeating it is idempotent
+     * @minLength 1
+     * @maxLength 100
+     */
+  externalEventId: string;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  rawPlate: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  confidence: number;
+  capturedAt: string;
+  direction?: DeviceAnprEventInputDirection;
+  /** @maxLength 40 */
+  laneCode?: string;
+  /**
+     * Used when the sending device is not assigned to a bay
+     * @maxLength 40
+     */
+  bayCode?: string;
+  /** @maxLength 40 */
+  vehicleCategory?: string;
+}
+
+export type DeviceAnprDetectionDirection = typeof DeviceAnprDetectionDirection[keyof typeof DeviceAnprDetectionDirection];
+
+
+export const DeviceAnprDetectionDirection = {
+  entry: 'entry',
+  exit: 'exit',
+} as const;
+
+/**
+ * @nullable
+ */
+export type DeviceAnprDetectionVehicle = {
+  id: number;
+  /** @nullable */
+  vehicleType: string | null;
+} | null;
+
+/**
+ * @nullable
+ */
+export type DeviceAnprDetectionCustomer = {
+  id: string;
+  /** Masked name */
+  displayName: string;
+  /** @nullable */
+  tier: string | null;
+  /**
+     * e.g. "090****567"
+     * @nullable
+     */
+  phoneMasked: string | null;
+} | null;
+
+export interface DeviceAnprDetection {
+  eventId: string;
+  /** Normalized plate (letters and digits only) */
+  plateNumber: string;
+  /** Plate formatted for display */
+  displayPlate: string;
+  confidence: number;
+  capturedAt: string;
+  direction: DeviceAnprDetectionDirection;
+  /** True when confidence is below devices.configuration.kiosk.anprConfirmBelow (default 90). */
+  needsConfirmation: boolean;
+  /** @nullable */
+  vehicle: DeviceAnprDetectionVehicle;
+  /** @nullable */
+  customer: DeviceAnprDetectionCustomer;
+}
+
+export interface DeviceAnprLatest {
+  detection: DeviceAnprDetection | null;
 }
 
 export type DeviceCancelVisitInputReason = typeof DeviceCancelVisitInputReason[keyof typeof DeviceCancelVisitInputReason];
@@ -11719,6 +11834,14 @@ q?: string;
  * @maximum 10000
  */
 offset?: number;
+};
+
+export type DeviceAnprLatestParams = {
+/**
+ * @minimum 10
+ * @maximum 900
+ */
+maxAgeSeconds?: number;
 };
 
 export type ReceiveWalletCallbackGet200 = { [key: string]: unknown };

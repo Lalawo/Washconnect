@@ -87,6 +87,10 @@ import type {
   DailySettlementView,
   DashboardStats,
   Device,
+  DeviceAnprDetection,
+  DeviceAnprEventInput,
+  DeviceAnprLatest,
+  DeviceAnprLatestParams,
   DeviceCancelVisitInput,
   DeviceCommandAckInput,
   DeviceCommandInput,
@@ -24178,6 +24182,165 @@ export const useDeviceHeartbeat = <TError = ErrorType<Error>,
       > => {
       return useMutation(getDeviceHeartbeatMutationOptions(options));
     }
+
+export const getDeviceAnprEventUrl = () => {
+
+
+
+
+  return `/api/device/anpr/events`
+}
+
+/**
+ * Idempotent on externalEventId. The bay is the sending device's bay, else bayCode,
+else devices.configuration.anpr.bayCode. direction=exit records the real exit time
+on the latest visit with this plate in the last 6 hours (status is not changed).
+
+ * @summary Camera (or kiosk) reports a plate read at the bay entry or exit.
+ */
+export const deviceAnprEvent = async (deviceAnprEventInput: DeviceAnprEventInput, options?: RequestInit): Promise<DeviceAnprDetection> => {
+
+  return customFetch<DeviceAnprDetection>(getDeviceAnprEventUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deviceAnprEventInput,)
+  }
+);}
+
+
+
+
+export const getDeviceAnprEventMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceAnprEvent>>, TError,{data: BodyType<DeviceAnprEventInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deviceAnprEvent>>, TError,{data: BodyType<DeviceAnprEventInput>}, TContext> => {
+
+const mutationKey = ['deviceAnprEvent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deviceAnprEvent>>, {data: BodyType<DeviceAnprEventInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  deviceAnprEvent(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeviceAnprEventMutationResult = NonNullable<Awaited<ReturnType<typeof deviceAnprEvent>>>
+    export type DeviceAnprEventMutationBody = BodyType<DeviceAnprEventInput>
+    export type DeviceAnprEventMutationError = ErrorType<Error>
+
+    /**
+ * @summary Camera (or kiosk) reports a plate read at the bay entry or exit.
+ */
+export const useDeviceAnprEvent = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceAnprEvent>>, TError,{data: BodyType<DeviceAnprEventInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deviceAnprEvent>>,
+        TError,
+        {data: BodyType<DeviceAnprEventInput>},
+        TContext
+      > => {
+      return useMutation(getDeviceAnprEventMutationOptions(options));
+    }
+
+export const getDeviceAnprLatestUrl = (params?: DeviceAnprLatestParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/device/anpr/latest?${stringifiedParams}` : `/api/device/anpr/latest`
+}
+
+/**
+ * @summary Latest unlinked entry plate read at this device's bay, for the kiosk to pre-fill.
+ */
+export const deviceAnprLatest = async (params?: DeviceAnprLatestParams, options?: RequestInit): Promise<DeviceAnprLatest> => {
+
+  return customFetch<DeviceAnprLatest>(getDeviceAnprLatestUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeviceAnprLatestQueryKey = (params?: DeviceAnprLatestParams,) => {
+    return [
+    `/api/device/anpr/latest`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getDeviceAnprLatestQueryOptions = <TData = Awaited<ReturnType<typeof deviceAnprLatest>>, TError = ErrorType<Error>>(params?: DeviceAnprLatestParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceAnprLatest>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDeviceAnprLatestQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof deviceAnprLatest>>> = ({ signal }) => deviceAnprLatest(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof deviceAnprLatest>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DeviceAnprLatestQueryResult = NonNullable<Awaited<ReturnType<typeof deviceAnprLatest>>>
+export type DeviceAnprLatestQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Latest unlinked entry plate read at this device's bay, for the kiosk to pre-fill.
+ */
+
+export function useDeviceAnprLatest<TData = Awaited<ReturnType<typeof deviceAnprLatest>>, TError = ErrorType<Error>>(
+ params?: DeviceAnprLatestParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceAnprLatest>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDeviceAnprLatestQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getDeviceCreateVisitUrl = () => {
 

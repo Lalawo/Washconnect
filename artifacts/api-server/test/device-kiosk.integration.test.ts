@@ -14,8 +14,15 @@ import {
   kioskCreditsTable,
   locationBaysTable,
   locationZonesTable,
+  anprEventsTable,
+  anprReviewDecisionsTable,
   locationsTable,
   machineCommandsTable,
+  membershipsTable,
+  usersTable,
+  vehiclePlateHistoryTable,
+  vehiclesTable,
+  washVisitEventsTable,
   machineSessionsTable,
   pool,
   washOrdersTable,
@@ -465,6 +472,86 @@ test("wallet payments: MoMo, ZaloPay and VNPay intents are confirmed by signed c
   assert.match(back.body.qrString, /^000201/);
   await call(`/api/device/visits/${visitId}/cancel`, { method: "POST", body: {} });
   wallet.setWalletFetcherForTests(null);
+});
+
+test("ANPR: camera read pre-fills the kiosk, links the visit and logs the exit", async () => {
+  const digits = String(10000 + Math.floor(Math.random() * 89999));
+  const key = `51A${digits}`;
+  const [user] = await db.insert(usersTable).values({
+    name: "Nguyễn Văn An", phone: `09${digits}${runId.replace(/\D/g, "").padEnd(3, "7").slice(0, 3)}`, passwordHash: "x",
+  }).returning();
+  await db.insert(membershipsTable).values({ userId: user!.id, tier: "gold" });
+  const [vehicle] = await db.insert(vehiclesTable).values({ customerId: user!.id, plateNumber: `51A-${digits.slice(0, 3)}.${digits.slice(3)}`, vehicleType: "car" }).returning();
+  await db.insert(vehiclePlateHistoryTable).values({ vehicleId: vehicle!.id, plateNumber: vehicle!.plateNumber, normalizedPlate: key });
+
+  const read = { externalEventId: `cam-${runId}-1`, rawPlate: `51A ${digits.slice(0, 3)}.${digits.slice(3)}`, confidence: 82.5, capturedAt: new Date().toISOString() };
+  const stored = await call("/api/device/anpr/events", { method: "POST", body: read });
+  assert.equal(stored.status, 201, JSON.stringify(stored.body));
+  assert.equal(stored.body.plateNumber, key);
+  assert.equal(stored.body.displayPlate, `51A-${digits.slice(0, 3)}.${digits.slice(3)}`);
+  assert.equal(stored.body.needsConfirmation, true);
+  assert.equal(stored.body.direction, "entry");
+  assert.deepEqual(stored.body.vehicle, { id: vehicle!.id, vehicleType: "car" });
+  assert.equal(stored.body.customer.displayName, "Nguyễn V. A.");
+  assert.equal(stored.body.customer.tier, "gold");
+  assert.match(stored.body.customer.phoneMasked, /^09\d\*+\d{3}$/);
+  const replay = await call("/api/device/anpr/events", { method: "POST", body: read });
+  assert.equal(replay.status, 200);
+  assert.equal(replay.body.eventId, stored.body.eventId);
+
+  const latest = await call("/api/device/anpr/latest");
+  assert.equal(latest.status, 200);
+  assert.equal(latest.body.detection.eventId, stored.body.eventId);
+
+  const missing = await call("/api/device/visits", {
+    method: "POST", headers: { "idempotency-key": randomUUID() },
+    body: { packageId: `BASIC_${runId}`, expectedAmount: 50000, anprEventId: randomUUID() },
+  });
+  assert.equal(missing.status, 422);
+  assert.equal(missing.body.code, "ANPR_NOT_FOUND");
+  const noPlate = await call("/api/device/visits", {
+    method: "POST", headers: { "idempotency-key": randomUUID() },
+    body: { packageId: `BASIC_${runId}`, expectedAmount: 50000, anprEventId: stored.body.eventId, plateSource: "anpr_corrected" },
+  });
+  assert.equal(noPlate.status, 422);
+  assert.equal(noPlate.body.code, "PLATE_REQUIRED");
+
+  const created = await call("/api/device/visits", {
+    method: "POST", headers: { "idempotency-key": randomUUID() },
+    body: { packageId: `BASIC_${runId}`, expectedAmount: 50000, anprEventId: stored.body.eventId, plateSource: "anpr" },
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const [visit] = await db.select().from(washVisitsTable).where(eq(washVisitsTable.id, created.body.id));
+  assert.equal(visit!.anprEventId, stored.body.eventId);
+  assert.equal(visit!.customerId, user!.id);
+  assert.equal(visit!.vehicleId, vehicle!.id);
+  assert.equal(visit!.confidence, 83);
+  const [session] = await db.select().from(machineSessionsTable).where(eq(machineSessionsTable.visitId, created.body.id));
+  assert.equal(session!.customerPhone, user!.phone);
+  const [anprEvent] = await db.select().from(anprEventsTable).where(eq(anprEventsTable.id, stored.body.eventId));
+  assert.equal(anprEvent!.processingStatus, "accepted");
+  const [decision] = await db.select().from(anprReviewDecisionsTable).where(eq(anprReviewDecisionsTable.eventId, stored.body.eventId));
+  assert.equal(decision!.decision, "accepted");
+  assert.equal((await call("/api/device/anpr/latest")).body.detection, null);
+
+  assert.equal((await call(`/api/device/visits/${created.body.id}/cancel`, { method: "POST", body: { reason: "customer_cancelled" } })).status, 200);
+  const reused = await call("/api/device/visits", {
+    method: "POST", headers: { "idempotency-key": randomUUID() },
+    body: { packageId: `BASIC_${runId}`, expectedAmount: 50000, anprEventId: stored.body.eventId },
+  });
+  assert.equal(reused.status, 409);
+  assert.equal(reused.body.code, "ANPR_ALREADY_USED");
+
+  const exit = await call("/api/device/anpr/events", {
+    method: "POST",
+    body: { externalEventId: `cam-${runId}-2`, rawPlate: key, confidence: 95, capturedAt: new Date().toISOString(), direction: "exit" },
+  });
+  assert.equal(exit.status, 201, JSON.stringify(exit.body));
+  assert.equal(exit.body.direction, "exit");
+  assert.equal(exit.body.needsConfirmation, false);
+  const logs = await db.select().from(washVisitEventsTable).where(and(eq(washVisitEventsTable.visitId, created.body.id), eq(washVisitEventsTable.eventType, "anpr_exit")));
+  assert.equal(logs.length, 1);
+  assert.equal((await call("/api/device/anpr/latest")).body.detection, null);
 });
 
 test("revoked credential is refused (runs last)", async () => {

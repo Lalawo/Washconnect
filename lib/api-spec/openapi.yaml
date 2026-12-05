@@ -7643,6 +7643,65 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /device/anpr/events:
+    post:
+      operationId: deviceAnprEvent
+      tags: [device]
+      summary: Camera (or kiosk) reports a plate read at the bay entry or exit.
+      description: |
+        Idempotent on externalEventId. The bay is the sending device's bay, else bayCode,
+        else devices.configuration.anpr.bayCode. direction=exit records the real exit time
+        on the latest visit with this plate in the last 6 hours (status is not changed).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceAnprEventInput"
+      responses:
+        "201":
+          description: Stored (200 when replayed)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAnprDetection"
+        "400":
+          description: Invalid body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Device has no location/bay to attach the read to (NO_BAY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /device/anpr/latest:
+    get:
+      operationId: deviceAnprLatest
+      tags: [device]
+      summary: Latest unlinked entry plate read at this device's bay, for the kiosk to pre-fill.
+      parameters:
+        - name: maxAgeSeconds
+          in: query
+          required: false
+          schema: { type: integer, minimum: 10, maximum: 900, default: 180 }
+      responses:
+        "200":
+          description: OK (detection is null when nothing recent)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceAnprLatest"
+        "409":
+          description: Device has no bay (NO_BAY)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /device/visits:
     post:
       operationId: deviceCreateVisit
@@ -7670,13 +7729,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeviceVisit"
         "409":
-          description: Bay busy (BAY_BUSY), sales disabled (SALES_DISABLED) or plate already has an open visit (PLATE_OPEN)
+          description: Bay busy (BAY_BUSY), sales disabled (SALES_DISABLED), plate already has an open visit (PLATE_OPEN) or the ANPR detection is already linked to a visit (ANPR_ALREADY_USED)
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: Unknown package/option (PACKAGE_UNAVAILABLE) or price changed (PRICE_MISMATCH)
+          description: Unknown package/option (PACKAGE_UNAVAILABLE), price changed (PRICE_MISMATCH), unknown ANPR detection for this bay (ANPR_NOT_FOUND) or anpr_corrected without plateNumber (PLATE_REQUIRED)
           content:
             application/json:
               schema:
@@ -8188,6 +8247,66 @@ components:
         customerPhone: { type: ["string", "null"], maxLength: 20 }
         configVersion: { type: string, maxLength: 80 }
         localSessionId: { type: string, maxLength: 100 }
+        anprEventId:
+          type: ["string", "null"]
+          format: uuid
+          description: Detection from GET /device/anpr/latest that the customer confirmed on screen.
+        plateSource:
+          type: string
+          enum: [anpr, anpr_corrected, manual]
+          description: |
+            anpr = plate taken as read; anpr_corrected = customer edited the plate (plateNumber required);
+            manual = typed without ANPR. Defaults to anpr when anprEventId is set, otherwise manual.
+
+    DeviceAnprEventInput:
+      type: object
+      required: [externalEventId, rawPlate, confidence, capturedAt]
+      properties:
+        externalEventId: { type: string, minLength: 1, maxLength: 100, description: Camera-side id; repeating it is idempotent }
+        rawPlate: { type: string, minLength: 1, maxLength: 32 }
+        confidence: { type: number, minimum: 0, maximum: 100 }
+        capturedAt: { type: string, format: date-time }
+        direction: { type: string, enum: [entry, exit], default: entry }
+        laneCode: { type: string, maxLength: 40 }
+        bayCode: { type: string, maxLength: 40, description: Used when the sending device is not assigned to a bay }
+        vehicleCategory: { type: string, maxLength: 40 }
+
+    DeviceAnprDetection:
+      type: object
+      required: [eventId, plateNumber, displayPlate, confidence, capturedAt, direction, needsConfirmation, vehicle, customer]
+      properties:
+        eventId: { type: string, format: uuid }
+        plateNumber: { type: string, description: Normalized plate (letters and digits only) }
+        displayPlate: { type: string, description: Plate formatted for display, e.g. 51A-123.45 }
+        confidence: { type: number }
+        capturedAt: { type: string, format: date-time }
+        direction: { type: string, enum: [entry, exit] }
+        needsConfirmation:
+          type: boolean
+          description: True when confidence is below devices.configuration.kiosk.anprConfirmBelow (default 90).
+        vehicle:
+          type: ["object", "null"]
+          required: [id, vehicleType]
+          properties:
+            id: { type: integer }
+            vehicleType: { type: ["string", "null"] }
+        customer:
+          type: ["object", "null"]
+          required: [id, displayName, tier, phoneMasked]
+          properties:
+            id: { type: string }
+            displayName: { type: string, description: Masked name, e.g. "Nguyễn V. A." }
+            tier: { type: ["string", "null"] }
+            phoneMasked: { type: ["string", "null"], description: e.g. "090****567" }
+
+    DeviceAnprLatest:
+      type: object
+      required: [detection]
+      properties:
+        detection:
+          oneOf:
+            - $ref: "#/components/schemas/DeviceAnprDetection"
+            - type: "null"
 
     DeviceCancelVisitInput:
       type: object

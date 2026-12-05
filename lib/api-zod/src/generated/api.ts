@@ -13611,6 +13611,77 @@ export const DeviceHeartbeatResponse = zod.object({
 
 
 /**
+ * Idempotent on externalEventId. The bay is the sending device's bay, else bayCode,
+else devices.configuration.anpr.bayCode. direction=exit records the real exit time
+on the latest visit with this plate in the last 6 hours (status is not changed).
+
+ * @summary Camera (or kiosk) reports a plate read at the bay entry or exit.
+ */
+export const deviceAnprEventBodyExternalEventIdMax = 100;
+
+export const deviceAnprEventBodyRawPlateMax = 32;
+
+export const deviceAnprEventBodyConfidenceMin = 0;
+export const deviceAnprEventBodyConfidenceMax = 100;
+
+export const deviceAnprEventBodyDirectionDefault = `entry`;
+export const deviceAnprEventBodyLaneCodeMax = 40;
+
+export const deviceAnprEventBodyBayCodeMax = 40;
+
+export const deviceAnprEventBodyVehicleCategoryMax = 40;
+
+
+
+export const DeviceAnprEventBody = zod.object({
+  "externalEventId": zod.string().min(1).max(deviceAnprEventBodyExternalEventIdMax).describe('Camera-side id; repeating it is idempotent'),
+  "rawPlate": zod.string().min(1).max(deviceAnprEventBodyRawPlateMax),
+  "confidence": zod.number().min(deviceAnprEventBodyConfidenceMin).max(deviceAnprEventBodyConfidenceMax),
+  "capturedAt": zod.coerce.date(),
+  "direction": zod.enum(['entry', 'exit']).default(deviceAnprEventBodyDirectionDefault),
+  "laneCode": zod.string().max(deviceAnprEventBodyLaneCodeMax).optional(),
+  "bayCode": zod.string().max(deviceAnprEventBodyBayCodeMax).optional().describe('Used when the sending device is not assigned to a bay'),
+  "vehicleCategory": zod.string().max(deviceAnprEventBodyVehicleCategoryMax).optional()
+})
+
+
+/**
+ * @summary Latest unlinked entry plate read at this device's bay, for the kiosk to pre-fill.
+ */
+export const deviceAnprLatestQueryMaxAgeSecondsDefault = 180;
+export const deviceAnprLatestQueryMaxAgeSecondsMin = 10;
+export const deviceAnprLatestQueryMaxAgeSecondsMax = 900;
+
+
+
+export const DeviceAnprLatestQueryParams = zod.object({
+  "maxAgeSeconds": zod.coerce.number().min(deviceAnprLatestQueryMaxAgeSecondsMin).max(deviceAnprLatestQueryMaxAgeSecondsMax).default(deviceAnprLatestQueryMaxAgeSecondsDefault)
+})
+
+export const DeviceAnprLatestResponse = zod.object({
+  "detection": zod.union([zod.object({
+  "eventId": zod.string().uuid(),
+  "plateNumber": zod.string().describe('Normalized plate (letters and digits only)'),
+  "displayPlate": zod.string().describe('Plate formatted for display'),
+  "confidence": zod.number(),
+  "capturedAt": zod.coerce.date(),
+  "direction": zod.enum(['entry', 'exit']),
+  "needsConfirmation": zod.boolean().describe('True when confidence is below devices.configuration.kiosk.anprConfirmBelow (default 90).'),
+  "vehicle": zod.object({
+  "id": zod.number(),
+  "vehicleType": zod.string().nullable()
+}).nullable(),
+  "customer": zod.object({
+  "id": zod.string(),
+  "displayName": zod.string().describe('Masked name'),
+  "tier": zod.string().nullable(),
+  "phoneMasked": zod.string().nullable().describe('e.g. \"090\*\*\*\*567\"')
+}).nullable()
+}),zod.null()])
+})
+
+
+/**
  * Requires header `Idempotency-Key` (UUID). Repeating the call with the same key
 returns the same visit. Lifecycle: waiting -> washing -> exited (no QC, no handover).
 
@@ -13651,7 +13722,9 @@ export const DeviceCreateVisitBody = zod.object({
   "plateNumber": zod.string().max(deviceCreateVisitBodyPlateNumberMax).nullish(),
   "customerPhone": zod.string().max(deviceCreateVisitBodyCustomerPhoneMax).nullish(),
   "configVersion": zod.string().max(deviceCreateVisitBodyConfigVersionMax).optional(),
-  "localSessionId": zod.string().max(deviceCreateVisitBodyLocalSessionIdMax).optional()
+  "localSessionId": zod.string().max(deviceCreateVisitBodyLocalSessionIdMax).optional(),
+  "anprEventId": zod.string().uuid().nullish().describe('Detection from GET \/device\/anpr\/latest that the customer confirmed on screen.'),
+  "plateSource": zod.enum(['anpr', 'anpr_corrected', 'manual']).optional().describe('anpr = plate taken as read; anpr_corrected = customer edited the plate (plateNumber required);\nmanual = typed without ANPR. Defaults to anpr when anprEventId is set, otherwise manual.\n')
 })
 
 
