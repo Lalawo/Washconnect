@@ -34,6 +34,11 @@ export interface DeviceCreateVisitInput {
   /** @maxLength 100 */
   localSessionId?: string;
   /**
+     * Choose a workflow offered at this bay; defaults to the package's or the bay's default
+     * @maxLength 50
+     */
+  workflowCode?: string;
+  /**
      * Detection from GET /device/anpr/latest that the customer confirmed on screen.
      * @nullable
      */

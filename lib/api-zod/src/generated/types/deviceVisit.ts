@@ -6,10 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DevicePaymentQr } from './devicePaymentQr';
+import type { DeviceSessionStep } from './deviceSessionStep';
 import type { DeviceVisitOrder } from './deviceVisitOrder';
 import type { DeviceVisitOutcome } from './deviceVisitOutcome';
 import type { DeviceVisitStatus } from './deviceVisitStatus';
 import type { DeviceVisitWashMode } from './deviceVisitWashMode';
+import type { DeviceVisitWashModel } from './deviceVisitWashModel';
+import type { DeviceVisitWorkflow } from './deviceVisitWorkflow';
 
 export interface DeviceVisit {
   id: number;
@@ -19,6 +22,18 @@ export interface DeviceVisit {
   /** @nullable */
   outcome: DeviceVisitOutcome;
   washMode: DeviceVisitWashMode;
+  /** @nullable */
+  washModel: DeviceVisitWashModel;
+  /** @nullable */
+  workflow: DeviceVisitWorkflow;
+  /** Server clock; render countdowns from remainingSeconds relative to this */
+  serverTime: Date;
+  /**
+     * sequenceNo of the running or paused step
+     * @nullable
+     */
+  currentStep: number | null;
+  steps: DeviceSessionStep[];
   packageId: string;
   optionCodes: string[];
   /** @nullable */

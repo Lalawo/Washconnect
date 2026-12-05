@@ -22,6 +22,8 @@ tags:
     description: Device management
   - name: device
     description: Kiosk / edge agent API (device token)
+  - name: wash-workflow
+    description: Wash workflow, stage duration and timer configuration (Platform → Partner → Site)
   - name: wallet
     description: Wallet & payments
   - name: membership
@@ -1150,6 +1152,610 @@ paths:
                 $ref: "#/components/schemas/WashModel"
         "404":
           description: Wash model not found
+
+  /v1/wash-stages:
+    get:
+      operationId: listWashStages
+      tags: [wash-workflow]
+      summary: Stage master (danh mục công đoạn)
+      responses:
+        "200":
+          description: Stages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WashStage"
+    post:
+      operationId: createWashStage
+      tags: [wash-workflow]
+      summary: Create a stage (Super Admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WashStageInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashStage"
+        "400":
+          description: Invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Code already used
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/wash-stages/{stageId}:
+    patch:
+      operationId: updateWashStage
+      tags: [wash-workflow]
+      summary: Update a stage (Super Admin); published workflow versions keep their own copy
+      parameters:
+        - name: stageId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WashStageUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashStage"
+        "400":
+          description: Invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/wash-workflows:
+    get:
+      operationId: listWashWorkflows
+      tags: [wash-workflow]
+      summary: Workflow list
+      parameters:
+        - name: washModel
+          in: query
+          required: false
+          schema: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+      responses:
+        "200":
+          description: Workflows
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WashWorkflow"
+    post:
+      operationId: createWashWorkflow
+      tags: [wash-workflow]
+      summary: Create a workflow with an empty (or cloned) draft version (Super Admin)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WashWorkflowInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashWorkflowDetail"
+        "400":
+          description: Invalid
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Code already used
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/wash-workflows/{workflowId}:
+    get:
+      operationId: getWashWorkflow
+      tags: [wash-workflow]
+      summary: Workflow with all versions and their stages
+      parameters:
+        - name: workflowId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Workflow
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashWorkflowDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    patch:
+      operationId: updateWashWorkflow
+      tags: [wash-workflow]
+      summary: Rename / enable / disable a workflow (Super Admin)
+      parameters:
+        - name: workflowId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WashWorkflowUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashWorkflowDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/wash-workflows/{workflowId}/versions:
+    post:
+      operationId: createWashWorkflowDraft
+      tags: [wash-workflow]
+      summary: Start a draft from the latest version (Super Admin); returns the existing draft if one is open
+      parameters:
+        - name: workflowId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "201":
+          description: Draft
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashWorkflowDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/wash-workflow-versions/{versionId}/stages:
+    put:
+      operationId: replaceWashWorkflowStages
+      tags: [wash-workflow]
+      summary: Replace the stages of a draft version (Super Admin)
+      parameters:
+        - name: versionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WashWorkflowStagesInput"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashWorkflowDetail"
+        "400":
+          description: Invalid stage list
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Version is not a draft (VERSION_LOCKED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Unknown stage (STAGE_NOT_FOUND) or duration outside the stage limits (DURATION_OUT_OF_RANGE)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/wash-workflow-versions/{versionId}/publish:
+    post:
+      operationId: publishWashWorkflowVersion
+      tags: [wash-workflow]
+      summary: Publish a draft; the previous published version is retired. Running sessions keep their snapshot.
+      parameters:
+        - name: versionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Published
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashWorkflowDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Not a draft (VERSION_LOCKED) or has no stages (EMPTY_VERSION)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/wash-workflow-assignments:
+    get:
+      operationId: listWashWorkflowAssignments
+      tags: [wash-workflow]
+      summary: Assignments visible to the caller
+      parameters:
+        - name: partnerId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: locationId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          required: false
+          schema: { type: string, enum: [pending_approval, active, inactive] }
+      responses:
+        "200":
+          description: Assignments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WashWorkflowAssignment"
+    post:
+      operationId: createWashWorkflowAssignment
+      tags: [wash-workflow]
+      summary: Assign a workflow to the platform, a partner or a site. Partner/site assignments created by non-platform users wait for approval.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WashWorkflowAssignmentInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashWorkflowAssignment"
+        "400":
+          description: Invalid scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "403":
+          description: Outside your scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Workflow, partner or site not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Already assigned at this scope (ASSIGNMENT_EXISTS)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Site belongs to another partner (SITE_PARTNER_MISMATCH)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/wash-workflow-assignments/{assignmentId}:
+    patch:
+      operationId: updateWashWorkflowAssignment
+      tags: [wash-workflow]
+      summary: Change an assignment (defaults, override rights, end date, status)
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WashWorkflowAssignmentUpdate"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashWorkflowAssignment"
+        "403":
+          description: Outside your scope
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/wash-workflow-assignments/{assignmentId}/approve:
+    post:
+      operationId: approveWashWorkflowAssignment
+      tags: [wash-workflow]
+      summary: Approve a pending assignment (Super Admin)
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashWorkflowAssignment"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Not pending
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/wash-workflow-assignments/{assignmentId}/overrides:
+    put:
+      operationId: replaceWashStageDurationOverrides
+      tags: [wash-workflow]
+      summary: Replace the stage duration overrides of a partner or site assignment, within the ±% the parent level allows
+      parameters:
+        - name: assignmentId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WashStageDurationOverridesInput"
+      responses:
+        "200":
+          description: Saved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashWorkflowAssignment"
+        "403":
+          description: Outside your scope or overrides not permitted (OVERRIDE_NOT_ALLOWED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Duration outside the allowed range (DURATION_OUT_OF_RANGE) or unknown stage
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/wash-workflow-effective:
+    get:
+      operationId: getEffectiveWashWorkflows
+      tags: [wash-workflow]
+      summary: Workflows and durations a site actually runs (after inheritance)
+      parameters:
+        - name: locationId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+        - name: washModel
+          in: query
+          required: true
+          schema: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+      responses:
+        "200":
+          description: Effective workflows
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EffectiveWashWorkflow"
+        "404":
+          description: Site not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/wash-workflow-performance:
+    get:
+      operationId: getWashStagePerformance
+      tags: [wash-workflow]
+      summary: Standard vs actual duration per stage
+      parameters:
+        - name: from
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          required: false
+          schema: { type: string, format: date }
+        - name: locationId
+          in: query
+          required: false
+          schema: { type: string, format: uuid }
+        - name: workflowCode
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Rows
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WashStagePerformanceRow"
+
+  /v1/operations/wash-monitor:
+    get:
+      operationId: getWashMonitor
+      tags: [wash-workflow]
+      summary: Live sessions at a site with current stage and server-computed timers
+      parameters:
+        - name: locationId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Monitor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashMonitor"
+        "404":
+          description: Site not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/operations/wash-sessions/{sessionId}/steps/{sequenceNo}:
+    post:
+      operationId: confirmWashSessionStep
+      tags: [wash-workflow]
+      summary: Staff action on a session step (complete, skip, override a machine stage, pause, resume, extend)
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - name: sequenceNo
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WashStepConfirmInput"
+      responses:
+        "200":
+          description: Session after the action
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WashMonitorSession"
+        "403":
+          description: Not allowed (SOURCE_NOT_ALLOWED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Step not running (STEP_NOT_RUNNING)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Reason required (REASON_REQUIRED)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
 
   /v1/tenancy/platform-wash-models:
     get:
@@ -7735,7 +8341,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: Unknown package/option (PACKAGE_UNAVAILABLE), price changed (PRICE_MISMATCH), unknown ANPR detection for this bay (ANPR_NOT_FOUND) or anpr_corrected without plateNumber (PLATE_REQUIRED)
+          description: Unknown package/option (PACKAGE_UNAVAILABLE), price changed (PRICE_MISMATCH), unknown ANPR detection for this bay (ANPR_NOT_FOUND) or anpr_corrected without plateNumber (PLATE_REQUIRED) or workflow not offered at this bay (WORKFLOW_UNAVAILABLE)
           content:
             application/json:
               schema:
@@ -8065,7 +8671,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: METHOD_NOT_AVAILABLE (station has not enabled this wallet)
+          description: METHOD_NOT_AVAILABLE (station has not enabled this wallet or cash)
           content:
             application/json:
               schema:
@@ -8125,9 +8731,15 @@ components:
   schemas:
     DeviceKioskConfig:
       type: object
-      required: [configVersion, serverTime, saleEnabled, saleDisabledReason, device, bay, location, packages, payment]
+      required: [configVersion, serverTime, saleEnabled, saleDisabledReason, device, bay, location, washModel, workflows, packages, payment]
       properties:
         configVersion: { type: string }
+        washModel: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH], description: Wash model of the device's bay }
+        workflows:
+          type: array
+          description: Workflows offered at this bay with inherited stage durations; the default comes first.
+          items:
+            $ref: "#/components/schemas/DeviceWorkflow"
         serverTime: { type: string, format: date-time }
         saleEnabled: { type: boolean }
         saleDisabledReason: { type: ["string", "null"], description: "SITE_NOT_OPERATING, BAY_NOT_ACTIVE, NO_BAY, SALES_PAUSED, PAYMENT_NOT_CONFIGURED, NO_PACKAGES" }
@@ -8164,11 +8776,18 @@ components:
             $ref: "#/components/schemas/DeviceWashPackage"
         payment:
           type: object
-          required: [methods, qrExpiresSeconds, autoConfirm, bankAccount]
+          required: [methods, qrExpiresSeconds, autoConfirm, bankAccount, cash]
           properties:
             methods:
               type: array
-              items: { type: string, enum: [vietqr, momo, zalopay, vnpay] }
+              items: { type: string, enum: [vietqr, momo, zalopay, vnpay, cash] }
+            cash:
+              type: object
+              required: [staff, acceptor]
+              description: From devices.configuration.kiosk.cash
+              properties:
+                staff: { type: boolean, description: Staff confirm cash in the WashConnect operations screen }
+                acceptor: { type: boolean, description: A bill acceptor on the kiosk reports cash.inserted events }
             qrExpiresSeconds: { type: integer }
             autoConfirm: { type: boolean, description: true when a bank webhook (SePay/Casso) is configured }
             bankAccount:
@@ -8182,9 +8801,10 @@ components:
 
     DeviceWashPackage:
       type: object
-      required: [id, name, description, vehicleType, price, durationSeconds, programId, steps, sortOrder, options]
+      required: [id, name, description, vehicleType, price, durationSeconds, programId, steps, sortOrder, options, workflowCode]
       properties:
         id: { type: string, description: Wash service code }
+        workflowCode: { type: ["string", "null"], description: Workflow run for this package (null = default workflow) }
         name: { type: string }
         description: { type: string }
         vehicleType: { type: string, enum: [motorcycle, car, commercial] }
@@ -8247,6 +8867,7 @@ components:
         customerPhone: { type: ["string", "null"], maxLength: 20 }
         configVersion: { type: string, maxLength: 80 }
         localSessionId: { type: string, maxLength: 100 }
+        workflowCode: { type: string, maxLength: 50, description: Choose a workflow offered at this bay; defaults to the package's or the bay's default }
         anprEventId:
           type: ["string", "null"]
           format: uuid
@@ -8257,6 +8878,337 @@ components:
           description: |
             anpr = plate taken as read; anpr_corrected = customer edited the plate (plateNumber required);
             manual = typed without ANPR. Defaults to anpr when anprEventId is set, otherwise manual.
+
+    WashControlType: { type: string, enum: [TIMER, DEVICE, MANUAL, TIMER_DEVICE] }
+
+    WashStage:
+      type: object
+      required: [id, stageCode, stageName, stageCategory, description, defaultDurationSec, minDurationSec, maxDurationSec, controlType, requiresDevice, requiresConfirmation, autoAdvance, deviceFunction, status, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        stageCode: { type: string }
+        stageName: { type: string }
+        stageCategory: { type: string, enum: [water, chemical, manual, machine, positioning, confirmation, exit, other] }
+        description: { type: string }
+        defaultDurationSec: { type: integer }
+        minDurationSec: { type: integer }
+        maxDurationSec: { type: integer }
+        controlType: { $ref: "#/components/schemas/WashControlType" }
+        requiresDevice: { type: boolean }
+        requiresConfirmation: { type: boolean }
+        autoAdvance: { type: boolean }
+        deviceFunction: { type: ["string", "null"] }
+        status: { type: string, enum: [active, inactive] }
+        updatedAt: { type: string, format: date-time }
+
+    WashStageInput:
+      type: object
+      required: [stageCode, stageName, controlType]
+      properties:
+        stageCode: { type: string, pattern: "^[A-Z][A-Z0-9_]{1,49}$" }
+        stageName: { type: string, minLength: 1, maxLength: 150 }
+        stageCategory: { type: string, enum: [water, chemical, manual, machine, positioning, confirmation, exit, other] }
+        description: { type: string, maxLength: 2000 }
+        defaultDurationSec: { type: integer, minimum: 0, maximum: 3600 }
+        minDurationSec: { type: integer, minimum: 0, maximum: 3600 }
+        maxDurationSec: { type: integer, minimum: 0, maximum: 3600 }
+        controlType: { $ref: "#/components/schemas/WashControlType" }
+        requiresDevice: { type: boolean }
+        requiresConfirmation: { type: boolean }
+        autoAdvance: { type: boolean }
+        deviceFunction: { type: ["string", "null"], maxLength: 40 }
+
+    WashStageUpdate:
+      type: object
+      properties:
+        stageName: { type: string, minLength: 1, maxLength: 150 }
+        stageCategory: { type: string, enum: [water, chemical, manual, machine, positioning, confirmation, exit, other] }
+        description: { type: string, maxLength: 2000 }
+        defaultDurationSec: { type: integer, minimum: 0, maximum: 3600 }
+        minDurationSec: { type: integer, minimum: 0, maximum: 3600 }
+        maxDurationSec: { type: integer, minimum: 0, maximum: 3600 }
+        controlType: { $ref: "#/components/schemas/WashControlType" }
+        requiresDevice: { type: boolean }
+        requiresConfirmation: { type: boolean }
+        autoAdvance: { type: boolean }
+        deviceFunction: { type: ["string", "null"], maxLength: 40 }
+        status: { type: string, enum: [active, inactive] }
+
+    WashWorkflowStageConfig:
+      type: object
+      required: [sequenceNo, stageCode, stageName, durationMode, targetDurationSec, minDurationSec, maxDurationSec, countdownEnabled, autoStart, autoComplete, autoAdvance, requiresConfirmation, confirmationBy, controlType, deviceFunction, warningBeforeSec, timeoutAction, pauseAllowed, overtimeLimitSec]
+      properties:
+        sequenceNo: { type: integer }
+        stageCode: { type: string }
+        stageName: { type: string }
+        durationMode: { type: string, enum: [FIXED, RANGE, MANUAL] }
+        targetDurationSec: { type: integer }
+        minDurationSec: { type: integer }
+        maxDurationSec: { type: integer }
+        countdownEnabled: { type: boolean }
+        autoStart: { type: boolean }
+        autoComplete: { type: boolean }
+        autoAdvance: { type: boolean }
+        requiresConfirmation: { type: boolean }
+        confirmationBy: { type: string, enum: [customer, staff, any] }
+        controlType: { $ref: "#/components/schemas/WashControlType" }
+        deviceFunction: { type: ["string", "null"] }
+        warningBeforeSec: { type: integer }
+        timeoutAction: { type: string, enum: [advance, wait, end_session, fault] }
+        pauseAllowed: { type: boolean }
+        overtimeLimitSec: { type: ["integer", "null"] }
+
+    WashWorkflowStageInput:
+      type: object
+      required: [stageCode, targetDurationSec]
+      properties:
+        stageCode: { type: string, maxLength: 50 }
+        stageName: { type: string, maxLength: 150, description: Defaults to the stage master name }
+        durationMode: { type: string, enum: [FIXED, RANGE, MANUAL] }
+        targetDurationSec: { type: integer, minimum: 0, maximum: 3600 }
+        minDurationSec: { type: integer, minimum: 0, maximum: 3600 }
+        maxDurationSec: { type: integer, minimum: 0, maximum: 3600 }
+        countdownEnabled: { type: boolean }
+        autoStart: { type: boolean }
+        autoComplete: { type: boolean }
+        autoAdvance: { type: boolean }
+        requiresConfirmation: { type: boolean }
+        confirmationBy: { type: string, enum: [customer, staff, any] }
+        controlType: { $ref: "#/components/schemas/WashControlType" }
+        deviceFunction: { type: ["string", "null"], maxLength: 40 }
+        warningBeforeSec: { type: integer, minimum: 0, maximum: 600 }
+        timeoutAction: { type: string, enum: [advance, wait, end_session, fault] }
+        pauseAllowed: { type: boolean }
+        overtimeLimitSec: { type: ["integer", "null"], minimum: 0, maximum: 3600 }
+
+    WashWorkflowStagesInput:
+      type: object
+      required: [stages]
+      properties:
+        versionName: { type: string, maxLength: 150 }
+        changeNote: { type: string, maxLength: 2000 }
+        stages:
+          type: array
+          minItems: 1
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/WashWorkflowStageInput"
+
+    WashWorkflowVersion:
+      type: object
+      required: [id, workflowId, versionNo, versionName, status, totalTargetDurationSec, changeNote, publishedAt, createdAt, stages]
+      properties:
+        id: { type: string, format: uuid }
+        workflowId: { type: string, format: uuid }
+        versionNo: { type: integer }
+        versionName: { type: string }
+        status: { type: string, enum: [draft, published, retired] }
+        totalTargetDurationSec: { type: integer }
+        changeNote: { type: string }
+        publishedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+        stages:
+          type: array
+          items:
+            $ref: "#/components/schemas/WashWorkflowStageConfig"
+
+    WashWorkflow:
+      type: object
+      required: [id, workflowCode, workflowName, washModel, description, allowManualOverride, status, publishedVersion, draftVersionId, totalTargetDurationSec]
+      properties:
+        id: { type: string, format: uuid }
+        workflowCode: { type: string }
+        workflowName: { type: string }
+        washModel: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+        description: { type: string }
+        allowManualOverride: { type: boolean }
+        status: { type: string, enum: [active, inactive] }
+        publishedVersion: { type: ["integer", "null"] }
+        draftVersionId: { type: ["string", "null"], format: uuid }
+        totalTargetDurationSec: { type: ["integer", "null"] }
+
+    WashWorkflowInput:
+      type: object
+      required: [workflowCode, workflowName, washModel]
+      properties:
+        workflowCode: { type: string, pattern: "^[A-Z0-9][A-Z0-9_-]{1,49}$" }
+        workflowName: { type: string, minLength: 1, maxLength: 200 }
+        washModel: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+        description: { type: string, maxLength: 2000 }
+        allowManualOverride: { type: boolean }
+        cloneFromWorkflowCode: { type: string, description: Copy the published stages of this workflow into the first draft }
+
+    WashWorkflowUpdate:
+      type: object
+      properties:
+        workflowName: { type: string, minLength: 1, maxLength: 200 }
+        description: { type: string, maxLength: 2000 }
+        allowManualOverride: { type: boolean }
+        status: { type: string, enum: [active, inactive] }
+
+    WashWorkflowDetail:
+      type: object
+      required: [workflow, versions]
+      properties:
+        workflow: { $ref: "#/components/schemas/WashWorkflow" }
+        versions:
+          type: array
+          items:
+            $ref: "#/components/schemas/WashWorkflowVersion"
+
+    WashStageDurationOverride:
+      type: object
+      required: [stageCode, targetDurationSec, reason]
+      properties:
+        stageCode: { type: string }
+        targetDurationSec: { type: integer, minimum: 0, maximum: 3600 }
+        reason: { type: string, maxLength: 500 }
+
+    WashStageDurationOverridesInput:
+      type: object
+      required: [overrides]
+      properties:
+        overrides:
+          type: array
+          maxItems: 30
+          items:
+            $ref: "#/components/schemas/WashStageDurationOverride"
+
+    WashWorkflowAssignment:
+      type: object
+      required: [id, workflowId, workflowCode, workflowName, washModel, pinnedVersionId, scopeType, partnerId, locationId, isDefault, allowOverride, maxAdjustmentPercent, effectiveFrom, effectiveTo, status, approvedAt, overrides]
+      properties:
+        id: { type: string, format: uuid }
+        workflowId: { type: string, format: uuid }
+        workflowCode: { type: string }
+        workflowName: { type: string }
+        washModel: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+        pinnedVersionId: { type: ["string", "null"], format: uuid }
+        scopeType: { type: string, enum: [PLATFORM, PARTNER, SITE] }
+        partnerId: { type: ["string", "null"], format: uuid }
+        locationId: { type: ["string", "null"], format: uuid }
+        isDefault: { type: boolean }
+        allowOverride: { type: boolean }
+        maxAdjustmentPercent: { type: number }
+        effectiveFrom: { type: string, format: date-time }
+        effectiveTo: { type: ["string", "null"], format: date-time }
+        status: { type: string, enum: [pending_approval, active, inactive] }
+        approvedAt: { type: ["string", "null"], format: date-time }
+        overrides:
+          type: array
+          items:
+            $ref: "#/components/schemas/WashStageDurationOverride"
+
+    WashWorkflowAssignmentInput:
+      type: object
+      required: [workflowCode, scopeType]
+      properties:
+        workflowCode: { type: string }
+        pinnedVersionNo: { type: ["integer", "null"], minimum: 1 }
+        scopeType: { type: string, enum: [PLATFORM, PARTNER, SITE] }
+        partnerId: { type: ["string", "null"], format: uuid }
+        locationId: { type: ["string", "null"], format: uuid }
+        isDefault: { type: boolean }
+        allowOverride: { type: boolean }
+        maxAdjustmentPercent: { type: number, minimum: 0, maximum: 100 }
+        effectiveFrom: { type: string, format: date-time }
+        effectiveTo: { type: ["string", "null"], format: date-time }
+
+    WashWorkflowAssignmentUpdate:
+      type: object
+      properties:
+        pinnedVersionNo: { type: ["integer", "null"], minimum: 1 }
+        isDefault: { type: boolean }
+        allowOverride: { type: boolean }
+        maxAdjustmentPercent: { type: number, minimum: 0, maximum: 100 }
+        effectiveTo: { type: ["string", "null"], format: date-time }
+        status: { type: string, enum: [active, inactive] }
+
+    EffectiveWashWorkflowStage:
+      type: object
+      required: [sequenceNo, stageCode, stageName, controlType, baseTargetSeconds, targetSeconds, minSeconds, maxSeconds, durationSource]
+      properties:
+        sequenceNo: { type: integer }
+        stageCode: { type: string }
+        stageName: { type: string }
+        controlType: { $ref: "#/components/schemas/WashControlType" }
+        baseTargetSeconds: { type: integer }
+        targetSeconds: { type: integer }
+        minSeconds: { type: integer }
+        maxSeconds: { type: integer }
+        durationSource: { type: string, enum: [VERSION, PARTNER, SITE] }
+
+    EffectiveWashWorkflow:
+      type: object
+      required: [code, name, washModel, version, isDefault, assignmentScope, totalSeconds, stages]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        washModel: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+        version: { type: integer }
+        isDefault: { type: boolean }
+        assignmentScope: { type: string, enum: [PLATFORM, PARTNER, SITE] }
+        totalSeconds: { type: integer }
+        stages:
+          type: array
+          items:
+            $ref: "#/components/schemas/EffectiveWashWorkflowStage"
+
+    WashMonitorSession:
+      type: object
+      required: [sessionId, visitId, visitCode, plateNumber, bayCode, bayName, washModel, workflowCode, sessionStatus, paymentStatus, currentStep, steps, startedAt, elapsedSeconds, deviceStatus, alert]
+      properties:
+        sessionId: { type: string, format: uuid }
+        visitId: { type: integer }
+        visitCode: { type: string }
+        plateNumber: { type: ["string", "null"] }
+        bayCode: { type: ["string", "null"] }
+        bayName: { type: ["string", "null"] }
+        washModel: { type: ["string", "null"] }
+        workflowCode: { type: ["string", "null"] }
+        sessionStatus: { type: string }
+        paymentStatus: { type: string }
+        currentStep: { type: ["integer", "null"] }
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeviceSessionStep"
+        startedAt: { type: ["string", "null"], format: date-time }
+        elapsedSeconds: { type: integer }
+        deviceStatus: { type: ["string", "null"] }
+        alert: { type: ["string", "null"], enum: [warning, overtime, waiting_staff, waiting_payment, null] }
+
+    WashMonitor:
+      type: object
+      required: [serverTime, sessions]
+      properties:
+        serverTime: { type: string, format: date-time }
+        sessions:
+          type: array
+          items:
+            $ref: "#/components/schemas/WashMonitorSession"
+
+    WashStepConfirmInput:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [complete, skip, override, pause, resume, extend] }
+        reason: { type: string, maxLength: 500, description: Required for override and skip }
+        seconds: { type: integer, minimum: 1, maximum: 600, description: For extend }
+
+    WashStagePerformanceRow:
+      type: object
+      required: [workflowCode, stageCode, stageName, sessions, standardSeconds, averageActualSeconds, varianceSeconds, overtimeRate, completionRate]
+      properties:
+        workflowCode: { type: string }
+        stageCode: { type: string }
+        stageName: { type: string }
+        sessions: { type: integer }
+        standardSeconds: { type: number }
+        averageActualSeconds: { type: ["number", "null"] }
+        varianceSeconds: { type: ["number", "null"] }
+        overtimeRate: { type: number, description: Share of finished steps that ran over their target (0..1) }
+        completionRate: { type: number, description: Share of steps completed (not skipped, timed out or failed) (0..1) }
 
     DeviceAnprEventInput:
       type: object
@@ -8308,6 +9260,56 @@ components:
             - $ref: "#/components/schemas/DeviceAnprDetection"
             - type: "null"
 
+    DeviceWorkflow:
+      type: object
+      required: [code, name, version, isDefault, totalSeconds, stages]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        version: { type: integer }
+        isDefault: { type: boolean }
+        totalSeconds: { type: integer }
+        stages:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeviceWorkflowStage"
+
+    DeviceWorkflowStage:
+      type: object
+      required: [sequenceNo, stageCode, stageName, controlType, deviceFunction, targetSeconds, warningBeforeSeconds, autoAdvance, autoComplete, confirmationBy, pauseAllowed]
+      properties:
+        sequenceNo: { type: integer }
+        stageCode: { type: string }
+        stageName: { type: string }
+        controlType: { type: string, enum: [TIMER, DEVICE, MANUAL, TIMER_DEVICE] }
+        deviceFunction: { type: ["string", "null"], description: "Output the kiosk switches on during the stage, e.g. WATER, FOAM, BRUSH" }
+        targetSeconds: { type: integer }
+        warningBeforeSeconds: { type: integer }
+        autoAdvance: { type: boolean }
+        autoComplete: { type: boolean }
+        confirmationBy: { type: string, enum: [customer, staff, any] }
+        pauseAllowed: { type: boolean }
+
+    DeviceSessionStep:
+      type: object
+      required: [sequenceNo, stageCode, stageName, controlType, deviceFunction, status, targetSeconds, elapsedSeconds, remainingSeconds, phase, startedAt, completedAt, completionSource, canComplete, canPause]
+      properties:
+        sequenceNo: { type: integer }
+        stageCode: { type: string }
+        stageName: { type: string }
+        controlType: { type: string, enum: [TIMER, DEVICE, MANUAL, TIMER_DEVICE] }
+        deviceFunction: { type: ["string", "null"] }
+        status: { type: string, enum: [pending, running, paused, completed, skipped, timed_out, failed] }
+        targetSeconds: { type: integer, description: Target including extensions }
+        elapsedSeconds: { type: integer }
+        remainingSeconds: { type: integer, description: Negative when in overtime }
+        phase: { type: ["string", "null"], enum: [running, warning, overtime, null] }
+        startedAt: { type: ["string", "null"], format: date-time }
+        completedAt: { type: ["string", "null"], format: date-time }
+        completionSource: { type: ["string", "null"], enum: [timer, device, customer, staff, system, null] }
+        canComplete: { type: boolean, description: The customer may press "done" now }
+        canPause: { type: boolean }
+
     DeviceCancelVisitInput:
       type: object
       properties:
@@ -8317,13 +9319,14 @@ components:
       type: object
       required: [method]
       properties:
-        method: { type: string, enum: [vietqr, momo, zalopay, vnpay] }
+        method: { type: string, enum: [vietqr, momo, zalopay, vnpay, cash] }
 
     DevicePaymentQr:
       type: object
-      required: [method, transferContent, amount, qrString, qrImageUrl, deeplink, providerRef, expiresAt, bankName, accountNumber, accountName]
+      required: [method, transferContent, amount, qrString, qrImageUrl, deeplink, providerRef, expiresAt, bankName, accountNumber, accountName, cashReceived]
       properties:
-        method: { type: string, enum: [vietqr, momo, zalopay, vnpay] }
+        method: { type: string, enum: [vietqr, momo, zalopay, vnpay, cash] }
+        cashReceived: { type: integer, description: Total reported by the bill acceptor so far (0 unless method is cash) }
         transferContent: { type: string, description: "Bank memo for VietQR: WC<visitId>" }
         amount: { type: integer }
         qrString: { type: ["string", "null"], description: String to render as QR (EMVCo VietQR, or the wallet's QR payload/URL) }
@@ -8337,13 +9340,27 @@ components:
 
     DeviceVisit:
       type: object
-      required: [id, code, status, outcome, washMode, packageId, optionCodes, programId, optionsMask, plateNumber, order, payment, createdAt, startedAt, exitedAt]
+      required: [id, code, status, outcome, washMode, washModel, workflow, serverTime, currentStep, steps, packageId, optionCodes, programId, optionsMask, plateNumber, order, payment, createdAt, startedAt, exitedAt]
       properties:
         id: { type: integer }
         code: { type: string, description: "WC<visitId>" }
         status: { type: string, enum: [waiting, washing, exited, cancelled] }
-        outcome: { type: ["string", "null"], enum: [completed, faulted, abandoned, null] }
-        washMode: { type: string, enum: [automatic] }
+        outcome: { type: ["string", "null"], enum: [completed, faulted, abandoned, timed_out, null] }
+        washMode: { type: string, enum: [automatic, self] }
+        washModel: { type: ["string", "null"], enum: [SELF_WASH, AUTOMATIC_WASH, null] }
+        workflow:
+          type: ["object", "null"]
+          required: [code, name, version]
+          properties:
+            code: { type: string }
+            name: { type: string }
+            version: { type: integer }
+        serverTime: { type: string, format: date-time, description: Server clock; render countdowns from remainingSeconds relative to this }
+        currentStep: { type: ["integer", "null"], description: sequenceNo of the running or paused step }
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeviceSessionStep"
         packageId: { type: string }
         optionCodes:
           type: array
@@ -8399,6 +9416,15 @@ components:
             - kiosk.offline_resumed
             - kiosk.config_applied
             - visit.rated
+            - stage.started
+            - stage.completed
+            - stage.paused
+            - stage.resumed
+            - stage.extended
+            - cash.inserted
+          description: |
+            stage.* data = {sequenceNo, source: device|customer, seconds? (extended)}.
+            cash.inserted data = {amount, noteId?} from the bill acceptor.
         occurredAt: { type: string, format: date-time }
         visitId: { type: ["integer", "null"] }
         severity: { type: string, enum: [info, warning, error, critical] }

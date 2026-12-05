@@ -11,4 +11,5 @@ export type DeviceVisitWashMode = typeof DeviceVisitWashMode[keyof typeof Device
 
 export const DeviceVisitWashMode = {
   automatic: 'automatic',
+  self: 'self',
 } as const;

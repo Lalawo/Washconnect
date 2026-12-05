@@ -16,4 +16,5 @@ export const DeviceVisitOutcome = {
   completed: 'completed',
   faulted: 'faulted',
   abandoned: 'abandoned',
+  timed_out: 'timed_out',
 } as const;

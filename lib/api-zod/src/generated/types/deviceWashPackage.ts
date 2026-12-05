@@ -11,6 +11,11 @@ import type { DeviceWashPackageVehicleType } from './deviceWashPackageVehicleTyp
 export interface DeviceWashPackage {
   /** Wash service code */
   id: string;
+  /**
+     * Workflow run for this package (null = default workflow)
+     * @nullable
+     */
+  workflowCode: string | null;
   name: string;
   description: string;
   vehicleType: DeviceWashPackageVehicleType;

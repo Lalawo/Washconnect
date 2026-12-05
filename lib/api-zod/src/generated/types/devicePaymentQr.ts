@@ -9,6 +9,8 @@ import type { DevicePaymentQrMethod } from './devicePaymentQrMethod';
 
 export interface DevicePaymentQr {
   method: DevicePaymentQrMethod;
+  /** Total reported by the bill acceptor so far (0 unless method is cash) */
+  cashReceived: number;
   /** Bank memo for VietQR: WC<visitId> */
   transferContent: string;
   amount: number;

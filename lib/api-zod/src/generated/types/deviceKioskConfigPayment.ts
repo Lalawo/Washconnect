@@ -6,10 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { DeviceKioskConfigPaymentBankAccount } from './deviceKioskConfigPaymentBankAccount';
+import type { DeviceKioskConfigPaymentCash } from './deviceKioskConfigPaymentCash';
 import type { DeviceKioskConfigPaymentMethodsItem } from './deviceKioskConfigPaymentMethodsItem';
 
 export type DeviceKioskConfigPayment = {
   methods: DeviceKioskConfigPaymentMethodsItem[];
+  /** From devices.configuration.kiosk.cash */
+  cash: DeviceKioskConfigPaymentCash;
   qrExpiresSeconds: number;
   /** true when a bank webhook (SePay/Casso) is configured */
   autoConfirm: boolean;
