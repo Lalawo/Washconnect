@@ -3,6 +3,7 @@ import pinoHttp from "pino-http";
 import { clerkMiddleware } from "@clerk/express";
 import { publishableKeyFromHost } from "@clerk/shared/keys";
 import router from "./routes";
+import deviceApiRouter from "./routes/deviceApi";
 import { logger } from "./lib/logger";
 import { schemaReadinessErrorHandler } from "./lib/schemaReadiness";
 import { mountStaticFrontends } from "./lib/staticFrontends";
@@ -52,9 +53,20 @@ app.use(CLERK_PROXY_PATH, clerkProxyMiddleware());
 // Replit routes the frontends and API through the same origin. Keep browser
 // API access same-origin instead of reflecting arbitrary credentialed origins.
 const bodyLimit = process.env.JSON_BODY_LIMIT || "2mb";
-app.use(express.json({ limit: bodyLimit }));
+app.use(express.json({
+  limit: bodyLimit,
+  // Payment gateways sign the exact bytes they send; keep them for verification.
+  verify: (req, _res, buf) => {
+    if ((req as { url?: string }).url?.startsWith("/api/payment-")) {
+      (req as unknown as { rawBody?: Buffer }).rawBody = Buffer.from(buf);
+    }
+  },
+}));
 app.use(express.urlencoded({ extended: true, limit: bodyLimit }));
 app.use("/api", apiRateLimit());
+// Kiosk devices and payment gateways authenticate with their own credentials,
+// not Clerk sessions, so they are served before the Clerk middleware.
+app.use("/api", deviceApiRouter);
 
 app.use(
   clerkMiddleware((req) => ({

@@ -5,6 +5,587 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+export type DeviceKioskConfigDeviceConfiguration = { [key: string]: unknown };
+
+export type DeviceKioskConfigDevice = {
+  id: number;
+  name: string;
+  manufacturer: string;
+  model: string;
+  configuration: DeviceKioskConfigDeviceConfiguration;
+};
+
+/**
+ * @nullable
+ */
+export type DeviceKioskConfigBay = {
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  status: string;
+} | null;
+
+export type DeviceKioskConfigLocation = {
+  id: string;
+  branchId: number;
+  name: string;
+  /** @nullable */
+  hotline: string | null;
+  timezone: string;
+};
+
+export type DeviceKioskConfigPaymentMethodsItem = typeof DeviceKioskConfigPaymentMethodsItem[keyof typeof DeviceKioskConfigPaymentMethodsItem];
+
+
+export const DeviceKioskConfigPaymentMethodsItem = {
+  vietqr: 'vietqr',
+  momo: 'momo',
+  zalopay: 'zalopay',
+  vnpay: 'vnpay',
+} as const;
+
+/**
+ * @nullable
+ */
+export type DeviceKioskConfigPaymentBankAccount = {
+  bankBin: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+} | null;
+
+export type DeviceKioskConfigPayment = {
+  methods: DeviceKioskConfigPaymentMethodsItem[];
+  qrExpiresSeconds: number;
+  /** true when a bank webhook (SePay/Casso) is configured */
+  autoConfirm: boolean;
+  /** @nullable */
+  bankAccount: DeviceKioskConfigPaymentBankAccount;
+};
+
+export type DeviceWashPackageVehicleType = typeof DeviceWashPackageVehicleType[keyof typeof DeviceWashPackageVehicleType];
+
+
+export const DeviceWashPackageVehicleType = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export interface DeviceWashOption {
+  code: string;
+  name: string;
+  price: number;
+  /**
+     * @minimum 0
+     * @maximum 15
+     */
+  bit: number;
+}
+
+export interface DeviceWashPackage {
+  /** Wash service code */
+  id: string;
+  name: string;
+  description: string;
+  vehicleType: DeviceWashPackageVehicleType;
+  price: number;
+  /** @nullable */
+  durationSeconds: number | null;
+  /** @nullable */
+  programId: number | null;
+  steps: string[];
+  sortOrder: number;
+  options: DeviceWashOption[];
+}
+
+export interface DeviceKioskConfig {
+  configVersion: string;
+  serverTime: string;
+  saleEnabled: boolean;
+  /**
+     * SITE_NOT_OPERATING, BAY_NOT_ACTIVE, NO_BAY, SALES_PAUSED, PAYMENT_NOT_CONFIGURED, NO_PACKAGES
+     * @nullable
+     */
+  saleDisabledReason: string | null;
+  device: DeviceKioskConfigDevice;
+  /** @nullable */
+  bay: DeviceKioskConfigBay;
+  location: DeviceKioskConfigLocation;
+  packages: DeviceWashPackage[];
+  payment: DeviceKioskConfigPayment;
+}
+
+export type DeviceHeartbeatInputStatus = typeof DeviceHeartbeatInputStatus[keyof typeof DeviceHeartbeatInputStatus];
+
+
+export const DeviceHeartbeatInputStatus = {
+  online: 'online',
+  busy: 'busy',
+  error: 'error',
+  maintenance: 'maintenance',
+} as const;
+
+export type DeviceHeartbeatInputMachineState = typeof DeviceHeartbeatInputMachineState[keyof typeof DeviceHeartbeatInputMachineState];
+
+
+export const DeviceHeartbeatInputMachineState = {
+  ready: 'ready',
+  positioning: 'positioning',
+  washing: 'washing',
+  completed: 'completed',
+  error: 'error',
+  maintenance: 'maintenance',
+  estop: 'estop',
+  plc_offline: 'plc_offline',
+} as const;
+
+export type DeviceHeartbeatInputMetrics = { [key: string]: unknown };
+
+export interface DeviceHeartbeatInput {
+  status: DeviceHeartbeatInputStatus;
+  machineState?: DeviceHeartbeatInputMachineState;
+  /** @nullable */
+  currentVisitId?: number | null;
+  /** @maxLength 80 */
+  softwareVersion?: string;
+  /** @maxLength 80 */
+  firmwareVersion?: string;
+  /** @minimum 0 */
+  uptimeSeconds?: number;
+  /** @minimum 0 */
+  outboxPending?: number;
+  metrics?: DeviceHeartbeatInputMetrics;
+  sentAt?: string;
+}
+
+export interface DeviceHeartbeatResult {
+  serverTime: string;
+  configVersion: string;
+  pendingCommands: number;
+  saleEnabled: boolean;
+}
+
+export type DeviceCreateVisitInputVehicleType = typeof DeviceCreateVisitInputVehicleType[keyof typeof DeviceCreateVisitInputVehicleType];
+
+
+export const DeviceCreateVisitInputVehicleType = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export interface DeviceCreateVisitInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  packageId: string;
+  /** @maxItems 16 */
+  optionCodes?: string[];
+  /** @minimum 0 */
+  expectedAmount: number;
+  vehicleType?: DeviceCreateVisitInputVehicleType;
+  /**
+     * @maxLength 20
+     * @nullable
+     */
+  plateNumber?: string | null;
+  /**
+     * @maxLength 20
+     * @nullable
+     */
+  customerPhone?: string | null;
+  /** @maxLength 80 */
+  configVersion?: string;
+  /** @maxLength 100 */
+  localSessionId?: string;
+}
+
+export type DeviceCancelVisitInputReason = typeof DeviceCancelVisitInputReason[keyof typeof DeviceCancelVisitInputReason];
+
+
+export const DeviceCancelVisitInputReason = {
+  payment_timeout: 'payment_timeout',
+  customer_cancelled: 'customer_cancelled',
+  machine_unavailable: 'machine_unavailable',
+} as const;
+
+export interface DeviceCancelVisitInput {
+  reason?: DeviceCancelVisitInputReason;
+}
+
+export type DevicePaymentIntentInputMethod = typeof DevicePaymentIntentInputMethod[keyof typeof DevicePaymentIntentInputMethod];
+
+
+export const DevicePaymentIntentInputMethod = {
+  vietqr: 'vietqr',
+  momo: 'momo',
+  zalopay: 'zalopay',
+  vnpay: 'vnpay',
+} as const;
+
+export interface DevicePaymentIntentInput {
+  method: DevicePaymentIntentInputMethod;
+}
+
+export type DevicePaymentQrMethod = typeof DevicePaymentQrMethod[keyof typeof DevicePaymentQrMethod];
+
+
+export const DevicePaymentQrMethod = {
+  vietqr: 'vietqr',
+  momo: 'momo',
+  zalopay: 'zalopay',
+  vnpay: 'vnpay',
+} as const;
+
+export interface DevicePaymentQr {
+  method: DevicePaymentQrMethod;
+  /** Bank memo for VietQR: WC<visitId> */
+  transferContent: string;
+  amount: number;
+  /**
+     * String to render as QR (EMVCo VietQR
+     * @nullable
+     */
+  qrString: string | null;
+  /** @nullable */
+  qrImageUrl: string | null;
+  /** @nullable */
+  deeplink: string | null;
+  /** @nullable */
+  providerRef: string | null;
+  expiresAt: string;
+  /** @nullable */
+  bankName: string | null;
+  /** @nullable */
+  accountNumber: string | null;
+  /** @nullable */
+  accountName: string | null;
+}
+
+export type DeviceVisitStatus = typeof DeviceVisitStatus[keyof typeof DeviceVisitStatus];
+
+
+export const DeviceVisitStatus = {
+  waiting: 'waiting',
+  washing: 'washing',
+  exited: 'exited',
+  cancelled: 'cancelled',
+} as const;
+
+/**
+ * @nullable
+ */
+export type DeviceVisitOutcome = typeof DeviceVisitOutcome[keyof typeof DeviceVisitOutcome] | null;
+
+
+export const DeviceVisitOutcome = {
+  completed: 'completed',
+  faulted: 'faulted',
+  abandoned: 'abandoned',
+} as const;
+
+export type DeviceVisitWashMode = typeof DeviceVisitWashMode[keyof typeof DeviceVisitWashMode];
+
+
+export const DeviceVisitWashMode = {
+  automatic: 'automatic',
+} as const;
+
+export type DeviceVisitOrderPaymentStatus = typeof DeviceVisitOrderPaymentStatus[keyof typeof DeviceVisitOrderPaymentStatus];
+
+
+export const DeviceVisitOrderPaymentStatus = {
+  unpaid: 'unpaid',
+  paid: 'paid',
+  refunded: 'refunded',
+  credited: 'credited',
+} as const;
+
+export type DeviceVisitOrder = {
+  id: number;
+  amount: number;
+  paymentStatus: DeviceVisitOrderPaymentStatus;
+};
+
+export interface DeviceVisit {
+  id: number;
+  /** WC<visitId> */
+  code: string;
+  status: DeviceVisitStatus;
+  /** @nullable */
+  outcome: DeviceVisitOutcome;
+  washMode: DeviceVisitWashMode;
+  packageId: string;
+  optionCodes: string[];
+  /** @nullable */
+  programId: number | null;
+  optionsMask: number;
+  /** @nullable */
+  plateNumber: string | null;
+  order: DeviceVisitOrder;
+  payment: DevicePaymentQr;
+  createdAt: string;
+  /** @nullable */
+  startedAt: string | null;
+  /** @nullable */
+  exitedAt: string | null;
+}
+
+export type DevicePaymentStatusVisitStatus = typeof DevicePaymentStatusVisitStatus[keyof typeof DevicePaymentStatusVisitStatus];
+
+
+export const DevicePaymentStatusVisitStatus = {
+  waiting: 'waiting',
+  washing: 'washing',
+  exited: 'exited',
+  cancelled: 'cancelled',
+} as const;
+
+export type DevicePaymentStatusPaymentStatus = typeof DevicePaymentStatusPaymentStatus[keyof typeof DevicePaymentStatusPaymentStatus];
+
+
+export const DevicePaymentStatusPaymentStatus = {
+  unpaid: 'unpaid',
+  paid: 'paid',
+  refunded: 'refunded',
+  credited: 'credited',
+} as const;
+
+/**
+ * @nullable
+ */
+export type DevicePaymentStatusConfirmedBy = typeof DevicePaymentStatusConfirmedBy[keyof typeof DevicePaymentStatusConfirmedBy] | null;
+
+
+export const DevicePaymentStatusConfirmedBy = {
+  webhook: 'webhook',
+  staff: 'staff',
+  wallet: 'wallet',
+  momo: 'momo',
+  zalopay: 'zalopay',
+  vnpay: 'vnpay',
+} as const;
+
+/**
+ * @nullable
+ */
+export type DevicePaymentStatusPaidMethod = typeof DevicePaymentStatusPaidMethod[keyof typeof DevicePaymentStatusPaidMethod] | null;
+
+
+export const DevicePaymentStatusPaidMethod = {
+  vietqr: 'vietqr',
+  momo: 'momo',
+  zalopay: 'zalopay',
+  vnpay: 'vnpay',
+} as const;
+
+export interface DevicePaymentStatus {
+  visitId: number;
+  visitStatus: DevicePaymentStatusVisitStatus;
+  paymentStatus: DevicePaymentStatusPaymentStatus;
+  paidAmount: number;
+  /** @nullable */
+  paidAt: string | null;
+  /** @nullable */
+  confirmedBy: DevicePaymentStatusConfirmedBy;
+  /** @nullable */
+  paidMethod: DevicePaymentStatusPaidMethod;
+  expiresAt: string;
+}
+
+export type DeviceEventInputType = typeof DeviceEventInputType[keyof typeof DeviceEventInputType];
+
+
+export const DeviceEventInputType = {
+  washstarted: 'wash.started',
+  washprogress: 'wash.progress',
+  washcompleted: 'wash.completed',
+  washfaulted: 'wash.faulted',
+  washabandoned: 'wash.abandoned',
+  machineerror: 'machine.error',
+  machineestop: 'machine.estop',
+  machinerecovered: 'machine.recovered',
+  plcoffline: 'plc.offline',
+  plconline: 'plc.online',
+  kioskstarted: 'kiosk.started',
+  kioskoffline_resumed: 'kiosk.offline_resumed',
+  kioskconfig_applied: 'kiosk.config_applied',
+  visitrated: 'visit.rated',
+} as const;
+
+export type DeviceEventInputSeverity = typeof DeviceEventInputSeverity[keyof typeof DeviceEventInputSeverity];
+
+
+export const DeviceEventInputSeverity = {
+  info: 'info',
+  warning: 'warning',
+  error: 'error',
+  critical: 'critical',
+} as const;
+
+export type DeviceEventInputData = { [key: string]: unknown };
+
+export interface DeviceEventInput {
+  eventId: string;
+  type: DeviceEventInputType;
+  occurredAt: string;
+  /** @nullable */
+  visitId?: number | null;
+  severity?: DeviceEventInputSeverity;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  errorCode?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  message?: string | null;
+  data?: DeviceEventInputData;
+}
+
+export interface DeviceEventBatch {
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  events: DeviceEventInput[];
+}
+
+export type DeviceEventBatchResultResultsItemStatus = typeof DeviceEventBatchResultResultsItemStatus[keyof typeof DeviceEventBatchResultResultsItemStatus];
+
+
+export const DeviceEventBatchResultResultsItemStatus = {
+  accepted: 'accepted',
+  duplicate: 'duplicate',
+  rejected: 'rejected',
+} as const;
+
+export type DeviceEventBatchResultResultsItem = {
+  eventId: string;
+  status: DeviceEventBatchResultResultsItemStatus;
+  /** @nullable */
+  error: string | null;
+};
+
+export interface DeviceEventBatchResult {
+  results: DeviceEventBatchResultResultsItem[];
+}
+
+export type MachineCommandType = typeof MachineCommandType[keyof typeof MachineCommandType];
+
+
+export const MachineCommandType = {
+  pause_sales: 'pause_sales',
+  resume_sales: 'resume_sales',
+  test_program: 'test_program',
+  reset_error: 'reset_error',
+  restart_app: 'restart_app',
+  reload_config: 'reload_config',
+} as const;
+
+export type MachineCommandInputPayload = { [key: string]: unknown };
+
+export interface MachineCommandInput {
+  type: MachineCommandType;
+  payload?: MachineCommandInputPayload;
+  /**
+     * @minimum 10
+     * @maximum 86400
+     */
+  ttlSeconds?: number;
+}
+
+export type MachineCommandPayload = { [key: string]: unknown };
+
+export type MachineCommandStatus = typeof MachineCommandStatus[keyof typeof MachineCommandStatus];
+
+
+export const MachineCommandStatus = {
+  queued: 'queued',
+  sent: 'sent',
+  acknowledged: 'acknowledged',
+  verified: 'verified',
+  failed: 'failed',
+  rejected: 'rejected',
+  expired: 'expired',
+} as const;
+
+export interface MachineCommand {
+  id: string;
+  deviceId: number;
+  type: MachineCommandType;
+  payload: MachineCommandPayload;
+  status: MachineCommandStatus;
+  /** @nullable */
+  message: string | null;
+  createdAt: string;
+  expiresAt: string;
+  /** @nullable */
+  sentAt: string | null;
+  /** @nullable */
+  acknowledgedAt: string | null;
+  /** @nullable */
+  completedAt: string | null;
+}
+
+export interface DeviceCommandList {
+  commands: MachineCommand[];
+}
+
+export type DeviceCommandAckInputStatus = typeof DeviceCommandAckInputStatus[keyof typeof DeviceCommandAckInputStatus];
+
+
+export const DeviceCommandAckInputStatus = {
+  acknowledged: 'acknowledged',
+  verified: 'verified',
+  failed: 'failed',
+  rejected: 'rejected',
+} as const;
+
+export type DeviceCommandAckInputResult = { [key: string]: unknown };
+
+export interface DeviceCommandAckInput {
+  status: DeviceCommandAckInputStatus;
+  /** @maxLength 500 */
+  message?: string;
+  result?: DeviceCommandAckInputResult;
+}
+
+export interface DeviceCredentialInput {
+  /** @maxLength 120 */
+  label?: string;
+}
+
+export interface DeviceCredential {
+  id: string;
+  deviceId: number;
+  /** @nullable */
+  label: string | null;
+  prefix: string;
+  createdAt: string;
+  /** @nullable */
+  lastUsedAt: string | null;
+  /** @nullable */
+  revokedAt: string | null;
+}
+
+export type IssuedDeviceCredential = DeviceCredential & {
+  /** Shown once. Store it on the kiosk. */
+  token: string;
+};
+
+export interface ProviderCallbackPayload { [key: string]: unknown }
+
+export interface PaymentWebhookAck {
+  success: boolean;
+  processed?: number;
+}
+
 export type SiteLaunchDecisionInputAction = typeof SiteLaunchDecisionInputAction[keyof typeof SiteLaunchDecisionInputAction];
 
 
@@ -11139,4 +11720,8 @@ q?: string;
  */
 offset?: number;
 };
+
+export type ReceiveWalletCallbackGet200 = { [key: string]: unknown };
+
+export type ReceiveWalletCallback200 = { [key: string]: unknown };
 

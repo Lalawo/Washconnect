@@ -87,16 +87,31 @@ import type {
   DailySettlementView,
   DashboardStats,
   Device,
+  DeviceCancelVisitInput,
+  DeviceCommandAckInput,
   DeviceCommandInput,
+  DeviceCommandList,
+  DeviceCreateVisitInput,
+  DeviceCredential,
+  DeviceCredentialInput,
   DeviceEvent,
+  DeviceEventBatch,
+  DeviceEventBatchResult,
   DeviceHealthSummary,
+  DeviceHeartbeatInput,
+  DeviceHeartbeatResult,
   DeviceInput,
   DeviceIssueInput,
+  DeviceKioskConfig,
   DeviceMaintenance,
   DeviceMaintenanceInput,
   DeviceMaintenanceUpdate,
+  DevicePaymentIntentInput,
+  DevicePaymentQr,
+  DevicePaymentStatus,
   DeviceStatusSimulationInput,
   DeviceUpdate,
+  DeviceVisit,
   District,
   DistrictCreateInput,
   DistrictUpdateInput,
@@ -151,6 +166,7 @@ import type {
   IncidentCreateInput,
   IncidentUpdateInput,
   IssueCustomerPackageInput,
+  IssuedDeviceCredential,
   ListAnprEventsParams,
   ListAuditLogsParams,
   ListBranchCustomersParams,
@@ -203,6 +219,8 @@ import type {
   LoyaltyProgram,
   LoyaltyProgramHistory,
   LoyaltyProgramInput,
+  MachineCommand,
+  MachineCommandInput,
   MasterDataImportResult,
   Membership,
   MembershipBenefit,
@@ -266,6 +284,7 @@ import type {
   PaymentReceiptInput,
   PaymentRejectionInput,
   PaymentVerificationInput,
+  PaymentWebhookAck,
   PlatformPaymentConfiguration,
   PlatformWashModelConfiguration,
   PlatformWashModelConfigurationInput,
@@ -275,10 +294,13 @@ import type {
   PortalAuthContext,
   PortalRole,
   ProgramActionInput,
+  ProviderCallbackPayload,
   Province,
   ProvinceCreateInput,
   ProvinceUpdateInput,
   QueueEntry,
+  ReceiveWalletCallback200,
+  ReceiveWalletCallbackGet200,
   RecognitionCompatibleService,
   RedeemVoucherInput,
   RefundDecisionInput,
@@ -24008,4 +24030,1347 @@ export function useDownloadSiteDocument<TData = Awaited<ReturnType<typeof downlo
 
 
 
+
+export const getDeviceGetConfigUrl = () => {
+
+
+
+
+  return `/api/device/config`
+}
+
+/**
+ * @summary Kiosk configuration (packages, prices, bank account, sale gate). Call at start-up and every 5 minutes.
+ */
+export const deviceGetConfig = async ( options?: RequestInit): Promise<DeviceKioskConfig> => {
+
+  return customFetch<DeviceKioskConfig>(getDeviceGetConfigUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeviceGetConfigQueryKey = () => {
+    return [
+    `/api/device/config`
+    ] as const;
+    }
+
+
+export const getDeviceGetConfigQueryOptions = <TData = Awaited<ReturnType<typeof deviceGetConfig>>, TError = ErrorType<void | Error>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceGetConfig>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDeviceGetConfigQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof deviceGetConfig>>> = ({ signal }) => deviceGetConfig({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof deviceGetConfig>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DeviceGetConfigQueryResult = NonNullable<Awaited<ReturnType<typeof deviceGetConfig>>>
+export type DeviceGetConfigQueryError = ErrorType<void | Error>
+
+
+/**
+ * @summary Kiosk configuration (packages, prices, bank account, sale gate). Call at start-up and every 5 minutes.
+ */
+
+export function useDeviceGetConfig<TData = Awaited<ReturnType<typeof deviceGetConfig>>, TError = ErrorType<void | Error>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceGetConfig>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDeviceGetConfigQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getDeviceHeartbeatUrl = () => {
+
+
+
+
+  return `/api/device/heartbeat`
+}
+
+/**
+ * @summary Liveness and telemetry every 30 seconds; marks the device online.
+ */
+export const deviceHeartbeat = async (deviceHeartbeatInput: DeviceHeartbeatInput, options?: RequestInit): Promise<DeviceHeartbeatResult> => {
+
+  return customFetch<DeviceHeartbeatResult>(getDeviceHeartbeatUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deviceHeartbeatInput,)
+  }
+);}
+
+
+
+
+export const getDeviceHeartbeatMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceHeartbeat>>, TError,{data: BodyType<DeviceHeartbeatInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deviceHeartbeat>>, TError,{data: BodyType<DeviceHeartbeatInput>}, TContext> => {
+
+const mutationKey = ['deviceHeartbeat'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deviceHeartbeat>>, {data: BodyType<DeviceHeartbeatInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  deviceHeartbeat(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeviceHeartbeatMutationResult = NonNullable<Awaited<ReturnType<typeof deviceHeartbeat>>>
+    export type DeviceHeartbeatMutationBody = BodyType<DeviceHeartbeatInput>
+    export type DeviceHeartbeatMutationError = ErrorType<Error>
+
+    /**
+ * @summary Liveness and telemetry every 30 seconds; marks the device online.
+ */
+export const useDeviceHeartbeat = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceHeartbeat>>, TError,{data: BodyType<DeviceHeartbeatInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deviceHeartbeat>>,
+        TError,
+        {data: BodyType<DeviceHeartbeatInput>},
+        TContext
+      > => {
+      return useMutation(getDeviceHeartbeatMutationOptions(options));
+    }
+
+export const getDeviceCreateVisitUrl = () => {
+
+
+
+
+  return `/api/device/visits`
+}
+
+/**
+ * Requires header `Idempotency-Key` (UUID). Repeating the call with the same key
+returns the same visit. Lifecycle: waiting -> washing -> exited (no QC, no handover).
+
+ * @summary Customer picked a package; create an automatic visit + order and return the VietQR to display.
+ */
+export const deviceCreateVisit = async (deviceCreateVisitInput: DeviceCreateVisitInput, options?: RequestInit): Promise<DeviceVisit> => {
+
+  return customFetch<DeviceVisit>(getDeviceCreateVisitUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deviceCreateVisitInput,)
+  }
+);}
+
+
+
+
+export const getDeviceCreateVisitMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceCreateVisit>>, TError,{data: BodyType<DeviceCreateVisitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deviceCreateVisit>>, TError,{data: BodyType<DeviceCreateVisitInput>}, TContext> => {
+
+const mutationKey = ['deviceCreateVisit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deviceCreateVisit>>, {data: BodyType<DeviceCreateVisitInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  deviceCreateVisit(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeviceCreateVisitMutationResult = NonNullable<Awaited<ReturnType<typeof deviceCreateVisit>>>
+    export type DeviceCreateVisitMutationBody = BodyType<DeviceCreateVisitInput>
+    export type DeviceCreateVisitMutationError = ErrorType<Error>
+
+    /**
+ * @summary Customer picked a package; create an automatic visit + order and return the VietQR to display.
+ */
+export const useDeviceCreateVisit = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceCreateVisit>>, TError,{data: BodyType<DeviceCreateVisitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deviceCreateVisit>>,
+        TError,
+        {data: BodyType<DeviceCreateVisitInput>},
+        TContext
+      > => {
+      return useMutation(getDeviceCreateVisitMutationOptions(options));
+    }
+
+export const getDeviceGetVisitUrl = (visitId: number,) => {
+
+
+
+
+  return `/api/device/visits/${visitId}`
+}
+
+/**
+ * @summary Read a visit created by this device (used after a restart).
+ */
+export const deviceGetVisit = async (visitId: number, options?: RequestInit): Promise<DeviceVisit> => {
+
+  return customFetch<DeviceVisit>(getDeviceGetVisitUrl(visitId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeviceGetVisitQueryKey = (visitId: number,) => {
+    return [
+    `/api/device/visits/${visitId}`
+    ] as const;
+    }
+
+
+export const getDeviceGetVisitQueryOptions = <TData = Awaited<ReturnType<typeof deviceGetVisit>>, TError = ErrorType<Error>>(visitId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceGetVisit>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDeviceGetVisitQueryKey(visitId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof deviceGetVisit>>> = ({ signal }) => deviceGetVisit(visitId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(visitId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof deviceGetVisit>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DeviceGetVisitQueryResult = NonNullable<Awaited<ReturnType<typeof deviceGetVisit>>>
+export type DeviceGetVisitQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Read a visit created by this device (used after a restart).
+ */
+
+export function useDeviceGetVisit<TData = Awaited<ReturnType<typeof deviceGetVisit>>, TError = ErrorType<Error>>(
+ visitId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceGetVisit>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDeviceGetVisitQueryOptions(visitId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getDeviceGetVisitPaymentUrl = (visitId: number,) => {
+
+
+
+
+  return `/api/device/visits/${visitId}/payment`
+}
+
+/**
+ * @summary Poll every 2-3 seconds while the QR is shown. Paid status is set by the bank webhook.
+ */
+export const deviceGetVisitPayment = async (visitId: number, options?: RequestInit): Promise<DevicePaymentStatus> => {
+
+  return customFetch<DevicePaymentStatus>(getDeviceGetVisitPaymentUrl(visitId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeviceGetVisitPaymentQueryKey = (visitId: number,) => {
+    return [
+    `/api/device/visits/${visitId}/payment`
+    ] as const;
+    }
+
+
+export const getDeviceGetVisitPaymentQueryOptions = <TData = Awaited<ReturnType<typeof deviceGetVisitPayment>>, TError = ErrorType<Error>>(visitId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceGetVisitPayment>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDeviceGetVisitPaymentQueryKey(visitId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof deviceGetVisitPayment>>> = ({ signal }) => deviceGetVisitPayment(visitId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(visitId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof deviceGetVisitPayment>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DeviceGetVisitPaymentQueryResult = NonNullable<Awaited<ReturnType<typeof deviceGetVisitPayment>>>
+export type DeviceGetVisitPaymentQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Poll every 2-3 seconds while the QR is shown. Paid status is set by the bank webhook.
+ */
+
+export function useDeviceGetVisitPayment<TData = Awaited<ReturnType<typeof deviceGetVisitPayment>>, TError = ErrorType<Error>>(
+ visitId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceGetVisitPayment>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDeviceGetVisitPaymentQueryOptions(visitId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getDeviceCancelVisitUrl = (visitId: number,) => {
+
+
+
+
+  return `/api/device/visits/${visitId}/cancel`
+}
+
+/**
+ * @summary Cancel an unpaid visit (QR timed out or customer cancelled). Money arriving later becomes a credit.
+ */
+export const deviceCancelVisit = async (visitId: number,
+    deviceCancelVisitInput?: DeviceCancelVisitInput, options?: RequestInit): Promise<DeviceVisit> => {
+
+  return customFetch<DeviceVisit>(getDeviceCancelVisitUrl(visitId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deviceCancelVisitInput,)
+  }
+);}
+
+
+
+
+export const getDeviceCancelVisitMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceCancelVisit>>, TError,{visitId: number;data?: BodyType<DeviceCancelVisitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deviceCancelVisit>>, TError,{visitId: number;data?: BodyType<DeviceCancelVisitInput>}, TContext> => {
+
+const mutationKey = ['deviceCancelVisit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deviceCancelVisit>>, {visitId: number;data?: BodyType<DeviceCancelVisitInput>}> = (props) => {
+          const {visitId,data} = props ?? {};
+
+          return  deviceCancelVisit(visitId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeviceCancelVisitMutationResult = NonNullable<Awaited<ReturnType<typeof deviceCancelVisit>>>
+    export type DeviceCancelVisitMutationBody = BodyType<DeviceCancelVisitInput> | undefined
+    export type DeviceCancelVisitMutationError = ErrorType<Error>
+
+    /**
+ * @summary Cancel an unpaid visit (QR timed out or customer cancelled). Money arriving later becomes a credit.
+ */
+export const useDeviceCancelVisit = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceCancelVisit>>, TError,{visitId: number;data?: BodyType<DeviceCancelVisitInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deviceCancelVisit>>,
+        TError,
+        {visitId: number;data?: BodyType<DeviceCancelVisitInput>},
+        TContext
+      > => {
+      return useMutation(getDeviceCancelVisitMutationOptions(options));
+    }
+
+export const getDevicePostEventsUrl = () => {
+
+
+
+
+  return `/api/device/events`
+}
+
+/**
+ * wash.started: paid visit waiting -> washing.
+wash.completed: washing -> exited (outcome completed). The visit is closed.
+wash.faulted / wash.abandoned: paid visit (waiting or washing) -> exited and a credit is issued.
+visit.rated: data.stars 1..5, accepted after the visit has exited (replaces QC as customer feedback).
+Other types are stored in device_events (and machine.error / machine.estop mark the device as error).
+The kiosk removes events with status accepted or duplicate from its outbox; rejected events must not be retried.
+
+ * @summary Push a batch of outbox events. Idempotent per eventId.
+ */
+export const devicePostEvents = async (deviceEventBatch: DeviceEventBatch, options?: RequestInit): Promise<DeviceEventBatchResult> => {
+
+  return customFetch<DeviceEventBatchResult>(getDevicePostEventsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deviceEventBatch,)
+  }
+);}
+
+
+
+
+export const getDevicePostEventsMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof devicePostEvents>>, TError,{data: BodyType<DeviceEventBatch>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof devicePostEvents>>, TError,{data: BodyType<DeviceEventBatch>}, TContext> => {
+
+const mutationKey = ['devicePostEvents'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof devicePostEvents>>, {data: BodyType<DeviceEventBatch>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  devicePostEvents(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DevicePostEventsMutationResult = NonNullable<Awaited<ReturnType<typeof devicePostEvents>>>
+    export type DevicePostEventsMutationBody = BodyType<DeviceEventBatch>
+    export type DevicePostEventsMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Push a batch of outbox events. Idempotent per eventId.
+ */
+export const useDevicePostEvents = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof devicePostEvents>>, TError,{data: BodyType<DeviceEventBatch>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof devicePostEvents>>,
+        TError,
+        {data: BodyType<DeviceEventBatch>},
+        TContext
+      > => {
+      return useMutation(getDevicePostEventsMutationOptions(options));
+    }
+
+export const getDeviceListCommandsUrl = () => {
+
+
+
+
+  return `/api/device/commands`
+}
+
+/**
+ * @summary Pending remote commands for this device; returned commands move queued -> sent.
+ */
+export const deviceListCommands = async ( options?: RequestInit): Promise<DeviceCommandList> => {
+
+  return customFetch<DeviceCommandList>(getDeviceListCommandsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeviceListCommandsQueryKey = () => {
+    return [
+    `/api/device/commands`
+    ] as const;
+    }
+
+
+export const getDeviceListCommandsQueryOptions = <TData = Awaited<ReturnType<typeof deviceListCommands>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceListCommands>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDeviceListCommandsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof deviceListCommands>>> = ({ signal }) => deviceListCommands({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof deviceListCommands>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DeviceListCommandsQueryResult = NonNullable<Awaited<ReturnType<typeof deviceListCommands>>>
+export type DeviceListCommandsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Pending remote commands for this device; returned commands move queued -> sent.
+ */
+
+export function useDeviceListCommands<TData = Awaited<ReturnType<typeof deviceListCommands>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceListCommands>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDeviceListCommandsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getDeviceAckCommandUrl = (commandId: string,) => {
+
+
+
+
+  return `/api/device/commands/${commandId}/ack`
+}
+
+/**
+ * @summary Report command progress (acknowledged, verified = done, failed, rejected).
+ */
+export const deviceAckCommand = async (commandId: string,
+    deviceCommandAckInput: DeviceCommandAckInput, options?: RequestInit): Promise<MachineCommand> => {
+
+  return customFetch<MachineCommand>(getDeviceAckCommandUrl(commandId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deviceCommandAckInput,)
+  }
+);}
+
+
+
+
+export const getDeviceAckCommandMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceAckCommand>>, TError,{commandId: string;data: BodyType<DeviceCommandAckInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deviceAckCommand>>, TError,{commandId: string;data: BodyType<DeviceCommandAckInput>}, TContext> => {
+
+const mutationKey = ['deviceAckCommand'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deviceAckCommand>>, {commandId: string;data: BodyType<DeviceCommandAckInput>}> = (props) => {
+          const {commandId,data} = props ?? {};
+
+          return  deviceAckCommand(commandId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeviceAckCommandMutationResult = NonNullable<Awaited<ReturnType<typeof deviceAckCommand>>>
+    export type DeviceAckCommandMutationBody = BodyType<DeviceCommandAckInput>
+    export type DeviceAckCommandMutationError = ErrorType<Error>
+
+    /**
+ * @summary Report command progress (acknowledged, verified = done, failed, rejected).
+ */
+export const useDeviceAckCommand = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceAckCommand>>, TError,{commandId: string;data: BodyType<DeviceCommandAckInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deviceAckCommand>>,
+        TError,
+        {commandId: string;data: BodyType<DeviceCommandAckInput>},
+        TContext
+      > => {
+      return useMutation(getDeviceAckCommandMutationOptions(options));
+    }
+
+export const getListDeviceCredentialsUrl = (id: number,) => {
+
+
+
+
+  return `/api/devices/${id}/credentials`
+}
+
+/**
+ * @summary List kiosk credentials for a device (secrets are never returned).
+ */
+export const listDeviceCredentials = async (id: number, options?: RequestInit): Promise<DeviceCredential[]> => {
+
+  return customFetch<DeviceCredential[]>(getListDeviceCredentialsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListDeviceCredentialsQueryKey = (id: number,) => {
+    return [
+    `/api/devices/${id}/credentials`
+    ] as const;
+    }
+
+
+export const getListDeviceCredentialsQueryOptions = <TData = Awaited<ReturnType<typeof listDeviceCredentials>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDeviceCredentials>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListDeviceCredentialsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listDeviceCredentials>>> = ({ signal }) => listDeviceCredentials(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listDeviceCredentials>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListDeviceCredentialsQueryResult = NonNullable<Awaited<ReturnType<typeof listDeviceCredentials>>>
+export type ListDeviceCredentialsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List kiosk credentials for a device (secrets are never returned).
+ */
+
+export function useListDeviceCredentials<TData = Awaited<ReturnType<typeof listDeviceCredentials>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listDeviceCredentials>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListDeviceCredentialsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateDeviceCredentialUrl = (id: number,) => {
+
+
+
+
+  return `/api/devices/${id}/credentials`
+}
+
+/**
+ * @summary Issue a kiosk credential. The token is returned only in this response.
+ */
+export const createDeviceCredential = async (id: number,
+    deviceCredentialInput?: DeviceCredentialInput, options?: RequestInit): Promise<IssuedDeviceCredential> => {
+
+  return customFetch<IssuedDeviceCredential>(getCreateDeviceCredentialUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deviceCredentialInput,)
+  }
+);}
+
+
+
+
+export const getCreateDeviceCredentialMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDeviceCredential>>, TError,{id: number;data?: BodyType<DeviceCredentialInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createDeviceCredential>>, TError,{id: number;data?: BodyType<DeviceCredentialInput>}, TContext> => {
+
+const mutationKey = ['createDeviceCredential'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createDeviceCredential>>, {id: number;data?: BodyType<DeviceCredentialInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createDeviceCredential(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateDeviceCredentialMutationResult = NonNullable<Awaited<ReturnType<typeof createDeviceCredential>>>
+    export type CreateDeviceCredentialMutationBody = BodyType<DeviceCredentialInput> | undefined
+    export type CreateDeviceCredentialMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Issue a kiosk credential. The token is returned only in this response.
+ */
+export const useCreateDeviceCredential = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDeviceCredential>>, TError,{id: number;data?: BodyType<DeviceCredentialInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createDeviceCredential>>,
+        TError,
+        {id: number;data?: BodyType<DeviceCredentialInput>},
+        TContext
+      > => {
+      return useMutation(getCreateDeviceCredentialMutationOptions(options));
+    }
+
+export const getRevokeDeviceCredentialUrl = (id: number,
+    credentialId: string,) => {
+
+
+
+
+  return `/api/devices/${id}/credentials/${credentialId}`
+}
+
+/**
+ * @summary Revoke a kiosk credential immediately.
+ */
+export const revokeDeviceCredential = async (id: number,
+    credentialId: string, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getRevokeDeviceCredentialUrl(id,credentialId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getRevokeDeviceCredentialMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeDeviceCredential>>, TError,{id: number;credentialId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeDeviceCredential>>, TError,{id: number;credentialId: string}, TContext> => {
+
+const mutationKey = ['revokeDeviceCredential'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeDeviceCredential>>, {id: number;credentialId: string}> = (props) => {
+          const {id,credentialId} = props ?? {};
+
+          return  revokeDeviceCredential(id,credentialId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeDeviceCredentialMutationResult = NonNullable<Awaited<ReturnType<typeof revokeDeviceCredential>>>
+
+    export type RevokeDeviceCredentialMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Revoke a kiosk credential immediately.
+ */
+export const useRevokeDeviceCredential = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeDeviceCredential>>, TError,{id: number;credentialId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof revokeDeviceCredential>>,
+        TError,
+        {id: number;credentialId: string},
+        TContext
+      > => {
+      return useMutation(getRevokeDeviceCredentialMutationOptions(options));
+    }
+
+export const getListMachineCommandsUrl = (id: number,) => {
+
+
+
+
+  return `/api/devices/${id}/commands`
+}
+
+/**
+ * @summary Recent remote commands for a device.
+ */
+export const listMachineCommands = async (id: number, options?: RequestInit): Promise<MachineCommand[]> => {
+
+  return customFetch<MachineCommand[]>(getListMachineCommandsUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMachineCommandsQueryKey = (id: number,) => {
+    return [
+    `/api/devices/${id}/commands`
+    ] as const;
+    }
+
+
+export const getListMachineCommandsQueryOptions = <TData = Awaited<ReturnType<typeof listMachineCommands>>, TError = ErrorType<unknown>>(id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMachineCommands>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMachineCommandsQueryKey(id);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMachineCommands>>> = ({ signal }) => listMachineCommands(id, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(id), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMachineCommands>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMachineCommandsQueryResult = NonNullable<Awaited<ReturnType<typeof listMachineCommands>>>
+export type ListMachineCommandsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Recent remote commands for a device.
+ */
+
+export function useListMachineCommands<TData = Awaited<ReturnType<typeof listMachineCommands>>, TError = ErrorType<unknown>>(
+ id: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMachineCommands>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMachineCommandsQueryOptions(id,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateMachineCommandUrl = (id: number,) => {
+
+
+
+
+  return `/api/devices/${id}/commands`
+}
+
+/**
+ * @summary Queue a remote command for the kiosk (pause/resume sales, test program, reset error, restart app, reload config).
+ */
+export const createMachineCommand = async (id: number,
+    machineCommandInput: MachineCommandInput, options?: RequestInit): Promise<MachineCommand> => {
+
+  return customFetch<MachineCommand>(getCreateMachineCommandUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      machineCommandInput,)
+  }
+);}
+
+
+
+
+export const getCreateMachineCommandMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMachineCommand>>, TError,{id: number;data: BodyType<MachineCommandInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createMachineCommand>>, TError,{id: number;data: BodyType<MachineCommandInput>}, TContext> => {
+
+const mutationKey = ['createMachineCommand'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createMachineCommand>>, {id: number;data: BodyType<MachineCommandInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  createMachineCommand(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateMachineCommandMutationResult = NonNullable<Awaited<ReturnType<typeof createMachineCommand>>>
+    export type CreateMachineCommandMutationBody = BodyType<MachineCommandInput>
+    export type CreateMachineCommandMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Queue a remote command for the kiosk (pause/resume sales, test program, reset error, restart app, reload config).
+ */
+export const useCreateMachineCommand = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMachineCommand>>, TError,{id: number;data: BodyType<MachineCommandInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createMachineCommand>>,
+        TError,
+        {id: number;data: BodyType<MachineCommandInput>},
+        TContext
+      > => {
+      return useMutation(getCreateMachineCommandMutationOptions(options));
+    }
+
+export const getReceivePaymentWebhookUrl = (provider: 'sepay' | 'casso',) => {
+
+
+
+
+  return `/api/payment-webhooks/${provider}`
+}
+
+/**
+ * SePay: `Authorization: Apikey <SEPAY_WEBHOOK_API_KEY>` or HMAC (`X-SePay-Signature`, `X-SePay-Timestamp`, SEPAY_WEBHOOK_HMAC_SECRET).
+Casso Webhook V2: `X-Casso-Signature: t=..,v1=..` (HMAC-SHA512, CASSO_WEBHOOK_SECRET).
+The transfer memo must contain WC<visitId>. Exact or larger amounts mark the order paid; late, short,
+duplicate or extra money is recorded and becomes a kiosk credit. Idempotent per gateway transaction id.
+
+ * @summary Balance-change notification from SePay or Casso; confirms QR payments automatically.
+ */
+export const receivePaymentWebhook = async (provider: 'sepay' | 'casso',
+    providerCallbackPayload: ProviderCallbackPayload, options?: RequestInit): Promise<PaymentWebhookAck> => {
+
+  return customFetch<PaymentWebhookAck>(getReceivePaymentWebhookUrl(provider),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      providerCallbackPayload,)
+  }
+);}
+
+
+
+
+export const getReceivePaymentWebhookMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receivePaymentWebhook>>, TError,{provider: 'sepay' | 'casso';data: BodyType<ProviderCallbackPayload>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof receivePaymentWebhook>>, TError,{provider: 'sepay' | 'casso';data: BodyType<ProviderCallbackPayload>}, TContext> => {
+
+const mutationKey = ['receivePaymentWebhook'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof receivePaymentWebhook>>, {provider: 'sepay' | 'casso';data: BodyType<ProviderCallbackPayload>}> = (props) => {
+          const {provider,data} = props ?? {};
+
+          return  receivePaymentWebhook(provider,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReceivePaymentWebhookMutationResult = NonNullable<Awaited<ReturnType<typeof receivePaymentWebhook>>>
+    export type ReceivePaymentWebhookMutationBody = BodyType<ProviderCallbackPayload>
+    export type ReceivePaymentWebhookMutationError = ErrorType<Error>
+
+    /**
+ * @summary Balance-change notification from SePay or Casso; confirms QR payments automatically.
+ */
+export const useReceivePaymentWebhook = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receivePaymentWebhook>>, TError,{provider: 'sepay' | 'casso';data: BodyType<ProviderCallbackPayload>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof receivePaymentWebhook>>,
+        TError,
+        {provider: 'sepay' | 'casso';data: BodyType<ProviderCallbackPayload>},
+        TContext
+      > => {
+      return useMutation(getReceivePaymentWebhookMutationOptions(options));
+    }
+
+export const getDeviceCreatePaymentIntentUrl = (visitId: number,) => {
+
+
+
+
+  return `/api/device/visits/${visitId}/payment-intents`
+}
+
+/**
+ * @summary Switch the payment method of an unpaid visit (VietQR, MoMo, ZaloPay, VNPay-QR). Cancels the previous unpaid wallet intent.
+ */
+export const deviceCreatePaymentIntent = async (visitId: number,
+    devicePaymentIntentInput: DevicePaymentIntentInput, options?: RequestInit): Promise<DevicePaymentQr> => {
+
+  return customFetch<DevicePaymentQr>(getDeviceCreatePaymentIntentUrl(visitId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      devicePaymentIntentInput,)
+  }
+);}
+
+
+
+
+export const getDeviceCreatePaymentIntentMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceCreatePaymentIntent>>, TError,{visitId: number;data: BodyType<DevicePaymentIntentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deviceCreatePaymentIntent>>, TError,{visitId: number;data: BodyType<DevicePaymentIntentInput>}, TContext> => {
+
+const mutationKey = ['deviceCreatePaymentIntent'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deviceCreatePaymentIntent>>, {visitId: number;data: BodyType<DevicePaymentIntentInput>}> = (props) => {
+          const {visitId,data} = props ?? {};
+
+          return  deviceCreatePaymentIntent(visitId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeviceCreatePaymentIntentMutationResult = NonNullable<Awaited<ReturnType<typeof deviceCreatePaymentIntent>>>
+    export type DeviceCreatePaymentIntentMutationBody = BodyType<DevicePaymentIntentInput>
+    export type DeviceCreatePaymentIntentMutationError = ErrorType<Error>
+
+    /**
+ * @summary Switch the payment method of an unpaid visit (VietQR, MoMo, ZaloPay, VNPay-QR). Cancels the previous unpaid wallet intent.
+ */
+export const useDeviceCreatePaymentIntent = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceCreatePaymentIntent>>, TError,{visitId: number;data: BodyType<DevicePaymentIntentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deviceCreatePaymentIntent>>,
+        TError,
+        {visitId: number;data: BodyType<DevicePaymentIntentInput>},
+        TContext
+      > => {
+      return useMutation(getDeviceCreatePaymentIntentMutationOptions(options));
+    }
+
+export const getReceiveWalletCallbackGetUrl = (provider: 'vnpay',) => {
+
+
+
+
+  return `/api/payment-callbacks/${provider}`
+}
+
+/**
+ * @summary VNPay IPN (GET with signed query string). Responds with VNPay's {RspCode, Message}.
+ */
+export const receiveWalletCallbackGet = async (provider: 'vnpay', options?: RequestInit): Promise<ReceiveWalletCallbackGet200> => {
+
+  return customFetch<ReceiveWalletCallbackGet200>(getReceiveWalletCallbackGetUrl(provider),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getReceiveWalletCallbackGetQueryKey = (provider: 'vnpay',) => {
+    return [
+    `/api/payment-callbacks/${provider}`
+    ] as const;
+    }
+
+
+export const getReceiveWalletCallbackGetQueryOptions = <TData = Awaited<ReturnType<typeof receiveWalletCallbackGet>>, TError = ErrorType<unknown>>(provider: 'vnpay', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof receiveWalletCallbackGet>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getReceiveWalletCallbackGetQueryKey(provider);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof receiveWalletCallbackGet>>> = ({ signal }) => receiveWalletCallbackGet(provider, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(provider), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof receiveWalletCallbackGet>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ReceiveWalletCallbackGetQueryResult = NonNullable<Awaited<ReturnType<typeof receiveWalletCallbackGet>>>
+export type ReceiveWalletCallbackGetQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary VNPay IPN (GET with signed query string). Responds with VNPay's {RspCode, Message}.
+ */
+
+export function useReceiveWalletCallbackGet<TData = Awaited<ReturnType<typeof receiveWalletCallbackGet>>, TError = ErrorType<unknown>>(
+ provider: 'vnpay', options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof receiveWalletCallbackGet>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getReceiveWalletCallbackGetQueryOptions(provider,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getReceiveWalletCallbackUrl = (provider: 'momo' | 'zalopay',) => {
+
+
+
+
+  return `/api/payment-callbacks/${provider}`
+}
+
+/**
+ * @summary MoMo IPN / ZaloPay callback. Signature is verified with the station's merchant keys; responds in each provider's format.
+ */
+export const receiveWalletCallback = async (provider: 'momo' | 'zalopay',
+    providerCallbackPayload: ProviderCallbackPayload, options?: RequestInit): Promise<ReceiveWalletCallback200 | void> => {
+
+  return customFetch<ReceiveWalletCallback200 | void>(getReceiveWalletCallbackUrl(provider),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      providerCallbackPayload,)
+  }
+);}
+
+
+
+
+export const getReceiveWalletCallbackMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveWalletCallback>>, TError,{provider: 'momo' | 'zalopay';data: BodyType<ProviderCallbackPayload>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof receiveWalletCallback>>, TError,{provider: 'momo' | 'zalopay';data: BodyType<ProviderCallbackPayload>}, TContext> => {
+
+const mutationKey = ['receiveWalletCallback'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof receiveWalletCallback>>, {provider: 'momo' | 'zalopay';data: BodyType<ProviderCallbackPayload>}> = (props) => {
+          const {provider,data} = props ?? {};
+
+          return  receiveWalletCallback(provider,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReceiveWalletCallbackMutationResult = NonNullable<Awaited<ReturnType<typeof receiveWalletCallback>>>
+    export type ReceiveWalletCallbackMutationBody = BodyType<ProviderCallbackPayload>
+    export type ReceiveWalletCallbackMutationError = ErrorType<unknown>
+
+    /**
+ * @summary MoMo IPN / ZaloPay callback. Signature is verified with the station's merchant keys; responds in each provider's format.
+ */
+export const useReceiveWalletCallback = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof receiveWalletCallback>>, TError,{provider: 'momo' | 'zalopay';data: BodyType<ProviderCallbackPayload>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof receiveWalletCallback>>,
+        TError,
+        {provider: 'momo' | 'zalopay';data: BodyType<ProviderCallbackPayload>},
+        TContext
+      > => {
+      return useMutation(getReceiveWalletCallbackMutationOptions(options));
+    }
 

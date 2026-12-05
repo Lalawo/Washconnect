@@ -13508,3 +13508,498 @@ export const DownloadSiteDocumentParams = zod.object({
 })
 
 
+/**
+ * @summary Kiosk configuration (packages, prices, bank account, sale gate). Call at start-up and every 5 minutes.
+ */
+export const DeviceGetConfigHeader = zod.object({
+  "If-None-Match": zod.string().optional()
+})
+
+export const deviceGetConfigResponsePackagesItemOptionsItemBitMin = 0;
+export const deviceGetConfigResponsePackagesItemOptionsItemBitMax = 15;
+
+
+
+export const DeviceGetConfigResponse = zod.object({
+  "configVersion": zod.string(),
+  "serverTime": zod.coerce.date(),
+  "saleEnabled": zod.boolean(),
+  "saleDisabledReason": zod.string().nullable().describe('SITE_NOT_OPERATING, BAY_NOT_ACTIVE, NO_BAY, SALES_PAUSED, PAYMENT_NOT_CONFIGURED, NO_PACKAGES'),
+  "device": zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "manufacturer": zod.string(),
+  "model": zod.string(),
+  "configuration": zod.record(zod.string(), zod.unknown())
+}),
+  "bay": zod.object({
+  "id": zod.string().uuid(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "type": zod.string(),
+  "status": zod.string()
+}).nullable(),
+  "location": zod.object({
+  "id": zod.string().uuid(),
+  "branchId": zod.number(),
+  "name": zod.string(),
+  "hotline": zod.string().nullable(),
+  "timezone": zod.string()
+}),
+  "packages": zod.array(zod.object({
+  "id": zod.string().describe('Wash service code'),
+  "name": zod.string(),
+  "description": zod.string(),
+  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
+  "price": zod.number(),
+  "durationSeconds": zod.number().nullable(),
+  "programId": zod.number().nullable(),
+  "steps": zod.array(zod.string()),
+  "sortOrder": zod.number(),
+  "options": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "price": zod.number(),
+  "bit": zod.number().min(deviceGetConfigResponsePackagesItemOptionsItemBitMin).max(deviceGetConfigResponsePackagesItemOptionsItemBitMax)
+}))
+})),
+  "payment": zod.object({
+  "methods": zod.array(zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay'])),
+  "qrExpiresSeconds": zod.number(),
+  "autoConfirm": zod.boolean().describe('true when a bank webhook (SePay\/Casso) is configured'),
+  "bankAccount": zod.object({
+  "bankBin": zod.string(),
+  "bankName": zod.string(),
+  "accountNumber": zod.string(),
+  "accountName": zod.string()
+}).nullable()
+})
+})
+
+
+/**
+ * @summary Liveness and telemetry every 30 seconds; marks the device online.
+ */
+export const deviceHeartbeatBodySoftwareVersionMax = 80;
+
+export const deviceHeartbeatBodyFirmwareVersionMax = 80;
+
+export const deviceHeartbeatBodyUptimeSecondsMin = 0;
+
+export const deviceHeartbeatBodyOutboxPendingMin = 0;
+
+
+
+export const DeviceHeartbeatBody = zod.object({
+  "status": zod.enum(['online', 'busy', 'error', 'maintenance']),
+  "machineState": zod.enum(['ready', 'positioning', 'washing', 'completed', 'error', 'maintenance', 'estop', 'plc_offline']).optional(),
+  "currentVisitId": zod.number().nullish(),
+  "softwareVersion": zod.string().max(deviceHeartbeatBodySoftwareVersionMax).optional(),
+  "firmwareVersion": zod.string().max(deviceHeartbeatBodyFirmwareVersionMax).optional(),
+  "uptimeSeconds": zod.number().min(deviceHeartbeatBodyUptimeSecondsMin).optional(),
+  "outboxPending": zod.number().min(deviceHeartbeatBodyOutboxPendingMin).optional(),
+  "metrics": zod.record(zod.string(), zod.unknown()).optional(),
+  "sentAt": zod.coerce.date().optional()
+})
+
+export const DeviceHeartbeatResponse = zod.object({
+  "serverTime": zod.coerce.date(),
+  "configVersion": zod.string(),
+  "pendingCommands": zod.number(),
+  "saleEnabled": zod.boolean()
+})
+
+
+/**
+ * Requires header `Idempotency-Key` (UUID). Repeating the call with the same key
+returns the same visit. Lifecycle: waiting -> washing -> exited (no QC, no handover).
+
+ * @summary Customer picked a package; create an automatic visit + order and return the VietQR to display.
+ */
+export const deviceCreateVisitHeaderIdempotencyKeyMin = 8;
+export const deviceCreateVisitHeaderIdempotencyKeyMax = 100;
+
+
+
+export const DeviceCreateVisitHeader = zod.object({
+  "Idempotency-Key": zod.string().min(deviceCreateVisitHeaderIdempotencyKeyMin).max(deviceCreateVisitHeaderIdempotencyKeyMax)
+})
+
+export const deviceCreateVisitBodyPackageIdMax = 80;
+
+export const deviceCreateVisitBodyOptionCodesItemMax = 80;
+
+export const deviceCreateVisitBodyOptionCodesMax = 16;
+
+export const deviceCreateVisitBodyExpectedAmountMin = 0;
+
+export const deviceCreateVisitBodyPlateNumberMax = 20;
+
+export const deviceCreateVisitBodyCustomerPhoneMax = 20;
+
+export const deviceCreateVisitBodyConfigVersionMax = 80;
+
+export const deviceCreateVisitBodyLocalSessionIdMax = 100;
+
+
+
+export const DeviceCreateVisitBody = zod.object({
+  "packageId": zod.string().min(1).max(deviceCreateVisitBodyPackageIdMax),
+  "optionCodes": zod.array(zod.string().max(deviceCreateVisitBodyOptionCodesItemMax)).max(deviceCreateVisitBodyOptionCodesMax).optional(),
+  "expectedAmount": zod.number().min(deviceCreateVisitBodyExpectedAmountMin),
+  "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']).optional(),
+  "plateNumber": zod.string().max(deviceCreateVisitBodyPlateNumberMax).nullish(),
+  "customerPhone": zod.string().max(deviceCreateVisitBodyCustomerPhoneMax).nullish(),
+  "configVersion": zod.string().max(deviceCreateVisitBodyConfigVersionMax).optional(),
+  "localSessionId": zod.string().max(deviceCreateVisitBodyLocalSessionIdMax).optional()
+})
+
+
+/**
+ * @summary Read a visit created by this device (used after a restart).
+ */
+export const DeviceGetVisitParams = zod.object({
+  "visitId": zod.coerce.number()
+})
+
+export const DeviceGetVisitResponse = zod.object({
+  "id": zod.number(),
+  "code": zod.string().describe('WC<visitId>'),
+  "status": zod.enum(['waiting', 'washing', 'exited', 'cancelled']),
+  "outcome": zod.union([zod.literal('completed'),zod.literal('faulted'),zod.literal('abandoned'),zod.literal(null)]).nullable(),
+  "washMode": zod.enum(['automatic']),
+  "packageId": zod.string(),
+  "optionCodes": zod.array(zod.string()),
+  "programId": zod.number().nullable(),
+  "optionsMask": zod.number(),
+  "plateNumber": zod.string().nullable(),
+  "order": zod.object({
+  "id": zod.number(),
+  "amount": zod.number(),
+  "paymentStatus": zod.enum(['unpaid', 'paid', 'refunded', 'credited'])
+}),
+  "payment": zod.object({
+  "method": zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay']),
+  "transferContent": zod.string().describe('Bank memo for VietQR: WC<visitId>'),
+  "amount": zod.number(),
+  "qrString": zod.string().nullable().describe('String to render as QR (EMVCo VietQR'),
+  "qrImageUrl": zod.string().nullable(),
+  "deeplink": zod.string().nullable(),
+  "providerRef": zod.string().nullable(),
+  "expiresAt": zod.coerce.date(),
+  "bankName": zod.string().nullable(),
+  "accountNumber": zod.string().nullable(),
+  "accountName": zod.string().nullable()
+}),
+  "createdAt": zod.coerce.date(),
+  "startedAt": zod.coerce.date().nullable(),
+  "exitedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary Poll every 2-3 seconds while the QR is shown. Paid status is set by the bank webhook.
+ */
+export const DeviceGetVisitPaymentParams = zod.object({
+  "visitId": zod.coerce.number()
+})
+
+export const DeviceGetVisitPaymentResponse = zod.object({
+  "visitId": zod.number(),
+  "visitStatus": zod.enum(['waiting', 'washing', 'exited', 'cancelled']),
+  "paymentStatus": zod.enum(['unpaid', 'paid', 'refunded', 'credited']),
+  "paidAmount": zod.number(),
+  "paidAt": zod.coerce.date().nullable(),
+  "confirmedBy": zod.union([zod.literal('webhook'),zod.literal('staff'),zod.literal('wallet'),zod.literal('momo'),zod.literal('zalopay'),zod.literal('vnpay'),zod.literal(null)]).nullable(),
+  "paidMethod": zod.union([zod.literal('vietqr'),zod.literal('momo'),zod.literal('zalopay'),zod.literal('vnpay'),zod.literal(null)]).nullable(),
+  "expiresAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Cancel an unpaid visit (QR timed out or customer cancelled). Money arriving later becomes a credit.
+ */
+export const DeviceCancelVisitParams = zod.object({
+  "visitId": zod.coerce.number()
+})
+
+export const DeviceCancelVisitBody = zod.object({
+  "reason": zod.enum(['payment_timeout', 'customer_cancelled', 'machine_unavailable']).optional()
+})
+
+export const DeviceCancelVisitResponse = zod.object({
+  "id": zod.number(),
+  "code": zod.string().describe('WC<visitId>'),
+  "status": zod.enum(['waiting', 'washing', 'exited', 'cancelled']),
+  "outcome": zod.union([zod.literal('completed'),zod.literal('faulted'),zod.literal('abandoned'),zod.literal(null)]).nullable(),
+  "washMode": zod.enum(['automatic']),
+  "packageId": zod.string(),
+  "optionCodes": zod.array(zod.string()),
+  "programId": zod.number().nullable(),
+  "optionsMask": zod.number(),
+  "plateNumber": zod.string().nullable(),
+  "order": zod.object({
+  "id": zod.number(),
+  "amount": zod.number(),
+  "paymentStatus": zod.enum(['unpaid', 'paid', 'refunded', 'credited'])
+}),
+  "payment": zod.object({
+  "method": zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay']),
+  "transferContent": zod.string().describe('Bank memo for VietQR: WC<visitId>'),
+  "amount": zod.number(),
+  "qrString": zod.string().nullable().describe('String to render as QR (EMVCo VietQR'),
+  "qrImageUrl": zod.string().nullable(),
+  "deeplink": zod.string().nullable(),
+  "providerRef": zod.string().nullable(),
+  "expiresAt": zod.coerce.date(),
+  "bankName": zod.string().nullable(),
+  "accountNumber": zod.string().nullable(),
+  "accountName": zod.string().nullable()
+}),
+  "createdAt": zod.coerce.date(),
+  "startedAt": zod.coerce.date().nullable(),
+  "exitedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * wash.started: paid visit waiting -> washing.
+wash.completed: washing -> exited (outcome completed). The visit is closed.
+wash.faulted / wash.abandoned: paid visit (waiting or washing) -> exited and a credit is issued.
+visit.rated: data.stars 1..5, accepted after the visit has exited (replaces QC as customer feedback).
+Other types are stored in device_events (and machine.error / machine.estop mark the device as error).
+The kiosk removes events with status accepted or duplicate from its outbox; rejected events must not be retried.
+
+ * @summary Push a batch of outbox events. Idempotent per eventId.
+ */
+export const devicePostEventsBodyEventsItemErrorCodeMax = 80;
+
+export const devicePostEventsBodyEventsItemMessageMax = 500;
+
+export const devicePostEventsBodyEventsMax = 100;
+
+
+
+export const DevicePostEventsBody = zod.object({
+  "events": zod.array(zod.object({
+  "eventId": zod.string().uuid(),
+  "type": zod.enum(['wash.started', 'wash.progress', 'wash.completed', 'wash.faulted', 'wash.abandoned', 'machine.error', 'machine.estop', 'machine.recovered', 'plc.offline', 'plc.online', 'kiosk.started', 'kiosk.offline_resumed', 'kiosk.config_applied', 'visit.rated']),
+  "occurredAt": zod.coerce.date(),
+  "visitId": zod.number().nullish(),
+  "severity": zod.enum(['info', 'warning', 'error', 'critical']).optional(),
+  "errorCode": zod.string().max(devicePostEventsBodyEventsItemErrorCodeMax).nullish(),
+  "message": zod.string().max(devicePostEventsBodyEventsItemMessageMax).nullish(),
+  "data": zod.record(zod.string(), zod.unknown()).optional()
+})).min(1).max(devicePostEventsBodyEventsMax)
+})
+
+export const DevicePostEventsResponse = zod.object({
+  "results": zod.array(zod.object({
+  "eventId": zod.string(),
+  "status": zod.enum(['accepted', 'duplicate', 'rejected']),
+  "error": zod.string().nullable()
+}))
+})
+
+
+/**
+ * @summary Pending remote commands for this device; returned commands move queued -> sent.
+ */
+export const DeviceListCommandsResponse = zod.object({
+  "commands": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "deviceId": zod.number(),
+  "type": zod.enum(['pause_sales', 'resume_sales', 'test_program', 'reset_error', 'restart_app', 'reload_config']),
+  "payload": zod.record(zod.string(), zod.unknown()),
+  "status": zod.enum(['queued', 'sent', 'acknowledged', 'verified', 'failed', 'rejected', 'expired']),
+  "message": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date(),
+  "sentAt": zod.coerce.date().nullable(),
+  "acknowledgedAt": zod.coerce.date().nullable(),
+  "completedAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
+ * @summary Report command progress (acknowledged, verified = done, failed, rejected).
+ */
+export const DeviceAckCommandParams = zod.object({
+  "commandId": zod.coerce.string().uuid()
+})
+
+export const deviceAckCommandBodyMessageMax = 500;
+
+
+
+export const DeviceAckCommandBody = zod.object({
+  "status": zod.enum(['acknowledged', 'verified', 'failed', 'rejected']),
+  "message": zod.string().max(deviceAckCommandBodyMessageMax).optional(),
+  "result": zod.record(zod.string(), zod.unknown()).optional()
+})
+
+export const DeviceAckCommandResponse = zod.object({
+  "id": zod.string().uuid(),
+  "deviceId": zod.number(),
+  "type": zod.enum(['pause_sales', 'resume_sales', 'test_program', 'reset_error', 'restart_app', 'reload_config']),
+  "payload": zod.record(zod.string(), zod.unknown()),
+  "status": zod.enum(['queued', 'sent', 'acknowledged', 'verified', 'failed', 'rejected', 'expired']),
+  "message": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date(),
+  "sentAt": zod.coerce.date().nullable(),
+  "acknowledgedAt": zod.coerce.date().nullable(),
+  "completedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary List kiosk credentials for a device (secrets are never returned).
+ */
+export const ListDeviceCredentialsParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ListDeviceCredentialsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "deviceId": zod.number(),
+  "label": zod.string().nullable(),
+  "prefix": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "lastUsedAt": zod.coerce.date().nullable(),
+  "revokedAt": zod.coerce.date().nullable()
+})
+export const ListDeviceCredentialsResponse = zod.array(ListDeviceCredentialsResponseItem)
+
+
+/**
+ * @summary Issue a kiosk credential. The token is returned only in this response.
+ */
+export const CreateDeviceCredentialParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const createDeviceCredentialBodyLabelMax = 120;
+
+
+
+export const CreateDeviceCredentialBody = zod.object({
+  "label": zod.string().max(createDeviceCredentialBodyLabelMax).optional()
+})
+
+
+/**
+ * @summary Revoke a kiosk credential immediately.
+ */
+export const RevokeDeviceCredentialParams = zod.object({
+  "id": zod.coerce.number(),
+  "credentialId": zod.coerce.string().uuid()
+})
+
+
+/**
+ * @summary Recent remote commands for a device.
+ */
+export const ListMachineCommandsParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const ListMachineCommandsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "deviceId": zod.number(),
+  "type": zod.enum(['pause_sales', 'resume_sales', 'test_program', 'reset_error', 'restart_app', 'reload_config']),
+  "payload": zod.record(zod.string(), zod.unknown()),
+  "status": zod.enum(['queued', 'sent', 'acknowledged', 'verified', 'failed', 'rejected', 'expired']),
+  "message": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date(),
+  "sentAt": zod.coerce.date().nullable(),
+  "acknowledgedAt": zod.coerce.date().nullable(),
+  "completedAt": zod.coerce.date().nullable()
+})
+export const ListMachineCommandsResponse = zod.array(ListMachineCommandsResponseItem)
+
+
+/**
+ * @summary Queue a remote command for the kiosk (pause/resume sales, test program, reset error, restart app, reload config).
+ */
+export const CreateMachineCommandParams = zod.object({
+  "id": zod.coerce.number()
+})
+
+export const createMachineCommandBodyTtlSecondsMin = 10;
+export const createMachineCommandBodyTtlSecondsMax = 86400;
+
+
+
+export const CreateMachineCommandBody = zod.object({
+  "type": zod.enum(['pause_sales', 'resume_sales', 'test_program', 'reset_error', 'restart_app', 'reload_config']),
+  "payload": zod.record(zod.string(), zod.unknown()).optional(),
+  "ttlSeconds": zod.number().min(createMachineCommandBodyTtlSecondsMin).max(createMachineCommandBodyTtlSecondsMax).optional()
+})
+
+
+/**
+ * SePay: `Authorization: Apikey <SEPAY_WEBHOOK_API_KEY>` or HMAC (`X-SePay-Signature`, `X-SePay-Timestamp`, SEPAY_WEBHOOK_HMAC_SECRET).
+Casso Webhook V2: `X-Casso-Signature: t=..,v1=..` (HMAC-SHA512, CASSO_WEBHOOK_SECRET).
+The transfer memo must contain WC<visitId>. Exact or larger amounts mark the order paid; late, short,
+duplicate or extra money is recorded and becomes a kiosk credit. Idempotent per gateway transaction id.
+
+ * @summary Balance-change notification from SePay or Casso; confirms QR payments automatically.
+ */
+export const ReceivePaymentWebhookParams = zod.object({
+  "provider": zod.enum(['sepay', 'casso'])
+})
+
+export const ReceivePaymentWebhookBody = zod.record(zod.string(), zod.unknown())
+
+export const ReceivePaymentWebhookResponse = zod.object({
+  "success": zod.boolean(),
+  "processed": zod.number().optional()
+})
+
+
+/**
+ * @summary Switch the payment method of an unpaid visit (VietQR, MoMo, ZaloPay, VNPay-QR). Cancels the previous unpaid wallet intent.
+ */
+export const DeviceCreatePaymentIntentParams = zod.object({
+  "visitId": zod.coerce.number()
+})
+
+export const deviceCreatePaymentIntentHeaderIdempotencyKeyMin = 8;
+export const deviceCreatePaymentIntentHeaderIdempotencyKeyMax = 100;
+
+
+
+export const DeviceCreatePaymentIntentHeader = zod.object({
+  "Idempotency-Key": zod.string().min(deviceCreatePaymentIntentHeaderIdempotencyKeyMin).max(deviceCreatePaymentIntentHeaderIdempotencyKeyMax)
+})
+
+export const DeviceCreatePaymentIntentBody = zod.object({
+  "method": zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay'])
+})
+
+
+/**
+ * @summary VNPay IPN (GET with signed query string). Responds with VNPay's {RspCode, Message}.
+ */
+export const ReceiveWalletCallbackGetParams = zod.object({
+  "provider": zod.enum(['vnpay'])
+})
+
+export const ReceiveWalletCallbackGetResponse = zod.record(zod.string(), zod.unknown())
+
+
+/**
+ * @summary MoMo IPN / ZaloPay callback. Signature is verified with the station's merchant keys; responds in each provider's format.
+ */
+export const ReceiveWalletCallbackParams = zod.object({
+  "provider": zod.enum(['momo', 'zalopay'])
+})
+
+export const ReceiveWalletCallbackBody = zod.record(zod.string(), zod.unknown())
+
+export const ReceiveWalletCallbackResponse = zod.record(zod.string(), zod.unknown())
+
+

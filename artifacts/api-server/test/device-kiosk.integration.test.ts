@@ -1,0 +1,372 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
+import { after, before, test } from "node:test";
+import express from "express";
+import { and, eq } from "drizzle-orm";
+import {
+  branchTransactionsTable,
+  branchesTable,
+  db,
+  deviceCredentialsTable,
+  devicesTable,
+  kioskCreditsTable,
+  locationBaysTable,
+  locationZonesTable,
+  locationsTable,
+  machineCommandsTable,
+  machineSessionsTable,
+  pool,
+  washOrdersTable,
+  washServicesTable,
+  washVisitStatusHistoriesTable,
+  washVisitsTable,
+} from "@workspace/db";
+import deviceApiRouter, { setSiteGateForTests } from "../src/routes/deviceApi";
+import { formatDeviceToken, hashDeviceSecret, newDeviceSecret, tokenPrefix } from "../src/lib/deviceTokens";
+import { cassoSignature } from "../src/lib/bankWebhooks";
+
+const runId = randomUUID().replaceAll("-", "").slice(0, 10);
+const SEPAY_KEY = `sepay-test-${runId}`;
+const CASSO_SECRET = `casso-test-${runId}`;
+const ACCOUNT = "0011001234567";
+
+let server: ReturnType<ReturnType<typeof express>["listen"]> | undefined;
+let baseUrl = "";
+let token = "";
+let deviceId = 0;
+let branchId = 0;
+let credentialId = "";
+
+async function call(path: string, init: { method?: string; body?: unknown; headers?: Record<string, string>; auth?: string | null } = {}) {
+  const headers: Record<string, string> = { "content-type": "application/json", ...(init.headers ?? {}) };
+  const auth = init.auth === undefined ? token : init.auth;
+  if (auth) headers.authorization = `Bearer ${auth}`;
+  const response = await fetch(`${baseUrl}${path}`, {
+    method: init.method ?? "GET",
+    headers,
+    body: init.body === undefined ? undefined : JSON.stringify(init.body),
+  });
+  const text = await response.text();
+  return { status: response.status, body: text ? JSON.parse(text) : null };
+}
+
+function sepay(visitCode: string, amount: number, id: number) {
+  return call("/api/payment-webhooks/sepay", {
+    method: "POST",
+    auth: null,
+    headers: { authorization: `Apikey ${SEPAY_KEY}` },
+    body: {
+      id,
+      gateway: "Vietcombank",
+      transactionDate: "2026-12-05 14:00:00",
+      accountNumber: ACCOUNT,
+      subAccount: "",
+      code: null,
+      content: `NGUYEN VAN A chuyen tien ${visitCode}`,
+      transferType: "in",
+      description: "",
+      transferAmount: amount,
+      accumulated: 0,
+      referenceCode: `FT${id}`,
+    },
+  });
+}
+
+function event(type: string, visitId: number | null, data: Record<string, unknown> = {}, eventId = randomUUID()) {
+  return { eventId, type, occurredAt: new Date().toISOString(), visitId, data };
+}
+
+async function postEvents(...events: ReturnType<typeof event>[]) {
+  return call("/api/device/events", { method: "POST", body: { events } });
+}
+
+async function createVisit(expectedAmount = 60000, key = randomUUID()) {
+  return call("/api/device/visits", {
+    method: "POST",
+    headers: { "idempotency-key": key },
+    body: { packageId: `BASIC_${runId}`, optionCodes: [`WAX_${runId}`], expectedAmount, localSessionId: "local-1" },
+  });
+}
+
+before(async () => {
+  process.env.SEPAY_WEBHOOK_API_KEY = SEPAY_KEY;
+  process.env.CASSO_WEBHOOK_SECRET = CASSO_SECRET;
+  setSiteGateForTests(async () => true);
+
+  const [branch] = await db.insert(branchesTable).values({ name: `Kiosk test ${runId}`, address: "Test" }).returning();
+  branchId = branch!.id;
+  const [location] = await db.insert(locationsTable).values({
+    locationCode: `KT${runId}`,
+    locationName: `Kiosk test ${runId}`,
+    legacyBranchId: branchId,
+    status: "active",
+    developmentProfile: {
+      englishName: "", siteType: "", siteCategory: "", timezone: "Asia/Ho_Chi_Minh", expectedStaffCount: null,
+      contacts: [], holidaySchedule: [], managementNotes: "",
+      bankQr: { bankBin: "970436", accountNumber: ACCOUNT, accountName: "Tram Test" },
+    } as never,
+  }).returning();
+  const [zone] = await db.insert(locationZonesTable).values({ locationId: location!.id, zoneCode: "Z1", zoneName: "Zone 1" } as never).returning();
+  const [device] = await db.insert(devicesTable).values({
+    branchId,
+    deviceType: "kiosk",
+    iotTopic: `wc/test/${runId}`,
+    status: "offline",
+    configuration: {
+      kiosk: {
+        vehicleTypes: ["car"],
+        options: { [`WAX_${runId}`]: { bit: 2 } },
+        packages: { [`BASIC_${runId}`]: { programId: 3, durationSeconds: 300, steps: ["Xịt", "Bọt", "Sấy"] } },
+      },
+    },
+  }).returning();
+  deviceId = device!.id;
+  await db.insert(locationBaysTable).values({
+    locationId: location!.id,
+    zoneId: zone!.id,
+    bayCode: "B1",
+    bayName: "Làn tự động 1",
+    bayType: "AUTOMATIC_BAY",
+    machineId: deviceId,
+  });
+  await db.insert(washServicesTable).values([
+    { branchId, code: `BASIC_${runId}`, name: "Rửa cơ bản", modes: ["automatic"], vehicleTypes: ["car"], pricingRules: [{ vehicleType: "car", mode: "automatic", price: 50000 }] },
+    { branchId, code: `WAX_${runId}`, name: "Phủ wax", modes: ["automatic"], vehicleTypes: ["car"], pricingRules: [{ vehicleType: "car", mode: "automatic", price: 10000 }] },
+  ]);
+  credentialId = randomUUID();
+  const secret = newDeviceSecret();
+  token = formatDeviceToken(credentialId, secret);
+  await db.insert(deviceCredentialsTable).values({ id: credentialId, deviceId, tokenPrefix: tokenPrefix(token), secretHash: hashDeviceSecret(secret) });
+
+  const app = express();
+  app.use(express.json({
+    verify: (req, _res, buf) => { (req as unknown as { rawBody?: Buffer }).rawBody = Buffer.from(buf); },
+  }));
+  app.use("/api", deviceApiRouter);
+  server = app.listen(0);
+  await once(server, "listening");
+  baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+after(async () => {
+  server?.close();
+  await pool.end();
+});
+
+test("device token is required and checked", async () => {
+  assert.equal((await call("/api/device/config", { auth: null })).status, 401);
+  assert.equal((await call("/api/device/config", { auth: `wcd_${"0".repeat(32)}_${"x".repeat(43)}` })).status, 401);
+  const ok = await call("/api/device/config");
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.saleEnabled, true, ok.body.saleDisabledReason);
+  assert.equal(ok.body.bay.code, "B1");
+  assert.deepEqual(ok.body.payment.methods, ["vietqr"]);
+  assert.equal(ok.body.payment.autoConfirm, true);
+  const pkg = ok.body.packages.find((item: { id: string }) => item.id === `BASIC_${runId}`);
+  assert.equal(pkg.price, 50000);
+  assert.equal(pkg.programId, 3);
+  assert.deepEqual(pkg.options, [{ code: `WAX_${runId}`, name: "Phủ wax", price: 10000, bit: 2 }]);
+  assert.ok(!ok.body.packages.some((item: { id: string }) => item.id === `WAX_${runId}`), "options are not sold as packages");
+});
+
+test("heartbeat marks the device online", async () => {
+  const response = await call("/api/device/heartbeat", { method: "POST", body: { status: "online", machineState: "ready", softwareVersion: "0.1.0" } });
+  assert.equal(response.status, 200);
+  assert.equal(response.body.saleEnabled, true);
+  const [device] = await db.select().from(devicesTable).where(eq(devicesTable.id, deviceId));
+  assert.equal(device!.status, "online");
+  assert.ok(device!.lastOnline);
+});
+
+test("happy path: create, pay by SePay webhook, start, complete", async () => {
+  assert.equal((await createVisit(55000)).status, 422, "price mismatch is refused");
+  const key = randomUUID();
+  const created = await createVisit(60000, key);
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const visit = created.body;
+  assert.equal(visit.status, "waiting");
+  assert.equal(visit.order.amount, 60000);
+  assert.equal(visit.optionsMask, 4);
+  assert.equal(visit.programId, 3);
+  assert.equal(visit.code, `WC${visit.id}`);
+  assert.match(visit.payment.qrString, /^000201010212.*6304[0-9A-F]{4}$/);
+  assert.equal((await createVisit(60000, key)).body.id, visit.id, "same Idempotency-Key replays");
+  const busy = await createVisit();
+  assert.equal(busy.status, 409);
+  assert.equal(busy.body.code, "BAY_BUSY");
+
+  const early = await postEvents(event("wash.started", visit.id));
+  assert.equal(early.body.results[0].status, "rejected");
+  assert.equal(early.body.results[0].error, "PAYMENT_REQUIRED");
+
+  const badKey = await call("/api/payment-webhooks/sepay", { method: "POST", auth: null, headers: { authorization: "Apikey nope" }, body: {} });
+  assert.equal(badKey.status, 401);
+  const paid = await sepay(visit.code, 60000, Number(`1${Date.now() % 1e9}`));
+  assert.equal(paid.status, 200);
+  assert.equal(paid.body.processed, 1);
+  const status = await call(`/api/device/visits/${visit.id}/payment`);
+  assert.equal(status.body.paymentStatus, "paid");
+  assert.equal(status.body.confirmedBy, "webhook");
+  assert.equal(status.body.paidMethod, "vietqr");
+
+  const startId = randomUUID();
+  const started = await postEvents(event("wash.started", visit.id, { sessionSeq: 7, programId: 3, optionsMask: 4 }, startId));
+  assert.equal(started.body.results[0].status, "accepted");
+  assert.equal((await postEvents(event("wash.started", visit.id, {}, startId))).body.results[0].status, "duplicate");
+  assert.equal((await call(`/api/device/visits/${visit.id}`)).body.status, "washing");
+  const done = await postEvents(event("wash.progress", visit.id, { step: "Sấy", remainingSeconds: 20 }), event("wash.completed", visit.id, { counters: { washes: 1 } }));
+  assert.deepEqual(done.body.results.map((r: { status: string }) => r.status), ["accepted", "accepted"]);
+  const closed = await call(`/api/device/visits/${visit.id}`);
+  assert.equal(closed.body.status, "exited");
+  assert.equal(closed.body.outcome, "completed");
+  const history = await db.select().from(washVisitStatusHistoriesTable).where(eq(washVisitStatusHistoriesTable.visitId, visit.id));
+  assert.deepEqual(history.map((row) => row.nextStatus).sort(), ["exited", "waiting", "washing"]);
+  const [order] = await db.select().from(washOrdersTable).where(eq(washOrdersTable.visitId, visit.id));
+  assert.equal(order!.paymentStatus, "paid");
+  const receipts = await db.select().from(branchTransactionsTable).where(eq(branchTransactionsTable.visitId, visit.id));
+  assert.equal(receipts.length, 1);
+  assert.equal(Number(receipts[0]!.amount), 60000);
+});
+
+test("gateway retries are idempotent", async () => {
+  const created = await createVisit();
+  const id = Number(`2${Date.now() % 1e9}`);
+  await sepay(created.body.code, 60000, id);
+  const retry = await sepay(created.body.code, 60000, id);
+  assert.equal(retry.body.processed, 0);
+  const receipts = await db.select().from(branchTransactionsTable).where(eq(branchTransactionsTable.visitId, created.body.id));
+  assert.equal(receipts.length, 1);
+  // Paid customer never drove in: abandoned -> credit.
+  const abandoned = await postEvents(event("wash.abandoned", created.body.id));
+  assert.equal(abandoned.body.results[0].status, "accepted");
+  const view = await call(`/api/device/visits/${created.body.id}`);
+  assert.equal(view.body.outcome, "abandoned");
+  assert.equal(view.body.order.paymentStatus, "credited");
+  const credits = await db.select().from(kioskCreditsTable).where(eq(kioskCreditsTable.visitId, created.body.id));
+  assert.equal(credits.length, 1);
+  assert.equal(credits[0]!.reason, "abandoned");
+});
+
+test("cancelled visit: money arriving late becomes a credit", async () => {
+  const created = await createVisit();
+  const cancelled = await call(`/api/device/visits/${created.body.id}/cancel`, { method: "POST", body: { reason: "payment_timeout" } });
+  assert.equal(cancelled.status, 200);
+  assert.equal(cancelled.body.status, "cancelled");
+  const late = await sepay(created.body.code, 60000, Number(`3${Date.now() % 1e9}`));
+  assert.equal(late.body.processed, 1);
+  const credits = await db.select().from(kioskCreditsTable).where(eq(kioskCreditsTable.visitId, created.body.id));
+  assert.equal(credits.length, 1);
+  assert.equal(credits[0]!.reason, "late_payment");
+  const [order] = await db.select().from(washOrdersTable).where(eq(washOrdersTable.visitId, created.body.id));
+  assert.equal(order!.paymentStatus, "unpaid");
+});
+
+test("short transfer is credited; Casso full payment then a machine fault credits the customer", async () => {
+  const created = await createVisit();
+  const visit = created.body;
+  await sepay(visit.code, 20000, Number(`4${Date.now() % 1e9}`));
+  assert.equal((await call(`/api/device/visits/${visit.id}/payment`)).body.paymentStatus, "unpaid");
+
+  const body = {
+    error: 0,
+    data: {
+      id: Number(`5${Date.now() % 1e9}`),
+      reference: "FT-CASSO",
+      description: `${visit.code} thanh toan`,
+      amount: 60000,
+      runningBalance: 0,
+      transactionDateTime: "2026-12-05 14:05:00",
+      accountNumber: ACCOUNT,
+      bankName: "VCB",
+      bankAbbreviation: "VCB",
+      virtualAccountNumber: "",
+      virtualAccountName: "",
+      counterAccountName: "",
+      counterAccountNumber: "",
+      counterAccountBankId: "",
+      counterAccountBankName: "",
+    },
+  };
+  const t = String(Date.now());
+  const bad = await call("/api/payment-webhooks/casso", { method: "POST", auth: null, headers: { "x-casso-signature": `t=${t},v1=${"0".repeat(128)}` }, body });
+  assert.equal(bad.status, 401);
+  const ok = await call("/api/payment-webhooks/casso", { method: "POST", auth: null, headers: { "x-casso-signature": `t=${t},v1=${cassoSignature(CASSO_SECRET, t, body)}` }, body });
+  assert.equal(ok.status, 200);
+  assert.equal((await call(`/api/device/visits/${visit.id}/payment`)).body.paymentStatus, "paid");
+
+  await postEvents(event("wash.started", visit.id));
+  const faulted = await postEvents({ ...event("wash.faulted", visit.id), errorCode: "E42" } as never);
+  assert.equal(faulted.body.results[0].status, "accepted");
+  const credits = await db.select().from(kioskCreditsTable).where(eq(kioskCreditsTable.visitId, visit.id));
+  assert.deepEqual(credits.map((c) => c.reason).sort(), ["faulted", "underpayment"]);
+  const [session] = await db.select().from(machineSessionsTable).where(eq(machineSessionsTable.visitId, visit.id));
+  assert.equal(session!.status, "faulted");
+  assert.equal(session!.errorCode, "E42");
+  const [row] = await db.select().from(washVisitsTable).where(eq(washVisitsTable.id, visit.id));
+  assert.equal(row!.status, "exited");
+});
+
+test("transfer into another account is not trusted", async () => {
+  const created = await createVisit();
+  const response = await call("/api/payment-webhooks/sepay", {
+    method: "POST",
+    auth: null,
+    headers: { authorization: `Apikey ${SEPAY_KEY}` },
+    body: { id: Number(`6${Date.now() % 1e9}`), transactionDate: "2026-12-05 14:00:00", accountNumber: "999999", content: created.body.code, transferType: "in", transferAmount: 60000 },
+  });
+  assert.equal(response.status, 200);
+  assert.equal((await call(`/api/device/visits/${created.body.id}/payment`)).body.paymentStatus, "unpaid");
+  await call(`/api/device/visits/${created.body.id}/cancel`, { method: "POST", body: {} });
+});
+
+test("commands are delivered once and acknowledged", async () => {
+  const [command] = await db.insert(machineCommandsTable).values({
+    deviceId,
+    branchId,
+    commandType: "test_program",
+    payload: { programId: 2 },
+    expiresAt: new Date(Date.now() + 60_000),
+  }).returning();
+  const heartbeat = await call("/api/device/heartbeat", { method: "POST", body: { status: "online" } });
+  assert.equal(heartbeat.body.pendingCommands, 1);
+  const pulled = await call("/api/device/commands");
+  assert.equal(pulled.body.commands.length, 1);
+  assert.equal(pulled.body.commands[0].status, "sent");
+  assert.equal((await call(`/api/device/commands/${command!.id}/ack`, { method: "POST", body: { status: "acknowledged" } })).body.status, "acknowledged");
+  assert.equal((await call(`/api/device/commands/${command!.id}/ack`, { method: "POST", body: { status: "verified", message: "OK" } })).body.status, "verified");
+  assert.equal((await call(`/api/device/commands/${command!.id}/ack`, { method: "POST", body: { status: "acknowledged" } })).status, 409);
+  assert.equal((await call("/api/device/commands")).body.commands.length, 0);
+});
+
+test("revoked credential is refused", async () => {
+  await db.update(deviceCredentialsTable).set({ revokedAt: new Date() }).where(and(eq(deviceCredentialsTable.id, credentialId)));
+  assert.equal((await call("/api/device/config")).status, 401);
+});
+
+test("rating after exit is stored; credits carry phone and plate", async () => {
+  token = await (async () => {
+    const id = randomUUID();
+    const secret = newDeviceSecret();
+    const fresh = formatDeviceToken(id, secret);
+    await db.insert(deviceCredentialsTable).values({ id, deviceId, tokenPrefix: tokenPrefix(fresh), secretHash: hashDeviceSecret(secret) });
+    return fresh;
+  })();
+  const created = await call("/api/device/visits", {
+    method: "POST",
+    headers: { "idempotency-key": randomUUID() },
+    body: { packageId: `BASIC_${runId}`, expectedAmount: 50000, plateNumber: `51K-${runId.slice(0, 5)}`, customerPhone: "0901 234 567" },
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  await sepay(created.body.code, 50000, Number(`7${Date.now() % 1e9}`));
+  await postEvents(event("wash.abandoned", created.body.id));
+  const rated = await postEvents(event("visit.rated", created.body.id, { stars: 4 }));
+  assert.equal(rated.body.results[0].status, "accepted");
+  assert.equal((await postEvents(event("visit.rated", created.body.id, { stars: 9 }))).body.results[0].error, "INVALID_RATING");
+  const [session] = await db.select().from(machineSessionsTable).where(eq(machineSessionsTable.visitId, created.body.id));
+  assert.equal(session!.rating, 4);
+  const [credit] = await db.select().from(kioskCreditsTable).where(eq(kioskCreditsTable.visitId, created.body.id));
+  assert.equal(credit!.customerPhone, "0901234567");
+  assert.equal(credit!.plateNumber, `51K-${runId.slice(0, 5)}`.toUpperCase());
+});

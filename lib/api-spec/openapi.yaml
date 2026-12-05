@@ -20,6 +20,8 @@ tags:
     description: Wash sessions
   - name: devices
     description: Device management
+  - name: device
+    description: Kiosk / edge agent API (device token)
   - name: wallet
     description: Wallet & payments
   - name: membership
@@ -7584,8 +7586,815 @@ paths:
           content:
             application/octet-stream:
               schema: { type: string, format: binary }
+  # ---------------------------------------------------------------------------
+  # Device API (kiosk / edge agent at an automatic wash bay).
+  # Auth: `Authorization: Bearer wcd_<credentialId>_<secret>` issued by
+  # POST /devices/{id}/credentials. Not a Clerk session; only /device/* accepts it.
+  # Errors: { error: string, code?: string }.
+  # ---------------------------------------------------------------------------
+  /device/config:
+    get:
+      operationId: deviceGetConfig
+      tags: [device]
+      summary: Kiosk configuration (packages, prices, bank account, sale gate). Call at start-up and every 5 minutes.
+      parameters:
+        - name: If-None-Match
+          in: header
+          required: false
+          schema: { type: string }
+      responses:
+        "200":
+          description: Current configuration. The ETag header equals configVersion.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceKioskConfig"
+        "304":
+          description: Not modified
+        "401":
+          description: Missing, unknown or revoked device token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /device/heartbeat:
+    post:
+      operationId: deviceHeartbeat
+      tags: [device]
+      summary: Liveness and telemetry every 30 seconds; marks the device online.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceHeartbeatInput"
+      responses:
+        "200":
+          description: Accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceHeartbeatResult"
+        "400":
+          description: Invalid body
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /device/visits:
+    post:
+      operationId: deviceCreateVisit
+      tags: [device]
+      summary: Customer picked a package; create an automatic visit + order and return the VietQR to display.
+      description: |
+        Requires header `Idempotency-Key` (UUID). Repeating the call with the same key
+        returns the same visit. Lifecycle: waiting -> washing -> exited (no QC, no handover).
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceCreateVisitInput"
+      responses:
+        "201":
+          description: Created (200 when replayed with the same Idempotency-Key)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceVisit"
+        "409":
+          description: Bay busy (BAY_BUSY), sales disabled (SALES_DISABLED) or plate already has an open visit (PLATE_OPEN)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Unknown package/option (PACKAGE_UNAVAILABLE) or price changed (PRICE_MISMATCH)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /device/visits/{visitId}:
+    get:
+      operationId: deviceGetVisit
+      tags: [device]
+      summary: Read a visit created by this device (used after a restart).
+      parameters:
+        - name: visitId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceVisit"
+        "404":
+          description: Not found or not created by this device
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /device/visits/{visitId}/payment:
+    get:
+      operationId: deviceGetVisitPayment
+      tags: [device]
+      summary: Poll every 2-3 seconds while the QR is shown. Paid status is set by the bank webhook.
+      parameters:
+        - name: visitId
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DevicePaymentStatus"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /device/visits/{visitId}/cancel:
+    post:
+      operationId: deviceCancelVisit
+      tags: [device]
+      summary: Cancel an unpaid visit (QR timed out or customer cancelled). Money arriving later becomes a credit.
+      parameters:
+        - name: visitId
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceCancelVisitInput"
+      responses:
+        "200":
+          description: Cancelled (or already cancelled)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceVisit"
+        "409":
+          description: Already paid (ALREADY_PAID); continue the wash flow instead
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /device/events:
+    post:
+      operationId: devicePostEvents
+      tags: [device]
+      summary: Push a batch of outbox events. Idempotent per eventId.
+      description: |
+        wash.started: paid visit waiting -> washing.
+        wash.completed: washing -> exited (outcome completed). The visit is closed.
+        wash.faulted / wash.abandoned: paid visit (waiting or washing) -> exited and a credit is issued.
+        visit.rated: data.stars 1..5, accepted after the visit has exited (replaces QC as customer feedback).
+        Other types are stored in device_events (and machine.error / machine.estop mark the device as error).
+        The kiosk removes events with status accepted or duplicate from its outbox; rejected events must not be retried.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceEventBatch"
+      responses:
+        "200":
+          description: Per-event result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceEventBatchResult"
+
+  /device/commands:
+    get:
+      operationId: deviceListCommands
+      tags: [device]
+      summary: Pending remote commands for this device; returned commands move queued -> sent.
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceCommandList"
+
+  /device/commands/{commandId}/ack:
+    post:
+      operationId: deviceAckCommand
+      tags: [device]
+      summary: Report command progress (acknowledged, verified = done, failed, rejected).
+      parameters:
+        - name: commandId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceCommandAckInput"
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MachineCommand"
+        "409":
+          description: Invalid transition
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /devices/{id}/credentials:
+    get:
+      operationId: listDeviceCredentials
+      tags: [devices]
+      summary: List kiosk credentials for a device (secrets are never returned).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/DeviceCredential"
+    post:
+      operationId: createDeviceCredential
+      tags: [devices]
+      summary: Issue a kiosk credential. The token is returned only in this response.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeviceCredentialInput"
+      responses:
+        "201":
+          description: Issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IssuedDeviceCredential"
+
+  /devices/{id}/credentials/{credentialId}:
+    delete:
+      operationId: revokeDeviceCredential
+      tags: [devices]
+      summary: Revoke a kiosk credential immediately.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: credentialId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "204":
+          description: Revoked
+
+  /devices/{id}/commands:
+    get:
+      operationId: listMachineCommands
+      tags: [devices]
+      summary: Recent remote commands for a device.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MachineCommand"
+    post:
+      operationId: createMachineCommand
+      tags: [devices]
+      summary: Queue a remote command for the kiosk (pause/resume sales, test program, reset error, restart app, reload config).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MachineCommandInput"
+      responses:
+        "201":
+          description: Queued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MachineCommand"
+
+  /payment-webhooks/{provider}:
+    post:
+      operationId: receivePaymentWebhook
+      tags: [operations]
+      summary: Balance-change notification from SePay or Casso; confirms QR payments automatically.
+      description: |
+        SePay: `Authorization: Apikey <SEPAY_WEBHOOK_API_KEY>` or HMAC (`X-SePay-Signature`, `X-SePay-Timestamp`, SEPAY_WEBHOOK_HMAC_SECRET).
+        Casso Webhook V2: `X-Casso-Signature: t=..,v1=..` (HMAC-SHA512, CASSO_WEBHOOK_SECRET).
+        The transfer memo must contain WC<visitId>. Exact or larger amounts mark the order paid; late, short,
+        duplicate or extra money is recorded and becomes a kiosk credit. Idempotent per gateway transaction id.
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: { type: string, enum: [sepay, casso] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderCallbackPayload"
+      responses:
+        "200":
+          description: Received
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentWebhookAck"
+        "401":
+          description: Bad signature or API key
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "503":
+          description: Provider not configured on this server
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /device/visits/{visitId}/payment-intents:
+    post:
+      operationId: deviceCreatePaymentIntent
+      tags: [device]
+      summary: Switch the payment method of an unpaid visit (VietQR, MoMo, ZaloPay, VNPay-QR). Cancels the previous unpaid wallet intent.
+      parameters:
+        - name: visitId
+          in: path
+          required: true
+          schema: { type: integer }
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 8, maxLength: 100 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DevicePaymentIntentInput"
+      responses:
+        "201":
+          description: QR / deeplink to show
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DevicePaymentQr"
+        "409":
+          description: Visit already paid or closed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: METHOD_NOT_AVAILABLE (station has not enabled this wallet)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "502":
+          description: PROVIDER_ERROR (wallet gateway failed; offer another method)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /payment-callbacks/{provider}:
+    get:
+      operationId: receiveWalletCallbackGet
+      tags: [operations]
+      summary: VNPay IPN (GET with signed query string). Responds with VNPay's {RspCode, Message}.
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: { type: string, enum: [vnpay] }
+      responses:
+        "200":
+          description: Provider-specific acknowledgement
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+    post:
+      operationId: receiveWalletCallback
+      tags: [operations]
+      summary: MoMo IPN / ZaloPay callback. Signature is verified with the station's merchant keys; responds in each provider's format.
+      parameters:
+        - name: provider
+          in: path
+          required: true
+          schema: { type: string, enum: [momo, zalopay] }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProviderCallbackPayload"
+      responses:
+        "200":
+          description: Provider-specific acknowledgement
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        "204":
+          description: MoMo acknowledgement
+
 components:
   schemas:
+    DeviceKioskConfig:
+      type: object
+      required: [configVersion, serverTime, saleEnabled, saleDisabledReason, device, bay, location, packages, payment]
+      properties:
+        configVersion: { type: string }
+        serverTime: { type: string, format: date-time }
+        saleEnabled: { type: boolean }
+        saleDisabledReason: { type: ["string", "null"], description: "SITE_NOT_OPERATING, BAY_NOT_ACTIVE, NO_BAY, SALES_PAUSED, PAYMENT_NOT_CONFIGURED, NO_PACKAGES" }
+        device:
+          type: object
+          required: [id, name, manufacturer, model, configuration]
+          properties:
+            id: { type: integer }
+            name: { type: string }
+            manufacturer: { type: string }
+            model: { type: string }
+            configuration: { type: object, additionalProperties: true }
+        bay:
+          type: ["object", "null"]
+          required: [id, code, name, type, status]
+          properties:
+            id: { type: string, format: uuid }
+            code: { type: string }
+            name: { type: string }
+            type: { type: string }
+            status: { type: string }
+        location:
+          type: object
+          required: [id, branchId, name, hotline, timezone]
+          properties:
+            id: { type: string, format: uuid }
+            branchId: { type: integer }
+            name: { type: string }
+            hotline: { type: ["string", "null"] }
+            timezone: { type: string }
+        packages:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeviceWashPackage"
+        payment:
+          type: object
+          required: [methods, qrExpiresSeconds, autoConfirm, bankAccount]
+          properties:
+            methods:
+              type: array
+              items: { type: string, enum: [vietqr, momo, zalopay, vnpay] }
+            qrExpiresSeconds: { type: integer }
+            autoConfirm: { type: boolean, description: true when a bank webhook (SePay/Casso) is configured }
+            bankAccount:
+              type: ["object", "null"]
+              required: [bankBin, bankName, accountNumber, accountName]
+              properties:
+                bankBin: { type: string }
+                bankName: { type: string }
+                accountNumber: { type: string }
+                accountName: { type: string }
+
+    DeviceWashPackage:
+      type: object
+      required: [id, name, description, vehicleType, price, durationSeconds, programId, steps, sortOrder, options]
+      properties:
+        id: { type: string, description: Wash service code }
+        name: { type: string }
+        description: { type: string }
+        vehicleType: { type: string, enum: [motorcycle, car, commercial] }
+        price: { type: integer }
+        durationSeconds: { type: ["integer", "null"] }
+        programId: { type: ["integer", "null"] }
+        steps:
+          type: array
+          items: { type: string }
+        sortOrder: { type: integer }
+        options:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeviceWashOption"
+
+    DeviceWashOption:
+      type: object
+      required: [code, name, price, bit]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        price: { type: integer }
+        bit: { type: integer, minimum: 0, maximum: 15 }
+
+    DeviceHeartbeatInput:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [online, busy, error, maintenance] }
+        machineState: { type: string, enum: [ready, positioning, washing, completed, error, maintenance, estop, plc_offline] }
+        currentVisitId: { type: ["integer", "null"] }
+        softwareVersion: { type: string, maxLength: 80 }
+        firmwareVersion: { type: string, maxLength: 80 }
+        uptimeSeconds: { type: integer, minimum: 0 }
+        outboxPending: { type: integer, minimum: 0 }
+        metrics: { type: object, additionalProperties: true }
+        sentAt: { type: string, format: date-time }
+
+    DeviceHeartbeatResult:
+      type: object
+      required: [serverTime, configVersion, pendingCommands, saleEnabled]
+      properties:
+        serverTime: { type: string, format: date-time }
+        configVersion: { type: string }
+        pendingCommands: { type: integer }
+        saleEnabled: { type: boolean }
+
+    DeviceCreateVisitInput:
+      type: object
+      required: [packageId, expectedAmount]
+      properties:
+        packageId: { type: string, minLength: 1, maxLength: 80 }
+        optionCodes:
+          type: array
+          maxItems: 16
+          items: { type: string, maxLength: 80 }
+        expectedAmount: { type: integer, minimum: 0 }
+        vehicleType: { type: string, enum: [motorcycle, car, commercial] }
+        plateNumber: { type: ["string", "null"], maxLength: 20 }
+        customerPhone: { type: ["string", "null"], maxLength: 20 }
+        configVersion: { type: string, maxLength: 80 }
+        localSessionId: { type: string, maxLength: 100 }
+
+    DeviceCancelVisitInput:
+      type: object
+      properties:
+        reason: { type: string, enum: [payment_timeout, customer_cancelled, machine_unavailable] }
+
+    DevicePaymentIntentInput:
+      type: object
+      required: [method]
+      properties:
+        method: { type: string, enum: [vietqr, momo, zalopay, vnpay] }
+
+    DevicePaymentQr:
+      type: object
+      required: [method, transferContent, amount, qrString, qrImageUrl, deeplink, providerRef, expiresAt, bankName, accountNumber, accountName]
+      properties:
+        method: { type: string, enum: [vietqr, momo, zalopay, vnpay] }
+        transferContent: { type: string, description: "Bank memo for VietQR: WC<visitId>" }
+        amount: { type: integer }
+        qrString: { type: ["string", "null"], description: String to render as QR (EMVCo VietQR, or the wallet's QR payload/URL) }
+        qrImageUrl: { type: ["string", "null"] }
+        deeplink: { type: ["string", "null"] }
+        providerRef: { type: ["string", "null"] }
+        expiresAt: { type: string, format: date-time }
+        bankName: { type: ["string", "null"] }
+        accountNumber: { type: ["string", "null"] }
+        accountName: { type: ["string", "null"] }
+
+    DeviceVisit:
+      type: object
+      required: [id, code, status, outcome, washMode, packageId, optionCodes, programId, optionsMask, plateNumber, order, payment, createdAt, startedAt, exitedAt]
+      properties:
+        id: { type: integer }
+        code: { type: string, description: "WC<visitId>" }
+        status: { type: string, enum: [waiting, washing, exited, cancelled] }
+        outcome: { type: ["string", "null"], enum: [completed, faulted, abandoned, null] }
+        washMode: { type: string, enum: [automatic] }
+        packageId: { type: string }
+        optionCodes:
+          type: array
+          items: { type: string }
+        programId: { type: ["integer", "null"] }
+        optionsMask: { type: integer }
+        plateNumber: { type: ["string", "null"] }
+        order:
+          type: object
+          required: [id, amount, paymentStatus]
+          properties:
+            id: { type: integer }
+            amount: { type: integer }
+            paymentStatus: { type: string, enum: [unpaid, paid, refunded, credited] }
+        payment:
+          $ref: "#/components/schemas/DevicePaymentQr"
+        createdAt: { type: string, format: date-time }
+        startedAt: { type: ["string", "null"], format: date-time }
+        exitedAt: { type: ["string", "null"], format: date-time }
+
+    DevicePaymentStatus:
+      type: object
+      required: [visitId, visitStatus, paymentStatus, paidAmount, paidAt, confirmedBy, paidMethod, expiresAt]
+      properties:
+        visitId: { type: integer }
+        visitStatus: { type: string, enum: [waiting, washing, exited, cancelled] }
+        paymentStatus: { type: string, enum: [unpaid, paid, refunded, credited] }
+        paidAmount: { type: integer }
+        paidAt: { type: ["string", "null"], format: date-time }
+        confirmedBy: { type: ["string", "null"], enum: [webhook, staff, wallet, momo, zalopay, vnpay, null] }
+        paidMethod: { type: ["string", "null"], enum: [vietqr, momo, zalopay, vnpay, null] }
+        expiresAt: { type: string, format: date-time }
+
+    DeviceEventInput:
+      type: object
+      required: [eventId, type, occurredAt]
+      properties:
+        eventId: { type: string, format: uuid }
+        type:
+          type: string
+          enum:
+            - wash.started
+            - wash.progress
+            - wash.completed
+            - wash.faulted
+            - wash.abandoned
+            - machine.error
+            - machine.estop
+            - machine.recovered
+            - plc.offline
+            - plc.online
+            - kiosk.started
+            - kiosk.offline_resumed
+            - kiosk.config_applied
+            - visit.rated
+        occurredAt: { type: string, format: date-time }
+        visitId: { type: ["integer", "null"] }
+        severity: { type: string, enum: [info, warning, error, critical] }
+        errorCode: { type: ["string", "null"], maxLength: 80 }
+        message: { type: ["string", "null"], maxLength: 500 }
+        data: { type: object, additionalProperties: true }
+
+    DeviceEventBatch:
+      type: object
+      required: [events]
+      properties:
+        events:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/DeviceEventInput"
+
+    DeviceEventBatchResult:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            required: [eventId, status, error]
+            properties:
+              eventId: { type: string }
+              status: { type: string, enum: [accepted, duplicate, rejected] }
+              error: { type: ["string", "null"] }
+
+    MachineCommandType:
+      type: string
+      enum: [pause_sales, resume_sales, test_program, reset_error, restart_app, reload_config]
+
+    MachineCommandInput:
+      type: object
+      required: [type]
+      properties:
+        type:
+          $ref: "#/components/schemas/MachineCommandType"
+        payload: { type: object, additionalProperties: true }
+        ttlSeconds: { type: integer, minimum: 10, maximum: 86400 }
+
+    MachineCommand:
+      type: object
+      required: [id, deviceId, type, payload, status, message, createdAt, expiresAt, sentAt, acknowledgedAt, completedAt]
+      properties:
+        id: { type: string, format: uuid }
+        deviceId: { type: integer }
+        type:
+          $ref: "#/components/schemas/MachineCommandType"
+        payload: { type: object, additionalProperties: true }
+        status: { type: string, enum: [queued, sent, acknowledged, verified, failed, rejected, expired] }
+        message: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        sentAt: { type: ["string", "null"], format: date-time }
+        acknowledgedAt: { type: ["string", "null"], format: date-time }
+        completedAt: { type: ["string", "null"], format: date-time }
+
+    DeviceCommandList:
+      type: object
+      required: [commands]
+      properties:
+        commands:
+          type: array
+          items:
+            $ref: "#/components/schemas/MachineCommand"
+
+    DeviceCommandAckInput:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [acknowledged, verified, failed, rejected] }
+        message: { type: string, maxLength: 500 }
+        result: { type: object, additionalProperties: true }
+
+    DeviceCredentialInput:
+      type: object
+      properties:
+        label: { type: string, maxLength: 120 }
+
+    DeviceCredential:
+      type: object
+      required: [id, deviceId, label, prefix, createdAt, lastUsedAt, revokedAt]
+      properties:
+        id: { type: string, format: uuid }
+        deviceId: { type: integer }
+        label: { type: ["string", "null"] }
+        prefix: { type: string }
+        createdAt: { type: string, format: date-time }
+        lastUsedAt: { type: ["string", "null"], format: date-time }
+        revokedAt: { type: ["string", "null"], format: date-time }
+
+    IssuedDeviceCredential:
+      allOf:
+        - $ref: "#/components/schemas/DeviceCredential"
+        - type: object
+          required: [token]
+          properties:
+            token: { type: string, description: Shown once. Store it on the kiosk. }
+
+    ProviderCallbackPayload:
+      type: object
+      additionalProperties: true
+
+    PaymentWebhookAck:
+      type: object
+      required: [success]
+      properties:
+        success: { type: boolean }
+        processed: { type: integer }
+
     SiteLaunchDecisionInput:
       type: object
       required: [action, note]
