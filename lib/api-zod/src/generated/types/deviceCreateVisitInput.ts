@@ -7,6 +7,7 @@
  */
 import type { DeviceCreateVisitInputPlateSource } from './deviceCreateVisitInputPlateSource';
 import type { DeviceCreateVisitInputVehicleType } from './deviceCreateVisitInputVehicleType';
+import type { DeviceVehicleOwnerInput } from './deviceVehicleOwnerInput';
 
 export interface DeviceCreateVisitInput {
   /**
@@ -38,6 +39,7 @@ export interface DeviceCreateVisitInput {
      * @maxLength 50
      */
   workflowCode?: string;
+  owner?: DeviceVehicleOwnerInput;
   /**
      * Detection from GET /device/anpr/latest that the customer confirmed on screen.
      * @nullable

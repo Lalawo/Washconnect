@@ -14354,6 +14354,7 @@ export const deviceGetConfigResponsePackagesItemOptionsItemBitMax = 15;
 
 export const DeviceGetConfigResponse = zod.object({
   "configVersion": zod.string(),
+  "ownerInfo": zod.enum(['off', 'optional', 'required']).describe('Whether the kiosk asks for the owner\'s name and phone when the plate is not registered\n(devices.configuration.kiosk.ownerInfo, default optional).\n'),
   "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']).describe('Wash model of the device\'s bay'),
   "workflows": zod.array(zod.object({
   "code": zod.string(),
@@ -14576,6 +14577,10 @@ export const deviceCreateVisitBodyLocalSessionIdMax = 100;
 
 export const deviceCreateVisitBodyWorkflowCodeMax = 50;
 
+export const deviceCreateVisitBodyOwnerNameMin = 2;
+export const deviceCreateVisitBodyOwnerNameMax = 60;
+
+export const deviceCreateVisitBodyOwnerPhoneRegExp = new RegExp('^0[0-9]{9}$');
 
 
 export const DeviceCreateVisitBody = zod.object({
@@ -14588,6 +14593,11 @@ export const DeviceCreateVisitBody = zod.object({
   "configVersion": zod.string().max(deviceCreateVisitBodyConfigVersionMax).optional(),
   "localSessionId": zod.string().max(deviceCreateVisitBodyLocalSessionIdMax).optional(),
   "workflowCode": zod.string().max(deviceCreateVisitBodyWorkflowCodeMax).optional().describe('Choose a workflow offered at this bay; defaults to the package\'s or the bay\'s default'),
+  "owner": zod.object({
+  "name": zod.string().min(deviceCreateVisitBodyOwnerNameMin).max(deviceCreateVisitBodyOwnerNameMax),
+  "phone": zod.string().regex(deviceCreateVisitBodyOwnerPhoneRegExp),
+  "consent": zod.boolean().describe('Must be true (customer agreed to store their data)')
+}).optional().describe('Owner of an unregistered plate, typed on the kiosk. Used only when the visit\'s plate matches no\nregistered vehicle: the customer is found by phone or created, the vehicle and plate history are\ncreated and the visit is linked. Ignored when the plate is already registered.\n'),
   "anprEventId": zod.string().uuid().nullish().describe('Detection from GET \/device\/anpr\/latest that the customer confirmed on screen.'),
   "plateSource": zod.enum(['anpr', 'anpr_corrected', 'manual']).optional().describe('anpr = plate taken as read; anpr_corrected = customer edited the plate (plateNumber required);\nmanual = typed without ANPR. Defaults to anpr when anprEventId is set, otherwise manual.\n')
 })

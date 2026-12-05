@@ -88,7 +88,12 @@ Camera đặt ở cửa vào khoang rửa đọc biển số và gửi lên máy
    - Nếu biển khớp xe đã đăng ký, lượt rửa được gắn với xe và khách đó. Tiền ghi có cho khách (nếu có) cũng theo số điện thoại của khách.
    - Lần đọc được ghi nhận "đã duyệt" trong màn hình ANPR của nhân viên, với lý do "Khách xác nhận tại kiosk".
    - Lỗi: `422 ANPR_NOT_FOUND` (không có lần đọc này ở khoang), `409 ANPR_ALREADY_USED` (đã dùng cho lượt khác), `422 PLATE_REQUIRED`.
-4. **Camera cửa ra** gửi `direction: exit`: máy chủ ghi giờ xe ra thực tế vào lịch sử của lượt rửa gần nhất có cùng biển (trong 6 giờ). Trạng thái lượt rửa không đổi.
+4. **Biển chưa đăng ký → ghi thông tin chủ xe.** `GET /api/device/config` trả `ownerInfo` (đặt ở `configuration.kiosk.ownerInfo`: `off` | `optional` (mặc định) | `required`).
+   - Khi `GET /api/device/anpr/latest` trả `customer = null`, kiosk hỏi tên và số điện thoại chủ xe rồi gửi kèm `owner: {name, phone, consent: true}` khi tạo lượt rửa.
+   - Máy chủ tìm khách theo số điện thoại (hoặc tạo mới), lưu sự đồng ý (nguồn `kiosk`), tạo xe, lịch sử biển số và liên kết chủ xe, rồi gắn lượt rửa với khách và xe. Lần sau camera đọc biển này sẽ nhận ra khách.
+   - Biển đã đăng ký: bỏ qua `owner`, không ghi đè gì. Số điện thoại của tài khoản nhân viên không bao giờ bị gắn xe. Gửi lại cùng `Idempotency-Key` không tạo trùng.
+   - Lỗi: `422 OWNER_INVALID` (tên 2–60 ký tự, điện thoại `0` + 9 số, `consent` phải là `true`), `422 OWNER_REQUIRED` (chế độ `required`, biển chưa đăng ký mà thiếu `owner`).
+5. **Camera cửa ra** gửi `direction: exit`: máy chủ ghi giờ xe ra thực tế vào lịch sử của lượt rửa gần nhất có cùng biển (trong 6 giờ). Trạng thái lượt rửa không đổi.
 
 ## Quy trình rửa, thời gian từng công đoạn, tự rửa và tiền mặt
 

@@ -16,10 +16,12 @@ import {
   locationZonesTable,
   anprEventsTable,
   anprReviewDecisionsTable,
+  customerConsentsTable,
   locationsTable,
   machineCommandsTable,
   membershipsTable,
   usersTable,
+  vehicleCustomerLinksTable,
   vehiclePlateHistoryTable,
   vehiclesTable,
   washVisitEventsTable,
@@ -552,6 +554,89 @@ test("ANPR: camera read pre-fills the kiosk, links the visit and logs the exit",
   const logs = await db.select().from(washVisitEventsTable).where(and(eq(washVisitEventsTable.visitId, created.body.id), eq(washVisitEventsTable.eventType, "anpr_exit")));
   assert.equal(logs.length, 1);
   assert.equal((await call("/api/device/anpr/latest")).body.detection, null);
+});
+
+test("unregistered plate: kiosk captures the owner, registered plates ignore it", async () => {
+  const digits = String(10000 + Math.floor(Math.random() * 89999));
+  const plate = `30K-${digits.slice(0, 3)}.${digits.slice(3)}`;
+  const key = `30K${digits}`;
+  const phone = `08${digits}${String(Math.floor(Math.random() * 900) + 100)}`;
+  const visitWith = (body: Record<string, unknown>, idem = randomUUID()) => call("/api/device/visits", {
+    method: "POST", headers: { "idempotency-key": idem },
+    body: { packageId: `BASIC_${runId}`, expectedAmount: 50000, plateNumber: plate, ...body },
+  });
+  const cancel = async (id: number) => assert.equal((await call(`/api/device/visits/${id}/cancel`, { method: "POST", body: { reason: "customer_cancelled" } })).status, 200);
+
+  assert.equal((await call("/api/device/config")).body.ownerInfo, "optional");
+  for (const owner of [
+    { name: "A", phone, consent: true },
+    { name: "Trần Bình", phone: "12345", consent: true },
+    { name: "Trần Bình", phone, consent: false },
+    { name: "   ", phone, consent: true },
+  ]) {
+    const bad = await visitWith({ owner });
+    assert.equal(bad.status, 422, JSON.stringify(owner));
+    assert.equal(bad.body.code, "OWNER_INVALID");
+  }
+
+  // Optional mode: no owner is fine and registers nothing.
+  const walkin = await visitWith({});
+  assert.equal(walkin.status, 201, JSON.stringify(walkin.body));
+  assert.equal(walkin.body.customerName ?? "Khách tự phục vụ", "Khách tự phục vụ");
+  await cancel(walkin.body.id);
+  assert.equal((await db.select().from(vehiclePlateHistoryTable).where(eq(vehiclePlateHistoryTable.normalizedPlate, key))).length, 0);
+
+  // Required mode refuses an unregistered plate without owner.
+  const [device] = await db.select().from(devicesTable).where(eq(devicesTable.id, deviceId));
+  const configuration = device!.configuration as { kiosk: Record<string, unknown> };
+  await db.update(devicesTable).set({ configuration: { ...configuration, kiosk: { ...configuration.kiosk, ownerInfo: "required" } }, updatedAt: new Date() })
+    .where(eq(devicesTable.id, deviceId));
+  assert.equal((await call("/api/device/config")).body.ownerInfo, "required");
+  const missing = await visitWith({});
+  assert.equal(missing.status, 422);
+  assert.equal(missing.body.code, "OWNER_REQUIRED");
+
+  // Owner typed on the kiosk: customer, consent, vehicle, plate history and link are created once.
+  const idem = randomUUID();
+  const created = await visitWith({ owner: { name: "  Trần   Bình ", phone, consent: true } }, idem);
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const replay = await visitWith({ owner: { name: "Trần Bình", phone, consent: true } }, idem);
+  assert.equal(replay.status, 200);
+  assert.equal(replay.body.id, created.body.id);
+  const [visit] = await db.select().from(washVisitsTable).where(eq(washVisitsTable.id, created.body.id));
+  const [customer] = await db.select().from(usersTable).where(eq(usersTable.phone, phone));
+  assert.equal(customer!.name, "Trần Bình");
+  assert.equal(customer!.role, "customer");
+  assert.equal(visit!.customerId, customer!.id);
+  assert.equal(visit!.customerName, "Trần Bình");
+  const history = await db.select().from(vehiclePlateHistoryTable).where(eq(vehiclePlateHistoryTable.normalizedPlate, key));
+  assert.equal(history.length, 1);
+  assert.equal(history[0]!.source, "kiosk");
+  assert.equal(visit!.vehicleId, history[0]!.vehicleId);
+  const [vehicle] = await db.select().from(vehiclesTable).where(eq(vehiclesTable.id, history[0]!.vehicleId));
+  assert.equal(vehicle!.customerId, customer!.id);
+  assert.equal(vehicle!.vehicleType, "car");
+  assert.equal((await db.select().from(vehicleCustomerLinksTable).where(eq(vehicleCustomerLinksTable.vehicleId, vehicle!.id))).length, 1);
+  const consents = await db.select().from(customerConsentsTable).where(eq(customerConsentsTable.customerId, customer!.id));
+  assert.equal(consents.length, 1);
+  assert.equal(consents[0]!.source, "kiosk");
+  assert.equal(consents[0]!.decision, "granted");
+  const [session] = await db.select().from(machineSessionsTable).where(eq(machineSessionsTable.visitId, created.body.id));
+  assert.equal(session!.customerPhone, phone);
+  await cancel(created.body.id);
+
+  // Next time the plate is registered: owner is ignored and nothing is overwritten.
+  const again = await visitWith({ owner: { name: "Người Khác", phone: `07${phone.slice(2)}`, consent: true } });
+  assert.equal(again.status, 201, JSON.stringify(again.body));
+  const [secondVisit] = await db.select().from(washVisitsTable).where(eq(washVisitsTable.id, again.body.id));
+  assert.equal(secondVisit!.customerId, customer!.id);
+  assert.equal(secondVisit!.vehicleId, vehicle!.id);
+  assert.equal(secondVisit!.customerName, "Trần Bình");
+  assert.equal((await db.select().from(usersTable).where(eq(usersTable.phone, `07${phone.slice(2)}`))).length, 0);
+  assert.equal((await db.select().from(vehiclePlateHistoryTable).where(eq(vehiclePlateHistoryTable.normalizedPlate, key))).length, 1);
+  await cancel(again.body.id);
+
+  await db.update(devicesTable).set({ configuration, updatedAt: new Date() }).where(eq(devicesTable.id, deviceId));
 });
 
 test("revoked credential is refused (runs last)", async () => {

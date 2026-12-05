@@ -8,6 +8,7 @@
 import type { DeviceKioskConfigBay } from './deviceKioskConfigBay';
 import type { DeviceKioskConfigDevice } from './deviceKioskConfigDevice';
 import type { DeviceKioskConfigLocation } from './deviceKioskConfigLocation';
+import type { DeviceKioskConfigOwnerInfo } from './deviceKioskConfigOwnerInfo';
 import type { DeviceKioskConfigPayment } from './deviceKioskConfigPayment';
 import type { DeviceKioskConfigWashModel } from './deviceKioskConfigWashModel';
 import type { DeviceWashPackage } from './deviceWashPackage';
@@ -15,6 +16,10 @@ import type { DeviceWorkflow } from './deviceWorkflow';
 
 export interface DeviceKioskConfig {
   configVersion: string;
+  /** Whether the kiosk asks for the owner's name and phone when the plate is not registered
+  (devices.configuration.kiosk.ownerInfo, default optional).
+   */
+  ownerInfo: DeviceKioskConfigOwnerInfo;
   /** Wash model of the device's bay */
   washModel: DeviceKioskConfigWashModel;
   /** Workflows offered at this bay with inherited stage durations; the default comes first. */

@@ -8341,7 +8341,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
         "422":
-          description: Unknown package/option (PACKAGE_UNAVAILABLE), price changed (PRICE_MISMATCH), unknown ANPR detection for this bay (ANPR_NOT_FOUND) or anpr_corrected without plateNumber (PLATE_REQUIRED) or workflow not offered at this bay (WORKFLOW_UNAVAILABLE)
+          description: Unknown package/option (PACKAGE_UNAVAILABLE), price changed (PRICE_MISMATCH), unknown ANPR detection for this bay (ANPR_NOT_FOUND) or anpr_corrected without plateNumber (PLATE_REQUIRED) or workflow not offered at this bay (WORKFLOW_UNAVAILABLE), invalid owner or consent not given (OWNER_INVALID), owner missing for an unregistered plate when ownerInfo is required (OWNER_REQUIRED)
           content:
             application/json:
               schema:
@@ -8731,9 +8731,15 @@ components:
   schemas:
     DeviceKioskConfig:
       type: object
-      required: [configVersion, serverTime, saleEnabled, saleDisabledReason, device, bay, location, washModel, workflows, packages, payment]
+      required: [configVersion, serverTime, saleEnabled, saleDisabledReason, device, bay, location, washModel, workflows, packages, payment, ownerInfo]
       properties:
         configVersion: { type: string }
+        ownerInfo:
+          type: string
+          enum: ["off", optional, required]
+          description: |
+            Whether the kiosk asks for the owner's name and phone when the plate is not registered
+            (devices.configuration.kiosk.ownerInfo, default optional).
         washModel: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH], description: Wash model of the device's bay }
         workflows:
           type: array
@@ -8868,6 +8874,8 @@ components:
         configVersion: { type: string, maxLength: 80 }
         localSessionId: { type: string, maxLength: 100 }
         workflowCode: { type: string, maxLength: 50, description: Choose a workflow offered at this bay; defaults to the package's or the bay's default }
+        owner:
+          $ref: "#/components/schemas/DeviceVehicleOwnerInput"
         anprEventId:
           type: ["string", "null"]
           format: uuid
@@ -9209,6 +9217,18 @@ components:
         varianceSeconds: { type: ["number", "null"] }
         overtimeRate: { type: number, description: Share of finished steps that ran over their target (0..1) }
         completionRate: { type: number, description: Share of steps completed (not skipped, timed out or failed) (0..1) }
+
+    DeviceVehicleOwnerInput:
+      type: object
+      description: |
+        Owner of an unregistered plate, typed on the kiosk. Used only when the visit's plate matches no
+        registered vehicle: the customer is found by phone or created, the vehicle and plate history are
+        created and the visit is linked. Ignored when the plate is already registered.
+      required: [name, phone, consent]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 60 }
+        phone: { type: string, pattern: "^0[0-9]{9}$" }
+        consent: { type: boolean, description: Must be true (customer agreed to store their data) }
 
     DeviceAnprEventInput:
       type: object

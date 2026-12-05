@@ -6,6 +6,20 @@
  * OpenAPI spec version: 0.1.0
  */
 /**
+ * Whether the kiosk asks for the owner's name and phone when the plate is not registered
+(devices.configuration.kiosk.ownerInfo, default optional).
+
+ */
+export type DeviceKioskConfigOwnerInfo = typeof DeviceKioskConfigOwnerInfo[keyof typeof DeviceKioskConfigOwnerInfo];
+
+
+export const DeviceKioskConfigOwnerInfo = {
+  off: 'off',
+  optional: 'optional',
+  required: 'required',
+} as const;
+
+/**
  * Wash model of the device's bay
  */
 export type DeviceKioskConfigWashModel = typeof DeviceKioskConfigWashModel[keyof typeof DeviceKioskConfigWashModel];
@@ -205,6 +219,10 @@ export interface DeviceWashPackage {
 
 export interface DeviceKioskConfig {
   configVersion: string;
+  /** Whether the kiosk asks for the owner's name and phone when the plate is not registered
+  (devices.configuration.kiosk.ownerInfo, default optional).
+   */
+  ownerInfo: DeviceKioskConfigOwnerInfo;
   /** Wash model of the device's bay */
   washModel: DeviceKioskConfigWashModel;
   /** Workflows offered at this bay with inherited stage durations; the default comes first. */
@@ -297,6 +315,24 @@ export const DeviceCreateVisitInputPlateSource = {
   manual: 'manual',
 } as const;
 
+/**
+ * Owner of an unregistered plate, typed on the kiosk. Used only when the visit's plate matches no
+registered vehicle: the customer is found by phone or created, the vehicle and plate history are
+created and the visit is linked. Ignored when the plate is already registered.
+
+ */
+export interface DeviceVehicleOwnerInput {
+  /**
+     * @minLength 2
+     * @maxLength 60
+     */
+  name: string;
+  /** @pattern ^0[0-9]{9}$ */
+  phone: string;
+  /** Must be true (customer agreed to store their data) */
+  consent: boolean;
+}
+
 export interface DeviceCreateVisitInput {
   /**
      * @minLength 1
@@ -327,6 +363,7 @@ export interface DeviceCreateVisitInput {
      * @maxLength 50
      */
   workflowCode?: string;
+  owner?: DeviceVehicleOwnerInput;
   /**
      * Detection from GET /device/anpr/latest that the customer confirmed on screen.
      * @nullable

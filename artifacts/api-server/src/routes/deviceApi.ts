@@ -1,9 +1,10 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
 import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import {
   anprEventsTable,
   anprReviewDecisionsTable,
+  customerConsentsTable,
   db,
   deviceCredentialsTable,
   deviceEventsTable,
@@ -19,6 +20,7 @@ import {
   membershipsTable,
   usersTable,
   vehiclePlateHistoryTable,
+  vehicleCustomerLinksTable,
   vehicleRecognitionResultsTable,
   vehiclesTable,
   washOrdersTable,
@@ -151,7 +153,10 @@ type KioskSettings = {
   salesPaused: boolean;
   cash: { staff: boolean; acceptor: boolean };
   washModel: unknown;
+  ownerInfo: OwnerInfoMode;
 };
+
+type OwnerInfoMode = "off" | "optional" | "required";
 
 function kioskSettings(device: Device): KioskSettings {
   const config = (device.configuration ?? {}) as Record<string, unknown>;
@@ -180,6 +185,7 @@ function kioskSettings(device: Device): KioskSettings {
       acceptor: (kiosk.cash as { acceptor?: unknown } | undefined)?.acceptor === true,
     },
     washModel: kiosk.washModel,
+    ownerInfo: kiosk.ownerInfo === "off" || kiosk.ownerInfo === "required" ? kiosk.ownerInfo : "optional",
   };
 }
 
@@ -316,6 +322,7 @@ async function loadDeviceContext(device: Device): Promise<DeviceContext> {
     packages, bank, methods, reason, qr: settings.qrExpiresSeconds, bay: bay?.id, cfg: device.updatedAt, washModel,
     workflows: workflows.map((workflow) => [workflow.code, workflow.version, workflow.isDefault, workflow.stages.map((stage) => stage.targetSeconds)]),
     cash: settings.cash,
+    ownerInfo: settings.ownerInfo,
   });
   return {
     device,
@@ -606,6 +613,7 @@ deviceRouter.get("/config", async (req, res): Promise<void> => {
       timezone: (location?.developmentProfile as { timezone?: string } | undefined)?.timezone || "Asia/Ho_Chi_Minh",
     },
     washModel: context.washModel,
+    ownerInfo: context.settings.ownerInfo,
     workflows: context.workflows.map(deviceWorkflowView),
     packages: context.packages,
     payment: {
@@ -690,7 +698,16 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
   }
   const parsed = DeviceCreateVisitBody.safeParse(req.body);
   if (!parsed.success) {
+    if (parsed.error.issues.some((issue) => issue.path[0] === "owner")) {
+      fail(res, 422, "OWNER_INVALID", "Thông tin chủ xe chưa hợp lệ: tên 2–60 ký tự, số điện thoại 10 số bắt đầu bằng 0 và khách phải đồng ý lưu thông tin.");
+      return;
+    }
     fail(res, 400, "INVALID_BODY", parsed.error.message);
+    return;
+  }
+  const ownerName = parsed.data.owner?.name.trim().replace(/\s+/g, " ") ?? "";
+  if (parsed.data.owner && (parsed.data.owner.consent !== true || ownerName.length < 2 || ownerName.length > 60)) {
+    fail(res, 422, "OWNER_INVALID", "Thông tin chủ xe chưa hợp lệ: tên 2–60 ký tự, số điện thoại 10 số bắt đầu bằng 0 và khách phải đồng ý lưu thông tin.");
     return;
   }
   const device = currentDevice(res);
@@ -776,7 +793,15 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
         anpr = { event, resultId: result.id, confidence: result.confidence };
       }
       const plate = plateSource === "anpr" && anpr ? anpr.event.rawPlate : typedPlate;
-      const match = plate ? await matchVehicle(tx, plateKey(plate)) : null;
+      let match: VehicleMatch | null = plate ? await matchVehicle(tx, plateKey(plate)) : null;
+      const owner = context.settings.ownerInfo !== "off" && body.owner ? { ...body.owner, name: ownerName } : null;
+      if (plate && !match && plateKey(plate).length >= 2) {
+        if (owner) {
+          match = await registerKioskOwner(tx, { plate, vehicleType, owner, deviceId: device.id });
+        } else if (context.settings.ownerInfo === "required") {
+          return { error: "OWNER_REQUIRED" as const };
+        }
+      }
       const [visit] = await tx.insert(washVisitsTable).values({
         publicId,
         branchId: context.branchId,
@@ -857,6 +882,7 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
     if ("error" in visitId) {
       if (visitId.error === "ANPR_NOT_FOUND") fail(res, 422, "ANPR_NOT_FOUND", "Không tìm thấy lần đọc biển số này tại khoang.");
       else if (visitId.error === "ANPR_ALREADY_USED") fail(res, 409, "ANPR_ALREADY_USED", "Lần đọc biển số này đã gắn với lượt rửa khác.");
+      else if (visitId.error === "OWNER_REQUIRED") fail(res, 422, "OWNER_REQUIRED", "Biển số chưa đăng ký: cần nhập tên và số điện thoại chủ xe.");
       else fail(res, 409, "BAY_BUSY", "Máy đang có lượt chưa kết thúc.");
       return;
     }
@@ -896,6 +922,75 @@ type AnprEventRow = typeof anprEventsTable.$inferSelect;
 
 function anprInput(event: AnprEventRow): AnprInput {
   return (event.payload?.input ?? {}) as unknown as AnprInput;
+}
+
+type VehicleMatch = {
+  vehicleId: number; vehicleType: string; customerId: number | null; name: string | null; phone: string | null; tier: string | null;
+};
+
+/**
+ * Registers the owner typed on the kiosk for a plate that matches no vehicle: finds the customer by
+ * phone (or creates one), records consent, then creates the vehicle, its plate history and the owner
+ * link. Runs in a savepoint so a plate registered concurrently falls back to that registration.
+ * The returned name is the one typed on the kiosk, so an existing account's name is never shown.
+ */
+async function registerKioskOwner(
+  tx: Tx,
+  input: { plate: string; vehicleType: VehicleType; owner: { name: string; phone: string }; deviceId: number },
+): Promise<VehicleMatch | null> {
+  const key = plateKey(input.plate);
+  try {
+    return await tx.transaction(async (sp) => {
+      await sp.insert(usersTable).values({
+        name: input.owner.name,
+        phone: input.owner.phone,
+        email: null,
+        passwordHash: `disabled:${randomBytes(32).toString("hex")}`,
+        role: "customer",
+        customerType: "individual",
+      }).onConflictDoNothing({ target: usersTable.phone });
+      const [customer] = await sp.select({ id: usersTable.id, role: usersTable.role }).from(usersTable)
+        .where(eq(usersTable.phone, input.owner.phone)).limit(1);
+      // A staff or admin account is never turned into a vehicle owner from a kiosk.
+      if (!customer || customer.role !== "customer") return null;
+      await sp.insert(customerConsentsTable).values({
+        customerId: customer.id,
+        purpose: "kiosk_customer_profile",
+        policyVersion: "kiosk-v1",
+        decision: "granted",
+        source: "kiosk",
+        actorId: `device:${input.deviceId}`,
+      });
+      const plateNumber = input.plate.slice(0, 20);
+      const [vehicle] = await sp.insert(vehiclesTable).values({
+        customerId: customer.id,
+        plateNumber,
+        vehicleType: input.vehicleType,
+      }).returning({ id: vehiclesTable.id });
+      await sp.insert(vehiclePlateHistoryTable).values({
+        vehicleId: vehicle!.id,
+        plateNumber,
+        normalizedPlate: key,
+        source: "kiosk",
+      });
+      await sp.insert(vehicleCustomerLinksTable).values({
+        vehicleId: vehicle!.id,
+        customerId: customer.id,
+        relationshipType: "owner",
+      }).onConflictDoNothing();
+      return {
+        vehicleId: vehicle!.id,
+        vehicleType: input.vehicleType as string,
+        customerId: customer.id,
+        name: input.owner.name,
+        phone: input.owner.phone,
+        tier: null,
+      };
+    });
+  } catch (error) {
+    if (isUniqueViolation(error, "vehicle_plate_history_active_unique")) return matchVehicle(tx, key);
+    throw error;
+  }
 }
 
 /** Vehicle and owner registered with this plate (active plate history first, then the vehicle's own plate). */
