@@ -14774,6 +14774,10 @@ export const DeviceCancelVisitResponse = zod.object({
 wash.completed: washing -> exited (outcome completed). The visit is closed.
 wash.faulted / wash.abandoned: paid visit (waiting or washing) -> exited and a credit is issued.
 visit.rated: data.stars 1..5, accepted after the visit has exited (replaces QC as customer feedback).
+vehicle.exited: visitId required, occurredAt = when the machine reported the bay empty, data {source: machine,
+  waitedSeconds}. Accepted only for a visit of this device that has exited; exitedAt moves to occurredAt when
+  later than the stored time (never earlier) and a visit event is logged. Status does not change.
+  Rejected with VISIT_REQUIRED, VISIT_NOT_FOUND or VISIT_NOT_FINISHED.
 Other types are stored in device_events (and machine.error / machine.estop mark the device as error).
 The kiosk removes events with status accepted or duplicate from its outbox; rejected events must not be retried.
 
@@ -14790,7 +14794,7 @@ export const devicePostEventsBodyEventsMax = 100;
 export const DevicePostEventsBody = zod.object({
   "events": zod.array(zod.object({
   "eventId": zod.string().uuid(),
-  "type": zod.enum(['wash.started', 'wash.progress', 'wash.completed', 'wash.faulted', 'wash.abandoned', 'machine.error', 'machine.estop', 'machine.recovered', 'plc.offline', 'plc.online', 'kiosk.started', 'kiosk.offline_resumed', 'kiosk.config_applied', 'visit.rated', 'stage.started', 'stage.completed', 'stage.paused', 'stage.resumed', 'stage.extended', 'cash.inserted']).describe('stage.\* data = {sequenceNo, source: device|customer, seconds? (extended)}.\ncash.inserted data = {amount, noteId?} from the bill acceptor.\n'),
+  "type": zod.enum(['wash.started', 'wash.progress', 'wash.completed', 'wash.faulted', 'wash.abandoned', 'machine.error', 'machine.estop', 'machine.recovered', 'plc.offline', 'plc.online', 'kiosk.started', 'kiosk.offline_resumed', 'kiosk.config_applied', 'visit.rated', 'stage.started', 'stage.completed', 'stage.paused', 'stage.resumed', 'stage.extended', 'cash.inserted', 'vehicle.exited']).describe('stage.\* data = {sequenceNo, source: device|customer, seconds? (extended)}.\ncash.inserted data = {amount, noteId?} from the bill acceptor.\nvehicle.exited data = {source: machine, waitedSeconds} after the machine reports the bay empty.\n'),
   "occurredAt": zod.coerce.date(),
   "visitId": zod.number().nullish(),
   "severity": zod.enum(['info', 'warning', 'error', 'critical']).optional(),

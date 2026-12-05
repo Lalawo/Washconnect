@@ -26108,6 +26108,10 @@ export const getDevicePostEventsUrl = () => {
 wash.completed: washing -> exited (outcome completed). The visit is closed.
 wash.faulted / wash.abandoned: paid visit (waiting or washing) -> exited and a credit is issued.
 visit.rated: data.stars 1..5, accepted after the visit has exited (replaces QC as customer feedback).
+vehicle.exited: visitId required, occurredAt = when the machine reported the bay empty, data {source: machine,
+  waitedSeconds}. Accepted only for a visit of this device that has exited; exitedAt moves to occurredAt when
+  later than the stored time (never earlier) and a visit event is logged. Status does not change.
+  Rejected with VISIT_REQUIRED, VISIT_NOT_FOUND or VISIT_NOT_FINISHED.
 Other types are stored in device_events (and machine.error / machine.estop mark the device as error).
 The kiosk removes events with status accepted or duplicate from its outbox; rejected events must not be retried.
 

@@ -1465,6 +1465,7 @@ export interface DevicePaymentStatus {
 /**
  * stage.* data = {sequenceNo, source: device|customer, seconds? (extended)}.
 cash.inserted data = {amount, noteId?} from the bill acceptor.
+vehicle.exited data = {source: machine, waitedSeconds} after the machine reports the bay empty.
 
  */
 export type DeviceEventInputType = typeof DeviceEventInputType[keyof typeof DeviceEventInputType];
@@ -1491,6 +1492,7 @@ export const DeviceEventInputType = {
   stageresumed: 'stage.resumed',
   stageextended: 'stage.extended',
   cashinserted: 'cash.inserted',
+  vehicleexited: 'vehicle.exited',
 } as const;
 
 export type DeviceEventInputSeverity = typeof DeviceEventInputSeverity[keyof typeof DeviceEventInputSeverity];
@@ -1509,6 +1511,7 @@ export interface DeviceEventInput {
   eventId: string;
   /** stage.* data = {sequenceNo, source: device|customer, seconds? (extended)}.
   cash.inserted data = {amount, noteId?} from the bill acceptor.
+  vehicle.exited data = {source: machine, waitedSeconds} after the machine reports the bay empty.
    */
   type: DeviceEventInputType;
   occurredAt: string;

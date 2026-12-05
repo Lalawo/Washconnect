@@ -1425,6 +1425,7 @@ const EVENT_MESSAGES: Record<string, string> = {
   "stage.resumed": "Tiếp tục công đoạn.",
   "stage.extended": "Thêm thời gian cho công đoạn.",
   "cash.inserted": "Máy nhận tiền ghi nhận tiền mặt.",
+  "vehicle.exited": "Máy báo xe đã rời khoang.",
 };
 
 type Locked = NonNullable<Awaited<ReturnType<typeof lockSession>>>;
@@ -1618,6 +1619,35 @@ async function applyRating(tx: Tx, device: Device, event: EventInput): Promise<s
   return null;
 }
 
+/**
+ * Machine reports the bay empty after a finished wash. wash.completed already closed the visit and
+ * stamped exitedAt with the completion time; the real leave time replaces it only when later, so an
+ * earlier record is never moved back. The visit status does not change.
+ */
+async function applyVehicleExit(tx: Tx, device: Device, event: EventInput): Promise<string | null> {
+  if (!event.visitId) return "VISIT_REQUIRED";
+  const [session] = await tx.select({ visitId: machineSessionsTable.visitId }).from(machineSessionsTable)
+    .where(and(eq(machineSessionsTable.visitId, event.visitId), eq(machineSessionsTable.deviceId, device.id))).limit(1);
+  if (!session) return "VISIT_NOT_FOUND";
+  const [visit] = await tx.select().from(washVisitsTable).where(eq(washVisitsTable.id, session.visitId)).for("update");
+  if (!visit) return "VISIT_NOT_FOUND";
+  if (visit.status !== "exited") return "VISIT_NOT_FINISHED";
+  const at = eventTime(event.occurredAt);
+  if (!visit.exitedAt || at > visit.exitedAt) {
+    await tx.update(washVisitsTable).set({ exitedAt: at, updatedAt: new Date() }).where(eq(washVisitsTable.id, visit.id));
+  }
+  const waited = Number((event.data as Record<string, unknown> | undefined)?.waitedSeconds);
+  const time = at.toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" });
+  await tx.insert(washVisitEventsTable).values({
+    visitId: visit.id,
+    eventType: "machine_exit",
+    message: `Máy ghi nhận xe rời khoang lúc ${time}${Number.isFinite(waited) && waited >= 0 ? ` (chờ ${Math.round(waited)} giây sau khi rửa xong)` : ""}.`,
+    actorId: SYSTEM_ACTOR,
+    createdAt: at,
+  });
+  return null;
+}
+
 deviceRouter.post("/events", async (req, res): Promise<void> => {
   const parsed = DevicePostEventsBody.safeParse(req.body);
   if (!parsed.success) {
@@ -1641,9 +1671,11 @@ deviceRouter.post("/events", async (req, res): Promise<void> => {
         idempotencyKey: key,
       }).onConflictDoNothing().returning({ id: deviceEventsTable.id });
       if (!inserted) return { eventId: event.eventId, status: "duplicate", error: null };
-      if (event.type.startsWith("wash.") || event.type.startsWith("stage.") || event.type === "visit.rated" || event.type === "cash.inserted") {
+      if (event.type.startsWith("wash.") || event.type.startsWith("stage.") || event.type === "visit.rated" || event.type === "cash.inserted" || event.type === "vehicle.exited") {
         const error = event.type === "visit.rated"
           ? await applyRating(tx, device, event)
+          : event.type === "vehicle.exited"
+            ? await applyVehicleExit(tx, device, event)
           : event.type.startsWith("stage.")
             ? await applyStageEvent(tx, device, event, key)
             : event.type === "cash.inserted"

@@ -21,6 +21,8 @@ Khách chọn gói ── POST /device/visits ──► waiting (chờ trả ti�
 Không có bước kiểm tra chất lượng hay bàn giao: máy báo xong là lượt đóng.
 Khách có thể đánh giá 1–5 sao sau đó (`visit.rated`).
 
+Khi máy tự động báo khoang trống sau lượt rửa (PLC từ "xong" về "sẵn sàng"), kiosk gửi `vehicle.exited` với `visitId`, `occurredAt` là lúc khoang trống và `data {source: "machine", waitedSeconds}`. Máy chủ cập nhật giờ xe ra thực tế (chỉ dời về sau, không bao giờ sớm hơn) và ghi vào lịch sử lượt rửa; trạng thái không đổi. Bị từ chối với `VISIT_REQUIRED`, `VISIT_NOT_FOUND` (không phải lượt của máy này) hoặc `VISIT_NOT_FINISHED` (lượt chưa kết thúc).
+
 ## Cài một kiosk mới
 
 1. Tạo thiết bị (Quản trị → Thiết bị) cho địa điểm, rồi gắn thiết bị vào làn
