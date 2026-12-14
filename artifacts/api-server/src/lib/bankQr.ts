@@ -57,3 +57,37 @@ export function vietQrImageUrl(config: BankQrConfig, amount: number, content: st
   });
   return `https://img.vietqr.io/image/${config.bankBin}-${encodeURIComponent(config.accountNumber)}-compact2.png?${params.toString()}`;
 }
+
+function emv(id: string, value: string) {
+  return `${id}${String(value.length).padStart(2, "0")}${value}`;
+}
+
+function crc16Ccitt(input: string) {
+  let crc = 0xffff;
+  for (const byte of Buffer.from(input, "utf8")) {
+    crc ^= byte << 8;
+    for (let bit = 0; bit < 8; bit += 1) {
+      crc = crc & 0x8000 ? ((crc << 1) ^ 0x1021) & 0xffff : (crc << 1) & 0xffff;
+    }
+  }
+  return crc.toString(16).toUpperCase().padStart(4, "0");
+}
+
+/**
+ * VietQR (NAPAS 247, EMVCo) payload string for a fixed-amount transfer, so a
+ * kiosk can draw the QR itself instead of downloading an image.
+ */
+export function vietQrPayload(config: BankQrConfig, amount: number, content: string) {
+  const beneficiary = emv("00", config.bankBin) + emv("01", config.accountNumber);
+  const merchantAccount = emv("00", "A000000727") + emv("01", beneficiary) + emv("02", "QRIBFTTA");
+  const purpose = asciiUpper(content).replace(/[^A-Z0-9 ]/g, "").slice(0, 25);
+  const body = emv("00", "01")
+    + emv("01", "12")
+    + emv("38", merchantAccount)
+    + emv("53", "704")
+    + emv("54", String(Math.round(amount)))
+    + emv("58", "VN")
+    + emv("62", emv("08", purpose))
+    + "6304";
+  return body + crc16Ccitt(body);
+}

@@ -5,6 +5,1670 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+/**
+ * Whether the kiosk asks for the owner's name and phone when the plate is not registered
+(devices.configuration.kiosk.ownerInfo, default required).
+
+ */
+export type DeviceKioskConfigOwnerInfo = typeof DeviceKioskConfigOwnerInfo[keyof typeof DeviceKioskConfigOwnerInfo];
+
+
+export const DeviceKioskConfigOwnerInfo = {
+  off: 'off',
+  optional: 'optional',
+  required: 'required',
+} as const;
+
+/**
+ * Wash model of the device's bay
+ */
+export type DeviceKioskConfigWashModel = typeof DeviceKioskConfigWashModel[keyof typeof DeviceKioskConfigWashModel];
+
+
+export const DeviceKioskConfigWashModel = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type DeviceKioskConfigDeviceConfiguration = { [key: string]: unknown };
+
+export type DeviceKioskConfigDevice = {
+  id: number;
+  name: string;
+  manufacturer: string;
+  model: string;
+  configuration: DeviceKioskConfigDeviceConfiguration;
+};
+
+/**
+ * @nullable
+ */
+export type DeviceKioskConfigBay = {
+  id: string;
+  code: string;
+  name: string;
+  type: string;
+  status: string;
+} | null;
+
+export type DeviceKioskConfigLocation = {
+  id: string;
+  branchId: number;
+  name: string;
+  /** @nullable */
+  hotline: string | null;
+  timezone: string;
+};
+
+export type DeviceKioskConfigPaymentMethodsItem = typeof DeviceKioskConfigPaymentMethodsItem[keyof typeof DeviceKioskConfigPaymentMethodsItem];
+
+
+export const DeviceKioskConfigPaymentMethodsItem = {
+  vietqr: 'vietqr',
+  momo: 'momo',
+  zalopay: 'zalopay',
+  vnpay: 'vnpay',
+  cash: 'cash',
+} as const;
+
+/**
+ * From devices.configuration.kiosk.cash
+ */
+export type DeviceKioskConfigPaymentCash = {
+  /** Staff confirm cash in the WashConnect operations screen */
+  staff: boolean;
+  /** A bill acceptor on the kiosk reports cash.inserted events */
+  acceptor: boolean;
+};
+
+/**
+ * @nullable
+ */
+export type DeviceKioskConfigPaymentBankAccount = {
+  bankBin: string;
+  bankName: string;
+  accountNumber: string;
+  accountName: string;
+} | null;
+
+export type DeviceKioskConfigPayment = {
+  methods: DeviceKioskConfigPaymentMethodsItem[];
+  /** From devices.configuration.kiosk.cash */
+  cash: DeviceKioskConfigPaymentCash;
+  qrExpiresSeconds: number;
+  /** true when a bank webhook (SePay/Casso) is configured */
+  autoConfirm: boolean;
+  /** @nullable */
+  bankAccount: DeviceKioskConfigPaymentBankAccount;
+};
+
+export type DeviceWorkflowWashModel = typeof DeviceWorkflowWashModel[keyof typeof DeviceWorkflowWashModel];
+
+
+export const DeviceWorkflowWashModel = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type DeviceWorkflowStageControlType = typeof DeviceWorkflowStageControlType[keyof typeof DeviceWorkflowStageControlType];
+
+
+export const DeviceWorkflowStageControlType = {
+  TIMER: 'TIMER',
+  DEVICE: 'DEVICE',
+  MANUAL: 'MANUAL',
+  TIMER_DEVICE: 'TIMER_DEVICE',
+} as const;
+
+/**
+ * advance waits overtimeLimitSeconds (grace) after the target, then moves on
+ */
+export type DeviceWorkflowStageTimeoutAction = typeof DeviceWorkflowStageTimeoutAction[keyof typeof DeviceWorkflowStageTimeoutAction];
+
+
+export const DeviceWorkflowStageTimeoutAction = {
+  advance: 'advance',
+  wait: 'wait',
+  end_session: 'end_session',
+  fault: 'fault',
+} as const;
+
+export type DeviceWorkflowStageConfirmationBy = typeof DeviceWorkflowStageConfirmationBy[keyof typeof DeviceWorkflowStageConfirmationBy];
+
+
+export const DeviceWorkflowStageConfirmationBy = {
+  customer: 'customer',
+  staff: 'staff',
+  any: 'any',
+} as const;
+
+export interface DeviceWorkflowStage {
+  sequenceNo: number;
+  stageCode: string;
+  stageName: string;
+  controlType: DeviceWorkflowStageControlType;
+  /**
+     * Output the kiosk switches on during the stage, e.g. WATER, FOAM, BRUSH
+     * @nullable
+     */
+  deviceFunction: string | null;
+  targetSeconds: number;
+  /** Earliest the customer may finish a timer stage */
+  minSeconds: number;
+  warningBeforeSeconds: number;
+  /** advance waits overtimeLimitSeconds (grace) after the target, then moves on */
+  timeoutAction: DeviceWorkflowStageTimeoutAction;
+  /** @nullable */
+  overtimeLimitSeconds: number | null;
+  autoAdvance: boolean;
+  autoComplete: boolean;
+  confirmationBy: DeviceWorkflowStageConfirmationBy;
+  pauseAllowed: boolean;
+}
+
+export interface DeviceWorkflow {
+  code: string;
+  name: string;
+  washModel: DeviceWorkflowWashModel;
+  version: number;
+  isDefault: boolean;
+  totalSeconds: number;
+  stages: DeviceWorkflowStage[];
+}
+
+export type DeviceWashPackageVehicleType = typeof DeviceWashPackageVehicleType[keyof typeof DeviceWashPackageVehicleType];
+
+
+export const DeviceWashPackageVehicleType = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export interface DeviceWashOption {
+  code: string;
+  name: string;
+  price: number;
+  /**
+     * @minimum 0
+     * @maximum 15
+     */
+  bit: number;
+}
+
+export interface DeviceWashPackage {
+  /** Wash service code */
+  id: string;
+  /**
+     * Workflow run for this package (null = default workflow)
+     * @nullable
+     */
+  workflowCode: string | null;
+  name: string;
+  description: string;
+  vehicleType: DeviceWashPackageVehicleType;
+  price: number;
+  /** @nullable */
+  durationSeconds: number | null;
+  /** @nullable */
+  programId: number | null;
+  steps: string[];
+  sortOrder: number;
+  options: DeviceWashOption[];
+}
+
+export interface DeviceKioskConfig {
+  configVersion: string;
+  /** Whether the kiosk asks for the owner's name and phone when the plate is not registered
+  (devices.configuration.kiosk.ownerInfo, default required).
+   */
+  ownerInfo: DeviceKioskConfigOwnerInfo;
+  /** Wash model of the device's bay */
+  washModel: DeviceKioskConfigWashModel;
+  /** Workflows offered at this bay with inherited stage durations; the default comes first. */
+  workflows: DeviceWorkflow[];
+  serverTime: string;
+  saleEnabled: boolean;
+  /**
+     * SITE_NOT_OPERATING, BAY_NOT_ACTIVE, NO_BAY, SALES_PAUSED, PAYMENT_NOT_CONFIGURED, NO_PACKAGES
+     * @nullable
+     */
+  saleDisabledReason: string | null;
+  device: DeviceKioskConfigDevice;
+  /** @nullable */
+  bay: DeviceKioskConfigBay;
+  location: DeviceKioskConfigLocation;
+  packages: DeviceWashPackage[];
+  payment: DeviceKioskConfigPayment;
+}
+
+export type DeviceHeartbeatInputStatus = typeof DeviceHeartbeatInputStatus[keyof typeof DeviceHeartbeatInputStatus];
+
+
+export const DeviceHeartbeatInputStatus = {
+  online: 'online',
+  busy: 'busy',
+  error: 'error',
+  maintenance: 'maintenance',
+} as const;
+
+export type DeviceHeartbeatInputMachineState = typeof DeviceHeartbeatInputMachineState[keyof typeof DeviceHeartbeatInputMachineState];
+
+
+export const DeviceHeartbeatInputMachineState = {
+  ready: 'ready',
+  positioning: 'positioning',
+  washing: 'washing',
+  completed: 'completed',
+  error: 'error',
+  maintenance: 'maintenance',
+  estop: 'estop',
+  plc_offline: 'plc_offline',
+} as const;
+
+export type DeviceHeartbeatInputMetrics = { [key: string]: unknown };
+
+export interface DeviceHeartbeatInput {
+  status: DeviceHeartbeatInputStatus;
+  machineState?: DeviceHeartbeatInputMachineState;
+  /** @nullable */
+  currentVisitId?: number | null;
+  /** @maxLength 80 */
+  softwareVersion?: string;
+  /** @maxLength 80 */
+  firmwareVersion?: string;
+  /** @minimum 0 */
+  uptimeSeconds?: number;
+  /** @minimum 0 */
+  outboxPending?: number;
+  metrics?: DeviceHeartbeatInputMetrics;
+  sentAt?: string;
+}
+
+export interface DeviceHeartbeatResult {
+  serverTime: string;
+  configVersion: string;
+  pendingCommands: number;
+  saleEnabled: boolean;
+}
+
+export type DeviceCreateVisitInputVehicleType = typeof DeviceCreateVisitInputVehicleType[keyof typeof DeviceCreateVisitInputVehicleType];
+
+
+export const DeviceCreateVisitInputVehicleType = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+/**
+ * anpr = plate taken as read; anpr_corrected = customer edited the plate (plateNumber required);
+manual = typed without ANPR. Defaults to anpr when anprEventId is set, otherwise manual.
+
+ */
+export type DeviceCreateVisitInputPlateSource = typeof DeviceCreateVisitInputPlateSource[keyof typeof DeviceCreateVisitInputPlateSource];
+
+
+export const DeviceCreateVisitInputPlateSource = {
+  anpr: 'anpr',
+  anpr_corrected: 'anpr_corrected',
+  manual: 'manual',
+} as const;
+
+/**
+ * Owner of an unregistered plate, typed on the kiosk. Used only when the visit's plate matches no
+registered vehicle: the customer is found by phone or created, the vehicle and plate history are
+created and the visit is linked. Ignored when the plate is already registered.
+
+ */
+export interface DeviceVehicleOwnerInput {
+  /**
+     * @minLength 2
+     * @maxLength 60
+     */
+  name: string;
+  /** @pattern ^0[0-9]{9}$ */
+  phone: string;
+  /** Must be true (customer agreed to store their data) */
+  consent: boolean;
+}
+
+export interface DeviceCreateVisitInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  packageId: string;
+  /** @maxItems 16 */
+  optionCodes?: string[];
+  /** @minimum 0 */
+  expectedAmount: number;
+  vehicleType?: DeviceCreateVisitInputVehicleType;
+  /**
+     * @maxLength 20
+     * @nullable
+     */
+  plateNumber?: string | null;
+  /**
+     * @maxLength 20
+     * @nullable
+     */
+  customerPhone?: string | null;
+  /** @maxLength 80 */
+  configVersion?: string;
+  /** @maxLength 100 */
+  localSessionId?: string;
+  /**
+     * Choose a workflow offered at this bay; defaults to the package's or the bay's default
+     * @maxLength 50
+     */
+  workflowCode?: string;
+  owner?: DeviceVehicleOwnerInput;
+  /**
+     * Detection from GET /device/anpr/latest that the customer confirmed on screen.
+     * @nullable
+     */
+  anprEventId?: string | null;
+  /** anpr = plate taken as read; anpr_corrected = customer edited the plate (plateNumber required);
+  manual = typed without ANPR. Defaults to anpr when anprEventId is set, otherwise manual.
+   */
+  plateSource?: DeviceCreateVisitInputPlateSource;
+}
+
+export type WashControlType = typeof WashControlType[keyof typeof WashControlType];
+
+
+export const WashControlType = {
+  TIMER: 'TIMER',
+  DEVICE: 'DEVICE',
+  MANUAL: 'MANUAL',
+  TIMER_DEVICE: 'TIMER_DEVICE',
+} as const;
+
+export type WashStageStageCategory = typeof WashStageStageCategory[keyof typeof WashStageStageCategory];
+
+
+export const WashStageStageCategory = {
+  water: 'water',
+  chemical: 'chemical',
+  manual: 'manual',
+  machine: 'machine',
+  positioning: 'positioning',
+  confirmation: 'confirmation',
+  exit: 'exit',
+  other: 'other',
+} as const;
+
+export type WashStageStatus = typeof WashStageStatus[keyof typeof WashStageStatus];
+
+
+export const WashStageStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export interface WashStage {
+  id: string;
+  stageCode: string;
+  stageName: string;
+  stageCategory: WashStageStageCategory;
+  description: string;
+  defaultDurationSec: number;
+  minDurationSec: number;
+  maxDurationSec: number;
+  controlType: WashControlType;
+  requiresDevice: boolean;
+  requiresConfirmation: boolean;
+  autoAdvance: boolean;
+  /** @nullable */
+  deviceFunction: string | null;
+  status: WashStageStatus;
+  updatedAt: string;
+}
+
+export type WashStageInputStageCategory = typeof WashStageInputStageCategory[keyof typeof WashStageInputStageCategory];
+
+
+export const WashStageInputStageCategory = {
+  water: 'water',
+  chemical: 'chemical',
+  manual: 'manual',
+  machine: 'machine',
+  positioning: 'positioning',
+  confirmation: 'confirmation',
+  exit: 'exit',
+  other: 'other',
+} as const;
+
+export interface WashStageInput {
+  /** @pattern ^[A-Z][A-Z0-9_]{1,49}$ */
+  stageCode: string;
+  /**
+     * @minLength 1
+     * @maxLength 150
+     */
+  stageName: string;
+  stageCategory?: WashStageInputStageCategory;
+  /** @maxLength 2000 */
+  description?: string;
+  /**
+     * @minimum 0
+     * @maximum 3600
+     */
+  defaultDurationSec?: number;
+  /**
+     * @minimum 0
+     * @maximum 3600
+     */
+  minDurationSec?: number;
+  /**
+     * @minimum 0
+     * @maximum 3600
+     */
+  maxDurationSec?: number;
+  controlType: WashControlType;
+  requiresDevice?: boolean;
+  requiresConfirmation?: boolean;
+  autoAdvance?: boolean;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  deviceFunction?: string | null;
+}
+
+export type WashStageUpdateStageCategory = typeof WashStageUpdateStageCategory[keyof typeof WashStageUpdateStageCategory];
+
+
+export const WashStageUpdateStageCategory = {
+  water: 'water',
+  chemical: 'chemical',
+  manual: 'manual',
+  machine: 'machine',
+  positioning: 'positioning',
+  confirmation: 'confirmation',
+  exit: 'exit',
+  other: 'other',
+} as const;
+
+export type WashStageUpdateStatus = typeof WashStageUpdateStatus[keyof typeof WashStageUpdateStatus];
+
+
+export const WashStageUpdateStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export interface WashStageUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 150
+     */
+  stageName?: string;
+  stageCategory?: WashStageUpdateStageCategory;
+  /** @maxLength 2000 */
+  description?: string;
+  /**
+     * @minimum 0
+     * @maximum 3600
+     */
+  defaultDurationSec?: number;
+  /**
+     * @minimum 0
+     * @maximum 3600
+     */
+  minDurationSec?: number;
+  /**
+     * @minimum 0
+     * @maximum 3600
+     */
+  maxDurationSec?: number;
+  controlType?: WashControlType;
+  requiresDevice?: boolean;
+  requiresConfirmation?: boolean;
+  autoAdvance?: boolean;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  deviceFunction?: string | null;
+  status?: WashStageUpdateStatus;
+}
+
+export type WashWorkflowStageConfigDurationMode = typeof WashWorkflowStageConfigDurationMode[keyof typeof WashWorkflowStageConfigDurationMode];
+
+
+export const WashWorkflowStageConfigDurationMode = {
+  FIXED: 'FIXED',
+  RANGE: 'RANGE',
+  MANUAL: 'MANUAL',
+} as const;
+
+export type WashWorkflowStageConfigConfirmationBy = typeof WashWorkflowStageConfigConfirmationBy[keyof typeof WashWorkflowStageConfigConfirmationBy];
+
+
+export const WashWorkflowStageConfigConfirmationBy = {
+  customer: 'customer',
+  staff: 'staff',
+  any: 'any',
+} as const;
+
+export type WashWorkflowStageConfigTimeoutAction = typeof WashWorkflowStageConfigTimeoutAction[keyof typeof WashWorkflowStageConfigTimeoutAction];
+
+
+export const WashWorkflowStageConfigTimeoutAction = {
+  advance: 'advance',
+  wait: 'wait',
+  end_session: 'end_session',
+  fault: 'fault',
+} as const;
+
+export interface WashWorkflowStageConfig {
+  sequenceNo: number;
+  stageCode: string;
+  stageName: string;
+  durationMode: WashWorkflowStageConfigDurationMode;
+  targetDurationSec: number;
+  minDurationSec: number;
+  maxDurationSec: number;
+  countdownEnabled: boolean;
+  autoStart: boolean;
+  autoComplete: boolean;
+  autoAdvance: boolean;
+  requiresConfirmation: boolean;
+  confirmationBy: WashWorkflowStageConfigConfirmationBy;
+  controlType: WashControlType;
+  /** @nullable */
+  deviceFunction: string | null;
+  warningBeforeSec: number;
+  timeoutAction: WashWorkflowStageConfigTimeoutAction;
+  pauseAllowed: boolean;
+  /** @nullable */
+  overtimeLimitSec: number | null;
+}
+
+export type WashWorkflowStageInputDurationMode = typeof WashWorkflowStageInputDurationMode[keyof typeof WashWorkflowStageInputDurationMode];
+
+
+export const WashWorkflowStageInputDurationMode = {
+  FIXED: 'FIXED',
+  RANGE: 'RANGE',
+  MANUAL: 'MANUAL',
+} as const;
+
+export type WashWorkflowStageInputConfirmationBy = typeof WashWorkflowStageInputConfirmationBy[keyof typeof WashWorkflowStageInputConfirmationBy];
+
+
+export const WashWorkflowStageInputConfirmationBy = {
+  customer: 'customer',
+  staff: 'staff',
+  any: 'any',
+} as const;
+
+export type WashWorkflowStageInputTimeoutAction = typeof WashWorkflowStageInputTimeoutAction[keyof typeof WashWorkflowStageInputTimeoutAction];
+
+
+export const WashWorkflowStageInputTimeoutAction = {
+  advance: 'advance',
+  wait: 'wait',
+  end_session: 'end_session',
+  fault: 'fault',
+} as const;
+
+export interface WashWorkflowStageInput {
+  /** @maxLength 50 */
+  stageCode: string;
+  /**
+     * Defaults to the stage master name
+     * @maxLength 150
+     */
+  stageName?: string;
+  durationMode?: WashWorkflowStageInputDurationMode;
+  /**
+     * @minimum 0
+     * @maximum 3600
+     */
+  targetDurationSec: number;
+  /**
+     * @minimum 0
+     * @maximum 3600
+     */
+  minDurationSec?: number;
+  /**
+     * @minimum 0
+     * @maximum 3600
+     */
+  maxDurationSec?: number;
+  countdownEnabled?: boolean;
+  autoStart?: boolean;
+  autoComplete?: boolean;
+  autoAdvance?: boolean;
+  requiresConfirmation?: boolean;
+  confirmationBy?: WashWorkflowStageInputConfirmationBy;
+  controlType?: WashControlType;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  deviceFunction?: string | null;
+  /**
+     * @minimum 0
+     * @maximum 600
+     */
+  warningBeforeSec?: number;
+  timeoutAction?: WashWorkflowStageInputTimeoutAction;
+  pauseAllowed?: boolean;
+  /**
+     * @minimum 0
+     * @maximum 3600
+     * @nullable
+     */
+  overtimeLimitSec?: number | null;
+}
+
+export interface WashWorkflowStagesInput {
+  /** @maxLength 150 */
+  versionName?: string;
+  /** @maxLength 2000 */
+  changeNote?: string;
+  /**
+     * @minItems 1
+     * @maxItems 30
+     */
+  stages: WashWorkflowStageInput[];
+}
+
+export type WashWorkflowVersionStatus = typeof WashWorkflowVersionStatus[keyof typeof WashWorkflowVersionStatus];
+
+
+export const WashWorkflowVersionStatus = {
+  draft: 'draft',
+  published: 'published',
+  retired: 'retired',
+} as const;
+
+export interface WashWorkflowVersion {
+  id: string;
+  workflowId: string;
+  versionNo: number;
+  versionName: string;
+  status: WashWorkflowVersionStatus;
+  totalTargetDurationSec: number;
+  changeNote: string;
+  /** @nullable */
+  publishedAt: string | null;
+  createdAt: string;
+  stages: WashWorkflowStageConfig[];
+}
+
+export type WashWorkflowWashModel = typeof WashWorkflowWashModel[keyof typeof WashWorkflowWashModel];
+
+
+export const WashWorkflowWashModel = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type WashWorkflowStatus = typeof WashWorkflowStatus[keyof typeof WashWorkflowStatus];
+
+
+export const WashWorkflowStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export interface WashWorkflow {
+  id: string;
+  workflowCode: string;
+  workflowName: string;
+  washModel: WashWorkflowWashModel;
+  description: string;
+  allowManualOverride: boolean;
+  status: WashWorkflowStatus;
+  /** @nullable */
+  publishedVersion: number | null;
+  /** @nullable */
+  draftVersionId: string | null;
+  /** @nullable */
+  totalTargetDurationSec: number | null;
+}
+
+export type WashWorkflowInputWashModel = typeof WashWorkflowInputWashModel[keyof typeof WashWorkflowInputWashModel];
+
+
+export const WashWorkflowInputWashModel = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export interface WashWorkflowInput {
+  /** @pattern ^[A-Z0-9][A-Z0-9_-]{1,49}$ */
+  workflowCode: string;
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  workflowName: string;
+  washModel: WashWorkflowInputWashModel;
+  /** @maxLength 2000 */
+  description?: string;
+  allowManualOverride?: boolean;
+  /** Copy the published stages of this workflow into the first draft */
+  cloneFromWorkflowCode?: string;
+}
+
+export type WashWorkflowUpdateStatus = typeof WashWorkflowUpdateStatus[keyof typeof WashWorkflowUpdateStatus];
+
+
+export const WashWorkflowUpdateStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export interface WashWorkflowUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 200
+     */
+  workflowName?: string;
+  /** @maxLength 2000 */
+  description?: string;
+  allowManualOverride?: boolean;
+  status?: WashWorkflowUpdateStatus;
+}
+
+export interface WashWorkflowDetail {
+  workflow: WashWorkflow;
+  versions: WashWorkflowVersion[];
+}
+
+export interface WashStageDurationOverride {
+  stageCode: string;
+  /**
+     * @minimum 0
+     * @maximum 3600
+     */
+  targetDurationSec: number;
+  /** @maxLength 500 */
+  reason: string;
+}
+
+export interface WashStageDurationOverridesInput {
+  /** @maxItems 30 */
+  overrides: WashStageDurationOverride[];
+}
+
+export type WashWorkflowAssignmentWashModel = typeof WashWorkflowAssignmentWashModel[keyof typeof WashWorkflowAssignmentWashModel];
+
+
+export const WashWorkflowAssignmentWashModel = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type WashWorkflowAssignmentScopeType = typeof WashWorkflowAssignmentScopeType[keyof typeof WashWorkflowAssignmentScopeType];
+
+
+export const WashWorkflowAssignmentScopeType = {
+  PLATFORM: 'PLATFORM',
+  PARTNER: 'PARTNER',
+  SITE: 'SITE',
+} as const;
+
+export type WashWorkflowAssignmentStatus = typeof WashWorkflowAssignmentStatus[keyof typeof WashWorkflowAssignmentStatus];
+
+
+export const WashWorkflowAssignmentStatus = {
+  pending_approval: 'pending_approval',
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export interface WashWorkflowAssignment {
+  id: string;
+  workflowId: string;
+  workflowCode: string;
+  workflowName: string;
+  washModel: WashWorkflowAssignmentWashModel;
+  /** @nullable */
+  pinnedVersionId: string | null;
+  scopeType: WashWorkflowAssignmentScopeType;
+  /** @nullable */
+  partnerId: string | null;
+  /** @nullable */
+  locationId: string | null;
+  isDefault: boolean;
+  allowOverride: boolean;
+  maxAdjustmentPercent: number;
+  effectiveFrom: string;
+  /** @nullable */
+  effectiveTo: string | null;
+  status: WashWorkflowAssignmentStatus;
+  /** @nullable */
+  approvedAt: string | null;
+  overrides: WashStageDurationOverride[];
+}
+
+export type WashWorkflowAssignmentInputScopeType = typeof WashWorkflowAssignmentInputScopeType[keyof typeof WashWorkflowAssignmentInputScopeType];
+
+
+export const WashWorkflowAssignmentInputScopeType = {
+  PLATFORM: 'PLATFORM',
+  PARTNER: 'PARTNER',
+  SITE: 'SITE',
+} as const;
+
+export interface WashWorkflowAssignmentInput {
+  workflowCode: string;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  pinnedVersionNo?: number | null;
+  scopeType: WashWorkflowAssignmentInputScopeType;
+  /** @nullable */
+  partnerId?: string | null;
+  /** @nullable */
+  locationId?: string | null;
+  isDefault?: boolean;
+  allowOverride?: boolean;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  maxAdjustmentPercent?: number;
+  effectiveFrom?: string;
+  /** @nullable */
+  effectiveTo?: string | null;
+}
+
+export type WashWorkflowAssignmentUpdateStatus = typeof WashWorkflowAssignmentUpdateStatus[keyof typeof WashWorkflowAssignmentUpdateStatus];
+
+
+export const WashWorkflowAssignmentUpdateStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export interface WashWorkflowAssignmentUpdate {
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  pinnedVersionNo?: number | null;
+  isDefault?: boolean;
+  allowOverride?: boolean;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  maxAdjustmentPercent?: number;
+  /** @nullable */
+  effectiveTo?: string | null;
+  status?: WashWorkflowAssignmentUpdateStatus;
+}
+
+export type EffectiveWashWorkflowStageDurationSource = typeof EffectiveWashWorkflowStageDurationSource[keyof typeof EffectiveWashWorkflowStageDurationSource];
+
+
+export const EffectiveWashWorkflowStageDurationSource = {
+  VERSION: 'VERSION',
+  PARTNER: 'PARTNER',
+  SITE: 'SITE',
+} as const;
+
+export interface EffectiveWashWorkflowStage {
+  sequenceNo: number;
+  stageCode: string;
+  stageName: string;
+  controlType: WashControlType;
+  baseTargetSeconds: number;
+  targetSeconds: number;
+  minSeconds: number;
+  maxSeconds: number;
+  durationSource: EffectiveWashWorkflowStageDurationSource;
+}
+
+export type EffectiveWashWorkflowWashModel = typeof EffectiveWashWorkflowWashModel[keyof typeof EffectiveWashWorkflowWashModel];
+
+
+export const EffectiveWashWorkflowWashModel = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type EffectiveWashWorkflowAssignmentScope = typeof EffectiveWashWorkflowAssignmentScope[keyof typeof EffectiveWashWorkflowAssignmentScope];
+
+
+export const EffectiveWashWorkflowAssignmentScope = {
+  PLATFORM: 'PLATFORM',
+  PARTNER: 'PARTNER',
+  SITE: 'SITE',
+} as const;
+
+export interface EffectiveWashWorkflow {
+  code: string;
+  name: string;
+  washModel: EffectiveWashWorkflowWashModel;
+  version: number;
+  isDefault: boolean;
+  assignmentScope: EffectiveWashWorkflowAssignmentScope;
+  totalSeconds: number;
+  stages: EffectiveWashWorkflowStage[];
+}
+
+/**
+ * @nullable
+ */
+export type WashMonitorSessionAlert = typeof WashMonitorSessionAlert[keyof typeof WashMonitorSessionAlert] | null;
+
+
+export const WashMonitorSessionAlert = {
+  warning: 'warning',
+  overtime: 'overtime',
+  waiting_staff: 'waiting_staff',
+  waiting_payment: 'waiting_payment',
+} as const;
+
+export type DeviceSessionStepControlType = typeof DeviceSessionStepControlType[keyof typeof DeviceSessionStepControlType];
+
+
+export const DeviceSessionStepControlType = {
+  TIMER: 'TIMER',
+  DEVICE: 'DEVICE',
+  MANUAL: 'MANUAL',
+  TIMER_DEVICE: 'TIMER_DEVICE',
+} as const;
+
+export type DeviceSessionStepStatus = typeof DeviceSessionStepStatus[keyof typeof DeviceSessionStepStatus];
+
+
+export const DeviceSessionStepStatus = {
+  pending: 'pending',
+  running: 'running',
+  paused: 'paused',
+  completed: 'completed',
+  skipped: 'skipped',
+  timed_out: 'timed_out',
+  failed: 'failed',
+} as const;
+
+export type DeviceSessionStepTimeoutAction = typeof DeviceSessionStepTimeoutAction[keyof typeof DeviceSessionStepTimeoutAction];
+
+
+export const DeviceSessionStepTimeoutAction = {
+  advance: 'advance',
+  wait: 'wait',
+  end_session: 'end_session',
+  fault: 'fault',
+} as const;
+
+/**
+ * @nullable
+ */
+export type DeviceSessionStepPhase = typeof DeviceSessionStepPhase[keyof typeof DeviceSessionStepPhase] | null;
+
+
+export const DeviceSessionStepPhase = {
+  running: 'running',
+  warning: 'warning',
+  overtime: 'overtime',
+} as const;
+
+/**
+ * @nullable
+ */
+export type DeviceSessionStepCompletionSource = typeof DeviceSessionStepCompletionSource[keyof typeof DeviceSessionStepCompletionSource] | null;
+
+
+export const DeviceSessionStepCompletionSource = {
+  timer: 'timer',
+  device: 'device',
+  customer: 'customer',
+  staff: 'staff',
+  system: 'system',
+} as const;
+
+export interface DeviceSessionStep {
+  sequenceNo: number;
+  stageCode: string;
+  stageName: string;
+  controlType: DeviceSessionStepControlType;
+  /** @nullable */
+  deviceFunction: string | null;
+  status: DeviceSessionStepStatus;
+  /** Target including extensions */
+  targetSeconds: number;
+  minSeconds: number;
+  timeoutAction: DeviceSessionStepTimeoutAction;
+  /** @nullable */
+  overtimeLimitSeconds: number | null;
+  elapsedSeconds: number;
+  /** Negative when in overtime */
+  remainingSeconds: number;
+  /** @nullable */
+  phase: DeviceSessionStepPhase;
+  /** @nullable */
+  startedAt: string | null;
+  /** @nullable */
+  completedAt: string | null;
+  /** @nullable */
+  completionSource: DeviceSessionStepCompletionSource;
+  /** The customer may press "done" now */
+  canComplete: boolean;
+  canPause: boolean;
+}
+
+export interface WashMonitorSession {
+  sessionId: string;
+  visitId: number;
+  visitCode: string;
+  /** @nullable */
+  plateNumber: string | null;
+  /** @nullable */
+  bayCode: string | null;
+  /** @nullable */
+  bayName: string | null;
+  /** @nullable */
+  washModel: string | null;
+  /** @nullable */
+  workflowCode: string | null;
+  sessionStatus: string;
+  paymentStatus: string;
+  /** @nullable */
+  currentStep: number | null;
+  steps: DeviceSessionStep[];
+  /** @nullable */
+  startedAt: string | null;
+  elapsedSeconds: number;
+  /** @nullable */
+  deviceStatus: string | null;
+  /** @nullable */
+  alert: WashMonitorSessionAlert;
+}
+
+export interface WashMonitor {
+  serverTime: string;
+  sessions: WashMonitorSession[];
+}
+
+export type WashStepConfirmInputAction = typeof WashStepConfirmInputAction[keyof typeof WashStepConfirmInputAction];
+
+
+export const WashStepConfirmInputAction = {
+  complete: 'complete',
+  skip: 'skip',
+  override: 'override',
+  pause: 'pause',
+  resume: 'resume',
+  extend: 'extend',
+} as const;
+
+export interface WashStepConfirmInput {
+  action: WashStepConfirmInputAction;
+  /**
+     * Required for override and skip
+     * @maxLength 500
+     */
+  reason?: string;
+  /**
+     * For extend
+     * @minimum 1
+     * @maximum 600
+     */
+  seconds?: number;
+}
+
+export interface WashStagePerformanceRow {
+  workflowCode: string;
+  stageCode: string;
+  stageName: string;
+  sessions: number;
+  standardSeconds: number;
+  /** @nullable */
+  averageActualSeconds: number | null;
+  /** @nullable */
+  varianceSeconds: number | null;
+  /** Share of finished steps that ran over their target (0..1) */
+  overtimeRate: number;
+  /** Share of steps completed (not skipped */
+  completionRate: number;
+}
+
+export type DeviceAnprEventInputDirection = typeof DeviceAnprEventInputDirection[keyof typeof DeviceAnprEventInputDirection];
+
+
+export const DeviceAnprEventInputDirection = {
+  entry: 'entry',
+  exit: 'exit',
+} as const;
+
+export interface DeviceAnprEventInput {
+  /**
+     * Camera-side id; repeating it is idempotent
+     * @minLength 1
+     * @maxLength 100
+     */
+  externalEventId: string;
+  /**
+     * @minLength 1
+     * @maxLength 32
+     */
+  rawPlate: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  confidence: number;
+  capturedAt: string;
+  direction?: DeviceAnprEventInputDirection;
+  /** @maxLength 40 */
+  laneCode?: string;
+  /**
+     * Used when the sending device is not assigned to a bay
+     * @maxLength 40
+     */
+  bayCode?: string;
+  /** @maxLength 40 */
+  vehicleCategory?: string;
+}
+
+export type DeviceAnprDetectionDirection = typeof DeviceAnprDetectionDirection[keyof typeof DeviceAnprDetectionDirection];
+
+
+export const DeviceAnprDetectionDirection = {
+  entry: 'entry',
+  exit: 'exit',
+} as const;
+
+/**
+ * @nullable
+ */
+export type DeviceAnprDetectionVehicle = {
+  id: number;
+  /** @nullable */
+  vehicleType: string | null;
+} | null;
+
+/**
+ * @nullable
+ */
+export type DeviceAnprDetectionCustomer = {
+  id: string;
+  /** Masked name */
+  displayName: string;
+  /** @nullable */
+  tier: string | null;
+  /**
+     * e.g. "090****567"
+     * @nullable
+     */
+  phoneMasked: string | null;
+} | null;
+
+export interface DeviceAnprDetection {
+  eventId: string;
+  /** Normalized plate (letters and digits only) */
+  plateNumber: string;
+  /** Plate formatted for display */
+  displayPlate: string;
+  confidence: number;
+  capturedAt: string;
+  direction: DeviceAnprDetectionDirection;
+  /** True when confidence is below devices.configuration.kiosk.anprConfirmBelow (default 90). */
+  needsConfirmation: boolean;
+  /** @nullable */
+  vehicle: DeviceAnprDetectionVehicle;
+  /** @nullable */
+  customer: DeviceAnprDetectionCustomer;
+}
+
+export interface DeviceAnprLatest {
+  detection: DeviceAnprDetection | null;
+}
+
+export type DeviceCancelVisitInputReason = typeof DeviceCancelVisitInputReason[keyof typeof DeviceCancelVisitInputReason];
+
+
+export const DeviceCancelVisitInputReason = {
+  payment_timeout: 'payment_timeout',
+  customer_cancelled: 'customer_cancelled',
+  machine_unavailable: 'machine_unavailable',
+} as const;
+
+export interface DeviceCancelVisitInput {
+  reason?: DeviceCancelVisitInputReason;
+}
+
+export type DevicePaymentIntentInputMethod = typeof DevicePaymentIntentInputMethod[keyof typeof DevicePaymentIntentInputMethod];
+
+
+export const DevicePaymentIntentInputMethod = {
+  vietqr: 'vietqr',
+  momo: 'momo',
+  zalopay: 'zalopay',
+  vnpay: 'vnpay',
+  cash: 'cash',
+} as const;
+
+export interface DevicePaymentIntentInput {
+  method: DevicePaymentIntentInputMethod;
+}
+
+export type DevicePaymentQrMethod = typeof DevicePaymentQrMethod[keyof typeof DevicePaymentQrMethod];
+
+
+export const DevicePaymentQrMethod = {
+  vietqr: 'vietqr',
+  momo: 'momo',
+  zalopay: 'zalopay',
+  vnpay: 'vnpay',
+  cash: 'cash',
+} as const;
+
+export interface DevicePaymentQr {
+  method: DevicePaymentQrMethod;
+  /** Total reported by the bill acceptor so far (0 unless method is cash) */
+  cashReceived: number;
+  /** Bank memo for VietQR: WC<visitId> */
+  transferContent: string;
+  amount: number;
+  /**
+     * String to render as QR (EMVCo VietQR
+     * @nullable
+     */
+  qrString: string | null;
+  /** @nullable */
+  qrImageUrl: string | null;
+  /** @nullable */
+  deeplink: string | null;
+  /** @nullable */
+  providerRef: string | null;
+  expiresAt: string;
+  /** @nullable */
+  bankName: string | null;
+  /** @nullable */
+  accountNumber: string | null;
+  /** @nullable */
+  accountName: string | null;
+}
+
+export type DeviceVisitStatus = typeof DeviceVisitStatus[keyof typeof DeviceVisitStatus];
+
+
+export const DeviceVisitStatus = {
+  waiting: 'waiting',
+  washing: 'washing',
+  exited: 'exited',
+  cancelled: 'cancelled',
+} as const;
+
+/**
+ * @nullable
+ */
+export type DeviceVisitOutcome = typeof DeviceVisitOutcome[keyof typeof DeviceVisitOutcome] | null;
+
+
+export const DeviceVisitOutcome = {
+  completed: 'completed',
+  faulted: 'faulted',
+  abandoned: 'abandoned',
+  timed_out: 'timed_out',
+} as const;
+
+export type DeviceVisitWashMode = typeof DeviceVisitWashMode[keyof typeof DeviceVisitWashMode];
+
+
+export const DeviceVisitWashMode = {
+  automatic: 'automatic',
+  self: 'self',
+} as const;
+
+/**
+ * @nullable
+ */
+export type DeviceVisitWashModel = typeof DeviceVisitWashModel[keyof typeof DeviceVisitWashModel] | null;
+
+
+export const DeviceVisitWashModel = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+/**
+ * @nullable
+ */
+export type DeviceVisitWorkflow = {
+  code: string;
+  name: string;
+  version: number;
+} | null;
+
+export type DeviceVisitOrderPaymentStatus = typeof DeviceVisitOrderPaymentStatus[keyof typeof DeviceVisitOrderPaymentStatus];
+
+
+export const DeviceVisitOrderPaymentStatus = {
+  unpaid: 'unpaid',
+  paid: 'paid',
+  refunded: 'refunded',
+  credited: 'credited',
+} as const;
+
+export type DeviceVisitOrder = {
+  id: number;
+  amount: number;
+  paymentStatus: DeviceVisitOrderPaymentStatus;
+};
+
+export interface DeviceVisit {
+  id: number;
+  /** WC<visitId> */
+  code: string;
+  status: DeviceVisitStatus;
+  /** @nullable */
+  outcome: DeviceVisitOutcome;
+  washMode: DeviceVisitWashMode;
+  /** @nullable */
+  washModel: DeviceVisitWashModel;
+  /** @nullable */
+  workflow: DeviceVisitWorkflow;
+  /** Server clock; render countdowns from remainingSeconds relative to this */
+  serverTime: string;
+  /**
+     * sequenceNo of the running or paused step
+     * @nullable
+     */
+  currentStep: number | null;
+  steps: DeviceSessionStep[];
+  packageId: string;
+  optionCodes: string[];
+  /** @nullable */
+  programId: number | null;
+  optionsMask: number;
+  /** @nullable */
+  plateNumber: string | null;
+  order: DeviceVisitOrder;
+  payment: DevicePaymentQr;
+  createdAt: string;
+  /** @nullable */
+  startedAt: string | null;
+  /** @nullable */
+  exitedAt: string | null;
+}
+
+export type DevicePaymentStatusVisitStatus = typeof DevicePaymentStatusVisitStatus[keyof typeof DevicePaymentStatusVisitStatus];
+
+
+export const DevicePaymentStatusVisitStatus = {
+  waiting: 'waiting',
+  washing: 'washing',
+  exited: 'exited',
+  cancelled: 'cancelled',
+} as const;
+
+export type DevicePaymentStatusPaymentStatus = typeof DevicePaymentStatusPaymentStatus[keyof typeof DevicePaymentStatusPaymentStatus];
+
+
+export const DevicePaymentStatusPaymentStatus = {
+  unpaid: 'unpaid',
+  paid: 'paid',
+  refunded: 'refunded',
+  credited: 'credited',
+} as const;
+
+/**
+ * @nullable
+ */
+export type DevicePaymentStatusConfirmedBy = typeof DevicePaymentStatusConfirmedBy[keyof typeof DevicePaymentStatusConfirmedBy] | null;
+
+
+export const DevicePaymentStatusConfirmedBy = {
+  webhook: 'webhook',
+  staff: 'staff',
+  wallet: 'wallet',
+  momo: 'momo',
+  zalopay: 'zalopay',
+  vnpay: 'vnpay',
+  cash_acceptor: 'cash_acceptor',
+} as const;
+
+/**
+ * @nullable
+ */
+export type DevicePaymentStatusPaidMethod = typeof DevicePaymentStatusPaidMethod[keyof typeof DevicePaymentStatusPaidMethod] | null;
+
+
+export const DevicePaymentStatusPaidMethod = {
+  vietqr: 'vietqr',
+  momo: 'momo',
+  zalopay: 'zalopay',
+  vnpay: 'vnpay',
+  cash: 'cash',
+} as const;
+
+export interface DevicePaymentStatus {
+  visitId: number;
+  visitStatus: DevicePaymentStatusVisitStatus;
+  paymentStatus: DevicePaymentStatusPaymentStatus;
+  paidAmount: number;
+  /** @nullable */
+  paidAt: string | null;
+  /** @nullable */
+  confirmedBy: DevicePaymentStatusConfirmedBy;
+  /** @nullable */
+  paidMethod: DevicePaymentStatusPaidMethod;
+  expiresAt: string;
+  /** Total reported by the bill acceptor so far */
+  cashReceived: number;
+}
+
+/**
+ * stage.* data = {sequenceNo, source: device|customer, seconds? (extended)}.
+cash.inserted data = {amount, noteId?} from the bill acceptor.
+vehicle.exited data = {source: machine, waitedSeconds} after the machine reports the bay empty.
+
+ */
+export type DeviceEventInputType = typeof DeviceEventInputType[keyof typeof DeviceEventInputType];
+
+
+export const DeviceEventInputType = {
+  washstarted: 'wash.started',
+  washprogress: 'wash.progress',
+  washcompleted: 'wash.completed',
+  washfaulted: 'wash.faulted',
+  washabandoned: 'wash.abandoned',
+  machineerror: 'machine.error',
+  machineestop: 'machine.estop',
+  machinerecovered: 'machine.recovered',
+  plcoffline: 'plc.offline',
+  plconline: 'plc.online',
+  kioskstarted: 'kiosk.started',
+  kioskoffline_resumed: 'kiosk.offline_resumed',
+  kioskconfig_applied: 'kiosk.config_applied',
+  visitrated: 'visit.rated',
+  stagestarted: 'stage.started',
+  stagecompleted: 'stage.completed',
+  stagepaused: 'stage.paused',
+  stageresumed: 'stage.resumed',
+  stageextended: 'stage.extended',
+  cashinserted: 'cash.inserted',
+  vehicleexited: 'vehicle.exited',
+} as const;
+
+export type DeviceEventInputSeverity = typeof DeviceEventInputSeverity[keyof typeof DeviceEventInputSeverity];
+
+
+export const DeviceEventInputSeverity = {
+  info: 'info',
+  warning: 'warning',
+  error: 'error',
+  critical: 'critical',
+} as const;
+
+export type DeviceEventInputData = { [key: string]: unknown };
+
+export interface DeviceEventInput {
+  eventId: string;
+  /** stage.* data = {sequenceNo, source: device|customer, seconds? (extended)}.
+  cash.inserted data = {amount, noteId?} from the bill acceptor.
+  vehicle.exited data = {source: machine, waitedSeconds} after the machine reports the bay empty.
+   */
+  type: DeviceEventInputType;
+  occurredAt: string;
+  /** @nullable */
+  visitId?: number | null;
+  severity?: DeviceEventInputSeverity;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  errorCode?: string | null;
+  /**
+     * @maxLength 500
+     * @nullable
+     */
+  message?: string | null;
+  data?: DeviceEventInputData;
+}
+
+export interface DeviceEventBatch {
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  events: DeviceEventInput[];
+}
+
+export type DeviceEventBatchResultResultsItemStatus = typeof DeviceEventBatchResultResultsItemStatus[keyof typeof DeviceEventBatchResultResultsItemStatus];
+
+
+export const DeviceEventBatchResultResultsItemStatus = {
+  accepted: 'accepted',
+  duplicate: 'duplicate',
+  rejected: 'rejected',
+} as const;
+
+export type DeviceEventBatchResultResultsItem = {
+  eventId: string;
+  status: DeviceEventBatchResultResultsItemStatus;
+  /** @nullable */
+  error: string | null;
+};
+
+export interface DeviceEventBatchResult {
+  results: DeviceEventBatchResultResultsItem[];
+}
+
+export type MachineCommandType = typeof MachineCommandType[keyof typeof MachineCommandType];
+
+
+export const MachineCommandType = {
+  pause_sales: 'pause_sales',
+  resume_sales: 'resume_sales',
+  test_program: 'test_program',
+  reset_error: 'reset_error',
+  restart_app: 'restart_app',
+  reload_config: 'reload_config',
+} as const;
+
+export type MachineCommandInputPayload = { [key: string]: unknown };
+
+export interface MachineCommandInput {
+  type: MachineCommandType;
+  payload?: MachineCommandInputPayload;
+  /**
+     * @minimum 10
+     * @maximum 86400
+     */
+  ttlSeconds?: number;
+}
+
+export type MachineCommandPayload = { [key: string]: unknown };
+
+export type MachineCommandStatus = typeof MachineCommandStatus[keyof typeof MachineCommandStatus];
+
+
+export const MachineCommandStatus = {
+  queued: 'queued',
+  sent: 'sent',
+  acknowledged: 'acknowledged',
+  verified: 'verified',
+  failed: 'failed',
+  rejected: 'rejected',
+  expired: 'expired',
+} as const;
+
+export interface MachineCommand {
+  id: string;
+  deviceId: number;
+  type: MachineCommandType;
+  payload: MachineCommandPayload;
+  status: MachineCommandStatus;
+  /** @nullable */
+  message: string | null;
+  createdAt: string;
+  expiresAt: string;
+  /** @nullable */
+  sentAt: string | null;
+  /** @nullable */
+  acknowledgedAt: string | null;
+  /** @nullable */
+  completedAt: string | null;
+}
+
+export interface DeviceCommandList {
+  commands: MachineCommand[];
+}
+
+export type DeviceCommandAckInputStatus = typeof DeviceCommandAckInputStatus[keyof typeof DeviceCommandAckInputStatus];
+
+
+export const DeviceCommandAckInputStatus = {
+  acknowledged: 'acknowledged',
+  verified: 'verified',
+  failed: 'failed',
+  rejected: 'rejected',
+} as const;
+
+export type DeviceCommandAckInputResult = { [key: string]: unknown };
+
+export interface DeviceCommandAckInput {
+  status: DeviceCommandAckInputStatus;
+  /** @maxLength 500 */
+  message?: string;
+  result?: DeviceCommandAckInputResult;
+}
+
+export interface DeviceCredentialInput {
+  /** @maxLength 120 */
+  label?: string;
+}
+
+export interface DeviceCredential {
+  id: string;
+  deviceId: number;
+  /** @nullable */
+  label: string | null;
+  prefix: string;
+  createdAt: string;
+  /** @nullable */
+  lastUsedAt: string | null;
+  /** @nullable */
+  revokedAt: string | null;
+}
+
+export type IssuedDeviceCredential = DeviceCredential & {
+  /** Shown once. Store it on the kiosk. */
+  token: string;
+};
+
+export interface ProviderCallbackPayload { [key: string]: unknown }
+
+export interface PaymentWebhookAck {
+  success: boolean;
+  processed?: number;
+}
+
 export type SiteLaunchDecisionInputAction = typeof SiteLaunchDecisionInputAction[keyof typeof SiteLaunchDecisionInputAction];
 
 
@@ -10443,6 +12107,57 @@ export type ListWardsParams = {
 districtId: string;
 };
 
+export type ListWashWorkflowsParams = {
+washModel?: ListWashWorkflowsWashModel;
+};
+
+export type ListWashWorkflowsWashModel = typeof ListWashWorkflowsWashModel[keyof typeof ListWashWorkflowsWashModel];
+
+
+export const ListWashWorkflowsWashModel = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type ListWashWorkflowAssignmentsParams = {
+partnerId?: string;
+locationId?: string;
+status?: ListWashWorkflowAssignmentsStatus;
+};
+
+export type ListWashWorkflowAssignmentsStatus = typeof ListWashWorkflowAssignmentsStatus[keyof typeof ListWashWorkflowAssignmentsStatus];
+
+
+export const ListWashWorkflowAssignmentsStatus = {
+  pending_approval: 'pending_approval',
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export type GetEffectiveWashWorkflowsParams = {
+locationId: string;
+washModel: GetEffectiveWashWorkflowsWashModel;
+};
+
+export type GetEffectiveWashWorkflowsWashModel = typeof GetEffectiveWashWorkflowsWashModel[keyof typeof GetEffectiveWashWorkflowsWashModel];
+
+
+export const GetEffectiveWashWorkflowsWashModel = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type GetWashStagePerformanceParams = {
+from?: string;
+to?: string;
+locationId?: string;
+workflowCode?: string;
+};
+
+export type GetWashMonitorParams = {
+locationId: string;
+};
+
 export type ListPartnerWashModelPermissionsParams = {
 partnerId?: string;
 };
@@ -11139,4 +12854,16 @@ q?: string;
  */
 offset?: number;
 };
+
+export type DeviceAnprLatestParams = {
+/**
+ * @minimum 10
+ * @maximum 900
+ */
+maxAgeSeconds?: number;
+};
+
+export type ReceiveWalletCallbackGet200 = { [key: string]: unknown };
+
+export type ReceiveWalletCallback200 = { [key: string]: unknown };
 

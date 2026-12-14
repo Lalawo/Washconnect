@@ -1,7 +1,10 @@
 import { Router, type IRouter, type Response } from "express";
 import { and, asc, desc, eq, inArray, type SQL } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
 import {
   db,
+  deviceCredentialsTable,
+  machineCommandsTable,
   deviceEventsTable,
   deviceMaintenanceTable,
   devicesTable,
@@ -32,7 +35,11 @@ import {
   UpdateDeviceMaintenanceResponse,
   ListDevicesQueryParams,
   ListDeviceMaintenanceQueryParams,
+  CreateDeviceCredentialBody,
+  CreateMachineCommandBody,
 } from "@workspace/api-zod";
+import { formatDeviceToken, hashDeviceSecret, newDeviceSecret, tokenPrefix } from "../lib/deviceTokens";
+import { commandView } from "./deviceApi";
 import {
   hasBranchAccess,
   hasBranchPermission,
@@ -571,6 +578,172 @@ router.patch("/device-maintenance/:id", requirePermission("devices.manage"), asy
     return;
   }
   res.json(UpdateDeviceMaintenanceResponse.parse(parseMaintenance(updated)));
+});
+
+// ---------------------------------------------------------------------------
+// Kiosk credentials and remote commands
+// ---------------------------------------------------------------------------
+
+function parseDeviceIdParam(value: string | undefined) {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+function credentialView(credential: typeof deviceCredentialsTable.$inferSelect) {
+  return {
+    id: credential.id,
+    deviceId: credential.deviceId,
+    label: credential.label,
+    prefix: credential.tokenPrefix,
+    createdAt: credential.createdAt.toISOString(),
+    lastUsedAt: credential.lastUsedAt?.toISOString() ?? null,
+    revokedAt: credential.revokedAt?.toISOString() ?? null,
+  };
+}
+
+router.get("/devices/:id/credentials", requirePermission("devices.manage"), async (req, res): Promise<void> => {
+  const id = parseDeviceIdParam(String(req.params.id));
+  const device = id ? await getScopedDevice(id, accessContext(res), "devices.manage") : null;
+  if (!device) {
+    res.status(404).json({ error: "Resource not found." });
+    return;
+  }
+  const rows = await db.select().from(deviceCredentialsTable)
+    .where(eq(deviceCredentialsTable.deviceId, device.id))
+    .orderBy(desc(deviceCredentialsTable.createdAt));
+  res.json(rows.map(credentialView));
+});
+
+router.post("/devices/:id/credentials", requirePermission("devices.manage"), async (req, res): Promise<void> => {
+  const id = parseDeviceIdParam(String(req.params.id));
+  const parsed = CreateDeviceCredentialBody.safeParse(req.body ?? {});
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const context = accessContext(res);
+  const device = id ? await getScopedDevice(id, context, "devices.manage") : null;
+  if (!device) {
+    res.status(404).json({ error: "Resource not found." });
+    return;
+  }
+  const credentialId = randomUUID();
+  const secret = newDeviceSecret();
+  const token = formatDeviceToken(credentialId, secret);
+  const created = await db.transaction(async (tx) => {
+    const [credential] = await tx.insert(deviceCredentialsTable).values({
+      id: credentialId,
+      deviceId: device.id,
+      label: parsed.data.label?.trim() || null,
+      tokenPrefix: tokenPrefix(token),
+      secretHash: hashDeviceSecret(secret),
+      createdBy: context.user.id,
+    }).returning();
+    await tx.insert(deviceEventsTable).values({
+      deviceId: device.id,
+      branchId: device.branchId,
+      eventType: "credential_issued",
+      message: "Đã cấp khóa đăng nhập mới cho kiosk.",
+      details: { credentialId },
+      actorId: context.user.id,
+    });
+    return credential!;
+  });
+  res.status(201).json({ ...credentialView(created), token });
+});
+
+router.delete("/devices/:id/credentials/:credentialId", requirePermission("devices.manage"), async (req, res): Promise<void> => {
+  const id = parseDeviceIdParam(String(req.params.id));
+  const credentialId = String(req.params.credentialId ?? "");
+  const context = accessContext(res);
+  const device = id ? await getScopedDevice(id, context, "devices.manage") : null;
+  if (!device || !/^[0-9a-f-]{36}$/i.test(credentialId)) {
+    res.status(404).json({ error: "Resource not found." });
+    return;
+  }
+  const revoked = await db.transaction(async (tx) => {
+    const [row] = await tx.update(deviceCredentialsTable)
+      .set({ revokedAt: new Date(), revokedBy: context.user.id })
+      .where(and(eq(deviceCredentialsTable.id, credentialId), eq(deviceCredentialsTable.deviceId, device.id)))
+      .returning();
+    if (!row) return null;
+    await tx.insert(deviceEventsTable).values({
+      deviceId: device.id,
+      branchId: device.branchId,
+      eventType: "credential_revoked",
+      message: "Đã thu hồi một khóa đăng nhập của kiosk.",
+      details: { credentialId },
+      actorId: context.user.id,
+    });
+    return row;
+  });
+  if (!revoked) {
+    res.status(404).json({ error: "Resource not found." });
+    return;
+  }
+  res.status(204).end();
+});
+
+router.get("/devices/:id/commands", async (req, res): Promise<void> => {
+  const id = parseDeviceIdParam(String(req.params.id));
+  const device = id ? await getScopedDevice(id, accessContext(res), "devices.read") : null;
+  if (!device) {
+    res.status(404).json({ error: "Resource not found." });
+    return;
+  }
+  const rows = await db.select().from(machineCommandsTable)
+    .where(eq(machineCommandsTable.deviceId, device.id))
+    .orderBy(desc(machineCommandsTable.createdAt))
+    .limit(100);
+  res.json(rows.map(commandView));
+});
+
+router.post("/devices/:id/commands", requirePermission("devices.manage"), async (req, res): Promise<void> => {
+  const id = parseDeviceIdParam(String(req.params.id));
+  const parsed = CreateMachineCommandBody.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.message });
+    return;
+  }
+  const context = accessContext(res);
+  const device = id ? await getScopedDevice(id, context, "devices.manage") : null;
+  if (!device) {
+    res.status(404).json({ error: "Resource not found." });
+    return;
+  }
+  const payload = (parsed.data.payload ?? {}) as Record<string, unknown>;
+  if (parsed.data.type === "test_program" && !Number.isInteger(Number(payload.programId))) {
+    res.status(400).json({ error: "Lệnh chạy thử cần programId." });
+    return;
+  }
+  const ttlSeconds = parsed.data.ttlSeconds ?? 300;
+  const command = await db.transaction(async (tx) => {
+    const [row] = await tx.insert(machineCommandsTable).values({
+      deviceId: device.id,
+      branchId: device.branchId,
+      commandType: parsed.data.type,
+      payload,
+      expiresAt: new Date(Date.now() + ttlSeconds * 1000),
+      createdBy: context.user.id,
+    }).returning();
+    if (parsed.data.type === "pause_sales" || parsed.data.type === "resume_sales") {
+      // The backend stops selling immediately, even before the kiosk picks the command up.
+      await tx.update(devicesTable).set({
+        configuration: { ...(device.configuration ?? {}), salesPaused: parsed.data.type === "pause_sales" },
+        updatedAt: new Date(),
+      }).where(eq(devicesTable.id, device.id));
+    }
+    await tx.insert(deviceEventsTable).values({
+      deviceId: device.id,
+      branchId: device.branchId,
+      eventType: "command",
+      message: `Đã gửi lệnh ${parsed.data.type} cho kiosk.`,
+      details: { commandId: row!.id, type: parsed.data.type, payload },
+      actorId: context.user.id,
+    });
+    return row!;
+  });
+  res.status(201).json(commandView(command));
 });
 
 export default router;
