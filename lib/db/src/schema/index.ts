@@ -44,3 +44,4 @@ export * from "./vehicleTypeProfiles";
 export * from "./customerIdentityMerges";
 export * from "./siteConfigurationTemplates";
 export * from "./deviceAutomation";
+export * from "./washWorkflow";

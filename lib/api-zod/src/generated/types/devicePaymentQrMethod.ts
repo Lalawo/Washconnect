@@ -14,4 +14,5 @@ export const DevicePaymentQrMethod = {
   momo: 'momo',
   zalopay: 'zalopay',
   vnpay: 'vnpay',
+  cash: 'cash',
 } as const;

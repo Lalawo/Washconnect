@@ -21,6 +21,8 @@ Khách chọn gói ── POST /device/visits ──► waiting (chờ trả ti�
 Không có bước kiểm tra chất lượng hay bàn giao: máy báo xong là lượt đóng.
 Khách có thể đánh giá 1–5 sao sau đó (`visit.rated`).
 
+Khi máy tự động báo khoang trống sau lượt rửa (PLC từ "xong" về "sẵn sàng"), kiosk gửi `vehicle.exited` với `visitId`, `occurredAt` là lúc khoang trống và `data {source: "machine", waitedSeconds}`. Máy chủ cập nhật giờ xe ra thực tế (chỉ dời về sau, không bao giờ sớm hơn) và ghi vào lịch sử lượt rửa; trạng thái không đổi. Bị từ chối với `VISIT_REQUIRED`, `VISIT_NOT_FOUND` (không phải lượt của máy này) hoặc `VISIT_NOT_FINISHED` (lượt chưa kết thúc).
+
 ## Cài một kiosk mới
 
 1. Tạo thiết bị (Quản trị → Thiết bị) cho địa điểm, rồi gắn thiết bị vào làn
@@ -88,7 +90,25 @@ Camera đặt ở cửa vào khoang rửa đọc biển số và gửi lên máy
    - Nếu biển khớp xe đã đăng ký, lượt rửa được gắn với xe và khách đó. Tiền ghi có cho khách (nếu có) cũng theo số điện thoại của khách.
    - Lần đọc được ghi nhận "đã duyệt" trong màn hình ANPR của nhân viên, với lý do "Khách xác nhận tại kiosk".
    - Lỗi: `422 ANPR_NOT_FOUND` (không có lần đọc này ở khoang), `409 ANPR_ALREADY_USED` (đã dùng cho lượt khác), `422 PLATE_REQUIRED`.
-4. **Camera cửa ra** gửi `direction: exit`: máy chủ ghi giờ xe ra thực tế vào lịch sử của lượt rửa gần nhất có cùng biển (trong 6 giờ). Trạng thái lượt rửa không đổi.
+4. **Biển chưa đăng ký → ghi thông tin chủ xe.** `GET /api/device/config` trả `ownerInfo` (đặt ở `configuration.kiosk.ownerInfo`: `off` | `optional` | `required` (mặc định)).
+   - Khi `GET /api/device/anpr/latest` trả `customer = null`, kiosk hỏi tên và số điện thoại chủ xe rồi gửi kèm `owner: {name, phone, consent: true}` khi tạo lượt rửa.
+   - Máy chủ tìm khách theo số điện thoại (hoặc tạo mới), lưu sự đồng ý (nguồn `kiosk`), tạo xe, lịch sử biển số và liên kết chủ xe, rồi gắn lượt rửa với khách và xe. Lần sau camera đọc biển này sẽ nhận ra khách.
+   - Biển đã đăng ký: bỏ qua `owner`, không ghi đè gì. Số điện thoại của tài khoản nhân viên không bao giờ bị gắn xe. Gửi lại cùng `Idempotency-Key` không tạo trùng.
+   - Lỗi: `422 OWNER_INVALID` (tên 2–60 ký tự, điện thoại `0` + 9 số, `consent` phải là `true`), `422 OWNER_REQUIRED` (chế độ `required`, biển chưa đăng ký mà thiếu `owner`).
+5. **Camera cửa ra** gửi `direction: exit`: máy chủ ghi giờ xe ra thực tế vào lịch sử của lượt rửa gần nhất có cùng biển (trong 6 giờ). Trạng thái lượt rửa không đổi.
+
+## Quy trình rửa, thời gian từng công đoạn, tự rửa và tiền mặt
+
+Đặc tả đầy đủ: [docs/specs/wash-workflow.md](specs/wash-workflow.md).
+
+- Loại khoang quyết định mô hình rửa: `SELF_SERVICE_BAY` là tự rửa (giá theo mode `self`), `AUTOMATIC_BAY` là rửa tự động (giá theo mode `automatic`).
+- Quy trình và thời gian từng công đoạn do Super Admin cấu hình (`/api/v1/wash-workflows`). Đối tác và trạm chỉ chọn quy trình và chỉnh thời gian trong giới hạn ±% được cấp (`/api/v1/wash-workflow-assignments`).
+- Kiosk nhận các quy trình đã áp dụng trong `GET /api/device/config` (`workflows`). Mỗi lượt rửa chụp lại cấu hình lúc tạo lượt, nên đổi cấu hình không ảnh hưởng lượt đang chạy.
+- Gán quy trình riêng cho một gói: `configuration.kiosk.packages.<mã gói>.workflowCode`.
+- Tiền mặt: bật trong `configuration.kiosk.cash`:
+  - `staff: true`: nhân viên bấm "Đã thu" ở màn hình vận hành.
+  - `acceptor: true`: máy nhận tiền giấy gửi sự kiện `cash.inserted`.
+- Màn hình giám sát trực tiếp: `GET /api/v1/operations/wash-monitor?locationId=...`. Nhân viên xác nhận, bỏ qua hoặc xác nhận thay máy (có lý do) qua `POST /api/v1/operations/wash-sessions/{id}/steps/{n}`.
 
 ## Lệnh từ xa
 

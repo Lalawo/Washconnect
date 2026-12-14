@@ -16,10 +16,12 @@ import {
   locationZonesTable,
   anprEventsTable,
   anprReviewDecisionsTable,
+  customerConsentsTable,
   locationsTable,
   machineCommandsTable,
   membershipsTable,
   usersTable,
+  vehicleCustomerLinksTable,
   vehiclePlateHistoryTable,
   vehiclesTable,
   washVisitEventsTable,
@@ -124,6 +126,7 @@ before(async () => {
     configuration: {
       kiosk: {
         vehicleTypes: ["car"],
+        ownerInfo: "optional",
         options: { [`WAX_${runId}`]: { bit: 2 } },
         packages: { [`BASIC_${runId}`]: { programId: 3, durationSeconds: 300, steps: ["Xịt", "Bọt", "Sấy"] } },
       },
@@ -223,11 +226,29 @@ test("happy path: create, pay by SePay webhook, start, complete", async () => {
   assert.equal(started.body.results[0].status, "accepted");
   assert.equal((await postEvents(event("wash.started", visit.id, {}, startId))).body.results[0].status, "duplicate");
   assert.equal((await call(`/api/device/visits/${visit.id}`)).body.status, "washing");
+  const tooEarly = await postEvents(event("vehicle.exited", visit.id, { source: "machine", waitedSeconds: 0 }));
+  assert.equal(tooEarly.body.results[0].error, "VISIT_NOT_FINISHED");
   const done = await postEvents(event("wash.progress", visit.id, { step: "Sấy", remainingSeconds: 20 }), event("wash.completed", visit.id, { counters: { washes: 1 } }));
   assert.deepEqual(done.body.results.map((r: { status: string }) => r.status), ["accepted", "accepted"]);
   const closed = await call(`/api/device/visits/${visit.id}`);
   assert.equal(closed.body.status, "exited");
   assert.equal(closed.body.outcome, "completed");
+  const [completedVisit] = await db.select().from(washVisitsTable).where(eq(washVisitsTable.id, visit.id));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  const leftAt = new Date();
+  const exitEvent = { ...event("vehicle.exited", visit.id, { source: "machine", waitedSeconds: 42 }), occurredAt: leftAt.toISOString() };
+  assert.equal((await postEvents(exitEvent)).body.results[0].status, "accepted");
+  assert.equal((await postEvents(exitEvent)).body.results[0].status, "duplicate");
+  const earlier = { ...event("vehicle.exited", visit.id, { source: "machine" }), occurredAt: new Date(completedVisit!.exitedAt!.getTime() - 60_000).toISOString() };
+  assert.equal((await postEvents(earlier)).body.results[0].status, "accepted");
+  const [leftVisit] = await db.select().from(washVisitsTable).where(eq(washVisitsTable.id, visit.id));
+  assert.equal(leftVisit!.status, "exited");
+  assert.equal(leftVisit!.exitedAt!.getTime(), leftAt.getTime(), "later machine exit replaces the completion time, earlier never moves it back");
+  const exitLogs = await db.select().from(washVisitEventsTable).where(and(eq(washVisitEventsTable.visitId, visit.id), eq(washVisitEventsTable.eventType, "machine_exit")));
+  assert.equal(exitLogs.length, 2);
+  assert.ok(exitLogs.some((row) => row.message.includes("42 giây")));
+  assert.equal((await postEvents(event("vehicle.exited", null))).body.results[0].error, "VISIT_REQUIRED");
+  assert.equal((await postEvents(event("vehicle.exited", 2_000_000_000))).body.results[0].error, "VISIT_NOT_FOUND");
   const history = await db.select().from(washVisitStatusHistoriesTable).where(eq(washVisitStatusHistoriesTable.visitId, visit.id));
   assert.deepEqual(history.map((row) => row.nextStatus).sort(), ["exited", "waiting", "washing"]);
   const [order] = await db.select().from(washOrdersTable).where(eq(washOrdersTable.visitId, visit.id));
@@ -552,6 +573,96 @@ test("ANPR: camera read pre-fills the kiosk, links the visit and logs the exit",
   const logs = await db.select().from(washVisitEventsTable).where(and(eq(washVisitEventsTable.visitId, created.body.id), eq(washVisitEventsTable.eventType, "anpr_exit")));
   assert.equal(logs.length, 1);
   assert.equal((await call("/api/device/anpr/latest")).body.detection, null);
+});
+
+test("unregistered plate: kiosk captures the owner, registered plates ignore it", async () => {
+  const digits = String(10000 + Math.floor(Math.random() * 89999));
+  const plate = `30K-${digits.slice(0, 3)}.${digits.slice(3)}`;
+  const key = `30K${digits}`;
+  const phone = `08${digits}${String(Math.floor(Math.random() * 900) + 100)}`;
+  const visitWith = (body: Record<string, unknown>, idem = randomUUID()) => call("/api/device/visits", {
+    method: "POST", headers: { "idempotency-key": idem },
+    body: { packageId: `BASIC_${runId}`, expectedAmount: 50000, plateNumber: plate, ...body },
+  });
+  const cancel = async (id: number) => assert.equal((await call(`/api/device/visits/${id}/cancel`, { method: "POST", body: { reason: "customer_cancelled" } })).status, 200);
+
+  const setOwnerInfo = async (ownerInfo: string | undefined) => {
+    const [row] = await db.select().from(devicesTable).where(eq(devicesTable.id, deviceId));
+    const cfg = row!.configuration as { kiosk: Record<string, unknown> };
+    const kiosk = { ...cfg.kiosk };
+    if (ownerInfo) kiosk.ownerInfo = ownerInfo; else delete kiosk.ownerInfo;
+    await db.update(devicesTable).set({ configuration: { ...cfg, kiosk }, updatedAt: new Date() }).where(eq(devicesTable.id, deviceId));
+  };
+  await setOwnerInfo(undefined);
+  assert.equal((await call("/api/device/config")).body.ownerInfo, "required", "required by default");
+  await setOwnerInfo("optional");
+  assert.equal((await call("/api/device/config")).body.ownerInfo, "optional");
+  for (const owner of [
+    { name: "A", phone, consent: true },
+    { name: "Trần Bình", phone: "12345", consent: true },
+    { name: "Trần Bình", phone, consent: false },
+    { name: "   ", phone, consent: true },
+  ]) {
+    const bad = await visitWith({ owner });
+    assert.equal(bad.status, 422, JSON.stringify(owner));
+    assert.equal(bad.body.code, "OWNER_INVALID");
+  }
+
+  // Optional mode: no owner is fine and registers nothing.
+  const walkin = await visitWith({});
+  assert.equal(walkin.status, 201, JSON.stringify(walkin.body));
+  assert.equal(walkin.body.customerName ?? "Khách tự phục vụ", "Khách tự phục vụ");
+  await cancel(walkin.body.id);
+  assert.equal((await db.select().from(vehiclePlateHistoryTable).where(eq(vehiclePlateHistoryTable.normalizedPlate, key))).length, 0);
+
+  // Required mode refuses an unregistered plate without owner.
+  await setOwnerInfo(undefined);
+  assert.equal((await call("/api/device/config")).body.ownerInfo, "required");
+  const missing = await visitWith({});
+  assert.equal(missing.status, 422);
+  assert.equal(missing.body.code, "OWNER_REQUIRED");
+
+  // Owner typed on the kiosk: customer, consent, vehicle, plate history and link are created once.
+  const idem = randomUUID();
+  const created = await visitWith({ owner: { name: "  Trần   Bình ", phone, consent: true } }, idem);
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const replay = await visitWith({ owner: { name: "Trần Bình", phone, consent: true } }, idem);
+  assert.equal(replay.status, 200);
+  assert.equal(replay.body.id, created.body.id);
+  const [visit] = await db.select().from(washVisitsTable).where(eq(washVisitsTable.id, created.body.id));
+  const [customer] = await db.select().from(usersTable).where(eq(usersTable.phone, phone));
+  assert.equal(customer!.name, "Trần Bình");
+  assert.equal(customer!.role, "customer");
+  assert.equal(visit!.customerId, customer!.id);
+  assert.equal(visit!.customerName, "Trần Bình");
+  const history = await db.select().from(vehiclePlateHistoryTable).where(eq(vehiclePlateHistoryTable.normalizedPlate, key));
+  assert.equal(history.length, 1);
+  assert.equal(history[0]!.source, "kiosk");
+  assert.equal(visit!.vehicleId, history[0]!.vehicleId);
+  const [vehicle] = await db.select().from(vehiclesTable).where(eq(vehiclesTable.id, history[0]!.vehicleId));
+  assert.equal(vehicle!.customerId, customer!.id);
+  assert.equal(vehicle!.vehicleType, "car");
+  assert.equal((await db.select().from(vehicleCustomerLinksTable).where(eq(vehicleCustomerLinksTable.vehicleId, vehicle!.id))).length, 1);
+  const consents = await db.select().from(customerConsentsTable).where(eq(customerConsentsTable.customerId, customer!.id));
+  assert.equal(consents.length, 1);
+  assert.equal(consents[0]!.source, "kiosk");
+  assert.equal(consents[0]!.decision, "granted");
+  const [session] = await db.select().from(machineSessionsTable).where(eq(machineSessionsTable.visitId, created.body.id));
+  assert.equal(session!.customerPhone, phone);
+  await cancel(created.body.id);
+
+  // Next time the plate is registered: owner is ignored and nothing is overwritten.
+  const again = await visitWith({ owner: { name: "Người Khác", phone: `07${phone.slice(2)}`, consent: true } });
+  assert.equal(again.status, 201, JSON.stringify(again.body));
+  const [secondVisit] = await db.select().from(washVisitsTable).where(eq(washVisitsTable.id, again.body.id));
+  assert.equal(secondVisit!.customerId, customer!.id);
+  assert.equal(secondVisit!.vehicleId, vehicle!.id);
+  assert.equal(secondVisit!.customerName, "Trần Bình");
+  assert.equal((await db.select().from(usersTable).where(eq(usersTable.phone, `07${phone.slice(2)}`))).length, 0);
+  assert.equal((await db.select().from(vehiclePlateHistoryTable).where(eq(vehiclePlateHistoryTable.normalizedPlate, key))).length, 1);
+  await cancel(again.body.id);
+
+  await setOwnerInfo("optional");
 });
 
 test("revoked credential is refused (runs last)", async () => {

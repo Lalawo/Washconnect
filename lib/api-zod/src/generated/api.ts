@@ -1617,6 +1617,838 @@ export const UpdateWashModelResponse = zod.object({
 
 
 /**
+ * @summary Stage master (danh mục công đoạn)
+ */
+export const ListWashStagesResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "stageCode": zod.string(),
+  "stageName": zod.string(),
+  "stageCategory": zod.enum(['water', 'chemical', 'manual', 'machine', 'positioning', 'confirmation', 'exit', 'other']),
+  "description": zod.string(),
+  "defaultDurationSec": zod.number(),
+  "minDurationSec": zod.number(),
+  "maxDurationSec": zod.number(),
+  "controlType": zod.enum(['TIMER', 'DEVICE', 'MANUAL', 'TIMER_DEVICE']),
+  "requiresDevice": zod.boolean(),
+  "requiresConfirmation": zod.boolean(),
+  "autoAdvance": zod.boolean(),
+  "deviceFunction": zod.string().nullable(),
+  "status": zod.enum(['active', 'inactive']),
+  "updatedAt": zod.coerce.date()
+})
+export const ListWashStagesResponse = zod.array(ListWashStagesResponseItem)
+
+
+/**
+ * @summary Create a stage (Super Admin)
+ */
+export const createWashStageBodyStageCodeRegExp = new RegExp('^[A-Z][A-Z0-9_]{1,49}$');
+export const createWashStageBodyStageNameMax = 150;
+
+export const createWashStageBodyDescriptionMax = 2000;
+
+export const createWashStageBodyDefaultDurationSecMin = 0;
+export const createWashStageBodyDefaultDurationSecMax = 3600;
+
+export const createWashStageBodyMinDurationSecMin = 0;
+export const createWashStageBodyMinDurationSecMax = 3600;
+
+export const createWashStageBodyMaxDurationSecMin = 0;
+export const createWashStageBodyMaxDurationSecMax = 3600;
+
+export const createWashStageBodyDeviceFunctionMax = 40;
+
+
+
+export const CreateWashStageBody = zod.object({
+  "stageCode": zod.string().regex(createWashStageBodyStageCodeRegExp),
+  "stageName": zod.string().min(1).max(createWashStageBodyStageNameMax),
+  "stageCategory": zod.enum(['water', 'chemical', 'manual', 'machine', 'positioning', 'confirmation', 'exit', 'other']).optional(),
+  "description": zod.string().max(createWashStageBodyDescriptionMax).optional(),
+  "defaultDurationSec": zod.number().min(createWashStageBodyDefaultDurationSecMin).max(createWashStageBodyDefaultDurationSecMax).optional(),
+  "minDurationSec": zod.number().min(createWashStageBodyMinDurationSecMin).max(createWashStageBodyMinDurationSecMax).optional(),
+  "maxDurationSec": zod.number().min(createWashStageBodyMaxDurationSecMin).max(createWashStageBodyMaxDurationSecMax).optional(),
+  "controlType": zod.enum(['TIMER', 'DEVICE', 'MANUAL', 'TIMER_DEVICE']),
+  "requiresDevice": zod.boolean().optional(),
+  "requiresConfirmation": zod.boolean().optional(),
+  "autoAdvance": zod.boolean().optional(),
+  "deviceFunction": zod.string().max(createWashStageBodyDeviceFunctionMax).nullish()
+})
+
+
+/**
+ * @summary Update a stage (Super Admin); published workflow versions keep their own copy
+ */
+export const UpdateWashStageParams = zod.object({
+  "stageId": zod.coerce.string().uuid()
+})
+
+export const updateWashStageBodyStageNameMax = 150;
+
+export const updateWashStageBodyDescriptionMax = 2000;
+
+export const updateWashStageBodyDefaultDurationSecMin = 0;
+export const updateWashStageBodyDefaultDurationSecMax = 3600;
+
+export const updateWashStageBodyMinDurationSecMin = 0;
+export const updateWashStageBodyMinDurationSecMax = 3600;
+
+export const updateWashStageBodyMaxDurationSecMin = 0;
+export const updateWashStageBodyMaxDurationSecMax = 3600;
+
+export const updateWashStageBodyDeviceFunctionMax = 40;
+
+
+
+export const UpdateWashStageBody = zod.object({
+  "stageName": zod.string().min(1).max(updateWashStageBodyStageNameMax).optional(),
+  "stageCategory": zod.enum(['water', 'chemical', 'manual', 'machine', 'positioning', 'confirmation', 'exit', 'other']).optional(),
+  "description": zod.string().max(updateWashStageBodyDescriptionMax).optional(),
+  "defaultDurationSec": zod.number().min(updateWashStageBodyDefaultDurationSecMin).max(updateWashStageBodyDefaultDurationSecMax).optional(),
+  "minDurationSec": zod.number().min(updateWashStageBodyMinDurationSecMin).max(updateWashStageBodyMinDurationSecMax).optional(),
+  "maxDurationSec": zod.number().min(updateWashStageBodyMaxDurationSecMin).max(updateWashStageBodyMaxDurationSecMax).optional(),
+  "controlType": zod.enum(['TIMER', 'DEVICE', 'MANUAL', 'TIMER_DEVICE']).optional(),
+  "requiresDevice": zod.boolean().optional(),
+  "requiresConfirmation": zod.boolean().optional(),
+  "autoAdvance": zod.boolean().optional(),
+  "deviceFunction": zod.string().max(updateWashStageBodyDeviceFunctionMax).nullish(),
+  "status": zod.enum(['active', 'inactive']).optional()
+})
+
+export const UpdateWashStageResponse = zod.object({
+  "id": zod.string().uuid(),
+  "stageCode": zod.string(),
+  "stageName": zod.string(),
+  "stageCategory": zod.enum(['water', 'chemical', 'manual', 'machine', 'positioning', 'confirmation', 'exit', 'other']),
+  "description": zod.string(),
+  "defaultDurationSec": zod.number(),
+  "minDurationSec": zod.number(),
+  "maxDurationSec": zod.number(),
+  "controlType": zod.enum(['TIMER', 'DEVICE', 'MANUAL', 'TIMER_DEVICE']),
+  "requiresDevice": zod.boolean(),
+  "requiresConfirmation": zod.boolean(),
+  "autoAdvance": zod.boolean(),
+  "deviceFunction": zod.string().nullable(),
+  "status": zod.enum(['active', 'inactive']),
+  "updatedAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Workflow list
+ */
+export const ListWashWorkflowsQueryParams = zod.object({
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']).optional()
+})
+
+export const ListWashWorkflowsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "workflowCode": zod.string(),
+  "workflowName": zod.string(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "description": zod.string(),
+  "allowManualOverride": zod.boolean(),
+  "status": zod.enum(['active', 'inactive']),
+  "publishedVersion": zod.number().nullable(),
+  "draftVersionId": zod.string().uuid().nullable(),
+  "totalTargetDurationSec": zod.number().nullable()
+})
+export const ListWashWorkflowsResponse = zod.array(ListWashWorkflowsResponseItem)
+
+
+/**
+ * @summary Create a workflow with an empty (or cloned) draft version (Super Admin)
+ */
+export const createWashWorkflowBodyWorkflowCodeRegExp = new RegExp('^[A-Z0-9][A-Z0-9_-]{1,49}$');
+export const createWashWorkflowBodyWorkflowNameMax = 200;
+
+export const createWashWorkflowBodyDescriptionMax = 2000;
+
+
+
+export const CreateWashWorkflowBody = zod.object({
+  "workflowCode": zod.string().regex(createWashWorkflowBodyWorkflowCodeRegExp),
+  "workflowName": zod.string().min(1).max(createWashWorkflowBodyWorkflowNameMax),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "description": zod.string().max(createWashWorkflowBodyDescriptionMax).optional(),
+  "allowManualOverride": zod.boolean().optional(),
+  "cloneFromWorkflowCode": zod.string().optional().describe('Copy the published stages of this workflow into the first draft')
+})
+
+
+/**
+ * @summary Workflow with all versions and their stages
+ */
+export const GetWashWorkflowParams = zod.object({
+  "workflowId": zod.coerce.string().uuid()
+})
+
+export const GetWashWorkflowResponse = zod.object({
+  "workflow": zod.object({
+  "id": zod.string().uuid(),
+  "workflowCode": zod.string(),
+  "workflowName": zod.string(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "description": zod.string(),
+  "allowManualOverride": zod.boolean(),
+  "status": zod.enum(['active', 'inactive']),
+  "publishedVersion": zod.number().nullable(),
+  "draftVersionId": zod.string().uuid().nullable(),
+  "totalTargetDurationSec": zod.number().nullable()
+}),
+  "versions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "workflowId": zod.string().uuid(),
+  "versionNo": zod.number(),
+  "versionName": zod.string(),
+  "status": zod.enum(['draft', 'published', 'retired']),
+  "totalTargetDurationSec": zod.number(),
+  "changeNote": zod.string(),
+  "publishedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "stages": zod.array(zod.object({
+  "sequenceNo": zod.number(),
+  "stageCode": zod.string(),
+  "stageName": zod.string(),
+  "durationMode": zod.enum(['FIXED', 'RANGE', 'MANUAL']),
+  "targetDurationSec": zod.number(),
+  "minDurationSec": zod.number(),
+  "maxDurationSec": zod.number(),
+  "countdownEnabled": zod.boolean(),
+  "autoStart": zod.boolean(),
+  "autoComplete": zod.boolean(),
+  "autoAdvance": zod.boolean(),
+  "requiresConfirmation": zod.boolean(),
+  "confirmationBy": zod.enum(['customer', 'staff', 'any']),
+  "controlType": zod.enum(['TIMER', 'DEVICE', 'MANUAL', 'TIMER_DEVICE']),
+  "deviceFunction": zod.string().nullable(),
+  "warningBeforeSec": zod.number(),
+  "timeoutAction": zod.enum(['advance', 'wait', 'end_session', 'fault']),
+  "pauseAllowed": zod.boolean(),
+  "overtimeLimitSec": zod.number().nullable()
+}))
+}))
+})
+
+
+/**
+ * @summary Rename / enable / disable a workflow (Super Admin)
+ */
+export const UpdateWashWorkflowParams = zod.object({
+  "workflowId": zod.coerce.string().uuid()
+})
+
+export const updateWashWorkflowBodyWorkflowNameMax = 200;
+
+export const updateWashWorkflowBodyDescriptionMax = 2000;
+
+
+
+export const UpdateWashWorkflowBody = zod.object({
+  "workflowName": zod.string().min(1).max(updateWashWorkflowBodyWorkflowNameMax).optional(),
+  "description": zod.string().max(updateWashWorkflowBodyDescriptionMax).optional(),
+  "allowManualOverride": zod.boolean().optional(),
+  "status": zod.enum(['active', 'inactive']).optional()
+})
+
+export const UpdateWashWorkflowResponse = zod.object({
+  "workflow": zod.object({
+  "id": zod.string().uuid(),
+  "workflowCode": zod.string(),
+  "workflowName": zod.string(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "description": zod.string(),
+  "allowManualOverride": zod.boolean(),
+  "status": zod.enum(['active', 'inactive']),
+  "publishedVersion": zod.number().nullable(),
+  "draftVersionId": zod.string().uuid().nullable(),
+  "totalTargetDurationSec": zod.number().nullable()
+}),
+  "versions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "workflowId": zod.string().uuid(),
+  "versionNo": zod.number(),
+  "versionName": zod.string(),
+  "status": zod.enum(['draft', 'published', 'retired']),
+  "totalTargetDurationSec": zod.number(),
+  "changeNote": zod.string(),
+  "publishedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "stages": zod.array(zod.object({
+  "sequenceNo": zod.number(),
+  "stageCode": zod.string(),
+  "stageName": zod.string(),
+  "durationMode": zod.enum(['FIXED', 'RANGE', 'MANUAL']),
+  "targetDurationSec": zod.number(),
+  "minDurationSec": zod.number(),
+  "maxDurationSec": zod.number(),
+  "countdownEnabled": zod.boolean(),
+  "autoStart": zod.boolean(),
+  "autoComplete": zod.boolean(),
+  "autoAdvance": zod.boolean(),
+  "requiresConfirmation": zod.boolean(),
+  "confirmationBy": zod.enum(['customer', 'staff', 'any']),
+  "controlType": zod.enum(['TIMER', 'DEVICE', 'MANUAL', 'TIMER_DEVICE']),
+  "deviceFunction": zod.string().nullable(),
+  "warningBeforeSec": zod.number(),
+  "timeoutAction": zod.enum(['advance', 'wait', 'end_session', 'fault']),
+  "pauseAllowed": zod.boolean(),
+  "overtimeLimitSec": zod.number().nullable()
+}))
+}))
+})
+
+
+/**
+ * @summary Start a draft from the latest version (Super Admin); returns the existing draft if one is open
+ */
+export const CreateWashWorkflowDraftParams = zod.object({
+  "workflowId": zod.coerce.string().uuid()
+})
+
+
+/**
+ * @summary Replace the stages of a draft version (Super Admin)
+ */
+export const ReplaceWashWorkflowStagesParams = zod.object({
+  "versionId": zod.coerce.string().uuid()
+})
+
+export const replaceWashWorkflowStagesBodyVersionNameMax = 150;
+
+export const replaceWashWorkflowStagesBodyChangeNoteMax = 2000;
+
+export const replaceWashWorkflowStagesBodyStagesItemStageCodeMax = 50;
+
+export const replaceWashWorkflowStagesBodyStagesItemStageNameMax = 150;
+
+export const replaceWashWorkflowStagesBodyStagesItemTargetDurationSecMin = 0;
+export const replaceWashWorkflowStagesBodyStagesItemTargetDurationSecMax = 3600;
+
+export const replaceWashWorkflowStagesBodyStagesItemMinDurationSecMin = 0;
+export const replaceWashWorkflowStagesBodyStagesItemMinDurationSecMax = 3600;
+
+export const replaceWashWorkflowStagesBodyStagesItemMaxDurationSecMin = 0;
+export const replaceWashWorkflowStagesBodyStagesItemMaxDurationSecMax = 3600;
+
+export const replaceWashWorkflowStagesBodyStagesItemDeviceFunctionMax = 40;
+
+export const replaceWashWorkflowStagesBodyStagesItemWarningBeforeSecMin = 0;
+export const replaceWashWorkflowStagesBodyStagesItemWarningBeforeSecMax = 600;
+
+export const replaceWashWorkflowStagesBodyStagesItemOvertimeLimitSecMin = 0;
+export const replaceWashWorkflowStagesBodyStagesItemOvertimeLimitSecMax = 3600;
+
+export const replaceWashWorkflowStagesBodyStagesMax = 30;
+
+
+
+export const ReplaceWashWorkflowStagesBody = zod.object({
+  "versionName": zod.string().max(replaceWashWorkflowStagesBodyVersionNameMax).optional(),
+  "changeNote": zod.string().max(replaceWashWorkflowStagesBodyChangeNoteMax).optional(),
+  "stages": zod.array(zod.object({
+  "stageCode": zod.string().max(replaceWashWorkflowStagesBodyStagesItemStageCodeMax),
+  "stageName": zod.string().max(replaceWashWorkflowStagesBodyStagesItemStageNameMax).optional().describe('Defaults to the stage master name'),
+  "durationMode": zod.enum(['FIXED', 'RANGE', 'MANUAL']).optional(),
+  "targetDurationSec": zod.number().min(replaceWashWorkflowStagesBodyStagesItemTargetDurationSecMin).max(replaceWashWorkflowStagesBodyStagesItemTargetDurationSecMax),
+  "minDurationSec": zod.number().min(replaceWashWorkflowStagesBodyStagesItemMinDurationSecMin).max(replaceWashWorkflowStagesBodyStagesItemMinDurationSecMax).optional(),
+  "maxDurationSec": zod.number().min(replaceWashWorkflowStagesBodyStagesItemMaxDurationSecMin).max(replaceWashWorkflowStagesBodyStagesItemMaxDurationSecMax).optional(),
+  "countdownEnabled": zod.boolean().optional(),
+  "autoStart": zod.boolean().optional(),
+  "autoComplete": zod.boolean().optional(),
+  "autoAdvance": zod.boolean().optional(),
+  "requiresConfirmation": zod.boolean().optional(),
+  "confirmationBy": zod.enum(['customer', 'staff', 'any']).optional(),
+  "controlType": zod.enum(['TIMER', 'DEVICE', 'MANUAL', 'TIMER_DEVICE']).optional(),
+  "deviceFunction": zod.string().max(replaceWashWorkflowStagesBodyStagesItemDeviceFunctionMax).nullish(),
+  "warningBeforeSec": zod.number().min(replaceWashWorkflowStagesBodyStagesItemWarningBeforeSecMin).max(replaceWashWorkflowStagesBodyStagesItemWarningBeforeSecMax).optional(),
+  "timeoutAction": zod.enum(['advance', 'wait', 'end_session', 'fault']).optional(),
+  "pauseAllowed": zod.boolean().optional(),
+  "overtimeLimitSec": zod.number().min(replaceWashWorkflowStagesBodyStagesItemOvertimeLimitSecMin).max(replaceWashWorkflowStagesBodyStagesItemOvertimeLimitSecMax).nullish()
+})).min(1).max(replaceWashWorkflowStagesBodyStagesMax)
+})
+
+export const ReplaceWashWorkflowStagesResponse = zod.object({
+  "workflow": zod.object({
+  "id": zod.string().uuid(),
+  "workflowCode": zod.string(),
+  "workflowName": zod.string(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "description": zod.string(),
+  "allowManualOverride": zod.boolean(),
+  "status": zod.enum(['active', 'inactive']),
+  "publishedVersion": zod.number().nullable(),
+  "draftVersionId": zod.string().uuid().nullable(),
+  "totalTargetDurationSec": zod.number().nullable()
+}),
+  "versions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "workflowId": zod.string().uuid(),
+  "versionNo": zod.number(),
+  "versionName": zod.string(),
+  "status": zod.enum(['draft', 'published', 'retired']),
+  "totalTargetDurationSec": zod.number(),
+  "changeNote": zod.string(),
+  "publishedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "stages": zod.array(zod.object({
+  "sequenceNo": zod.number(),
+  "stageCode": zod.string(),
+  "stageName": zod.string(),
+  "durationMode": zod.enum(['FIXED', 'RANGE', 'MANUAL']),
+  "targetDurationSec": zod.number(),
+  "minDurationSec": zod.number(),
+  "maxDurationSec": zod.number(),
+  "countdownEnabled": zod.boolean(),
+  "autoStart": zod.boolean(),
+  "autoComplete": zod.boolean(),
+  "autoAdvance": zod.boolean(),
+  "requiresConfirmation": zod.boolean(),
+  "confirmationBy": zod.enum(['customer', 'staff', 'any']),
+  "controlType": zod.enum(['TIMER', 'DEVICE', 'MANUAL', 'TIMER_DEVICE']),
+  "deviceFunction": zod.string().nullable(),
+  "warningBeforeSec": zod.number(),
+  "timeoutAction": zod.enum(['advance', 'wait', 'end_session', 'fault']),
+  "pauseAllowed": zod.boolean(),
+  "overtimeLimitSec": zod.number().nullable()
+}))
+}))
+})
+
+
+/**
+ * @summary Publish a draft; the previous published version is retired. Running sessions keep their snapshot.
+ */
+export const PublishWashWorkflowVersionParams = zod.object({
+  "versionId": zod.coerce.string().uuid()
+})
+
+export const PublishWashWorkflowVersionResponse = zod.object({
+  "workflow": zod.object({
+  "id": zod.string().uuid(),
+  "workflowCode": zod.string(),
+  "workflowName": zod.string(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "description": zod.string(),
+  "allowManualOverride": zod.boolean(),
+  "status": zod.enum(['active', 'inactive']),
+  "publishedVersion": zod.number().nullable(),
+  "draftVersionId": zod.string().uuid().nullable(),
+  "totalTargetDurationSec": zod.number().nullable()
+}),
+  "versions": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "workflowId": zod.string().uuid(),
+  "versionNo": zod.number(),
+  "versionName": zod.string(),
+  "status": zod.enum(['draft', 'published', 'retired']),
+  "totalTargetDurationSec": zod.number(),
+  "changeNote": zod.string(),
+  "publishedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date(),
+  "stages": zod.array(zod.object({
+  "sequenceNo": zod.number(),
+  "stageCode": zod.string(),
+  "stageName": zod.string(),
+  "durationMode": zod.enum(['FIXED', 'RANGE', 'MANUAL']),
+  "targetDurationSec": zod.number(),
+  "minDurationSec": zod.number(),
+  "maxDurationSec": zod.number(),
+  "countdownEnabled": zod.boolean(),
+  "autoStart": zod.boolean(),
+  "autoComplete": zod.boolean(),
+  "autoAdvance": zod.boolean(),
+  "requiresConfirmation": zod.boolean(),
+  "confirmationBy": zod.enum(['customer', 'staff', 'any']),
+  "controlType": zod.enum(['TIMER', 'DEVICE', 'MANUAL', 'TIMER_DEVICE']),
+  "deviceFunction": zod.string().nullable(),
+  "warningBeforeSec": zod.number(),
+  "timeoutAction": zod.enum(['advance', 'wait', 'end_session', 'fault']),
+  "pauseAllowed": zod.boolean(),
+  "overtimeLimitSec": zod.number().nullable()
+}))
+}))
+})
+
+
+/**
+ * @summary Assignments visible to the caller
+ */
+export const ListWashWorkflowAssignmentsQueryParams = zod.object({
+  "partnerId": zod.coerce.string().uuid().optional(),
+  "locationId": zod.coerce.string().uuid().optional(),
+  "status": zod.enum(['pending_approval', 'active', 'inactive']).optional()
+})
+
+export const listWashWorkflowAssignmentsResponseOverridesItemTargetDurationSecMin = 0;
+export const listWashWorkflowAssignmentsResponseOverridesItemTargetDurationSecMax = 3600;
+
+export const listWashWorkflowAssignmentsResponseOverridesItemReasonMax = 500;
+
+
+
+export const ListWashWorkflowAssignmentsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "workflowId": zod.string().uuid(),
+  "workflowCode": zod.string(),
+  "workflowName": zod.string(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "pinnedVersionId": zod.string().uuid().nullable(),
+  "scopeType": zod.enum(['PLATFORM', 'PARTNER', 'SITE']),
+  "partnerId": zod.string().uuid().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "isDefault": zod.boolean(),
+  "allowOverride": zod.boolean(),
+  "maxAdjustmentPercent": zod.number(),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullable(),
+  "status": zod.enum(['pending_approval', 'active', 'inactive']),
+  "approvedAt": zod.coerce.date().nullable(),
+  "overrides": zod.array(zod.object({
+  "stageCode": zod.string(),
+  "targetDurationSec": zod.number().min(listWashWorkflowAssignmentsResponseOverridesItemTargetDurationSecMin).max(listWashWorkflowAssignmentsResponseOverridesItemTargetDurationSecMax),
+  "reason": zod.string().max(listWashWorkflowAssignmentsResponseOverridesItemReasonMax)
+}))
+})
+export const ListWashWorkflowAssignmentsResponse = zod.array(ListWashWorkflowAssignmentsResponseItem)
+
+
+/**
+ * @summary Assign a workflow to the platform, a partner or a site. Partner/site assignments created by non-platform users wait for approval.
+ */
+
+export const createWashWorkflowAssignmentBodyMaxAdjustmentPercentMin = 0;
+export const createWashWorkflowAssignmentBodyMaxAdjustmentPercentMax = 100;
+
+
+
+export const CreateWashWorkflowAssignmentBody = zod.object({
+  "workflowCode": zod.string(),
+  "pinnedVersionNo": zod.number().min(1).nullish(),
+  "scopeType": zod.enum(['PLATFORM', 'PARTNER', 'SITE']),
+  "partnerId": zod.string().uuid().nullish(),
+  "locationId": zod.string().uuid().nullish(),
+  "isDefault": zod.boolean().optional(),
+  "allowOverride": zod.boolean().optional(),
+  "maxAdjustmentPercent": zod.number().min(createWashWorkflowAssignmentBodyMaxAdjustmentPercentMin).max(createWashWorkflowAssignmentBodyMaxAdjustmentPercentMax).optional(),
+  "effectiveFrom": zod.coerce.date().optional(),
+  "effectiveTo": zod.coerce.date().nullish()
+})
+
+
+/**
+ * @summary Change an assignment (defaults, override rights, end date, status)
+ */
+export const UpdateWashWorkflowAssignmentParams = zod.object({
+  "assignmentId": zod.coerce.string().uuid()
+})
+
+
+export const updateWashWorkflowAssignmentBodyMaxAdjustmentPercentMin = 0;
+export const updateWashWorkflowAssignmentBodyMaxAdjustmentPercentMax = 100;
+
+
+
+export const UpdateWashWorkflowAssignmentBody = zod.object({
+  "pinnedVersionNo": zod.number().min(1).nullish(),
+  "isDefault": zod.boolean().optional(),
+  "allowOverride": zod.boolean().optional(),
+  "maxAdjustmentPercent": zod.number().min(updateWashWorkflowAssignmentBodyMaxAdjustmentPercentMin).max(updateWashWorkflowAssignmentBodyMaxAdjustmentPercentMax).optional(),
+  "effectiveTo": zod.coerce.date().nullish(),
+  "status": zod.enum(['active', 'inactive']).optional()
+})
+
+export const updateWashWorkflowAssignmentResponseOverridesItemTargetDurationSecMin = 0;
+export const updateWashWorkflowAssignmentResponseOverridesItemTargetDurationSecMax = 3600;
+
+export const updateWashWorkflowAssignmentResponseOverridesItemReasonMax = 500;
+
+
+
+export const UpdateWashWorkflowAssignmentResponse = zod.object({
+  "id": zod.string().uuid(),
+  "workflowId": zod.string().uuid(),
+  "workflowCode": zod.string(),
+  "workflowName": zod.string(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "pinnedVersionId": zod.string().uuid().nullable(),
+  "scopeType": zod.enum(['PLATFORM', 'PARTNER', 'SITE']),
+  "partnerId": zod.string().uuid().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "isDefault": zod.boolean(),
+  "allowOverride": zod.boolean(),
+  "maxAdjustmentPercent": zod.number(),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullable(),
+  "status": zod.enum(['pending_approval', 'active', 'inactive']),
+  "approvedAt": zod.coerce.date().nullable(),
+  "overrides": zod.array(zod.object({
+  "stageCode": zod.string(),
+  "targetDurationSec": zod.number().min(updateWashWorkflowAssignmentResponseOverridesItemTargetDurationSecMin).max(updateWashWorkflowAssignmentResponseOverridesItemTargetDurationSecMax),
+  "reason": zod.string().max(updateWashWorkflowAssignmentResponseOverridesItemReasonMax)
+}))
+})
+
+
+/**
+ * @summary Approve a pending assignment (Super Admin)
+ */
+export const ApproveWashWorkflowAssignmentParams = zod.object({
+  "assignmentId": zod.coerce.string().uuid()
+})
+
+export const approveWashWorkflowAssignmentResponseOverridesItemTargetDurationSecMin = 0;
+export const approveWashWorkflowAssignmentResponseOverridesItemTargetDurationSecMax = 3600;
+
+export const approveWashWorkflowAssignmentResponseOverridesItemReasonMax = 500;
+
+
+
+export const ApproveWashWorkflowAssignmentResponse = zod.object({
+  "id": zod.string().uuid(),
+  "workflowId": zod.string().uuid(),
+  "workflowCode": zod.string(),
+  "workflowName": zod.string(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "pinnedVersionId": zod.string().uuid().nullable(),
+  "scopeType": zod.enum(['PLATFORM', 'PARTNER', 'SITE']),
+  "partnerId": zod.string().uuid().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "isDefault": zod.boolean(),
+  "allowOverride": zod.boolean(),
+  "maxAdjustmentPercent": zod.number(),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullable(),
+  "status": zod.enum(['pending_approval', 'active', 'inactive']),
+  "approvedAt": zod.coerce.date().nullable(),
+  "overrides": zod.array(zod.object({
+  "stageCode": zod.string(),
+  "targetDurationSec": zod.number().min(approveWashWorkflowAssignmentResponseOverridesItemTargetDurationSecMin).max(approveWashWorkflowAssignmentResponseOverridesItemTargetDurationSecMax),
+  "reason": zod.string().max(approveWashWorkflowAssignmentResponseOverridesItemReasonMax)
+}))
+})
+
+
+/**
+ * @summary Replace the stage duration overrides of a partner or site assignment, within the ±% the parent level allows
+ */
+export const ReplaceWashStageDurationOverridesParams = zod.object({
+  "assignmentId": zod.coerce.string().uuid()
+})
+
+export const replaceWashStageDurationOverridesBodyOverridesItemTargetDurationSecMin = 0;
+export const replaceWashStageDurationOverridesBodyOverridesItemTargetDurationSecMax = 3600;
+
+export const replaceWashStageDurationOverridesBodyOverridesItemReasonMax = 500;
+
+export const replaceWashStageDurationOverridesBodyOverridesMax = 30;
+
+
+
+export const ReplaceWashStageDurationOverridesBody = zod.object({
+  "overrides": zod.array(zod.object({
+  "stageCode": zod.string(),
+  "targetDurationSec": zod.number().min(replaceWashStageDurationOverridesBodyOverridesItemTargetDurationSecMin).max(replaceWashStageDurationOverridesBodyOverridesItemTargetDurationSecMax),
+  "reason": zod.string().max(replaceWashStageDurationOverridesBodyOverridesItemReasonMax)
+})).max(replaceWashStageDurationOverridesBodyOverridesMax)
+})
+
+export const replaceWashStageDurationOverridesResponseOverridesItemTargetDurationSecMin = 0;
+export const replaceWashStageDurationOverridesResponseOverridesItemTargetDurationSecMax = 3600;
+
+export const replaceWashStageDurationOverridesResponseOverridesItemReasonMax = 500;
+
+
+
+export const ReplaceWashStageDurationOverridesResponse = zod.object({
+  "id": zod.string().uuid(),
+  "workflowId": zod.string().uuid(),
+  "workflowCode": zod.string(),
+  "workflowName": zod.string(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "pinnedVersionId": zod.string().uuid().nullable(),
+  "scopeType": zod.enum(['PLATFORM', 'PARTNER', 'SITE']),
+  "partnerId": zod.string().uuid().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "isDefault": zod.boolean(),
+  "allowOverride": zod.boolean(),
+  "maxAdjustmentPercent": zod.number(),
+  "effectiveFrom": zod.coerce.date(),
+  "effectiveTo": zod.coerce.date().nullable(),
+  "status": zod.enum(['pending_approval', 'active', 'inactive']),
+  "approvedAt": zod.coerce.date().nullable(),
+  "overrides": zod.array(zod.object({
+  "stageCode": zod.string(),
+  "targetDurationSec": zod.number().min(replaceWashStageDurationOverridesResponseOverridesItemTargetDurationSecMin).max(replaceWashStageDurationOverridesResponseOverridesItemTargetDurationSecMax),
+  "reason": zod.string().max(replaceWashStageDurationOverridesResponseOverridesItemReasonMax)
+}))
+})
+
+
+/**
+ * @summary Workflows and durations a site actually runs (after inheritance)
+ */
+export const GetEffectiveWashWorkflowsQueryParams = zod.object({
+  "locationId": zod.coerce.string().uuid(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH'])
+})
+
+export const GetEffectiveWashWorkflowsResponseItem = zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "version": zod.number(),
+  "isDefault": zod.boolean(),
+  "assignmentScope": zod.enum(['PLATFORM', 'PARTNER', 'SITE']),
+  "totalSeconds": zod.number(),
+  "stages": zod.array(zod.object({
+  "sequenceNo": zod.number(),
+  "stageCode": zod.string(),
+  "stageName": zod.string(),
+  "controlType": zod.enum(['TIMER', 'DEVICE', 'MANUAL', 'TIMER_DEVICE']),
+  "baseTargetSeconds": zod.number(),
+  "targetSeconds": zod.number(),
+  "minSeconds": zod.number(),
+  "maxSeconds": zod.number(),
+  "durationSource": zod.enum(['VERSION', 'PARTNER', 'SITE'])
+}))
+})
+export const GetEffectiveWashWorkflowsResponse = zod.array(GetEffectiveWashWorkflowsResponseItem)
+
+
+/**
+ * @summary Standard vs actual duration per stage
+ */
+export const GetWashStagePerformanceQueryParams = zod.object({
+  "from": zod.date().optional(),
+  "to": zod.date().optional(),
+  "locationId": zod.coerce.string().uuid().optional(),
+  "workflowCode": zod.coerce.string().optional()
+})
+
+export const GetWashStagePerformanceResponseItem = zod.object({
+  "workflowCode": zod.string(),
+  "stageCode": zod.string(),
+  "stageName": zod.string(),
+  "sessions": zod.number(),
+  "standardSeconds": zod.number(),
+  "averageActualSeconds": zod.number().nullable(),
+  "varianceSeconds": zod.number().nullable(),
+  "overtimeRate": zod.number().describe('Share of finished steps that ran over their target (0..1)'),
+  "completionRate": zod.number().describe('Share of steps completed (not skipped')
+})
+export const GetWashStagePerformanceResponse = zod.array(GetWashStagePerformanceResponseItem)
+
+
+/**
+ * @summary Live sessions at a site with current stage and server-computed timers
+ */
+export const GetWashMonitorQueryParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const GetWashMonitorResponse = zod.object({
+  "serverTime": zod.coerce.date(),
+  "sessions": zod.array(zod.object({
+  "sessionId": zod.string().uuid(),
+  "visitId": zod.number(),
+  "visitCode": zod.string(),
+  "plateNumber": zod.string().nullable(),
+  "bayCode": zod.string().nullable(),
+  "bayName": zod.string().nullable(),
+  "washModel": zod.string().nullable(),
+  "workflowCode": zod.string().nullable(),
+  "sessionStatus": zod.string(),
+  "paymentStatus": zod.string(),
+  "currentStep": zod.number().nullable(),
+  "steps": zod.array(zod.object({
+  "sequenceNo": zod.number(),
+  "stageCode": zod.string(),
+  "stageName": zod.string(),
+  "controlType": zod.enum(['TIMER', 'DEVICE', 'MANUAL', 'TIMER_DEVICE']),
+  "deviceFunction": zod.string().nullable(),
+  "status": zod.enum(['pending', 'running', 'paused', 'completed', 'skipped', 'timed_out', 'failed']),
+  "targetSeconds": zod.number().describe('Target including extensions'),
+  "minSeconds": zod.number(),
+  "timeoutAction": zod.enum(['advance', 'wait', 'end_session', 'fault']),
+  "overtimeLimitSeconds": zod.number().nullable(),
+  "elapsedSeconds": zod.number(),
+  "remainingSeconds": zod.number().describe('Negative when in overtime'),
+  "phase": zod.union([zod.literal('running'),zod.literal('warning'),zod.literal('overtime'),zod.literal(null)]).nullable(),
+  "startedAt": zod.coerce.date().nullable(),
+  "completedAt": zod.coerce.date().nullable(),
+  "completionSource": zod.union([zod.literal('timer'),zod.literal('device'),zod.literal('customer'),zod.literal('staff'),zod.literal('system'),zod.literal(null)]).nullable(),
+  "canComplete": zod.boolean().describe('The customer may press \"done\" now'),
+  "canPause": zod.boolean()
+})),
+  "startedAt": zod.coerce.date().nullable(),
+  "elapsedSeconds": zod.number(),
+  "deviceStatus": zod.string().nullable(),
+  "alert": zod.union([zod.literal('warning'),zod.literal('overtime'),zod.literal('waiting_staff'),zod.literal('waiting_payment'),zod.literal(null)]).nullable()
+}))
+})
+
+
+/**
+ * @summary Staff action on a session step (complete, skip, override a machine stage, pause, resume, extend)
+ */
+export const ConfirmWashSessionStepParams = zod.object({
+  "sessionId": zod.coerce.string().uuid(),
+  "sequenceNo": zod.coerce.number()
+})
+
+export const confirmWashSessionStepBodyReasonMax = 500;
+
+export const confirmWashSessionStepBodySecondsMax = 600;
+
+
+
+export const ConfirmWashSessionStepBody = zod.object({
+  "action": zod.enum(['complete', 'skip', 'override', 'pause', 'resume', 'extend']),
+  "reason": zod.string().max(confirmWashSessionStepBodyReasonMax).optional().describe('Required for override and skip'),
+  "seconds": zod.number().min(1).max(confirmWashSessionStepBodySecondsMax).optional().describe('For extend')
+})
+
+export const ConfirmWashSessionStepResponse = zod.object({
+  "sessionId": zod.string().uuid(),
+  "visitId": zod.number(),
+  "visitCode": zod.string(),
+  "plateNumber": zod.string().nullable(),
+  "bayCode": zod.string().nullable(),
+  "bayName": zod.string().nullable(),
+  "washModel": zod.string().nullable(),
+  "workflowCode": zod.string().nullable(),
+  "sessionStatus": zod.string(),
+  "paymentStatus": zod.string(),
+  "currentStep": zod.number().nullable(),
+  "steps": zod.array(zod.object({
+  "sequenceNo": zod.number(),
+  "stageCode": zod.string(),
+  "stageName": zod.string(),
+  "controlType": zod.enum(['TIMER', 'DEVICE', 'MANUAL', 'TIMER_DEVICE']),
+  "deviceFunction": zod.string().nullable(),
+  "status": zod.enum(['pending', 'running', 'paused', 'completed', 'skipped', 'timed_out', 'failed']),
+  "targetSeconds": zod.number().describe('Target including extensions'),
+  "minSeconds": zod.number(),
+  "timeoutAction": zod.enum(['advance', 'wait', 'end_session', 'fault']),
+  "overtimeLimitSeconds": zod.number().nullable(),
+  "elapsedSeconds": zod.number(),
+  "remainingSeconds": zod.number().describe('Negative when in overtime'),
+  "phase": zod.union([zod.literal('running'),zod.literal('warning'),zod.literal('overtime'),zod.literal(null)]).nullable(),
+  "startedAt": zod.coerce.date().nullable(),
+  "completedAt": zod.coerce.date().nullable(),
+  "completionSource": zod.union([zod.literal('timer'),zod.literal('device'),zod.literal('customer'),zod.literal('staff'),zod.literal('system'),zod.literal(null)]).nullable(),
+  "canComplete": zod.boolean().describe('The customer may press \"done\" now'),
+  "canPause": zod.boolean()
+})),
+  "startedAt": zod.coerce.date().nullable(),
+  "elapsedSeconds": zod.number(),
+  "deviceStatus": zod.string().nullable(),
+  "alert": zod.union([zod.literal('warning'),zod.literal('overtime'),zod.literal('waiting_staff'),zod.literal('waiting_payment'),zod.literal(null)]).nullable()
+})
+
+
+/**
  * @summary Get dynamic platform wash models and their configuration
  */
 
@@ -13522,6 +14354,32 @@ export const deviceGetConfigResponsePackagesItemOptionsItemBitMax = 15;
 
 export const DeviceGetConfigResponse = zod.object({
   "configVersion": zod.string(),
+  "ownerInfo": zod.enum(['off', 'optional', 'required']).describe('Whether the kiosk asks for the owner\'s name and phone when the plate is not registered\n(devices.configuration.kiosk.ownerInfo, default required).\n'),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']).describe('Wash model of the device\'s bay'),
+  "workflows": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "version": zod.number(),
+  "isDefault": zod.boolean(),
+  "totalSeconds": zod.number(),
+  "stages": zod.array(zod.object({
+  "sequenceNo": zod.number(),
+  "stageCode": zod.string(),
+  "stageName": zod.string(),
+  "controlType": zod.enum(['TIMER', 'DEVICE', 'MANUAL', 'TIMER_DEVICE']),
+  "deviceFunction": zod.string().nullable().describe('Output the kiosk switches on during the stage, e.g. WATER, FOAM, BRUSH'),
+  "targetSeconds": zod.number(),
+  "minSeconds": zod.number().describe('Earliest the customer may finish a timer stage'),
+  "warningBeforeSeconds": zod.number(),
+  "timeoutAction": zod.enum(['advance', 'wait', 'end_session', 'fault']).describe('advance waits overtimeLimitSeconds (grace) after the target, then moves on'),
+  "overtimeLimitSeconds": zod.number().nullable(),
+  "autoAdvance": zod.boolean(),
+  "autoComplete": zod.boolean(),
+  "confirmationBy": zod.enum(['customer', 'staff', 'any']),
+  "pauseAllowed": zod.boolean()
+}))
+})).describe('Workflows offered at this bay with inherited stage durations; the default comes first.'),
   "serverTime": zod.coerce.date(),
   "saleEnabled": zod.boolean(),
   "saleDisabledReason": zod.string().nullable().describe('SITE_NOT_OPERATING, BAY_NOT_ACTIVE, NO_BAY, SALES_PAUSED, PAYMENT_NOT_CONFIGURED, NO_PACKAGES'),
@@ -13548,6 +14406,7 @@ export const DeviceGetConfigResponse = zod.object({
 }),
   "packages": zod.array(zod.object({
   "id": zod.string().describe('Wash service code'),
+  "workflowCode": zod.string().nullable().describe('Workflow run for this package (null = default workflow)'),
   "name": zod.string(),
   "description": zod.string(),
   "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
@@ -13564,7 +14423,11 @@ export const DeviceGetConfigResponse = zod.object({
 }))
 })),
   "payment": zod.object({
-  "methods": zod.array(zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay'])),
+  "methods": zod.array(zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay', 'cash'])),
+  "cash": zod.object({
+  "staff": zod.boolean().describe('Staff confirm cash in the WashConnect operations screen'),
+  "acceptor": zod.boolean().describe('A bill acceptor on the kiosk reports cash.inserted events')
+}).describe('From devices.configuration.kiosk.cash'),
   "qrExpiresSeconds": zod.number(),
   "autoConfirm": zod.boolean().describe('true when a bank webhook (SePay\/Casso) is configured'),
   "bankAccount": zod.object({
@@ -13712,6 +14575,12 @@ export const deviceCreateVisitBodyConfigVersionMax = 80;
 
 export const deviceCreateVisitBodyLocalSessionIdMax = 100;
 
+export const deviceCreateVisitBodyWorkflowCodeMax = 50;
+
+export const deviceCreateVisitBodyOwnerNameMin = 2;
+export const deviceCreateVisitBodyOwnerNameMax = 60;
+
+export const deviceCreateVisitBodyOwnerPhoneRegExp = new RegExp('^0[0-9]{9}$');
 
 
 export const DeviceCreateVisitBody = zod.object({
@@ -13723,6 +14592,12 @@ export const DeviceCreateVisitBody = zod.object({
   "customerPhone": zod.string().max(deviceCreateVisitBodyCustomerPhoneMax).nullish(),
   "configVersion": zod.string().max(deviceCreateVisitBodyConfigVersionMax).optional(),
   "localSessionId": zod.string().max(deviceCreateVisitBodyLocalSessionIdMax).optional(),
+  "workflowCode": zod.string().max(deviceCreateVisitBodyWorkflowCodeMax).optional().describe('Choose a workflow offered at this bay; defaults to the package\'s or the bay\'s default'),
+  "owner": zod.object({
+  "name": zod.string().min(deviceCreateVisitBodyOwnerNameMin).max(deviceCreateVisitBodyOwnerNameMax),
+  "phone": zod.string().regex(deviceCreateVisitBodyOwnerPhoneRegExp),
+  "consent": zod.boolean().describe('Must be true (customer agreed to store their data)')
+}).optional().describe('Owner of an unregistered plate, typed on the kiosk. Used only when the visit\'s plate matches no\nregistered vehicle: the customer is found by phone or created, the vehicle and plate history are\ncreated and the visit is linked. Ignored when the plate is already registered.\n'),
   "anprEventId": zod.string().uuid().nullish().describe('Detection from GET \/device\/anpr\/latest that the customer confirmed on screen.'),
   "plateSource": zod.enum(['anpr', 'anpr_corrected', 'manual']).optional().describe('anpr = plate taken as read; anpr_corrected = customer edited the plate (plateNumber required);\nmanual = typed without ANPR. Defaults to anpr when anprEventId is set, otherwise manual.\n')
 })
@@ -13739,8 +14614,36 @@ export const DeviceGetVisitResponse = zod.object({
   "id": zod.number(),
   "code": zod.string().describe('WC<visitId>'),
   "status": zod.enum(['waiting', 'washing', 'exited', 'cancelled']),
-  "outcome": zod.union([zod.literal('completed'),zod.literal('faulted'),zod.literal('abandoned'),zod.literal(null)]).nullable(),
-  "washMode": zod.enum(['automatic']),
+  "outcome": zod.union([zod.literal('completed'),zod.literal('faulted'),zod.literal('abandoned'),zod.literal('timed_out'),zod.literal(null)]).nullable(),
+  "washMode": zod.enum(['automatic', 'self']),
+  "washModel": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable(),
+  "workflow": zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "version": zod.number()
+}).nullable(),
+  "serverTime": zod.coerce.date().describe('Server clock; render countdowns from remainingSeconds relative to this'),
+  "currentStep": zod.number().nullable().describe('sequenceNo of the running or paused step'),
+  "steps": zod.array(zod.object({
+  "sequenceNo": zod.number(),
+  "stageCode": zod.string(),
+  "stageName": zod.string(),
+  "controlType": zod.enum(['TIMER', 'DEVICE', 'MANUAL', 'TIMER_DEVICE']),
+  "deviceFunction": zod.string().nullable(),
+  "status": zod.enum(['pending', 'running', 'paused', 'completed', 'skipped', 'timed_out', 'failed']),
+  "targetSeconds": zod.number().describe('Target including extensions'),
+  "minSeconds": zod.number(),
+  "timeoutAction": zod.enum(['advance', 'wait', 'end_session', 'fault']),
+  "overtimeLimitSeconds": zod.number().nullable(),
+  "elapsedSeconds": zod.number(),
+  "remainingSeconds": zod.number().describe('Negative when in overtime'),
+  "phase": zod.union([zod.literal('running'),zod.literal('warning'),zod.literal('overtime'),zod.literal(null)]).nullable(),
+  "startedAt": zod.coerce.date().nullable(),
+  "completedAt": zod.coerce.date().nullable(),
+  "completionSource": zod.union([zod.literal('timer'),zod.literal('device'),zod.literal('customer'),zod.literal('staff'),zod.literal('system'),zod.literal(null)]).nullable(),
+  "canComplete": zod.boolean().describe('The customer may press \"done\" now'),
+  "canPause": zod.boolean()
+})),
   "packageId": zod.string(),
   "optionCodes": zod.array(zod.string()),
   "programId": zod.number().nullable(),
@@ -13752,7 +14655,8 @@ export const DeviceGetVisitResponse = zod.object({
   "paymentStatus": zod.enum(['unpaid', 'paid', 'refunded', 'credited'])
 }),
   "payment": zod.object({
-  "method": zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay']),
+  "method": zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay', 'cash']),
+  "cashReceived": zod.number().describe('Total reported by the bill acceptor so far (0 unless method is cash)'),
   "transferContent": zod.string().describe('Bank memo for VietQR: WC<visitId>'),
   "amount": zod.number(),
   "qrString": zod.string().nullable().describe('String to render as QR (EMVCo VietQR'),
@@ -13783,9 +14687,10 @@ export const DeviceGetVisitPaymentResponse = zod.object({
   "paymentStatus": zod.enum(['unpaid', 'paid', 'refunded', 'credited']),
   "paidAmount": zod.number(),
   "paidAt": zod.coerce.date().nullable(),
-  "confirmedBy": zod.union([zod.literal('webhook'),zod.literal('staff'),zod.literal('wallet'),zod.literal('momo'),zod.literal('zalopay'),zod.literal('vnpay'),zod.literal(null)]).nullable(),
-  "paidMethod": zod.union([zod.literal('vietqr'),zod.literal('momo'),zod.literal('zalopay'),zod.literal('vnpay'),zod.literal(null)]).nullable(),
-  "expiresAt": zod.coerce.date()
+  "confirmedBy": zod.union([zod.literal('webhook'),zod.literal('staff'),zod.literal('wallet'),zod.literal('momo'),zod.literal('zalopay'),zod.literal('vnpay'),zod.literal('cash_acceptor'),zod.literal(null)]).nullable(),
+  "paidMethod": zod.union([zod.literal('vietqr'),zod.literal('momo'),zod.literal('zalopay'),zod.literal('vnpay'),zod.literal('cash'),zod.literal(null)]).nullable(),
+  "expiresAt": zod.coerce.date(),
+  "cashReceived": zod.number().describe('Total reported by the bill acceptor so far')
 })
 
 
@@ -13804,8 +14709,36 @@ export const DeviceCancelVisitResponse = zod.object({
   "id": zod.number(),
   "code": zod.string().describe('WC<visitId>'),
   "status": zod.enum(['waiting', 'washing', 'exited', 'cancelled']),
-  "outcome": zod.union([zod.literal('completed'),zod.literal('faulted'),zod.literal('abandoned'),zod.literal(null)]).nullable(),
-  "washMode": zod.enum(['automatic']),
+  "outcome": zod.union([zod.literal('completed'),zod.literal('faulted'),zod.literal('abandoned'),zod.literal('timed_out'),zod.literal(null)]).nullable(),
+  "washMode": zod.enum(['automatic', 'self']),
+  "washModel": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable(),
+  "workflow": zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "version": zod.number()
+}).nullable(),
+  "serverTime": zod.coerce.date().describe('Server clock; render countdowns from remainingSeconds relative to this'),
+  "currentStep": zod.number().nullable().describe('sequenceNo of the running or paused step'),
+  "steps": zod.array(zod.object({
+  "sequenceNo": zod.number(),
+  "stageCode": zod.string(),
+  "stageName": zod.string(),
+  "controlType": zod.enum(['TIMER', 'DEVICE', 'MANUAL', 'TIMER_DEVICE']),
+  "deviceFunction": zod.string().nullable(),
+  "status": zod.enum(['pending', 'running', 'paused', 'completed', 'skipped', 'timed_out', 'failed']),
+  "targetSeconds": zod.number().describe('Target including extensions'),
+  "minSeconds": zod.number(),
+  "timeoutAction": zod.enum(['advance', 'wait', 'end_session', 'fault']),
+  "overtimeLimitSeconds": zod.number().nullable(),
+  "elapsedSeconds": zod.number(),
+  "remainingSeconds": zod.number().describe('Negative when in overtime'),
+  "phase": zod.union([zod.literal('running'),zod.literal('warning'),zod.literal('overtime'),zod.literal(null)]).nullable(),
+  "startedAt": zod.coerce.date().nullable(),
+  "completedAt": zod.coerce.date().nullable(),
+  "completionSource": zod.union([zod.literal('timer'),zod.literal('device'),zod.literal('customer'),zod.literal('staff'),zod.literal('system'),zod.literal(null)]).nullable(),
+  "canComplete": zod.boolean().describe('The customer may press \"done\" now'),
+  "canPause": zod.boolean()
+})),
   "packageId": zod.string(),
   "optionCodes": zod.array(zod.string()),
   "programId": zod.number().nullable(),
@@ -13817,7 +14750,8 @@ export const DeviceCancelVisitResponse = zod.object({
   "paymentStatus": zod.enum(['unpaid', 'paid', 'refunded', 'credited'])
 }),
   "payment": zod.object({
-  "method": zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay']),
+  "method": zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay', 'cash']),
+  "cashReceived": zod.number().describe('Total reported by the bill acceptor so far (0 unless method is cash)'),
   "transferContent": zod.string().describe('Bank memo for VietQR: WC<visitId>'),
   "amount": zod.number(),
   "qrString": zod.string().nullable().describe('String to render as QR (EMVCo VietQR'),
@@ -13840,6 +14774,10 @@ export const DeviceCancelVisitResponse = zod.object({
 wash.completed: washing -> exited (outcome completed). The visit is closed.
 wash.faulted / wash.abandoned: paid visit (waiting or washing) -> exited and a credit is issued.
 visit.rated: data.stars 1..5, accepted after the visit has exited (replaces QC as customer feedback).
+vehicle.exited: visitId required, occurredAt = when the machine reported the bay empty, data {source: machine,
+  waitedSeconds}. Accepted only for a visit of this device that has exited; exitedAt moves to occurredAt when
+  later than the stored time (never earlier) and a visit event is logged. Status does not change.
+  Rejected with VISIT_REQUIRED, VISIT_NOT_FOUND or VISIT_NOT_FINISHED.
 Other types are stored in device_events (and machine.error / machine.estop mark the device as error).
 The kiosk removes events with status accepted or duplicate from its outbox; rejected events must not be retried.
 
@@ -13856,7 +14794,7 @@ export const devicePostEventsBodyEventsMax = 100;
 export const DevicePostEventsBody = zod.object({
   "events": zod.array(zod.object({
   "eventId": zod.string().uuid(),
-  "type": zod.enum(['wash.started', 'wash.progress', 'wash.completed', 'wash.faulted', 'wash.abandoned', 'machine.error', 'machine.estop', 'machine.recovered', 'plc.offline', 'plc.online', 'kiosk.started', 'kiosk.offline_resumed', 'kiosk.config_applied', 'visit.rated']),
+  "type": zod.enum(['wash.started', 'wash.progress', 'wash.completed', 'wash.faulted', 'wash.abandoned', 'machine.error', 'machine.estop', 'machine.recovered', 'plc.offline', 'plc.online', 'kiosk.started', 'kiosk.offline_resumed', 'kiosk.config_applied', 'visit.rated', 'stage.started', 'stage.completed', 'stage.paused', 'stage.resumed', 'stage.extended', 'cash.inserted', 'vehicle.exited']).describe('stage.\* data = {sequenceNo, source: device|customer, seconds? (extended)}.\ncash.inserted data = {amount, noteId?} from the bill acceptor.\nvehicle.exited data = {source: machine, waitedSeconds} after the machine reports the bay empty.\n'),
   "occurredAt": zod.coerce.date(),
   "visitId": zod.number().nullish(),
   "severity": zod.enum(['info', 'warning', 'error', 'critical']).optional(),
@@ -14050,7 +14988,7 @@ export const DeviceCreatePaymentIntentHeader = zod.object({
 })
 
 export const DeviceCreatePaymentIntentBody = zod.object({
-  "method": zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay'])
+  "method": zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay', 'cash'])
 })
 
 

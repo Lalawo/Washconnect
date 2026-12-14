@@ -17,4 +17,5 @@ export const DevicePaymentStatusPaidMethod = {
   momo: 'momo',
   zalopay: 'zalopay',
   vnpay: 'vnpay',
+  cash: 'cash',
 } as const;

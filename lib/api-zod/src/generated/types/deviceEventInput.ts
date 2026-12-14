@@ -11,6 +11,10 @@ import type { DeviceEventInputType } from './deviceEventInputType';
 
 export interface DeviceEventInput {
   eventId: string;
+  /** stage.* data = {sequenceNo, source: device|customer, seconds? (extended)}.
+  cash.inserted data = {amount, noteId?} from the bill acceptor.
+  vehicle.exited data = {source: machine, waitedSeconds} after the machine reports the bay empty.
+   */
   type: DeviceEventInputType;
   occurredAt: Date;
   /** @nullable */

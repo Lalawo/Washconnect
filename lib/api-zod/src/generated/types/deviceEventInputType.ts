@@ -6,6 +6,12 @@
  * OpenAPI spec version: 0.1.0
  */
 
+/**
+ * stage.* data = {sequenceNo, source: device|customer, seconds? (extended)}.
+cash.inserted data = {amount, noteId?} from the bill acceptor.
+vehicle.exited data = {source: machine, waitedSeconds} after the machine reports the bay empty.
+
+ */
 export type DeviceEventInputType = typeof DeviceEventInputType[keyof typeof DeviceEventInputType];
 
 
@@ -24,4 +30,11 @@ export const DeviceEventInputType = {
   kioskoffline_resumed: 'kiosk.offline_resumed',
   kioskconfig_applied: 'kiosk.config_applied',
   visitrated: 'visit.rated',
+  stagestarted: 'stage.started',
+  stagecompleted: 'stage.completed',
+  stagepaused: 'stage.paused',
+  stageresumed: 'stage.resumed',
+  stageextended: 'stage.extended',
+  cashinserted: 'cash.inserted',
+  vehicleexited: 'vehicle.exited',
 } as const;

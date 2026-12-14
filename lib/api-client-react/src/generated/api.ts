@@ -121,6 +121,7 @@ import type {
   DistrictUpdateInput,
   DuplicateMergeResult,
   DuplicateRecordSuggestion,
+  EffectiveWashWorkflow,
   Error,
   ExportCustomersParams,
   ExportPaymentLedgerCsvParams,
@@ -157,11 +158,14 @@ import type {
   GetBranchSettlementTermsParams,
   GetCustomerPortalBusinessUsageParams,
   GetDailyOperationSettlementParams,
+  GetEffectiveWashWorkflowsParams,
   GetNationwideBiParams,
   GetOperationLocationContextParams,
   GetOperationShiftParams,
   GetVehicleRecognitionMetricsParams,
   GetVehicleRecognitionSettingsParams,
+  GetWashMonitorParams,
+  GetWashStagePerformanceParams,
   HealthStatus,
   Incident,
   IncidentAssignee,
@@ -205,6 +209,8 @@ import type {
   ListVehicleRecognitionEventsParams,
   ListVehiclesParams,
   ListWardsParams,
+  ListWashWorkflowAssignmentsParams,
+  ListWashWorkflowsParams,
   Location,
   LocationCashSetting,
   LocationCashSettingInput,
@@ -403,7 +409,23 @@ import type {
   WashModel,
   WashModelCreateInput,
   WashModelUpdateInput,
-  WashSession
+  WashMonitor,
+  WashMonitorSession,
+  WashSession,
+  WashStage,
+  WashStageDurationOverridesInput,
+  WashStageInput,
+  WashStagePerformanceRow,
+  WashStageUpdate,
+  WashStepConfirmInput,
+  WashWorkflow,
+  WashWorkflowAssignment,
+  WashWorkflowAssignmentInput,
+  WashWorkflowAssignmentUpdate,
+  WashWorkflowDetail,
+  WashWorkflowInput,
+  WashWorkflowStagesInput,
+  WashWorkflowUpdate
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -4084,6 +4106,1437 @@ export const useUpdateWashModel = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateWashModelMutationOptions(options));
+    }
+
+export const getListWashStagesUrl = () => {
+
+
+
+
+  return `/api/v1/wash-stages`
+}
+
+/**
+ * @summary Stage master (danh mục công đoạn)
+ */
+export const listWashStages = async ( options?: RequestInit): Promise<WashStage[]> => {
+
+  return customFetch<WashStage[]>(getListWashStagesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListWashStagesQueryKey = () => {
+    return [
+    `/api/v1/wash-stages`
+    ] as const;
+    }
+
+
+export const getListWashStagesQueryOptions = <TData = Awaited<ReturnType<typeof listWashStages>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWashStages>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListWashStagesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWashStages>>> = ({ signal }) => listWashStages({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWashStages>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListWashStagesQueryResult = NonNullable<Awaited<ReturnType<typeof listWashStages>>>
+export type ListWashStagesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Stage master (danh mục công đoạn)
+ */
+
+export function useListWashStages<TData = Awaited<ReturnType<typeof listWashStages>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWashStages>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListWashStagesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateWashStageUrl = () => {
+
+
+
+
+  return `/api/v1/wash-stages`
+}
+
+/**
+ * @summary Create a stage (Super Admin)
+ */
+export const createWashStage = async (washStageInput: WashStageInput, options?: RequestInit): Promise<WashStage> => {
+
+  return customFetch<WashStage>(getCreateWashStageUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      washStageInput,)
+  }
+);}
+
+
+
+
+export const getCreateWashStageMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWashStage>>, TError,{data: BodyType<WashStageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createWashStage>>, TError,{data: BodyType<WashStageInput>}, TContext> => {
+
+const mutationKey = ['createWashStage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createWashStage>>, {data: BodyType<WashStageInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createWashStage(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateWashStageMutationResult = NonNullable<Awaited<ReturnType<typeof createWashStage>>>
+    export type CreateWashStageMutationBody = BodyType<WashStageInput>
+    export type CreateWashStageMutationError = ErrorType<Error>
+
+    /**
+ * @summary Create a stage (Super Admin)
+ */
+export const useCreateWashStage = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWashStage>>, TError,{data: BodyType<WashStageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createWashStage>>,
+        TError,
+        {data: BodyType<WashStageInput>},
+        TContext
+      > => {
+      return useMutation(getCreateWashStageMutationOptions(options));
+    }
+
+export const getUpdateWashStageUrl = (stageId: string,) => {
+
+
+
+
+  return `/api/v1/wash-stages/${stageId}`
+}
+
+/**
+ * @summary Update a stage (Super Admin); published workflow versions keep their own copy
+ */
+export const updateWashStage = async (stageId: string,
+    washStageUpdate: WashStageUpdate, options?: RequestInit): Promise<WashStage> => {
+
+  return customFetch<WashStage>(getUpdateWashStageUrl(stageId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      washStageUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateWashStageMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateWashStage>>, TError,{stageId: string;data: BodyType<WashStageUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateWashStage>>, TError,{stageId: string;data: BodyType<WashStageUpdate>}, TContext> => {
+
+const mutationKey = ['updateWashStage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateWashStage>>, {stageId: string;data: BodyType<WashStageUpdate>}> = (props) => {
+          const {stageId,data} = props ?? {};
+
+          return  updateWashStage(stageId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateWashStageMutationResult = NonNullable<Awaited<ReturnType<typeof updateWashStage>>>
+    export type UpdateWashStageMutationBody = BodyType<WashStageUpdate>
+    export type UpdateWashStageMutationError = ErrorType<Error>
+
+    /**
+ * @summary Update a stage (Super Admin); published workflow versions keep their own copy
+ */
+export const useUpdateWashStage = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateWashStage>>, TError,{stageId: string;data: BodyType<WashStageUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateWashStage>>,
+        TError,
+        {stageId: string;data: BodyType<WashStageUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateWashStageMutationOptions(options));
+    }
+
+export const getListWashWorkflowsUrl = (params?: ListWashWorkflowsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/wash-workflows?${stringifiedParams}` : `/api/v1/wash-workflows`
+}
+
+/**
+ * @summary Workflow list
+ */
+export const listWashWorkflows = async (params?: ListWashWorkflowsParams, options?: RequestInit): Promise<WashWorkflow[]> => {
+
+  return customFetch<WashWorkflow[]>(getListWashWorkflowsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListWashWorkflowsQueryKey = (params?: ListWashWorkflowsParams,) => {
+    return [
+    `/api/v1/wash-workflows`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListWashWorkflowsQueryOptions = <TData = Awaited<ReturnType<typeof listWashWorkflows>>, TError = ErrorType<unknown>>(params?: ListWashWorkflowsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWashWorkflows>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListWashWorkflowsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWashWorkflows>>> = ({ signal }) => listWashWorkflows(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWashWorkflows>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListWashWorkflowsQueryResult = NonNullable<Awaited<ReturnType<typeof listWashWorkflows>>>
+export type ListWashWorkflowsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Workflow list
+ */
+
+export function useListWashWorkflows<TData = Awaited<ReturnType<typeof listWashWorkflows>>, TError = ErrorType<unknown>>(
+ params?: ListWashWorkflowsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWashWorkflows>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListWashWorkflowsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateWashWorkflowUrl = () => {
+
+
+
+
+  return `/api/v1/wash-workflows`
+}
+
+/**
+ * @summary Create a workflow with an empty (or cloned) draft version (Super Admin)
+ */
+export const createWashWorkflow = async (washWorkflowInput: WashWorkflowInput, options?: RequestInit): Promise<WashWorkflowDetail> => {
+
+  return customFetch<WashWorkflowDetail>(getCreateWashWorkflowUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      washWorkflowInput,)
+  }
+);}
+
+
+
+
+export const getCreateWashWorkflowMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWashWorkflow>>, TError,{data: BodyType<WashWorkflowInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createWashWorkflow>>, TError,{data: BodyType<WashWorkflowInput>}, TContext> => {
+
+const mutationKey = ['createWashWorkflow'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createWashWorkflow>>, {data: BodyType<WashWorkflowInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createWashWorkflow(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateWashWorkflowMutationResult = NonNullable<Awaited<ReturnType<typeof createWashWorkflow>>>
+    export type CreateWashWorkflowMutationBody = BodyType<WashWorkflowInput>
+    export type CreateWashWorkflowMutationError = ErrorType<Error>
+
+    /**
+ * @summary Create a workflow with an empty (or cloned) draft version (Super Admin)
+ */
+export const useCreateWashWorkflow = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWashWorkflow>>, TError,{data: BodyType<WashWorkflowInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createWashWorkflow>>,
+        TError,
+        {data: BodyType<WashWorkflowInput>},
+        TContext
+      > => {
+      return useMutation(getCreateWashWorkflowMutationOptions(options));
+    }
+
+export const getGetWashWorkflowUrl = (workflowId: string,) => {
+
+
+
+
+  return `/api/v1/wash-workflows/${workflowId}`
+}
+
+/**
+ * @summary Workflow with all versions and their stages
+ */
+export const getWashWorkflow = async (workflowId: string, options?: RequestInit): Promise<WashWorkflowDetail> => {
+
+  return customFetch<WashWorkflowDetail>(getGetWashWorkflowUrl(workflowId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWashWorkflowQueryKey = (workflowId: string,) => {
+    return [
+    `/api/v1/wash-workflows/${workflowId}`
+    ] as const;
+    }
+
+
+export const getGetWashWorkflowQueryOptions = <TData = Awaited<ReturnType<typeof getWashWorkflow>>, TError = ErrorType<Error>>(workflowId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWashWorkflow>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWashWorkflowQueryKey(workflowId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWashWorkflow>>> = ({ signal }) => getWashWorkflow(workflowId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(workflowId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWashWorkflow>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWashWorkflowQueryResult = NonNullable<Awaited<ReturnType<typeof getWashWorkflow>>>
+export type GetWashWorkflowQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Workflow with all versions and their stages
+ */
+
+export function useGetWashWorkflow<TData = Awaited<ReturnType<typeof getWashWorkflow>>, TError = ErrorType<Error>>(
+ workflowId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWashWorkflow>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWashWorkflowQueryOptions(workflowId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateWashWorkflowUrl = (workflowId: string,) => {
+
+
+
+
+  return `/api/v1/wash-workflows/${workflowId}`
+}
+
+/**
+ * @summary Rename / enable / disable a workflow (Super Admin)
+ */
+export const updateWashWorkflow = async (workflowId: string,
+    washWorkflowUpdate: WashWorkflowUpdate, options?: RequestInit): Promise<WashWorkflowDetail> => {
+
+  return customFetch<WashWorkflowDetail>(getUpdateWashWorkflowUrl(workflowId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      washWorkflowUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateWashWorkflowMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateWashWorkflow>>, TError,{workflowId: string;data: BodyType<WashWorkflowUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateWashWorkflow>>, TError,{workflowId: string;data: BodyType<WashWorkflowUpdate>}, TContext> => {
+
+const mutationKey = ['updateWashWorkflow'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateWashWorkflow>>, {workflowId: string;data: BodyType<WashWorkflowUpdate>}> = (props) => {
+          const {workflowId,data} = props ?? {};
+
+          return  updateWashWorkflow(workflowId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateWashWorkflowMutationResult = NonNullable<Awaited<ReturnType<typeof updateWashWorkflow>>>
+    export type UpdateWashWorkflowMutationBody = BodyType<WashWorkflowUpdate>
+    export type UpdateWashWorkflowMutationError = ErrorType<Error>
+
+    /**
+ * @summary Rename / enable / disable a workflow (Super Admin)
+ */
+export const useUpdateWashWorkflow = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateWashWorkflow>>, TError,{workflowId: string;data: BodyType<WashWorkflowUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateWashWorkflow>>,
+        TError,
+        {workflowId: string;data: BodyType<WashWorkflowUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateWashWorkflowMutationOptions(options));
+    }
+
+export const getCreateWashWorkflowDraftUrl = (workflowId: string,) => {
+
+
+
+
+  return `/api/v1/wash-workflows/${workflowId}/versions`
+}
+
+/**
+ * @summary Start a draft from the latest version (Super Admin); returns the existing draft if one is open
+ */
+export const createWashWorkflowDraft = async (workflowId: string, options?: RequestInit): Promise<WashWorkflowDetail> => {
+
+  return customFetch<WashWorkflowDetail>(getCreateWashWorkflowDraftUrl(workflowId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCreateWashWorkflowDraftMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWashWorkflowDraft>>, TError,{workflowId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createWashWorkflowDraft>>, TError,{workflowId: string}, TContext> => {
+
+const mutationKey = ['createWashWorkflowDraft'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createWashWorkflowDraft>>, {workflowId: string}> = (props) => {
+          const {workflowId} = props ?? {};
+
+          return  createWashWorkflowDraft(workflowId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateWashWorkflowDraftMutationResult = NonNullable<Awaited<ReturnType<typeof createWashWorkflowDraft>>>
+
+    export type CreateWashWorkflowDraftMutationError = ErrorType<Error>
+
+    /**
+ * @summary Start a draft from the latest version (Super Admin); returns the existing draft if one is open
+ */
+export const useCreateWashWorkflowDraft = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWashWorkflowDraft>>, TError,{workflowId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createWashWorkflowDraft>>,
+        TError,
+        {workflowId: string},
+        TContext
+      > => {
+      return useMutation(getCreateWashWorkflowDraftMutationOptions(options));
+    }
+
+export const getReplaceWashWorkflowStagesUrl = (versionId: string,) => {
+
+
+
+
+  return `/api/v1/wash-workflow-versions/${versionId}/stages`
+}
+
+/**
+ * @summary Replace the stages of a draft version (Super Admin)
+ */
+export const replaceWashWorkflowStages = async (versionId: string,
+    washWorkflowStagesInput: WashWorkflowStagesInput, options?: RequestInit): Promise<WashWorkflowDetail> => {
+
+  return customFetch<WashWorkflowDetail>(getReplaceWashWorkflowStagesUrl(versionId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      washWorkflowStagesInput,)
+  }
+);}
+
+
+
+
+export const getReplaceWashWorkflowStagesMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceWashWorkflowStages>>, TError,{versionId: string;data: BodyType<WashWorkflowStagesInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof replaceWashWorkflowStages>>, TError,{versionId: string;data: BodyType<WashWorkflowStagesInput>}, TContext> => {
+
+const mutationKey = ['replaceWashWorkflowStages'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replaceWashWorkflowStages>>, {versionId: string;data: BodyType<WashWorkflowStagesInput>}> = (props) => {
+          const {versionId,data} = props ?? {};
+
+          return  replaceWashWorkflowStages(versionId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReplaceWashWorkflowStagesMutationResult = NonNullable<Awaited<ReturnType<typeof replaceWashWorkflowStages>>>
+    export type ReplaceWashWorkflowStagesMutationBody = BodyType<WashWorkflowStagesInput>
+    export type ReplaceWashWorkflowStagesMutationError = ErrorType<Error>
+
+    /**
+ * @summary Replace the stages of a draft version (Super Admin)
+ */
+export const useReplaceWashWorkflowStages = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceWashWorkflowStages>>, TError,{versionId: string;data: BodyType<WashWorkflowStagesInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof replaceWashWorkflowStages>>,
+        TError,
+        {versionId: string;data: BodyType<WashWorkflowStagesInput>},
+        TContext
+      > => {
+      return useMutation(getReplaceWashWorkflowStagesMutationOptions(options));
+    }
+
+export const getPublishWashWorkflowVersionUrl = (versionId: string,) => {
+
+
+
+
+  return `/api/v1/wash-workflow-versions/${versionId}/publish`
+}
+
+/**
+ * @summary Publish a draft; the previous published version is retired. Running sessions keep their snapshot.
+ */
+export const publishWashWorkflowVersion = async (versionId: string, options?: RequestInit): Promise<WashWorkflowDetail> => {
+
+  return customFetch<WashWorkflowDetail>(getPublishWashWorkflowVersionUrl(versionId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getPublishWashWorkflowVersionMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishWashWorkflowVersion>>, TError,{versionId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof publishWashWorkflowVersion>>, TError,{versionId: string}, TContext> => {
+
+const mutationKey = ['publishWashWorkflowVersion'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof publishWashWorkflowVersion>>, {versionId: string}> = (props) => {
+          const {versionId} = props ?? {};
+
+          return  publishWashWorkflowVersion(versionId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PublishWashWorkflowVersionMutationResult = NonNullable<Awaited<ReturnType<typeof publishWashWorkflowVersion>>>
+
+    export type PublishWashWorkflowVersionMutationError = ErrorType<Error>
+
+    /**
+ * @summary Publish a draft; the previous published version is retired. Running sessions keep their snapshot.
+ */
+export const usePublishWashWorkflowVersion = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishWashWorkflowVersion>>, TError,{versionId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof publishWashWorkflowVersion>>,
+        TError,
+        {versionId: string},
+        TContext
+      > => {
+      return useMutation(getPublishWashWorkflowVersionMutationOptions(options));
+    }
+
+export const getListWashWorkflowAssignmentsUrl = (params?: ListWashWorkflowAssignmentsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/wash-workflow-assignments?${stringifiedParams}` : `/api/v1/wash-workflow-assignments`
+}
+
+/**
+ * @summary Assignments visible to the caller
+ */
+export const listWashWorkflowAssignments = async (params?: ListWashWorkflowAssignmentsParams, options?: RequestInit): Promise<WashWorkflowAssignment[]> => {
+
+  return customFetch<WashWorkflowAssignment[]>(getListWashWorkflowAssignmentsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListWashWorkflowAssignmentsQueryKey = (params?: ListWashWorkflowAssignmentsParams,) => {
+    return [
+    `/api/v1/wash-workflow-assignments`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListWashWorkflowAssignmentsQueryOptions = <TData = Awaited<ReturnType<typeof listWashWorkflowAssignments>>, TError = ErrorType<unknown>>(params?: ListWashWorkflowAssignmentsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWashWorkflowAssignments>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListWashWorkflowAssignmentsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listWashWorkflowAssignments>>> = ({ signal }) => listWashWorkflowAssignments(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listWashWorkflowAssignments>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListWashWorkflowAssignmentsQueryResult = NonNullable<Awaited<ReturnType<typeof listWashWorkflowAssignments>>>
+export type ListWashWorkflowAssignmentsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Assignments visible to the caller
+ */
+
+export function useListWashWorkflowAssignments<TData = Awaited<ReturnType<typeof listWashWorkflowAssignments>>, TError = ErrorType<unknown>>(
+ params?: ListWashWorkflowAssignmentsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listWashWorkflowAssignments>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListWashWorkflowAssignmentsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateWashWorkflowAssignmentUrl = () => {
+
+
+
+
+  return `/api/v1/wash-workflow-assignments`
+}
+
+/**
+ * @summary Assign a workflow to the platform, a partner or a site. Partner/site assignments created by non-platform users wait for approval.
+ */
+export const createWashWorkflowAssignment = async (washWorkflowAssignmentInput: WashWorkflowAssignmentInput, options?: RequestInit): Promise<WashWorkflowAssignment> => {
+
+  return customFetch<WashWorkflowAssignment>(getCreateWashWorkflowAssignmentUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      washWorkflowAssignmentInput,)
+  }
+);}
+
+
+
+
+export const getCreateWashWorkflowAssignmentMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWashWorkflowAssignment>>, TError,{data: BodyType<WashWorkflowAssignmentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createWashWorkflowAssignment>>, TError,{data: BodyType<WashWorkflowAssignmentInput>}, TContext> => {
+
+const mutationKey = ['createWashWorkflowAssignment'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createWashWorkflowAssignment>>, {data: BodyType<WashWorkflowAssignmentInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createWashWorkflowAssignment(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateWashWorkflowAssignmentMutationResult = NonNullable<Awaited<ReturnType<typeof createWashWorkflowAssignment>>>
+    export type CreateWashWorkflowAssignmentMutationBody = BodyType<WashWorkflowAssignmentInput>
+    export type CreateWashWorkflowAssignmentMutationError = ErrorType<Error>
+
+    /**
+ * @summary Assign a workflow to the platform, a partner or a site. Partner/site assignments created by non-platform users wait for approval.
+ */
+export const useCreateWashWorkflowAssignment = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createWashWorkflowAssignment>>, TError,{data: BodyType<WashWorkflowAssignmentInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createWashWorkflowAssignment>>,
+        TError,
+        {data: BodyType<WashWorkflowAssignmentInput>},
+        TContext
+      > => {
+      return useMutation(getCreateWashWorkflowAssignmentMutationOptions(options));
+    }
+
+export const getUpdateWashWorkflowAssignmentUrl = (assignmentId: string,) => {
+
+
+
+
+  return `/api/v1/wash-workflow-assignments/${assignmentId}`
+}
+
+/**
+ * @summary Change an assignment (defaults, override rights, end date, status)
+ */
+export const updateWashWorkflowAssignment = async (assignmentId: string,
+    washWorkflowAssignmentUpdate: WashWorkflowAssignmentUpdate, options?: RequestInit): Promise<WashWorkflowAssignment> => {
+
+  return customFetch<WashWorkflowAssignment>(getUpdateWashWorkflowAssignmentUrl(assignmentId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      washWorkflowAssignmentUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateWashWorkflowAssignmentMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateWashWorkflowAssignment>>, TError,{assignmentId: string;data: BodyType<WashWorkflowAssignmentUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateWashWorkflowAssignment>>, TError,{assignmentId: string;data: BodyType<WashWorkflowAssignmentUpdate>}, TContext> => {
+
+const mutationKey = ['updateWashWorkflowAssignment'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateWashWorkflowAssignment>>, {assignmentId: string;data: BodyType<WashWorkflowAssignmentUpdate>}> = (props) => {
+          const {assignmentId,data} = props ?? {};
+
+          return  updateWashWorkflowAssignment(assignmentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateWashWorkflowAssignmentMutationResult = NonNullable<Awaited<ReturnType<typeof updateWashWorkflowAssignment>>>
+    export type UpdateWashWorkflowAssignmentMutationBody = BodyType<WashWorkflowAssignmentUpdate>
+    export type UpdateWashWorkflowAssignmentMutationError = ErrorType<Error>
+
+    /**
+ * @summary Change an assignment (defaults, override rights, end date, status)
+ */
+export const useUpdateWashWorkflowAssignment = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateWashWorkflowAssignment>>, TError,{assignmentId: string;data: BodyType<WashWorkflowAssignmentUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateWashWorkflowAssignment>>,
+        TError,
+        {assignmentId: string;data: BodyType<WashWorkflowAssignmentUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateWashWorkflowAssignmentMutationOptions(options));
+    }
+
+export const getApproveWashWorkflowAssignmentUrl = (assignmentId: string,) => {
+
+
+
+
+  return `/api/v1/wash-workflow-assignments/${assignmentId}/approve`
+}
+
+/**
+ * @summary Approve a pending assignment (Super Admin)
+ */
+export const approveWashWorkflowAssignment = async (assignmentId: string, options?: RequestInit): Promise<WashWorkflowAssignment> => {
+
+  return customFetch<WashWorkflowAssignment>(getApproveWashWorkflowAssignmentUrl(assignmentId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getApproveWashWorkflowAssignmentMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveWashWorkflowAssignment>>, TError,{assignmentId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof approveWashWorkflowAssignment>>, TError,{assignmentId: string}, TContext> => {
+
+const mutationKey = ['approveWashWorkflowAssignment'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof approveWashWorkflowAssignment>>, {assignmentId: string}> = (props) => {
+          const {assignmentId} = props ?? {};
+
+          return  approveWashWorkflowAssignment(assignmentId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ApproveWashWorkflowAssignmentMutationResult = NonNullable<Awaited<ReturnType<typeof approveWashWorkflowAssignment>>>
+
+    export type ApproveWashWorkflowAssignmentMutationError = ErrorType<Error>
+
+    /**
+ * @summary Approve a pending assignment (Super Admin)
+ */
+export const useApproveWashWorkflowAssignment = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof approveWashWorkflowAssignment>>, TError,{assignmentId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof approveWashWorkflowAssignment>>,
+        TError,
+        {assignmentId: string},
+        TContext
+      > => {
+      return useMutation(getApproveWashWorkflowAssignmentMutationOptions(options));
+    }
+
+export const getReplaceWashStageDurationOverridesUrl = (assignmentId: string,) => {
+
+
+
+
+  return `/api/v1/wash-workflow-assignments/${assignmentId}/overrides`
+}
+
+/**
+ * @summary Replace the stage duration overrides of a partner or site assignment, within the ±% the parent level allows
+ */
+export const replaceWashStageDurationOverrides = async (assignmentId: string,
+    washStageDurationOverridesInput: WashStageDurationOverridesInput, options?: RequestInit): Promise<WashWorkflowAssignment> => {
+
+  return customFetch<WashWorkflowAssignment>(getReplaceWashStageDurationOverridesUrl(assignmentId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      washStageDurationOverridesInput,)
+  }
+);}
+
+
+
+
+export const getReplaceWashStageDurationOverridesMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceWashStageDurationOverrides>>, TError,{assignmentId: string;data: BodyType<WashStageDurationOverridesInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof replaceWashStageDurationOverrides>>, TError,{assignmentId: string;data: BodyType<WashStageDurationOverridesInput>}, TContext> => {
+
+const mutationKey = ['replaceWashStageDurationOverrides'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof replaceWashStageDurationOverrides>>, {assignmentId: string;data: BodyType<WashStageDurationOverridesInput>}> = (props) => {
+          const {assignmentId,data} = props ?? {};
+
+          return  replaceWashStageDurationOverrides(assignmentId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ReplaceWashStageDurationOverridesMutationResult = NonNullable<Awaited<ReturnType<typeof replaceWashStageDurationOverrides>>>
+    export type ReplaceWashStageDurationOverridesMutationBody = BodyType<WashStageDurationOverridesInput>
+    export type ReplaceWashStageDurationOverridesMutationError = ErrorType<Error>
+
+    /**
+ * @summary Replace the stage duration overrides of a partner or site assignment, within the ±% the parent level allows
+ */
+export const useReplaceWashStageDurationOverrides = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof replaceWashStageDurationOverrides>>, TError,{assignmentId: string;data: BodyType<WashStageDurationOverridesInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof replaceWashStageDurationOverrides>>,
+        TError,
+        {assignmentId: string;data: BodyType<WashStageDurationOverridesInput>},
+        TContext
+      > => {
+      return useMutation(getReplaceWashStageDurationOverridesMutationOptions(options));
+    }
+
+export const getGetEffectiveWashWorkflowsUrl = (params: GetEffectiveWashWorkflowsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/wash-workflow-effective?${stringifiedParams}` : `/api/v1/wash-workflow-effective`
+}
+
+/**
+ * @summary Workflows and durations a site actually runs (after inheritance)
+ */
+export const getEffectiveWashWorkflows = async (params: GetEffectiveWashWorkflowsParams, options?: RequestInit): Promise<EffectiveWashWorkflow[]> => {
+
+  return customFetch<EffectiveWashWorkflow[]>(getGetEffectiveWashWorkflowsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetEffectiveWashWorkflowsQueryKey = (params?: GetEffectiveWashWorkflowsParams,) => {
+    return [
+    `/api/v1/wash-workflow-effective`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetEffectiveWashWorkflowsQueryOptions = <TData = Awaited<ReturnType<typeof getEffectiveWashWorkflows>>, TError = ErrorType<Error>>(params: GetEffectiveWashWorkflowsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getEffectiveWashWorkflows>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetEffectiveWashWorkflowsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getEffectiveWashWorkflows>>> = ({ signal }) => getEffectiveWashWorkflows(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getEffectiveWashWorkflows>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetEffectiveWashWorkflowsQueryResult = NonNullable<Awaited<ReturnType<typeof getEffectiveWashWorkflows>>>
+export type GetEffectiveWashWorkflowsQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Workflows and durations a site actually runs (after inheritance)
+ */
+
+export function useGetEffectiveWashWorkflows<TData = Awaited<ReturnType<typeof getEffectiveWashWorkflows>>, TError = ErrorType<Error>>(
+ params: GetEffectiveWashWorkflowsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getEffectiveWashWorkflows>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetEffectiveWashWorkflowsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetWashStagePerformanceUrl = (params?: GetWashStagePerformanceParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/wash-workflow-performance?${stringifiedParams}` : `/api/v1/wash-workflow-performance`
+}
+
+/**
+ * @summary Standard vs actual duration per stage
+ */
+export const getWashStagePerformance = async (params?: GetWashStagePerformanceParams, options?: RequestInit): Promise<WashStagePerformanceRow[]> => {
+
+  return customFetch<WashStagePerformanceRow[]>(getGetWashStagePerformanceUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWashStagePerformanceQueryKey = (params?: GetWashStagePerformanceParams,) => {
+    return [
+    `/api/v1/wash-workflow-performance`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetWashStagePerformanceQueryOptions = <TData = Awaited<ReturnType<typeof getWashStagePerformance>>, TError = ErrorType<unknown>>(params?: GetWashStagePerformanceParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWashStagePerformance>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWashStagePerformanceQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWashStagePerformance>>> = ({ signal }) => getWashStagePerformance(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWashStagePerformance>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWashStagePerformanceQueryResult = NonNullable<Awaited<ReturnType<typeof getWashStagePerformance>>>
+export type GetWashStagePerformanceQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Standard vs actual duration per stage
+ */
+
+export function useGetWashStagePerformance<TData = Awaited<ReturnType<typeof getWashStagePerformance>>, TError = ErrorType<unknown>>(
+ params?: GetWashStagePerformanceParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWashStagePerformance>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWashStagePerformanceQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetWashMonitorUrl = (params: GetWashMonitorParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/operations/wash-monitor?${stringifiedParams}` : `/api/v1/operations/wash-monitor`
+}
+
+/**
+ * @summary Live sessions at a site with current stage and server-computed timers
+ */
+export const getWashMonitor = async (params: GetWashMonitorParams, options?: RequestInit): Promise<WashMonitor> => {
+
+  return customFetch<WashMonitor>(getGetWashMonitorUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetWashMonitorQueryKey = (params?: GetWashMonitorParams,) => {
+    return [
+    `/api/v1/operations/wash-monitor`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetWashMonitorQueryOptions = <TData = Awaited<ReturnType<typeof getWashMonitor>>, TError = ErrorType<Error>>(params: GetWashMonitorParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWashMonitor>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetWashMonitorQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getWashMonitor>>> = ({ signal }) => getWashMonitor(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getWashMonitor>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetWashMonitorQueryResult = NonNullable<Awaited<ReturnType<typeof getWashMonitor>>>
+export type GetWashMonitorQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Live sessions at a site with current stage and server-computed timers
+ */
+
+export function useGetWashMonitor<TData = Awaited<ReturnType<typeof getWashMonitor>>, TError = ErrorType<Error>>(
+ params: GetWashMonitorParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getWashMonitor>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetWashMonitorQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getConfirmWashSessionStepUrl = (sessionId: string,
+    sequenceNo: number,) => {
+
+
+
+
+  return `/api/v1/operations/wash-sessions/${sessionId}/steps/${sequenceNo}`
+}
+
+/**
+ * @summary Staff action on a session step (complete, skip, override a machine stage, pause, resume, extend)
+ */
+export const confirmWashSessionStep = async (sessionId: string,
+    sequenceNo: number,
+    washStepConfirmInput: WashStepConfirmInput, options?: RequestInit): Promise<WashMonitorSession> => {
+
+  return customFetch<WashMonitorSession>(getConfirmWashSessionStepUrl(sessionId,sequenceNo),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      washStepConfirmInput,)
+  }
+);}
+
+
+
+
+export const getConfirmWashSessionStepMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmWashSessionStep>>, TError,{sessionId: string;sequenceNo: number;data: BodyType<WashStepConfirmInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmWashSessionStep>>, TError,{sessionId: string;sequenceNo: number;data: BodyType<WashStepConfirmInput>}, TContext> => {
+
+const mutationKey = ['confirmWashSessionStep'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmWashSessionStep>>, {sessionId: string;sequenceNo: number;data: BodyType<WashStepConfirmInput>}> = (props) => {
+          const {sessionId,sequenceNo,data} = props ?? {};
+
+          return  confirmWashSessionStep(sessionId,sequenceNo,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmWashSessionStepMutationResult = NonNullable<Awaited<ReturnType<typeof confirmWashSessionStep>>>
+    export type ConfirmWashSessionStepMutationBody = BodyType<WashStepConfirmInput>
+    export type ConfirmWashSessionStepMutationError = ErrorType<Error>
+
+    /**
+ * @summary Staff action on a session step (complete, skip, override a machine stage, pause, resume, extend)
+ */
+export const useConfirmWashSessionStep = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmWashSessionStep>>, TError,{sessionId: string;sequenceNo: number;data: BodyType<WashStepConfirmInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof confirmWashSessionStep>>,
+        TError,
+        {sessionId: string;sequenceNo: number;data: BodyType<WashStepConfirmInput>},
+        TContext
+      > => {
+      return useMutation(getConfirmWashSessionStepMutationOptions(options));
     }
 
 export const getGetPlatformWashModelsUrl = () => {
@@ -24655,6 +26108,10 @@ export const getDevicePostEventsUrl = () => {
 wash.completed: washing -> exited (outcome completed). The visit is closed.
 wash.faulted / wash.abandoned: paid visit (waiting or washing) -> exited and a credit is issued.
 visit.rated: data.stars 1..5, accepted after the visit has exited (replaces QC as customer feedback).
+vehicle.exited: visitId required, occurredAt = when the machine reported the bay empty, data {source: machine,
+  waitedSeconds}. Accepted only for a visit of this device that has exited; exitedAt moves to occurredAt when
+  later than the stored time (never earlier) and a visit event is logged. Status does not change.
+  Rejected with VISIT_REQUIRED, VISIT_NOT_FOUND or VISIT_NOT_FINISHED.
 Other types are stored in device_events (and machine.error / machine.estop mark the device as error).
 The kiosk removes events with status accepted or duplicate from its outbox; rejected events must not be retried.
 

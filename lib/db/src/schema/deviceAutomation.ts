@@ -77,11 +77,23 @@ export const machineSessionsTable = pgTable(
     errorCode: text("error_code"),
     counters: jsonb("counters").$type<Record<string, unknown>>(),
     endReason: text("end_reason"),
+    /** SELF_WASH or AUTOMATIC_WASH, from the bay at creation time. */
+    washModel: text("wash_model"),
+    /** Workflow version frozen for this session (see wash_workflow_versions; no FK to keep history immutable). */
+    workflowVersionId: uuid("workflow_version_id"),
+    workflowSnapshot: jsonb("workflow_snapshot").$type<Record<string, unknown>>(),
+    /** Running total reported by the kiosk's bill acceptor. */
+    cashReceived: integer("cash_received").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
   },
   (table) => [
     uniqueIndex("machine_sessions_visit_unique").on(table.visitId),
+    check(
+      "machine_sessions_wash_model_check",
+      sql`${table.washModel} is null or ${table.washModel} in ('SELF_WASH', 'AUTOMATIC_WASH')`,
+    ),
+    check("machine_sessions_cash_received_check", sql`${table.cashReceived} >= 0`),
     uniqueIndex("machine_sessions_create_idempotency_unique").on(table.deviceId, table.createIdempotencyKey),
     uniqueIndex("machine_sessions_device_open_unique")
       .on(table.deviceId)

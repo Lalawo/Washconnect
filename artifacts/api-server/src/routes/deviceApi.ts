@@ -1,9 +1,10 @@
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
 import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
 import {
   anprEventsTable,
   anprReviewDecisionsTable,
+  customerConsentsTable,
   db,
   deviceCredentialsTable,
   deviceEventsTable,
@@ -19,10 +20,12 @@ import {
   membershipsTable,
   usersTable,
   vehiclePlateHistoryTable,
+  vehicleCustomerLinksTable,
   vehicleRecognitionResultsTable,
   vehiclesTable,
   washOrdersTable,
   washServicesTable,
+  washSessionStepsTable,
   washVisitEventsTable,
   washVisitStatusHistoriesTable,
   washVisitsTable,
@@ -45,7 +48,19 @@ import { bankLabel, readBankQr, transferContentForVisit, vietQrImageUrl, vietQrP
 import { parseDeviceToken, secretMatches } from "../lib/deviceTokens";
 import { siteCanOperate } from "../lib/siteLaunchApproval";
 import { syncSiteOperationServices } from "../lib/siteOperationServices";
-import { applyIncomingPayment, issueCredit } from "../lib/kioskPayments";
+import { applyCashInserted, applyIncomingPayment, creditUnusedCash } from "../lib/kioskPayments";
+import {
+  applyOutcome,
+  currentStepNo,
+  finishSession,
+  loadSteps,
+  moveVisit,
+  persist,
+  stepViews,
+  toState,
+} from "../lib/washSessionRunner";
+import { advance, applyAction, startSession, type EngineResult, type StepAction, type StepSource, type StepState } from "../lib/washTimer";
+import { bayWashModel, resolveWorkflows, sessionSnapshot, type ResolvedWorkflow, type WashModelCode } from "../lib/washWorkflow";
 import {
   ANPR_EXIT_LOOKBACK_MS,
   ANPR_LATEST_DEFAULT_SECONDS,
@@ -76,7 +91,7 @@ const router: IRouter = Router();
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Device = typeof devicesTable.$inferSelect;
 type VehicleType = "motorcycle" | "car" | "commercial";
-type PaymentMethodCode = "vietqr" | WalletProvider;
+type PaymentMethodCode = "vietqr" | WalletProvider | "cash";
 
 const DEFAULT_QR_SECONDS = 240;
 /** A pending payment is kept this long past its QR expiry before the backend cancels it. */
@@ -132,11 +147,16 @@ function currentDevice(res: Response): Device {
 
 type KioskSettings = {
   vehicleTypes: VehicleType[];
-  packages: Record<string, { programId?: number; durationSeconds?: number; steps?: string[] }> | null;
+  packages: Record<string, { programId?: number; durationSeconds?: number; steps?: string[]; workflowCode?: string }> | null;
   options: Record<string, { bit: number }>;
   qrExpiresSeconds: number;
   salesPaused: boolean;
+  cash: { staff: boolean; acceptor: boolean };
+  washModel: unknown;
+  ownerInfo: OwnerInfoMode;
 };
+
+type OwnerInfoMode = "off" | "optional" | "required";
 
 function kioskSettings(device: Device): KioskSettings {
   const config = (device.configuration ?? {}) as Record<string, unknown>;
@@ -160,6 +180,12 @@ function kioskSettings(device: Device): KioskSettings {
     options,
     qrExpiresSeconds: Number.isInteger(seconds) && seconds >= 60 && seconds <= 900 ? seconds : DEFAULT_QR_SECONDS,
     salesPaused: config.salesPaused === true,
+    cash: {
+      staff: (kiosk.cash as { staff?: unknown } | undefined)?.staff === true,
+      acceptor: (kiosk.cash as { acceptor?: unknown } | undefined)?.acceptor === true,
+    },
+    washModel: kiosk.washModel,
+    ownerInfo: kiosk.ownerInfo === "off" || kiosk.ownerInfo === "optional" ? kiosk.ownerInfo : "required",
   };
 }
 
@@ -190,6 +216,7 @@ type DevicePackage = {
   steps: string[];
   sortOrder: number;
   options: Array<{ code: string; name: string; price: number; bit: number }>;
+  workflowCode: string | null;
 };
 
 type DeviceContext = {
@@ -198,6 +225,8 @@ type DeviceContext = {
   bay: typeof locationBaysTable.$inferSelect | null;
   location: typeof locationsTable.$inferSelect | null;
   branchId: number;
+  washModel: WashModelCode;
+  workflows: ResolvedWorkflow[];
   bank: BankQrConfig | null;
   packages: DevicePackage[];
   walletMethods: WalletProvider[];
@@ -206,7 +235,7 @@ type DeviceContext = {
   configVersion: string;
 };
 
-function automaticPrice(service: typeof washServicesTable.$inferSelect, vehicleType: VehicleType): number | null {
+function modePrice(service: typeof washServicesTable.$inferSelect, vehicleType: VehicleType, mode: "self" | "automatic"): number | null {
   const rules: WashServicePricingRule[] = service.pricingRules.length
     ? service.pricingRules
     : service.vehicleTypes.flatMap((type) => service.modes.map((mode) => ({
@@ -214,11 +243,11 @@ function automaticPrice(service: typeof washServicesTable.$inferSelect, vehicleT
       mode: mode as WashServicePricingRule["mode"],
       price: Number(service.price),
     })));
-  const rule = rules.find((candidate) => candidate.mode === "automatic" && candidate.vehicleType === vehicleType);
+  const rule = rules.find((candidate) => candidate.mode === mode && candidate.vehicleType === vehicleType);
   return rule ? Math.round(rule.price) : null;
 }
 
-async function loadCatalog(branchId: number, settings: KioskSettings): Promise<DevicePackage[]> {
+async function loadCatalog(branchId: number, settings: KioskSettings, mode: "self" | "automatic"): Promise<DevicePackage[]> {
   await syncSiteOperationServices(branchId).catch(() => undefined);
   const services = await db.select().from(washServicesTable)
     .where(and(
@@ -235,14 +264,14 @@ async function loadCatalog(branchId: number, settings: KioskSettings): Promise<D
   for (const vehicleType of settings.vehicleTypes) {
     const options = Object.entries(settings.options).flatMap(([code, { bit }]) => {
       const service = byCode.get(code);
-      const price = service ? automaticPrice(service, vehicleType) : null;
+      const price = service ? modePrice(service, vehicleType, mode) : null;
       return service && price !== null ? [{ code, name: service.name, price, bit }] : [];
     });
     for (const service of byCode.values()) {
       if (settings.options[service.code]) continue;
       const meta = settings.packages ? settings.packages[service.code] : {};
       if (!meta) continue;
-      const price = automaticPrice(service, vehicleType);
+      const price = modePrice(service, vehicleType, mode);
       if (price === null) continue;
       packages.push({
         id: service.code,
@@ -255,6 +284,7 @@ async function loadCatalog(branchId: number, settings: KioskSettings): Promise<D
         steps: Array.isArray(meta.steps) ? meta.steps.map(String) : [],
         sortOrder: service.sortOrder,
         options,
+        workflowCode: typeof meta.workflowCode === "string" && meta.workflowCode ? meta.workflowCode : null,
       });
     }
   }
@@ -269,24 +299,39 @@ async function loadDeviceContext(device: Device): Promise<DeviceContext> {
     : await db.select().from(locationsTable).where(eq(locationsTable.legacyBranchId, device.branchId)).limit(1);
   const branchId = location?.legacyBranchId ?? device.branchId;
   const bank = readBankQr(location?.developmentProfile);
-  const packages = await loadCatalog(branchId, settings);
+  const washModel = await bayWashModel(db, bay ?? null, settings.washModel);
+  const workflows = location
+    ? await resolveWorkflows(db, { locationId: location.id, partnerId: location.partnerId }, washModel)
+    : [];
+  const packages = (await loadCatalog(branchId, settings, washModel === "SELF_WASH" ? "self" : "automatic"))
+    .map((pkg) => (pkg.workflowCode && !workflows.some((workflow) => workflow.code === pkg.workflowCode)
+      ? { ...pkg, workflowCode: null }
+      : pkg));
   const walletMethods = enabledWalletMethods();
+  const cashEnabled = settings.cash.staff || settings.cash.acceptor;
   let reason: string | null = null;
   if (!location) reason = "NO_LOCATION";
   else if (!bay) reason = "NO_BAY";
   else if (bay.status !== "active") reason = "BAY_NOT_ACTIVE";
   else if (settings.salesPaused) reason = "SALES_PAUSED";
-  else if (!bank && !walletMethods.length) reason = "PAYMENT_NOT_CONFIGURED";
+  else if (!bank && !walletMethods.length && !cashEnabled) reason = "PAYMENT_NOT_CONFIGURED";
   else if (!packages.length) reason = "NO_PACKAGES";
   else if (!await siteOperating(location.id)) reason = "SITE_NOT_OPERATING";
-  const methods: PaymentMethodCode[] = [...(bank ? ["vietqr" as const] : []), ...walletMethods];
-  const versionSource = JSON.stringify({ packages, bank, methods, reason, qr: settings.qrExpiresSeconds, bay: bay?.id, cfg: device.updatedAt });
+  const methods: PaymentMethodCode[] = [...(bank ? ["vietqr" as const] : []), ...walletMethods, ...(cashEnabled ? ["cash" as const] : [])];
+  const versionSource = JSON.stringify({
+    packages, bank, methods, reason, qr: settings.qrExpiresSeconds, bay: bay?.id, cfg: device.updatedAt, washModel,
+    workflows: workflows.map((workflow) => [workflow.code, workflow.version, workflow.isDefault, workflow.stages.map((stage) => stage.targetSeconds)]),
+    cash: settings.cash,
+    ownerInfo: settings.ownerInfo,
+  });
   return {
     device,
     settings,
     bay: bay ?? null,
     location: location ?? null,
     branchId,
+    washModel,
+    workflows,
     bank,
     packages,
     walletMethods,
@@ -319,7 +364,29 @@ function clientPaymentStatus(order: typeof washOrdersTable.$inferSelect, credite
   return "paid" as const;
 }
 
-async function paymentView(session: MachineSession, visit: typeof washVisitsTable.$inferSelect, amount: number) {
+async function paymentView(
+  session: MachineSession,
+  visit: typeof washVisitsTable.$inferSelect,
+  amount: number,
+  order: typeof washOrdersTable.$inferSelect,
+) {
+  const transferContent = transferContentForVisit(visit.id);
+  if (order.paymentMethod === "cash") {
+    return {
+      method: "cash" as const,
+      transferContent,
+      amount,
+      qrString: null,
+      qrImageUrl: null,
+      deeplink: null,
+      providerRef: null,
+      expiresAt: session.paymentExpiresAt.toISOString(),
+      bankName: null,
+      accountNumber: null,
+      accountName: null,
+      cashReceived: session.cashReceived,
+    };
+  }
   const [intent] = await db.select().from(paymentIntentsTable)
     .where(and(eq(paymentIntentsTable.machineSessionId, session.id), inArray(paymentIntentsTable.status, ["pending", "paid"])))
     .orderBy(desc(paymentIntentsTable.createdAt))
@@ -329,7 +396,6 @@ async function paymentView(session: MachineSession, visit: typeof washVisitsTabl
       .where(eq(locationsTable.id, visit.locationId)).limit(1)
     : [];
   const bank = readBankQr(location?.profile);
-  const transferContent = transferContentForVisit(visit.id);
   if (intent) {
     return {
       method: intent.provider as PaymentMethodCode,
@@ -343,6 +409,7 @@ async function paymentView(session: MachineSession, visit: typeof washVisitsTabl
       bankName: null,
       accountNumber: null,
       accountName: null,
+      cashReceived: 0,
     };
   }
   return {
@@ -357,6 +424,7 @@ async function paymentView(session: MachineSession, visit: typeof washVisitsTabl
     bankName: bank ? bankLabel(bank.bankBin) : null,
     accountNumber: bank?.accountNumber ?? null,
     accountName: bank?.accountName ?? null,
+    cashReceived: 0,
   };
 }
 
@@ -382,13 +450,23 @@ async function deviceVisitView(deviceId: number, visitId: number) {
   if (!row) return null;
   const { session, visit, order } = row;
   const amount = Math.round(Number(order.totalAmount));
-  const outcome = ["completed", "faulted", "abandoned"].includes(session.status) ? session.status : null;
+  const outcome = session.status === "completed" && session.endReason === "timeout"
+    ? "timed_out"
+    : ["completed", "faulted", "abandoned"].includes(session.status) ? session.status : null;
+  const steps = await loadSteps(db, session.id);
+  const snapshot = session.workflowSnapshot as { code?: string; name?: string; version?: number } | null;
+  const now = new Date();
   return {
     id: visit.id,
     code: transferContentForVisit(visit.id),
     status: clientStatus(session, visit),
-    outcome: outcome as "completed" | "faulted" | "abandoned" | null,
-    washMode: "automatic" as const,
+    outcome: outcome as "completed" | "faulted" | "abandoned" | "timed_out" | null,
+    washMode: visit.washMode === "self" ? "self" as const : "automatic" as const,
+    washModel: (session.washModel as WashModelCode | null) ?? null,
+    workflow: snapshot?.code ? { code: snapshot.code, name: snapshot.name ?? snapshot.code, version: snapshot.version ?? 1 } : null,
+    serverTime: now.toISOString(),
+    currentStep: currentStepNo(steps),
+    steps: stepViews(steps, now),
     packageId: session.serviceCode,
     optionCodes: session.optionCodes,
     programId: session.programId,
@@ -399,7 +477,7 @@ async function deviceVisitView(deviceId: number, visitId: number) {
       amount,
       paymentStatus: clientPaymentStatus(order, await hasOutcomeCredit(session.id)),
     },
-    payment: await paymentView(session, visit, amount),
+    payment: await paymentView(session, visit, amount, order),
     createdAt: session.createdAt.toISOString(),
     startedAt: session.startedAt?.toISOString() ?? null,
     exitedAt: visit.exitedAt?.toISOString() ?? null,
@@ -425,41 +503,13 @@ async function lockSession(tx: Tx, deviceId: number, visitId: number) {
       status: "paid",
       paidAt: now,
       paidAmount: order.totalAmount,
-      paidMethod: "vietqr",
+      paidMethod: order.paymentMethod === "cash" ? "cash" : "vietqr",
       confirmedBy: "staff",
       updatedAt: now,
     }).where(eq(machineSessionsTable.id, session.id)).returning();
     return { session: updated!, visit, order };
   }
   return { session, visit, order };
-}
-
-async function moveVisit(
-  tx: Tx,
-  visit: typeof washVisitsTable.$inferSelect,
-  nextStatus: "washing" | "exited",
-  action: string,
-  message: string,
-  reason = "",
-) {
-  const now = new Date();
-  await tx.update(washVisitsTable).set({
-    status: nextStatus,
-    exitedAt: nextStatus === "exited" ? now : visit.exitedAt,
-    updatedAt: now,
-  }).where(eq(washVisitsTable.id, visit.id));
-  if (visit.locationId && visit.status !== nextStatus) {
-    await tx.insert(washVisitStatusHistoriesTable).values({
-      visitId: visit.id,
-      locationId: visit.locationId,
-      previousStatus: visit.status,
-      nextStatus,
-      action,
-      reason,
-      actorId: null,
-    });
-  }
-  await tx.insert(washVisitEventsTable).values({ visitId: visit.id, eventType: action, message, actorId: SYSTEM_ACTOR });
 }
 
 async function cancelPendingSession(tx: Tx, session: MachineSession, visit: typeof washVisitsTable.$inferSelect, reason: string) {
@@ -474,7 +524,15 @@ async function cancelPendingSession(tx: Tx, session: MachineSession, visit: type
     machine_unavailable: "máy không sẵn sàng",
     expired_by_server: "quá hạn thanh toán, hệ thống tự hủy",
   };
-  await moveVisit(tx, visit, "exited", "kiosk_cancelled", `Lượt tự phục vụ bị hủy (${labels[reason] ?? reason}); chưa thu tiền.`, reason);
+  const cashCredit = await creditUnusedCash(tx, session, visit);
+  await moveVisit(
+    tx,
+    visit,
+    "exited",
+    "kiosk_cancelled",
+    `Lượt tự phục vụ bị hủy (${labels[reason] ?? reason}); ${cashCredit ? `đã ghi credit ${session.cashReceived} tiền mặt đã đưa vào máy` : "chưa thu tiền"}.`,
+    reason,
+  );
 }
 
 async function expireStaleSessions(tx: Tx, deviceId: number) {
@@ -494,6 +552,33 @@ async function expireStaleSessions(tx: Tx, deviceId: number) {
 // ---------------------------------------------------------------------------
 // Routes: /device/*
 // ---------------------------------------------------------------------------
+
+function deviceWorkflowView(workflow: ResolvedWorkflow) {
+  return {
+    code: workflow.code,
+    name: workflow.name,
+    washModel: workflow.washModel,
+    version: workflow.version,
+    isDefault: workflow.isDefault,
+    totalSeconds: workflow.totalSeconds,
+    stages: workflow.stages.map((stage) => ({
+      sequenceNo: stage.sequenceNo,
+      stageCode: stage.stageCode,
+      stageName: stage.stageName,
+      controlType: stage.controlType,
+      deviceFunction: stage.deviceFunction,
+      targetSeconds: stage.targetSeconds,
+      minSeconds: stage.minSeconds,
+      warningBeforeSeconds: stage.warningBeforeSeconds,
+      timeoutAction: stage.timeoutAction,
+      overtimeLimitSeconds: stage.overtimeLimitSeconds,
+      autoAdvance: stage.autoAdvance,
+      autoComplete: stage.autoComplete,
+      confirmationBy: stage.confirmationBy,
+      pauseAllowed: stage.pauseAllowed,
+    })),
+  };
+}
 
 const deviceRouter: IRouter = Router();
 deviceRouter.use(requireDevice);
@@ -527,9 +612,17 @@ deviceRouter.get("/config", async (req, res): Promise<void> => {
       hotline: location?.contactPhone || null,
       timezone: (location?.developmentProfile as { timezone?: string } | undefined)?.timezone || "Asia/Ho_Chi_Minh",
     },
+    washModel: context.washModel,
+    ownerInfo: context.settings.ownerInfo,
+    workflows: context.workflows.map(deviceWorkflowView),
     packages: context.packages,
     payment: {
-      methods: [...(bank ? ["vietqr"] : []), ...context.walletMethods],
+      methods: [
+        ...(bank ? ["vietqr"] : []),
+        ...context.walletMethods,
+        ...(context.settings.cash.staff || context.settings.cash.acceptor ? ["cash"] : []),
+      ],
+      cash: context.settings.cash,
       qrExpiresSeconds: context.settings.qrExpiresSeconds,
       autoConfirm: bankAutoConfirm(),
       bankAccount: bank ? {
@@ -605,7 +698,16 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
   }
   const parsed = DeviceCreateVisitBody.safeParse(req.body);
   if (!parsed.success) {
+    if (parsed.error.issues.some((issue) => issue.path[0] === "owner")) {
+      fail(res, 422, "OWNER_INVALID", "Thông tin chủ xe chưa hợp lệ: tên 2–60 ký tự, số điện thoại 10 số bắt đầu bằng 0 và khách phải đồng ý lưu thông tin.");
+      return;
+    }
     fail(res, 400, "INVALID_BODY", parsed.error.message);
+    return;
+  }
+  const ownerName = parsed.data.owner?.name.trim().replace(/\s+/g, " ") ?? "";
+  if (parsed.data.owner && (parsed.data.owner.consent !== true || ownerName.length < 2 || ownerName.length > 60)) {
+    fail(res, 422, "OWNER_INVALID", "Thông tin chủ xe chưa hợp lệ: tên 2–60 ký tự, số điện thoại 10 số bắt đầu bằng 0 và khách phải đồng ý lưu thông tin.");
     return;
   }
   const device = currentDevice(res);
@@ -631,6 +733,15 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
     fail(res, 422, "PACKAGE_UNAVAILABLE", "Gói hoặc tùy chọn không còn bán tại máy này.");
     return;
   }
+  const workflowCode = body.workflowCode ?? pkg.workflowCode;
+  const workflow = workflowCode
+    ? context.workflows.find((candidate) => candidate.code === workflowCode)
+    : context.workflows.find((candidate) => candidate.isDefault);
+  if (body.workflowCode && !workflow) {
+    fail(res, 422, "WORKFLOW_UNAVAILABLE", "Chương trình rửa này không áp dụng tại khoang.");
+    return;
+  }
+  const frozen = workflow ? sessionSnapshot(workflow) : null;
   const total = pkg.price + options.reduce((sum, option) => sum + option!.price, 0);
   if (total !== body.expectedAmount) {
     fail(res, 422, "PRICE_MISMATCH", `Giá đã thay đổi: tổng mới là ${total}. Hãy tải lại cấu hình.`);
@@ -682,7 +793,15 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
         anpr = { event, resultId: result.id, confidence: result.confidence };
       }
       const plate = plateSource === "anpr" && anpr ? anpr.event.rawPlate : typedPlate;
-      const match = plate ? await matchVehicle(tx, plateKey(plate)) : null;
+      let match: VehicleMatch | null = plate ? await matchVehicle(tx, plateKey(plate)) : null;
+      const owner = context.settings.ownerInfo !== "off" && body.owner ? { ...body.owner, name: ownerName } : null;
+      if (plate && !match && plateKey(plate).length >= 2) {
+        if (owner) {
+          match = await registerKioskOwner(tx, { plate, vehicleType, owner, deviceId: device.id });
+        } else if (context.settings.ownerInfo === "required") {
+          return { error: "OWNER_REQUIRED" as const };
+        }
+      }
       const [visit] = await tx.insert(washVisitsTable).values({
         publicId,
         branchId: context.branchId,
@@ -697,7 +816,7 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
         customerKind: "walkin",
         customerId: match?.customerId ?? null,
         vehicleId: match?.vehicleId ?? null,
-        washMode: "automatic",
+        washMode: context.washModel === "SELF_WASH" ? "self" : "automatic",
         status: "waiting",
       }).returning();
       if (anpr) {
@@ -735,7 +854,7 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
         message: `Khách chọn gói ${pkg.name} tại kiosk ${bay.bayName}; chờ thanh toán ${total}.`,
         actorId: SYSTEM_ACTOR,
       });
-      await tx.insert(machineSessionsTable).values({
+      const [session] = await tx.insert(machineSessionsTable).values({
         deviceId: device.id,
         branchId: context.branchId,
         locationId: location.id,
@@ -751,12 +870,19 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
         localSessionId: body.localSessionId ?? null,
         customerPhone: body.customerPhone?.replace(/[^0-9+]/g, "").slice(0, 15) || match?.phone?.slice(0, 15) || null,
         paymentExpiresAt: new Date(Date.now() + context.settings.qrExpiresSeconds * 1000),
-      });
+        washModel: context.washModel,
+        workflowVersionId: workflow?.versionId ?? null,
+        workflowSnapshot: frozen?.snapshot ?? null,
+      }).returning({ id: machineSessionsTable.id });
+      if (frozen?.steps.length) {
+        await tx.insert(washSessionStepsTable).values(frozen.steps.map((step) => ({ ...step, machineSessionId: session!.id })));
+      }
       return { visitId: visit!.id };
     });
     if ("error" in visitId) {
       if (visitId.error === "ANPR_NOT_FOUND") fail(res, 422, "ANPR_NOT_FOUND", "Không tìm thấy lần đọc biển số này tại khoang.");
       else if (visitId.error === "ANPR_ALREADY_USED") fail(res, 409, "ANPR_ALREADY_USED", "Lần đọc biển số này đã gắn với lượt rửa khác.");
+      else if (visitId.error === "OWNER_REQUIRED") fail(res, 422, "OWNER_REQUIRED", "Biển số chưa đăng ký: cần nhập tên và số điện thoại chủ xe.");
       else fail(res, 409, "BAY_BUSY", "Máy đang có lượt chưa kết thúc.");
       return;
     }
@@ -796,6 +922,75 @@ type AnprEventRow = typeof anprEventsTable.$inferSelect;
 
 function anprInput(event: AnprEventRow): AnprInput {
   return (event.payload?.input ?? {}) as unknown as AnprInput;
+}
+
+type VehicleMatch = {
+  vehicleId: number; vehicleType: string; customerId: number | null; name: string | null; phone: string | null; tier: string | null;
+};
+
+/**
+ * Registers the owner typed on the kiosk for a plate that matches no vehicle: finds the customer by
+ * phone (or creates one), records consent, then creates the vehicle, its plate history and the owner
+ * link. Runs in a savepoint so a plate registered concurrently falls back to that registration.
+ * The returned name is the one typed on the kiosk, so an existing account's name is never shown.
+ */
+async function registerKioskOwner(
+  tx: Tx,
+  input: { plate: string; vehicleType: VehicleType; owner: { name: string; phone: string }; deviceId: number },
+): Promise<VehicleMatch | null> {
+  const key = plateKey(input.plate);
+  try {
+    return await tx.transaction(async (sp) => {
+      await sp.insert(usersTable).values({
+        name: input.owner.name,
+        phone: input.owner.phone,
+        email: null,
+        passwordHash: `disabled:${randomBytes(32).toString("hex")}`,
+        role: "customer",
+        customerType: "individual",
+      }).onConflictDoNothing({ target: usersTable.phone });
+      const [customer] = await sp.select({ id: usersTable.id, role: usersTable.role }).from(usersTable)
+        .where(eq(usersTable.phone, input.owner.phone)).limit(1);
+      // A staff or admin account is never turned into a vehicle owner from a kiosk.
+      if (!customer || customer.role !== "customer") return null;
+      await sp.insert(customerConsentsTable).values({
+        customerId: customer.id,
+        purpose: "kiosk_customer_profile",
+        policyVersion: "kiosk-v1",
+        decision: "granted",
+        source: "kiosk",
+        actorId: `device:${input.deviceId}`,
+      });
+      const plateNumber = input.plate.slice(0, 20);
+      const [vehicle] = await sp.insert(vehiclesTable).values({
+        customerId: customer.id,
+        plateNumber,
+        vehicleType: input.vehicleType,
+      }).returning({ id: vehiclesTable.id });
+      await sp.insert(vehiclePlateHistoryTable).values({
+        vehicleId: vehicle!.id,
+        plateNumber,
+        normalizedPlate: key,
+        source: "kiosk",
+      });
+      await sp.insert(vehicleCustomerLinksTable).values({
+        vehicleId: vehicle!.id,
+        customerId: customer.id,
+        relationshipType: "owner",
+      }).onConflictDoNothing();
+      return {
+        vehicleId: vehicle!.id,
+        vehicleType: input.vehicleType as string,
+        customerId: customer.id,
+        name: input.owner.name,
+        phone: input.owner.phone,
+        tier: null,
+      };
+    });
+  } catch (error) {
+    if (isUniqueViolation(error, "vehicle_plate_history_active_unique")) return matchVehicle(tx, key);
+    throw error;
+  }
 }
 
 /** Vehicle and owner registered with this plate (active plate history first, then the vehicle's own plate). */
@@ -1018,6 +1213,7 @@ function parseVisitId(value: string | undefined) {
 
 deviceRouter.get("/visits/:visitId", async (req, res): Promise<void> => {
   const visitId = parseVisitId(req.params.visitId);
+  if (visitId) await syncSessionTimers(currentDevice(res).id, visitId);
   const view = visitId ? await deviceVisitView(currentDevice(res).id, visitId) : null;
   if (!view) {
     fail(res, 404, "NOT_FOUND", "Không tìm thấy lượt của máy này.");
@@ -1047,6 +1243,7 @@ deviceRouter.get("/visits/:visitId/payment", async (req, res): Promise<void> => 
     paidAt: session.paidAt?.toISOString() ?? null,
     confirmedBy: session.confirmedBy,
     paidMethod: session.paidMethod,
+    cashReceived: session.cashReceived,
     expiresAt: session.paymentExpiresAt.toISOString(),
   });
 });
@@ -1101,6 +1298,39 @@ deviceRouter.post("/visits/:visitId/payment-intents", async (req, res): Promise<
     return;
   }
   const method = parsed.data.method as PaymentMethodCode;
+  if (method === "cash") {
+    const settings = kioskSettings(device);
+    if (!settings.cash.staff && !settings.cash.acceptor) {
+      fail(res, 422, "METHOD_NOT_AVAILABLE", "Trạm chưa bật thanh toán tiền mặt.");
+      return;
+    }
+    await db.transaction(async (tx) => {
+      await tx.update(paymentIntentsTable).set({ status: "cancelled" }).where(and(
+        eq(paymentIntentsTable.machineSessionId, row.session.id),
+        eq(paymentIntentsTable.status, "pending"),
+      ));
+      await tx.update(washOrdersTable).set({ paymentMethod: "cash" })
+        .where(and(eq(washOrdersTable.id, row.order.id), eq(washOrdersTable.paymentStatus, "unpaid")));
+      await tx.insert(washVisitEventsTable).values({
+        visitId,
+        eventType: "payment_method_changed",
+        message: settings.cash.acceptor
+          ? "Khách chọn trả tiền mặt tại kiosk (máy nhận tiền hoặc nhân viên thu)."
+          : "Khách chọn trả tiền mặt; chờ nhân viên thu và xác nhận.",
+        actorId: SYSTEM_ACTOR,
+      });
+    });
+    const view = await deviceVisitView(device.id, visitId);
+    res.status(201).json(view!.payment);
+    return;
+  }
+  if (row.order.paymentMethod !== "qr" && row.session.cashReceived === 0) {
+    await db.update(washOrdersTable).set({ paymentMethod: "qr" })
+      .where(and(eq(washOrdersTable.id, row.order.id), eq(washOrdersTable.paymentStatus, "unpaid")));
+  } else if (row.session.cashReceived > 0) {
+    fail(res, 409, "CASH_IN_PROGRESS", "Khách đã đưa tiền mặt vào máy; hãy đưa đủ tiền hoặc hủy lượt.");
+    return;
+  }
   if (method === "vietqr") {
     await db.update(paymentIntentsTable).set({ status: "cancelled" }).where(and(
       eq(paymentIntentsTable.machineSessionId, row.session.id),
@@ -1189,29 +1419,141 @@ const EVENT_MESSAGES: Record<string, string> = {
   "kiosk.offline_resumed": "Kiosk có mạng trở lại.",
   "kiosk.config_applied": "Kiosk áp dụng cấu hình mới.",
   "visit.rated": "Khách đánh giá lượt rửa.",
+  "stage.started": "Bắt đầu công đoạn.",
+  "stage.completed": "Hoàn thành công đoạn.",
+  "stage.paused": "Tạm dừng công đoạn.",
+  "stage.resumed": "Tiếp tục công đoạn.",
+  "stage.extended": "Thêm thời gian cho công đoạn.",
+  "cash.inserted": "Máy nhận tiền ghi nhận tiền mặt.",
+  "vehicle.exited": "Máy báo xe đã rời khoang.",
 };
 
-async function applyWashEvent(tx: Tx, device: Device, event: EventInput): Promise<string | null> {
+type Locked = NonNullable<Awaited<ReturnType<typeof lockSession>>>;
+
+/** Event time from the kiosk (offline replay), never in the future of the server clock. */
+function eventTime(occurredAt: string | Date) {
+  const at = new Date(occurredAt);
+  const now = Date.now();
+  return Number.isNaN(at.getTime()) || at.getTime() > now ? new Date(now) : at;
+}
+
+/** Load the session's steps, run the engine, persist, and close the session when the engine says so. */
+async function runSteps(
+  tx: Tx,
+  locked: Locked,
+  run: (states: StepState[]) => EngineResult,
+  deviceEventKey: string | null,
+  at: Date,
+) {
+  const rows = await loadSteps(tx, locked.session.id, true);
+  if (!rows.length) return null;
+  const states = rows.map(toState);
+  const result = run(states);
+  if (result.error) return result;
+  await persist(tx, rows, states, result, deviceEventKey);
+  await applyOutcome(tx, locked, result.outcome, at);
+  return result;
+}
+
+async function beginWashing(tx: Tx, locked: Locked, at: Date, data: Record<string, unknown>, key: string | null) {
+  const int = (value: unknown) => (Number.isSafeInteger(Number(value)) ? Number(value) : undefined);
+  const { session, visit } = locked;
+  const [updated] = await tx.update(machineSessionsTable).set({
+    status: "washing",
+    startedAt: at,
+    programId: int(data.programId) ?? session.programId,
+    optionsMask: int(data.optionsMask) ?? session.optionsMask,
+    sessionSeq: int(data.sessionSeq) ?? session.sessionSeq,
+    updatedAt: new Date(),
+  }).where(eq(machineSessionsTable.id, session.id)).returning();
+  await moveVisit(
+    tx,
+    visit,
+    "washing",
+    "machine_started",
+    session.washModel === "SELF_WASH" ? "Khách bắt đầu tự rửa." : "Máy bắt đầu chương trình rửa tự động.",
+  );
+  const washing = { ...locked, session: updated! };
+  await runSteps(tx, washing, (states) => startSession(states, at), key, at);
+  return washing;
+}
+
+/** Bring timers up to date on read (timer stages and advance-after-grace only; never faults). */
+async function syncSessionTimers(deviceId: number, visitId: number) {
+  await db.transaction(async (tx) => {
+    const locked = await lockSession(tx, deviceId, visitId);
+    if (!locked || locked.session.status !== "washing") return;
+    const now = new Date();
+    await runSteps(tx, locked, (states) => advance(states, now, undefined, { applyTimeoutActions: false }), null, now);
+  });
+}
+
+async function applyStageEvent(tx: Tx, device: Device, event: EventInput, key: string): Promise<string | null> {
+  if (!event.visitId) return "VISIT_REQUIRED";
+  let locked = await lockSession(tx, device.id, event.visitId);
+  if (!locked) return "VISIT_NOT_FOUND";
+  const data = (event.data ?? {}) as Record<string, unknown>;
+  const sequenceNo = Number(data.sequenceNo);
+  if (!Number.isInteger(sequenceNo) || sequenceNo < 1) return "STEP_NOT_FOUND";
+  const source: StepSource = data.source === "customer" ? "customer" : "device";
+  const at = eventTime(event.occurredAt);
+  if (locked.session.status === "paid" && event.type === "stage.started") {
+    locked = await beginWashing(tx, locked, at, data, null);
+  }
+  if (locked.session.status === "pending_payment") return "PAYMENT_REQUIRED";
+  if (locked.session.status !== "washing") return "INVALID_TRANSITION";
+  const actions: Record<string, StepAction> = {
+    "stage.started": { type: "start", sequenceNo },
+    "stage.completed": { type: "complete", sequenceNo },
+    "stage.paused": { type: "pause", sequenceNo },
+    "stage.resumed": { type: "resume", sequenceNo },
+    "stage.extended": { type: "extend", sequenceNo, seconds: Number(data.seconds) || 30 },
+  };
+  const action = actions[event.type];
+  if (!action) return null;
+  const allowManualOverride = (locked.session.workflowSnapshot as { allowManualOverride?: boolean } | null)?.allowManualOverride ?? false;
+  const result = await runSteps(
+    tx,
+    locked,
+    (states) => applyAction(states, action, at, source, { allowManualOverride, now: new Date(), applyTimeoutActions: false }),
+    key,
+    at,
+  );
+  if (!result) return "STEP_NOT_FOUND";
+  return result.error;
+}
+
+async function applyCashEvent(tx: Tx, device: Device, event: EventInput, key: string): Promise<string | null> {
+  if (!event.visitId) return "VISIT_REQUIRED";
+  const amount = Number((event.data as Record<string, unknown> | undefined)?.amount);
+  if (!Number.isInteger(amount) || amount <= 0 || amount > 10_000_000) return "INVALID_AMOUNT";
+  const [session] = await tx.select({ id: machineSessionsTable.id }).from(machineSessionsTable)
+    .where(and(eq(machineSessionsTable.visitId, event.visitId), eq(machineSessionsTable.deviceId, device.id))).limit(1);
+  if (!session) return "VISIT_NOT_FOUND";
+  if (!kioskSettings(device).cash.acceptor) return "METHOD_NOT_AVAILABLE";
+  const noteId = (event.data as Record<string, unknown> | undefined)?.noteId;
+  const outcome = await applyCashInserted(tx, {
+    visitId: event.visitId,
+    amount,
+    key,
+    noteId: typeof noteId === "string" ? noteId.slice(0, 80) : null,
+  });
+  return outcome ? null : "VISIT_NOT_FOUND";
+}
+
+async function applyWashEvent(tx: Tx, device: Device, event: EventInput, key: string | null = null): Promise<string | null> {
   if (!event.visitId) return "VISIT_REQUIRED";
   const locked = await lockSession(tx, device.id, event.visitId);
   if (!locked) return "VISIT_NOT_FOUND";
-  const { session, visit, order } = locked;
+  const { session } = locked;
   const data = (event.data ?? {}) as Record<string, unknown>;
   const int = (value: unknown) => (Number.isSafeInteger(Number(value)) ? Number(value) : undefined);
-  const at = new Date(event.occurredAt);
+  const at = eventTime(event.occurredAt);
   switch (event.type) {
     case "wash.started": {
       if (session.status === "washing") return null;
       if (session.status !== "paid") return session.status === "pending_payment" ? "PAYMENT_REQUIRED" : "INVALID_TRANSITION";
-      await tx.update(machineSessionsTable).set({
-        status: "washing",
-        startedAt: at,
-        programId: int(data.programId) ?? session.programId,
-        optionsMask: int(data.optionsMask) ?? session.optionsMask,
-        sessionSeq: int(data.sessionSeq) ?? session.sessionSeq,
-        updatedAt: new Date(),
-      }).where(eq(machineSessionsTable.id, session.id));
-      await moveVisit(tx, visit, "washing", "machine_started", "Máy bắt đầu chương trình rửa tự động.");
+      await beginWashing(tx, locked, at, data, key);
       return null;
     }
     case "wash.progress": {
@@ -1226,16 +1568,19 @@ async function applyWashEvent(tx: Tx, device: Device, event: EventInput): Promis
     case "wash.completed": {
       if (session.status === "completed") return null;
       if (session.status !== "washing" && session.status !== "paid") return "INVALID_TRANSITION";
-      await tx.update(machineSessionsTable).set({
-        status: "completed",
-        startedAt: session.startedAt ?? at,
-        endedAt: at,
-        remainingSeconds: 0,
-        counters: (data.counters as Record<string, unknown> | undefined) ?? session.counters,
-        endReason: "completed",
-        updatedAt: new Date(),
-      }).where(eq(machineSessionsTable.id, session.id));
-      await moveVisit(tx, visit, "exited", "machine_completed", "Máy báo rửa xong; lượt tự động kết thúc.");
+      const washing = session.status === "paid" ? await beginWashing(tx, locked, at, data, null) : locked;
+      // The machine finished its program: every remaining stage is done by the device.
+      const result = await runSteps(tx, washing, (states) => applyAction(states, { type: "finish_all" }, at, "device", { applyTimeoutActions: false }), key, at);
+      const [fresh] = await tx.select().from(machineSessionsTable).where(eq(machineSessionsTable.id, session.id));
+      if (fresh?.status === "washing" || !result) {
+        await finishSession(tx, { ...washing, session: fresh ?? washing.session }, "completed", {
+          at,
+          counters: (data.counters as Record<string, unknown> | undefined) ?? null,
+        });
+      } else if (data.counters) {
+        await tx.update(machineSessionsTable).set({ counters: data.counters as Record<string, unknown> })
+          .where(eq(machineSessionsTable.id, session.id));
+      }
       return null;
     }
     case "wash.faulted":
@@ -1243,37 +1588,12 @@ async function applyWashEvent(tx: Tx, device: Device, event: EventInput): Promis
       const outcome = event.type === "wash.faulted" ? "faulted" : "abandoned";
       if (session.status === outcome) return null;
       if (session.status !== "washing" && session.status !== "paid") return "INVALID_TRANSITION";
-      await tx.update(machineSessionsTable).set({
-        status: outcome,
-        endedAt: at,
-        errorCode: event.errorCode ?? session.errorCode,
-        counters: (data.counters as Record<string, unknown> | undefined) ?? session.counters,
-        endReason: event.message ?? outcome,
-        updatedAt: new Date(),
-      }).where(eq(machineSessionsTable.id, session.id));
-      const amount = order.paymentStatus === "unpaid" ? 0 : Number(order.totalAmount);
-      const creditId = await issueCredit(tx, {
-        branchId: visit.branchId,
-        visitId: visit.id,
-        machineSessionId: session.id,
-        amount,
-        reason: outcome,
-        customerPhone: session.customerPhone,
-        plateNumber: visit.detectedPlate,
-        note: outcome === "faulted"
-          ? `Máy lỗi${event.errorCode ? ` (mã ${event.errorCode})` : ""}; hoàn lại cho khách.`
-          : "Khách đã trả tiền nhưng không vào vị trí rửa.",
+      await finishSession(tx, locked, outcome, {
+        at,
+        errorCode: event.errorCode ?? null,
+        message: event.message ?? outcome,
+        counters: (data.counters as Record<string, unknown> | undefined) ?? null,
       });
-      await moveVisit(
-        tx,
-        visit,
-        "exited",
-        outcome === "faulted" ? "machine_faulted" : "customer_abandoned",
-        outcome === "faulted"
-          ? `Máy lỗi${event.errorCode ? ` (mã ${event.errorCode})` : ""}; lượt kết thúc${creditId ? ", đã ghi credit cho khách" : ""}.`
-          : `Khách không vào vị trí; lượt kết thúc${creditId ? ", đã ghi credit cho khách" : ""}.`,
-        event.errorCode ?? "",
-      );
       return null;
     }
     default:
@@ -1295,6 +1615,35 @@ async function applyRating(tx: Tx, device: Device, event: EventInput): Promise<s
     eventType: "customer_rating",
     message: `Khách đánh giá ${stars}/5 sao tại kiosk.`,
     actorId: SYSTEM_ACTOR,
+  });
+  return null;
+}
+
+/**
+ * Machine reports the bay empty after a finished wash. wash.completed already closed the visit and
+ * stamped exitedAt with the completion time; the real leave time replaces it only when later, so an
+ * earlier record is never moved back. The visit status does not change.
+ */
+async function applyVehicleExit(tx: Tx, device: Device, event: EventInput): Promise<string | null> {
+  if (!event.visitId) return "VISIT_REQUIRED";
+  const [session] = await tx.select({ visitId: machineSessionsTable.visitId }).from(machineSessionsTable)
+    .where(and(eq(machineSessionsTable.visitId, event.visitId), eq(machineSessionsTable.deviceId, device.id))).limit(1);
+  if (!session) return "VISIT_NOT_FOUND";
+  const [visit] = await tx.select().from(washVisitsTable).where(eq(washVisitsTable.id, session.visitId)).for("update");
+  if (!visit) return "VISIT_NOT_FOUND";
+  if (visit.status !== "exited") return "VISIT_NOT_FINISHED";
+  const at = eventTime(event.occurredAt);
+  if (!visit.exitedAt || at > visit.exitedAt) {
+    await tx.update(washVisitsTable).set({ exitedAt: at, updatedAt: new Date() }).where(eq(washVisitsTable.id, visit.id));
+  }
+  const waited = Number((event.data as Record<string, unknown> | undefined)?.waitedSeconds);
+  const time = at.toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" });
+  await tx.insert(washVisitEventsTable).values({
+    visitId: visit.id,
+    eventType: "machine_exit",
+    message: `Máy ghi nhận xe rời khoang lúc ${time}${Number.isFinite(waited) && waited >= 0 ? ` (chờ ${Math.round(waited)} giây sau khi rửa xong)` : ""}.`,
+    actorId: SYSTEM_ACTOR,
+    createdAt: at,
   });
   return null;
 }
@@ -1322,8 +1671,16 @@ deviceRouter.post("/events", async (req, res): Promise<void> => {
         idempotencyKey: key,
       }).onConflictDoNothing().returning({ id: deviceEventsTable.id });
       if (!inserted) return { eventId: event.eventId, status: "duplicate", error: null };
-      if (event.type.startsWith("wash.") || event.type === "visit.rated") {
-        const error = event.type === "visit.rated" ? await applyRating(tx, device, event) : await applyWashEvent(tx, device, event);
+      if (event.type.startsWith("wash.") || event.type.startsWith("stage.") || event.type === "visit.rated" || event.type === "cash.inserted" || event.type === "vehicle.exited") {
+        const error = event.type === "visit.rated"
+          ? await applyRating(tx, device, event)
+          : event.type === "vehicle.exited"
+            ? await applyVehicleExit(tx, device, event)
+          : event.type.startsWith("stage.")
+            ? await applyStageEvent(tx, device, event, key)
+            : event.type === "cash.inserted"
+              ? await applyCashEvent(tx, device, event, key)
+              : await applyWashEvent(tx, device, event, key);
         if (error) {
           await tx.update(deviceEventsTable).set({
             details: sql`${deviceEventsTable.details} || ${JSON.stringify({ rejected: error })}::jsonb`,
