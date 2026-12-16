@@ -11,6 +11,8 @@ name: Build release for Vibe Hosting
 on:
   push:
     branches: [main]
+    # A version tag (v1.0.0, v1.1.0 …) publishes the production branch.
+    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
@@ -106,17 +108,25 @@ jobs:
           if PORT=3999 NODE_ENV=production DATABASE_URL=postgresql://u:p@127.0.0.1:1/db timeout 20 node start.mjs; then
             echo "::error::API started without required secrets"; exit 1
           fi
+          # The release runtime must refuse the passwordless development mode.
+          if PORT=3998 NODE_ENV=development DATABASE_URL=postgresql://u:p@127.0.0.1:1/db CLERK_SECRET_KEY=sk_test_x CLERK_PUBLISHABLE_KEY=pk_test_x timeout 20 node start.mjs 2>&1 | tee /tmp/devmode.log; then
+            echo "::error::Release runtime started with NODE_ENV=development"; exit 1
+          fi
+          grep -q "NODE_ENV=development is not allowed" /tmp/devmode.log || { echo "::error::Development mode was not refused for the expected reason"; exit 1; }
           rm -rf node_modules
 
-      - name: Publish to the vibe-deploy branch
+      - name: Publish to the release branch
         if: steps.secrets.outputs.publish == 'true'
         run: |
           set -euo pipefail
           cd "$RUNNER_TEMP/release"
-          git init -q -b vibe-deploy
+          # main -> vibe-deploy (staging); a v* tag -> vibe-production (production host).
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then TARGET=vibe-production; else TARGET=vibe-deploy; fi
+          echo "${GITHUB_REF_NAME}" > RELEASE_VERSION
+          git init -q -b "$TARGET"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -q -m "Release build of ${GITHUB_SHA}"
-          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" vibe-deploy
-          echo "Published vibe-deploy for commit ${GITHUB_SHA}"
+          git commit -q -m "Release build of ${GITHUB_REF_NAME} (${GITHUB_SHA})"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" "$TARGET"
+          echo "Published $TARGET for ${GITHUB_REF_NAME} (${GITHUB_SHA})"

@@ -16,7 +16,9 @@ function isHostedRuntime() {
       process.env.REPLIT_DEPLOYMENT ||
       process.env.K_SERVICE ||
       process.env.FLY_APP_NAME ||
-      process.env.RENDER,
+      process.env.RENDER ||
+      // Set by deploy/vibe/start.mjs for every release build (Vibe/Dokploy, Docker).
+      process.env.WASHCONNECT_RELEASE_RUNTIME,
   );
 }
 
@@ -60,6 +62,17 @@ export function validateRuntimeConfig() {
       warnings.push(
         "PLATFORM_ADMIN_EMAIL is not set; the first Super Admin cannot be claimed until it is configured.",
       );
+    }
+    // Wallet providers default to their sandbox endpoints; a merchant key without
+    // the production endpoint would take test payments in a live deployment.
+    for (const [provider, keyVar, endpointVar] of [
+      ["MoMo", "MOMO_PARTNER_CODE", "MOMO_ENDPOINT"],
+      ["ZaloPay", "ZALOPAY_APP_ID", "ZALOPAY_ENDPOINT"],
+      ["VNPay", "VNPAY_TMN_CODE", "VNPAY_PAYMENT_URL"],
+    ] as const) {
+      if (process.env[keyVar]?.trim() && !process.env[endpointVar]?.trim()) {
+        warnings.push(`${provider} credentials are set but ${endpointVar} is not: payments go to the ${provider} sandbox. Set ${endpointVar} to the production URL from the merchant contract.`);
+      }
     }
     if (!process.env.PRIVATE_OBJECT_DIR?.trim()) {
       warnings.push("PRIVATE_OBJECT_DIR is not set; private document upload/download will fail.");

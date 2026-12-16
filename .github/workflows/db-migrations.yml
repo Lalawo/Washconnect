@@ -38,3 +38,23 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @workspace/db run check:migrations
       - run: pnpm --filter @workspace/db run verify:migrations
+      - run: pnpm --filter @workspace/db run test:migration-safety
+      - name: Hosted upgrade path (deploy start applies pending migrations)
+        working-directory: lib/db
+        env:
+          PGPASSWORD: postgres
+          UPGRADE_URL: postgresql://postgres:postgres@localhost:5432/hosted_upgrade
+        run: |
+          psql -h localhost -U postgres -d postgres -c "DROP DATABASE IF EXISTS hosted_upgrade" -c "CREATE DATABASE hosted_upgrade"
+          # A database that was released before the newest migrations.
+          MIGRATION_DATABASE_URL="$UPGRADE_URL" DB_MIGRATION_UP_TO=0027_naive_silk_fever node scripts/migrations.mjs migrate
+          # The deploy start-up path: no DB_MIGRATION_TARGET, explicit hosted target.
+          env -u DB_MIGRATION_TARGET MIGRATION_DATABASE_URL="$UPGRADE_URL" \
+            node scripts/migrations.mjs migrate --target=hosted-upgrade --confirm-apply-pending-migrations | tee /tmp/upgrade.json
+          env -u DB_MIGRATION_TARGET MIGRATION_DATABASE_URL="$UPGRADE_URL" \
+            node scripts/migrations.mjs status --target=railway-readonly | tee /tmp/status.json
+          node -e "const s=JSON.parse(require('fs').readFileSync('/tmp/status.json','utf8').slice(require('fs').readFileSync('/tmp/status.json','utf8').indexOf('{')));if(s.state!=='TRACKED'||s.pending.length){console.error('upgrade did not reach TRACKED',s.state,s.pending);process.exit(1)}console.log('hosted upgrade OK ->',s.latestApplied)"
+          # Without the confirmation flag the hosted target is refused.
+          if env -u DB_MIGRATION_TARGET MIGRATION_DATABASE_URL="$UPGRADE_URL" node scripts/migrations.mjs migrate --target=hosted-upgrade; then
+            echo "hosted-upgrade ran without confirmation" && exit 1
+          fi
