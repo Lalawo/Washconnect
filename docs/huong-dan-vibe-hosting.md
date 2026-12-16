@@ -1,5 +1,9 @@
 # Hướng dẫn đưa WashConnect lên Nhân Hòa Vibe Hosting
 
+> **Bản production (từ v1.0.0, gói Vibe Host Builder):** xem
+> [`huong-dan-production-vibe-builder.md`](huong-dan-production-vibe-builder.md).
+> Tài liệu này là hướng dẫn gốc cho môi trường thử nghiệm (nhánh `vibe-deploy`).
+
 Dành cho người không lập trình. Làm lần lượt từ Bước 1 đến Bước 9; mỗi bước
 chỉ thao tác trên trang web, không cần gõ lệnh.
 
