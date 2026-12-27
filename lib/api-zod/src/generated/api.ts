@@ -14530,6 +14530,7 @@ export const DeviceAnprLatestResponse = zod.object({
   "capturedAt": zod.coerce.date(),
   "direction": zod.enum(['entry', 'exit']),
   "needsConfirmation": zod.boolean().describe('True when confidence is below devices.configuration.kiosk.anprConfirmBelow (default 90).'),
+  "vehicleCategory": zod.string().nullish().describe('Vehicle category reported by the camera'),
   "vehicle": zod.object({
   "id": zod.number(),
   "vehicleType": zod.string().nullable()
@@ -14538,9 +14539,47 @@ export const DeviceAnprLatestResponse = zod.object({
   "id": zod.string(),
   "displayName": zod.string().describe('Masked name'),
   "tier": zod.string().nullable(),
-  "phoneMasked": zod.string().nullable().describe('e.g. \"090\*\*\*\*567\"')
-}).nullable()
+  "phoneMasked": zod.string().nullable().describe('e.g. \"090\*\*\*\*567\"'),
+  "hasApp": zod.boolean().optional().describe('The owner has signed in to the customer app')
+}).nullable(),
+  "lastWash": zod.object({
+  "packageId": zod.string(),
+  "at": zod.coerce.date()
+}).nullish().describe('Last paid kiosk wash of this vehicle at this location')
 }),zod.null()])
+})
+
+
+/**
+ * @summary Registered vehicle and masked owner of a plate typed on the kiosk (nothing is recorded).
+ */
+export const deviceVehicleLookupQueryPlateMin = 2;
+export const deviceVehicleLookupQueryPlateMax = 32;
+
+
+
+export const DeviceVehicleLookupQueryParams = zod.object({
+  "plate": zod.coerce.string().min(deviceVehicleLookupQueryPlateMin).max(deviceVehicleLookupQueryPlateMax)
+})
+
+export const DeviceVehicleLookupResponse = zod.object({
+  "plateNumber": zod.string().describe('Normalized plate (letters and digits only)'),
+  "displayPlate": zod.string(),
+  "vehicle": zod.object({
+  "id": zod.number(),
+  "vehicleType": zod.string().nullable()
+}).nullable(),
+  "customer": zod.object({
+  "id": zod.string(),
+  "displayName": zod.string(),
+  "tier": zod.string().nullable(),
+  "phoneMasked": zod.string().nullable(),
+  "hasApp": zod.boolean()
+}).nullable(),
+  "lastWash": zod.object({
+  "packageId": zod.string(),
+  "at": zod.coerce.date()
+}).nullable().describe('Last paid kiosk wash of this vehicle at this location')
 })
 
 
@@ -14794,7 +14833,7 @@ export const devicePostEventsBodyEventsMax = 100;
 export const DevicePostEventsBody = zod.object({
   "events": zod.array(zod.object({
   "eventId": zod.string().uuid(),
-  "type": zod.enum(['wash.started', 'wash.progress', 'wash.completed', 'wash.faulted', 'wash.abandoned', 'machine.error', 'machine.estop', 'machine.recovered', 'plc.offline', 'plc.online', 'kiosk.started', 'kiosk.offline_resumed', 'kiosk.config_applied', 'visit.rated', 'stage.started', 'stage.completed', 'stage.paused', 'stage.resumed', 'stage.extended', 'cash.inserted', 'vehicle.exited']).describe('stage.\* data = {sequenceNo, source: device|customer, seconds? (extended)}.\ncash.inserted data = {amount, noteId?} from the bill acceptor.\nvehicle.exited data = {source: machine, waitedSeconds} after the machine reports the bay empty.\n'),
+  "type": zod.enum(['wash.started', 'wash.progress', 'wash.completed', 'wash.faulted', 'wash.abandoned', 'machine.error', 'machine.estop', 'machine.recovered', 'plc.offline', 'plc.online', 'kiosk.started', 'kiosk.offline_resumed', 'kiosk.config_applied', 'kiosk.help_requested', 'visit.rated', 'stage.started', 'stage.completed', 'stage.paused', 'stage.resumed', 'stage.extended', 'cash.inserted', 'vehicle.exited']).describe('stage.\* data = {sequenceNo, source: device|customer, seconds? (extended)}.\ncash.inserted data = {amount, noteId?} from the bill acceptor.\nvehicle.exited data = {source: machine, waitedSeconds} after the machine reports the bay empty.\n'),
   "occurredAt": zod.coerce.date(),
   "visitId": zod.number().nullish(),
   "severity": zod.enum(['info', 'warning', 'error', 'critical']).optional(),

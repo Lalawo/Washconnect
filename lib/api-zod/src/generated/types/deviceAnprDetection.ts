@@ -8,6 +8,7 @@
 import type { DeviceAnprDetectionCustomer } from './deviceAnprDetectionCustomer';
 import type { DeviceAnprDetectionDirection } from './deviceAnprDetectionDirection';
 import type { DeviceAnprDetectionVehicle } from './deviceAnprDetectionVehicle';
+import type { DeviceLastWash } from './deviceLastWash';
 
 export interface DeviceAnprDetection {
   eventId: string;
@@ -20,8 +21,14 @@ export interface DeviceAnprDetection {
   direction: DeviceAnprDetectionDirection;
   /** True when confidence is below devices.configuration.kiosk.anprConfirmBelow (default 90). */
   needsConfirmation: boolean;
+  /**
+     * Vehicle category reported by the camera
+     * @nullable
+     */
+  vehicleCategory?: string | null;
   /** @nullable */
   vehicle: DeviceAnprDetectionVehicle;
   /** @nullable */
   customer: DeviceAnprDetectionCustomer;
+  lastWash?: DeviceLastWash | null;
 }
