@@ -96,6 +96,7 @@ async function stationView(location: typeof locationsTable.$inferSelect, branchI
         vehicleTypes: settings.vehicleTypes,
         ownerInfo: settings.ownerInfo,
         staffCash: settings.cash.staff,
+        machineLink: settings.machineLink,
       };
     }),
     bays: await Promise.all(bays.map(async (bay) => {
@@ -241,6 +242,7 @@ router.put("/v1/operations/station", requirePermission("devices.manage"), async 
         washModel: input.washModel ?? undefined,
         ownerInfo: input.ownerInfo,
         cash: { ...record(kiosk.cash), staff: input.staffCash },
+        ...(input.machineLink === undefined ? {} : { machineLink: input.machineLink }),
         packageVehicleTypes: body.packageVehicleTypes,
       } });
     }

@@ -25,4 +25,6 @@ export interface StationKioskInput {
   vehicleTypes: StationKioskInputVehicleTypesItem[];
   ownerInfo: StationKioskInputOwnerInfo;
   staffCash: boolean;
+  /** Single kiosks only. true: the machine controller reports start, progress and end; the kiosk never decides that a wash is over */
+  machineLink?: boolean;
 }

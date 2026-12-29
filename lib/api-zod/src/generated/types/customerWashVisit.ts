@@ -18,6 +18,11 @@ export interface CustomerWashVisit {
   arrivedAt: Date;
   /** @nullable */
   exitedAt?: Date | null;
+  /**
+     * Opens the live tracking page; set for washes sold at a W-station kiosk in the last 90 days
+     * @nullable
+     */
+  trackId?: string | null;
   /** @nullable */
   orderId?: number | null;
   /** @nullable */

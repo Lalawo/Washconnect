@@ -2412,7 +2412,8 @@ export const GetStationResponse = zod.object({
   "washModel": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable().describe('Shared kiosks only; null follows the first shared bay'),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
   "ownerInfo": zod.enum(['off', 'optional', 'required']),
-  "staffCash": zod.boolean()
+  "staffCash": zod.boolean(),
+  "machineLink": zod.boolean().optional().describe('Single kiosks only. true: the machine controller reports start, progress and end; the kiosk never decides that a wash is over')
 }).and(zod.object({
   "name": zod.string(),
   "status": zod.string(),
@@ -2550,7 +2551,8 @@ export const UpdateStationBody = zod.object({
   "washModel": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable().describe('Shared kiosks only; null follows the first shared bay'),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
   "ownerInfo": zod.enum(['off', 'optional', 'required']),
-  "staffCash": zod.boolean()
+  "staffCash": zod.boolean(),
+  "machineLink": zod.boolean().optional().describe('Single kiosks only. true: the machine controller reports start, progress and end; the kiosk never decides that a wash is over')
 })),
   "bays": zod.array(zod.object({
   "id": zod.string().uuid(),
@@ -2576,7 +2578,8 @@ export const UpdateStationResponse = zod.object({
   "washModel": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable().describe('Shared kiosks only; null follows the first shared bay'),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
   "ownerInfo": zod.enum(['off', 'optional', 'required']),
-  "staffCash": zod.boolean()
+  "staffCash": zod.boolean(),
+  "machineLink": zod.boolean().optional().describe('Single kiosks only. true: the machine controller reports start, progress and end; the kiosk never decides that a wash is over')
 }).and(zod.object({
   "name": zod.string(),
   "status": zod.string(),
@@ -2771,7 +2774,8 @@ export const SettleStationCreditResponse = zod.object({
   "washModel": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable().describe('Shared kiosks only; null follows the first shared bay'),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
   "ownerInfo": zod.enum(['off', 'optional', 'required']),
-  "staffCash": zod.boolean()
+  "staffCash": zod.boolean(),
+  "machineLink": zod.boolean().optional().describe('Single kiosks only. true: the machine controller reports start, progress and end; the kiosk never decides that a wash is over')
 }).and(zod.object({
   "name": zod.string(),
   "status": zod.string(),
@@ -2924,7 +2928,8 @@ export const ResolveStationTransferResponse = zod.object({
   "washModel": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable().describe('Shared kiosks only; null follows the first shared bay'),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
   "ownerInfo": zod.enum(['off', 'optional', 'required']),
-  "staffCash": zod.boolean()
+  "staffCash": zod.boolean(),
+  "machineLink": zod.boolean().optional().describe('Single kiosks only. true: the machine controller reports start, progress and end; the kiosk never decides that a wash is over')
 }).and(zod.object({
   "name": zod.string(),
   "status": zod.string(),
@@ -8419,6 +8424,7 @@ export const GetCustomerPortalProfileResponse = zod.object({
   "totalAmount": zod.number(),
   "arrivedAt": zod.coerce.date(),
   "exitedAt": zod.coerce.date().nullish(),
+  "trackId": zod.string().nullish().describe('Opens the live tracking page; set for washes sold at a W-station kiosk in the last 90 days'),
   "orderId": zod.number().nullish(),
   "paymentMethod": zod.string().nullish(),
   "paymentStatus": zod.string().nullish(),
@@ -8544,6 +8550,7 @@ export const UpdateCustomerPortalProfileResponse = zod.object({
   "totalAmount": zod.number(),
   "arrivedAt": zod.coerce.date(),
   "exitedAt": zod.coerce.date().nullish(),
+  "trackId": zod.string().nullish().describe('Opens the live tracking page; set for washes sold at a W-station kiosk in the last 90 days'),
   "orderId": zod.number().nullish(),
   "paymentMethod": zod.string().nullish(),
   "paymentStatus": zod.string().nullish(),
@@ -12031,6 +12038,7 @@ export const GetCustomerResponse = zod.object({
   "totalAmount": zod.number(),
   "arrivedAt": zod.coerce.date(),
   "exitedAt": zod.coerce.date().nullish(),
+  "trackId": zod.string().nullish().describe('Opens the live tracking page; set for washes sold at a W-station kiosk in the last 90 days'),
   "orderId": zod.number().nullish(),
   "paymentMethod": zod.string().nullish(),
   "paymentStatus": zod.string().nullish(),
@@ -12541,6 +12549,7 @@ export const GetVehicleResponse = zod.object({
   "totalAmount": zod.number(),
   "arrivedAt": zod.coerce.date(),
   "exitedAt": zod.coerce.date().nullish(),
+  "trackId": zod.string().nullish().describe('Opens the live tracking page; set for washes sold at a W-station kiosk in the last 90 days'),
   "orderId": zod.number().nullish(),
   "paymentMethod": zod.string().nullish(),
   "paymentStatus": zod.string().nullish(),
@@ -12687,6 +12696,7 @@ export const UpdateVehicleResponse = zod.object({
   "totalAmount": zod.number(),
   "arrivedAt": zod.coerce.date(),
   "exitedAt": zod.coerce.date().nullish(),
+  "trackId": zod.string().nullish().describe('Opens the live tracking page; set for washes sold at a W-station kiosk in the last 90 days'),
   "orderId": zod.number().nullish(),
   "paymentMethod": zod.string().nullish(),
   "paymentStatus": zod.string().nullish(),
@@ -15042,6 +15052,7 @@ export const DeviceGetConfigResponse = zod.object({
   "saleEnabled": zod.boolean(),
   "station": zod.object({
   "mode": zod.enum(['single', 'shared']),
+  "machineLink": zod.boolean().describe('The machine controller reports start and end'),
   "laneCode": zod.string().nullable(),
   "bays": zod.array(zod.object({
   "code": zod.string(),
@@ -15108,7 +15119,7 @@ export const DeviceGetConfigResponse = zod.object({
 
 
 /**
- * @summary Liveness and telemetry every 30 seconds; marks the device online.
+ * @summary Liveness and telemetry every 10 to 30 seconds; marks the device online.
  */
 export const deviceHeartbeatBodySoftwareVersionMax = 80;
 
@@ -15136,7 +15147,8 @@ export const DeviceHeartbeatResponse = zod.object({
   "serverTime": zod.coerce.date(),
   "configVersion": zod.string(),
   "pendingCommands": zod.number(),
-  "saleEnabled": zod.boolean()
+  "saleEnabled": zod.boolean(),
+  "machineStatus": zod.string().nullish().describe('With machineLink: online, offline or error as the machine controller reports it')
 })
 
 
@@ -15301,6 +15313,58 @@ export const DeviceGetQueueResponse = zod.object({
 
 
 /**
+ * Works the same for single-kiosk and shared-queue stations. Without `bay` it is the bay of the calling device; a separate screen names any bay of its station. The controller starts the machine for `current.visitId` when `current.startRequestedAt` is set, then reports wash.started, wash.progress and wash.completed.
+
+ * @summary What one bay is doing now, for its machine controller and for the screen over its door
+ */
+export const deviceGetBayQueryBayMax = 60;
+
+
+
+export const DeviceGetBayQueryParams = zod.object({
+  "bay": zod.coerce.string().max(deviceGetBayQueryBayMax).optional()
+})
+
+export const DeviceGetBayResponse = zod.object({
+  "serverTime": zod.coerce.date(),
+  "stationName": zod.string(),
+  "bay": zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "status": zod.enum(['free', 'called', 'washing', 'stopped'])
+}),
+  "bays": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string()
+})).describe('Every active bay of the station, for choosing which one a screen shows'),
+  "current": zod.union([zod.object({
+  "visitId": zod.number(),
+  "code": zod.string(),
+  "ticket": zod.string().nullable().describe('Shared queue only'),
+  "plateNumber": zod.string().nullable(),
+  "vehicleType": zod.string(),
+  "state": zod.enum(['called', 'washing']),
+  "packageId": zod.string(),
+  "programId": zod.number().nullable(),
+  "optionsMask": zod.number().nullable(),
+  "calledAt": zod.coerce.date().nullable(),
+  "startRequestedAt": zod.coerce.date().nullable().describe('The customer pressed Start on the kiosk'),
+  "stopRequestedAt": zod.coerce.date().nullable().describe('Self wash; the customer pressed Done'),
+  "startedAt": zod.coerce.date().nullable(),
+  "plannedSeconds": zod.number().nullable(),
+  "remainingSeconds": zod.number().nullable().describe('From the machine when it reports progress')
+}),zod.null()]),
+  "last": zod.union([zod.object({
+  "plateNumber": zod.string().nullable(),
+  "ticket": zod.string().nullable(),
+  "outcome": zod.enum(['completed', 'faulted']),
+  "endedAt": zod.coerce.date()
+}),zod.null()]).describe('The wash that ended last in this bay within two minutes')
+})
+
+
+/**
  * Requires header `Idempotency-Key` (UUID). Repeating the call with the same key
 returns the same visit. Lifecycle: waiting -> washing -> exited (no QC, no handover).
 
@@ -15426,6 +15490,7 @@ export const DeviceGetVisitResponse = zod.object({
 }),
   "createdAt": zod.coerce.date(),
   "startedAt": zod.coerce.date().nullable(),
+  "remainingSeconds": zod.number().nullish().describe('While washing: seconds left, the same number every screen counts from'),
   "exitedAt": zod.coerce.date().nullable(),
   "queue": zod.object({
   "ticket": zod.string(),
@@ -15529,6 +15594,7 @@ export const DeviceCancelVisitResponse = zod.object({
 }),
   "createdAt": zod.coerce.date(),
   "startedAt": zod.coerce.date().nullable(),
+  "remainingSeconds": zod.number().nullish().describe('While washing: seconds left, the same number every screen counts from'),
   "exitedAt": zod.coerce.date().nullable(),
   "queue": zod.object({
   "ticket": zod.string(),
@@ -15566,7 +15632,7 @@ export const devicePostEventsBodyEventsMax = 100;
 export const DevicePostEventsBody = zod.object({
   "events": zod.array(zod.object({
   "eventId": zod.string().uuid(),
-  "type": zod.enum(['wash.started', 'wash.progress', 'wash.completed', 'wash.faulted', 'wash.abandoned', 'machine.error', 'machine.estop', 'machine.recovered', 'plc.offline', 'plc.online', 'kiosk.started', 'kiosk.offline_resumed', 'kiosk.config_applied', 'kiosk.help_requested', 'visit.rated', 'stage.started', 'stage.completed', 'stage.paused', 'stage.resumed', 'stage.extended', 'cash.inserted', 'vehicle.exited']).describe('stage.\* data = {sequenceNo, source: device|customer, seconds? (extended)}.\ncash.inserted data = {amount, noteId?} from the bill acceptor.\nvehicle.exited data = {source: machine, waitedSeconds} after the machine reports the bay empty.\n'),
+  "type": zod.enum(['wash.started', 'wash.progress', 'wash.completed', 'wash.faulted', 'wash.abandoned', 'wash.start_requested', 'wash.stop_requested', 'machine.error', 'machine.estop', 'machine.recovered', 'plc.offline', 'plc.online', 'kiosk.started', 'kiosk.offline_resumed', 'kiosk.config_applied', 'kiosk.help_requested', 'visit.rated', 'stage.started', 'stage.completed', 'stage.paused', 'stage.resumed', 'stage.extended', 'cash.inserted', 'vehicle.exited']).describe('stage.\* data = {sequenceNo, source: device|customer, seconds? (extended)}.\ncash.inserted data = {amount, noteId?} from the bill acceptor.\nvehicle.exited data = {source: machine, waitedSeconds} after the machine reports the bay empty.\n'),
   "occurredAt": zod.coerce.date(),
   "visitId": zod.number().nullish(),
   "severity": zod.enum(['info', 'warning', 'error', 'critical']).optional(),

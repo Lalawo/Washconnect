@@ -11,4 +11,9 @@ export interface DeviceHeartbeatResult {
   configVersion: string;
   pendingCommands: number;
   saleEnabled: boolean;
+  /**
+     * With machineLink: online, offline or error as the machine controller reports it
+     * @nullable
+     */
+  machineStatus?: string | null;
 }

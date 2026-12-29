@@ -91,6 +91,7 @@ import type {
   DeviceAnprEventInput,
   DeviceAnprLatest,
   DeviceAnprLatestParams,
+  DeviceBay,
   DeviceCancelVisitInput,
   DeviceCommandAckInput,
   DeviceCommandInput,
@@ -101,6 +102,7 @@ import type {
   DeviceEvent,
   DeviceEventBatch,
   DeviceEventBatchResult,
+  DeviceGetBayParams,
   DeviceHealthSummary,
   DeviceHeartbeatInput,
   DeviceHeartbeatResult,
@@ -25965,7 +25967,7 @@ export const getDeviceHeartbeatUrl = () => {
 }
 
 /**
- * @summary Liveness and telemetry every 30 seconds; marks the device online.
+ * @summary Liveness and telemetry every 10 to 30 seconds; marks the device online.
  */
 export const deviceHeartbeat = async (deviceHeartbeatInput: DeviceHeartbeatInput, options?: RequestInit): Promise<DeviceHeartbeatResult> => {
 
@@ -26014,7 +26016,7 @@ const {mutation: mutationOptions, request: requestOptions} = options ?
     export type DeviceHeartbeatMutationError = ErrorType<Error>
 
     /**
- * @summary Liveness and telemetry every 30 seconds; marks the device online.
+ * @summary Liveness and telemetry every 10 to 30 seconds; marks the device online.
  */
 export const useDeviceHeartbeat = <TError = ErrorType<Error>,
     TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceHeartbeat>>, TError,{data: BodyType<DeviceHeartbeatInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
@@ -26337,6 +26339,92 @@ export function useDeviceGetQueue<TData = Awaited<ReturnType<typeof deviceGetQue
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getDeviceGetQueueQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getDeviceGetBayUrl = (params?: DeviceGetBayParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/device/bay?${stringifiedParams}` : `/api/device/bay`
+}
+
+/**
+ * Works the same for single-kiosk and shared-queue stations. Without `bay` it is the bay of the calling device; a separate screen names any bay of its station. The controller starts the machine for `current.visitId` when `current.startRequestedAt` is set, then reports wash.started, wash.progress and wash.completed.
+
+ * @summary What one bay is doing now, for its machine controller and for the screen over its door
+ */
+export const deviceGetBay = async (params?: DeviceGetBayParams, options?: RequestInit): Promise<DeviceBay> => {
+
+  return customFetch<DeviceBay>(getDeviceGetBayUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeviceGetBayQueryKey = (params?: DeviceGetBayParams,) => {
+    return [
+    `/api/device/bay`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getDeviceGetBayQueryOptions = <TData = Awaited<ReturnType<typeof deviceGetBay>>, TError = ErrorType<Error>>(params?: DeviceGetBayParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceGetBay>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDeviceGetBayQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof deviceGetBay>>> = ({ signal }) => deviceGetBay(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof deviceGetBay>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DeviceGetBayQueryResult = NonNullable<Awaited<ReturnType<typeof deviceGetBay>>>
+export type DeviceGetBayQueryError = ErrorType<Error>
+
+
+/**
+ * @summary What one bay is doing now, for its machine controller and for the screen over its door
+ */
+
+export function useDeviceGetBay<TData = Awaited<ReturnType<typeof deviceGetBay>>, TError = ErrorType<Error>>(
+ params?: DeviceGetBayParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceGetBay>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDeviceGetBayQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

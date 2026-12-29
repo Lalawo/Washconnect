@@ -138,12 +138,43 @@ Hàng chờ chính là các lượt đang mở trong `machine_sessions`, không 
 
 ## Màn hình khách
 
-Năm bước: Nhận diện, Dịch vụ, Thanh toán, Rửa xe, Xong. Hình khoang rửa vẽ trong `public/kiosk/canh.js`, lấy loại xe, biển số, tên khoang và bước rửa của đúng lượt đang phục vụ, không dùng tệp ảnh.
+Năm bước: Nhận diện, Dịch vụ, Thanh toán, Rửa xe, Xong. Sơ đồ khoang nhìn từ trên xuống vẽ trong `public/kiosk/canh.js`, lấy loại xe, tên khoang và bước rửa của đúng lượt đang phục vụ, không dùng tệp ảnh. Màu vàng chỉ dùng cho việc khách cần làm.
 
 - Gói, giá, mô tả và loại xe lấy từ `GET /device/config`. Màn hình chào ghi giá thấp nhất của từng loại xe đang bán.
 - Bước đang rửa tính theo `targetSeconds` của quy trình. Gói có `steps` riêng thì chia đều. Đây là thời gian dự kiến, không phải tín hiệu từ máy.
 - Trạm nhiều kiosk: số khoang trống và thời gian chờ trước khi mua tính từ `GET /device/queue`.
 - Nút Toàn màn hình nằm ở bảng kỹ thuật (`#ky-thuat`), khách không thấy.
+
+## Đồng bộ giữa kiosk, máy rửa, màn hình ở trạm, app và Washconnect
+
+Washconnect giữ bản duy nhất của gói, giá, khách, xe, đơn, tiền và lượt rửa. Các nơi khác chỉ đọc hoặc báo việc vừa xảy ra.
+
+| Thay đổi | Ai đọc | Chậm nhất khoảng |
+| --- | --- | --- |
+| Gói, giá, tạm ngưng bán, cấu hình kiosk | Kiosk, theo `configVersion` của `heartbeat` | 20 giây |
+| Lệnh từ xa | Kiosk, theo `pendingCommands` | 10 giây |
+| Tiền về, bắt đầu rửa, rửa xong, lỗi máy | Kiosk, màn hình đầu khoang | 3 giây |
+| Hàng chờ | Bảng gọi số, kiosk | 4 giây |
+| Lượt đang rửa | Trang theo dõi và app của khách | 5 giây |
+| Bản phần mềm màn hình mới | Mọi màn hình ở trạm tự tải lại khi không phục vụ khách | 5 phút |
+
+- Giờ ghi trên sự kiện tính theo giờ máy chủ (`serverTime` của `heartbeat`), nên đồng hồ kiosk sai không làm sai giờ rửa.
+- `remainingSeconds` là một con số chung: máy báo (`wash.progress`) thì theo máy, không thì lấy thời gian dự kiến trừ đi thời gian đã rửa.
+
+### Nối máy rửa ở trạm một kiosk (`configuration.kiosk.machineLink = true`)
+
+Bật ở trang Trạm W-station, ô "Máy rửa tự báo chạy và báo xong". Bộ điều khiển máy rửa dùng **khóa riêng của cùng thiết bị** với kiosk.
+
+1. Bộ điều khiển gửi `POST /device/heartbeat` mỗi 10 đến 30 giây với `status` là `online`, `busy` hoặc `error`. Im lặng quá 90 giây hoặc báo `error` thì kiosk ngừng bán (`MACHINE_OFFLINE`). Nhịp của màn hình kiosk (`softwareVersion` bắt đầu bằng `kiosk-web`) không tính là nhịp của máy.
+2. Đọc `GET /device/bay` mỗi 1 đến 2 giây. Khi `current.startRequestedAt` có giá trị và khoang an toàn thì chạy `current.programId`.
+3. Gửi `wash.started`, `wash.progress` (`data.remainingSeconds`), rồi `wash.completed` hoặc `wash.faulted` cho `current.visitId`. Kiosk chỉ hiện theo, không tự tính là đã rửa xong.
+4. Gói tự rửa: khách bấm "Tôi rửa xong" thì `current.stopRequestedAt` có giá trị.
+
+Tắt `machineLink` thì kiosk tự tính giờ như trước. Cảm biến an toàn và nút dừng khẩn cấp vẫn phải nằm ở tủ điều khiển của máy, không dựa vào mạng.
+
+### Màn hình đầu khoang
+
+Mở `/kiosk/dau-khoang?bay=<mã khoang>` và dán khóa thiết bị của màn hình đó. Không ghi mã khoang thì trang hỏi một lần rồi nhớ. Trang dùng `GET /device/bay`, chạy cho cả hai mô hình. Mất kết nối quá 15 giây thì hiện "Dừng", không bao giờ mời xe vào khi chưa chắc.
 
 ## Lệnh từ xa
 

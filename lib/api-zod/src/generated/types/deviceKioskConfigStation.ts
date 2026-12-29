@@ -10,6 +10,8 @@ import type { DeviceKioskConfigStationMode } from './deviceKioskConfigStationMod
 
 export type DeviceKioskConfigStation = {
   mode: DeviceKioskConfigStationMode;
+  /** The machine controller reports start and end */
+  machineLink: boolean;
   /** @nullable */
   laneCode: string | null;
   /** Bays a shared kiosk sells for; empty for a kiosk with its own bay */

@@ -1,20 +1,20 @@
-/* Bảng gọi số: màn hình ngang treo ở sân chờ, đọc được từ xa. */
-body{background:#0b2530;color:#fff}
-#board{flex:1;display:flex;flex-direction:column;gap:2.2vh;padding:2.6vh 2.4vw;min-height:100vh}
-.top{display:flex;align-items:center;gap:2vw;font-size:clamp(18px,2vw,34px)}.top b{flex:1;font-weight:800}.top .off{color:#ffc91f}
-.top button{background:transparent;color:#fff;border-color:#56727f}
-.cols{flex:1;display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:2vw}
-.bays{display:grid;grid-auto-rows:minmax(0,27vh);gap:2vh 1.6vw;align-content:start}.bays.two{grid-template-columns:repeat(2,minmax(0,1fr))}
-.bay{border-radius:var(--r);background:#12384a;padding:2vh 2vw;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'ten so' 'st pl';align-items:center;column-gap:2vw;align-content:center}
-.bay h2{grid-area:ten;font-size:clamp(22px,3vw,58px)}.bay .so{grid-area:so;text-align:right;font-size:clamp(48px,7.4vw,142px);line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
-.bay .pl{grid-area:pl;text-align:right;font-size:clamp(22px,2.8vw,54px);line-height:1.2}.bay .st{grid-area:st;font-size:clamp(18px,2vw,38px);font-weight:700}
-.bays.two .bay h2{font-size:clamp(20px,1.8vw,34px)}.bays.two .bay .so{font-size:clamp(40px,4.4vw,84px)}.bays.two .bay .pl{font-size:clamp(20px,1.8vw,34px)}.bays.two .bay .st{font-size:clamp(16px,1.3vw,25px)}
-.bay.called{background:var(--yel);color:#101b24}.bay.free,.bay.stopped{color:#a9c0ca}.bay.fresh{animation:goi 1s ease-in-out 6}
-@keyframes goi{50%{background:#fff}}@media (prefers-reduced-motion:reduce){.bay.fresh{animation:none;outline:6px solid #fff}}
-.wait{border-radius:var(--r);background:#fff;color:var(--ink);padding:2.2vh 1.6vw}.wait h2{font-size:clamp(20px,2vw,34px);margin-bottom:1.4vh}
-.wait ol{list-style:none;margin:0;padding:0}.wait li{display:flex;gap:1.2vw;align-items:baseline;padding:1vh 0;border-top:1px solid var(--line);font-size:clamp(18px,1.8vw,30px)}
-.wait li b{font-weight:800;min-width:4.2ch;font-variant-numeric:tabular-nums}.wait li span:last-child{margin-left:auto;color:var(--mut);white-space:nowrap}
+/* Bảng gọi số: màn hình ngang treo ở sân chờ, đọc được từ xa. Mỗi khoang một dải, dải vàng là dải cần nhìn. */
+body{background:#0c1112;color:#fff}
+#board{flex:1;display:flex;flex-direction:column;min-height:100vh}
+.top{display:flex;align-items:center;gap:2vw;padding:2vh 2.4vw;font-size:clamp(18px,2vw,34px)}.top b{flex:1;font-weight:700}.top .off{background:var(--bad);padding:.1em .6em}.top>span:last-child{font:700 1.5em/1 var(--num)}
+.top button{background:transparent;color:#fff;border-color:#7f9a9b}
+.cols{flex:1;display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+.bays{display:grid;grid-auto-rows:minmax(0,1fr);gap:3px;background:#3a4647;border-top:3px solid #3a4647}.bays.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bay{background:#0c1112;padding:1.5vh 2.4vw;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'ten so' 'st so' 'pl so';grid-template-rows:auto auto auto;align-content:center;align-items:center;gap:.6vh 2vw;max-height:40vh}
+.bay h2{grid-area:ten;font-size:clamp(20px,2.4vw,46px);font-weight:700}.bay .so{grid-area:so;font:700 clamp(64px,11vw,220px)/.85 var(--num)}
+.bay .plate{grid-area:pl;justify-self:start;font-size:clamp(24px,3vw,56px)}.bay .st{grid-area:st;font:700 clamp(28px,4vw,76px)/1 var(--num)}
+.bays.two .bay h2{font-size:clamp(18px,1.6vw,30px)}.bays.two .bay .so{font-size:clamp(48px,6.4vw,124px)}.bays.two .bay .plate{font-size:clamp(20px,1.9vw,36px)}.bays.two .bay .st{font-size:clamp(24px,2.5vw,48px)}
+.bay.called{background:var(--yel);color:#121a1b}.bay.washing{background:#1a2425}.bay.free{color:#6fd598}.bay.stopped{color:#ff8a80}.bay:is(.free,.stopped) h2{color:#fff}.bay.fresh{animation:goi 1s steps(2,jump-none) 6}
+@keyframes goi{50%{background:#fff}}@media (prefers-reduced-motion:reduce){.bay.fresh{animation:none;outline:8px solid #fff;outline-offset:-8px}}
+.wait{background:#fff;color:var(--ink);padding:2.4vh 2vw;display:flex;flex-direction:column}.wait h2{font-size:clamp(20px,2vw,38px);padding-bottom:1.4vh}
+.wait ol{list-style:none;margin:0;padding:0;border-top:3px solid var(--ink)}.wait li{display:grid;grid-template-columns:4.6ch minmax(0,1fr) auto;gap:1vw;align-items:baseline;padding:.9vh 0;border-bottom:1px solid var(--line);font-size:clamp(16px,1.45vw,27px)}
+.wait li b{font:700 1.7em/1 var(--num)}.wait li .pl{font-size:1.25em}.wait li span:last-child{color:var(--mut);white-space:nowrap}
+.wait .none{font-size:clamp(18px,1.8vw,30px)}.wait .how{margin-top:auto;padding-top:2vh;color:var(--mut);font-size:clamp(16px,1.35vw,24px);line-height:1.4}
 .setup{color:var(--ink)}.setup h1{color:#fff}
 @media (max-width:800px){.cols{grid-template-columns:1fr}.bays,.bays.two{grid-template-columns:1fr;grid-auto-rows:auto}}
-@media (min-width:801px){#board{height:100vh}.cols{min-height:0;grid-template-rows:minmax(0,1fr)}.bays{min-height:0}.wait{overflow:hidden}}
-.wait{display:flex;flex-direction:column}.wait .none{font-size:clamp(18px,1.8vw,30px)}.wait .how{margin-top:auto;padding-top:2vh;border-top:1px solid var(--line);color:var(--mut);font-size:clamp(16px,1.35vw,24px);line-height:1.4}
+@media (min-width:801px){#board{height:100vh}.cols{min-height:0;grid-template-rows:minmax(0,1fr)}.bays{min-height:0}.bay{max-height:none}.wait{overflow:hidden}}

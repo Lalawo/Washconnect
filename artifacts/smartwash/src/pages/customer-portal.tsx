@@ -31,7 +31,9 @@ const money = (value: number) => new Intl.NumberFormat("vi-VN", { style: "curren
 const relationLabel = (value: string) => ({ owner: "Chủ xe", user: "Người sử dụng", driver: "Tài xế", payer: "Người thanh toán" }[value.toLowerCase()] ?? value);
 const vehicleLabel = (value: string) => ({ car: "Ô tô", motorcycle: "Xe máy", commercial: "Xe thương mại" }[value.toLowerCase()] ?? value);
 const washModeLabel = (value: string) => ({ manual: "Rửa thủ công", self: "Tự phục vụ", automatic: "Tự động" }[value.toLowerCase()] ?? value);
-const statusLabel = (value: string) => ({ active: "Đang hiệu lực", exhausted: "Đã dùng hết", expired: "Đã hết hạn", suspended: "Tạm khóa", waiting: "Đang chờ", completed: "Hoàn tất", cancelled: "Đã hủy" }[value.toLowerCase()] ?? value);
+/** A wash still going on: the page follows it closely so the app moves together with the station. */
+const isOpenWash = (visit: { status: string }) => !["exited", "handed", "cancelled"].includes(visit.status);
+const statusLabel = (value: string) => ({ active: "Đang hiệu lực", exhausted: "Đã dùng hết", expired: "Đã hết hạn", suspended: "Tạm khóa", waiting: "Đang chờ", washing: "Đang rửa", exited: "Đã rửa xong", handed: "Đã bàn giao", completed: "Hoàn tất", cancelled: "Đã hủy" }[value.toLowerCase()] ?? value);
 const tierLabel = (value: string) => ({ member: "Thành viên", bronze: "Đồng", silver: "Bạc", gold: "Vàng", platinum: "Bạch kim" }[value.toLowerCase()] ?? value);
 const transactionLabel = (value: string) => ({ topup: "Nạp tiền", wash: "Thanh toán rửa xe", refund: "Hoàn tiền", adjustment: "Điều chỉnh số dư" }[value.toLowerCase()] ?? value);
 
@@ -95,7 +97,7 @@ function CustomerOnboarding() {
 }
 
 function CustomerOverview() {
-  const query = useGetCustomerPortalProfile({ query: { retry: false, queryKey: getGetCustomerPortalProfileQueryKey() } });
+  const query = useGetCustomerPortalProfile({ query: { retry: false, queryKey: getGetCustomerPortalProfileQueryKey(), refetchInterval: (result) => result.state.data?.recentVisits.some(isOpenWash) ? 5000 : 30000 } });
   const catalog = useGetCustomerPortalCatalog({ query: { queryKey: getGetCustomerPortalCatalogQueryKey(), retry: false } });
   const update = useUpdateCustomerPortalProfile();
   const cache = useQueryClient();
@@ -131,7 +133,7 @@ function CustomerOverview() {
     </section>
     <section className="mt-7 grid gap-5 lg:grid-cols-[1.25fr_.75fr]">
       <div className={`${panel} p-5 sm:p-6`}><div className="flex items-center justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#7d8984]">HOẠT ĐỘNG GẦN ĐÂY</p><h2 className="sw-display mt-1 text-2xl font-bold">Lịch sử rửa xe</h2></div><WalletCards size={20} className="text-[#397667]" /></div>
-        {recentVisits.length ? <div className="mt-4 divide-y divide-[#e8e4d8]">{recentVisits.slice(0, 5).map(v => <div key={v.id} className="flex flex-wrap items-center justify-between gap-3 py-3" data-testid={`row-wash-visit-${v.id}`}><div><p className="font-semibold">{v.branchName}</p><p className="mt-1 text-xs text-[#7a8580]">{v.plateNumber} · {washModeLabel(v.washMode)} · {fmtDate(v.arrivedAt)}</p></div><div className="text-right"><p className="sw-mono text-sm font-bold">{money(v.totalAmount)}</p><p className="text-[10px] text-[#7a8580]">{statusLabel(v.status)}</p></div></div>)}</div> : <div className="mt-4 rounded-xl bg-[#f4f1e8] px-4 py-6 text-sm text-[#78827c]" data-testid="empty-wash-history">Chưa có lượt rửa xe nào được ghi nhận.</div>}
+        {recentVisits.length ? <div className="mt-4 divide-y divide-[#e8e4d8]">{recentVisits.slice(0, 5).map(v => <div key={v.id} className="flex flex-wrap items-center justify-between gap-3 py-3" data-testid={`row-wash-visit-${v.id}`}><div><p className="font-semibold">{v.branchName}</p><p className="mt-1 text-xs text-[#7a8580]">{v.plateNumber} · {washModeLabel(v.washMode)} · {fmtDate(v.arrivedAt)}</p></div><div className="text-right"><p className="sw-mono text-sm font-bold">{money(v.totalAmount)}</p><p className="text-[10px] text-[#7a8580]">{statusLabel(v.status)}</p>{v.trackId && <a href={`/washconnect/kiosk/theo-doi.html#${v.trackId}`} className="mt-1 inline-block text-xs font-bold text-[#28685b] underline" data-testid={`link-track-wash-${v.id}`}>{isOpenWash(v) ? "Theo dõi lượt rửa" : "Xem biên nhận"}</a>}</div></div>)}</div> : <div className="mt-4 rounded-xl bg-[#f4f1e8] px-4 py-6 text-sm text-[#78827c]" data-testid="empty-wash-history">Chưa có lượt rửa xe nào được ghi nhận.</div>}
       </div>
       <div className="space-y-5">
         <div className={`${panel} p-5`}><p className="text-[10px] font-bold uppercase tracking-[.16em] text-[#7d8984]">QUYỀN LỢI</p><h2 className="sw-display mt-1 text-2xl font-bold">Gói dịch vụ hiện có</h2>{packages.length ? <div className="mt-4 space-y-3">{packages.map(p => <div key={p.id} className="rounded-xl bg-[#f2f0e7] p-3" data-testid={`card-package-${p.id}`}><div className="flex justify-between gap-3"><span className="font-semibold">{p.packageName}</span><span className="text-xs text-[#527366]">{statusLabel(p.status)}</span></div><p className="mt-1 text-xs text-[#75817a]">Còn {p.remainingUses}/{p.totalUses} lượt · bắt đầu {fmtDate(p.validFrom)}{p.expiresAt ? ` · hết hạn ${fmtDate(p.expiresAt)}` : ""}</p>{p.voucherCode && <p className="mt-2 text-xs text-[#526264]" data-testid={`voucher-code-${p.id}`}>Mã quyền lợi: <code className="sw-mono font-bold text-[#28685b]">{p.voucherCode}</code></p>}</div>)}</div> : <p className="mt-4 rounded-xl bg-[#f4f1e8] p-4 text-sm text-[#78827c]" data-testid="empty-packages">Hồ sơ chưa có gói dịch vụ.</p>}</div>

@@ -55,6 +55,8 @@ export type DeviceKioskConfigStationBaysItem = {
 
 export type DeviceKioskConfigStation = {
   mode: DeviceKioskConfigStationMode;
+  /** The machine controller reports start and end */
+  machineLink: boolean;
   /** @nullable */
   laneCode: string | null;
   /** Bays a shared kiosk sells for; empty for a kiosk with its own bay */
@@ -322,6 +324,11 @@ export interface DeviceHeartbeatResult {
   configVersion: string;
   pendingCommands: number;
   saleEnabled: boolean;
+  /**
+     * With machineLink: online, offline or error as the machine controller reports it
+     * @nullable
+     */
+  machineStatus?: string | null;
 }
 
 export type DeviceCreateVisitInputVehicleType = typeof DeviceCreateVisitInputVehicleType[keyof typeof DeviceCreateVisitInputVehicleType];
@@ -1206,6 +1213,99 @@ export interface DeviceQueue {
   current: DeviceQueueEntry | null;
 }
 
+export type DeviceBayBayWashModel = typeof DeviceBayBayWashModel[keyof typeof DeviceBayBayWashModel];
+
+
+export const DeviceBayBayWashModel = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type DeviceBayBayStatus = typeof DeviceBayBayStatus[keyof typeof DeviceBayBayStatus];
+
+
+export const DeviceBayBayStatus = {
+  free: 'free',
+  called: 'called',
+  washing: 'washing',
+  stopped: 'stopped',
+} as const;
+
+export type DeviceBayBay = {
+  code: string;
+  name: string;
+  washModel: DeviceBayBayWashModel;
+  status: DeviceBayBayStatus;
+};
+
+export type DeviceBayBaysItem = {
+  code: string;
+  name: string;
+};
+
+export type DeviceBayCurrent = {
+  visitId: number;
+  code: string;
+  /**
+     * Shared queue only
+     * @nullable
+     */
+  ticket: string | null;
+  /** @nullable */
+  plateNumber: string | null;
+  vehicleType: string;
+  state: 'called' | 'washing';
+  packageId: string;
+  /** @nullable */
+  programId: number | null;
+  /** @nullable */
+  optionsMask: number | null;
+  /** @nullable */
+  calledAt: string | null;
+  /**
+     * The customer pressed Start on the kiosk
+     * @nullable
+     */
+  startRequestedAt: string | null;
+  /**
+     * Self wash; the customer pressed Done
+     * @nullable
+     */
+  stopRequestedAt: string | null;
+  /** @nullable */
+  startedAt: string | null;
+  /** @nullable */
+  plannedSeconds: number | null;
+  /**
+     * From the machine when it reports progress
+     * @nullable
+     */
+  remainingSeconds: number | null;
+} | null;
+
+/**
+ * The wash that ended last in this bay within two minutes
+ */
+export type DeviceBayLast = {
+  /** @nullable */
+  plateNumber: string | null;
+  /** @nullable */
+  ticket: string | null;
+  outcome: 'completed' | 'faulted';
+  endedAt: string;
+} | null;
+
+export interface DeviceBay {
+  serverTime: string;
+  stationName: string;
+  bay: DeviceBayBay;
+  /** Every active bay of the station, for choosing which one a screen shows */
+  bays: DeviceBayBaysItem[];
+  current: DeviceBayCurrent;
+  /** The wash that ended last in this bay within two minutes */
+  last: DeviceBayLast;
+}
+
 /**
  * held: called twice without coming, waits for staff
  */
@@ -1374,6 +1474,8 @@ export interface StationKioskInput {
   vehicleTypes: StationKioskInputVehicleTypesItem[];
   ownerInfo: StationKioskInputOwnerInfo;
   staffCash: boolean;
+  /** Single kiosks only. true: the machine controller reports start, progress and end; the kiosk never decides that a wash is over */
+  machineLink?: boolean;
 }
 
 export type StationKiosk = StationKioskInput & ({
@@ -1981,6 +2083,11 @@ export interface DeviceVisit {
   createdAt: string;
   /** @nullable */
   startedAt: string | null;
+  /**
+     * While washing: seconds left, the same number every screen counts from
+     * @nullable
+     */
+  remainingSeconds?: number | null;
   /** @nullable */
   exitedAt: string | null;
   /**
@@ -2071,6 +2178,8 @@ export const DeviceEventInputType = {
   washcompleted: 'wash.completed',
   washfaulted: 'wash.faulted',
   washabandoned: 'wash.abandoned',
+  washstart_requested: 'wash.start_requested',
+  washstop_requested: 'wash.stop_requested',
   machineerror: 'machine.error',
   machineestop: 'machine.estop',
   machinerecovered: 'machine.recovered',
@@ -11251,6 +11360,11 @@ export interface CustomerWashVisit {
   arrivedAt: string;
   /** @nullable */
   exitedAt?: string | null;
+  /**
+     * Opens the live tracking page; set for washes sold at a W-station kiosk in the last 90 days
+     * @nullable
+     */
+  trackId?: string | null;
   /** @nullable */
   orderId?: number | null;
   /** @nullable */
@@ -13479,6 +13593,13 @@ export type DeviceVehicleLookupParams = {
  * @maxLength 32
  */
 plate: string;
+};
+
+export type DeviceGetBayParams = {
+/**
+ * @maxLength 60
+ */
+bay?: string;
 };
 
 export type ReceiveWalletCallbackGet200 = { [key: string]: unknown };

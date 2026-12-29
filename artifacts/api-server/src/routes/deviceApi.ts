@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, max, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import {
   anprEventsTable,
   anprReviewDecisionsTable,
@@ -85,7 +85,9 @@ import {
   VEHICLE_TYPES,
   type SharedBay,
   isKiosk,
+  ticketLabel,
 } from "../lib/stationQueue";
+import { silentDevices } from "../lib/deviceConnection";
 import { logger } from "../lib/logger";
 import {
   isBankProvider,
@@ -175,6 +177,8 @@ type KioskSettings = {
   shared: boolean;
   /** Entry lane of a shared kiosk; a camera with the same laneCode feeds it. */
   laneCode: string;
+  /** Single kiosks: the machine controller reports start, progress and end with its own credential of this device. */
+  machineLink: boolean;
   /** Station rule: vehicle types a package is sold for. Packages not listed are sold for every type they have a price for. */
   packageVehicleTypes: Record<string, unknown>;
 };
@@ -210,6 +214,7 @@ export function kioskSettings(device: Device): KioskSettings {
     washModel: kiosk.washModel,
     ownerInfo: kiosk.ownerInfo === "off" || kiosk.ownerInfo === "optional" ? kiosk.ownerInfo : "required",
     shared: kiosk.mode === "shared",
+    machineLink: kiosk.mode !== "shared" && kiosk.machineLink === true,
     packageVehicleTypes: kiosk.packageVehicleTypes && typeof kiosk.packageVehicleTypes === "object" ? kiosk.packageVehicleTypes as Record<string, unknown> : {},
     laneCode: typeof kiosk.laneCode === "string" ? kiosk.laneCode.trim().slice(0, 30) : "",
   };
@@ -323,6 +328,14 @@ export async function loadCatalog(branchId: number, settings: KioskSettings, mod
   return packages;
 }
 
+/** With machineLink the stored status and lastOnline come from the machine controller only, never from the kiosk screen. */
+const MACHINE_SILENT_MS = 90_000;
+function linkedMachineStatus(device: Device): "online" | "offline" | "error" {
+  if (!device.lastOnline || Date.now() - device.lastOnline.getTime() > MACHINE_SILENT_MS) return "offline";
+  return device.status === "online" ? "online" : device.status === "offline" ? "offline" : "error";
+}
+const isKioskScreen = (softwareVersion: string | null | undefined) => Boolean(softwareVersion?.startsWith("kiosk-web"));
+
 async function loadDeviceContext(device: Device): Promise<DeviceContext> {
   const settings = kioskSettings(device);
   const [ownBay] = await db.select().from(locationBaysTable).where(eq(locationBaysTable.machineId, device.id)).limit(1);
@@ -354,6 +367,7 @@ async function loadDeviceContext(device: Device): Promise<DeviceContext> {
   else if (!settings.shared && !bay) reason = "NO_BAY";
   else if (bay && bay.status !== "active") reason = "BAY_NOT_ACTIVE";
   else if (settings.salesPaused) reason = "SALES_PAUSED";
+  else if (settings.machineLink && linkedMachineStatus(device) !== "online") reason = "MACHINE_OFFLINE";
   else if (!bank && !walletMethods.length && !cashEnabled) reason = "PAYMENT_NOT_CONFIGURED";
   else if (!packages.length) reason = "NO_PACKAGES";
   else if (!await siteOperating(location.id)) reason = "SITE_NOT_OPERATING";
@@ -518,6 +532,13 @@ async function queueView(session: MachineSession) {
   } : null;
 }
 
+/** Seconds left as the machine last reported, else the planned time minus what has passed. Every screen counts from this. */
+function remainingOf({ status, startedAt, plannedSeconds, remainingSeconds, updatedAt }: MachineSession, now: Date) {
+  if (status !== "washing" || !startedAt) return null;
+  const [seconds, since] = remainingSeconds === null ? [plannedSeconds, startedAt] : [remainingSeconds, updatedAt];
+  return seconds === null ? null : Math.max(0, Math.round(seconds - (now.getTime() - since.getTime()) / 1000));
+}
+
 async function deviceVisitView(deviceId: number, visitId: number) {
   const row = await loadSessionRows(deviceId, visitId);
   if (!row) return null;
@@ -554,6 +575,7 @@ async function deviceVisitView(deviceId: number, visitId: number) {
     payment: await paymentView(session, visit, amount, order),
     createdAt: session.createdAt.toISOString(),
     startedAt: session.startedAt?.toISOString() ?? null,
+    remainingSeconds: remainingOf(session, now),
     exitedAt: visit.exitedAt?.toISOString() ?? null,
     queue: await queueView(session),
   };
@@ -680,6 +702,7 @@ deviceRouter.get("/config", async (req, res): Promise<void> => {
     station: {
       mode: context.settings.shared ? "shared" : "single",
       laneCode: context.settings.laneCode || null,
+      machineLink: context.settings.machineLink,
       bays: context.stationBays.map((item) => ({
         code: item.code,
         name: item.name,
@@ -717,14 +740,16 @@ deviceRouter.post("/heartbeat", async (req, res): Promise<void> => {
   }
   const device = currentDevice(res);
   const body = parsed.data;
-  const nextStatus = body.status === "busy" ? "online" : body.status;
+  const settings = kioskSettings(device);
+  const screenOnly = settings.machineLink && isKioskScreen(body.softwareVersion);
+  const nextStatus = screenOnly ? device.status : body.status === "busy" ? "online" : body.status;
   const metrics = (body.metrics ?? {}) as Record<string, unknown>;
   const numeric = (value: unknown, max: number) => {
     const number = Number(value);
     return Number.isFinite(number) && Math.abs(number) < max ? number.toFixed(2) : undefined;
   };
   const now = new Date();
-  await db.update(devicesTable).set({
+  if (!screenOnly) await db.update(devicesTable).set({
     status: nextStatus,
     lastOnline: now,
     firmwareVersion: body.firmwareVersion ?? body.softwareVersion ?? undefined,
@@ -745,8 +770,8 @@ deviceRouter.post("/heartbeat", async (req, res): Promise<void> => {
   const cached = heartbeatCache.get(device.id);
   let summary = cached && cached.expiresAt > Date.now() ? cached : null;
   if (!summary) {
-    const context = await loadDeviceContext({ ...device, status: nextStatus });
-    summary = { configVersion: context.configVersion, saleEnabled: context.saleEnabled, expiresAt: Date.now() + 30_000 };
+    const context = await loadDeviceContext(screenOnly ? device : { ...device, status: nextStatus, lastOnline: now });
+    summary = { configVersion: context.configVersion, saleEnabled: context.saleEnabled, expiresAt: Date.now() + 8_000 };
     heartbeatCache.set(device.id, summary);
   }
   const [pending] = await db.select({ count: sql<number>`count(*)::int` }).from(machineCommandsTable).where(and(
@@ -759,6 +784,7 @@ deviceRouter.post("/heartbeat", async (req, res): Promise<void> => {
     configVersion: summary.configVersion,
     pendingCommands: pending?.count ?? 0,
     saleEnabled: summary.saleEnabled,
+    machineStatus: settings.machineLink ? linkedMachineStatus(screenOnly ? device : { ...device, status: nextStatus, lastOnline: now }) : null,
   });
 });
 
@@ -1573,6 +1599,8 @@ type EventInput = ReturnType<typeof DevicePostEventsBody.parse>["events"][number
 type EventResult = { eventId: string; status: "accepted" | "duplicate" | "rejected"; error: string | null };
 
 const EVENT_MESSAGES: Record<string, string> = {
+  "wash.start_requested": "Khách bấm bắt đầu rửa, chờ máy chạy.",
+  "wash.stop_requested": "Khách bấm rửa xong, chờ máy dừng.",
   "wash.started": "Máy bắt đầu rửa.",
   "wash.progress": "Cập nhật tiến trình rửa.",
   "wash.completed": "Máy báo rửa xong.",
@@ -1912,6 +1940,90 @@ deviceRouter.get("/queue", async (_req, res): Promise<void> => {
   res.json({ serverTime, stationName: location?.name ?? "", entries: view, bays: bays.map(({ id: _id, ...item }) => item), current: view[current] ?? null });
 });
 
+const BAY_LAST_MS = 2 * 60 * 1000;
+
+/** One bay, for its machine controller and the screen over its door. Same answer for single-kiosk and shared-queue stations. */
+deviceRouter.get("/bay", async (req, res): Promise<void> => {
+  const device = currentDevice(res);
+  const locationId = await deviceLocationId(device);
+  if (!locationId) {
+    fail(res, 409, "NO_LOCATION", "Thiết bị chưa gắn với trạm nào.");
+    return;
+  }
+  await moveQueue(locationId);
+  const rows = await db.select({ bay: locationBaysTable, station: locationsTable.locationName, machine: devicesTable }).from(locationBaysTable)
+    .innerJoin(locationsTable, eq(locationsTable.id, locationBaysTable.locationId))
+    .leftJoin(devicesTable, eq(devicesTable.id, locationBaysTable.machineId))
+    .where(eq(locationBaysTable.locationId, locationId))
+    .orderBy(asc(locationBaysTable.bayCode));
+  const code = typeof req.query.bay === "string" ? req.query.bay : "";
+  const row = code ? rows.find((item) => item.bay.bayCode === code) : rows.find((item) => item.bay.machineId === device.id) ?? (rows.length === 1 ? rows[0] : undefined);
+  const list = rows.map((item) => ({ code: item.bay.bayCode, name: item.bay.bayName }));
+  if (!row) {
+    res.status(404).json({ code: "NO_BAY", error: "Chưa chọn khoang rửa cho màn hình này.", bays: list });
+    return;
+  }
+  const { bay, machine } = row;
+  // A single-kiosk session belongs to the device of the bay; a shared one carries the bay it was called to.
+  const mine = machine
+    ? or(eq(machineSessionsTable.bayId, bay.id), and(eq(machineSessionsTable.deviceId, machine.id), isNull(machineSessionsTable.kioskDeviceId)))
+    : eq(machineSessionsTable.bayId, bay.id);
+  const read = (where: SQL | undefined) => db.select({ session: machineSessionsTable, visit: washVisitsTable }).from(machineSessionsTable)
+    .innerJoin(washVisitsTable, eq(washVisitsTable.id, machineSessionsTable.visitId))
+    .where(and(eq(machineSessionsTable.locationId, locationId), mine, where));
+  const [[open], [ended]] = await Promise.all([
+    read(and(inArray(machineSessionsTable.status, ["paid", "washing"]), notInArray(washVisitsTable.status, ["exited", "handed"]))).orderBy(desc(machineSessionsTable.createdAt)).limit(1),
+    read(and(inArray(machineSessionsTable.status, ["completed", "faulted"]), gt(machineSessionsTable.endedAt, new Date(Date.now() - BAY_LAST_MS)))).orderBy(desc(machineSessionsTable.endedAt)).limit(1),
+  ]);
+  type Visit = typeof washVisitsTable.$inferSelect;
+  const now = new Date();
+  const plate = (visit: Visit) => visit.plateNumber.startsWith("KIOSK-") ? null : visit.detectedPlate ?? visit.plateNumber;
+  const ticket = (session: MachineSession, visit: Visit) => ticketLabel(visit.vehicleType, session.ticketNo) || null;
+  const asked = open && machine
+    ? await db.select({ type: deviceEventsTable.eventType, at: max(deviceEventsTable.createdAt) }).from(deviceEventsTable)
+      .where(and(
+        eq(deviceEventsTable.deviceId, machine.id),
+        inArray(deviceEventsTable.eventType, ["wash.start_requested", "wash.stop_requested"]),
+        gt(deviceEventsTable.createdAt, open.session.createdAt),
+        sql`${deviceEventsTable.details}->>'visitId' = ${String(open.session.visitId)}`,
+      )).groupBy(deviceEventsTable.eventType)
+    : [];
+  const askedAt = (type: string) => asked.find((item) => item.type === type)?.at?.toISOString() ?? null;
+  const linked = machine ? kioskSettings(machine).machineLink : false;
+  const stopped = bay.status !== "active" || !machine || ["error", "maintenance"].includes(machine.status)
+    || (linked ? linkedMachineStatus(machine) !== "online" : (await silentDevices(db, [machine])).has(machine.id));
+  const state = open?.session.status === "washing" ? "washing" as const : "called" as const;
+  res.json({
+    serverTime: now.toISOString(),
+    stationName: row.station,
+    bay: { code: bay.bayCode, name: bay.bayName, washModel: await bayWashModel(db, bay), status: stopped ? "stopped" : open ? state : "free" },
+    bays: list,
+    current: open ? {
+      visitId: open.session.visitId,
+      code: transferContentForVisit(open.session.visitId),
+      ticket: ticket(open.session, open.visit),
+      plateNumber: plate(open.visit),
+      vehicleType: open.visit.vehicleType,
+      state,
+      packageId: open.session.serviceCode,
+      programId: open.session.programId,
+      optionsMask: open.session.optionsMask,
+      calledAt: (open.session.calledAt ?? open.session.paidAt)?.toISOString() ?? null,
+      startRequestedAt: askedAt("wash.start_requested"),
+      stopRequestedAt: askedAt("wash.stop_requested"),
+      startedAt: open.session.startedAt?.toISOString() ?? null,
+      plannedSeconds: open.session.plannedSeconds,
+      remainingSeconds: remainingOf(open.session, now),
+    } : null,
+    last: ended ? {
+      plateNumber: plate(ended.visit),
+      ticket: ticket(ended.session, ended.visit),
+      outcome: ended.session.status as "completed" | "faulted",
+      endedAt: ended.session.endedAt!.toISOString(),
+    } : null,
+  });
+});
+
 // ----- commands -------------------------------------------------------------
 
 export function commandView(command: MachineCommand) {
@@ -2059,6 +2171,7 @@ router.get("/public/washes/:trackId", async (req, res): Promise<void> => {
     lastCall: phase === "called" && session.missedCalls >= MAX_MISSED_CALLS - 1,
     startedAt: session.startedAt?.toISOString() ?? null,
     plannedSeconds: session.plannedSeconds,
+    remainingSeconds: remainingOf(session, now),
     endedAt: session.endedAt?.toISOString() ?? null,
     currentStep: currentStepNo(steps),
     steps: stepViews(steps, now).map((step) => ({ no: step.sequenceNo, name: step.stageName })),

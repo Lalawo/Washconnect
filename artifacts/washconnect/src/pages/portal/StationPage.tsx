@@ -22,7 +22,7 @@ const money = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
 /** Editable copy of the station settings. */
 function toForm(station: Station) {
   return {
-    kiosks: station.kiosks.map(({ deviceId, mode, laneCode, washModel, vehicleTypes, ownerInfo, staffCash }) => ({ deviceId, mode, laneCode, washModel, vehicleTypes, ownerInfo, staffCash })),
+    kiosks: station.kiosks.map(({ deviceId, mode, laneCode, washModel, vehicleTypes, ownerInfo, staffCash, machineLink }) => ({ deviceId, mode, laneCode, washModel, vehicleTypes, ownerInfo, staffCash, machineLink })),
     bays: station.bays.map(({ id, sharedQueue, vehicleTypes }) => ({ id, sharedQueue, vehicleTypes })),
     packageVehicleTypes: Object.fromEntries(station.packages.filter((item) => item.vehicleTypes).map((item) => [item.code, item.vehicleTypes!])),
   } satisfies StationInput;
@@ -95,7 +95,7 @@ function Settings({ station }: { station: Station }) {
                 <FormField label="Kiểu rửa"><select value={value.washModel ?? ""} onChange={(event) => editKiosk(kiosk.deviceId, { washModel: (event.target.value || null) as typeof value.washModel })} className={textInputClass()}><option value="">Theo khoang đầu tiên của trạm</option>{Object.entries(WASH).map(([code, name]) => <option key={code} value={code}>{name}</option>)}</select></FormField></>}
               <FormField label="Hỏi tên và số điện thoại"><select value={value.ownerInfo} onChange={(event) => editKiosk(kiosk.deviceId, { ownerInfo: event.target.value as typeof value.ownerInfo })} className={textInputClass()}><option value="required">Bắt buộc với xe chưa có thông tin</option><option value="optional">Khách có thể bỏ qua</option><option value="off">Không hỏi</option></select></FormField>
             </div>
-            <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1"><VehicleBoxes label={`Loại xe của ${kiosk.name}`} value={value.vehicleTypes} onChange={(vehicleTypes) => editKiosk(kiosk.deviceId, { vehicleTypes })} /><label className="flex min-h-8 items-center gap-2 text-xs text-[#385052]"><input type="checkbox" checked={value.staffCash} onChange={(event) => editKiosk(kiosk.deviceId, { staffCash: event.target.checked })} />Nhận tiền mặt, nhân viên xác nhận</label></div>
+            <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-1"><VehicleBoxes label={`Loại xe của ${kiosk.name}`} value={value.vehicleTypes} onChange={(vehicleTypes) => editKiosk(kiosk.deviceId, { vehicleTypes })} /><label className="flex min-h-8 items-center gap-2 text-xs text-[#385052]"><input type="checkbox" checked={value.staffCash} onChange={(event) => editKiosk(kiosk.deviceId, { staffCash: event.target.checked })} />Nhận tiền mặt, nhân viên xác nhận</label>{value.mode === "single" && <label className="flex min-h-8 items-center gap-2 text-xs text-[#385052]" title="Bật khi bộ điều khiển máy rửa đã nối với Washconnect. Kiosk chỉ bán khi máy đang kết nối."><input type="checkbox" checked={value.machineLink ?? false} onChange={(event) => editKiosk(kiosk.deviceId, { machineLink: event.target.checked })} />Máy rửa tự báo chạy và báo xong</label>}</div>
           </fieldset>;
         }) : <p className="text-xs text-[#687d81]">Chưa có thiết bị loại kiosk ở trạm này. Thêm ở mục Thiết bị.</p>}
       </div>
