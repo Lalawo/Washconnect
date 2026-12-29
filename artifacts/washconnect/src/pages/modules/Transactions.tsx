@@ -9,7 +9,7 @@ import { csvDownload, formatDateTime, formatMoney, getApiError } from "./shared-
 
 type TransactionScope = "all" | Extract<WashBox["boxType"], "self_service" | "automatic">;
 const scopeTitle: Record<TransactionScope, string> = {
-  all: "Wash Session Monitoring",
+  all: "Phiên rửa theo buồng",
   self_service: "Giao dịch tự phục vụ",
   automatic: "Giao dịch buồng rửa tự động",
 };

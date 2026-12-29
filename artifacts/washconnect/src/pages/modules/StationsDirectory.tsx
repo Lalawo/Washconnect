@@ -58,7 +58,7 @@ export default function StationsDirectory() {
     <div className="wc-module space-y-5 pb-6">
       <ModuleHeader
         eyebrow="Vận hành mạng lưới · Khoang rửa"
-        title="Bay Management"
+        title="Khoang rửa"
         description="Theo dõi trạng thái khoang, phiên đang chiếm dụng và loại hình vận hành tại từng trạm."
         actions={<div className="flex flex-col gap-2 sm:flex-row">
           <select

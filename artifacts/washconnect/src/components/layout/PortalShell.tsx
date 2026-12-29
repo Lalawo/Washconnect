@@ -20,6 +20,7 @@ import {
   LayoutDashboard,
   Layers3,
   MapPinned,
+  MonitorSmartphone,
   ReceiptText,
   ShieldCheck,
   TriangleAlert,
@@ -33,10 +34,8 @@ import {
 } from "lucide-react";
 import {
   getGetDashboardAlertsQueryKey,
-  getListFranchiseApplicationsQueryKey,
   getListFranchiseLocationProposalsQueryKey,
   useGetDashboardAlerts,
-  useListFranchiseApplications,
   useListFranchiseLocationProposals,
   type PortalAuthContext,
 } from "@workspace/api-client-react";
@@ -48,170 +47,114 @@ type NavigationSection = { title: string; description?: string; items: Navigatio
 type NavigationEntry = { item: NavigationItem; sectionTitle: string; groupTitle?: string };
 
 const menuItem = (label: string, href: string, icon: typeof LayoutDashboard): NavigationItem => ({ label, href, icon });
-const unavailableMenuItem = (label: string, icon: typeof LayoutDashboard): NavigationItem => ({ label, icon, disabled: true });
 
 const adminNavigation: NavigationSection[] = [
-  { title: "01. Dashboard", description: "Tổng quan nền tảng, hiệu quả kinh doanh và doanh thu.", items: [
-    menuItem("Platform Overview", "/dashboard", LayoutDashboard),
-    menuItem("Business Performance", "/reports?view=sites", FileChartColumn),
-    menuItem("Revenue Overview", "/reports?view=revenue", Banknote),
+  { title: "Tổng quan", description: "Toàn cảnh nền tảng, hiệu quả kinh doanh và doanh thu.", items: [
+    menuItem("Tổng quan mạng lưới", "/dashboard", LayoutDashboard),
+    menuItem("Hiệu quả kinh doanh", "/reports?view=sites", FileChartColumn),
+    menuItem("Doanh thu", "/reports?view=revenue", Banknote),
   ] },
-  { title: "02. Province & Territory Management", description: "Địa giới hành chính, territory nội bộ và phạm vi đối tác.", items: [
-    menuItem("Province / City Dashboard", "/network-territory?view=dashboard", LayoutDashboard),
-    menuItem("Province / City List", "/network-territory?view=provinces", MapPinned),
-    menuItem("Province / City Detail", "/network-territory?view=provinces&focus=detail", Building2),
-    menuItem("Territory Management", "/network-territory?view=territories", MapPinned),
-    menuItem("Partner & Site Coverage", "/network-territory?view=coverage", UsersRound),
-    menuItem("Province Performance", "/network-territory?view=performance", FileChartColumn),
-    menuItem("Province Statistics", "/network-territory?view=dashboard&focus=statistics", Activity),
+  { title: "Tỉnh thành và địa bàn", description: "Địa giới hành chính, địa bàn nội bộ và phạm vi đối tác.", items: [
+    menuItem("Tổng quan tỉnh thành", "/network-territory?view=dashboard", LayoutDashboard),
+    menuItem("Danh sách tỉnh thành", "/network-territory?view=provinces", MapPinned),
+    menuItem("Địa bàn", "/network-territory?view=territories", MapPinned),
+    menuItem("Độ phủ đối tác và trạm", "/network-territory?view=coverage", UsersRound),
+    menuItem("Hiệu quả theo tỉnh thành", "/network-territory?view=performance", FileChartColumn),
   ] },
-  { title: "03. Partner Management", description: "Hồ sơ đối tác, thỏa thuận, quyền truy cập và hiệu quả.", items: [
-    menuItem("Partner Dashboard", "/dashboard?view=partner", LayoutDashboard),
-    menuItem("Partner List", "/partners", UsersRound),
-    menuItem("Create Partner", "/partners?create=1", FilePlus2),
-    menuItem("Partner 360", "/partners?view=360", Building2),
-    menuItem("Partner Agreements & Documents", "/partners?view=agreements", FileCheck2),
-    menuItem("Partner Users & Roles", "/access", UsersRound),
-    menuItem("Partner Permissions", "/access?view=permissions", ShieldCheck),
-    menuItem("Partner Performance", "/reports?view=partners&focus=performance", FileChartColumn),
+  { title: "Đối tác", description: "Hồ sơ đối tác, thỏa thuận, quyền truy cập và hiệu quả.", items: [
+    menuItem("Danh sách đối tác", "/partners", UsersRound),
+    menuItem("Thêm đối tác", "/partners?create=1", FilePlus2),
+    menuItem("Hồ sơ đối tác 360", "/partners?view=360", Building2),
+    menuItem("Hợp đồng và hồ sơ", "/partners?view=agreements", FileCheck2),
+    menuItem("Người dùng và vai trò", "/access", UsersRound),
+    menuItem("Quyền của đối tác", "/access?view=permissions", ShieldCheck),
+    menuItem("Hiệu quả đối tác", "/reports?view=partners&focus=performance", FileChartColumn),
   ] },
-  { title: "04. Site Development", description: "Theo dõi đề xuất, tiến độ, phê duyệt và trạng thái địa điểm.", items: [
-    menuItem("Site Dashboard", "/site-development?view=overview", LayoutDashboard),
-    menuItem("Site List", "/locations", MapPinned),
-    menuItem("Create New Site", "/locations?create=1", FilePlus2),
-    menuItem("Site 360", "/site-360", Building2),
-    menuItem("Site Approval", "/franchise/location-proposals", ShieldCheck),
-    menuItem("Site Status & History", "/locations?view=status", History),
+  { title: "Phát triển trạm", description: "Đề xuất, tiến độ, phê duyệt và trạng thái địa điểm.", items: [
+    menuItem("Tổng quan phát triển", "/site-development?view=overview", LayoutDashboard),
+    menuItem("Danh sách trạm", "/locations", MapPinned),
+    menuItem("Thêm trạm", "/locations?create=1", FilePlus2),
+    menuItem("Hồ sơ trạm 360", "/site-360", Building2),
+    menuItem("Duyệt địa điểm", "/franchise/location-proposals", ShieldCheck),
+    menuItem("Trạng thái và lịch sử", "/locations?view=status", History),
   ] },
-  { title: "05. Wash Configuration", description: "Danh mục mô hình, phương tiện, thiết bị, dịch vụ, giá và quy trình rửa.", items: [
-    menuItem("Wash Model Management", "/configuration/wash-models", Droplets),
-    menuItem("Vehicle Type Master", "/configuration/vehicle-configuration/types", CarFront),
-    menuItem("Bay Type Master", "/configuration/bay-types", Building2),
-    menuItem("Equipment Master", "/configuration/equipment", Cpu),
-    menuItem("Service Management", "/configuration/services/details", Tags),
-    menuItem("Program Management", "/configuration/programs-packages/programs", Tags),
-    menuItem("Package Management", "/configuration/programs-packages/packages", Layers3),
-    menuItem("Pricing Configuration", "/configuration/service-pricing/price-lists", Banknote),
-    menuItem("Payment Method Configuration", "/payment-configuration?tab=methods", CreditCard),
-    menuItem("Workflow & QC Configuration", "/configuration/workflow-qc", Settings2),
+  { title: "Cấu hình rửa xe", description: "Mô hình, loại xe, thiết bị, dịch vụ, giá và quy trình rửa.", items: [
+    menuItem("Mô hình rửa", "/configuration/wash-models", Droplets),
+    menuItem("Loại xe", "/configuration/vehicle-configuration/types", CarFront),
+    menuItem("Loại khoang", "/configuration/bay-types", Building2),
+    menuItem("Danh mục thiết bị", "/configuration/equipment", Cpu),
+    menuItem("Dịch vụ", "/configuration/services/details", Tags),
+    menuItem("Chương trình", "/configuration/programs-packages/programs", Tags),
+    menuItem("Gói dịch vụ", "/configuration/programs-packages/packages", Layers3),
+    menuItem("Bảng giá", "/configuration/service-pricing/price-lists", Banknote),
+    menuItem("Cách thanh toán", "/payment-configuration?tab=methods", CreditCard),
+    menuItem("Quy trình và kiểm tra", "/configuration/workflow-qc", Settings2),
   ] },
-  { title: "06. Customer & Vehicle", description: "Hồ sơ khách, phương tiện, lịch sử biển số và quan hệ sở hữu.", items: [
-    menuItem("Customer Dashboard", "/reports?view=customers", LayoutDashboard),
-    menuItem("Individual Customers", "/customers?type=individual", UserRoundSearch),
-    menuItem("Business Customers", "/customers?type=business", Building2),
-    menuItem("Customer 360", "/customers/360", UsersRound),
-    menuItem("Vehicle Master", "/vehicles", CarFront),
-    menuItem("Vehicle 360", "/vehicles/360", CarFront),
-    menuItem("License Plate History", "/customer-vehicle?view=vehicles", History),
-    menuItem("Customer–Vehicle Relationships", "/customer-vehicle?view=relationships", UsersRound),
+  { title: "Khách hàng và xe", description: "Hồ sơ khách, xe, lịch sử biển số và chủ xe.", items: [
+    menuItem("Tổng quan khách hàng", "/reports?view=customers", LayoutDashboard),
+    menuItem("Khách cá nhân", "/customers?type=individual", UserRoundSearch),
+    menuItem("Khách doanh nghiệp", "/customers?type=business", Building2),
+    menuItem("Hồ sơ khách 360", "/customers/360", UsersRound),
+    menuItem("Danh sách xe", "/vehicles", CarFront),
+    menuItem("Hồ sơ xe 360", "/vehicles/360", CarFront),
+    menuItem("Lịch sử biển số", "/customer-vehicle?view=vehicles", History),
+    menuItem("Khách và xe liên kết", "/customer-vehicle?view=relationships", UsersRound),
   ] },
-  { title: "07. Operations & Finance", description: "Đơn rửa, phiên vận hành, giao dịch, hoàn tiền và quyết toán.", items: [
-    menuItem("Wash Orders", "/wash-orders", ReceiptText),
-    menuItem("Wash Sessions", "/operations/sessions", History),
-    menuItem("Queue Management", "/operations", Activity),
-    menuItem("W-station Kiosks & Queue", "/operations/w-station", Settings2),
-    menuItem("ANPR Monitoring", "/anpr/events", UserRoundSearch),
-    menuItem("Payment Transactions", "/sales/receipts", CreditCard),
-    menuItem("Refunds", "/sales/refunds", Banknote),
-    menuItem("Package & Wallet Transactions", "/sales/ledger", Layers3),
-    menuItem("Partner Settlement", "/finance/settlements", FileCheck2),
-    menuItem("Revenue & Fee Management", "/franchise/fees", Banknote),
+  { title: "Vận hành và tài chính", description: "Kiosk, đơn rửa, giao dịch, hoàn tiền và đối soát.", items: [
+    menuItem("Kiosk W-station", "/operations/w-station", MonitorSmartphone),
+    menuItem("Hàng đợi tại quầy", "/operations", Activity),
+    menuItem("Đơn rửa", "/wash-orders", ReceiptText),
+    menuItem("Phiên rửa theo buồng", "/operations/sessions", History),
+    menuItem("Biển số camera đọc", "/anpr/events", UserRoundSearch),
+    menuItem("Biên nhận thanh toán", "/sales/receipts", CreditCard),
+    menuItem("Hoàn tiền", "/sales/refunds", Banknote),
+    menuItem("Giao dịch gói và ví", "/sales/ledger", Layers3),
+    menuItem("Đối soát với đối tác", "/finance/settlements", FileCheck2),
+    menuItem("Phí nhượng quyền", "/franchise/fees", Banknote),
   ] },
-  { title: "08. Reports & Platform Administration", description: "Báo cáo kinh doanh và quản trị người dùng, hệ thống, tích hợp, kiểm toán.", items: [
-    menuItem("Business Reports", "/reports?view=platform", FileChartColumn),
-    menuItem("Partner Reports", "/reports?view=partners", UsersRound),
-    menuItem("Site Reports", "/reports?view=sites", MapPinned),
-    menuItem("Customer & Vehicle Reports", "/reports?view=customers", UserRoundSearch),
-    menuItem("User & Role Management", "/access", ShieldCheck),
-    unavailableMenuItem("System Settings", Settings2),
-    menuItem("Integration Management", "/devices", Wrench),
-    menuItem("Audit Logs", "/logs", History),
+  { title: "Báo cáo và hệ thống", description: "Báo cáo, thiết bị, người dùng và nhật ký.", items: [
+    menuItem("Báo cáo toàn mạng lưới", "/reports?view=platform", FileChartColumn),
+    menuItem("Báo cáo đối tác", "/reports?view=partners", UsersRound),
+    menuItem("Thiết bị và kết nối", "/devices", Wrench),
+    menuItem("Sự cố", "/incidents", TriangleAlert),
+    menuItem("Nhật ký hệ thống", "/logs", History),
   ] },
 ];
 
 const partnerNavigation: NavigationSection[] = [
-  { title: "01. Dashboard", description: "Tổng quan hiệu quả và vận hành trong phạm vi đối tác.", items: [
-    menuItem("Partner Overview", "/dashboard", LayoutDashboard),
-    menuItem("Network Performance", "/reports", FileChartColumn),
-    menuItem("Revenue Summary", "/partner-finance", Banknote),
-    menuItem("Live Operations", "/operations", Activity),
+  { title: "Tổng quan", description: "Hiệu quả và vận hành các trạm của bạn.", items: [
+    menuItem("Tổng quan", "/dashboard", LayoutDashboard),
+    menuItem("Báo cáo", "/reports", FileChartColumn),
   ] },
-  { title: "02. Site Development", description: "Theo dõi đề xuất, tiến độ và điều kiện khai trương.", items: [
-    menuItem("Development Dashboard", "/site-development", LayoutDashboard),
-    menuItem("My Wash Sites", "/locations", MapPinned),
-    menuItem("New Site Proposal", "/franchise/location-proposals?create=1", FilePlus2),
-    menuItem("Site Documents", "/site-development/dossier", FileText),
-    menuItem("Proposal Tracking", "/franchise/location-proposals", Activity),
+  { title: "Vận hành trạm", description: "Kiosk, hàng đợi, đơn rửa và sự cố.", items: [
+    menuItem("Kiosk W-station", "/operations/w-station", MonitorSmartphone),
+    menuItem("Hàng đợi tại quầy", "/operations", Activity),
+    menuItem("Đơn rửa", "/wash-orders", ReceiptText),
+    menuItem("Thiết bị", "/devices", Cpu),
+    menuItem("Sự cố", "/incidents", TriangleAlert),
   ] },
-  { title: "03. Wash Site Management", description: "Quản lý cơ sở được phân công và cấu hình vận hành.", items: [
-    menuItem("My Wash Sites", "/locations", MapPinned),
-    menuItem("Site 360", "/site-360", Building2),
-    menuItem("Site Configuration", "/location-setup", Settings2),
-    unavailableMenuItem("Site Map", MapPinned),
-    menuItem("Site Performance", "/reports", FileChartColumn),
+  { title: "Tài chính", description: "Giao dịch, hoàn tiền và đối soát theo ngày.", items: [
+    menuItem("Giao dịch và đối soát", "/partner-finance", Banknote),
   ] },
-  { title: "04. Customer & Vehicle", description: "Tra cứu lượt dịch vụ trong phạm vi địa điểm được giao.", items: [
-    menuItem("Customer List", "/partner-modules/customer-vehicle", UserRoundSearch),
-    unavailableMenuItem("Customer 360", UsersRound),
-    menuItem("Vehicle List", "/partner-modules/customer-vehicle", CarFront),
-    unavailableMenuItem("Vehicle 360", CarFront),
-    menuItem("Customer–Vehicle Relationships", "/partner-modules/customer-vehicle", UsersRound),
+  { title: "Trạm của tôi", description: "Thông tin, dịch vụ, giá và nhân sự của từng trạm.", items: [
+    menuItem("Danh sách trạm", "/locations", MapPinned),
+    menuItem("Hồ sơ trạm 360", "/site-360", Building2),
+    menuItem("Cài đặt trạm", "/location-setup", Settings2),
+    menuItem("Dịch vụ", "/services-pricing", Tags),
+    menuItem("Giá dịch vụ", "/location-setup?tab=pricing", Banknote),
+    menuItem("Nhân sự và vai trò", "/location-setup?tab=staff", UsersRound),
   ] },
-  { title: "05. Wash Orders", description: "Tiếp nhận xe và xem các lượt rửa tại cơ sở.", items: [
-    menuItem("Order List", "/wash-orders", ReceiptText),
-    menuItem("Order Details", "/wash-orders", FileText),
-    menuItem("Order History", "/operations", History),
-    unavailableMenuItem("Cancellation / Refund Requests", Banknote),
+  { title: "Khách hàng và xe", description: "Khách và xe đã dùng dịch vụ tại trạm của bạn.", items: [
+    menuItem("Khách hàng và xe", "/partner-modules/customer-vehicle", UserRoundSearch),
   ] },
-  { title: "06. Operations", description: "Giám sát hàng đợi, khoang rửa, phiên rửa và sự cố.", items: [
-    menuItem("Live Queue", "/operations", Activity),
-    menuItem("W-station Kiosks & Queue", "/operations/w-station", Settings2),
-    menuItem("Bay Management", "/operations", Building2),
-    menuItem("Wash Sessions", "/operations", History),
-    menuItem("QC Management", "/operations", ShieldCheck),
-    menuItem("Incident Management", "/incidents", TriangleAlert),
+  { title: "Mở trạm mới", description: "Đề xuất địa điểm, tiến độ và hồ sơ khai trương.", items: [
+    menuItem("Tiến độ phát triển", "/site-development", LayoutDashboard),
+    menuItem("Đề xuất địa điểm mới", "/franchise/location-proposals?create=1", FilePlus2),
+    menuItem("Đề xuất đã gửi", "/franchise/location-proposals", Activity),
+    menuItem("Hồ sơ trạm", "/site-development/dossier", FileText),
   ] },
-  { title: "07. Services & Pricing", description: "Dịch vụ được cấp phép, phân công tại trạm và giá hiện hành.", items: [
-    menuItem("Authorized Services", "/services-pricing", Tags),
-    unavailableMenuItem("Add-ons", Wrench),
-    menuItem("Site Service Assignment", "/services-pricing", Settings2),
-    menuItem("Pricing Configuration", "/location-setup?tab=pricing", Banknote),
-    unavailableMenuItem("Price Approval Requests", FileCheck2),
-  ] },
-  { title: "08. Programs & Packages", description: "Tình trạng API chương trình và gói theo phạm vi đối tác.", items: [
-    menuItem("Available Programs", "/partner-modules/programs-packages", Tags),
-    menuItem("Package Sales", "/partner-modules/programs-packages", ReceiptText),
-    menuItem("Customer Package Assignment", "/partner-modules/programs-packages", UsersRound),
-    menuItem("Redemption History", "/partner-finance", History),
-  ] },
-  { title: "09. Staff Management", description: "Quản lý nhân sự và quyền theo địa điểm đối tác.", items: [
-    menuItem("Staff List", "/partner-modules/staff", UsersRound),
-    menuItem("Staff Assignment", "/partner-modules/staff", MapPinned),
-    menuItem("Roles & Permissions", "/partner-modules/staff", ShieldCheck),
-    menuItem("Staff Performance", "/partner-modules/staff", FileChartColumn),
-  ] },
-  { title: "10. Payments & Finance", description: "Giao dịch và đối soát ngày theo địa điểm được cấp quyền.", items: [
-    menuItem("Payment Transactions", "/partner-finance", ReceiptText),
-    menuItem("Daily Revenue", "/partner-finance", Banknote),
-     menuItem("Cash Management", "/partner-finance#cash-settings", CreditCard),
-     menuItem("Refund Requests", "/partner-finance#refund-requests", Banknote),
-    menuItem("Reconciliation", "/partner-finance", History),
-    menuItem("Settlement", "/partner-finance", FileCheck2),
-    unavailableMenuItem("Franchise Fees & Royalties", Building2),
-  ] },
-  { title: "11. Reports & Analytics", description: "Báo cáo sử dụng dữ liệu trong phạm vi được cấp.", items: [
-    menuItem("Site Reports", "/reports", MapPinned),
-    menuItem("Customer Reports", "/reports", UserRoundSearch),
-    menuItem("Vehicle Reports", "/reports", CarFront),
-    menuItem("Service Reports", "/reports", Tags),
-    menuItem("Revenue Reports", "/partner-finance", Banknote),
-  ] },
-  { title: "12. Settings", description: "Hồ sơ đối tác và cài đặt tài khoản.", items: [
-    menuItem("Partner Profile", "/partner-profile", Building2),
-     menuItem("Payment Settings", "/partner-finance#cash-settings", CreditCard),
-    unavailableMenuItem("Notifications", Activity),
-    unavailableMenuItem("Documents", FileText),
-    unavailableMenuItem("Activity Log", History),
+  { title: "Hồ sơ đối tác", description: "Thông tin doanh nghiệp của bạn.", items: [
+    menuItem("Hồ sơ đối tác", "/partner-profile", Building2),
   ] },
 ];
 
@@ -262,15 +205,7 @@ export function PortalShell({
   const selectedMobileSection = navigation.find((section) => (section.title || "overview") === mobileSection) ?? navigation[0];
   const selectedMobileSectionIsSingleLink = selectedMobileSection?.items.length === 1 && !selectedMobileSection.groups?.length;
   const alertsQuery = useGetDashboardAlerts({
-    query: { queryKey: getGetDashboardAlertsQueryKey(), enabled: isAdmin, staleTime: 30_000 },
-  });
-  const submittedApplicationsParams = { status: "submitted" as const, limit: 1, offset: 0 };
-  const submittedApplicationsQuery = useListFranchiseApplications(submittedApplicationsParams, {
-    query: {
-      queryKey: getListFranchiseApplicationsQueryKey(submittedApplicationsParams),
-      enabled: isAdmin,
-      staleTime: 30_000,
-    },
+    query: { queryKey: getGetDashboardAlertsQueryKey(), staleTime: 30_000 },
   });
   const submittedProposalsParams = { status: "submitted" as const, limit: 1, offset: 0 };
   const submittedProposalsQuery = useListFranchiseLocationProposals(submittedProposalsParams, {
@@ -281,7 +216,6 @@ export function PortalShell({
     },
   });
   const alertCount = alertsQuery.isSuccess ? alertsQuery.data.filter((alert) => !alert.resolved).length : undefined;
-  const submittedApplicationCount = submittedApplicationsQuery.isSuccess ? submittedApplicationsQuery.data.total : undefined;
   const submittedProposalCount = submittedProposalsQuery.isSuccess ? submittedProposalsQuery.data.total : undefined;
   const quickSearchResults = navigationSearch.trim()
     ? navigationEntries.filter((entry) =>
@@ -289,9 +223,8 @@ export function PortalShell({
     ).slice(0, 8)
     : [];
   const badgeCountFor = (item: NavigationItem) =>
-    item.label === "Dashboard" || item.label === "Live Operations Dashboard" ? alertCount :
-      item.label === "Franchise Applications" ? submittedApplicationCount :
-        item.label === "Site Proposals" ? submittedProposalCount : undefined;
+    item.href === "/dashboard" ? alertCount :
+      item.href === "/franchise/location-proposals" && isAdmin ? submittedProposalCount : undefined;
   useEffect(() => {
     if (activeConfigGroup) setMobileAdminGroup(activeConfigGroup);
   }, [activeConfigGroup]);
@@ -305,7 +238,7 @@ export function PortalShell({
       setMobileAdminGroup(groups[0].title);
     }
   }, [selectedMobileSection, mobileAdminGroup]);
-  const roleLabel = isAdmin ? "SUPER ADMIN PORTAL" : "PHẠM VI ĐỐI TÁC";
+  const roleLabel = isAdmin ? "QUẢN TRỊ HỆ THỐNG" : "CỔNG ĐỐI TÁC";
   const devPortal = import.meta.env.DEV ? sessionStorage.getItem("washconnect-dev-portal") : null;
   const isDevelopmentPortal =
     devPortal === "super_admin" || devPortal === "partner";
@@ -338,22 +271,22 @@ export function PortalShell({
       <aside className="wc-sidebar fixed inset-y-0 left-0 z-30 hidden w-[224px] flex-col border-r border-[#203b3d] bg-[#102326] text-white lg:flex">
         <Link href="/dashboard" className="flex h-[62px] items-center gap-2.5 border-b border-white/10 px-4">
           <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#176c70]"><Droplets size={16} /></span>
-          <span className="min-w-0"><span className="block text-[9px] font-bold uppercase tracking-[.16em] text-[#9ec7bd]">Network control</span><span className="block text-base font-bold tracking-tight">WashConnect</span></span>
+          <span className="min-w-0"><span className="block text-[9px] font-bold uppercase tracking-[.16em] text-[#9ec7bd]">Quản lý mạng lưới</span><span className="block text-base font-bold tracking-tight">WashConnect</span></span>
         </Link>
-        <div className="px-4 pb-2 pt-3"><span className="rounded-full border border-[#315457] bg-[#1b3639] px-2 py-1 font-mono text-[8px] font-semibold tracking-[.12em] text-[#b9d8d1]">{roleLabel}</span>{isAdmin && <p className="mt-1 pl-1 font-mono text-[8px] tracking-[.12em] text-[#718f89]">BASELINE 1.0</p>}</div>
+        <div className="px-4 pb-2 pt-3"><span className="rounded-full border border-[#315457] bg-[#1b3639] px-2 py-1 font-mono text-[8px] font-semibold tracking-[.12em] text-[#b9d8d1]">{roleLabel}</span></div>
         <div className="relative mx-2 mb-2">
           <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#7f9c98]" />
           <input value={navigationSearch} onChange={(event) => setNavigationSearch(event.target.value)} className="h-8 w-full rounded-lg border border-white/10 bg-white/[.04] pl-8 pr-2 text-[10px] text-white outline-none placeholder:text-[#78918b] focus:border-[#6fbca6]" placeholder="Tìm nhanh menu…" aria-label="Tìm nhanh menu portal" data-testid="input-superadmin-menu-search" />
           {renderQuickSearchResults()}
         </div>
-        <nav className="flex-1 space-y-1 overflow-y-auto px-2 pb-3" aria-label="Main navigation">
+        <nav className="flex-1 space-y-1 overflow-y-auto px-2 pb-3" aria-label="Menu chính">
           {navigation.map((section) => {
             const sectionKey = section.title || "overview";
             const sectionActive = [...section.items, ...(section.groups?.flatMap((group) => group.items) ?? [])]
               .some((item) => isNavigationItemActive(item.href, navigationLocation));
             const expanded = expandedNavigationSection === sectionKey;
             const SectionIcon = section.items[0]?.icon ?? section.groups?.[0]?.icon ?? LayoutDashboard;
-            const sectionLabel = section.title.replace(/^\d+\s*[·.]\s*/, "") || "Overview";
+            const sectionLabel = section.title.replace(/^\d+\s*[·.]\s*/, "") || "Tổng quan";
             const onlyItem = section.items.length === 1 && !section.groups?.length ? section.items[0] : undefined;
             const singleItem = onlyItem?.href ? onlyItem : undefined;
             return <section key={sectionKey} className="mb-1">
@@ -408,16 +341,12 @@ export function PortalShell({
             </section>;
           })}
         </nav>
-        {!isAdmin && <div className="mx-2 mb-2 rounded-lg border border-[#6d5d3a]/60 bg-[#302d24] px-3 py-2.5" role="note" data-testid="partner-unconnected-modules">
-          <p className="text-[9px] font-bold uppercase tracking-[.12em] text-[#e3c984]">Một số mục chưa kết nối</p>
-          <p className="mt-1 text-[10px] leading-4 text-[#d5c9a9]">Mục bị làm mờ chưa có chức năng riêng cho Partner.</p>
-        </div>}
         <div className="border-t border-white/10 p-3">
           <div className="mb-2 flex items-center gap-2.5 rounded-lg bg-white/[.04] p-2">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#214547] text-[#9fe0c8]">{isAdmin ? <ShieldCheck size={15} /> : <UsersRound size={15} />}</span>
             <span className="min-w-0"><span className="block truncate text-[11px] font-semibold">{auth.name}</span><span className="block truncate text-[9px] text-[#91aaa5]">{auth.email}</span></span>
           </div>
-          <button type="button" onClick={exitPortal} className="w-full rounded-lg px-2.5 py-1.5 text-left text-[10px] font-medium text-[#9fb6b2] transition hover:bg-white/5 hover:text-white" data-testid={isDevelopmentPortal ? "button-change-portal" : "button-sign-out"}>{isDevelopmentPortal ? "Chọn portal khác" : "Đăng xuất"}</button>
+          <button type="button" onClick={exitPortal} className="w-full rounded-lg px-2.5 py-1.5 text-left text-[10px] font-medium text-[#9fb6b2] transition hover:bg-white/5 hover:text-white" data-testid={isDevelopmentPortal ? "button-change-portal" : "button-sign-out"}>{isDevelopmentPortal ? "Chọn cổng khác" : "Đăng xuất"}</button>
         </div>
       </aside>
 
@@ -427,7 +356,7 @@ export function PortalShell({
           <div className="flex items-center gap-2">{isDevelopmentPortal ? <><span className="hidden items-center gap-2 rounded-full border border-[#d8e7e1] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#55736e] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#38a985]" /> Môi trường phát triển · quyền thử</span><button type="button" onClick={exitPortal} className="rounded-lg border border-[#d8e7e1] bg-white px-3 py-2 text-[10px] font-semibold text-[#55736e] hover:text-[#176c70]" data-testid="button-change-portal-header">Chọn cổng</button></> : <span className="hidden items-center gap-2 rounded-full border border-[#d8e7e1] bg-white px-3 py-1.5 text-[10px] font-semibold text-[#55736e] sm:flex"><span className="h-1.5 w-1.5 rounded-full bg-[#38a985]" /> Phạm vi truy cập đang áp dụng</span>}<Link href="/support" className="flex h-9 w-9 items-center justify-center rounded-full border border-[#d9e5e1] bg-white text-[#718984] hover:text-[#176c70]" aria-label="Trợ giúp"><CircleHelp size={16} /></Link></div>
         </header>
         <div className="border-b border-[#e1eae6] bg-white px-3 py-2 lg:hidden">
-          <nav className="space-y-2" aria-label="Mobile navigation">
+          <nav className="space-y-2" aria-label="Menu trên điện thoại">
             <div className="relative">
               <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-[#829590]" />
               <input value={navigationSearch} onChange={(event) => setNavigationSearch(event.target.value)} className="h-8 w-full rounded-lg border border-[#dce7e3] bg-white pl-8 pr-2 text-[10px] text-[#385754] outline-none placeholder:text-[#829590]" placeholder="Tìm nhanh menu…" aria-label="Tìm nhanh menu portal" data-testid="input-mobile-superadmin-menu-search" />
@@ -435,7 +364,7 @@ export function PortalShell({
             </div>
             {isAdmin && <Link href="/dashboard" className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-[10px] font-semibold ${isNavigationItemActive("/dashboard", navigationLocation) ? "bg-[#e7f3ee] text-[#176c70]" : "text-[#6c817c] hover:bg-[#f1f6f3]"}`} data-testid="portal-mobile-nav-dashboard"><LayoutDashboard size={12} />Dashboard{alertCount != null && alertCount > 0 && <span className="rounded-full bg-[#8d4433] px-1.5 py-0.5 text-[8px] font-bold text-white">{alertCount > 99 ? "99+" : alertCount}</span>}</Link>}
             <select value={mobileSection} onChange={(event) => setMobileSection(event.target.value)} className="h-8 w-full rounded-lg border border-[#dce7e3] bg-[#fbfdfb] px-2.5 text-[11px] font-semibold text-[#405c58]" aria-label="Chọn nhóm menu">
-              {navigation.map((section) => <option key={section.title || "overview"} value={section.title || "overview"}>{section.title.replace(/^\d+\s*[·.]\s*/, "") || "Overview"}</option>)}
+              {navigation.map((section) => <option key={section.title || "overview"} value={section.title || "overview"}>{section.title.replace(/^\d+\s*[·.]\s*/, "") || "Tổng quan"}</option>)}
             </select>
             {selectedMobileSection?.items.length ? <div className="flex gap-1 overflow-x-auto pb-0.5">
               {selectedMobileSection.items.map((item) => {
@@ -459,9 +388,6 @@ export function PortalShell({
               </div>}
             </> : null}
           </nav>
-           {!isAdmin && <p className="mt-2 rounded-md border border-[#eee2c2] bg-[#fff9e9] px-2.5 py-2 text-[10px] leading-4 text-[#806826]" role="note" data-testid="partner-unconnected-modules-mobile">
-              Các mục bị làm mờ chưa có chức năng riêng cho Partner.
-          </p>}
         </div>
         <main className={`wc-portal-main mx-auto w-full max-w-[1600px] px-3 py-4 sm:px-5 lg:py-5 ${isAdmin ? "wc-superadmin" : ""}`}>{children}</main>
         <footer className="flex items-center justify-between border-t border-[#e0e9e5] px-3 py-3 text-[9px] text-[#8a9b96] sm:px-5"><span>WashConnect · Không gian quản trị theo vai trò</span><span className="hidden items-center gap-1.5 sm:flex"><FileChartColumn size={11} /> Dữ liệu giới hạn theo phạm vi được cấp</span></footer>

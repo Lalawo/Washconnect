@@ -21,8 +21,8 @@ export default function PackageExpiryPage() {
 
   return <Module>
     <PageHeading
-      eyebrow="Super Admin / Programs & Packages"
-      title="Package Balances & Expiry"
+      eyebrow="Chương trình và gói"
+      title="Số lượt còn lại và hạn dùng"
       description="Theo dõi số lượt còn lại, phương tiện được gắn và thời hạn dùng của các gói đã cấp trên toàn mạng lưới."
       action={<div className="flex items-center gap-2 rounded-lg border border-[#d5e1de] bg-white px-3 py-2 text-xs font-semibold text-[#55736e]"><CalendarClock className="h-4 w-4" />Theo dõi toàn mạng</div>}
     />

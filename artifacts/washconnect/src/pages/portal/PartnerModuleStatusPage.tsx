@@ -4,16 +4,16 @@ import { isPartner, Module, PageHeading, Panel, usePortalAuth } from "@/componen
 
 const moduleDetails = {
   programsPackages: {
-    title: "Programs & Packages",
-    eyebrow: "Partner Portal / Product",
+    title: "Chương trình và gói",
+    eyebrow: "Chương trình và gói",
     description: "Danh mục chương trình và gói bán được áp dụng tại các trạm của đối tác.",
     status: "Chưa có API chương trình và gói theo phạm vi đối tác.",
     detail: "Danh mục hiện do Super Admin quản lý. Chưa hiển thị dữ liệu mẫu và chưa cho phép thay đổi áp dụng hoặc giá từ portal đối tác.",
     Icon: Tags,
   },
   staff: {
-    title: "Staff",
-    eyebrow: "Partner Portal / Team",
+    title: "Nhân sự",
+    eyebrow: "Nhân sự",
     description: "Quản lý nhân sự, vai trò và quyền truy cập tại các địa điểm được phân công.",
     status: "Chưa có API danh sách nhân sự theo đối tác.",
     detail: "API nhân sự hiện không cung cấp phạm vi đối tác. Màn hình chưa đọc hoặc ghi dữ liệu nhân viên để tránh hiển thị chéo tổ chức.",

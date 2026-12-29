@@ -9,6 +9,7 @@ import {
   washVisitsTable,
   type MachineSession,
 } from "@workspace/db";
+import { silentDevices } from "./deviceConnection";
 import { bayWashModel, type WashModelCode } from "./washWorkflow";
 import { KIOSK_ACTOR, moveVisit } from "./washSessionRunner";
 
@@ -57,6 +58,8 @@ export type SharedBay = {
   name: string;
   machineId: number;
   machineStatus: string;
+  /** Its controller stopped answering: do not send cars there. */
+  silent: boolean;
   /** Empty means every vehicle type. */
   vehicleTypes: QueueVehicleType[];
   washModel: WashModelCode;
@@ -68,6 +71,7 @@ export async function sharedBays(reader: Reader, locationId: string): Promise<Sh
     .innerJoin(devicesTable, eq(devicesTable.id, locationBaysTable.machineId))
     .where(and(eq(locationBaysTable.locationId, locationId), eq(locationBaysTable.status, "active")))
     .orderBy(asc(locationBaysTable.bayCode));
+  const silent = await silentDevices(reader, rows.map(({ machine }) => machine));
   const bays: SharedBay[] = [];
   for (const { bay, machine } of rows) {
     const settings = bayQueueSettings(machine);
@@ -77,7 +81,8 @@ export async function sharedBays(reader: Reader, locationId: string): Promise<Sh
       code: bay.bayCode,
       name: bay.bayName,
       machineId: machine.id,
-      machineStatus: machine.status,
+      machineStatus: silent.has(machine.id) && machine.status === "online" ? "offline" : machine.status,
+      silent: silent.has(machine.id),
       vehicleTypes: settings.vehicleTypes,
       washModel: await bayWashModel(reader, bay),
     });
@@ -89,7 +94,7 @@ export function bayTakes(bay: Pick<SharedBay, "vehicleTypes" | "washModel">, veh
   return bay.washModel === washModel && (!bay.vehicleTypes.length || bay.vehicleTypes.some((type) => type === vehicleType));
 }
 
-const running = (bay: SharedBay) => !["error", "maintenance"].includes(bay.machineStatus);
+const running = (bay: SharedBay) => !bay.silent && !["error", "maintenance"].includes(bay.machineStatus);
 
 /** Lock a session with its visit and order. Staff may have confirmed the money by hand: treat it as paid. */
 export async function lockSessionRows(tx: Tx, session: MachineSession | undefined) {

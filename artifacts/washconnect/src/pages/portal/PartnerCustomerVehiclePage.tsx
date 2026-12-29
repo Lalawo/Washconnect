@@ -165,7 +165,7 @@ export function PartnerCustomerVehiclePage() {
   return (
     <Module>
       <PageHeading
-        eyebrow="Partner Portal / Customer & Vehicle"
+        eyebrow="Khách hàng và xe"
         title="Khách hàng & phương tiện"
         description="Tra cứu khách và xe đã sử dụng dịch vụ tại các địa điểm được phân công."
       />

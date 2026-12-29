@@ -15,6 +15,11 @@ export interface Alert {
   branchName?: string | null;
   /** @nullable */
   deviceType?: string | null;
+  /**
+     * Station whose page settles this alert
+     * @nullable
+     */
+  locationId?: string | null;
   createdAt: string;
   resolved?: boolean;
 }

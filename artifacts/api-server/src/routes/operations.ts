@@ -28,6 +28,7 @@ import {
   locationWashModelsTable,
   locationZonesTable,
   locationsTable,
+  machineSessionsTable,
   provincesTable,
   wardsTable,
   washModelsTable,
@@ -61,6 +62,7 @@ import { membershipEligibilityError } from "../lib/membership-eligibility";
 import { findBranchCustomerAtBranch } from "../lib/branch-customers";
 import { consumeReservedPackageUse, releaseReservedPackageUse, reservePackageUse } from "../lib/customer-packages";
 import type { AccessContext } from "../lib/access-control";
+import { expireStaleSessions } from "./deviceApi";
 
 const router: IRouter = Router();
 const operationEventClients = new Map<number, Set<Response>>();
@@ -154,9 +156,10 @@ function servicePricingRules(
 
 export async function getOperationVisitView(id: number) {
   const [row] = await db
-    .select({ visit: washVisitsTable, order: washOrdersTable })
+    .select({ visit: washVisitsTable, order: washOrdersTable, sessionId: machineSessionsTable.id })
     .from(washVisitsTable)
     .leftJoin(washOrdersTable, eq(washOrdersTable.visitId, washVisitsTable.id))
+    .leftJoin(machineSessionsTable, eq(machineSessionsTable.visitId, washVisitsTable.id))
     .where(eq(washVisitsTable.id, id))
     .limit(1);
   if (!row) return null;
@@ -169,6 +172,7 @@ export async function getOperationVisitView(id: number) {
 
   return ListOperationVisitsResponseItem.parse({
     id: row.visit.id,
+    kiosk: row.sessionId !== null,
     publicId: row.visit.publicId,
     branchId: row.visit.branchId,
     locationId: row.visit.locationId,
@@ -422,9 +426,10 @@ router.get("/operations/visits", async (req, res): Promise<void> => {
   }
 
   const rows = await db
-    .select({ visit: washVisitsTable, order: washOrdersTable })
+    .select({ visit: washVisitsTable, order: washOrdersTable, sessionId: machineSessionsTable.id })
     .from(washVisitsTable)
     .leftJoin(washOrdersTable, eq(washOrdersTable.visitId, washVisitsTable.id))
+    .leftJoin(machineSessionsTable, eq(machineSessionsTable.visitId, washVisitsTable.id))
     .where(eq(washVisitsTable.branchId, parsed.data.branchId))
     .orderBy(desc(washVisitsTable.arrivedAt))
     .limit(500);
@@ -444,8 +449,9 @@ router.get("/operations/visits", async (req, res): Promise<void> => {
   }
 
   const response = ListOperationVisitsResponse.parse(
-    rows.map(({ visit, order }) => ({
+    rows.map(({ visit, order, sessionId }) => ({
       id: visit.id,
+      kiosk: sessionId !== null,
       publicId: visit.publicId,
       branchId: visit.branchId,
       locationId: visit.locationId,
@@ -532,6 +538,7 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
   const normalizedPlate = plateKey(plate);
   const publicId = `WV-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
   try {
+    await db.transaction((tx) => expireStaleSessions(tx, location.id));
     const visit = await db.transaction(async (tx) => {
       let vehicleId: number | null = null;
       if (customerId) {
@@ -1096,7 +1103,8 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
     | "incompatible_membership"
     | "customer_package_reservation_failed"
     | "permission_denied"
-    | "recipient_required";
+    | "recipient_required"
+    | "kiosk_visit";
   const result: { id: number } | { error: VisitActionError } = await db.transaction(async (tx) => {
     const [visit] = await tx
       .select()
@@ -1104,6 +1112,11 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
       .where(eq(washVisitsTable.id, params.data.id))
       .for("update");
     if (!visit) return { error: "not_found" as const };
+    // A kiosk wash follows its machine and queue: moving it by hand would leave the bay and the screen behind.
+    if (!["mark_paid", "exit"].includes(parsed.data.action)) {
+      const [session] = await tx.select({ id: machineSessionsTable.id }).from(machineSessionsTable).where(eq(machineSessionsTable.visitId, visit.id)).limit(1);
+      if (session) return { error: "kiosk_visit" as const };
+    }
     const [order] = await tx
       .select()
       .from(washOrdersTable)
@@ -1448,6 +1461,7 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
       customer_package_reservation_failed: "Không thể hoàn tất lượt gói đã giữ. Vui lòng kiểm tra sổ giao dịch.",
       permission_denied: "Bạn không có quyền bỏ qua điều kiện rời trạm.",
       recipient_required: "Cần xác nhận người nhận xe.",
+      kiosk_visit: "Lượt này bán tại kiosk. Hãy bắt đầu, kết thúc hoặc báo lỗi ở mục Kiosk W-station.",
     };
     const statusCode = result.error === "not_found"
       ? 404

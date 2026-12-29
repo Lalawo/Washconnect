@@ -374,7 +374,7 @@ export default function ServiceConfigurationPage({ initialTab = "services" }: { 
     <Module>
       <PageHeading
         eyebrow="Cấu hình dịch vụ · dữ liệu master"
-        title="Service & Package Configuration"
+        title="Cấu hình dịch vụ và gói"
         description="Quản lý danh mục dịch vụ chuẩn, khả năng tương thích và add-on dùng chung; gói bán hàng được cấu hình riêng trong Programs & Packages."
         action={<ActionButton onClick={() => {
           clearFeedback();

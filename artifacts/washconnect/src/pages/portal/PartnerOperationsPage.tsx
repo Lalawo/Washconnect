@@ -202,7 +202,7 @@ export function PartnerOperationsPage({ authContext, view = "operations" }: { au
   }
   if (view === "orders" && !branchLoading) {
     return <Module>
-      <PageHeading eyebrow="Partner Portal / Wash Orders" title="Wash Orders" description="Tiếp nhận xe và theo dõi quy trình rửa tại địa điểm được phân công." />
+      <PageHeading eyebrow="Vận hành trạm" title="Đơn rửa" description="Tiếp nhận xe và theo dõi quy trình rửa tại địa điểm được phân công." />
       <Panel className="p-6" data-testid="wash-orders-unavailable">
         {branchError
           ? <QueryState loading={false} error={partner ? locationsQuery.error : branchesQuery.error} onRetry={() => { void locationsQuery.refetch(); void branchesQuery.refetch(); }} />
@@ -213,8 +213,8 @@ export function PartnerOperationsPage({ authContext, view = "operations" }: { au
 
   return <Module>
     <PageHeading
-      eyebrow={view === "finance" ? "Partner Portal / Payments & Finance" : "Partner Portal / Operations"}
-      title={view === "finance" ? "Payments & Finance" : "Operations"}
+      eyebrow={view === "finance" ? "Tài chính" : "Vận hành trạm"}
+      title={view === "finance" ? "Giao dịch và đối soát" : "Hàng đợi tại quầy"}
       description={view === "finance"
         ? "Giao dịch nội bộ và đối soát ngày theo địa điểm thuộc phạm vi đối tác."
         : "Theo dõi hàng đợi xe, giao dịch, doanh thu và khoản chia trong phạm vi chi nhánh được cấp quyền."}
@@ -241,7 +241,7 @@ export function PartnerOperationsPage({ authContext, view = "operations" }: { au
           <AnprReviewPanel branchId={branchId} admin={admin} />
         </>}
         <section className="mt-8" data-testid="partner-finance-section">
-          {view === "finance" && partner && <div className="mb-4 rounded-lg border border-[#ead7a8] bg-[#fff8e9] px-4 py-3 text-xs leading-5 text-[#806826]" role="note">Đang kết nối giao dịch và đối soát theo ngày tại trạm. Cổng thanh toán trực tuyến và đối soát kỳ cho toàn đối tác chưa được kết nối.</div>}
+          {view === "finance" && partner && <div className="mb-4 rounded-lg border border-[#ead7a8] bg-[#fff8e9] px-4 py-3 text-xs leading-5 text-[#806826]" role="note">Số liệu ở đây là giao dịch và đối soát theo ngày của từng trạm. Chưa có đối soát theo kỳ gộp toàn bộ trạm của đối tác.</div>}
           {view === "finance" && partner && <>
             <PartnerCashSettingsPanel locationId={selectedLocationId} />
             <PartnerRefundRequestsPanel branchId={branchId} />
@@ -266,6 +266,7 @@ export function PartnerOperationsPage({ authContext, view = "operations" }: { au
                   <div><div className="flex items-center gap-2"><h3 className="font-semibold text-[#2c4547]">Bản đối soát ngày {settlementDate}</h3>{settlement && <StatusTag value={settlement.status} />}</div><p className="mt-1 text-xs text-[#82918f]">Công nợ doanh nghiệp: {money(settlement?.receivables)} · Điều chỉnh: {money(settlement?.adjustments)}</p></div>
                   {admin && <button onClick={closeDay} disabled={closeSettlement.isPending || !settlement || !["open"].includes(settlement.status)} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#176c70] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"><FileCheck2 size={15} />{closeSettlement.isPending ? "Đang chốt…" : "Chốt đối soát ngày"}</button>}
                 </div>
+                {admin && settlement?.status === "open" && settlementDate >= todayBusinessDate() && <p className="px-5 py-4 text-sm text-[#8b6d2e]">Ngày này chưa kết thúc. Trạm có kiosk vẫn nhận tiền đến hết ngày nên chỉ chốt được sau 0 giờ.</p>}
                 {!settlementQuery.isLoading && settlement?.status === "terms_missing" && <p className="px-5 py-4 text-sm text-[#8b6d2e]">Chưa cấu hình tỷ lệ chia doanh thu. Super Admin cần lưu điều khoản trước khi chốt đối soát.</p>}
                 {settlement?.status === "closed" && admin && <div className="flex flex-col gap-2 border-b border-[#e4ece9] bg-[#f8fbf9] px-4 py-4 sm:flex-row sm:items-end sm:px-5"><label className="block flex-1 space-y-1.5"><span className="text-xs font-semibold text-[#385052]">Mã tham chiếu chi trả</span><input value={payoutReference} onChange={(event) => setPayoutReference(event.target.value)} className={textInputClass()} placeholder="Mã lệnh hoặc chứng từ nội bộ" maxLength={120} /></label><button onClick={submitPayout} disabled={markPaid.isPending || payoutReference.trim().length < 2} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg border border-[#cbdad7] bg-white px-4 text-sm font-semibold text-[#31575a] disabled:opacity-50"><Banknote size={15} />{markPaid.isPending ? "Đang lưu…" : "Đánh dấu đã chi trả"}</button></div>}
                 {settlement?.status === "paid" && <p className="px-5 py-3 text-xs text-[#55736e]">Đã ghi nhận chi trả{settlement.payoutReference ? ` · ${settlement.payoutReference}` : ""}.</p>}

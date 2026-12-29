@@ -41,7 +41,7 @@ export function PartnerAdminAssignment({ partnerId, partnerName, auth }: { partn
     });
   };
   return <>
-    <button type="button" onClick={() => { setNotice({ message: "" }); setOpen(true); }} title="Gán quyền quản trị cho người dùng hiện có" className="inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 text-[10px] font-semibold text-[#477b77] hover:bg-[#eef6f3]"><UserRoundCog size={12} />Partner Admin</button>
+    <button type="button" onClick={() => { setNotice({ message: "" }); setOpen(true); }} title="Gán quyền quản trị cho người dùng hiện có" className="inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 text-[10px] font-semibold text-[#477b77] hover:bg-[#eef6f3]"><UserRoundCog size={12} />Quản trị đối tác</button>
     {open && <Dialog title={`Gán Partner Admin · ${partnerName}`} onClose={() => setOpen(false)}>
       <form onSubmit={submit} className="space-y-4">
         <p className="rounded-lg border border-[#e1e9e3] bg-[#f5f8f4] p-3 text-[10px] leading-5 text-[#6f8179]">Chỉ gán quyền cho danh tính đã đăng nhập hiện có. Quyền được khóa vào partner đang chọn, không tạo tài khoản mới hoặc cấp phạm vi toàn mạng.</p>

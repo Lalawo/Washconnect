@@ -144,7 +144,7 @@ export default function Logs() {
 
       <Panel className="overflow-hidden">
         <div className="flex items-center justify-between gap-3 border-b border-[#e4ece9] px-4 py-4 sm:px-5">
-          <div><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#47847b]">System activity</p><h2 className="mt-1 text-sm font-semibold text-[#2c4547]">Sự kiện đã ghi</h2></div>
+          <div><p className="text-[10px] font-bold uppercase tracking-[.15em] text-[#47847b]">Hoạt động hệ thống</p><h2 className="mt-1 text-sm font-semibold text-[#2c4547]">Sự kiện đã ghi</h2></div>
           <span className="rounded-full bg-[#edf5f2] px-3 py-1 font-mono text-xs text-[#52736f]" data-testid="text-audit-total">{page ? `${page.total.toLocaleString("vi-VN")} bản ghi` : "—"}</span>
         </div>
         {query.isLoading ? <QueryState loading onRetry={() => void query.refetch()} />

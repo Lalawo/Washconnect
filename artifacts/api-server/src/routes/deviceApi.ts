@@ -82,6 +82,7 @@ import {
   stationQueue,
   VEHICLE_TYPES,
   type SharedBay,
+  isKiosk,
 } from "../lib/stationQueue";
 import { logger } from "../lib/logger";
 import {
@@ -360,7 +361,7 @@ async function loadDeviceContext(device: Device): Promise<DeviceContext> {
     workflows: workflows.map((workflow) => [workflow.code, workflow.version, workflow.isDefault, workflow.stages.map((stage) => stage.targetSeconds)]),
     cash: settings.cash,
     ownerInfo: settings.ownerInfo,
-    ...(settings.shared ? { station: stationBays.map(({ machineStatus: _status, ...item }) => item), lane: settings.laneCode } : {}),
+    ...(settings.shared ? { station: stationBays.map(({ machineStatus: _status, silent: _silent, ...item }) => item), lane: settings.laneCode } : {}),
   });
   return {
     device,
@@ -590,14 +591,18 @@ async function cancelPendingSession(tx: Tx, session: MachineSession, visit: type
   );
 }
 
-async function expireStaleSessions(tx: Tx, deviceId: number) {
+/**
+ * Cancel visits nobody paid for in time, on every kiosk of the site: a kiosk that was switched off cannot cancel its own,
+ * and the open visit would keep that plate from being sold at another kiosk or taken in by staff.
+ */
+export async function expireStaleSessions(tx: Tx, locationId: string) {
   const stale = await tx.select().from(machineSessionsTable).where(and(
-    eq(machineSessionsTable.deviceId, deviceId),
+    eq(machineSessionsTable.locationId, locationId),
     eq(machineSessionsTable.status, "pending_payment"),
     lt(machineSessionsTable.paymentExpiresAt, new Date(Date.now() - PAYMENT_GRACE_MS)),
-  )).for("update");
+  )).orderBy(asc(machineSessionsTable.id)).for("update", { skipLocked: true });
   for (const session of stale) {
-    const locked = await lockSession(tx, deviceId, session.visitId);
+    const locked = await lockSessionRows(tx, session);
     if (locked && locked.session.status === "pending_payment") {
       await cancelPendingSession(tx, locked.session, locked.visit, "expired_by_server");
     }
@@ -834,7 +839,7 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
 
   try {
     const visitId = await db.transaction(async (tx) => {
-      await expireStaleSessions(tx, device.id);
+      await expireStaleSessions(tx, location.id);
       const [open] = await tx.select({ id: machineSessionsTable.id }).from(machineSessionsTable).where(and(
         eq(machineSessionsTable.deviceId, device.id),
         inArray(machineSessionsTable.status, ["pending_payment", "paid", "washing"]),
@@ -1173,14 +1178,35 @@ function anprForKiosk(device: Device, settings: KioskSettings, bayId: string | n
   return settings.laneCode ? or(own, sql`${anprEventsTable.payload}->'input'->>'laneCode' = ${settings.laneCode}`)! : own;
 }
 
-async function recordExit(event: AnprEventRow) {
+/** A car left without its wash; staff see it on the station page. */
+export const EXIT_UNEXPECTED = "anpr.exit_unexpected";
+
+async function recordExit(event: AnprEventRow, device: Device) {
   const since = new Date(event.capturedAt.getTime() - ANPR_EXIT_LOOKBACK_MS);
-  const [visit] = await db.select({ id: washVisitsTable.id }).from(washVisitsTable).where(and(
+  const [visit] = await db.select({ id: washVisitsTable.id, status: washVisitsTable.status, session: machineSessionsTable.status }).from(washVisitsTable)
+    .leftJoin(machineSessionsTable, eq(machineSessionsTable.visitId, washVisitsTable.id)).where(and(
     eq(washVisitsTable.locationId, event.locationId),
     sql`regexp_replace(upper(${washVisitsTable.plateNumber}), '[^A-Z0-9]', '', 'g') = ${event.normalizedPlate}`,
     sql`${washVisitsTable.createdAt} >= ${since.toISOString()}`,
     sql`${washVisitsTable.createdAt} <= ${event.capturedAt.toISOString()}`,
   )).orderBy(desc(washVisitsTable.createdAt)).limit(1);
+  const problem = !visit ? "không có lượt rửa nào trong ngày"
+    : ["exited", "handed"].includes(visit.status) ? null
+      : visit.session === "pending_payment" ? "chưa thanh toán"
+        : visit.session === "paid" || visit.session === "queued" || (!visit.session && ["waiting", "assigned"].includes(visit.status)) ? "chưa rửa"
+          : "chưa rửa xong";
+  if (problem) {
+    await db.insert(deviceEventsTable).values({
+      deviceId: device.id,
+      branchId: device.branchId,
+      eventType: EXIT_UNEXPECTED,
+      severity: "warning",
+      message: `Xe ${displayPlate(event.normalizedPlate)} rời trạm khi ${problem}.`,
+      details: { visitId: visit?.id ?? null, plateNumber: event.normalizedPlate, anprEventId: event.id },
+      source: "device",
+      idempotencyKey: `anpr-exit:${event.id}`,
+    }).onConflictDoNothing();
+  }
   if (!visit) return;
   const time = event.capturedAt.toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" });
   await db.insert(washVisitEventsTable).values({
@@ -1204,18 +1230,19 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
     fail(res, 400, "INVALID_PLATE", "Biển số đọc được không hợp lệ.");
     return;
   }
-  const capturedAt = new Date(body.capturedAt);
-  if (Number.isNaN(capturedAt.getTime())) {
+  if (Number.isNaN(new Date(body.capturedAt).getTime())) {
     fail(res, 400, "INVALID_BODY", "capturedAt không hợp lệ.");
     return;
   }
+  // A camera clock running ahead would keep its old read the "latest" one for hours.
+  const capturedAt = eventTime(body.capturedAt);
   const device = currentDevice(res);
   const anprLane = ((device.configuration ?? {}) as { anpr?: { laneCode?: unknown } }).anpr?.laneCode;
   const kiosk = kioskSettings(device);
   const laneCode = body.laneCode?.trim() || (typeof anprLane === "string" ? anprLane.trim() : "") || kiosk.laneCode || null;
   const bay = kiosk.shared ? null : await resolveAnprBay(device, body.bayCode);
-  // A camera at the entry lane of a shared queue has no bay: the read belongs to the lane.
-  const [site] = bay || !(kiosk.shared || laneCode)
+  // A camera at the entry lane of a shared queue has no bay: the read belongs to the lane. An exit camera belongs to the station.
+  const [site] = bay || !(kiosk.shared || laneCode || body.direction === "exit")
     ? []
     : await db.select({ id: locationsTable.id }).from(locationsTable).where(eq(locationsTable.legacyBranchId, device.branchId)).limit(1);
   const locationId = bay?.locationId ?? site?.id;
@@ -1238,6 +1265,12 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
       .where(and(eq(locationLanesTable.locationId, locationId), eq(locationLanesTable.laneCode, laneCode))).limit(1)
     : [];
   const direction = body.direction ?? "entry";
+  // Only cars staff receive by hand need a person to check the plate; at a kiosk the customer does, and a leaving car is no arrival.
+  const branchDevices = direction === "exit" ? [] : await db.select().from(devicesTable).where(eq(devicesTable.branchId, device.branchId));
+  const needsStaff = direction === "entry" && !branchDevices.filter(isKiosk).some((item) => {
+    const settings = kioskSettings(item);
+    return item.id === device.id || item.id === bay?.machineId || (settings.shared && Boolean(laneCode) && settings.laneCode === laneCode);
+  });
   const match = await matchVehicle(db, key);
   const rawPlate = body.rawPlate.trim().toUpperCase().replace(/\s+/g, " ").slice(0, 20);
   let event: AnprEventRow;
@@ -1251,7 +1284,7 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
         rawPlate: rawPlate.length >= 2 ? rawPlate : key,
         normalizedPlate: key,
         capturedAt,
-        processingStatus: "review_required",
+        processingStatus: needsStaff ? "review_required" : "accepted",
         payload: {
           adapterLabel: `kiosk:${device.id}`,
           demoOnly: false,
@@ -1285,7 +1318,7 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
     }
     throw error;
   }
-  if (direction === "exit") await recordExit(event);
+  if (direction === "exit") await recordExit(event, device);
   res.status(201).json(await detectionView(event, device));
 });
 
@@ -1743,7 +1776,7 @@ async function applyRating(tx: Tx, device: Device, event: EventInput): Promise<s
   const [session] = await tx.select().from(machineSessionsTable)
     .where(and(eq(machineSessionsTable.visitId, event.visitId), ownedBy(device.id))).for("update");
   if (!session) return "VISIT_NOT_FOUND";
-  await tx.update(machineSessionsTable).set({ rating: stars, ratedAt: new Date(event.occurredAt), updatedAt: new Date() })
+  await tx.update(machineSessionsTable).set({ rating: stars, ratedAt: eventTime(event.occurredAt), updatedAt: new Date() })
     .where(eq(machineSessionsTable.id, session.id));
   await tx.insert(washVisitEventsTable).values({
     visitId: session.visitId,
@@ -1805,7 +1838,15 @@ deviceRouter.post("/events", async (req, res): Promise<void> => {
         source: "device",
         idempotencyKey: key,
       }).onConflictDoNothing().returning({ id: deviceEventsTable.id });
-      if (!inserted) return { eventId: event.eventId, status: "duplicate", error: null };
+      let recordId = inserted?.id;
+      if (!recordId) {
+        // Already applied: nothing to do. Refused before (e.g. started before the money arrived): try it again.
+        const [earlier] = await tx.select({ id: deviceEventsTable.id, details: deviceEventsTable.details }).from(deviceEventsTable)
+          .where(eq(deviceEventsTable.idempotencyKey, key)).for("update");
+        if (!earlier?.details?.rejected) return { eventId: event.eventId, status: "duplicate", error: null };
+        recordId = earlier.id;
+        await tx.update(deviceEventsTable).set({ details: sql`${deviceEventsTable.details} - 'rejected'` }).where(eq(deviceEventsTable.id, recordId));
+      }
       if (event.type.startsWith("wash.") || event.type.startsWith("stage.") || event.type === "visit.rated" || event.type === "cash.inserted" || event.type === "vehicle.exited") {
         const error = event.type === "visit.rated"
           ? await applyRating(tx, device, event)
@@ -1819,7 +1860,7 @@ deviceRouter.post("/events", async (req, res): Promise<void> => {
         if (error) {
           await tx.update(deviceEventsTable).set({
             details: sql`${deviceEventsTable.details} || ${JSON.stringify({ rejected: error })}::jsonb`,
-          }).where(eq(deviceEventsTable.id, inserted.id));
+          }).where(eq(deviceEventsTable.id, recordId));
           return { eventId: event.eventId, status: "rejected", error };
         }
       }

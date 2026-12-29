@@ -1,22 +1,29 @@
 import { Router, type IRouter, type Response } from "express";
-import { and, asc, eq, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, or, sql } from "drizzle-orm";
 import {
   db,
   deviceEventsTable,
   devicesTable,
+  kioskCreditsTable,
   locationBaysTable,
   locationsTable,
   machineSessionsTable,
+  paymentWebhookEventsTable,
+  washOrdersTable,
   washServicesTable,
   washVisitEventsTable,
+  washVisitsTable,
 } from "@workspace/db";
-import { ActOnStationSessionBody, GetStationQueryParams, UpdateStationBody } from "@workspace/api-zod";
+import { ActOnStationSessionBody, GetStationQueryParams, ResolveStationTransferBody, SettleStationCreditBody, UpdateStationBody } from "@workspace/api-zod";
 import { hasBranchAccess, hasBranchPermission, requirePermission, type AccessContext } from "../lib/access-control";
+import { withConnection } from "../lib/deviceConnection";
+import { applyIncomingPayment, stationTransfers } from "../lib/kioskPayments";
+import { closeCredit, mayRefundDirectly, paymentOfCredit, recordRefund, REFUND_ERRORS, REFUND_NEEDS_REQUEST } from "../lib/refunds";
 import { syncSiteOperationServices } from "../lib/siteOperationServices";
 import { bayQueueSettings, isKiosk, lockSessionById, readVehicleTypes, recallToFront, skipCalled, stationQueue } from "../lib/stationQueue";
 import { finishSession } from "../lib/washSessionRunner";
 import { bayWashModel } from "../lib/washWorkflow";
-import { beginWashing, completeWash, kioskSettings, moveQueue } from "./deviceApi";
+import { beginWashing, completeWash, EXIT_UNEXPECTED, kioskSettings, moveQueue } from "./deviceApi";
 
 /**
  * One place for a station: how each kiosk sells, which bays share the queue, which package suits which vehicle,
@@ -54,7 +61,7 @@ const deviceName = (device: Device) => [device.manufacturer, device.model].filte
 
 async function stationView(location: typeof locationsTable.$inferSelect, branchId: number) {
   const [devices, bays] = await Promise.all([
-    db.select().from(devicesTable).where(eq(devicesTable.branchId, branchId)).orderBy(asc(devicesTable.id)),
+    db.select().from(devicesTable).where(eq(devicesTable.branchId, branchId)).orderBy(asc(devicesTable.id)).then((rows) => withConnection(db, rows)),
     db.select().from(locationBaysTable).where(eq(locationBaysTable.locationId, location.id)).orderBy(asc(locationBaysTable.bayCode)),
   ]);
   await syncSiteOperationServices(branchId).catch(() => undefined);
@@ -119,6 +126,80 @@ async function stationView(location: typeof locationsTable.$inferSelect, branchI
       };
     }),
     queue: await stationQueue(location.id),
+    singles: await singleBaySessions(location.id),
+    attention: await attention(location, branchId),
+  };
+}
+
+const HOUR = 60 * 60 * 1000;
+const publicPlate = (plate: string) => (plate.startsWith("KIOSK-") ? null : plate);
+
+/** Washes of kiosks with their own bay: they skip the queue, but staff need the same buttons when a machine or car is stuck. */
+async function singleBaySessions(locationId: string) {
+  const rows = await db.select({ session: machineSessionsTable, visit: washVisitsTable, bay: locationBaysTable }).from(machineSessionsTable)
+    .innerJoin(washVisitsTable, eq(washVisitsTable.id, machineSessionsTable.visitId))
+    .innerJoin(locationBaysTable, eq(locationBaysTable.id, machineSessionsTable.bayId))
+    .where(and(
+      eq(machineSessionsTable.locationId, locationId),
+      isNull(machineSessionsTable.kioskDeviceId),
+      inArray(machineSessionsTable.status, ["paid", "washing"]),
+      isNull(washVisitsTable.exitedAt),
+    )).orderBy(asc(locationBaysTable.bayCode));
+  return rows.map(({ session, visit, bay }) => ({
+    sessionId: session.id,
+    visitId: visit.id,
+    code: `WC${visit.id}`,
+    ticket: "",
+    plateNumber: publicPlate(visit.plateNumber),
+    vehicleType: visit.vehicleType,
+    packageId: session.serviceCode,
+    state: session.status === "washing" ? "washing" as const : "called" as const,
+    position: null,
+    etaMinutes: null,
+    bayId: bay.id,
+    bayCode: bay.bayCode,
+    bayName: bay.bayName,
+    kioskDeviceId: null,
+    queuedAt: null,
+    calledAt: session.paidAt?.toISOString() ?? null,
+    startedAt: session.startedAt?.toISOString() ?? null,
+  }));
+}
+
+async function attention(location: typeof locationsTable.$inferSelect, branchId: number) {
+  const alerts = (type: string, age: number) => db.select({ id: deviceEventsTable.id, message: deviceEventsTable.message, at: deviceEventsTable.createdAt }).from(deviceEventsTable)
+    .where(and(eq(deviceEventsTable.branchId, branchId), eq(deviceEventsTable.eventType, type), gte(deviceEventsTable.createdAt, new Date(Date.now() - age))))
+    .orderBy(desc(deviceEventsTable.createdAt)).limit(20);
+  const [cash, credits, transfers, exits, help] = await Promise.all([
+    db.select({ visitId: washVisitsTable.id, plate: washVisitsTable.plateNumber, amount: washOrdersTable.totalAmount, at: machineSessionsTable.updatedAt }).from(machineSessionsTable)
+      .innerJoin(washVisitsTable, eq(washVisitsTable.id, machineSessionsTable.visitId))
+      .innerJoin(washOrdersTable, eq(washOrdersTable.visitId, washVisitsTable.id))
+      .where(and(
+        eq(machineSessionsTable.locationId, location.id), eq(machineSessionsTable.status, "pending_payment"),
+        eq(washOrdersTable.paymentMethod, "cash"), eq(washOrdersTable.paymentStatus, "unpaid"), isNull(washVisitsTable.exitedAt),
+      )).orderBy(asc(machineSessionsTable.updatedAt)).limit(50),
+    db.select().from(kioskCreditsTable).where(and(eq(kioskCreditsTable.branchId, branchId), eq(kioskCreditsTable.status, "open"))).orderBy(asc(kioskCreditsTable.createdAt)).limit(100),
+    db.select().from(paymentWebhookEventsTable).where(stationTransfers(location, branchId)).orderBy(desc(paymentWebhookEventsTable.createdAt)).limit(50),
+    alerts(EXIT_UNEXPECTED, 12 * HOUR),
+    alerts("kiosk.help_requested", HOUR / 2),
+  ]);
+  const view = (item: { id: number; message: string; at: Date }) => ({ ...item, at: item.at.toISOString() });
+  return {
+    cash: cash.map((item) => ({ visitId: item.visitId, visitCode: `WC${item.visitId}`, plateNumber: publicPlate(item.plate), amount: Math.round(Number(item.amount)), at: item.at.toISOString() })),
+    credits: credits.map((item) => ({
+      id: item.id,
+      code: item.publicCode,
+      visitId: item.visitId,
+      visitCode: item.visitId ? `WC${item.visitId}` : null,
+      plateNumber: item.plateNumber,
+      customerPhone: item.customerPhone,
+      amount: Math.round(Number(item.amount)),
+      reason: item.reason,
+      createdAt: item.createdAt.toISOString(),
+    })),
+    transfers: transfers.map((item) => ({ id: item.id, amount: Math.round(Number(item.amount)), content: item.content, receivedAt: (item.transferredAt ?? item.createdAt).toISOString() })),
+    exits: exits.map(view),
+    help: help.map(view),
   };
 }
 
@@ -241,6 +322,107 @@ router.post("/v1/operations/station/sessions/:sessionId", requirePermission("ope
   }
   await moveQueue(target.locationId);
   res.json(await stationQueue(target.locationId));
+});
+
+const isUuid = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f-]{36}$/i.test(value);
+
+router.post("/v1/operations/station/credits/:creditId", requirePermission("operations.write"), async (req, res): Promise<void> => {
+  const parsed = SettleStationCreditBody.safeParse(req.body);
+  const creditId = req.params.creditId;
+  if (!parsed.success || !isUuid(creditId) || parsed.data.note.trim().length < 3) {
+    fail(res, 422, "INVALID_BODY", "Cần chọn cách xử lý và ghi chú từ 3 ký tự.");
+    return;
+  }
+  const station = await findStation(res, parsed.data.locationId, "operations.write");
+  if (!station) return;
+  const { action, paidBackIn } = parsed.data;
+  const note = parsed.data.note.trim();
+  if (action === "refund" && !mayRefundDirectly(ctx(res))) {
+    fail(res, 403, "REFUND_NEEDS_REQUEST", REFUND_NEEDS_REQUEST);
+    return;
+  }
+  const actorId = ctx(res).user.id;
+  const problem = await db.transaction(async (tx) => {
+    // Branch lock first, the order refunds use.
+    await tx.execute(sql`select pg_advisory_xact_lock(${station.branchId}, 0)`);
+    const [credit] = await tx.select().from(kioskCreditsTable)
+      .where(and(eq(kioskCreditsTable.id, creditId), eq(kioskCreditsTable.branchId, station.branchId))).for("update");
+    if (!credit) return { status: 404, code: "NOT_FOUND", message: "Không tìm thấy khoản này tại trạm." };
+    if (credit.status !== "open") return { status: 409, code: "ALREADY_SETTLED", message: "Khoản này đã được xử lý." };
+    if (action === "refund") {
+      const payment = await paymentOfCredit(tx, credit);
+      if (!payment) return { status: 409, code: "PAYMENT_NOT_FOUND", message: "Không còn khoản thu nào đủ để hoàn. Hãy kiểm tra sổ giao dịch của lượt này." };
+      const refund = await recordRefund(tx, {
+        branchId: station.branchId, transactionId: payment.id, amount: Number(credit.amount), reason: note, idempotencyKey: `credit-${credit.id}`, actorId, paidBackIn,
+      });
+      if (refund.error) return { status: REFUND_ERRORS[refund.error].status, code: refund.error.toUpperCase(), message: REFUND_ERRORS[refund.error].message };
+    }
+    await closeCredit(tx, credit, action === "refund" ? "refunded" : "redeemed", actorId, note);
+    if (credit.visitId) {
+      await tx.insert(washVisitEventsTable).values({
+        visitId: credit.visitId,
+        eventType: `credit_${action}`,
+        message: `${action === "refund" ? "Đã trả lại khách" : "Đã rửa bù cho khách, khoản"} ${Math.round(Number(credit.amount)).toLocaleString("vi-VN")} đ: ${note}`,
+        actorId,
+      });
+    }
+    return null;
+  });
+  if (problem) {
+    fail(res, problem.status, problem.code, problem.message);
+    return;
+  }
+  res.json(await stationView(station.location, station.branchId));
+});
+
+router.post("/v1/operations/station/transfers/:transferId", requirePermission("operations.write"), async (req, res): Promise<void> => {
+  const parsed = ResolveStationTransferBody.safeParse(req.body);
+  const transferId = req.params.transferId;
+  const visitId = Number(/^(?:WC)?\s*(\d{1,9})$/i.exec(parsed.data?.visitCode?.trim() ?? "")?.[1] ?? 0);
+  const note = parsed.data?.note?.trim() ?? "";
+  if (!parsed.success || !isUuid(transferId) || (parsed.data.action === "assign" ? !visitId : note.length < 3)) {
+    fail(res, 422, "INVALID_BODY", "Cần nhập mã lượt dạng WC123, hoặc ghi chú từ 3 ký tự khi bỏ qua khoản này.");
+    return;
+  }
+  const station = await findStation(res, parsed.data.locationId, "operations.write");
+  if (!station) return;
+  const actorId = ctx(res).user.id;
+  const problem = await db.transaction(async (tx) => {
+    const [transfer] = await tx.select().from(paymentWebhookEventsTable)
+      .where(and(eq(paymentWebhookEventsTable.id, transferId), stationTransfers(station.location, station.branchId))).for("update");
+    if (!transfer) return { status: 409, code: "ALREADY_HANDLED", message: "Khoản chuyển này đã được xử lý hoặc không thuộc trạm." };
+    if (parsed.data.action === "dismiss") {
+      await tx.update(paymentWebhookEventsTable).set({ matchStatus: "ignored", branchId: station.branchId, note: `Nhân viên ${actorId} bỏ qua: ${note}` })
+        .where(eq(paymentWebhookEventsTable.id, transfer.id));
+      return null;
+    }
+    const [visit] = await tx.select({ id: washVisitsTable.id }).from(washVisitsTable)
+      .where(and(eq(washVisitsTable.id, visitId), eq(washVisitsTable.branchId, station.branchId)));
+    if (!visit) return { status: 404, code: "VISIT_NOT_FOUND", message: `Không có lượt WC${visitId} tại trạm này.` };
+    // Same path as an automatic match, so a late or wrong amount becomes money owed instead of being lost.
+    const outcome = await applyIncomingPayment(tx, {
+      visitId,
+      amount: Number(transfer.amount),
+      method: "vietqr",
+      confirmedBy: "staff",
+      reference: `${transfer.provider}:${transfer.providerTransactionId}`,
+      idempotencyKey: `bank:${transfer.provider}:${transfer.providerTransactionId}`,
+      accountNumber: transfer.accountNumber,
+      webhookEventId: transfer.id,
+    });
+    if (outcome.matchStatus === "unmatched" || outcome.matchStatus === "account_mismatch") return { status: 409, code: "NOT_ASSIGNABLE", message: outcome.note };
+    await tx.update(paymentWebhookEventsTable).set({
+      matchStatus: outcome.matchStatus, note: `Nhân viên ${actorId} gắn vào lượt. ${outcome.note}`, visitId, branchId: outcome.branchId, branchTransactionId: outcome.branchTransactionId,
+    }).where(eq(paymentWebhookEventsTable.id, transfer.id));
+    await tx.insert(washVisitEventsTable).values({ visitId, eventType: "staff_matched_transfer", message: `Nhân viên gắn khoản chuyển ${transfer.providerTransactionId} vào lượt.`, actorId });
+    return null;
+  });
+  if (problem) {
+    fail(res, problem.status, problem.code, problem.message);
+    return;
+  }
+  await moveQueue(station.location.id);
+  res.json(await stationView(station.location, station.branchId));
 });
 
 export default router;

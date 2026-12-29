@@ -12,6 +12,7 @@ import {
   ListChecks,
   LogOut,
   MapPinned,
+  MonitorSmartphone,
   Settings2,
   UsersRound,
   Waves,
@@ -22,9 +23,10 @@ import { basePath } from "@/auth/clerk";
 
 const navigation = [
   { href: "/staff", label: "Tổng quan", icon: LayoutDashboard, permission: "operations.read" },
+  { href: "/staff/kiosk", label: "Kiosk và hàng chờ", icon: MonitorSmartphone, permission: "operations.read" },
   { href: "/staff/check-in", label: "Tiếp nhận xe", icon: CarFront, permission: "operations.write" },
   { href: "/staff/orders", label: "Đơn rửa", icon: ClipboardList, permission: "operations.read" },
-  { href: "/staff/queue", label: "Hàng đợi", icon: ListChecks, permission: "operations.read" },
+  { href: "/staff/queue", label: "Hàng đợi tại quầy", icon: ListChecks, permission: "operations.read" },
   { href: "/staff/operations", label: "Vận hành rửa", icon: Waves, permission: "operations.read", activeOn: ["/staff/technician"] },
   { href: "/staff/devices", label: "Khoang & thiết bị", icon: Cpu, permission: "devices.read" },
   { href: "/staff/quality-control", label: "Kiểm soát chất lượng", icon: ClipboardCheck, permission: "operations.read" },
@@ -59,7 +61,7 @@ export default function StaffShell({
     <div className="min-h-[100dvh] bg-[#0d1418] text-[#eaf4f1]">
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-[232px] flex-col border-r border-[#26383b] bg-[#111c20] md:flex">
         <Link href="/staff" className="flex h-[72px] items-center gap-3 border-b border-[#26383b] px-5"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#183c3c] text-[#55ddc7]"><Droplets size={19} /></span><span><span className="block text-[9px] font-bold uppercase tracking-[.2em] text-[#8ba9a4]">Vận hành tại trạm</span><span className="block text-base font-black tracking-wide">SMART<span className="text-[#55ddc7]">WASH</span></span></span></Link>
-        <p className="shrink-0 px-5 pb-2 pt-5 text-[9px] font-bold uppercase tracking-[.18em] text-[#718a86]">Portal Wash Site</p>
+        <p className="shrink-0 px-5 pb-2 pt-5 text-[9px] font-bold uppercase tracking-[.18em] text-[#718a86]">Vận hành trạm</p>
         <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 pb-3" aria-label="Điều hướng nhân viên">{visibleNavigation.map(({ href, label, icon: Icon, activeOn }) => { const active = location === href || activeOn?.includes(location) || (href !== "/staff" && location.startsWith(`${href}/`)); return <Link key={href} href={href} aria-current={active ? "page" : undefined} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-semibold transition ${active ? "bg-[#1b393b] text-[#78e4d1] shadow-[inset_2px_0_0_#55ddc7]" : "text-[#9fb5b1] hover:bg-white/5 hover:text-white"}`} data-testid={`staff-nav-${href.slice(1).replaceAll("/", "-")}`}><Icon size={16} /><span className="min-w-0 flex-1">{label}</span></Link>; })}</nav>
         <div className="shrink-0 border-t border-[#26383b] p-4">
           <div className="mb-3 flex min-w-0 items-center gap-3 rounded-lg bg-white/[.04] p-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#1b393b] text-[#78e4d1]"><Wrench size={16} /></span><span className="min-w-0"><span className="block truncate text-xs font-semibold">{auth.name}</span><span className="block truncate text-[10px] text-[#8ba09c]">{auth.email}</span></span></div>

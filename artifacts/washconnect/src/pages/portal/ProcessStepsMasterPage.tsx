@@ -144,8 +144,8 @@ export function ProcessStepsMasterPage() {
   return (
     <Module>
       <PageHeading
-        eyebrow="Configuration / Operations / Master Data"
-        title="Process Steps"
+        eyebrow="Cấu hình rửa xe"
+        title="Các bước quy trình"
         description="Danh mục công đoạn dùng chung cho quy trình rửa: tên, mã gọi thiết bị, đơn giá theo phút và thứ tự thực hiện. Thay đổi tại đây được lưu trực tiếp vào hệ thống."
         action={
           <button

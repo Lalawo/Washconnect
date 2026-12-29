@@ -22,6 +22,7 @@ import {
   branchTransactionsTable,
   dailySettlementsTable,
   db,
+  devicesTable,
   locationsTable,
   operationShiftsTable,
   transactionsTable,
@@ -32,6 +33,8 @@ import { and, desc, eq, exists, gte, ilike, inArray, lt, or, sql } from "drizzle
 import { z } from "zod";
 import { alias } from "drizzle-orm/pg-core";
 import type { AccessContext } from "../lib/access-control";
+import { mayRefundDirectly, recordRefund, REFUND_ERRORS, REFUND_NEEDS_REQUEST, settleCreditsOf } from "../lib/refunds";
+import { isKiosk } from "../lib/stationQueue";
 
 const router: IRouter = Router();
 const positiveAmount = z.number().finite().positive().max(1_000_000_000);
@@ -915,6 +918,7 @@ router.post("/operations/refund-requests/:id/process", async (req, res): Promise
       await tx.update(washOrdersTable).set({ paymentStatus: fullyRefunded ? "refunded" : "partially_refunded" })
         .where(eq(washOrdersTable.id, original.orderId));
     }
+    await settleCreditsOf(tx, original, money(request.amount), processorId);
     await tx.update(branchTransactionsTable).set({ status: "processed", reference })
       .where(eq(branchTransactionsTable.id, request.id));
     await writeRefundAudit(
@@ -969,9 +973,8 @@ router.post("/operations/transactions/:id/refund", async (req, res): Promise<voi
     return;
   }
   const access = res.locals.accessContext as AccessContext | undefined;
-  const partnerRoles = ["partner_admin", "partner_manager", "organization_admin", "brand_manager"];
-  if (!access?.isPlatformAdmin && access?.roles.some((role) => partnerRoles.includes(role))) {
-    res.status(403).json({ error: "Đối tác cần gửi yêu cầu hoàn tiền để Super Admin duyệt." });
+  if (!mayRefundDirectly(access)) {
+    res.status(403).json({ error: REFUND_NEEDS_REQUEST });
     return;
   }
   const staffId = actorId(res);
@@ -979,108 +982,10 @@ router.post("/operations/transactions/:id/refund", async (req, res): Promise<voi
     res.status(401).json({ error: "Không xác định được nhân viên đang đăng nhập." });
     return;
   }
-  const refund = await db.transaction(async (tx) => {
-    const key = `refund:${parsed.data.idempotencyKey}`;
-    const [replayed] = await tx.select().from(branchTransactionsTable)
-      .where(eq(branchTransactionsTable.idempotencyKey, key)).limit(1);
-    if (replayed) {
-      return replayed.branchId === parsed.data.branchId && replayed.originalTransactionId === id
-        ? { transaction: replayed, replayed: true }
-        : { error: "idempotency_conflict" as const };
-    }
-    await tx.execute(sql`select pg_advisory_xact_lock(${parsed.data.branchId}, 0)`);
-    const today = parseBusinessDate(currentBusinessDate());
-    if (today) {
-      const [closedSettlement] = await tx.select({ id: dailySettlementsTable.id }).from(dailySettlementsTable).where(and(
-        eq(dailySettlementsTable.branchId, parsed.data.branchId),
-        eq(dailySettlementsTable.businessDate, today.value),
-      )).limit(1);
-      if (closedSettlement) return { error: "day_closed" as const };
-    }
-    const [original] = await tx.select().from(branchTransactionsTable)
-      .where(eq(branchTransactionsTable.id, id)).for("update").limit(1);
-    if (!original || original.branchId !== parsed.data.branchId) return { error: "not_found" as const };
-    if (original.transactionType !== "payment" || !["cash", "qr", "wallet"].includes(original.paymentMethod)) {
-      return { error: "not_refundable" as const };
-    }
-    const [existingRefunds] = await tx.select({
-      total: sql<string>`coalesce(sum(abs(${branchTransactionsTable.amount})), 0)`,
-    }).from(branchTransactionsTable).where(and(
-      eq(branchTransactionsTable.originalTransactionId, original.id),
-      eq(branchTransactionsTable.transactionType, "refund"),
-    ));
-    const [reservedRequests] = await tx.select({
-      total: sql<string>`coalesce(sum(${branchTransactionsTable.amount}), 0)`,
-    }).from(branchTransactionsTable).where(and(
-      eq(branchTransactionsTable.originalTransactionId, original.id),
-      eq(branchTransactionsTable.transactionType, "refund_request"),
-      inArray(branchTransactionsTable.status, ["requested", "approved"]),
-    ));
-    const remaining = roundMoney(
-      money(original.amount) - money(existingRefunds?.total) - money(reservedRequests?.total),
-    );
-    if (parsed.data.amount > remaining || remaining <= 0) return { error: "amount_exceeded" as const };
-    const [shift] = await tx.select().from(operationShiftsTable).where(and(
-      eq(operationShiftsTable.branchId, original.branchId),
-      eq(operationShiftsTable.staffUserId, staffId),
-      eq(operationShiftsTable.status, "open"),
-    )).for("update").limit(1);
-    if (!shift) return { error: "shift_required" as const };
-
-    let balanceAfter: string | null = null;
-    if (original.paymentMethod === "wallet" && original.customerId) {
-      const [customer] = await tx.select().from(usersTable).where(eq(usersTable.id, original.customerId)).for("update").limit(1);
-      if (!customer) return { error: "customer_missing" as const };
-      balanceAfter = String(roundMoney(money(customer.walletBalance) + parsed.data.amount));
-      await tx.update(usersTable).set({ walletBalance: balanceAfter }).where(eq(usersTable.id, customer.id));
-      await tx.insert(transactionsTable).values({
-        userId: customer.id,
-        type: "refund",
-        amount: String(parsed.data.amount),
-        description: parsed.data.reason,
-        actorId: staffId,
-        idempotencyKey: `branch-${parsed.data.idempotencyKey}`,
-        balanceAfter,
-      });
-    }
-    const [created] = await tx.insert(branchTransactionsTable).values({
-      publicId: `BT-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
-      branchId: original.branchId,
-      shiftId: shift.id,
-      visitId: original.visitId,
-      orderId: original.orderId,
-      customerId: original.customerId,
-      originalTransactionId: original.id,
-      transactionType: "refund",
-      paymentMethod: original.paymentMethod,
-      amount: String(-parsed.data.amount),
-      status: "recorded",
-      idempotencyKey: key,
-      actorId: staffId,
-      reason: parsed.data.reason,
-    }).returning();
-    const fullyRefunded = parsed.data.amount === remaining;
-    await tx.update(branchTransactionsTable).set({ status: fullyRefunded ? "refunded" : "partially_refunded" })
-      .where(eq(branchTransactionsTable.id, original.id));
-    if (original.orderId) {
-      await tx.update(washOrdersTable).set({ paymentStatus: fullyRefunded ? "refunded" : "partially_refunded" })
-        .where(eq(washOrdersTable.id, original.orderId));
-    }
-    return { transaction: created!, replayed: false, balanceAfter };
-  });
+  const refund = await db.transaction((tx) => recordRefund(tx, { ...parsed.data, transactionId: id, actorId: staffId }));
   if ("error" in refund && refund.error) {
-    type RefundError = "idempotency_conflict" | "day_closed" | "not_found" | "not_refundable" | "amount_exceeded" | "shift_required" | "customer_missing";
-    const error = refund.error as RefundError;
-    const errors: Record<RefundError, { status: number; message: string }> = {
-      idempotency_conflict: { status: 409, message: "Mã yêu cầu hoàn tiền đã được dùng cho giao dịch khác." },
-      day_closed: { status: 409, message: "Ngày kinh doanh đã chốt, không thể ghi nhận thêm giao dịch." },
-      not_found: { status: 404, message: "Không tìm thấy giao dịch trong chi nhánh." },
-      not_refundable: { status: 409, message: "Chỉ giao dịch đã thu tiền mới được hoàn." },
-      amount_exceeded: { status: 409, message: "Số tiền hoàn vượt quá số tiền còn có thể hoàn." },
-      shift_required: { status: 409, message: "Mở ca làm việc trước khi ghi nhận hoàn tiền." },
-      customer_missing: { status: 409, message: "Không tìm thấy ví khách hàng để hoàn tiền." },
-    };
-    res.status(errors[error].status).json({ error: errors[error].message });
+    const { status, message } = REFUND_ERRORS[refund.error];
+    res.status(status).json({ error: message });
     return;
   }
   res.status(refund.replayed ? 200 : 201).json({
@@ -1224,6 +1129,19 @@ router.post("/operations/settlements/close", async (req, res): Promise<void> => 
   if (!date) {
     res.status(400).json({ error: "Ngày đối soát không hợp lệ." });
     return;
+  }
+  if (date.start.getTime() > Date.now()) {
+    res.status(409).json({ error: "Chưa đến ngày này nên chưa thể chốt đối soát.", code: "DAY_NOT_OVER" });
+    return;
+  }
+  if (date.end.getTime() > Date.now()) {
+    // Kiosks keep taking money after the staff leave; a closed day would not include it and the partner would lose the share.
+    const devices = await db.select({ deviceType: devicesTable.deviceType, configuration: devicesTable.configuration })
+      .from(devicesTable).where(eq(devicesTable.branchId, parsed.data.branchId));
+    if (devices.some(isKiosk)) {
+      res.status(409).json({ error: "Trạm có kiosk vẫn nhận tiền đến hết ngày. Hãy chốt ngày này sau 0 giờ.", code: "DAY_NOT_OVER" });
+      return;
+    }
   }
   const snapshot = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(${parsed.data.branchId}, 0)`);

@@ -1,5 +1,5 @@
 import { Router, type IRouter, type Response } from "express";
-import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import {
   alertsTable,
   branchTransactionsTable,
@@ -7,14 +7,20 @@ import {
   customerPackageEntitlementsTable,
   dailySettlementsTable,
   db,
+  deviceEventsTable,
   devicesTable,
+  kioskCreditsTable,
   locationsTable,
+  machineSessionsTable,
   packageLedgerTable,
   partnersTable,
+  paymentWebhookEventsTable,
   provincesTable,
   regionsTable,
   washBoxesTable,
+  washOrdersTable,
   washSessionsTable,
+  washVisitsTable,
 } from "@workspace/db";
 import {
   GetBranchPerformanceResponse,
@@ -25,7 +31,10 @@ import {
   GetNationwideBiResponse,
   GetRevenueSummaryResponse,
 } from "@workspace/api-zod";
+import { withConnection } from "../lib/deviceConnection";
+import { stationTransfers } from "../lib/kioskPayments";
 import { hasBranchPermission, requirePermission, type AccessContext } from "../lib/access-control";
+import { EXIT_UNEXPECTED } from "./deviceApi";
 
 const router: IRouter = Router();
 router.use(requirePermission("reports.read"));
@@ -55,6 +64,10 @@ function dateString(value: Date) {
   return value.toISOString().slice(0, 10);
 }
 
+const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
+/** Calendar day in Viet Nam of a moment. */
+const vietnamDay = (value: Date) => dateString(new Date(value.getTime() + VIETNAM_OFFSET_MS));
+
 function toReportQuery(input: Record<string, unknown>) {
   const query = GetNationwideBiQueryParams.safeParse({
     ...input,
@@ -63,7 +76,7 @@ function toReportQuery(input: Record<string, unknown>) {
   });
   if (!query.success) return { error: query.error.message } as const;
 
-  const to = query.data.to ?? new Date();
+  const to = query.data.to ?? new Date(`${vietnamDay(new Date())}T00:00:00Z`);
   const from = query.data.from ?? new Date(to.getTime() - 29 * 24 * 60 * 60 * 1000);
   const fromDay = new Date(Date.UTC(from.getUTCFullYear(), from.getUTCMonth(), from.getUTCDate()));
   const toDay = new Date(Date.UTC(to.getUTCFullYear(), to.getUTCMonth(), to.getUTCDate()));
@@ -77,8 +90,10 @@ function toReportQuery(input: Record<string, unknown>) {
     value: {
       from: dateString(fromDay),
       to: dateString(toDay),
-      start: fromDay,
-      endExclusive,
+      // Days are Viet Nam days, like shifts and settlements.
+      start: new Date(fromDay.getTime() - VIETNAM_OFFSET_MS),
+      endExclusive: new Date(endExclusive.getTime() - VIETNAM_OFFSET_MS),
+      afterTo: dateString(endExclusive),
       regionId: query.data.regionId,
       partnerId: query.data.partnerId,
       branchId: query.data.branchId,
@@ -113,7 +128,7 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
   );
   const branchIds = branches.map(({ branchId }) => branchId);
   if (!branchIds.length) {
-    return GetNationwideBiResponse.parse({
+    return { ratings: new Map<number, number | null>(), ...GetNationwideBiResponse.parse({
       from: range.from,
       to: range.to,
       summary: {
@@ -126,7 +141,7 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
       trend: [],
       byMode: [],
       branches: [],
-    });
+    }) };
   }
   const dateConditions = [
     gte(washSessionsTable.startTime, range.start),
@@ -134,7 +149,7 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
     eq(washSessionsTable.status, "completed"),
     inArray(washBoxesTable.branchId, branchIds),
   ];
-  const completed = await db.select({
+  const boxSessions = await db.select({
     branchId: washBoxesTable.branchId,
     startTime: washSessionsTable.startTime,
     revenue: washSessionsTable.totalAmount,
@@ -158,10 +173,42 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
     .groupBy(washBoxesTable.branchId);
   const activeByBranch = new Map(activeRows.map((row) => [row.branchId, row.count]));
 
-  const devices = await db.select({
-    branchId: devicesTable.branchId,
-    status: devicesTable.status,
-  }).from(devicesTable).where(inArray(devicesTable.branchId, branchIds));
+  // Washes sold at kiosks and at the counter. The older box sessions above are a different table, so nothing counts twice.
+  const visits = await db.select({
+    branchId: washVisitsTable.branchId,
+    finishedAt: washVisitsTable.exitedAt,
+    amount: washOrdersTable.totalAmount,
+    paymentStatus: washOrdersTable.paymentStatus,
+    customerId: washVisitsTable.customerId,
+    mode: washVisitsTable.washMode,
+    rating: machineSessionsTable.rating,
+  }).from(washVisitsTable)
+    .innerJoin(washOrdersTable, eq(washOrdersTable.visitId, washVisitsTable.id))
+    .leftJoin(machineSessionsTable, eq(machineSessionsTable.visitId, washVisitsTable.id))
+    .where(and(
+      inArray(washVisitsTable.branchId, branchIds),
+      gte(washVisitsTable.exitedAt, range.start),
+      lt(washVisitsTable.exitedAt, range.endExclusive),
+      ne(washOrdersTable.paymentStatus, "unpaid"),
+      // A kiosk wash counts when the machine finished it, a counter wash when the car was handed over.
+      or(eq(machineSessionsTable.status, "completed"), and(isNull(machineSessionsTable.id), eq(washVisitsTable.handoverConfirmed, true))),
+    ));
+  const completed = [
+    ...boxSessions.map((row) => ({ ...row, rating: null as number | null })),
+    ...visits.map((row) => ({
+      branchId: row.branchId,
+      startTime: row.finishedAt!,
+      revenue: ["refunded", "package_covered"].includes(row.paymentStatus) ? "0" : row.amount,
+      userId: row.customerId,
+      mode: row.mode,
+      rating: row.rating,
+    })),
+  ];
+  const washing = await db.select({ branchId: washVisitsTable.branchId, count: sql<number>`count(*)::int` }).from(washVisitsTable)
+    .where(and(eq(washVisitsTable.status, "washing"), inArray(washVisitsTable.branchId, branchIds))).groupBy(washVisitsTable.branchId);
+  for (const row of washing) activeByBranch.set(row.branchId, (activeByBranch.get(row.branchId) ?? 0) + row.count);
+
+  const devices = await withConnection(db, await db.select().from(devicesTable).where(inArray(devicesTable.branchId, branchIds)));
   const deviceStats = new Map<number, { total: number; online: number }>();
   for (const device of devices) {
     const stats = deviceStats.get(device.branchId) ?? { total: 0, online: 0 };
@@ -208,7 +255,8 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
     inArray(branchTransactionsTable.branchId, branchIds),
     gte(branchTransactionsTable.createdAt, range.start),
     lt(branchTransactionsTable.createdAt, range.endExclusive),
-    eq(branchTransactionsTable.status, "recorded"),
+    // A refunded payment is still money that came in; its refund is an entry of its own.
+    inArray(branchTransactionsTable.status, ["recorded", "partially_refunded", "refunded", "receivable"]),
     inArray(branchTransactionsTable.transactionType, ["payment", "refund", "adjustment", "corporate_credit"]),
   ));
   type FinanceTotal = { grossCollected: number; refunds: number; adjustments: number; receivables: number; netCollected: number };
@@ -218,7 +266,7 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
   for (const transaction of transactions) {
     const amount = Number(transaction.amount);
     const branchFinance = financeByBranch.get(transaction.branchId) ?? emptyFinance();
-    const day = dateString(transaction.createdAt);
+    const day = vietnamDay(transaction.createdAt);
     const dailyFinance = financeByDay.get(day) ?? emptyFinance();
     const apply = (totals: FinanceTotal) => {
       if (transaction.transactionType === "payment" && amount > 0) totals.grossCollected += amount;
@@ -244,7 +292,7 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
   }).from(dailySettlementsTable).where(and(
     inArray(dailySettlementsTable.branchId, branchIds),
     gte(dailySettlementsTable.businessDate, range.from),
-    lt(dailySettlementsTable.businessDate, dateString(range.endExclusive)),
+    lt(dailySettlementsTable.businessDate, range.afterTo),
     inArray(dailySettlementsTable.status, ["closed", "paid"]),
   ));
   const settlementByBranch = new Map<number, {
@@ -287,12 +335,13 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
     revenue: number;
     washes: number;
     customers: Set<number>;
+    ratings: number[];
   }>();
   const daily = new Map<string, { revenue: number; washes: number }>();
   const totalsByMode = new Map<string, { revenue: number; washes: number }>();
   const customerWashCounts = new Map<number, number>();
   for (const session of completed) {
-    const day = dateString(session.startTime);
+    const day = vietnamDay(session.startTime);
     const dayTotal = daily.get(day) ?? { revenue: 0, washes: 0 };
     dayTotal.revenue += Number(session.revenue);
     dayTotal.washes += 1;
@@ -304,19 +353,20 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
     modeTotal.washes += 1;
     totalsByMode.set(mode, modeTotal);
 
-    const total = totalsByBranch.get(session.branchId) ?? { revenue: 0, washes: 0, customers: new Set<number>() };
+    const total = totalsByBranch.get(session.branchId) ?? { revenue: 0, washes: 0, customers: new Set<number>(), ratings: [] };
     total.revenue += Number(session.revenue);
     total.washes += 1;
     if (session.userId != null) {
       total.customers.add(session.userId);
       customerWashCounts.set(session.userId, (customerWashCounts.get(session.userId) ?? 0) + 1);
     }
+    if (session.rating) total.ratings.push(session.rating);
     totalsByBranch.set(session.branchId, total);
   }
 
   const trend: Array<{ date: string; revenue: number; grossCollected: number; refunds: number; netCollected: number; washes: number }> = [];
   for (let day = new Date(range.start); day < range.endExclusive; day.setUTCDate(day.getUTCDate() + 1)) {
-    const key = dateString(day);
+    const key = vietnamDay(day);
     const total = daily.get(key) ?? { revenue: 0, washes: 0 };
     const finance = financeByDay.get(key) ?? emptyFinance();
     trend.push({
@@ -329,7 +379,7 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
     });
   }
   const branchReport = branches.map((branch) => {
-    const activity = totalsByBranch.get(branch.branchId) ?? { revenue: 0, washes: 0, customers: new Set<number>() };
+    const activity = totalsByBranch.get(branch.branchId) ?? { revenue: 0, washes: 0, customers: new Set<number>(), ratings: [] };
     const hardware = deviceStats.get(branch.branchId) ?? { total: 0, online: 0 };
     const finance = financeByBranch.get(branch.branchId) ?? emptyFinance();
     const settlement = settlementByBranch.get(branch.branchId) ?? {
@@ -399,14 +449,14 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
       .sort((a, b) => b.revenue - a.revenue),
     branches: branchReport.sort((a, b) => b.revenue - a.revenue),
   };
-  return GetNationwideBiResponse.parse(report);
+  return {
+    ...GetNationwideBiResponse.parse(report),
+    ratings: new Map([...totalsByBranch].map(([id, { ratings }]) => [id, ratings.length ? Math.round(ratings.reduce((sum, value) => sum + value, 0) / ratings.length * 10) / 10 : null])),
+  };
 }
 
 function previousDate(daysAgo: number) {
-  const date = new Date();
-  date.setUTCHours(0, 0, 0, 0);
-  date.setUTCDate(date.getUTCDate() - daysAgo);
-  return dateString(date);
+  return vietnamDay(new Date(Date.now() - daysAgo * 24 * 60 * 60 * 1000));
 }
 
 router.get("/dashboard/bi", async (req, res): Promise<void> => {
@@ -427,69 +477,85 @@ router.get("/dashboard/stats", async (req, res): Promise<void> => {
     return;
   }
   const report = await buildBi(accessContext(res), parsed.value);
-  const now = new Date();
-  const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  const monthQuery = toReportQuery({ from: dateString(monthStart), to: today });
+  const monthQuery = toReportQuery({ from: `${today.slice(0, 7)}-01`, to: today });
   const monthReport = "error" in monthQuery
     ? report
     : await buildBi(accessContext(res), monthQuery.value);
   const branchIds = report.branches.map((branch) => branch.branchId);
-  let activeSessions = 0;
-  let totalCustomers = 0;
-  let durationSeconds = 0;
-  if (branchIds.length) {
-    const rows = await db.select({
-      status: washSessionsTable.status,
-      userId: washSessionsTable.userId,
-      durationSeconds: washSessionsTable.durationSeconds,
-    }).from(washSessionsTable)
+  const inRange = (column: typeof washSessionsTable.startTime | typeof machineSessionsTable.endedAt) =>
+    and(gte(column, parsed.value.start), lt(column, parsed.value.endExclusive));
+  const durations = branchIds.length ? [
+    ...await db.select({ seconds: washSessionsTable.durationSeconds }).from(washSessionsTable)
       .innerJoin(washBoxesTable, eq(washBoxesTable.id, washSessionsTable.boxId))
-      .where(and(
-        gte(washSessionsTable.startTime, parsed.value.start),
-        lt(washSessionsTable.startTime, parsed.value.endExclusive),
-        inArray(washBoxesTable.branchId, branchIds),
-      ));
-    activeSessions = rows.filter((row) => row.status === "active").length;
-    totalCustomers = new Set(rows.map((row) => row.userId).filter((id): id is number => id != null)).size;
-    const completedRows = rows.filter((row) => row.status === "completed");
-    durationSeconds = completedRows.reduce((sum, row) => sum + row.durationSeconds, 0);
-    res.json(GetDashboardStatsResponse.parse({
-      revenueToday: report.summary.revenue,
-      revenueThisMonth: monthReport.summary.revenue,
-      activeSessions,
-      onlineDevicesPercent: report.summary.deviceUptimePercent,
-      totalCustomers,
-      totalBranches: report.branches.length,
-      sessionsToday: report.summary.completedWashes + activeSessions,
-      avgSessionDurationMinutes: completedRows.length ? durationSeconds / completedRows.length / 60 : 0,
-    }));
-    return;
-  }
+      .where(and(eq(washSessionsTable.status, "completed"), inRange(washSessionsTable.startTime), inArray(washBoxesTable.branchId, branchIds))),
+    ...await db.select({ seconds: sql<number>`extract(epoch from ${machineSessionsTable.endedAt} - ${machineSessionsTable.startedAt})::int` }).from(machineSessionsTable)
+      .where(and(eq(machineSessionsTable.status, "completed"), isNotNull(machineSessionsTable.startedAt), inRange(machineSessionsTable.endedAt), inArray(machineSessionsTable.branchId, branchIds))),
+  ] : [];
+  const activeSessions = report.branches.reduce((sum, branch) => sum + branch.activeSessions, 0);
   res.json(GetDashboardStatsResponse.parse({
-    revenueToday: 0,
+    revenueToday: report.summary.revenue,
     revenueThisMonth: monthReport.summary.revenue,
     activeSessions,
-    onlineDevicesPercent: 0,
-    totalCustomers,
-    totalBranches: 0,
-    sessionsToday: 0,
-    avgSessionDurationMinutes: 0,
+    onlineDevicesPercent: report.summary.deviceUptimePercent,
+    totalCustomers: report.summary.uniqueCustomers,
+    totalBranches: report.branches.length,
+    sessionsToday: report.summary.completedWashes + activeSessions,
+    avgSessionDurationMinutes: durations.length ? durations.reduce((sum, row) => sum + row.seconds, 0) / durations.length / 60 : 0,
   }));
 });
 
+/** What needs a person at each station now, from the same records the W-station page settles. */
+async function stationAlerts(context: AccessContext) {
+  const branches = await visibleBranches(context);
+  const branchIds = branches.map((branch) => branch.branchId);
+  if (!branchIds.length) return [];
+  const since = new Date(Date.now() - 12 * 60 * 60 * 1000);
+  const [locations, credits, exits, devices] = await Promise.all([
+    db.select().from(locationsTable).where(inArray(locationsTable.legacyBranchId, branchIds)),
+    db.select({ branchId: kioskCreditsTable.branchId, total: sql<string>`sum(${kioskCreditsTable.amount})`, count: sql<number>`count(*)::int`, at: sql<string>`min(${kioskCreditsTable.createdAt})` })
+      .from(kioskCreditsTable).where(and(inArray(kioskCreditsTable.branchId, branchIds), eq(kioskCreditsTable.status, "open"))).groupBy(kioskCreditsTable.branchId),
+    db.select({ branchId: deviceEventsTable.branchId, count: sql<number>`count(*)::int`, at: sql<string>`max(${deviceEventsTable.createdAt})` })
+      .from(deviceEventsTable).where(and(inArray(deviceEventsTable.branchId, branchIds), eq(deviceEventsTable.eventType, EXIT_UNEXPECTED), gte(deviceEventsTable.createdAt, since))).groupBy(deviceEventsTable.branchId),
+    db.select().from(devicesTable).where(inArray(devicesTable.branchId, branchIds)).then((rows) => withConnection(db, rows)),
+  ]);
+  const alerts: Array<{ level: "warning" | "error"; message: string; branchName: string; deviceType: null; locationId: string | null; createdAt: string }> = [];
+  for (const branch of branches) {
+    const location = locations.find((item) => item.legacyBranchId === branch.branchId) ?? null;
+    const add = (level: "warning" | "error", message: string, at: string | Date) =>
+      alerts.push({ level, message, branchName: branch.branchName, deviceType: null, locationId: location?.id ?? null, createdAt: new Date(at).toISOString() });
+    // One line per station, or a site without power would bury everything else.
+    for (const [status, words] of [["error", "báo lỗi"], ["offline", "mất kết nối"]] as const) {
+      const down = devices.filter((item) => item.branchId === branch.branchId && item.status === status);
+      if (!down.length) continue;
+      const names = down.slice(0, 3).map((device) => [device.manufacturer, device.model].filter(Boolean).join(" ") || `${DEVICE_NAMES[device.deviceType] ?? device.deviceType} #${device.id}`);
+      const since = down.map((device) => device.lastOnline ?? device.updatedAt).reduce((latest, at) => (at > latest ? at : latest));
+      add("error", `${names.join(", ")}${down.length > 3 ? ` và ${down.length - 3} thiết bị khác` : ""} ${words}`, since);
+    }
+    for (const row of credits.filter((item) => item.branchId === branch.branchId)) {
+      add("warning", `${row.count} khoản tiền của khách chờ trả lại hoặc rửa bù, tổng ${Math.round(Number(row.total)).toLocaleString("vi-VN")} đ`, row.at);
+    }
+    if (location) {
+      const [row] = await db.select({ count: sql<number>`count(*)::int`, at: sql<string>`max(${paymentWebhookEventsTable.createdAt})` })
+        .from(paymentWebhookEventsTable).where(stationTransfers(location, branch.branchId));
+      if (row?.count) add("warning", `${row.count} khoản chuyển khoản chưa rõ của lượt nào`, row.at);
+    }
+    for (const row of exits.filter((item) => item.branchId === branch.branchId)) add("warning", `${row.count} xe rời trạm khi chưa rửa xong trong 12 giờ qua`, row.at);
+  }
+  return alerts.sort((a, b) => Number(b.level === "error") - Number(a.level === "error") || b.createdAt.localeCompare(a.createdAt)).slice(0, 200);
+}
+
+const DEVICE_NAMES: Record<string, string> = { kiosk: "Kiosk", wash_machine: "Máy rửa", camera: "Camera" };
+
 router.get("/dashboard/alerts", async (_req, res): Promise<void> => {
   const context = accessContext(res);
-  if (!context.isPlatformAdmin) {
-    res.json([]);
-    return;
-  }
-  const rows = await db.select().from(alertsTable)
-    .where(eq(alertsTable.resolved, false))
-    .orderBy(desc(alertsTable.createdAt)).limit(20);
-  res.json(GetDashboardAlertsResponse.parse(rows.map((alert) => ({
-    ...alert,
-    createdAt: alert.createdAt.toISOString(),
-  }))));
+  const stored = context.isPlatformAdmin
+    ? await db.select().from(alertsTable).where(eq(alertsTable.resolved, false)).orderBy(desc(alertsTable.createdAt)).limit(20)
+    : [];
+  res.json(GetDashboardAlertsResponse.parse([
+    // Live alerts have no row of their own; negative ids keep them apart from stored ones.
+    ...(await stationAlerts(context)).map((alert, index) => ({ id: -1 - index, resolved: false, ...alert })),
+    ...stored.map((alert) => ({ ...alert, createdAt: alert.createdAt.toISOString() })),
+  ]));
 });
 
 router.get("/dashboard/revenue", async (req, res): Promise<void> => {
@@ -518,7 +584,7 @@ router.get("/dashboard/branch-performance", async (req, res): Promise<void> => {
     branchName: branch.branchName,
     revenue: branch.revenue,
     sessions: branch.washes,
-    avgRating: null,
+    avgRating: report.ratings.get(branch.branchId) ?? null,
     deviceUptime: branch.uptimePercent,
   }))));
 });
@@ -528,7 +594,7 @@ router.get("/dashboard/device-health", async (_req, res): Promise<void> => {
   const branches = await visibleBranches(context);
   const branchIds = branches.map((branch) => branch.branchId);
   const devices = branchIds.length
-    ? await db.select({ status: devicesTable.status }).from(devicesTable).where(inArray(devicesTable.branchId, branchIds))
+    ? await withConnection(db, await db.select().from(devicesTable).where(inArray(devicesTable.branchId, branchIds)))
     : [];
   const online = devices.filter((device) => device.status === "online").length;
   const offline = devices.filter((device) => device.status === "offline").length;

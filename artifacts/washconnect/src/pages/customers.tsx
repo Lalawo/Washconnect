@@ -479,12 +479,12 @@ export function Customer360Page() {
   return (
       <div className="wc-module space-y-4">
       <ModuleHeader
-        eyebrow="Customer & Vehicle · Master Data"
-        title="Customer 360"
+        eyebrow="Khách hàng và xe"
+        title="Hồ sơ khách 360"
         description="Hồ sơ khách hàng tập trung, tổng hợp xe, hoạt động dịch vụ, giao dịch và quyền lợi từ các đối tác, trạm đã ghi nhận."
         actions={<div className="flex flex-wrap gap-2">
           {returnTo && <Link href={returnTo} className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent" data-testid="link-return-to-station">Quay lại trạm</Link>}
-          <Link href="/customer-vehicle?view=customers" className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent">Customer List</Link>
+          <Link href="/customer-vehicle?view=customers" className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent">Danh sách khách</Link>
         </div>}
       />
       <div className="grid gap-3 xl:grid-cols-[280px_minmax(0,1fr)]">

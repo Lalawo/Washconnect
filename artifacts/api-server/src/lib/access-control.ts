@@ -413,12 +413,22 @@ export const requireActivePortalUser: RequestHandler = async (req, res, next) =>
   }
 };
 
+/** The path as Express routes it: no query, %-escapes decoded; a path that cannot be decoded matches nothing. */
+function requestPath(req: Request) {
+  try {
+    return req.originalUrl.split("?")[0]!.split("/").map((part) => decodeURIComponent(part).replaceAll("/", " ")).join("/");
+  } catch {
+    return "";
+  }
+}
+
 async function branchIdForRequest(req: Request, domain: "branches" | "operations") {
+  const path = requestPath(req);
   if (domain === "branches") {
-    const branchMatch = req.originalUrl.match(/\/branches\/(\d+)(?:\/|$)/);
+    const branchMatch = path.match(/\/branches\/(\d+)(?:\/|$)/i);
     if (branchMatch) return Number(branchMatch[1]);
   } else {
-    const visitMatch = req.originalUrl.match(/\/operations\/visits\/(\d+)/);
+    const visitMatch = path.match(/\/operations\/visits\/(\d+)/i);
     if (visitMatch) {
       const [visit] = await db
         .select({ branchId: washVisitsTable.branchId })
@@ -428,7 +438,7 @@ async function branchIdForRequest(req: Request, domain: "branches" | "operations
       return visit?.branchId ?? -1;
     }
 
-    const serviceMatch = req.originalUrl.match(/\/operations\/services\/(\d+)/);
+    const serviceMatch = path.match(/\/operations\/services\/(\d+)/i);
     if (serviceMatch) {
       const [service] = await db
         .select({ branchId: washServicesTable.branchId })
@@ -439,10 +449,13 @@ async function branchIdForRequest(req: Request, domain: "branches" | "operations
     }
   }
 
-  const fromInput = req.query.branchId ?? (req.body as Record<string, unknown> | undefined)?.branchId;
-  if (fromInput !== undefined && fromInput !== null && fromInput !== "") {
-    const id = Number(fromInput);
-    return Number.isSafeInteger(id) && id > 0 ? id : -1;
+  // Handlers read either place, so both must name the same branch: checking one and acting on the other would skip the scope.
+  const named = [req.query.branchId, (req.body as Record<string, unknown> | undefined)?.branchId]
+    .filter((value) => value !== undefined && value !== null && value !== "");
+  if (named.length) {
+    const ids = new Set(named.map(Number));
+    const [id] = ids;
+    return ids.size === 1 && Number.isSafeInteger(id) && id! > 0 ? id : -1;
   }
 
   return undefined;

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import {
   branchTransactionsTable,
   db,
@@ -7,6 +7,7 @@ import {
   locationsTable,
   machineSessionsTable,
   paymentIntentsTable,
+  paymentWebhookEventsTable,
   washOrdersTable,
   washVisitEventsTable,
   washVisitsTable,
@@ -156,6 +157,9 @@ export async function applyIncomingPayment(tx: Tx, input: IncomingPayment): Prom
   const empty = { visitId: null, branchId: null, branchTransactionId: null, creditId: null };
   if (!input.visitId) return { ...empty, matchStatus: "unmatched", note: "Không tìm thấy mã WC trong nội dung chuyển khoản." };
 
+  // Session before visit, the order every kiosk and queue transaction uses: the other way round can deadlock with them.
+  const [session] = await tx.select().from(machineSessionsTable)
+    .where(eq(machineSessionsTable.visitId, input.visitId)).for("update");
   const [visit] = await tx.select().from(washVisitsTable).where(eq(washVisitsTable.id, input.visitId)).for("update");
   if (!visit) return { ...empty, matchStatus: "unmatched", note: `Không có lượt xe ${input.visitId}.` };
 
@@ -179,14 +183,13 @@ export async function applyIncomingPayment(tx: Tx, input: IncomingPayment): Prom
   if (!order) {
     return { ...empty, visitId: visit.id, branchId: visit.branchId, matchStatus: "unmatched", note: "Lượt xe chưa có đơn." };
   }
-  const [session] = await tx.select().from(machineSessionsTable)
-    .where(eq(machineSessionsTable.visitId, visit.id)).for("update");
 
   await tx.execute(sql`select pg_advisory_xact_lock(${visit.branchId}, 0)`);
 
   const total = Number(order.totalAmount);
+  // The customer may pick cash after sending the transfer: the money still pays this wash unless notes are in the machine.
   const waitingForPayment = order.paymentStatus === "unpaid"
-    && order.paymentMethod === "qr"
+    && (order.paymentMethod === "qr" || (order.paymentMethod === "cash" && session?.cashReceived === 0))
     && visit.status !== "exited"
     && (!session || session.status === "pending_payment");
 
@@ -202,7 +205,7 @@ export async function applyIncomingPayment(tx: Tx, input: IncomingPayment): Prom
       reason: null,
     });
     const now = new Date();
-    await tx.update(washOrdersTable).set({ paymentStatus: "paid" }).where(eq(washOrdersTable.id, order.id));
+    await tx.update(washOrdersTable).set({ paymentStatus: "paid", paymentMethod: "qr" }).where(eq(washOrdersTable.id, order.id));
     if (session) {
       await tx.update(machineSessionsTable).set({
         status: "paid",
@@ -320,11 +323,11 @@ export async function applyCashInserted(
   tx: Tx,
   input: { visitId: number; amount: number; key: string; noteId?: string | null },
 ): Promise<{ status: "accumulating" | "paid" | "credited"; received: number; creditId: string | null } | null> {
+  const [session] = await tx.select().from(machineSessionsTable)
+    .where(eq(machineSessionsTable.visitId, input.visitId)).for("update");
   const [visit] = await tx.select().from(washVisitsTable).where(eq(washVisitsTable.id, input.visitId)).for("update");
   if (!visit) return null;
   const [order] = await tx.select().from(washOrdersTable).where(eq(washOrdersTable.visitId, visit.id)).for("update");
-  const [session] = await tx.select().from(machineSessionsTable)
-    .where(eq(machineSessionsTable.visitId, visit.id)).for("update");
   if (!order || !session) return null;
   await tx.execute(sql`select pg_advisory_xact_lock(${visit.branchId}, 0)`);
   const total = Math.round(Number(order.totalAmount));
@@ -404,4 +407,17 @@ export async function creditUnusedCash(
     reason: "underpayment", note: `Đã đưa ${session.cashReceived} tiền mặt nhưng lượt bị hủy trước khi đủ tiền.`,
     customerPhone: session.customerPhone, plateNumber: visit.detectedPlate,
   });
+}
+
+/** Transfers that name no visit: in this branch, or in the bank account this station shows on its QR. */
+export function stationTransfers(location: Pick<typeof locationsTable.$inferSelect, "developmentProfile">, branchId: number) {
+  const account = readBankQr(location.developmentProfile)?.accountNumber.replace(/\s/g, "");
+  return and(
+    eq(paymentWebhookEventsTable.matchStatus, "unmatched"),
+    eq(paymentWebhookEventsTable.direction, "in"),
+    or(
+      eq(paymentWebhookEventsTable.branchId, branchId),
+      account ? and(isNull(paymentWebhookEventsTable.branchId), sql`regexp_replace(${paymentWebhookEventsTable.accountNumber}, '\\s', '', 'g') = ${account}`) : undefined,
+    ),
+  );
 }
