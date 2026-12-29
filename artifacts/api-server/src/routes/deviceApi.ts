@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
 import {
   anprEventsTable,
   anprReviewDecisionsTable,
@@ -74,10 +74,12 @@ import {
 import {
   bayQueueSettings,
   bayTakes,
+  CALL_TIMEOUT_MS,
   closeIfVisitEnded,
   dispatchStation,
   lockSessionById,
   lockSessionRows,
+  MAX_MISSED_CALLS,
   sharedBays,
   stationQueue,
   VEHICLE_TYPES,
@@ -530,6 +532,7 @@ async function deviceVisitView(deviceId: number, visitId: number) {
   return {
     id: visit.id,
     code: transferContentForVisit(visit.id),
+    trackId: session.id,
     status: clientStatus(session, visit),
     outcome: outcome as "completed" | "faulted" | "abandoned" | "timed_out" | null,
     washMode: visit.washMode === "self" ? "self" as const : "automatic" as const,
@@ -1988,6 +1991,80 @@ deviceRouter.post("/commands/:commandId/ack", async (req, res): Promise<void> =>
 });
 
 router.use("/device", deviceRouter);
+
+// ---------------------------------------------------------------------------
+// The customer's own page for one wash, opened from the QR code the kiosk shows after ordering. No sign-in: the random
+// session id is the key, so the page shows nothing about the owner (no name, no phone) and can change nothing.
+// ---------------------------------------------------------------------------
+
+const TRACK_DAYS = 90;
+
+function trackPhase(session: MachineSession, queueState: string | undefined) {
+  if (session.status === "queued") return queueState === "held" ? "held" as const : "waiting" as const;
+  if (session.status === "paid") return "called" as const;
+  if (session.status === "washing") return "washing" as const;
+  if (session.status === "completed") return "done" as const;
+  if (["faulted", "abandoned"].includes(session.status)) return "problem" as const;
+  return session.status === "cancelled" ? "cancelled" as const : "unpaid" as const;
+}
+
+router.get("/public/washes/:trackId", async (req, res): Promise<void> => {
+  const trackId = req.params.trackId ?? "";
+  const find = async () => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(trackId)
+    ? (await db.select({ session: machineSessionsTable, visit: washVisitsTable, order: washOrdersTable, location: locationsTable, bayName: locationBaysTable.bayName })
+      .from(machineSessionsTable)
+      .innerJoin(washVisitsTable, eq(washVisitsTable.id, machineSessionsTable.visitId))
+      .innerJoin(washOrdersTable, eq(washOrdersTable.id, machineSessionsTable.orderId))
+      .innerJoin(locationsTable, eq(locationsTable.id, machineSessionsTable.locationId))
+      .leftJoin(locationBaysTable, eq(locationBaysTable.id, machineSessionsTable.bayId))
+      .where(and(eq(machineSessionsTable.id, trackId), gt(machineSessionsTable.createdAt, new Date(Date.now() - TRACK_DAYS * 86_400_000))))
+      .limit(1))[0]
+    : undefined;
+  let row = await find();
+  if (row?.session.kioskDeviceId && ["queued", "paid"].includes(row.session.status)) {
+    await moveQueue(row.session.locationId);
+    row = await find();
+  }
+  if (!row) {
+    fail(res, 404, "NOT_FOUND", "Không tìm thấy lượt rửa này.");
+    return;
+  }
+  const { session, visit, order, location } = row;
+  const [queue, steps, credits] = await Promise.all([
+    queueView(session),
+    loadSteps(db, session.id),
+    db.select({ amount: kioskCreditsTable.amount, reason: kioskCreditsTable.reason, status: kioskCreditsTable.status })
+      .from(kioskCreditsTable).where(and(eq(kioskCreditsTable.visitId, visit.id), ne(kioskCreditsTable.status, "void"))).orderBy(asc(kioskCreditsTable.createdAt)),
+  ]);
+  const now = new Date();
+  const phase = trackPhase(session, queue?.state);
+  res.json({
+    serverTime: now.toISOString(),
+    code: transferContentForVisit(visit.id),
+    phase,
+    station: { name: location.locationName, hotline: location.contactPhone || null },
+    plateNumber: visit.plateNumber.startsWith("KIOSK-") ? null : visit.detectedPlate ?? visit.plateNumber,
+    vehicleType: visit.vehicleType,
+    washMode: visit.washMode === "self" ? "self" : "automatic",
+    packageName: order.services[0]?.name ?? null,
+    amount: Math.round(Number(order.totalAmount)),
+    paidAt: session.paidAt?.toISOString() ?? null,
+    paidMethod: session.paidMethod,
+    ticket: queue?.ticket ?? null,
+    position: phase === "waiting" ? queue?.position ?? null : null,
+    etaMinutes: phase === "waiting" ? queue?.etaMinutes ?? null : null,
+    bayName: ["called", "washing", "done", "problem"].includes(phase) ? row.bayName : null,
+    /** Only a car called from the shared queue can lose its turn. */
+    callEndsAt: phase === "called" && session.kioskDeviceId && session.calledAt ? new Date(session.calledAt.getTime() + CALL_TIMEOUT_MS).toISOString() : null,
+    lastCall: phase === "called" && session.missedCalls >= MAX_MISSED_CALLS - 1,
+    startedAt: session.startedAt?.toISOString() ?? null,
+    plannedSeconds: session.plannedSeconds,
+    endedAt: session.endedAt?.toISOString() ?? null,
+    currentStep: currentStepNo(steps),
+    steps: stepViews(steps, now).map((step) => ({ no: step.sequenceNo, name: step.stageName })),
+    credits: credits.map((credit) => ({ ...credit, amount: Math.round(Number(credit.amount)) })),
+  });
+});
 
 // ---------------------------------------------------------------------------
 // Bank balance-change webhooks (public; authenticated by gateway secret)

@@ -34,9 +34,11 @@
   const app = window.App = {
     st, live: true, full: false, get S() { return st.S; }, esc, money, hm, hms, mmss, L, W, btn, act: {},
     appLink: () => st.S.ownerInfo === 'off' ? '' : location.origin + '/sign-up',
-    /** Mã QR thật: đường tới App, hoặc mã trả tiền Washconnect vừa cấp. */
+    /** Trang theo dõi lượt rửa trên điện thoại của khách. Mã nằm sau dấu # nên không vào nhật ký máy chủ web. */
+    trackLink: (o) => o && o.track ? new URL('theo-doi.html#' + o.track, location.href).href : '',
+    /** Mã QR thật: đường tới App, trang theo dõi, hoặc mã trả tiền Washconnect vừa cấp. */
     qr(seed) {
-      const o = st.orderOf(st.k.sid), p = o && st.current(o), text = seed.startsWith('app') ? app.appLink() : p && p.qr;
+      const o = st.orderOf(st.k.sid), p = o && st.current(o), text = seed.startsWith('app') ? app.appLink() : seed.startsWith('track') ? app.trackLink(o) : p && p.qr;
       if (!text) return `<div class="ticket">${esc((o && o.code) || '')}<small>Mã đơn của quý khách</small></div>`;
       const q = qrcode(0, 'M'); q.addData(text, 'Byte'); q.make(); const n = q.getModuleCount(); let d = '';
       for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;

@@ -301,7 +301,7 @@ test("web kiosk in a shared station: sells, shows the ticket and the bay, then s
   assert.equal(first.machine, "B2");
   kiosk.tick(3000);
   assert.equal(kiosk.k.step, "follow");
-  for (let i = 0; i < 4; i++) kiosk.tick(5000);
+  for (let i = 0; i < 7; i++) kiosk.tick(5000);
   assert.equal(kiosk.k.step, "welcome", "the screen is free for the next car while the first one still waits");
   const second = await sell();
   assert.equal(second.status, "QUEUED");

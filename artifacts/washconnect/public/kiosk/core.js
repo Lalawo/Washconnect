@@ -241,6 +241,10 @@
     /** Hồ sơ xe theo biển số: loại xe, chủ xe, gói lần trước. Lần sau camera đọc lại biển là nhớ ngay. */
     vehicle(plate) { return this.S.vehicles.find((x) => x.plate === key(plate)) || null; }
     remember(plate) { let v = this.vehicle(plate); if (!v) { v = { plate: key(plate), group: null, owner: null, last: null }; this.S.vehicles.push(v); } return v; }
+    /** Khách bấm Đúng, rửa ngay: biển số đã đúng, không điền thông tin lần này. */
+    quick(code) { const k = this.kiosk(code), s = this.session(k.sid); if (k.step !== 'found' || !s) return; s.skipped = true; this.log(k.code, 'Khách chưa để lại thông tin', k.sid); this.confirmPlate(code); }
+    /** Khách còn đứng ở kiosk: tính lại thời gian chờ. */
+    stay(code) { this.kiosk(code).idle = 0; }
     skipJoin(code) { const k = this.kiosk(code); this.session(k.sid).skipped = true; this.log(k.code, 'Khách chưa để lại thông tin', k.sid); this.go(k, 'service'); }
     /** Xe quen: mua lại đúng gói lần trước, giá theo cấu hình hiện tại. */
     again(code) {
@@ -635,6 +639,6 @@
     return S;
   }
 
-  const api = { Station, fresh, seeded, GROUPS, METHODS, STATUS, ROLES, SAMPLES, PAID_ACTIVE, PAY_MS, FOUND_MS, tone, title, plateOk, plateText, maskName, key, clone };
+  const api = { Station, fresh, seeded, GROUPS, METHODS, STATUS, ROLES, SAMPLES, PAID_ACTIVE, PAY_MS, FOUND_MS, IDLE_MS, tone, title, plateOk, plateText, maskName, key, clone };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof window !== 'undefined' ? window : null);
