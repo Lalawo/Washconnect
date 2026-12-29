@@ -21,7 +21,7 @@
     METHOD_NOT_AVAILABLE: 'Cách trả tiền này đang tạm ngưng. Mời quý khách chọn cách khác.', PROVIDER_ERROR: 'Ví điện tử chưa phản hồi. Mời quý khách chọn cách khác.', CASH_IN_PROGRESS: 'Máy đã nhận một phần tiền mặt. Mời quý khách gọi nhân viên.',
   };
   const OFFLINE = 'Kiosk đang mất mạng. Mời quý khách thử lại sau giây lát hoặc gọi nhân viên.';
-  const JOIN_MS = 240000, DONE_MS = 15000;
+  const JOIN_MS = 240000, DONE_MS = 20000, READ_MS = 6000, TICKET_MS = 30000;
   const uuid = () => root.crypto && root.crypto.randomUUID ? root.crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16));
 
   class ApiError extends Error { constructor(status, code, message) { super(message || code); this.status = status; this.code = code; } }
@@ -83,7 +83,7 @@
     alert() {}
 
     // ---------- Cấu hình ----------
-    async loadConfig() { const c = await this.api('GET', '/config'); this.applyConfig(c); return c; }
+    async loadConfig() { const c = await this.api('GET', '/config'); this.applyConfig(c); if (this.shared) await this.watchBoard().catch(() => {}); return c; }
     applyConfig(c) {
       const S = this.S, first = !this.cfgNow, changed = !first && this.cfgNow.configVersion !== c.configVersion; this.cfgNow = c;
       const shared = !!c.station && c.station.mode === 'shared'; S.model = shared ? 2 : 1;
@@ -92,9 +92,9 @@
       S.config = {
         version: 1, at: S.clock, welcome: S.config.welcome, methods: {},
         services: c.packages.filter((p) => GROUP_OF[p.vehicleType] && p.price > 0).map((p) => {
-          const w = flow(p), sec = p.durationSeconds || (w && w.totalSeconds) || 600, steps = p.steps.length ? p.steps : w ? w.stages.map((s) => s.stageName) : [];
-          return { code: p.id, group: GROUP_OF[p.vehicleType], name: p.name, mode: self ? 'self' : 'auto', price: p.price, promo: 0, min: Math.max(1, Math.round(sec / 60)), sec, desc: p.description || '', cond: '', steps: steps.length ? steps : ['Đang rửa'], stepSec: !p.steps.length && w && w.stages.every((x) => x.targetSeconds > 0) ? w.stages.map((x) => x.targetSeconds) : null };
-        }),
+          const w = flow(p), known = p.durationSeconds || (w && w.totalSeconds) || 0, sec = known || 600, steps = p.steps.length ? p.steps : w ? w.stages.map((s) => s.stageName) : [];
+          return { code: p.id, group: GROUP_OF[p.vehicleType], name: p.name, mode: self ? 'self' : 'auto', price: p.price, promo: 0, min: Math.max(1, Math.round(sec / 60)), sec, timed: known > 0, desc: p.description || '', cond: '', steps: steps.length ? steps : ['Đang rửa'], stepSec: !p.steps.length && w && w.stages.every((x) => x.targetSeconds > 0) ? w.stages.map((x) => x.targetSeconds) : null };
+        }).sort((a, b) => a.price - b.price),
       };
       Object.keys(Core.METHODS).forEach((m) => { delete Core.METHODS[m]; });
       c.payment.methods.forEach((w) => { const m = METHOD_OF[w]; if (m) { Core.METHODS[m] = LABELS[m]; S.config.methods[m] = true; } });
@@ -115,17 +115,23 @@
     // ---------- Camera và hồ sơ xe ----------
     /** Lần đọc mới nhất chưa phục vụ. tap = khách chạm bắt đầu nên nhận cả lần đọc cũ hơn hoặc đã hiện trước đó. */
     async watchCamera(tap) {
-      const k = this.k; if (k.step !== 'welcome' || k.paused) return false;
+      const k = this.k; if (k.step !== 'welcome' && !this.unread() || k.paused || this.closed) return false;
       const { detection: d } = await this.api('GET', '/anpr/latest?maxAgeSeconds=' + (tap ? 300 : 180));
-      if (!d || k.step !== 'welcome' || (!tap && this.S.handled.includes(d.eventId))) return false;
+      const empty = this.unread(); if (!d || k.step !== 'welcome' && !empty || (!tap && this.S.handled.includes(d.eventId))) return false;
+      if (empty) { this.endSession(empty, 'Camera vừa đọc được biển số'); k.sid = null; k.step = 'welcome'; }
       this.S.handled = this.S.handled.filter((x) => x !== d.eventId).concat(d.eventId).slice(-50);
       const cat = GROUP_OF[String(d.vehicleCategory || '').toLowerCase()], one = this.S.groups.length === 1 ? this.S.groups[0] : null, g = cat || one;
       this.arrive(k.code, { plate: d.plateNumber, conf: Math.round(d.confidence), group: g || '4W', sure: !!g });
       const s = this.session(k.sid); if (s) { s.eventId = d.eventId; s.doubt = d.needsConfirmation; if (this.S.ownerInfo === 'off') s.skipped = true; this.learn(s, d); }
       return true;
     }
+    /** Khách đã chạm bắt đầu mà camera chưa đọc kịp và khách cũng chưa gõ gì: vẫn nhận lần đọc tới sau. */
+    unread() { const k = this.k, s = this.session(k.sid); return s && !s.plate && (k.step === 'detecting' || k.step === 'typePlate' && !k.buf) ? s : null; }
+    /** Không còn khoang nào chạy được thì không mời khách vào. */
+    get closed() { return this.S.machines.every((m) => m.status === 'error' || m.status === 'paused'); }
+    startManual(code) { super.startManual(code); if (this.k.step === 'detecting') this.k.wait = READ_MS; }
     async come() {
-      const k = this.k; if (k.step !== 'welcome' || k.paused || this.coming) return;
+      const k = this.k; if (k.step !== 'welcome' || k.paused || this.closed || this.coming) return;
       this.coming = true; try { if (!await this.watchCamera(true)) this.startManual(k.code); } catch (e) { this.startManual(k.code); } finally { this.coming = false; }
       const s = this.session(k.sid); if (s && this.S.ownerInfo === 'off') s.skipped = true;
     }
@@ -177,7 +183,7 @@
       k.busy = true; this.go(k, 'pay'); this.save();
       try {
         await this.flushOut();                                                                      // Lệnh hủy lượt trước phải tới máy chủ trước, nếu không khoang vẫn bị coi là bận
-        if (!o.visit) { const v = await this.open(s, o); o.visit = v.id; o.code = v.code; this.save(); }
+        if (!o.visit) { const v = await this.open(s, o); o.visit = v.id; o.code = v.code; o.track = v.trackId || ''; this.save(); }
         if (!here()) return this.cancelVisit(o, 'customer_cancelled');
         const p = await this.api('POST', `/visits/${o.visit}/payment-intents`, { method: WIRE_OF[method] }, uuid());
         if (!here()) return;
@@ -241,10 +247,12 @@
       const left = b.entries.filter((e) => codes.includes(e.bayCode)).reduce((n, e) => n + Math.max(60, sec(e) - (e.startedAt ? (this.S.clock - Date.parse(e.startedAt)) / 1000 : 0)), 0);
       return Math.max(1, Math.ceil((left + wait.reduce((n, e) => n + sec(e), 0)) / own.length / 60));
     }
+    /** Chưa biết hàng chờ lúc này (vừa mở trang, vừa mất mạng) thì không hứa với khách là vào rửa ngay. */
+    get unsure() { return this.shared && Date.now() - (this.boardAt || 0) > 15000; }
     /** Khoang trống, đang rửa, tạm ngưng và số xe chờ của cả trạm, để màn hình chào và màn hình chọn gói nói đúng tình hình. */
     async watchBoard() {
       if (!this.shared || !['welcome', 'found', 'plate', 'join', 'service'].includes(this.k.step)) return;
-      const b = await this.api('GET', '/queue'); this.board = b; this.S.waiting = b.entries.filter((e) => e.state === 'waiting').length;
+      const b = await this.api('GET', '/queue'); this.board = b; this.boardAt = Date.now(); this.S.waiting = b.entries.filter((e) => e.state === 'waiting').length;
       b.bays.forEach((x) => { const m = this.machine(x.code); if (m) { m.status = x.status === 'stopped' ? 'paused' : 'idle'; m.taken = x.status !== 'free'; } });   // Lượt rửa ở khoang do máy của khoang giữ, kiosk chỉ cần biết khoang có xe hay không
     }
     /** Số thứ tự, vị trí chờ và khoang được mời đều lấy từ Washconnect nên mọi kiosk và bảng gọi số luôn khớp nhau. */
@@ -285,6 +293,8 @@
 
     // ---------- Kiosk ----------
     help(code) { const k = this.kiosk(code), o = this.orderOf(k.sid); if (k.help) return; k.help = true; k.helpAt = this.S.clock; this.event('kiosk.help_requested', o && o.visit, { step: k.step }, { severity: 'warning' }); }
+    /** Trạm nhiều khoang: đủ lâu để khách chụp số thứ tự hoặc quét mã theo dõi rồi mới về màn hình đầu. */
+    go(k, step, wait) { super.go(k, step, step === 'follow' && wait ? TICKET_MS : wait); if (step === 'service' && this.shared && this.cfgNow) this.watchBoard().catch(() => {}); }
     home(k) { super.home(k); k.payMs = 0; k.busy = false; k.joinMs = 0; this.forget(); this.save(); }
     /** Khách đi rồi thì xóa tên, số điện thoại và lượt cũ khỏi máy. Washconnect đã giữ bản chính. */
     forget() {
@@ -330,7 +340,7 @@
       k.err = '';
     }
   }
-  LiveStation.VERSION = 'kiosk-web 1.2.0';
+  LiveStation.VERSION = 'kiosk-web 1.3.0';
   LiveStation.blank = blank;
   if (typeof module !== 'undefined' && module.exports) module.exports = LiveStation; else root.LiveStation = LiveStation;
 })(typeof window !== 'undefined' ? window : globalThis);

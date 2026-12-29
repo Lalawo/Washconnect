@@ -397,3 +397,29 @@ test("a camera clock running ahead cannot pin an old plate on the kiosk", async 
   await read("59F22222", new Date());
   assert.equal((await as("k2", "/anpr/latest")).body.detection.plateNumber, "59F22222");
 });
+
+test("a customer can follow one wash from the kiosk's QR code without signing in", async () => {
+  const created = await order("k2");
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const track = () => http(`/api/public/washes/${created.body.trackId}`);
+  const visitId = created.body.id as number;
+  let page = await track();
+  assert.equal(page.status, 200);
+  assert.deepEqual([page.body.phase, page.body.amount, page.body.paidAt, page.body.code], ["unpaid", 50000, null, created.body.code]);
+  await transfer(created.body.code);
+  page = await track();
+  assert.equal(page.body.phase, "called");
+  assert.equal(page.body.callEndsAt, null, "only a shared queue can pass a called car over");
+  assert.equal(page.body.paidMethod, "vietqr");
+  await send("k2", "wash.started", visitId);
+  assert.equal((await track()).body.phase, "washing");
+  await send("k2", "wash.faulted", visitId, randomUUID(), { errorCode: "E01" });
+  page = await track();
+  assert.equal(page.body.phase, "problem");
+  assert.deepEqual(page.body.credits, [{ amount: 50000, reason: "faulted", status: "open" }]);
+  assert.doesNotMatch(JSON.stringify(page.body), /phone|customer|sessionId|branch/i);
+  assert.equal((await http(`/api/public/washes/${randomUUID()}`)).status, 404);
+  assert.equal((await http(`/api/public/washes/${visitId}`)).status, 404, "a visit number is no key");
+  await db.update(machineSessionsTable).set({ createdAt: new Date(Date.now() - 91 * 86_400_000) }).where(eq(machineSessionsTable.visitId, visitId));
+  assert.equal((await track()).status, 404, "the page closes after 90 days");
+});

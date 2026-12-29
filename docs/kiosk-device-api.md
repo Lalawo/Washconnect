@@ -166,3 +166,9 @@ Hàng chờ chung: `pnpm --filter @workspace/api-server run test:station-queue`.
 - Gửi lại cùng `eventId` là an toàn: sự kiện đã nhận không bị tính hai lần, sự kiện từng bị từ chối sẽ được xét lại theo trạng thái hiện tại.
 - Giờ gửi lên muộn hơn giờ máy chủ được tính bằng giờ máy chủ.
 - Thiết bị từng kết nối mà im lặng quá 5 phút được coi là mất kết nối, và khoang của máy đó không được mời xe vào.
+
+## Trang theo dõi của khách
+
+Lượt rửa trả về `trackId`. Kiosk đổi `trackId` thành mã QR mở trang `/washconnect/kiosk/theo-doi.html#<trackId>` để khách xem số thứ tự, khoang được mời, biên nhận và khoản tiền trạm đang giữ.
+
+Trang gọi `GET /api/public/washes/{trackId}`, không cần đăng nhập. API này chỉ đọc, không trả tên hay số điện thoại, và ngừng trả lời sau 90 ngày. `phase` gồm `unpaid`, `waiting`, `called`, `held`, `washing`, `done`, `problem`, `cancelled`. `callEndsAt` chỉ có ở trạm dùng hàng chờ chung.
