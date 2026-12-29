@@ -454,7 +454,11 @@
       const c = this.customer(o.customerId); if (c) { o.points = Math.floor((o.total + o.wallet) / 10000); c.points += o.points; this.tell(o.kiosk, `Rửa xong ${plateText(o.plate)}, cộng ${o.points} điểm vào App`); }
       this.log(by || m.code, 'Rửa xong', o.id);
     }
-    washStep(w) { const o = this.order(w.orderId), n = o.service.steps.length || 1; return Math.min(n - 1, Math.floor((1 - w.left / w.total) * n)); }
+    washStep(w) {
+      const o = this.order(w.orderId), n = o.service.steps.length || 1, t = o.service.stepSec, past = 1 - w.left / w.total;
+      if (!t || t.length !== n) return Math.min(n - 1, Math.floor(past * n));                       // Quy trình không ghi thời gian từng bước thì chia đều
+      let at = past * t.reduce((a, b) => a + b, 0), i = 0; while (i < n - 1 && at >= t[i]) at -= t[i++]; return i;
+    }
     breakMachine(mcode) {
       const m = this.machine(mcode), o = m.orderId && this.order(m.orderId);
       if (m.status === 'error') return;

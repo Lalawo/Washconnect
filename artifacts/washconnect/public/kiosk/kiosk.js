@@ -3,40 +3,42 @@
   'use strict';
   const C = window.Core, G = C.GROUPS;
   const A = () => window.App;
-  const STEPS = ['Nhận diện xe', 'Dịch vụ', 'Thanh toán', 'Rửa xe', 'Xe ra'];
+  const STEPS = ['Nhận diện', 'Dịch vụ', 'Thanh toán', 'Rửa xe', 'Xong'];
   const plate = (p, two) => { const t = C.plateText(p), m = t.match(/^(\S+) (\S+)$/); return p ? `<div class="plate${m ? ' p2' : ''}">${m ? `<span>${A().esc(m[1])}</span><span>${A().esc(m[2])}</span>` : A().esc(t)}</div>` : '<div class="plate none">Chưa rõ biển số</div>'; };
 
   // ---------- Hình vẽ ----------
-  const CAR = '<g><path d="M40 150c0-22 14-30 42-34l38-40c8-8 18-12 30-12h96c14 0 24 4 32 13l34 38 34 6c18 4 26 14 26 30v22a8 8 0 0 1-8 8H48a8 8 0 0 1-8-8z" fill="#f4f7fb"/><path d="M40 158h332v15a8 8 0 0 1-8 8H48a8 8 0 0 1-8-8z" fill="#c9d3df"/><path d="M132 86c5-5 11-8 19-8h36v36H105zM199 78h45c9 0 15 3 21 9l24 27h-90z" fill="#24405f"/><path d="M352 134h18c2 5 2 10 2 14h-14c-6 0-8-8-6-14z" fill="#ffd100"/><path d="M42 134h14v13H40c0-5 0-9 2-13z" fill="#c81e1e"/><circle cx="110" cy="180" r="27" fill="#15202b"/><circle cx="110" cy="180" r="13" fill="#9fb0c3"/><circle cx="304" cy="180" r="27" fill="#15202b"/><circle cx="304" cy="180" r="13" fill="#9fb0c3"/></g>';
-  const BIKE = '<g transform="translate(40 6)"><circle cx="70" cy="168" r="32" fill="none" stroke="#15202b" stroke-width="13"/><circle cx="258" cy="168" r="32" fill="none" stroke="#15202b" stroke-width="13"/><path d="M58 122c6-20 24-30 46-30h62c12 0 18 6 20 16l5 24h26l-12-66 24-6 8 40c22 6 34 22 38 46l-28 6c-6-14-16-22-30-22l-4 30H122c-4-24-34-36-64-38z" fill="#f4f7fb"/><path d="M122 160h91l3-22h-78c-8 4-14 12-16 22z" fill="#c9d3df"/><path d="M62 92c26-12 74-14 112-6l4 12H66z" fill="#24405f"/><path d="M196 62l34-12 4 12-34 12z" fill="#15202b"/><circle cx="240" cy="84" r="11" fill="#ffd100"/></g>';
-  const TRUCK = '<g><rect x="20" y="42" width="236" height="122" rx="5" fill="#f4f7fb"/><rect x="20" y="138" width="236" height="26" fill="#c9d3df"/><path d="M264 74h62c8 0 13 3 17 10l28 44v46H264z" fill="#dfe9f5"/><path d="M282 88h40l24 38h-64z" fill="#24405f"/><path d="M356 146h15v14h-15z" fill="#ffd100"/><circle cx="72" cy="180" r="26" fill="#15202b"/><circle cx="72" cy="180" r="12" fill="#9fb0c3"/><circle cx="134" cy="180" r="26" fill="#15202b"/><circle cx="134" cy="180" r="12" fill="#9fb0c3"/><circle cx="312" cy="180" r="26" fill="#15202b"/><circle cx="312" cy="180" r="12" fill="#9fb0c3"/></g>';
-  const vehicle = (g) => g === '2W' ? BIKE : g === '10W' ? TRUCK : CAR;
-  const icon = (g) => `<svg class="veh" viewBox="0 0 412 212" aria-hidden="true">${vehicle(g)}</svg>`;
-  /** Ảnh của gói: lấy theo cấu hình Washconnect, gói chưa chọn ảnh thì lấy theo loại xe và cách rửa. */
+  const icon = (g) => window.Scene.icon(g);
+  /** Kiểu hình của gói, dùng ở bảng quản lý và App. Hình vẽ sẵn trong máy nên không cần tệp ảnh. */
   const PICS = { 'w2w-01': 'Xe máy, tự rửa', 'w2w-02': 'Xe máy, máy rửa', 'w4w-01': 'Ô tô, tự rửa', 'w4w-02': 'Ô tô, giàn chổi', 'w4w-03': 'Ô tô, phủ bọt', 'w4w-04': 'Ô tô, chăm sóc kỹ' };
+  const LOOK = { 'w2w-01': ['2W', 'self', .5], 'w2w-02': ['2W', 'auto', .5], 'w4w-01': ['4W', 'self', .5], 'w4w-02': ['4W', 'auto', 0], 'w4w-03': ['4W', 'auto', 1], 'w4w-04': ['4W', 'self', 1] }, thumbs = {};
   const pic = (x) => { const c = String(x.img || x.code || '').toLowerCase(); return PICS[c] ? c : x.group === '2W' ? (x.mode === 'self' ? 'w2w-01' : 'w2w-02') : x.mode === 'self' ? 'w4w-01' : 'w4w-02'; };
-  const photo = (id, cls) => `<img class="${cls || ''}" src="anh-${id}.jpg" alt="${PICS[id]}">`;
-  /** Hình từ camera ANPR: đầu xe (hoặc đuôi xe máy) với đúng biển số vừa đọc và khung nhận diện. */
-  function anpr(k, s) {
-    const { esc, S } = A(), g = s.group || s.guess, t = C.plateText(s.plate), two = t.split(' '), done = k.step === 'found', r = S.reads.find((x) => x.cam === k.cam), at = new Date(r ? r.at : s.at);
-    const txt = (x, y, v, z) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="'Bien so',sans-serif" font-weight="700" font-size="${z}" fill="#10181f">${esc(v)}</text>`;
-    const bike = g === '2W', box = bike ? [214, 128, 112, 84] : [186, 172, 168, 50];
-    const lab = !s.plate ? '' : bike ? txt(270, 163, two[0], 34) + txt(270, 202, two[1] || '', 34) : txt(270, 211, t, 38);
-    const body = bike ? '<path d="M206 60h128l-14 36H220z" fill="#26343f"/><circle cx="180" cy="66" r="16" fill="#0d151b"/><circle cx="360" cy="66" r="16" fill="#0d151b"/><path d="M226 94h88l18 34H208z" fill="#b3202a"/><rect x="236" y="102" width="68" height="16" rx="8" fill="#ff5a4d"/><rect x="244" y="206" width="52" height="58" rx="16" fill="#0a1015"/>'
-      : `<path d="M${g === '10W' ? '150 20h240l14 80H136z' : '188 44h164c12 0 20 5 26 16l28 48H134l28-48c6-11 14-16 26-16z'}" fill="#d9e2ea"/><path d="M${g === '10W' ? '164 32h212l8 58H156z' : '194 56h152c8 0 13 3 17 10l20 38H157l20-38c4-7 9-10 17-10z'}" fill="#22313c"/><path d="M118 108h304c14 0 22 10 22 26v82c0 10-6 16-16 16H112c-10 0-16-6-16-16v-82c0-16 8-26 22-26z" fill="#e8eef3"/><path d="M186 124h168v36H186z" fill="#17222b"/><path d="M186 136h168M186 148h168" stroke="#40525f" stroke-width="3"/><path d="M110 128h58l-8 26h-50zM430 128h-58l8 26h50z" fill="#fff3b0"/><path d="M96 200h348v22H96z" fill="#c4d0da"/><rect x="112" y="230" width="48" height="26" rx="6" fill="#0a1015"/><rect x="380" y="230" width="48" height="26" rx="6" fill="#0a1015"/>`;
-    const [x, y, w, h] = box, c = done ? '#3ddc84' : '#ffc91f', m = 12;
-    return `<aside class="hero cam"><svg viewBox="0 0 540 270" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Hình camera chụp biển số ${esc(t)}"><path fill="#3b4a55" d="M0 0h540v270H0z"/><path fill="#55656f" d="M0 176h540v94H0z"/><path d="M60 270l90-94M480 270l-90-94" stroke="#ffc91f" stroke-width="7"/>${body}<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="#fff" stroke="#10181f" stroke-width="3"/>${lab}
-      <path d="M${x - m} ${y + 10}v-${10 + m}h26M${x + w + m} ${y + 10}v-${10 + m}h-26M${x - m} ${y + h - 10}v${10 + m}h26M${x + w + m} ${y + h - 10}v${10 + m}h-26" fill="none" stroke="${c}" stroke-width="5"${done ? '' : ' class="blink"'}/></svg>
-      <b class="flag${done ? ' ok' : ''}">${done ? 'Đã đọc biển số' : 'Camera đang đọc biển số'}</b><span class="camid">${k.cam}, ${at.toLocaleTimeString('vi-VN')}${done && s.source === 'ANPR' ? `, rõ ${s.conf}%` : ''}</span></aside>`;
+  const photo = (id, cls) => { const [group, mode, foam] = LOOK[id]; thumbs[id] = thumbs[id] || window.Scene.img({ group, mode, foam, state: 'wash' }); return `<img class="${cls || ''}" src="${thumbs[id]}" alt="${PICS[id]}">`; };
+  /** Kiểu rửa duy nhất của nhóm xe này, để vẽ đúng khoang. Trạm bán cả hai kiểu thì theo gói đang chọn. */
+  const modeOf = (k, s) => { const of = A().st.offers(k), x = of.find((y) => y.s.code === k.sel) || of[0]; return x ? x.s.mode : 'auto'; };
+  /** Khung hình phía trên: khoang rửa thật với xe và biển số của khách. */
+  function stage(k, s, o) {
+    const { st, S } = A(), g = s && (s.group || s.guess), base = { group: g === 'OTHER' ? '4W' : g, plate: s && s.plate ? C.plateText(s.plate) : '' }, bay = S.model === 1 ? S.machines[0].name : '';
+    let v = null, flag = '', cls = '';
+    if (k.step === 'welcome') { const m = S.machines[0], busy = S.model === 1 && ['washing', 'called'].includes(m.status), one = A().st.cfg(k).services[0]; v = { state: busy ? 'wait' : 'empty', name: bay || S.station.name, mode: one ? one.mode : 'auto' }; }
+    else if (k.step === 'detecting') { v = { state: 'scan', group: base.group, bare: true, name: 'Camera nhận diện biển số' }; }
+    else if (k.step === 'found') { v = { ...base, state: 'ok', bare: true, name: 'Camera nhận diện biển số' }; flag = 'Đã đọc biển số'; cls = 'ok'; }
+    else if (['service', 'order'].includes(k.step)) { const mode = o ? o.service.mode : modeOf(k, s); v = { ...base, state: 'ready', name: bay || S.station.name, mode }; }
+    else if (k.step === 'elsewhere') v = { ...base, state: 'wait', bare: true, name: S.station.name };
+    else if (o && k.step === 'paid') v = { ...base, state: 'ready', mode: o.service.mode, name: bay || S.station.name };
+    else if (o && k.step === 'follow') {
+      const m = st.machine(o.machine), name = (m && m.name) || bay || S.station.name, w = st.wash(o.id), n = w ? st.washStep(w) : 0, all = o.service.steps.length || 1, mode = o.service.mode;
+      if (o.status === 'IN_PROGRESS') { const t = (o.service.steps[n] || '').toLowerCase(), soap = /bọt|xà phòng|foam|phủ/.test(t), late = (n + 1) / all; v = { ...base, state: 'wash', mode, name, foam: soap ? 1 : /chổi|cọ|lau/.test(t) ? .6 : /xả|nước|sấy|hoàn tất|khô/.test(t) || late > .7 ? 0 : .3, still: /vị trí|hoàn tất/.test(t), water: !/sấy|khô/.test(t) }; }
+      else if (o.status === 'ASSIGNED') { v = { state: 'empty', mode, name }; flag = 'Tới lượt quý khách'; }
+      else if (['COMPLETED', 'CLOSED'].includes(o.status)) { v = { ...base, state: 'done', mode, name }; }
+      else if (o.status === 'DEVICE_ERROR' || st.stuck(o)) { v = { ...base, state: 'wait', mode, name }; flag = 'Khoang tạm dừng'; cls = 'bad'; }
+    }
+    return v ? `<div class="stage">${window.Scene.svg(v)}${flag ? `<b class="flag ${cls}">${flag}</b>` : ''}</div>` : '';
   }
-  function hero(k, s, o) {
-    if (['detecting', 'found'].includes(k.step)) return anpr(k, s);
-    const g = s && (s.group || s.guess), id = o ? pic(o.service) : g === '2W' ? 'w2w-01' : 'w4w-01';
-    const t = !o ? '' : { QUEUED: 'Đang chờ tới lượt', ASSIGNED: 'Tới lượt quý khách', IN_PROGRESS: 'Đang rửa', COMPLETED: 'Đã rửa xong', CLOSED: 'Hẹn gặp lại' }[o.status];
-    return `<aside class="hero">${photo(id)}${t ? `<b class="flag">${t}</b>` : ''}${s && s.plate ? plate(s.plate) : ''}</aside>`;
-  }
-  /** Mã khách nhìn thấy: khi nối thật là mã lượt của Washconnect, cũng là nội dung chuyển khoản. */
-  const no = (o) => o.code || o.id;
+  /** Lời dặn khi rửa, theo đúng loại xe và cách rửa của gói. */
+  const care = (o) => o.service.mode === 'self' ? 'Nước và bọt tự tắt khi hết giờ.' : o.group === '2W' ? 'Mời quý khách đứng ngoài khoang trong lúc máy chạy.' : 'Mời quý khách ngồi trong xe, đóng kín cửa kính.';
+  const enter = (o) => o.group === '2W' ? 'Dắt xe vào khoang, dựng chân chống giữa, rút chìa khóa rồi bước ra ngoài.' : 'Chạy chậm vào khoang, dừng đúng vị trí, về số P và kéo phanh tay.';
+  /** Mã khách nhìn thấy: khi nối thật là mã lượt của Washconnect, cũng là nội dung chuyển khoản. Chưa được cấp thì chưa hiện mã nào. */
+  const no = (o) => o.code || (A().live ? '' : o.id);
   /** Trang nối Washconnect thật tự cấp mã QR thật (App.qr). Bản thử dùng hình mẫu. */
   function qr(seed) { if (A().qr) return A().qr(seed); let r = 0; for (const c of seed) r = (r * 31 + c.charCodeAt(0)) >>> 0; let d = ''; for (let y = 0; y < 21; y++) for (let x = 0; x < 21; x++) { const f = (a, b) => x >= a && x < a + 7 && y >= b && y < b + 7; r = (r * 1103515245 + 12345) >>> 0; if (!f(0, 0) && !f(14, 0) && !f(0, 14) && !(x > 5 && x < 15 && y > 7 && y < 13) && r >>> 16 & 1) d += `M${x} ${y}h1v1h-1z`; }
     const e = (x, y) => `<path fill-rule="evenodd" d="M${x} ${y}h7v7h-7zM${x + 1} ${y + 1}h5v5h-5zM${x + 2} ${y + 2}h3v3h-3z"/>`;
@@ -50,12 +52,12 @@
   const hello = (c) => /^Khách \d+$/.test(c.name) ? 'Chào quý khách trở lại' : `Xin chào ${A().esc(C.maskName(c.name))}`;
   function perks(c) {
     const { money, esc } = A(), v = c.vouchers.filter((x) => !x.used).length, own = c.app && !c.remote ? [`${c.points} điểm`, c.wallet ? `Ví ${money(c.wallet)}` : '', v ? `${v} voucher` : '', c.pack && c.pack.left ? `Gói còn ${c.pack.left} lượt` : ''].filter(Boolean) : [];
-    return `<p class="perks"><span class="tag ${c.app ? 'yes' : ''}">${c.app ? `Thành viên ${esc(c.tier) || 'mới'}` : 'Đã có hồ sơ'}</span>${own.map((x) => `<span class="tag">${x}</span>`).join('')}</p>`;
+    return c.app || own.length ? `<p class="perks">${c.app ? `<span class="tag yes">Thành viên ${esc(c.tier) || 'mới'}</span>` : ''}${own.map((x) => `<span class="tag">${x}</span>`).join('')}</p>` : '';
   }
   /** Xe quen: mời rửa lại gói lần trước ngay trên màn hình chọn dịch vụ. */
   function again(k, s) {
-    const { st, S, btn, money, esc } = A(), car = st.vehicle(s.plate), last = s.customerId && car && car.last && s.group === car.group && st.offers(k).find((x) => x.s.code === car.last.code && x.open);
-    return last ? `<div class="pick last">${photo(pic(last.s))}<div><small>Lần trước, ngày ${new Date(car.last.at).toLocaleDateString('vi-VN')}</small><b>${esc(last.s.name)}</b>${btn(`Rửa như lần trước, ${money(last.price)}`, 'again|' + k.code)}</div></div>` : '';
+    const { st, btn, money, esc } = A(), car = st.vehicle(s.plate), last = s.customerId && car && car.last && s.group === car.group && st.offers(k).find((x) => x.s.code === car.last.code && x.open);
+    return last ? `<div class="last"><p><small>Lần trước, ngày ${new Date(car.last.at).toLocaleDateString('vi-VN')}</small><b>${esc(last.s.name)}</b></p>${btn(`Rửa như lần trước, ${money(last.price)}`, 'again|' + k.code)}</div>` : '';
   }
   const TONES = [['SAC', 'Sắc'], ['HUYEN', 'Huyền'], ['HOI', 'Hỏi'], ['NGA', 'Ngã'], ['NANG', 'Nặng']];
   function letters(k) {
@@ -65,30 +67,31 @@
   function info(k, s, paid) {
     const { st, btn, esc } = A(), f = st.form(k), ready = f.name.trim().length > 1 && /^0\d{9}$/.test(f.phone), next = f.at === 'name' && f.phone.length < 10;
     const field = (id, label, v, hint) => `<button type="button" class="field${f.at === id ? ' on' : ''}" data-a="field|${k.code}|${id}" aria-pressed="${f.at === id}"><small>${label}</small><b class="${v ? '' : 'hint'}">${esc(v || hint)}</b></button>`;
-    return `<div class="who">${plate(s.plate)}<h1>Thông tin của quý khách</h1></div><div class="fields">${field('name', 'Họ và tên', f.name, 'Nguyễn Văn An')}${field('phone', 'Số điện thoại', f.phone.replace(/^(\d{4})(\d{1,3})(\d*)$/, '$1 $2 $3').trim(), '09xx xxx xxx')}</div>
+    return `<div class="who">${plate(s.plate)}<h1>Thông tin của quý khách</h1>${paid ? '' : btn('Sửa lại', 'back|' + k.code, { cls: 'ghost' })}</div><div class="fields">${field('name', 'Họ và tên', f.name, 'Nguyễn Văn An')}${field('phone', 'Số điện thoại', f.phone.replace(/^(\d{4})(\d{1,3})(\d*)$/, '$1 $2 $3').trim(), '09xx xxx xxx')}</div>
       ${f.at === 'name' ? letters(k) : pad(k)}<p class="soft">Trạm lưu tên, số điện thoại, biển số và loại xe để nhận ra quý khách lần sau và tích điểm.</p>
-      <div class="acts">${next ? btn('Tiếp, nhập số điện thoại', `field|${k.code}|phone`, { cls: 'main', off: f.name.trim().length < 2 }) : btn('Đồng ý và ghi nhận', 'register|' + k.code, { cls: 'main', off: !ready })}${paid ? btn('Quay lại', 'back|' + k.code, { cls: 'ghost' }) : ''}</div>
-      ${paid || !A().appLink() ? '' : `<div class="getapp">${qr('app' + s.plate)}<div><h2>Hoặc tải App để điền</h2><p>Quét mã, điền thông tin trên điện thoại. Kiosk tự đi tiếp khi quý khách đăng ký xong.</p>${btn('Thử: đã đăng ký trong App', 'joinApp|' + k.code, { cls: 'sim' })}</div></div>`}
-      ${paid ? '' : `<div class="acts">${A().S.ownerInfo === 'required' ? '' : btn('Để sau, rửa ngay', 'skip|' + k.code, { cls: 'ghost' })}${btn('Sửa biển số hoặc loại xe', 'back|' + k.code, { cls: 'ghost' })}</div>`}`;
+      <div class="acts">${next ? btn('Tiếp, nhập số điện thoại', `field|${k.code}|phone`, { cls: 'main', off: f.name.trim().length < 2 }) : btn('Đồng ý và ghi nhận', 'register|' + k.code, { cls: 'main', off: !ready })}${paid || A().S.ownerInfo === 'required' ? '' : btn('Để sau, rửa ngay', 'skip|' + k.code, { cls: 'ghost' })}${paid ? btn('Quay lại', 'back|' + k.code, { cls: 'ghost' }) : ''}</div>
+      ${paid || !A().appLink() ? '' : `<div class="getapp">${qr('app' + s.plate)}<div><h2>Hoặc tải App để điền</h2><p>Quét mã, điền thông tin trên điện thoại. Kiosk tự đi tiếp khi quý khách đăng ký xong.</p>${btn('Thử: đã đăng ký trong App', 'joinApp|' + k.code, { cls: 'sim' })}</div></div>`}`;
   }
   const V = {
     welcome(k) {
-      const { st, S, btn, esc } = A(), busy = S.machines.filter((m) => ['washing', 'called'].includes(m.status)).length;
+      const { st, S, btn, esc, money } = A(), all = S.machines.filter((m) => m.status !== 'error' && m.status !== 'paused'), busy = all.filter((m) => m.taken || ['washing', 'called'].includes(m.status)).length, free = all.length - busy;
       if (k.paused) return `<h1>Kiosk đang tạm ngưng</h1><p class="big">${S.model === 2 ? 'Mời quý khách sang làn bên cạnh.' : 'Mời quý khách quay lại sau hoặc gọi nhân viên.'}</p>${k.why ? `<p class="soft">${esc(k.why)}</p>` : ''}`;
-      const w = S.station.name.match(/^(\S+) (.+) (\S+ \S+)$/);
-      return `<div class="hello"><p class="brand">${(w ? w.slice(1) : [S.station.name]).map((x) => `<span>${esc(x)}</span>`).join('')}</p>
-        <div class="start"><h1>${esc(st.cfg(k).welcome)}</h1><p>Dừng xe trước vạch, camera tự đọc biển số.</p>${btn('Chạm để bắt đầu', 'come|' + k.code, { cls: 'go' })}<div class="acts trycar">${btn('Thử: xe đã có thông tin', `come|${k.code}|cu`, { cls: 'sim' })}${btn('Thử: xe chưa có thông tin', `come|${k.code}|moi`, { cls: 'sim' })}</div>
-        <p class="state"><i class="pulse"></i>${S.model === 1 ? (busy ? 'Khoang rửa đang có xe, quý khách vẫn mua được' : 'Khoang rửa đang trống') : A().live ? 'Trạm đang nhận xe' : S.queue.length ? `${S.queue.length} xe đang chờ rửa` : 'Không có xe chờ'}</p></div></div>`;
+      const sell = st.cfg(k).services.filter((x) => x.active !== false && S.sold[x.code] !== false), kinds = Object.keys(G).map((g) => [g, sell.filter((x) => x.group === g).map((x) => st.price(x))]).filter((x) => x[1].length);
+      const state = S.model === 1 ? (busy ? 'Khoang rửa đang có xe, quý khách vẫn mua được' : 'Khoang rửa đang trống') : S.waiting || S.queue.length ? `${S.waiting || S.queue.length} xe đang chờ, ${free} trên ${all.length} khoang trống` : `${free} trên ${all.length} khoang đang trống`;
+      return `<div class="hello"><p class="state"><i class="pulse${busy && !free ? ' busy' : ''}"></i>${state}</p><h1>${esc(st.cfg(k).welcome)}</h1><p class="big">Dừng xe trước vạch, camera tự đọc biển số.</p></div>
+        ${btn('Chạm để bắt đầu', 'come|' + k.code, { cls: 'go' })}
+        <ul class="from">${kinds.map(([g, p]) => `<li>${icon(g)}<span>${G[g]}</span><b>${p.length > 1 && Math.min(...p) < Math.max(...p) ? '<small>từ</small> ' : ''}${money(Math.min(...p))}</b></li>`).join('')}</ul>
+        ${A().live ? '' : `<div class="acts trycar">${btn('Thử: xe đã có thông tin', `come|${k.code}|cu`, { cls: 'sim' })}${btn('Thử: xe chưa có thông tin', `come|${k.code}|moi`, { cls: 'sim' })}</div>`}`;
     },
-    detecting: (k, s) => `<h1>Đang nhận diện biển số</h1><p class="big">Mời quý khách giữ xe đứng yên.</p><div class="scan"><i></i></div>`,
+    detecting: (k, s) => `<h1>Đang nhận diện biển số</h1><p class="big">Mời quý khách giữ xe đứng yên trong giây lát.</p><div class="scan"><i></i></div>`,
     /** Camera đọc xong: xe đã có thông tin thì tự sang chọn dịch vụ, xe chưa có thì khách xác nhận biển số rồi điền thông tin. */
     found(k, s) {
-      const { st, S, btn, L, W, esc } = A(), c = st.customer(s.customerId), g = s.group || s.guess;
-      const top = `<div class="found">${plate(s.plate)}<p class="kind">${g === 'OTHER' ? '' : icon(g)}${G[g]}</p></div>`;
-      if (!c) return `${top}<div class="verdict new"><b>Xe chưa có thông tin</b><h1>Biển số này đúng chưa?</h1><p>Camera đã đọc biển số nên quý khách không cần nhập lại. Bấm Đúng để điền tên và số điện thoại.</p></div>
+      const { st, btn, L, W } = A(), c = st.customer(s.customerId), g = s.group || s.guess;
+      const top = `<div class="found">${plate(s.plate)}<p class="kind">${G[g]}</p></div>`;
+      if (!c) return `${top}<div class="ask"><p class="hint">Xe chưa có thông tin</p><h1>Biển số này đúng chưa?</h1><p class="big">Bấm Đúng để điền tên và số điện thoại. Lần sau trạm tự nhận ra xe của quý khách.</p></div>
         <div class="acts">${btn('Đúng, điền thông tin', 'okPlate|' + k.code, { cls: 'main' })}${btn('Biển số chưa đúng', 'typePlate|' + k.code, { cls: 'ghost' })}</div>`;
-      return `${top}<div class="verdict yes"><b>Xe đã có thông tin</b><h1>${hello(c)}</h1>${perks(c)}</div>
-        <div class="bar">${W('found', 100 - k.wait / C.FOUND_MS * 100)}</div><p class="big">Tự chuyển sang chọn dịch vụ sau ${L('found', Math.max(1, Math.ceil(k.wait / 1000)))} giây</p>
+      return `${top}<div class="ask"><p class="hint yes">Xe đã có thông tin</p><h1>${hello(c)}</h1>${perks(c)}</div>
+        <div class="auto"><div class="bar">${W('found', 100 - k.wait / C.FOUND_MS * 100)}</div><p>Tự chuyển sang chọn dịch vụ sau ${L('found', Math.max(1, Math.ceil(k.wait / 1000)))} giây</p></div>
         <div class="acts">${btn('Biển số chưa đúng', 'typePlate|' + k.code, { cls: 'ghost' })}</div>`;
     },
     /** Chỉ dừng ở đây khi camera đọc mờ, chưa rõ loại xe, hoặc khách muốn sửa. */
@@ -96,7 +99,7 @@
       const { st, btn } = A(), c = st.customer(s.customerId), pick = s.group || (s.sure ? s.guess : null);
       return `<h1>${c ? hello(c) : s.source !== 'ANPR' ? 'Xe của quý khách là loại nào?' : 'Đây có phải xe của quý khách?'}</h1><div class="who">${plate(s.plate)}${btn('Sửa biển số', 'typePlate|' + k.code, { cls: 'ghost' })}</div>
         ${s.source === 'ANPR' && (s.conf < 80 || s.doubt) ? '<p class="warn">Camera đọc chưa rõ. Mời quý khách so lại với biển số trên xe.</p>' : ''}${c ? perks(c) : ''}
-        <h2>${pick ? 'Loại xe' : 'Mời quý khách chọn loại xe'}</h2><div class="kinds">${Object.keys(G).map((g) => `<button type="button" data-a="kind|${k.code}|${g}" class="${g === pick ? 'on' : ''}" aria-pressed="${g === pick}">${g === 'OTHER' ? '<span class="veh q">?</span>' : icon(g)}<b>${G[g]}</b></button>`).join('')}</div>
+        <h2>${pick ? 'Loại xe' : 'Mời quý khách chọn loại xe'}</h2><div class="kinds">${Object.keys(G).map((g) => { const has = st.cfg(k).services.some((x) => x.group === g && x.active !== false); return g === 'OTHER' && !has ? '' : `<button type="button" data-a="kind|${k.code}|${g}" class="${g === pick ? 'on' : ''}" aria-pressed="${g === pick}">${g === 'OTHER' ? '<span class="veh q">?</span>' : icon(g)}<b>${G[g]}</b>${has ? '' : '<small>Trạm chưa phục vụ</small>'}</button>`; }).join('')}</div>
         <div class="acts">${btn(c ? 'Chọn dịch vụ' : 'Đúng xe của tôi', 'okPlate|' + k.code, { cls: 'main', off: !pick })}</div>`;
     },
     typePlate: (k, s) => `<h1>${s.readPlate ? 'Sửa biển số' : 'Nhập biển số xe'}</h1>${s.readPlate ? '' : '<p>Camera chưa đọc được biển số. Mời nhập bằng tay hoặc gọi nhân viên.</p>'}${box(k.buf && C.plateText(k.buf), 'Ví dụ 51K-123.45')}${pad(k, true)}<div class="acts">${A().btn('Xong', 'savePlate|' + k.code, { cls: 'main', off: k.buf.length < 7 })}</div>`,
@@ -107,15 +110,17 @@
     service(k, s) {
       const { st, btn, money, esc } = A(), c = st.customer(s.customerId), of = st.offers(k), sel = of.find((x) => x.s.code === k.sel);
       if (!of.length) return `<h1>Trạm chưa có gói cho ${G[s.group].toLowerCase()}</h1><p class="big">Mời quý khách gọi nhân viên để được hướng dẫn, hoặc chọn lại loại xe nếu chưa đúng.</p><div class="acts">${btn('Gọi nhân viên', 'help|' + k.code, { cls: 'main' })}${btn('Chọn lại loại xe', 'back|' + k.code, { cls: 'ghost' })}</div>`;
-      return `${c ? `<p class="hi"><b>${hello(c)}</b><span>${A().esc(C.plateText(s.plate))}</span></p>` : ''}<h1>Chọn dịch vụ cho ${G[s.group].toLowerCase()}</h1>${again(k, s)}<div class="svcs">${of.map((x) => `<button type="button" data-a="pick|${k.code}|${esc(x.s.code)}" class="${k.sel === x.s.code ? 'on' : ''}"${x.open ? '' : ' disabled'} aria-pressed="${k.sel === x.s.code}">${photo(pic(x.s))}<b>${esc(x.s.name)}</b><small>${x.s.mode === 'self' ? 'Khách tự thao tác' : 'Máy rửa tự động'}, khoảng ${x.s.min} phút</small><span class="code">${esc(x.s.code)}</span><span class="pr">${money(x.price)}${x.price < x.s.price ? `<s>${money(x.s.price)}</s>` : ''}</span><em class="${!x.open ? 'no' : x.eta ? 'wait' : 'yes'}">${!x.open ? 'Tạm hết máy' : x.eta ? `Chờ khoảng ${x.eta} phút` : 'Vào rửa ngay'}</em></button>`).join('')}</div>
-        ${sel ? `<div class="detail"><p><b>${esc(sel.s.desc)}</b></p><p>${sel.s.steps.map(esc).join(', ')}. ${esc(sel.s.cond)}</p><p>Rửa tại: ${st.machinesFor(sel.s.code).map((m) => esc(m.name)).join(', ')}.</p></div>` : '<p class="soft">Chạm vào một gói để xem chi tiết.</p>'}
-        <div class="acts">${btn(sel ? `Tiếp tục, ${money(sel.price)}` : 'Tiếp tục', 'toOrder|' + k.code, { cls: 'main', off: !sel })}${btn('Chọn lại loại xe', 'back|' + k.code, { cls: 'ghost' })}</div>`;
+      const same = of.every((x) => x.s.mode === of[0].s.mode);
+      return `<div class="car">${plate(s.plate)}<p>${c ? `<b>${hello(c)}</b>` : ''}<span>${G[s.group]}${same ? of[0].s.mode === 'self' ? ', khách tự rửa' : ', máy rửa tự động' : ''}</span></p>${btn('Đổi loại xe', 'back|' + k.code, { cls: 'ghost' })}</div>
+        <h1>Chọn dịch vụ cho ${G[s.group].toLowerCase()}</h1>${again(k, s)}<div class="svcs${of.length > 4 ? ' many' : ''}">${of.map((x) => { const on = k.sel === x.s.code; return `<button type="button" data-a="pick|${k.code}|${esc(x.s.code)}" class="${on ? 'on' : ''}"${x.open ? '' : ' disabled'} aria-pressed="${on}"><i class="radio"></i><span class="what"><b>${esc(x.s.name)}</b>${x.s.desc ? `<span>${esc(x.s.desc)}</span>` : ''}<small>${same ? '' : x.s.mode === 'self' ? 'Khách tự rửa, ' : 'Máy rửa tự động, '}khoảng ${x.s.min} phút</small></span><span class="pr">${money(x.price)}${x.price < x.s.price ? `<s>${money(x.s.price)}</s>` : ''}<em class="${!x.open ? 'no' : x.eta ? 'wait' : 'yes'}">${!x.open ? 'Tạm hết khoang' : x.eta ? `Chờ khoảng ${x.eta} phút` : 'Vào rửa ngay'}</em></span></button>`; }).join('')}</div>
+        ${sel ? `<div class="detail"><h2>Các bước của gói</h2><ol>${sel.s.steps.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>${sel.s.cond ? `<p>${esc(sel.s.cond)}</p>` : ''}</div>` : ''}
+        <div class="acts">${btn(sel ? `Tiếp tục, ${money(sel.price)}` : 'Mời chọn một gói', 'toOrder|' + k.code, { cls: 'main', off: !sel })}</div>`;
     },
     order(k, s, o) {
       const { st, btn, money, esc } = A(), c = st.customer(o.customerId), v = c && c.vouchers.find((x) => !x.used), pk = c && c.pack && c.pack.left > 0 && c.pack.service === o.service.code, any = c && (v || c.wallet > 0 || pk);
-      return `<h1>Xác nhận và thanh toán</h1><div class="pick">${photo(pic(o.service))}<div><b>${esc(o.service.name)}</b><p>${esc(o.service.desc)}</p></div></div>${rows([['Mã đơn', no(o)], ['Biển số', C.plateText(o.plate)], ['Loại xe', G[o.group]], ['Giá niêm yết', money(o.list)], o.list > o.price && !o.pack ? ['Khuyến mại', '-' + money(o.list - o.price)] : null, o.pack ? ['Gói đã mua', 'Trừ 1 lượt'] : null, o.voucherOff ? ['Voucher ' + esc(o.voucher), '-' + money(o.voucherOff)] : null, o.wallet ? ['Trừ từ ví', '-' + money(o.wallet)] : null, ['Tổng thanh toán', money(o.total), 'total']])}
+      return `<h1>Xác nhận và thanh toán</h1><div class="car">${plate(o.plate)}<p><b>${esc(o.service.name)}</b><span>${G[o.group]}, khoảng ${o.service.min} phút</span></p>${btn('Chọn gói khác', 'back|' + k.code, { cls: 'ghost' })}</div>${rows([no(o) ? ['Mã đơn', no(o)] : null, o.service.desc ? ['Gói gồm', esc(o.service.desc)] : null, o.list === o.total ? null : ['Giá niêm yết', money(o.list)], o.list > o.price && !o.pack ? ['Khuyến mại', '-' + money(o.list - o.price)] : null, o.pack ? ['Gói đã mua', 'Trừ 1 lượt'] : null, o.voucherOff ? ['Voucher ' + esc(o.voucher), '-' + money(o.voucherOff)] : null, o.wallet ? ['Trừ từ ví', '-' + money(o.wallet)] : null, ['Tổng thanh toán', money(o.total), 'total']])}
         ${any ? o.verified ? `<div class="ben">${pk ? btn(`${o.pack ? 'Đang dùng' : 'Dùng'} gói đã mua`, `ben|${k.code}|pack`, { cls: o.pack ? 'on' : 'ghost' }) : ''}${v ? btn(`${o.voucher ? 'Đang dùng' : 'Dùng'} voucher ${money(v.value)}`, `ben|${k.code}|voucher`, { cls: o.voucher ? 'on' : 'ghost', off: o.pack }) : ''}${c.wallet > 0 ? btn(`${o.useWallet ? 'Đang trừ' : 'Trừ'} ví ${money(c.wallet)}`, `ben|${k.code}|wallet`, { cls: o.useWallet ? 'on' : 'ghost', off: o.pack }) : ''}</div>` : `<div class="ben">${btn('Dùng ví, voucher hoặc gói đã mua', 'ask|' + k.code, { cls: 'ghost' })}</div>` : ''}
-        ${o.total ? `<h2>Chọn cách trả tiền</h2>${methods(k, st)}` : ''}<div class="acts">${o.total ? '' : btn('Xác nhận, không phải trả thêm', 'toPay|' + k.code, { cls: 'main' })}${btn('Chọn gói khác', 'back|' + k.code, { cls: 'ghost' })}</div>`;
+        ${o.total ? `<h2>Chọn cách trả tiền</h2>${methods(k, st)}` : `<div class="acts">${btn('Xác nhận, không phải trả thêm', 'toPay|' + k.code, { cls: 'main' })}</div>`}`;
     },
     verify: (k) => `<h1>Xác minh để dùng quyền lợi</h1><p>Biển số chưa đủ để xác nhận chủ tài khoản. Mời nhập mã 6 số vừa gửi tới điện thoại, hoặc bấm xác nhận trong App.</p><p class="try">Bản thử: mã là 123456</p>${box(k.buf.replace(/./g, '$& ').trim(), '6 số')}${pad(k)}<div class="acts">${A().btn('Xác minh', 'verify|' + k.code, { cls: 'main', off: k.buf.length < 6 })}${A().btn('Thử: đã xác nhận trong App', 'verifyApp|' + k.code, { cls: 'sim' })}${A().btn('Quay lại', 'back|' + k.code, { cls: 'ghost' })}</div>`,
     pay(k, s, o) {
@@ -123,10 +128,10 @@
       if (k.busy) return `<h1>Đang tạo đơn</h1><p class="big">Mời quý khách chờ trong giây lát.</p><div class="scan"><i></i></div>`;
       if (!p) return `<h1>Chọn cách thanh toán</h1><p class="big">Số tiền: <b>${money(o.total)}</b></p>${methods(k, st)}`;
       const how = { QR: 'Mở app ngân hàng và quét mã', CARD: 'Chạm hoặc cắm thẻ vào máy đọc thẻ', EWALLET: 'Mở ví điện tử và quét mã', APP: 'Mở App và bấm Xác nhận trả tiền', CASH: 'Mời quý khách trả tiền cho nhân viên', MOMO: 'Mở app MoMo và quét mã', ZALOPAY: 'Mở app ZaloPay và quét mã', VNPAY: 'Mở app VNPay hoặc ngân hàng và quét mã' }[p.method];
-      return `<h1>${how}</h1><div class="paying">${['QR', 'EWALLET', 'MOMO', 'ZALOPAY', 'VNPAY'].includes(p.method) ? qr(p.id + o.id) : `<div class="ticket">${o.code || o.id.slice(-4)}<small>Mã đơn của quý khách</small></div>`}<div><p class="sum">${money(p.amount)}</p><p>${C.METHODS[p.method]}, đơn ${no(o)}</p><p class="state"><i class="pulse"></i>${p.held ? 'Đang chờ mạng để xác nhận tiền' : 'Đang chờ xác nhận tiền'}</p><p class="soft">Còn ${L('pay', mmss((k.payMs || C.PAY_MS) - k.idle))}. ${p.manual ? 'Trả tiền xong, mời quý khách báo nhân viên xác nhận.' : 'Hệ thống tự chuyển khi nhận được tiền.'}</p>${p.bank ? `<p class="soft">${esc(p.bank)}. Nội dung chuyển khoản: <b>${esc(no(o))}</b></p>` : ''}</div></div>
+      return `<h1>${how}</h1><div class="paying">${['QR', 'EWALLET', 'MOMO', 'ZALOPAY', 'VNPAY'].includes(p.method) ? qr(p.id + o.id) : `<div class="ticket">${o.code || o.id.slice(-4)}<small>Mã đơn của quý khách</small></div>`}<div><p class="sum">${money(p.amount)}</p><p>${esc(o.service.name)}, đơn ${no(o)}</p><p class="state"><i class="pulse"></i>${p.held ? 'Đang chờ mạng để xác nhận tiền' : 'Đang chờ xác nhận tiền'}</p><p class="soft">Còn ${L('pay', mmss((k.payMs || C.PAY_MS) - k.idle))}. ${p.manual ? 'Trả tiền xong, mời quý khách báo nhân viên xác nhận.' : 'Hệ thống tự chuyển khi nhận được tiền.'}</p>${p.bank ? `<p class="soft">${esc(p.bank)}. Nội dung chuyển khoản: <b>${esc(no(o))}</b></p>` : ''}</div></div>
         <div class="acts">${p.method === 'CASH' ? (A().live ? '' : '<p class="try">Thu ngân bấm "Đã thu" ở Quản lý trạm, mục Thanh toán</p>') : btn('Thử: tiền đã về', `money|${p.id}`, { cls: 'sim', off: p.held }) + btn('Thử: trả tiền lỗi', `moneyFail|${o.id}`, { cls: 'sim' })}${btn('Đổi cách trả', 'back|' + k.code, { cls: 'ghost' })}</div>`;
     },
-    paid: (k, s, o) => `<div class="done"><span class="tick"></span><h1>Đã nhận thanh toán</h1><p class="big">${o.total ? A().money(o.total) : 'Không phải trả thêm'}. Đang cấp lượt rửa.</p></div>`,
+    paid: (k, s, o) => `<div class="done"><span class="tick"></span><h1>Đã nhận thanh toán</h1><p class="sum">${o.total ? A().money(o.total) : 'Không phải trả thêm'}</p><p class="big">Đang xếp khoang rửa cho quý khách.</p></div>`,
     elsewhere: (k) => `<h1>Xe này đang được phục vụ</h1><p class="big">Biển số vừa đọc đang mở ở ${A().esc((A().st.kiosk(k.other) || { name: 'kiosk khác' }).name)}. Hệ thống không tạo đơn thứ hai.</p><p>Nếu không phải xe của quý khách, mời gọi nhân viên.</p>`,
     follow(k, s, o) {
       const { st, btn, L, W, mmss, S, esc, hms, money } = A(), m = st.machine(o.machine), w = st.wash(o.id), two = S.model === 2;
@@ -135,11 +140,12 @@
       const join = A().live || o.customerId || !['QUEUED', 'ASSIGNED', 'IN_PROGRESS'].includes(o.status) ? '' : btn('Ghi nhận thông tin để tích điểm', 'register|' + k.code, { cls: 'ghost' });
       if (st.stuck(o)) return `<h1>Máy đang gặp sự cố</h1><p class="big">Xin lỗi quý khách. Đơn ${no(o)} đã trả tiền và được giữ nguyên. Nhân viên đang tới để mở lại máy hoặc hoàn tiền.</p>`;
       if (o.status === 'MANUAL_REVIEW') return `<h1>Mời quý khách gặp nhân viên</h1><p class="big">Trạm đã mời hai lần mà xe chưa vào máy. Đơn ${no(o)} vẫn còn hiệu lực, nhân viên sẽ xếp lại lượt.</p>`;
-      if (o.status === 'QUEUED') return `<h1>Mời quý khách chờ tới lượt</h1><div class="paying"><div class="ticket">${L('ticket', o.ticket || '...')}<small>Số thứ tự</small></div>${rows([['Vị trí chờ', L('pos', st.position(o))], ['Dự kiến', L('eta', `${st.eta(o.service.code, o.id) || 1} phút`)], ['Dịch vụ', esc(o.service.name)], ['Biển số', C.plateText(o.plate)], ['Mã đơn', no(o)]])}</div><p>Màn hình và loa trạm sẽ gọi số của quý khách.</p><div class="acts">${join}${quit}</div>${count}`;
-      if (o.status === 'ASSIGNED') return `<h1>Mời xe vào ${esc(m.name)}</h1><div class="paying"><div class="ticket call">${o.ticket}<small>Số thứ tự</small></div>${rows([['Khu vực rửa', `${esc(m.name)} (${m.code})`], ['Dịch vụ', esc(o.service.name)], ['Biển số', C.plateText(o.plate)], ['Mã đơn', no(o)]])}</div><p class="big">Chạy xe chậm theo vạch vàng, dừng khi đèn đỏ.</p><div class="acts">${S.auto || two && A().live ? '' : btn(o.service.mode === 'self' ? 'Bắt đầu rửa' : A().live ? 'Xe đã vào vị trí, bắt đầu rửa' : 'Thử: xe đã vào vị trí', 'start|' + m.code, { cls: A().live || o.service.mode === 'self' ? 'main' : 'sim' })}${join}${two ? quit : ''}</div>${count}`;
-      if (o.status === 'IN_PROGRESS') { const n = st.washStep(w); return `<h1>${esc(o.service.name)}</h1><p class="big">${plateText(o)} tại ${esc(m.name)}. Còn <b>${L('left', mmss(w.left))}</b></p><div class="bar">${W('wash', 100 - w.left / w.total * 100)}</div><ol class="stages">${o.service.steps.map((x, i) => `<li class="${i < n ? 'ok' : i === n ? 'on' : ''}">${esc(x)}</li>`).join('')}</ol><p>${o.service.mode === 'self' ? 'Nước và bọt tự tắt khi hết giờ.' : 'Mời quý khách ngồi trong xe, đóng kín cửa kính.'}${A().live ? '' : ' Máy đang chạy bình thường.'}</p><div class="acts">${o.service.mode === 'self' ? btn('Tôi rửa xong', 'finish|' + m.code, { ask: 'Bấm lần nữa để kết thúc' }) : ''}${quit}</div>${count}`; }
-      if (o.status === 'COMPLETED') return `<div class="done"><span class="tick"></span><h1>Rửa xong, mời xe ra</h1></div>${rows([['Mã đơn', no(o)], ['Biển số', C.plateText(o.plate)], ['Dịch vụ', esc(o.service.name)], ['Hoàn thành lúc', hms(o.doneAt)], ['Đã trả', money(o.total)], o.points ? ['Điểm vừa cộng', o.points] : null])}<p class="big">Chạy thẳng theo mũi tên, camera lối ra tự ghi nhận.</p><div class="acts">${S.auto ? '' : btn('Thử: xe qua camera lối ra', 'exit|' + o.plate, { cls: 'sim' })}</div>`;
-      if (o.status === 'CLOSED') return `<div class="done"><span class="tick"></span><h1>Cảm ơn quý khách, hẹn gặp lại</h1><p class="big">Xe ${plateText(o)} đã ra lúc ${hms(o.exitedAt)}. Phiên rửa đã đóng.</p></div>${count}`;
+      const code = no(o) ? ['Mã đơn', no(o)] : null;
+      if (o.status === 'QUEUED') return `<h1>Mời quý khách chờ tới lượt</h1><div class="turn"><p class="ticket">${L('ticket', o.ticket || '...')}<small>Số thứ tự</small></p><p><b>${L('pos', st.position(o))}</b><small>Vị trí chờ</small></p><p><b>${L('eta', `${st.eta(o.service.code, o.id) || 1} phút`)}</b><small>Dự kiến</small></p></div>${rows([['Dịch vụ', esc(o.service.name)], ['Biển số', C.plateText(o.plate)], code])}<p class="big">Bảng gọi số của trạm sẽ mời xe khi tới lượt. Mời quý khách đỗ xe ở khu chờ.</p><div class="acts">${quit}${join}</div>${count}`;
+      if (o.status === 'ASSIGNED') return `<h1>Mời xe vào ${esc(m.name)}</h1><div class="turn"><p class="ticket call">${o.ticket}<small>Số thứ tự</small></p><p class="wide">${enter(o)}</p></div>${rows([['Dịch vụ', esc(o.service.name)], ['Biển số', C.plateText(o.plate)], code])}<div class="acts">${S.auto || two && A().live ? '' : btn(o.service.mode === 'self' ? 'Bắt đầu rửa' : A().live ? 'Xe đã vào vị trí, bắt đầu rửa' : 'Thử: xe đã vào vị trí', 'start|' + m.code, { cls: A().live || o.service.mode === 'self' ? 'main' : 'sim' })}${two ? quit : ''}${join}</div>${count}`;
+      if (o.status === 'IN_PROGRESS') { const n = st.washStep(w), steps = o.service.steps; return `<div class="now"><div><p>Đang thực hiện, bước ${n + 1} trên ${steps.length}</p><h1>${esc(steps[n])}</h1></div><p class="left"><small>Còn khoảng</small>${L('left', mmss(w.left))}</p></div><div class="bar">${W('wash', 100 - w.left / w.total * 100)}</div><ol class="stages">${steps.map((x, i) => `<li class="${i < n ? 'ok' : i === n ? 'on' : ''}">${esc(x)}</li>`).join('')}</ol><p class="big">${care(o)}</p><p class="soft">${esc(o.service.name)}, xe ${plateText(o)}${no(o) ? `, đơn ${no(o)}` : ''}</p><div class="acts">${o.service.mode === 'self' ? btn('Tôi rửa xong', 'finish|' + m.code, { ask: 'Bấm lần nữa để kết thúc' }) : ''}${quit}${join}</div>${count}`; }
+      if (o.status === 'COMPLETED') return `<div class="over"><span class="tick"></span><div><h1>Rửa xong, mời xe ra</h1><p class="big">Cảm ơn quý khách. Mời ${o.group === '2W' ? 'dắt' : 'lái'} xe ra khỏi khoang.</p></div></div>${rows([['Biển số', C.plateText(o.plate)], ['Dịch vụ', esc(o.service.name)], ['Hoàn thành lúc', hms(o.doneAt)], code, o.points ? ['Điểm vừa cộng', o.points] : null, ['Đã trả', money(o.total), 'total']])}<div class="acts">${S.auto ? '' : btn('Thử: xe qua camera lối ra', 'exit|' + o.plate, { cls: 'sim' })}</div>`;
+      if (o.status === 'CLOSED') return `<div class="over"><span class="tick"></span><div><h1>Cảm ơn quý khách, hẹn gặp lại</h1><p class="big">Xe ${plateText(o)} đã ra lúc ${hms(o.exitedAt)}.</p></div></div>${count}`;
       if (o.status === 'REFUNDED') return `<h1>Đã hoàn tiền cho quý khách</h1><p class="big">Đơn ${no(o)}. Mong quý khách thông cảm.</p>${count}`;
       return `<h1>Máy vừa dừng, nhân viên đang tới</h1><p class="big">Xin lỗi quý khách. Đơn ${no(o)} đã trả tiền${A().live ? '. Washconnect đã ghi lại số tiền này để bù cho quý khách.' : ' nên quý khách sẽ được chuyển sang máy khác hoặc hoàn tiền.'}</p><p>Mời quý khách giữ xe đứng yên.</p>`;
     },
@@ -153,12 +159,14 @@
     icon, plate, pic, photo, PICS,
     screen(k) {
       const { st, S, esc, btn, L } = A(), s = st.session(k.sid), o = st.orderOf(k.sid), n = at(k, o);
-      const head = `<header><span class="logo">W</span><b class="name">${esc(S.station.name)}</b><span class="where">${k.code}${k.lane ? `, làn ${esc(k.lane)}` : ''}</span>${k.net ? '' : '<span class="off">Mất kết nối</span>'}<span class="clk">${L('clk', new Date(S.clock).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }))}</span></header>`;
+      const head = `<header><img class="mark" src="logo.svg" alt=""><b class="name">${esc(S.station.name)}</b>${S.model === 2 && k.lane ? `<span class="where">Làn ${esc(k.lane)}</span>` : ''}${k.net ? '' : '<span class="off">Mất kết nối</span>'}<span class="clk">${L('clk', new Date(S.clock).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }))}</span></header>`;
       if (!k.up) return device(`<section class="kiosk offed"><p>${esc(k.name)} đang tắt</p><small>Bật lại ở Quản lý trạm, mục Thiết bị.</small></section>`);
-      const mid = !['welcome', 'follow', 'paid', 'elsewhere', 'detecting', 'found'].includes(k.step), dark = k.step === 'welcome', big = ['detecting', 'found', 'paid', 'follow', 'elsewhere'].includes(k.step);
-      return device(`<section class="kiosk s-${k.step}${dark ? ' dark' : ''}" aria-label="${esc(k.name)}">${dark ? `<div class="back">${photo(S.model === 1 ? 'w4w-01' : 'w4w-04')}</div>` : ''}${head}${dark ? '' : `<ol class="steps">${STEPS.map((t, i) => `<li class="${i + 1 < n ? 'ok' : i + 1 === n ? 'on' : ''}">${t}</li>`).join('')}</ol>`}
-        ${big ? hero(k, s, o) : ''}<div class="kbody">${k.err ? `<p class="err" role="alert">${esc(k.err)}</p>` : ''}${k.ok ? `<p class="okay" role="status">${esc(k.ok)}</p>` : ''}${V[k.step](k, s, o)}</div>
-        <footer>${k.waiting.length ? `<b class="next">${k.waiting.length} xe chờ sau</b>` : ''}${mid ? '' : `<span class="hot">${A().live ? S.station.hotline ? 'Hotline ' + esc(S.station.hotline) : '' : 'Hotline 1900 0000 (số mẫu)'}</span>`}<span class="fb">${mid ? btn('Hủy', 'cancel|' + k.code, { ask: 'Bấm lần nữa để hủy' }) : ''}${btn(k.help ? (A().live ? 'Đã báo nhân viên' : 'Nhân viên đang tới') : 'Gọi nhân viên', 'help|' + k.code, { off: k.help })}${A().live && A().full ? '' : btn(A().full ? 'Thu nhỏ' : 'Toàn màn hình', 'full')}</span></footer></section>`);
+      const mid = !['welcome', 'follow', 'paid', 'elsewhere', 'detecting', 'found'].includes(k.step), view = k.paused && k.step === 'welcome' ? '' : stage(k, s, o);
+      /* Nhiều gói hoặc nhiều cách trả tiền: màn hình dọc bỏ hình để mọi lựa chọn nằm trọn một màn hình. */
+      const dense = k.step === 'service' && st.offers(k).length > 2 || k.step === 'order' && st.methods(k).length > 3;
+      return device(`<section class="kiosk s-${k.step}${o && k.step === 'follow' ? ' o-' + o.status.toLowerCase() : ''}${view ? '' : ' plain'}${dense ? ' dense' : ''}" aria-label="${esc(k.name)}">${head}${k.step === 'welcome' ? '' : `<ol class="steps">${STEPS.map((t, i) => `<li class="${i + 1 < n ? 'ok' : i + 1 === n ? 'on' : ''}"${i + 1 === n ? ' aria-current="step"' : ''}><i>${i + 1}</i><span>${t}</span></li>`).join('')}</ol>`}
+        <div class="kmain">${view}<div class="kbody">${k.err ? `<p class="err" role="alert">${esc(k.err)}</p>` : ''}${k.ok ? `<p class="okay" role="status">${esc(k.ok)}</p>` : ''}${V[k.step](k, s, o)}</div></div>
+        <footer>${k.waiting.length ? `<b class="next">${k.waiting.length} xe chờ sau</b>` : ''}${mid ? btn('Hủy lượt này', 'cancel|' + k.code, { ask: 'Bấm lần nữa để hủy' }) : `<span class="hot">${A().live ? S.station.hotline ? 'Hotline ' + esc(S.station.hotline) : '' : 'Hotline 1900 0000 (số mẫu)'}</span>`}<span class="fb">${btn(k.help ? (A().live ? 'Đã báo nhân viên' : 'Nhân viên đang tới') : 'Gọi nhân viên', 'help|' + k.code, { off: k.help })}${A().live ? '' : btn(A().full ? 'Thu nhỏ' : 'Toàn màn hình', 'full')}</span></footer></section>`);
     },
   };
   document.addEventListener('DOMContentLoaded', () => {

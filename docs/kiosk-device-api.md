@@ -134,6 +134,15 @@ Hàng chờ chính là các lượt đang mở trong `machine_sessions`, không 
 - Camera ở làn vào gửi `laneCode` trùng với làn của kiosk.
 - Bảng gọi số: mở `/kiosk/bang-goi`, dán khóa thiết bị của màn hình đó.
 
+## Màn hình khách
+
+Năm bước: Nhận diện, Dịch vụ, Thanh toán, Rửa xe, Xong. Hình khoang rửa vẽ trong `public/kiosk/canh.js`, lấy loại xe, biển số, tên khoang và bước rửa của đúng lượt đang phục vụ, không dùng tệp ảnh.
+
+- Gói, giá, mô tả và loại xe lấy từ `GET /device/config`. Màn hình chào ghi giá thấp nhất của từng loại xe đang bán.
+- Bước đang rửa tính theo `targetSeconds` của quy trình. Gói có `steps` riêng thì chia đều. Đây là thời gian dự kiến, không phải tín hiệu từ máy.
+- Trạm nhiều kiosk: số khoang trống và thời gian chờ trước khi mua tính từ `GET /device/queue`.
+- Nút Toàn màn hình nằm ở bảng kỹ thuật (`#ky-thuat`), khách không thấy.
+
 ## Lệnh từ xa
 
 `POST /api/devices/{id}/commands` với `type` là `pause_sales`, `resume_sales`,
