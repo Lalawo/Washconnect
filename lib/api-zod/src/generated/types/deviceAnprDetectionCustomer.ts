@@ -20,4 +20,6 @@ export type DeviceAnprDetectionCustomer = {
      * @nullable
      */
   phoneMasked: string | null;
+  /** The owner has signed in to the customer app */
+  hasApp?: boolean;
 } | null;

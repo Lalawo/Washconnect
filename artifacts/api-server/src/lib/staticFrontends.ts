@@ -36,6 +36,10 @@ export function mountStaticFrontends(app: Express) {
     },
   };
 
+  // Short address for station screens; the kiosk web app ships with the WashConnect files.
+  app.get("/kiosk", (_req, res) => {
+    res.redirect(302, "/washconnect/kiosk/index.html");
+  });
   app.use("/washconnect", express.static(washConnectRoot, staticOptions));
   app.use(express.static(smartWashRoot, staticOptions));
 

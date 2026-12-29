@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
 import { after, before, test } from "node:test";
+import { createContext, runInContext } from "node:vm";
 import express from "express";
 import { and, eq } from "drizzle-orm";
 import {
@@ -662,7 +665,246 @@ test("unregistered plate: kiosk captures the owner, registered plates ignore it"
   assert.equal((await db.select().from(vehiclePlateHistoryTable).where(eq(vehiclePlateHistoryTable.normalizedPlate, key))).length, 1);
   await cancel(again.body.id);
 
+  // The kiosk can ask about a typed plate: the owner comes back masked, and nothing is recorded.
+  const known = await call(`/api/device/vehicles/lookup?plate=${encodeURIComponent(plate)}`);
+  assert.equal(known.status, 200, JSON.stringify(known.body));
+  assert.equal(known.body.plateNumber, key);
+  assert.equal(known.body.vehicle.vehicleType, "car");
+  assert.equal(known.body.customer.displayName, "Trần B.");
+  assert.equal(known.body.customer.hasApp, false);
+  assert.ok(!JSON.stringify(known.body).includes(phone), "the full phone never reaches the kiosk");
+  assert.equal(known.body.lastWash, null, "cancelled visits are not a wash");
+  const unknown = await call("/api/device/vehicles/lookup?plate=99Z00001");
+  assert.equal(unknown.body.vehicle, null);
+  assert.equal(unknown.body.customer, null);
+  assert.equal((await call("/api/device/vehicles/lookup?plate=--")).status, 400);
+  assert.equal((await call(`/api/device/vehicles/lookup?plate=${key}`, { auth: null })).status, 401);
+
+  const washed = await visitWith({});
+  await sepay(washed.body.code, 50000, Number(`8${Date.now() % 1e9}`));
+  await postEvents(event("wash.started", washed.body.id));
+  await postEvents(event("wash.completed", washed.body.id));
+  assert.equal((await call(`/api/device/vehicles/lookup?plate=${key}`)).body.lastWash.packageId, `BASIC_${runId}`);
+
   await setOwnerInfo("optional");
+});
+
+test("a package can be limited to some vehicle types, and the kiosk can call staff", async () => {
+  const [row] = await db.select().from(devicesTable).where(eq(devicesTable.id, deviceId));
+  const cfg = row!.configuration as { kiosk: { packages: Record<string, object> } };
+  const code = `BASIC_${runId}`;
+  const save = (vehicleTypes?: string[]) => db.update(devicesTable).set({
+    configuration: { ...cfg, kiosk: { ...cfg.kiosk, packages: { ...cfg.kiosk.packages, [code]: { ...cfg.kiosk.packages[code], ...(vehicleTypes ? { vehicleTypes } : {}) } } } },
+    updatedAt: new Date(),
+  }).where(eq(devicesTable.id, deviceId));
+  const sold = async () => (await call("/api/device/config")).body.packages.some((item: { id: string }) => item.id === code);
+  await save(["motorcycle"]);
+  assert.equal(await sold(), false);
+  await save(["car"]);
+  assert.equal(await sold(), true);
+  await save();
+  const help = await postEvents(event("kiosk.help_requested", null, { step: "pay" }));
+  assert.equal(help.body.results[0].status, "accepted");
+});
+
+// ----- kiosk web app (artifacts/washconnect/public/kiosk) against the real device API -----
+
+type WebKiosk = {
+  S: { clock: number; outbox: Array<{ path: string }>; customers: unknown[]; orders: unknown[] };
+  k: { step: string; err: string; net: boolean; paused: boolean; sid: string | null; code: string; form: unknown };
+  m: { status: string };
+  cfgNow: { configVersion: string } | null;
+  onRestart?: () => void;
+  loadConfig(): Promise<unknown>;
+  heartbeat(): Promise<unknown>;
+  watchCamera(tap: boolean): Promise<boolean>;
+  watchPayment(force: boolean): Promise<void>;
+  watchVisit(): Promise<void>;
+  come(): Promise<void>;
+  flushOut(): Promise<void>;
+  tick(ms: number): void;
+  confirmPlate(k: string): void;
+  field(k: string, at: string): void;
+  key(k: string, ch: string): void;
+  register(k: string): void;
+  pick(k: string, code: string): void;
+  toOrder(k: string): void;
+  choose(k: string, method: string): Promise<void>;
+  start(m: string): boolean;
+  finish(m: string, by?: string): void;
+  cancel(k: string): void;
+  help(k: string): void;
+  orderOf(sid: string | null): { visit: number; code: string; status: string } | null;
+  current(order: unknown): { qr: string } | null;
+};
+
+/** Loads the browser files as the kiosk page does; `net.up = false` pulls the network cable. */
+async function webKiosk() {
+  const folder = resolve(process.cwd(), "../washconnect/public/kiosk");
+  const page: Record<string, unknown> = { crypto: globalThis.crypto };
+  const context = createContext({ window: page, console, setTimeout, clearTimeout, Date });
+  for (const file of ["core.js", "live-station.js"]) runInContext(await readFile(resolve(folder, file), "utf8"), context);
+  const net = { up: true };
+  const request = async (method: string, path: string, body: unknown, headers: Record<string, string>) => {
+    if (!net.up) throw new Error("offline");
+    return call(path, { method, body, headers });
+  };
+  const Station = page.LiveStation as new (state: unknown, request: unknown) => WebKiosk;
+  const kiosk = new Station(null, request);
+  await kiosk.loadConfig();
+  return { kiosk, net, type: (text: string) => { for (const ch of text) kiosk.key(kiosk.k.code, ch === " " ? "SPACE" : ch); } };
+}
+
+async function cameraReads(plate: string, confidence = 97) {
+  const response = await call("/api/device/anpr/events", {
+    method: "POST",
+    body: { externalEventId: randomUUID(), rawPlate: plate, confidence, capturedAt: new Date().toISOString(), direction: "entry" },
+  });
+  assert.equal(response.status, 201, JSON.stringify(response.body));
+}
+
+test("kiosk web: new car registers, pays and washes; the next visit is recognised", async () => {
+  const digits = String(10000 + Math.floor(Math.random() * 89999));
+  const phone = `09${digits}${String(Math.floor(Math.random() * 900) + 100)}`;
+  const code = `BASIC_${runId}`;
+  const { kiosk, type } = await webKiosk();
+  const k = kiosk.k;
+  assert.equal(k.paused, false);
+  await kiosk.heartbeat();
+
+  await cameraReads(`51K${digits}`);
+  assert.equal(await kiosk.watchCamera(false), true, "the car at the line opens a session by itself");
+  kiosk.tick(1500);
+  assert.equal(k.step, "found");
+  kiosk.tick(10_000);
+  assert.equal(k.step, "found", "an unknown car waits for the customer to confirm the plate");
+  kiosk.confirmPlate("K01");
+  assert.equal(k.step, "join");
+  type("LAN ANH");
+  kiosk.field("K01", "phone");
+  type(phone);
+  kiosk.register("K01");
+  assert.equal(k.step, "service", k.err);
+  kiosk.pick("K01", code);
+  kiosk.toOrder("K01");
+  await kiosk.choose("K01", "QR");
+  assert.equal(k.step, "pay", k.err);
+  const order = kiosk.orderOf(k.sid)!;
+  assert.match(kiosk.current(order)!.qr, /^000201010212.*6304[0-9A-F]{4}$/, "the QR is the bank's own code");
+  assert.equal(kiosk.start("M01"), false, "no wash before the money arrives");
+  await kiosk.watchPayment(false);
+  assert.equal(k.step, "pay");
+
+  await sepay(order.code, 50000, Number(`81${Date.now() % 1e8}`));
+  await kiosk.watchPayment(false);
+  assert.equal(k.step, "paid");
+  kiosk.tick(3000);
+  assert.equal(k.step, "follow");
+  assert.equal(kiosk.start("M01"), true);
+  await kiosk.flushOut();
+  assert.equal((await call(`/api/device/visits/${order.visit}`)).body.status, "washing");
+  await kiosk.watchVisit();
+  assert.equal(k.step, "follow");
+  kiosk.tick(299_000);
+  assert.equal(order.status, "IN_PROGRESS");
+  kiosk.tick(1_000);
+  assert.equal(order.status, "COMPLETED");
+  await kiosk.flushOut();
+  const [visit] = await db.select().from(washVisitsTable).where(eq(washVisitsTable.id, order.visit));
+  assert.equal(visit!.status, "exited");
+  assert.equal(visit!.customerName, "Lan Anh");
+  assert.ok(visit!.anprEventId, "the visit keeps the camera read");
+  assert.equal((await db.select().from(usersTable).where(eq(usersTable.phone, phone))).length, 1);
+  for (let i = 0; i < 6; i++) kiosk.tick(5000);
+  assert.equal(k.step, "welcome");
+  assert.ok(!JSON.stringify(kiosk.S).includes(phone), "customer data leaves the screen with the customer");
+
+  await cameraReads(`51K${digits}`);
+  assert.equal(await kiosk.watchCamera(false), true);
+  kiosk.tick(1500);
+  assert.equal(k.step, "found");
+  kiosk.tick(4100);
+  assert.equal(k.step, "service", "a known car goes on without typing anything");
+  kiosk.cancel("K01");
+  assert.equal(await kiosk.watchCamera(false), false, "the same read does not reopen by itself");
+  await kiosk.come();
+  assert.equal(k.step, "detecting", "touching start takes the car at the line");
+  kiosk.cancel("K01");
+});
+
+test("kiosk web: cancel, late money, lost network and staff closing the visit", async () => {
+  const digits = String(10000 + Math.floor(Math.random() * 89999));
+  const { kiosk, net } = await webKiosk();
+  const k = kiosk.k;
+  const code = `BASIC_${runId}`;
+  const buy = async (plate: string) => {
+    await cameraReads(plate);
+    assert.equal(await kiosk.watchCamera(false), true);
+    kiosk.tick(1500);
+    kiosk.confirmPlate("K01");
+    (kiosk as unknown as { skipJoin(c: string): void }).skipJoin("K01");
+    kiosk.pick("K01", code);
+    kiosk.toOrder("K01");
+    await kiosk.choose("K01", "QR");
+    assert.equal(k.step, "pay", k.err);
+    return kiosk.orderOf(k.sid)!;
+  };
+
+  // Cancelled at the kiosk: cancelled in WashConnect, so the bay is free again.
+  const first = await buy(`60A${digits}`);
+  kiosk.cancel("K01");
+  await kiosk.flushOut();
+  assert.equal((await call(`/api/device/visits/${first.visit}`)).body.status, "cancelled");
+
+  // Money lands at the very moment of cancelling: the paid wash comes back on screen.
+  const second = await buy(`61A${digits}`);
+  await sepay(second.code, 50000, Number(`82${Date.now() % 1e8}`));
+  kiosk.cancel("K01");
+  await kiosk.flushOut();
+  assert.equal(k.step, "paid");
+  kiosk.tick(3000);
+
+  // Network down during the wash: events wait on the kiosk and are replayed in order, once.
+  net.up = false;
+  assert.equal(kiosk.start("M01"), true);
+  await kiosk.flushOut();
+  assert.equal(k.net, false);
+  kiosk.tick(300_000);
+  await kiosk.flushOut();
+  assert.ok(kiosk.S.outbox.length >= 2);
+  assert.equal((await call(`/api/device/visits/${second.visit}`)).body.status, "waiting");
+  net.up = true;
+  await kiosk.flushOut();
+  await kiosk.flushOut();
+  assert.equal(kiosk.S.outbox.length, 0);
+  assert.equal(k.net, true);
+  assert.equal((await call(`/api/device/visits/${second.visit}`)).body.outcome, "completed");
+  for (let i = 0; i < 6; i++) kiosk.tick(5000);
+  assert.equal(k.step, "welcome");
+
+  // WashConnect closes the paid visit elsewhere: the kiosk follows.
+  const third = await buy(`62A${digits}`);
+  await sepay(third.code, 50000, Number(`83${Date.now() % 1e8}`));
+  await kiosk.watchPayment(false);
+  kiosk.tick(3000);
+  await postEvents(event("wash.abandoned", third.visit));
+  await kiosk.watchVisit();
+  assert.equal(k.step, "welcome");
+  assert.equal(kiosk.m.status, "idle");
+
+  // Unpaid until the QR expires: cancelled as a timeout.
+  const fourth = await buy(`63A${digits}`);
+  kiosk.tick(241_000);
+  await kiosk.flushOut();
+  assert.equal(k.step, "welcome");
+  const [session] = await db.select().from(machineSessionsTable).where(eq(machineSessionsTable.visitId, fourth.visit));
+  assert.equal(session!.endReason, "payment_timeout");
+
+  // A command from WashConnect the browser cannot carry out is refused, not silently accepted.
+  const [command] = await db.insert(machineCommandsTable).values({ deviceId, branchId, commandType: "test_program", payload: { programId: 1 }, expiresAt: new Date(Date.now() + 60_000) }).returning();
+  await kiosk.heartbeat();
+  const [handled] = await db.select().from(machineCommandsTable).where(eq(machineCommandsTable.id, command!.id));
+  assert.equal(handled!.status, "rejected");
 });
 
 test("revoked credential is refused (runs last)", async () => {

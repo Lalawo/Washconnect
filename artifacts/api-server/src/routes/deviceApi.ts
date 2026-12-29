@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
-import { and, asc, desc, eq, inArray, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import {
   anprEventsTable,
   anprReviewDecisionsTable,
@@ -38,6 +38,7 @@ import {
   DeviceAckCommandBody,
   DeviceAnprEventBody,
   DeviceAnprLatestQueryParams,
+  DeviceVehicleLookupQueryParams,
   DeviceCancelVisitBody,
   DeviceCreatePaymentIntentBody,
   DeviceCreateVisitBody,
@@ -147,7 +148,7 @@ function currentDevice(res: Response): Device {
 
 type KioskSettings = {
   vehicleTypes: VehicleType[];
-  packages: Record<string, { programId?: number; durationSeconds?: number; steps?: string[]; workflowCode?: string }> | null;
+  packages: Record<string, { programId?: number; durationSeconds?: number; steps?: string[]; workflowCode?: string; vehicleTypes?: string[] }> | null;
   options: Record<string, { bit: number }>;
   qrExpiresSeconds: number;
   salesPaused: boolean;
@@ -271,6 +272,8 @@ async function loadCatalog(branchId: number, settings: KioskSettings, mode: "sel
       if (settings.options[service.code]) continue;
       const meta = settings.packages ? settings.packages[service.code] : {};
       if (!meta) continue;
+      // A package can be limited to some vehicle types when the site sells the same catalog for all of them.
+      if (Array.isArray(meta.vehicleTypes) && !meta.vehicleTypes.includes(vehicleType)) continue;
       const price = modePrice(service, vehicleType, mode);
       if (price === null) continue;
       packages.push({
@@ -925,7 +928,7 @@ function anprInput(event: AnprEventRow): AnprInput {
 }
 
 type VehicleMatch = {
-  vehicleId: number; vehicleType: string; customerId: number | null; name: string | null; phone: string | null; tier: string | null;
+  vehicleId: number; vehicleType: string; customerId: number | null; name: string | null; phone: string | null; tier: string | null; hasApp: boolean;
 };
 
 /**
@@ -985,6 +988,7 @@ async function registerKioskOwner(
         name: input.owner.name,
         phone: input.owner.phone,
         tier: null,
+        hasApp: false,
       };
     });
   } catch (error) {
@@ -1002,6 +1006,7 @@ async function matchVehicle(executor: Tx | typeof db, key: string) {
     customerId: usersTable.id,
     name: usersTable.name,
     phone: usersTable.phone,
+    clerkUserId: usersTable.clerkUserId,
   };
   let [row] = await executor.select(columns).from(vehiclePlateHistoryTable)
     .innerJoin(vehiclesTable, eq(vehiclesTable.id, vehiclePlateHistoryTable.vehicleId))
@@ -1027,7 +1032,33 @@ async function matchVehicle(executor: Tx | typeof db, key: string) {
     ? await executor.select({ tier: membershipsTable.tier }).from(membershipsTable)
       .where(and(eq(membershipsTable.userId, row.customerId), eq(membershipsTable.status, "active"))).limit(1)
     : [];
-  return { ...row, tier: membership?.tier ?? null };
+  const { clerkUserId, ...vehicle } = row;
+  return { ...vehicle, tier: membership?.tier ?? null, hasApp: Boolean(clerkUserId) };
+}
+
+/** What the kiosk may show about a registered plate: names and phones are always masked. */
+async function vehicleView(match: VehicleMatch | null, device: Device) {
+  const [last] = match
+    ? await db.select({ packageId: machineSessionsTable.serviceCode, at: machineSessionsTable.paidAt }).from(machineSessionsTable)
+      .innerJoin(washVisitsTable, eq(washVisitsTable.id, machineSessionsTable.visitId))
+      .where(and(
+        eq(washVisitsTable.vehicleId, match.vehicleId),
+        eq(machineSessionsTable.branchId, device.branchId),
+        isNotNull(machineSessionsTable.paidAt),
+      ))
+      .orderBy(desc(machineSessionsTable.paidAt)).limit(1)
+    : [];
+  return {
+    vehicle: match ? { id: match.vehicleId, vehicleType: match.vehicleType ?? null } : null,
+    customer: match?.customerId ? {
+      id: String(match.customerId),
+      displayName: maskName(match.name),
+      tier: match.tier,
+      phoneMasked: maskPhone(match.phone),
+      hasApp: match.hasApp,
+    } : null,
+    lastWash: last?.at ? { packageId: last.packageId, at: last.at.toISOString() } : null,
+  };
 }
 
 async function detectionView(event: AnprEventRow, device: Device) {
@@ -1045,13 +1076,8 @@ async function detectionView(event: AnprEventRow, device: Device) {
     capturedAt: event.capturedAt.toISOString(),
     direction: anprInput(event).direction === "exit" ? "exit" as const : "entry" as const,
     needsConfirmation: confidence < confirmThreshold(device.configuration),
-    vehicle: match ? { id: match.vehicleId, vehicleType: match.vehicleType ?? null } : null,
-    customer: match?.customerId ? {
-      id: String(match.customerId),
-      displayName: maskName(match.name),
-      tier: match.tier,
-      phoneMasked: maskPhone(match.phone),
-    } : null,
+    vehicleCategory: anprInput(event).vehicleCategory ?? null,
+    ...await vehicleView(match, device),
   };
 }
 
@@ -1204,6 +1230,17 @@ deviceRouter.get("/anpr/latest", async (req, res): Promise<void> => {
     .orderBy(desc(anprEventsTable.capturedAt))
     .limit(1);
   res.json({ detection: row ? await detectionView(row.event, device) : null });
+});
+
+deviceRouter.get("/vehicles/lookup", async (req, res): Promise<void> => {
+  const parsed = DeviceVehicleLookupQueryParams.safeParse(req.query);
+  const key = parsed.success ? plateKey(parsed.data.plate) : "";
+  if (key.length < 2 || key.length > 20) {
+    fail(res, 400, "INVALID_PLATE", "Biển số không hợp lệ.");
+    return;
+  }
+  const device = currentDevice(res);
+  res.json({ plateNumber: key, displayPlate: displayPlate(key), ...await vehicleView(await matchVehicle(db, key), device) });
 });
 
 function parseVisitId(value: string | undefined) {
@@ -1418,6 +1455,7 @@ const EVENT_MESSAGES: Record<string, string> = {
   "kiosk.started": "Phần mềm kiosk khởi động.",
   "kiosk.offline_resumed": "Kiosk có mạng trở lại.",
   "kiosk.config_applied": "Kiosk áp dụng cấu hình mới.",
+  "kiosk.help_requested": "Khách ở kiosk cần nhân viên hỗ trợ.",
   "visit.rated": "Khách đánh giá lượt rửa.",
   "stage.started": "Bắt đầu công đoạn.",
   "stage.completed": "Hoàn thành công đoạn.",

@@ -61,6 +61,7 @@ import {
 } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import { Router, type IRouter, type Request, type Response } from "express";
+import { kioskProfileClaim, localPhone } from "../lib/kioskProfileClaim";
 import { requireSignedInUser } from "../lib/access-control";
 import {
   findMergedCustomerIdentity,
@@ -156,6 +157,17 @@ async function signedInEmail(req: Request, actor: Actor) {
     (item) => item.id === clerkUser.primaryEmailAddressId,
   ) ?? clerkUser.emailAddresses[0];
   return address?.verification?.status === "verified" ? address.emailAddress : null;
+}
+
+/** Phone numbers the signed-in person has proved to own (Clerk SMS verification). */
+async function signedInVerifiedPhones(req: Request, actor: Actor): Promise<string[]> {
+  if (isDevelopmentIdentity(actor)) return [];
+  const clerkUserId = getAuth(req).userId;
+  if (!clerkUserId) return [];
+  const clerkUser = await clerkClient.users.getUser(clerkUserId);
+  return clerkUser.phoneNumbers
+    .filter((item) => item.verification?.status === "verified")
+    .map((item) => item.phoneNumber);
 }
 
 async function requireCustomer(req: Request, res: Response) {
@@ -634,7 +646,7 @@ router.post("/customer-portal/me", async (req, res): Promise<void> => {
   const existingByEmail = await db.select().from(usersTable)
     .where(ilike(usersTable.email, email))
     .limit(2);
-  const linked = existingByEmail.find((row) => !row.clerkUserId);
+  let linked = existingByEmail.find((row) => !row.clerkUserId);
   if (existingByEmail.some((row) => row.clerkUserId && row.clerkUserId !== actor.clerkUserId)) {
     res.status(409).json({ error: "Email này đã được liên kết với một tài khoản khác." });
     return;
@@ -643,22 +655,38 @@ router.post("/customer-portal/me", async (req, res): Promise<void> => {
     res.status(409).json({ error: "Có nhiều hồ sơ cùng email. Vui lòng liên hệ hỗ trợ để hợp nhất dữ liệu." });
     return;
   }
+  if (!linked) {
+    // A profile created at a kiosk has a phone but no email. It is handed over only to someone who
+    // verified that phone: a typed number alone must not open another person's profile.
+    const [byPhone] = await db.select().from(usersTable)
+      .where(eq(usersTable.phone, localPhone(parsed.data.phone))).limit(1);
+    const claim = kioskProfileClaim(byPhone, byPhone ? await signedInVerifiedPhones(req, actor) : []);
+    if (claim === "verify") {
+      res.status(409).json({
+        error: "Số điện thoại này đã có hồ sơ tại trạm. Hãy xác minh số điện thoại trong tài khoản rồi thử lại, hoặc nhờ nhân viên trạm.",
+        code: "PHONE_VERIFICATION_REQUIRED",
+      });
+      return;
+    }
+    if (claim === "link") linked = byPhone;
+  }
   try {
     const customer = await db.transaction(async (tx) => {
       const [saved] = linked
         ? await tx.update(usersTable)
-            .set({ clerkUserId: actor.clerkUserId, name: parsed.data.name.trim(), updatedAt: new Date() })
-            .where(eq(usersTable.id, linked.id))
+            .set({ clerkUserId: actor.clerkUserId, name: parsed.data.name.trim(), email: linked.email ?? email, updatedAt: new Date() })
+            .where(and(eq(usersTable.id, linked.id), isNull(usersTable.clerkUserId)))
             .returning()
         : await tx.insert(usersTable).values({
             clerkUserId: actor.clerkUserId,
             name: parsed.data.name.trim(),
-            phone: parsed.data.phone.trim(),
+            phone: localPhone(parsed.data.phone),
             email,
             passwordHash: disabledPassword(),
             role: "customer",
             customerType: "individual",
           }).returning();
+      if (!saved) return null;
       await audit(tx, actor, linked ? "linked" : "created", "customer_profile", saved.id, linked
         ? { id: linked.id, name: linked.name, phone: linked.phone }
         : null, {

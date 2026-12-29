@@ -115,6 +115,8 @@ import type {
   DevicePaymentStatus,
   DeviceStatusSimulationInput,
   DeviceUpdate,
+  DeviceVehicleLookup,
+  DeviceVehicleLookupParams,
   DeviceVisit,
   District,
   DistrictCreateInput,
@@ -25783,6 +25785,90 @@ export function useDeviceAnprLatest<TData = Awaited<ReturnType<typeof deviceAnpr
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getDeviceAnprLatestQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getDeviceVehicleLookupUrl = (params: DeviceVehicleLookupParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/device/vehicles/lookup?${stringifiedParams}` : `/api/device/vehicles/lookup`
+}
+
+/**
+ * @summary Registered vehicle and masked owner of a plate typed on the kiosk (nothing is recorded).
+ */
+export const deviceVehicleLookup = async (params: DeviceVehicleLookupParams, options?: RequestInit): Promise<DeviceVehicleLookup> => {
+
+  return customFetch<DeviceVehicleLookup>(getDeviceVehicleLookupUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeviceVehicleLookupQueryKey = (params?: DeviceVehicleLookupParams,) => {
+    return [
+    `/api/device/vehicles/lookup`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getDeviceVehicleLookupQueryOptions = <TData = Awaited<ReturnType<typeof deviceVehicleLookup>>, TError = ErrorType<Error>>(params: DeviceVehicleLookupParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceVehicleLookup>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDeviceVehicleLookupQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof deviceVehicleLookup>>> = ({ signal }) => deviceVehicleLookup(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof deviceVehicleLookup>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DeviceVehicleLookupQueryResult = NonNullable<Awaited<ReturnType<typeof deviceVehicleLookup>>>
+export type DeviceVehicleLookupQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Registered vehicle and masked owner of a plate typed on the kiosk (nothing is recorded).
+ */
+
+export function useDeviceVehicleLookup<TData = Awaited<ReturnType<typeof deviceVehicleLookup>>, TError = ErrorType<Error>>(
+ params: DeviceVehicleLookupParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceVehicleLookup>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDeviceVehicleLookupQueryOptions(params,options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

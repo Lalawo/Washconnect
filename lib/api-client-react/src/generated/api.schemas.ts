@@ -1204,6 +1204,17 @@ export type DeviceAnprDetectionCustomer = {
      * @nullable
      */
   phoneMasked: string | null;
+  /** The owner has signed in to the customer app */
+  hasApp?: boolean;
+} | null;
+
+/**
+ * Last paid kiosk wash of this vehicle at this location
+ * @nullable
+ */
+export type DeviceLastWash = {
+  packageId: string;
+  at: string;
 } | null;
 
 export interface DeviceAnprDetection {
@@ -1217,10 +1228,49 @@ export interface DeviceAnprDetection {
   direction: DeviceAnprDetectionDirection;
   /** True when confidence is below devices.configuration.kiosk.anprConfirmBelow (default 90). */
   needsConfirmation: boolean;
+  /**
+     * Vehicle category reported by the camera
+     * @nullable
+     */
+  vehicleCategory?: string | null;
   /** @nullable */
   vehicle: DeviceAnprDetectionVehicle;
   /** @nullable */
   customer: DeviceAnprDetectionCustomer;
+  lastWash?: DeviceLastWash | null;
+}
+
+/**
+ * @nullable
+ */
+export type DeviceVehicleLookupVehicle = {
+  id: number;
+  /** @nullable */
+  vehicleType: string | null;
+} | null;
+
+/**
+ * @nullable
+ */
+export type DeviceVehicleLookupCustomer = {
+  id: string;
+  displayName: string;
+  /** @nullable */
+  tier: string | null;
+  /** @nullable */
+  phoneMasked: string | null;
+  hasApp: boolean;
+} | null;
+
+export interface DeviceVehicleLookup {
+  /** Normalized plate (letters and digits only) */
+  plateNumber: string;
+  displayPlate: string;
+  /** @nullable */
+  vehicle: DeviceVehicleLookupVehicle;
+  /** @nullable */
+  customer: DeviceVehicleLookupCustomer;
+  lastWash: DeviceLastWash | null;
 }
 
 export interface DeviceAnprLatest {
@@ -1485,6 +1535,7 @@ export const DeviceEventInputType = {
   kioskstarted: 'kiosk.started',
   kioskoffline_resumed: 'kiosk.offline_resumed',
   kioskconfig_applied: 'kiosk.config_applied',
+  kioskhelp_requested: 'kiosk.help_requested',
   visitrated: 'visit.rated',
   stagestarted: 'stage.started',
   stagecompleted: 'stage.completed',
@@ -12861,6 +12912,14 @@ export type DeviceAnprLatestParams = {
  * @maximum 900
  */
 maxAgeSeconds?: number;
+};
+
+export type DeviceVehicleLookupParams = {
+/**
+ * @minLength 2
+ * @maxLength 32
+ */
+plate: string;
 };
 
 export type ReceiveWalletCallbackGet200 = { [key: string]: unknown };

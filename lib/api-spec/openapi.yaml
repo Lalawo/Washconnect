@@ -8308,6 +8308,30 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /device/vehicles/lookup:
+    get:
+      operationId: deviceVehicleLookup
+      tags: [device]
+      summary: Registered vehicle and masked owner of a plate typed on the kiosk (nothing is recorded).
+      parameters:
+        - name: plate
+          in: query
+          required: true
+          schema: { type: string, minLength: 2, maxLength: 32 }
+      responses:
+        "200":
+          description: OK (vehicle and customer are null when the plate is not registered)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceVehicleLookup"
+        "400":
+          description: Invalid plate
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /device/visits:
     post:
       operationId: deviceCreateVisit
@@ -9260,6 +9284,7 @@ components:
         needsConfirmation:
           type: boolean
           description: True when confidence is below devices.configuration.kiosk.anprConfirmBelow (default 90).
+        vehicleCategory: { type: ["string", "null"], description: Vehicle category reported by the camera }
         vehicle:
           type: ["object", "null"]
           required: [id, vehicleType]
@@ -9274,6 +9299,41 @@ components:
             displayName: { type: string, description: Masked name, e.g. "Nguyễn V. A." }
             tier: { type: ["string", "null"] }
             phoneMasked: { type: ["string", "null"], description: e.g. "090****567" }
+            hasApp: { type: boolean, description: The owner has signed in to the customer app }
+        lastWash:
+          $ref: "#/components/schemas/DeviceLastWash"
+
+    DeviceLastWash:
+      type: ["object", "null"]
+      description: Last paid kiosk wash of this vehicle at this location
+      required: [packageId, at]
+      properties:
+        packageId: { type: string }
+        at: { type: string, format: date-time }
+
+    DeviceVehicleLookup:
+      type: object
+      required: [plateNumber, displayPlate, vehicle, customer, lastWash]
+      properties:
+        plateNumber: { type: string, description: Normalized plate (letters and digits only) }
+        displayPlate: { type: string }
+        vehicle:
+          type: ["object", "null"]
+          required: [id, vehicleType]
+          properties:
+            id: { type: integer }
+            vehicleType: { type: ["string", "null"] }
+        customer:
+          type: ["object", "null"]
+          required: [id, displayName, tier, phoneMasked, hasApp]
+          properties:
+            id: { type: string }
+            displayName: { type: string }
+            tier: { type: ["string", "null"] }
+            phoneMasked: { type: ["string", "null"] }
+            hasApp: { type: boolean }
+        lastWash:
+          $ref: "#/components/schemas/DeviceLastWash"
 
     DeviceAnprLatest:
       type: object
@@ -9447,6 +9507,7 @@ components:
             - kiosk.started
             - kiosk.offline_resumed
             - kiosk.config_applied
+            - kiosk.help_requested
             - visit.rated
             - stage.started
             - stage.completed

@@ -32,6 +32,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { KioskSetupCard } from "./KioskSetupCard";
 import { MetricCard, ModuleHeader, StatusBadge } from "./shared";
 import { formatDateTime, getApiError } from "./shared-utils";
 import { Activity, CalendarClock, Cpu, Search, Settings2, Wrench } from "lucide-react";
@@ -428,6 +429,7 @@ export default function DeviceInventory({ scope = "all" }: { scope?: DeviceScope
               {eventsQuery.isError ? <p role="alert" className="mt-3 text-xs text-rose-700">{getApiError(eventsQuery.error)}</p> : eventsQuery.isLoading ? <p className="mt-3 text-xs text-slate-500">Đang tải lịch sử…</p> : eventsQuery.data?.length ? <div className="mt-3 max-h-[330px] space-y-2 overflow-y-auto">{eventsQuery.data.map((event) => <div key={event.id} className="rounded-lg border border-slate-100 p-3"><div className="flex justify-between gap-3"><p className="text-xs font-semibold text-slate-800">{event.message}</p><span className="shrink-0 text-[10px] text-slate-400">{formatDateTime(event.createdAt)}</span></div><p className="mt-1 text-[10px] text-slate-500">{event.eventType} · {event.simulated ? "Mô phỏng" : event.source}</p></div>)}</div> : <p className="mt-3 text-xs text-slate-500">Chưa có sự kiện.</p>}
             </CardContent>
           </Card>
+          {canManage && <div className="xl:col-span-2"><KioskSetupCard key={selectedDevice.id} device={selectedDevice} /></div>}
         </div>
       )}
 

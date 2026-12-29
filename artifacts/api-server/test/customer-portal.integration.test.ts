@@ -109,6 +109,23 @@ after(async () => {
   else process.env.NODE_ENV = originalNodeEnv;
 });
 
+test("typing the phone of a kiosk profile does not open that profile", async () => {
+  // The development customer signs in with 0909000001; a kiosk already saved that number.
+  const phone = "0909000001";
+  if ((await db.select({ id: usersTable.id }).from(usersTable).where(eq(usersTable.phone, phone))).length) return;
+  const [saved] = await db.insert(usersTable).values({ name: "Khách kiosk", phone, passwordHash: "x", role: "customer" }).returning();
+  try {
+    const result = await request("customer", "/customer-portal/me", "POST", { name: "Người khác", phone: "+84 909 000 001" });
+    assert.equal(result.response.status, 409);
+    assert.equal((result.body as { code?: string }).code, "PHONE_VERIFICATION_REQUIRED");
+    const [after] = await db.select().from(usersTable).where(eq(usersTable.id, saved!.id));
+    assert.equal(after!.clerkUserId, null);
+    assert.equal(after!.name, "Khách kiosk");
+  } finally {
+    await db.delete(usersTable).where(eq(usersTable.id, saved!.id));
+  }
+});
+
 test("customer and business portals keep shared records scoped and auditable", async () => {
   const customerProfileResult = await request("customer", "/customer-portal/me");
   assert.equal(customerProfileResult.response.status, 200);

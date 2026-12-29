@@ -29,6 +29,7 @@ export const DeviceEventInputType = {
   kioskstarted: 'kiosk.started',
   kioskoffline_resumed: 'kiosk.offline_resumed',
   kioskconfig_applied: 'kiosk.config_applied',
+  kioskhelp_requested: 'kiosk.help_requested',
   visitrated: 'visit.rated',
   stagestarted: 'stage.started',
   stagecompleted: 'stage.completed',
