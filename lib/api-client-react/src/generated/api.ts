@@ -113,6 +113,7 @@ import type {
   DevicePaymentIntentInput,
   DevicePaymentQr,
   DevicePaymentStatus,
+  DeviceQueue,
   DeviceStatusSimulationInput,
   DeviceUpdate,
   DeviceVehicleLookup,
@@ -164,6 +165,7 @@ import type {
   GetNationwideBiParams,
   GetOperationLocationContextParams,
   GetOperationShiftParams,
+  GetStationParams,
   GetVehicleRecognitionMetricsParams,
   GetVehicleRecognitionSettingsParams,
   GetWashMonitorParams,
@@ -383,10 +385,15 @@ import type {
   StaffInput,
   StaffListItem,
   StaffUpdate,
+  Station,
+  StationInput,
+  StationQueue,
+  StationSessionAction,
   SyncBranchesResult,
   Telemetry,
   TopupInput,
   Transaction,
+  UpdateStationParams,
   UpdateVehicleRecognitionSettingsParams,
   VehicleDetail,
   VehicleImportInput,
@@ -5466,6 +5473,242 @@ export function useGetWashMonitor<TData = Awaited<ReturnType<typeof getWashMonit
 
 
 
+
+export const getGetStationUrl = (params: GetStationParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/operations/station?${stringifiedParams}` : `/api/v1/operations/station`
+}
+
+/**
+ * @summary One place for a W-station; kiosks, bays, package rules and the live shared queue
+ */
+export const getStation = async (params: GetStationParams, options?: RequestInit): Promise<Station> => {
+
+  return customFetch<Station>(getGetStationUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStationQueryKey = (params?: GetStationParams,) => {
+    return [
+    `/api/v1/operations/station`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetStationQueryOptions = <TData = Awaited<ReturnType<typeof getStation>>, TError = ErrorType<Error>>(params: GetStationParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStationQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStation>>> = ({ signal }) => getStation(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStation>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetStationQueryResult = NonNullable<Awaited<ReturnType<typeof getStation>>>
+export type GetStationQueryError = ErrorType<Error>
+
+
+/**
+ * @summary One place for a W-station; kiosks, bays, package rules and the live shared queue
+ */
+
+export function useGetStation<TData = Awaited<ReturnType<typeof getStation>>, TError = ErrorType<Error>>(
+ params: GetStationParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStation>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetStationQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateStationUrl = (params: UpdateStationParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/operations/station?${stringifiedParams}` : `/api/v1/operations/station`
+}
+
+/**
+ * Stored on the station's devices (configuration.kiosk and configuration.bay). Launch approval is not affected.
+ * @summary Save how kiosks sell, which bays share the queue and which vehicles each package is for
+ */
+export const updateStation = async (stationInput: StationInput,
+    params: UpdateStationParams, options?: RequestInit): Promise<Station> => {
+
+  return customFetch<Station>(getUpdateStationUrl(params),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      stationInput,)
+  }
+);}
+
+
+
+
+export const getUpdateStationMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStation>>, TError,{data: BodyType<StationInput>;params: UpdateStationParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateStation>>, TError,{data: BodyType<StationInput>;params: UpdateStationParams}, TContext> => {
+
+const mutationKey = ['updateStation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateStation>>, {data: BodyType<StationInput>;params: UpdateStationParams}> = (props) => {
+          const {data,params} = props ?? {};
+
+          return  updateStation(data,params,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateStationMutationResult = NonNullable<Awaited<ReturnType<typeof updateStation>>>
+    export type UpdateStationMutationBody = BodyType<StationInput>
+    export type UpdateStationMutationError = ErrorType<Error>
+
+    /**
+ * @summary Save how kiosks sell, which bays share the queue and which vehicles each package is for
+ */
+export const useUpdateStation = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStation>>, TError,{data: BodyType<StationInput>;params: UpdateStationParams}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateStation>>,
+        TError,
+        {data: BodyType<StationInput>;params: UpdateStationParams},
+        TContext
+      > => {
+      return useMutation(getUpdateStationMutationOptions(options));
+    }
+
+export const getActOnStationSessionUrl = (sessionId: string,) => {
+
+
+
+
+  return `/api/v1/operations/station/sessions/${sessionId}`
+}
+
+/**
+ * @summary Staff action on a car in the station queue
+ */
+export const actOnStationSession = async (sessionId: string,
+    stationSessionAction: StationSessionAction, options?: RequestInit): Promise<StationQueue> => {
+
+  return customFetch<StationQueue>(getActOnStationSessionUrl(sessionId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      stationSessionAction,)
+  }
+);}
+
+
+
+
+export const getActOnStationSessionMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof actOnStationSession>>, TError,{sessionId: string;data: BodyType<StationSessionAction>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof actOnStationSession>>, TError,{sessionId: string;data: BodyType<StationSessionAction>}, TContext> => {
+
+const mutationKey = ['actOnStationSession'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof actOnStationSession>>, {sessionId: string;data: BodyType<StationSessionAction>}> = (props) => {
+          const {sessionId,data} = props ?? {};
+
+          return  actOnStationSession(sessionId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ActOnStationSessionMutationResult = NonNullable<Awaited<ReturnType<typeof actOnStationSession>>>
+    export type ActOnStationSessionMutationBody = BodyType<StationSessionAction>
+    export type ActOnStationSessionMutationError = ErrorType<Error>
+
+    /**
+ * @summary Staff action on a car in the station queue
+ */
+export const useActOnStationSession = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof actOnStationSession>>, TError,{sessionId: string;data: BodyType<StationSessionAction>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof actOnStationSession>>,
+        TError,
+        {sessionId: string;data: BodyType<StationSessionAction>},
+        TContext
+      > => {
+      return useMutation(getActOnStationSessionMutationOptions(options));
+    }
 
 export const getConfirmWashSessionStepUrl = (sessionId: string,
     sequenceNo: number,) => {
@@ -25869,6 +26112,85 @@ export function useDeviceVehicleLookup<TData = Awaited<ReturnType<typeof deviceV
  ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
 
   const queryOptions = getDeviceVehicleLookupQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getDeviceGetQueueUrl = () => {
+
+
+
+
+  return `/api/device/queue`
+}
+
+/**
+ * Reading the queue also moves it: new payments get a ticket and free bays call the next car. `current` is the car called to, or washing in, the bay of the calling device; its machine reports wash.started and wash.completed for `current.visitId`.
+
+ * @summary Shared queue of the station (calling board, bay machines)
+ */
+export const deviceGetQueue = async ( options?: RequestInit): Promise<DeviceQueue> => {
+
+  return customFetch<DeviceQueue>(getDeviceGetQueueUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeviceGetQueueQueryKey = () => {
+    return [
+    `/api/device/queue`
+    ] as const;
+    }
+
+
+export const getDeviceGetQueueQueryOptions = <TData = Awaited<ReturnType<typeof deviceGetQueue>>, TError = ErrorType<Error>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceGetQueue>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDeviceGetQueueQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof deviceGetQueue>>> = ({ signal }) => deviceGetQueue({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof deviceGetQueue>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DeviceGetQueueQueryResult = NonNullable<Awaited<ReturnType<typeof deviceGetQueue>>>
+export type DeviceGetQueueQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Shared queue of the station (calling board, bay machines)
+ */
+
+export function useDeviceGetQueue<TData = Awaited<ReturnType<typeof deviceGetQueue>>, TError = ErrorType<Error>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceGetQueue>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDeviceGetQueueQueryOptions(options)
 
   const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
 

@@ -1,0 +1,19 @@
+/* Bảng gọi số: màn hình ngang treo ở sân chờ, đọc được từ xa. */
+body{background:#0b2530;color:#fff}
+#board{flex:1;display:flex;flex-direction:column;gap:2.2vh;padding:2.6vh 2.4vw;min-height:100vh}
+.top{display:flex;align-items:center;gap:2vw;font-size:clamp(18px,2vw,34px)}.top b{flex:1;font-weight:800}.top .off{color:#ffc91f}
+.top button{background:transparent;color:#fff;border-color:#56727f}
+.cols{flex:1;display:grid;grid-template-columns:minmax(0,1.9fr) minmax(0,1fr);gap:2vw}
+.bays{display:grid;grid-auto-rows:minmax(0,27vh);gap:2vh 1.6vw;align-content:start}.bays.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.bay{border-radius:var(--r);background:#12384a;padding:2vh 2vw;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'ten so' 'st pl';align-items:center;column-gap:2vw;align-content:center}
+.bay h2{grid-area:ten;font-size:clamp(22px,3vw,58px)}.bay .so{grid-area:so;text-align:right;font-size:clamp(48px,7.4vw,142px);line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+.bay .pl{grid-area:pl;text-align:right;font-size:clamp(22px,2.8vw,54px);line-height:1.2}.bay .st{grid-area:st;font-size:clamp(18px,2vw,38px);font-weight:700}
+.bays.two .bay h2{font-size:clamp(20px,1.8vw,34px)}.bays.two .bay .so{font-size:clamp(40px,4.4vw,84px)}.bays.two .bay .pl{font-size:clamp(20px,1.8vw,34px)}.bays.two .bay .st{font-size:clamp(16px,1.3vw,25px)}
+.bay.called{background:var(--yel);color:#101b24}.bay.free,.bay.stopped{color:#a9c0ca}.bay.fresh{animation:goi 1s ease-in-out 6}
+@keyframes goi{50%{background:#fff}}@media (prefers-reduced-motion:reduce){.bay.fresh{animation:none;outline:6px solid #fff}}
+.wait{border-radius:var(--r);background:#fff;color:var(--ink);padding:2.2vh 1.6vw}.wait h2{font-size:clamp(20px,2vw,34px);margin-bottom:1.4vh}
+.wait ol{list-style:none;margin:0;padding:0}.wait li{display:flex;gap:1.2vw;align-items:baseline;padding:1vh 0;border-top:1px solid var(--line);font-size:clamp(18px,1.8vw,30px)}
+.wait li b{font-weight:800;min-width:4.2ch;font-variant-numeric:tabular-nums}.wait li span:last-child{margin-left:auto;color:var(--mut);white-space:nowrap}
+.setup{color:var(--ink)}.setup h1{color:#fff}
+@media (max-width:800px){.cols{grid-template-columns:1fr}.bays,.bays.two{grid-template-columns:1fr;grid-auto-rows:auto}}
+@media (min-width:801px){#board{height:100vh}.cols{min-height:0;grid-template-rows:minmax(0,1fr)}.bays{min-height:0}.wait{overflow:hidden}}

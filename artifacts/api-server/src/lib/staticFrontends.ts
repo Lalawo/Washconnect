@@ -40,6 +40,9 @@ export function mountStaticFrontends(app: Express) {
   app.get("/kiosk", (_req, res) => {
     res.redirect(302, "/washconnect/kiosk/index.html");
   });
+  app.get("/kiosk/bang-goi", (_req, res) => {
+    res.redirect(302, "/washconnect/kiosk/bang-goi.html");
+  });
   app.use("/washconnect", express.static(washConnectRoot, staticOptions));
   app.use(express.static(smartWashRoot, staticOptions));
 

@@ -30,6 +30,37 @@ export const DeviceKioskConfigWashModel = {
   AUTOMATIC_WASH: 'AUTOMATIC_WASH',
 } as const;
 
+export type DeviceKioskConfigStationMode = typeof DeviceKioskConfigStationMode[keyof typeof DeviceKioskConfigStationMode];
+
+
+export const DeviceKioskConfigStationMode = {
+  single: 'single',
+  shared: 'shared',
+} as const;
+
+export type DeviceKioskConfigStationBaysItemVehicleTypesItem = typeof DeviceKioskConfigStationBaysItemVehicleTypesItem[keyof typeof DeviceKioskConfigStationBaysItemVehicleTypesItem];
+
+
+export const DeviceKioskConfigStationBaysItemVehicleTypesItem = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type DeviceKioskConfigStationBaysItem = {
+  code: string;
+  name: string;
+  vehicleTypes: DeviceKioskConfigStationBaysItemVehicleTypesItem[];
+};
+
+export type DeviceKioskConfigStation = {
+  mode: DeviceKioskConfigStationMode;
+  /** @nullable */
+  laneCode: string | null;
+  /** Bays a shared kiosk sells for; empty for a kiosk with its own bay */
+  bays: DeviceKioskConfigStationBaysItem[];
+};
+
 export type DeviceKioskConfigDeviceConfiguration = { [key: string]: unknown };
 
 export type DeviceKioskConfigDevice = {
@@ -229,8 +260,9 @@ export interface DeviceKioskConfig {
   workflows: DeviceWorkflow[];
   serverTime: string;
   saleEnabled: boolean;
+  station: DeviceKioskConfigStation;
   /**
-     * SITE_NOT_OPERATING, BAY_NOT_ACTIVE, NO_BAY, SALES_PAUSED, PAYMENT_NOT_CONFIGURED, NO_PACKAGES
+     * SITE_NOT_OPERATING, BAY_NOT_ACTIVE, NO_BAY, NO_SHARED_BAY, SALES_PAUSED, PAYMENT_NOT_CONFIGURED, NO_PACKAGES
      * @nullable
      */
   saleDisabledReason: string | null;
@@ -1087,6 +1119,374 @@ export interface WashMonitorSession {
   alert: WashMonitorSessionAlert;
 }
 
+/**
+ * held: called twice without coming, waits for staff
+ */
+export type DeviceQueueEntryState = typeof DeviceQueueEntryState[keyof typeof DeviceQueueEntryState];
+
+
+export const DeviceQueueEntryState = {
+  waiting: 'waiting',
+  called: 'called',
+  washing: 'washing',
+  held: 'held',
+} as const;
+
+export interface DeviceQueueEntry {
+  visitId: number;
+  /** WC<visitId> */
+  code: string;
+  /** A012, or X012 for a motorcycle; restarts every day */
+  ticket: string;
+  /** @nullable */
+  plateNumber: string | null;
+  vehicleType: string;
+  packageId: string;
+  /** held: called twice without coming, waits for staff */
+  state: DeviceQueueEntryState;
+  /**
+     * Place among the cars waiting for the same bays
+     * @nullable
+     */
+  position: number | null;
+  /** @nullable */
+  etaMinutes: number | null;
+  /** @nullable */
+  bayCode: string | null;
+  /** @nullable */
+  bayName: string | null;
+  /** @nullable */
+  queuedAt: string | null;
+  /** @nullable */
+  calledAt: string | null;
+  /** @nullable */
+  startedAt: string | null;
+}
+
+export type DeviceQueueBayWashModel = typeof DeviceQueueBayWashModel[keyof typeof DeviceQueueBayWashModel];
+
+
+export const DeviceQueueBayWashModel = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type DeviceQueueBayVehicleTypesItem = typeof DeviceQueueBayVehicleTypesItem[keyof typeof DeviceQueueBayVehicleTypesItem];
+
+
+export const DeviceQueueBayVehicleTypesItem = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type DeviceQueueBayStatus = typeof DeviceQueueBayStatus[keyof typeof DeviceQueueBayStatus];
+
+
+export const DeviceQueueBayStatus = {
+  free: 'free',
+  called: 'called',
+  washing: 'washing',
+  stopped: 'stopped',
+} as const;
+
+export interface DeviceQueueBay {
+  code: string;
+  name: string;
+  washModel: DeviceQueueBayWashModel;
+  vehicleTypes: DeviceQueueBayVehicleTypesItem[];
+  status: DeviceQueueBayStatus;
+}
+
+export interface DeviceQueue {
+  serverTime: string;
+  stationName: string;
+  entries: DeviceQueueEntry[];
+  bays: DeviceQueueBay[];
+  current: DeviceQueueEntry | null;
+}
+
+/**
+ * held: called twice without coming, waits for staff
+ */
+export type StationQueueEntryState = typeof StationQueueEntryState[keyof typeof StationQueueEntryState];
+
+
+export const StationQueueEntryState = {
+  waiting: 'waiting',
+  called: 'called',
+  washing: 'washing',
+  held: 'held',
+} as const;
+
+export interface StationQueueEntry {
+  sessionId: string;
+  /** @nullable */
+  bayId: string | null;
+  /** @nullable */
+  kioskDeviceId: number | null;
+  visitId: number;
+  /** WC<visitId> */
+  code: string;
+  /** A012, or X012 for a motorcycle; restarts every day */
+  ticket: string;
+  /** @nullable */
+  plateNumber: string | null;
+  vehicleType: string;
+  packageId: string;
+  /** held: called twice without coming, waits for staff */
+  state: StationQueueEntryState;
+  /**
+     * Place among the cars waiting for the same bays
+     * @nullable
+     */
+  position: number | null;
+  /** @nullable */
+  etaMinutes: number | null;
+  /** @nullable */
+  bayCode: string | null;
+  /** @nullable */
+  bayName: string | null;
+  /** @nullable */
+  queuedAt: string | null;
+  /** @nullable */
+  calledAt: string | null;
+  /** @nullable */
+  startedAt: string | null;
+}
+
+export type StationQueueBayWashModel = typeof StationQueueBayWashModel[keyof typeof StationQueueBayWashModel];
+
+
+export const StationQueueBayWashModel = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type StationQueueBayVehicleTypesItem = typeof StationQueueBayVehicleTypesItem[keyof typeof StationQueueBayVehicleTypesItem];
+
+
+export const StationQueueBayVehicleTypesItem = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type StationQueueBayStatus = typeof StationQueueBayStatus[keyof typeof StationQueueBayStatus];
+
+
+export const StationQueueBayStatus = {
+  free: 'free',
+  called: 'called',
+  washing: 'washing',
+  stopped: 'stopped',
+} as const;
+
+export interface StationQueueBay {
+  id: string;
+  code: string;
+  name: string;
+  washModel: StationQueueBayWashModel;
+  vehicleTypes: StationQueueBayVehicleTypesItem[];
+  status: StationQueueBayStatus;
+}
+
+export interface StationQueue {
+  serverTime: string;
+  entries: StationQueueEntry[];
+  bays: StationQueueBay[];
+}
+
+/**
+ * start: the car is in the bay. complete: washed and gone, the bay is free. fault: the machine failed, the money becomes a credit. skip: the called car is not here, call the next one. recall: put a waiting car first.
+
+ */
+export type StationSessionActionAction = typeof StationSessionActionAction[keyof typeof StationSessionActionAction];
+
+
+export const StationSessionActionAction = {
+  start: 'start',
+  complete: 'complete',
+  fault: 'fault',
+  skip: 'skip',
+  recall: 'recall',
+} as const;
+
+export interface StationSessionAction {
+  /** start: the car is in the bay. complete: washed and gone, the bay is free. fault: the machine failed, the money becomes a credit. skip: the called car is not here, call the next one. recall: put a waiting car first.
+   */
+  action: StationSessionActionAction;
+}
+
+/**
+ * single: sells for its own bay. shared: sells for every shared bay of the station
+ */
+export type StationKioskInputMode = typeof StationKioskInputMode[keyof typeof StationKioskInputMode];
+
+
+export const StationKioskInputMode = {
+  single: 'single',
+  shared: 'shared',
+} as const;
+
+/**
+ * Shared kiosks only; null follows the first shared bay
+ * @nullable
+ */
+export type StationKioskInputWashModel = typeof StationKioskInputWashModel[keyof typeof StationKioskInputWashModel] | null;
+
+
+export const StationKioskInputWashModel = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type StationKioskInputVehicleTypesItem = typeof StationKioskInputVehicleTypesItem[keyof typeof StationKioskInputVehicleTypesItem];
+
+
+export const StationKioskInputVehicleTypesItem = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type StationKioskInputOwnerInfo = typeof StationKioskInputOwnerInfo[keyof typeof StationKioskInputOwnerInfo];
+
+
+export const StationKioskInputOwnerInfo = {
+  off: 'off',
+  optional: 'optional',
+  required: 'required',
+} as const;
+
+export interface StationKioskInput {
+  /** @minimum 1 */
+  deviceId: number;
+  /** single: sells for its own bay. shared: sells for every shared bay of the station */
+  mode: StationKioskInputMode;
+  /** @maxLength 30 */
+  laneCode: string;
+  /**
+     * Shared kiosks only; null follows the first shared bay
+     * @nullable
+     */
+  washModel: StationKioskInputWashModel;
+  vehicleTypes: StationKioskInputVehicleTypesItem[];
+  ownerInfo: StationKioskInputOwnerInfo;
+  staffCash: boolean;
+}
+
+export type StationKiosk = StationKioskInput & ({
+  name: string;
+  status: string;
+  /** @nullable */
+  lastOnline: string | null;
+  /** @nullable */
+  bayCode: string | null;
+  /** @nullable */
+  bayName: string | null;
+});
+
+export type StationBayInputVehicleTypesItem = typeof StationBayInputVehicleTypesItem[keyof typeof StationBayInputVehicleTypesItem];
+
+
+export const StationBayInputVehicleTypesItem = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export interface StationBayInput {
+  id: string;
+  sharedQueue: boolean;
+  /** Empty means every vehicle type */
+  vehicleTypes: StationBayInputVehicleTypesItem[];
+}
+
+export type StationBayWashModel = typeof StationBayWashModel[keyof typeof StationBayWashModel];
+
+
+export const StationBayWashModel = {
+  SELF_WASH: 'SELF_WASH',
+  AUTOMATIC_WASH: 'AUTOMATIC_WASH',
+} as const;
+
+export type StationBay = StationBayInput & ({
+  code: string;
+  name: string;
+  status: string;
+  washModel: StationBayWashModel;
+  /** @nullable */
+  machineId: number | null;
+  /** @nullable */
+  machineName: string | null;
+  /** @nullable */
+  machineStatus: string | null;
+  /** The bay is run by its own kiosk */
+  ownKiosk: boolean;
+});
+
+export type StationPackagePricedVehicleTypesItem = typeof StationPackagePricedVehicleTypesItem[keyof typeof StationPackagePricedVehicleTypesItem];
+
+
+export const StationPackagePricedVehicleTypesItem = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type StationPackageVehicleTypesItem = typeof StationPackageVehicleTypesItem[keyof typeof StationPackageVehicleTypesItem];
+
+
+export const StationPackageVehicleTypesItem = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export interface StationPackage {
+  code: string;
+  name: string;
+  price: number;
+  pricedVehicleTypes: StationPackagePricedVehicleTypesItem[];
+  /**
+     * Null means every vehicle type the package has a price for
+     * @nullable
+     */
+  vehicleTypes: StationPackageVehicleTypesItem[] | null;
+}
+
+export interface Station {
+  locationId: string;
+  branchId: number;
+  name: string;
+  kiosks: StationKiosk[];
+  bays: StationBay[];
+  packages: StationPackage[];
+  queue: StationQueue;
+}
+
+export type StationInputPackageVehicleTypesItem = typeof StationInputPackageVehicleTypesItem[keyof typeof StationInputPackageVehicleTypesItem];
+
+
+export const StationInputPackageVehicleTypesItem = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+/**
+ * Package code to the vehicle types it is sold for; packages left out are sold for every priced type
+ */
+export type StationInputPackageVehicleTypes = {[key: string]: StationInputPackageVehicleTypesItem[]};
+
+export interface StationInput {
+  kiosks: StationKioskInput[];
+  bays: StationBayInput[];
+  /** Package code to the vehicle types it is sold for; packages left out are sold for every priced type */
+  packageVehicleTypes: StationInputPackageVehicleTypes;
+}
+
 export interface WashMonitor {
   serverTime: string;
   sessions: WashMonitorSession[];
@@ -1410,6 +1810,23 @@ export type DeviceVisitOrder = {
   paymentStatus: DeviceVisitOrderPaymentStatus;
 };
 
+/**
+ * Place in the shared station queue once paid; null for a kiosk with its own bay or a finished visit
+ * @nullable
+ */
+export type DeviceVisitQueue = {
+  ticket: string;
+  state: 'waiting' | 'called' | 'washing' | 'held';
+  /** @nullable */
+  position: number | null;
+  /** @nullable */
+  etaMinutes: number | null;
+  /** @nullable */
+  bayCode: string | null;
+  /** @nullable */
+  bayName: string | null;
+} | null;
+
 export interface DeviceVisit {
   id: number;
   /** WC<visitId> */
@@ -1444,6 +1861,11 @@ export interface DeviceVisit {
   startedAt: string | null;
   /** @nullable */
   exitedAt: string | null;
+  /**
+     * Place in the shared station queue once paid; null for a kiosk with its own bay or a finished visit
+     * @nullable
+     */
+  queue: DeviceVisitQueue;
 }
 
 export type DevicePaymentStatusVisitStatus = typeof DevicePaymentStatusVisitStatus[keyof typeof DevicePaymentStatusVisitStatus];
@@ -12206,6 +12628,14 @@ workflowCode?: string;
 };
 
 export type GetWashMonitorParams = {
+locationId: string;
+};
+
+export type GetStationParams = {
+locationId: string;
+};
+
+export type UpdateStationParams = {
 locationId: string;
 };
 

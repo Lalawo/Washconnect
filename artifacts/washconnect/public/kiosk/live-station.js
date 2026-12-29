@@ -11,7 +11,7 @@
   const WIRE_OF = Object.fromEntries(Object.entries(METHOD_OF).map(([wire, own]) => [own, wire]));
   const LABELS = { QR: 'QR ngân hàng', MOMO: 'Ví MoMo', ZALOPAY: 'Ví ZaloPay', VNPAY: 'VNPay', CASH: 'Tiền mặt tại quầy' };
   const REASONS = {
-    NO_LOCATION: 'Thiết bị chưa gắn với trạm nào.', NO_BAY: 'Thiết bị chưa gắn với khoang rửa.', BAY_NOT_ACTIVE: 'Khoang rửa chưa hoạt động.',
+    NO_LOCATION: 'Thiết bị chưa gắn với trạm nào.', NO_BAY: 'Thiết bị chưa gắn với khoang rửa.', NO_SHARED_BAY: 'Trạm chưa có khoang nào nhận xe từ hàng chờ chung.', BAY_NOT_ACTIVE: 'Khoang rửa chưa hoạt động.',
     SALES_PAUSED: 'Đang tạm ngưng bán.', PAYMENT_NOT_CONFIGURED: 'Trạm chưa cài cách nhận tiền.', NO_PACKAGES: 'Trạm chưa có gói rửa để bán.', SITE_NOT_OPERATING: 'Trạm đang ngoài giờ hoặc chưa mở.',
   };
   const ERRORS = {
@@ -42,6 +42,8 @@
     constructor(state, request) { super(state || blank()); this.request = request; this.cfgNow = null; this.keyBad = false; this.flushing = null; }
     get k() { return this.S.kiosks[0]; }
     get m() { return this.S.machines[0]; }
+    /** Mô hình 2: kiosk bán cho cả trạm, Washconnect giữ hàng chờ chung và gọi xe vào khoang. */
+    get shared() { return this.S.model === 2; }
 
     // ---------- Gọi máy chủ ----------
     async api(method, path, body, key) {
@@ -84,6 +86,7 @@
     async loadConfig() { const c = await this.api('GET', '/config'); this.applyConfig(c); return c; }
     applyConfig(c) {
       const S = this.S, first = !this.cfgNow, changed = !first && this.cfgNow.configVersion !== c.configVersion; this.cfgNow = c;
+      const shared = !!c.station && c.station.mode === 'shared'; S.model = shared ? 2 : 1;
       S.station = { code: c.bay ? c.bay.code : '', name: c.location.name || 'Trạm rửa xe', hotline: c.location.hotline || '' };
       const flow = (p) => c.workflows.find((w) => w.code === p.workflowCode) || c.workflows.find((w) => w.isDefault) || null, self = c.washModel === 'SELF_WASH';
       S.config = {
@@ -96,8 +99,14 @@
       Object.keys(Core.METHODS).forEach((m) => { delete Core.METHODS[m]; });
       c.payment.methods.forEach((w) => { const m = METHOD_OF[w]; if (m) { Core.METHODS[m] = LABELS[m]; S.config.methods[m] = true; } });
       S.configs = { 1: S.config }; S.ownerInfo = c.ownerInfo; S.groups = [...new Set(S.config.services.map((s) => s.group))];
-      this.k.lane = c.bay ? c.bay.code : ''; this.k.cam = 'Camera ' + this.k.lane; this.k.name = c.bay ? c.bay.name : 'Kiosk';
-      this.m.name = c.bay ? c.bay.name : 'Khoang rửa'; this.m.services = S.config.services.map((s) => s.code);
+      this.k.lane = shared ? c.station.laneCode || '' : c.bay ? c.bay.code : ''; this.k.cam = ('Camera ' + this.k.lane).trim(); this.k.name = shared ? 'Kiosk ' + (this.k.lane || c.device.id) : c.bay ? c.bay.name : 'Kiosk';
+      if (shared) {                                                                                 // Danh sách khoang chỉ để hiện cho khách; khoang nào nhận xe nào do Washconnect quyết định
+        S.machines = c.station.bays.map((b) => ({ code: b.code, name: b.name, services: S.config.services.filter((s) => b.vehicleTypes.includes(TYPE_OF[s.group])).map((s) => s.code), status: 'idle', orderId: null, left: 0, done: 0, error: '' }));
+        if (!S.machines.length) S.machines = [{ code: '', name: 'Khoang rửa', services: [], status: 'idle', orderId: null, left: 0, done: 0, error: '' }];
+      } else {
+        if (S.machines.length !== 1 || S.machines[0].code !== 'M01') S.machines = [{ code: 'M01', name: '', services: [], status: 'idle', orderId: null, left: 0, done: 0, error: '' }];
+        this.m.name = c.bay ? c.bay.name : 'Khoang rửa'; this.m.services = S.config.services.map((s) => s.code);
+      }
       this.k.paused = !c.saleEnabled; this.k.why = c.saleEnabled ? '' : REASONS[c.saleDisabledReason] || 'Trạm chưa mở bán.';
       if (changed) this.event('kiosk.config_applied', null, { configVersion: c.configVersion });
     }
@@ -205,6 +214,7 @@
     /** Khách vừa hủy thì tiền về: kiosk đang rảnh thì mở lại đúng lượt đó, có khách khác rồi thì ghi lại tiền cho khách trước. */
     revive(e) {
       const k = this.k, o = this.order(e.orderId), s = o && this.session(o.sid), id = +e.path.match(/\d+/)[0];
+      if (this.shared) return;                                                                      // Lượt đã vào hàng chờ chung, bảng gọi số vẫn mời xe
       if (!s || k.step !== 'welcome') { this.event('wash.abandoned', id, { reason: 'paid_after_cancel' }); return; }
       s.status = 'OPEN'; s.orderId = o.id; o.status = 'PENDING_PAYMENT'; k.sid = s.id; const p = this.newPayment(o, 'QR'); this.confirmPayment(p.id, 'Washconnect');
     }
@@ -214,7 +224,24 @@
       if (r.paymentStatus !== 'paid' || !['PENDING_PAYMENT', 'PAYMENT_FAILED'].includes(o.status)) return;
       if (o.status === 'PAYMENT_FAILED') this.move(o, 'PENDING_PAYMENT', 'Tiền đã về');
       const p = this.current(o) || this.newPayment(o, METHOD_OF[r.paidMethod] || 'QR'); if (METHOD_OF[r.paidMethod]) p.method = METHOD_OF[r.paidMethod];
-      this.confirmPayment(p.id, 'Washconnect'); this.save();
+      this.confirmPayment(p.id, 'Washconnect'); this.save(); if (this.shared) { o.ticket = ''; await this.watchQueue(true); }
+    }
+
+    // ---------- Hàng chờ chung (Mô hình 2) ----------
+    dispatch() { if (!this.shared) super.dispatch(); }
+    stuck(o) { return this.shared ? false : super.stuck(o); }
+    position(o) { return this.shared ? o.position || 1 : super.position(o); }
+    eta(code, before) { const o = this.shared && before && this.order(before); return o ? o.eta || 0 : this.shared ? 0 : super.eta(code, before); }
+    /** Số thứ tự, vị trí chờ và khoang được mời đều lấy từ Washconnect nên mọi kiosk và bảng gọi số luôn khớp nhau. */
+    async watchQueue(now) {
+      const k = this.k, o = this.orderOf(k.sid); if (!this.shared || !o || !o.visit || !(now || k.step === 'follow') || !['QUEUED', 'ASSIGNED', 'MANUAL_REVIEW'].includes(o.status)) return;
+      const v = await this.api('GET', '/visits/' + o.visit), q = v.queue; if (k.sid !== o.sid) return;
+      if (q) {
+        o.ticket = q.ticket; o.position = q.position; o.eta = q.etaMinutes;
+        if (q.state === 'called' && this.machine(q.bayCode)) { o.machine = q.bayCode; o.status = 'ASSIGNED'; } else if (q.state === 'waiting') o.status = 'QUEUED'; else if (q.state === 'held') o.status = 'MANUAL_REVIEW';
+      }
+      if (v.status !== 'waiting') { this.endSession(this.session(o.sid), 'Washconnect đang theo dõi lượt rửa'); this.home(k); }
+      this.save();
     }
 
     // ---------- Rửa xe ----------
@@ -227,6 +254,7 @@
     fixMachine(code) { super.fixMachine(code); this.event('machine.recovered', null, { source: 'kiosk_web' }); const o = this.orderOf(this.k.sid); if (o && o.status === 'DEVICE_ERROR') { this.endSession(this.session(o.sid), 'Máy lỗi, đã ghi lại tiền'); this.home(this.k); } }
     /** Washconnect là nơi quyết định: nhân viên đóng lượt ở đó thì kiosk theo. */
     async watchVisit() {
+      if (this.shared) return this.watchQueue();
       const k = this.k, o = this.orderOf(k.sid); if (k.step !== 'follow' || !o || !o.visit || this.S.outbox.length || !['QUEUED', 'ASSIGNED', 'IN_PROGRESS'].includes(o.status)) return;
       const v = await this.api('GET', '/visits/' + o.visit); if (k.sid !== o.sid || this.S.outbox.length) return;
       this.quiet = true;
@@ -264,7 +292,7 @@
 
     // ---------- Báo về Washconnect ----------
     async heartbeat() {
-      const m = this.m, o = this.orderOf(this.k.sid), state = m.status === 'error' ? 'error' : m.status === 'washing' ? 'washing' : m.status === 'called' ? 'positioning' : 'ready';
+      const m = this.m, o = this.orderOf(this.k.sid), state = this.shared ? 'ready' : m.status === 'error' ? 'error' : m.status === 'washing' ? 'washing' : m.status === 'called' ? 'positioning' : 'ready';
       const r = await this.api('POST', '/heartbeat', { status: state === 'error' ? 'error' : state === 'ready' ? 'online' : 'busy', machineState: state, currentVisitId: (o && o.visit) || null, softwareVersion: LiveStation.VERSION, outboxPending: this.S.outbox.length });
       this.beatAt = this.S.clock; if (r.pendingCommands) await this.commands();
       if (!this.cfgNow || r.configVersion !== this.cfgNow.configVersion) await this.loadConfig();
@@ -287,7 +315,7 @@
       k.err = '';
     }
   }
-  LiveStation.VERSION = 'kiosk-web 1.0.0';
+  LiveStation.VERSION = 'kiosk-web 1.1.0';
   LiveStation.blank = blank;
   if (typeof module !== 'undefined' && module.exports) module.exports = LiveStation; else root.LiveStation = LiveStation;
 })(typeof window !== 'undefined' ? window : globalThis);

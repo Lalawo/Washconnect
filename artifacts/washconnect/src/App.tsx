@@ -12,7 +12,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { PortalShell } from "@/components/layout/PortalShell";
 import { HeaderProvider } from "@/contexts/HeaderContext";
-import { PortalDashboard, OrganizationsPage, PartnersPage, Partner360Page, PartnerProfilePage, BrandsPage, LocationsPage, PartnerSite360Page, RegionsPage, GeographyMasterPage, NetworkTerritoryPage, LocationSetupPage, AccessUsersPage, PartnerOperationsPage, FranchiseLocationProposalsPage } from "@/pages/portal";
+import { PortalDashboard, OrganizationsPage, PartnersPage, Partner360Page, PartnerProfilePage, BrandsPage, LocationsPage, PartnerSite360Page, RegionsPage, GeographyMasterPage, NetworkTerritoryPage, LocationSetupPage, StationPage, AccessUsersPage, PartnerOperationsPage, FranchiseLocationProposalsPage } from "@/pages/portal";
 import { clerkAppearance, clerkProxyUrl, clerkPubKey, basePath, stripBase } from "@/auth/clerk";
 import { getGetMeQueryKey, useBootstrapPlatformAdmin, useGetMe } from "@workspace/api-client-react";
 import PackagesPage from "@/pages/portal/PackagesPage";
@@ -226,6 +226,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/operations/bays"><PortalGate adminOnly><StationsDirectory /></PortalGate></Route>
             <Route path="/operations/sessions"><PortalGate adminOnly><TransactionsPage /></PortalGate></Route>
             <Route path="/operations/qc"><PortalGate adminOnly><SuperAdminQualityControlPage /></PortalGate></Route>
+            <Route path="/operations/w-station"><PortalGate><StationPage /></PortalGate></Route>
             <Route path="/operations"><PortalGate><PartnerOperationsPage /></PortalGate></Route>
             <Route path="/customer-vehicle"><PortalGate adminOnly><CustomerVehicleManagementPage /></PortalGate></Route>
             <Route path="/finance/settlements"><PortalGate adminOnly><PartnerOperationsPage view="finance" /></PortalGate></Route>

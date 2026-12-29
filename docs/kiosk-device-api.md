@@ -110,6 +110,30 @@ Camera đặt ở cửa vào khoang rửa đọc biển số và gửi lên máy
   - `acceptor: true`: máy nhận tiền giấy gửi sự kiện `cash.inserted`.
 - Màn hình giám sát trực tiếp: `GET /api/v1/operations/wash-monitor?locationId=...`. Nhân viên xác nhận, bỏ qua hoặc xác nhận thay máy (có lý do) qua `POST /api/v1/operations/wash-sessions/{id}/steps/{n}`.
 
+## Trạm nhiều kiosk, nhiều khoang (hàng chờ chung)
+
+Cấu hình tại **Trạm W-station** (`/washconnect/operations/w-station`). Trang này lưu vào thiết bị có sẵn, không có bảng cấu hình riêng:
+
+| Nơi lưu | Nội dung |
+| --- | --- |
+| `devices.configuration.kiosk.mode` | `single`: kiosk bán cho khoang của mình. `shared`: kiosk bán cho mọi khoang dùng hàng chờ chung |
+| `devices.configuration.kiosk.laneCode`, `washModel`, `packageVehicleTypes` | Làn vào, kiểu rửa, gói bán cho loại xe nào |
+| `devices.configuration.bay` của **máy rửa** gắn với khoang | `sharedQueue`, `vehicleTypes` (rỗng là mọi loại xe) |
+
+Cài đặt khoang nằm ở máy rửa chứ không ở `location_bays`, vì `location_bays` thuộc bản duyệt mở trạm: thêm cột ở đó sẽ làm mất hiệu lực các trạm đã duyệt.
+
+Hàng chờ chính là các lượt đang mở trong `machine_sessions`, không có bản sao thứ hai:
+
+`pending_payment` (thuộc kiosk) → `paid` → `queued` (có số thứ tự) → `paid` + khoang (đã mời, thuộc máy của khoang) → `washing` → `completed`
+
+- Xe được mời theo thứ tự tiền về, vào khoang trống đầu tiên hợp loại xe và kiểu rửa. Mỗi máy chỉ giữ một xe (`machine_sessions_device_open_unique`).
+- Mời 3 phút chưa vào mà có xe khác cần khoang đó thì nhường một lượt. Hai lần chưa vào thì chờ nhân viên xếp lại.
+- Khoang vừa mời mà máy báo lỗi thì xe giữ nguyên thứ tự và chờ khoang khác.
+- Hàng chờ tự chạy mỗi khi có kiosk, máy, bảng gọi số hoặc trang nhân viên đọc dữ liệu, không cần tiến trình nền.
+- `GET /device/queue`: bảng gọi số đọc cả hàng chờ; máy của khoang đọc `current` để biết xe nào rồi gửi `wash.started`, `wash.completed` cho đúng `visitId`. Máy chưa nối thì nhân viên bấm trên trang Trạm W-station.
+- Camera ở làn vào gửi `laneCode` trùng với làn của kiosk.
+- Bảng gọi số: mở `/kiosk/bang-goi`, dán khóa thiết bị của màn hình đó.
+
 ## Lệnh từ xa
 
 `POST /api/devices/{id}/commands` với `type` là `pause_sales`, `resume_sales`,
@@ -123,3 +147,5 @@ qua `GET /api/device/commands` và báo lại `acknowledged → verified/failed`
 pnpm --filter @workspace/api-server run test:payments
 DATABASE_URL=postgresql://…/test_db pnpm --filter @workspace/api-server run test:device-kiosk
 ```
+
+Hàng chờ chung: `pnpm --filter @workspace/api-server run test:station-queue`.

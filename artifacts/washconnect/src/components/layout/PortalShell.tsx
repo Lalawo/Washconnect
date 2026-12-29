@@ -109,6 +109,7 @@ const adminNavigation: NavigationSection[] = [
     menuItem("Wash Orders", "/wash-orders", ReceiptText),
     menuItem("Wash Sessions", "/operations/sessions", History),
     menuItem("Queue Management", "/operations", Activity),
+    menuItem("W-station Kiosks & Queue", "/operations/w-station", Settings2),
     menuItem("ANPR Monitoring", "/anpr/events", UserRoundSearch),
     menuItem("Payment Transactions", "/sales/receipts", CreditCard),
     menuItem("Refunds", "/sales/refunds", Banknote),
@@ -164,6 +165,7 @@ const partnerNavigation: NavigationSection[] = [
   ] },
   { title: "06. Operations", description: "Giám sát hàng đợi, khoang rửa, phiên rửa và sự cố.", items: [
     menuItem("Live Queue", "/operations", Activity),
+    menuItem("W-station Kiosks & Queue", "/operations/w-station", Settings2),
     menuItem("Bay Management", "/operations", Building2),
     menuItem("Wash Sessions", "/operations", History),
     menuItem("QC Management", "/operations", ShieldCheck),

@@ -10,6 +10,7 @@ import type { DeviceKioskConfigDevice } from './deviceKioskConfigDevice';
 import type { DeviceKioskConfigLocation } from './deviceKioskConfigLocation';
 import type { DeviceKioskConfigOwnerInfo } from './deviceKioskConfigOwnerInfo';
 import type { DeviceKioskConfigPayment } from './deviceKioskConfigPayment';
+import type { DeviceKioskConfigStation } from './deviceKioskConfigStation';
 import type { DeviceKioskConfigWashModel } from './deviceKioskConfigWashModel';
 import type { DeviceWashPackage } from './deviceWashPackage';
 import type { DeviceWorkflow } from './deviceWorkflow';
@@ -26,8 +27,9 @@ export interface DeviceKioskConfig {
   workflows: DeviceWorkflow[];
   serverTime: Date;
   saleEnabled: boolean;
+  station: DeviceKioskConfigStation;
   /**
-     * SITE_NOT_OPERATING, BAY_NOT_ACTIVE, NO_BAY, SALES_PAUSED, PAYMENT_NOT_CONFIGURED, NO_PACKAGES
+     * SITE_NOT_OPERATING, BAY_NOT_ACTIVE, NO_BAY, NO_SHARED_BAY, SALES_PAUSED, PAYMENT_NOT_CONFIGURED, NO_PACKAGES
      * @nullable
      */
   saleDisabledReason: string | null;

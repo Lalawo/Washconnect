@@ -9,6 +9,7 @@ import type { DevicePaymentQr } from './devicePaymentQr';
 import type { DeviceSessionStep } from './deviceSessionStep';
 import type { DeviceVisitOrder } from './deviceVisitOrder';
 import type { DeviceVisitOutcome } from './deviceVisitOutcome';
+import type { DeviceVisitQueue } from './deviceVisitQueue';
 import type { DeviceVisitStatus } from './deviceVisitStatus';
 import type { DeviceVisitWashMode } from './deviceVisitWashMode';
 import type { DeviceVisitWashModel } from './deviceVisitWashModel';
@@ -48,4 +49,9 @@ export interface DeviceVisit {
   startedAt: Date | null;
   /** @nullable */
   exitedAt: Date | null;
+  /**
+     * Place in the shared station queue once paid; null for a kiosk with its own bay or a finished visit
+     * @nullable
+     */
+  queue: DeviceVisitQueue;
 }

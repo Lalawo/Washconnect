@@ -2390,6 +2390,243 @@ export const GetWashMonitorResponse = zod.object({
 
 
 /**
+ * @summary One place for a W-station; kiosks, bays, package rules and the live shared queue
+ */
+export const GetStationQueryParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+
+export const getStationResponseKiosksItemOneLaneCodeMax = 30;
+
+
+
+export const GetStationResponse = zod.object({
+  "locationId": zod.string().uuid(),
+  "branchId": zod.number(),
+  "name": zod.string(),
+  "kiosks": zod.array(zod.object({
+  "deviceId": zod.number().min(1),
+  "mode": zod.enum(['single', 'shared']).describe('single: sells for its own bay. shared: sells for every shared bay of the station'),
+  "laneCode": zod.string().max(getStationResponseKiosksItemOneLaneCodeMax),
+  "washModel": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable().describe('Shared kiosks only; null follows the first shared bay'),
+  "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "ownerInfo": zod.enum(['off', 'optional', 'required']),
+  "staffCash": zod.boolean()
+}).and(zod.object({
+  "name": zod.string(),
+  "status": zod.string(),
+  "lastOnline": zod.coerce.date().nullable(),
+  "bayCode": zod.string().nullable(),
+  "bayName": zod.string().nullable()
+}))),
+  "bays": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "sharedQueue": zod.boolean(),
+  "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).describe('Empty means every vehicle type')
+}).and(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "status": zod.string(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "machineId": zod.number().nullable(),
+  "machineName": zod.string().nullable(),
+  "machineStatus": zod.string().nullable(),
+  "ownKiosk": zod.boolean().describe('The bay is run by its own kiosk')
+}))),
+  "packages": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "price": zod.number(),
+  "pricedVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).nullable().describe('Null means every vehicle type the package has a price for')
+})),
+  "queue": zod.object({
+  "serverTime": zod.coerce.date(),
+  "entries": zod.array(zod.object({
+  "sessionId": zod.string().uuid(),
+  "bayId": zod.string().uuid().nullable(),
+  "kioskDeviceId": zod.number().nullable(),
+  "visitId": zod.number(),
+  "code": zod.string().describe('WC<visitId>'),
+  "ticket": zod.string().describe('A012, or X012 for a motorcycle; restarts every day'),
+  "plateNumber": zod.string().nullable(),
+  "vehicleType": zod.string(),
+  "packageId": zod.string(),
+  "state": zod.enum(['waiting', 'called', 'washing', 'held']).describe('held: called twice without coming, waits for staff'),
+  "position": zod.number().nullable().describe('Place among the cars waiting for the same bays'),
+  "etaMinutes": zod.number().nullable(),
+  "bayCode": zod.string().nullable(),
+  "bayName": zod.string().nullable(),
+  "queuedAt": zod.coerce.date().nullable(),
+  "calledAt": zod.coerce.date().nullable(),
+  "startedAt": zod.coerce.date().nullable()
+})),
+  "bays": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "status": zod.enum(['free', 'called', 'washing', 'stopped'])
+}))
+})
+})
+
+
+/**
+ * Stored on the station's devices (configuration.kiosk and configuration.bay). Launch approval is not affected.
+ * @summary Save how kiosks sell, which bays share the queue and which vehicles each package is for
+ */
+export const UpdateStationQueryParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+
+export const updateStationBodyKiosksItemLaneCodeMax = 30;
+
+
+
+export const UpdateStationBody = zod.object({
+  "kiosks": zod.array(zod.object({
+  "deviceId": zod.number().min(1),
+  "mode": zod.enum(['single', 'shared']).describe('single: sells for its own bay. shared: sells for every shared bay of the station'),
+  "laneCode": zod.string().max(updateStationBodyKiosksItemLaneCodeMax),
+  "washModel": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable().describe('Shared kiosks only; null follows the first shared bay'),
+  "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "ownerInfo": zod.enum(['off', 'optional', 'required']),
+  "staffCash": zod.boolean()
+})),
+  "bays": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "sharedQueue": zod.boolean(),
+  "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).describe('Empty means every vehicle type')
+})),
+  "packageVehicleTypes": zod.record(zod.string(), zod.array(zod.enum(['motorcycle', 'car', 'commercial']))).describe('Package code to the vehicle types it is sold for; packages left out are sold for every priced type')
+})
+
+
+export const updateStationResponseKiosksItemOneLaneCodeMax = 30;
+
+
+
+export const UpdateStationResponse = zod.object({
+  "locationId": zod.string().uuid(),
+  "branchId": zod.number(),
+  "name": zod.string(),
+  "kiosks": zod.array(zod.object({
+  "deviceId": zod.number().min(1),
+  "mode": zod.enum(['single', 'shared']).describe('single: sells for its own bay. shared: sells for every shared bay of the station'),
+  "laneCode": zod.string().max(updateStationResponseKiosksItemOneLaneCodeMax),
+  "washModel": zod.union([zod.literal('SELF_WASH'),zod.literal('AUTOMATIC_WASH'),zod.literal(null)]).nullable().describe('Shared kiosks only; null follows the first shared bay'),
+  "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "ownerInfo": zod.enum(['off', 'optional', 'required']),
+  "staffCash": zod.boolean()
+}).and(zod.object({
+  "name": zod.string(),
+  "status": zod.string(),
+  "lastOnline": zod.coerce.date().nullable(),
+  "bayCode": zod.string().nullable(),
+  "bayName": zod.string().nullable()
+}))),
+  "bays": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "sharedQueue": zod.boolean(),
+  "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).describe('Empty means every vehicle type')
+}).and(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "status": zod.string(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "machineId": zod.number().nullable(),
+  "machineName": zod.string().nullable(),
+  "machineStatus": zod.string().nullable(),
+  "ownKiosk": zod.boolean().describe('The bay is run by its own kiosk')
+}))),
+  "packages": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "price": zod.number(),
+  "pricedVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).nullable().describe('Null means every vehicle type the package has a price for')
+})),
+  "queue": zod.object({
+  "serverTime": zod.coerce.date(),
+  "entries": zod.array(zod.object({
+  "sessionId": zod.string().uuid(),
+  "bayId": zod.string().uuid().nullable(),
+  "kioskDeviceId": zod.number().nullable(),
+  "visitId": zod.number(),
+  "code": zod.string().describe('WC<visitId>'),
+  "ticket": zod.string().describe('A012, or X012 for a motorcycle; restarts every day'),
+  "plateNumber": zod.string().nullable(),
+  "vehicleType": zod.string(),
+  "packageId": zod.string(),
+  "state": zod.enum(['waiting', 'called', 'washing', 'held']).describe('held: called twice without coming, waits for staff'),
+  "position": zod.number().nullable().describe('Place among the cars waiting for the same bays'),
+  "etaMinutes": zod.number().nullable(),
+  "bayCode": zod.string().nullable(),
+  "bayName": zod.string().nullable(),
+  "queuedAt": zod.coerce.date().nullable(),
+  "calledAt": zod.coerce.date().nullable(),
+  "startedAt": zod.coerce.date().nullable()
+})),
+  "bays": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "status": zod.enum(['free', 'called', 'washing', 'stopped'])
+}))
+})
+})
+
+
+/**
+ * @summary Staff action on a car in the station queue
+ */
+export const ActOnStationSessionParams = zod.object({
+  "sessionId": zod.coerce.string().uuid()
+})
+
+export const ActOnStationSessionBody = zod.object({
+  "action": zod.enum(['start', 'complete', 'fault', 'skip', 'recall']).describe('start: the car is in the bay. complete: washed and gone, the bay is free. fault: the machine failed, the money becomes a credit. skip: the called car is not here, call the next one. recall: put a waiting car first.\n')
+})
+
+export const ActOnStationSessionResponse = zod.object({
+  "serverTime": zod.coerce.date(),
+  "entries": zod.array(zod.object({
+  "sessionId": zod.string().uuid(),
+  "bayId": zod.string().uuid().nullable(),
+  "kioskDeviceId": zod.number().nullable(),
+  "visitId": zod.number(),
+  "code": zod.string().describe('WC<visitId>'),
+  "ticket": zod.string().describe('A012, or X012 for a motorcycle; restarts every day'),
+  "plateNumber": zod.string().nullable(),
+  "vehicleType": zod.string(),
+  "packageId": zod.string(),
+  "state": zod.enum(['waiting', 'called', 'washing', 'held']).describe('held: called twice without coming, waits for staff'),
+  "position": zod.number().nullable().describe('Place among the cars waiting for the same bays'),
+  "etaMinutes": zod.number().nullable(),
+  "bayCode": zod.string().nullable(),
+  "bayName": zod.string().nullable(),
+  "queuedAt": zod.coerce.date().nullable(),
+  "calledAt": zod.coerce.date().nullable(),
+  "startedAt": zod.coerce.date().nullable()
+})),
+  "bays": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "status": zod.enum(['free', 'called', 'washing', 'stopped'])
+}))
+})
+
+
+/**
  * @summary Staff action on a session step (complete, skip, override a machine stage, pause, resume, extend)
  */
 export const ConfirmWashSessionStepParams = zod.object({
@@ -14382,7 +14619,16 @@ export const DeviceGetConfigResponse = zod.object({
 })).describe('Workflows offered at this bay with inherited stage durations; the default comes first.'),
   "serverTime": zod.coerce.date(),
   "saleEnabled": zod.boolean(),
-  "saleDisabledReason": zod.string().nullable().describe('SITE_NOT_OPERATING, BAY_NOT_ACTIVE, NO_BAY, SALES_PAUSED, PAYMENT_NOT_CONFIGURED, NO_PACKAGES'),
+  "station": zod.object({
+  "mode": zod.enum(['single', 'shared']),
+  "laneCode": zod.string().nullable(),
+  "bays": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial']))
+})).describe('Bays a shared kiosk sells for; empty for a kiosk with its own bay')
+}),
+  "saleDisabledReason": zod.string().nullable().describe('SITE_NOT_OPERATING, BAY_NOT_ACTIVE, NO_BAY, NO_SHARED_BAY, SALES_PAUSED, PAYMENT_NOT_CONFIGURED, NO_PACKAGES'),
   "device": zod.object({
   "id": zod.number(),
   "name": zod.string(),
@@ -14584,6 +14830,56 @@ export const DeviceVehicleLookupResponse = zod.object({
 
 
 /**
+ * Reading the queue also moves it: new payments get a ticket and free bays call the next car. `current` is the car called to, or washing in, the bay of the calling device; its machine reports wash.started and wash.completed for `current.visitId`.
+
+ * @summary Shared queue of the station (calling board, bay machines)
+ */
+export const DeviceGetQueueResponse = zod.object({
+  "serverTime": zod.coerce.date(),
+  "stationName": zod.string(),
+  "entries": zod.array(zod.object({
+  "visitId": zod.number(),
+  "code": zod.string().describe('WC<visitId>'),
+  "ticket": zod.string().describe('A012, or X012 for a motorcycle; restarts every day'),
+  "plateNumber": zod.string().nullable(),
+  "vehicleType": zod.string(),
+  "packageId": zod.string(),
+  "state": zod.enum(['waiting', 'called', 'washing', 'held']).describe('held: called twice without coming, waits for staff'),
+  "position": zod.number().nullable().describe('Place among the cars waiting for the same bays'),
+  "etaMinutes": zod.number().nullable(),
+  "bayCode": zod.string().nullable(),
+  "bayName": zod.string().nullable(),
+  "queuedAt": zod.coerce.date().nullable(),
+  "calledAt": zod.coerce.date().nullable(),
+  "startedAt": zod.coerce.date().nullable()
+})),
+  "bays": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "washModel": zod.enum(['SELF_WASH', 'AUTOMATIC_WASH']),
+  "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
+  "status": zod.enum(['free', 'called', 'washing', 'stopped'])
+})),
+  "current": zod.union([zod.object({
+  "visitId": zod.number(),
+  "code": zod.string().describe('WC<visitId>'),
+  "ticket": zod.string().describe('A012, or X012 for a motorcycle; restarts every day'),
+  "plateNumber": zod.string().nullable(),
+  "vehicleType": zod.string(),
+  "packageId": zod.string(),
+  "state": zod.enum(['waiting', 'called', 'washing', 'held']).describe('held: called twice without coming, waits for staff'),
+  "position": zod.number().nullable().describe('Place among the cars waiting for the same bays'),
+  "etaMinutes": zod.number().nullable(),
+  "bayCode": zod.string().nullable(),
+  "bayName": zod.string().nullable(),
+  "queuedAt": zod.coerce.date().nullable(),
+  "calledAt": zod.coerce.date().nullable(),
+  "startedAt": zod.coerce.date().nullable()
+}),zod.null()])
+})
+
+
+/**
  * Requires header `Idempotency-Key` (UUID). Repeating the call with the same key
 returns the same visit. Lifecycle: waiting -> washing -> exited (no QC, no handover).
 
@@ -14709,7 +15005,15 @@ export const DeviceGetVisitResponse = zod.object({
 }),
   "createdAt": zod.coerce.date(),
   "startedAt": zod.coerce.date().nullable(),
-  "exitedAt": zod.coerce.date().nullable()
+  "exitedAt": zod.coerce.date().nullable(),
+  "queue": zod.object({
+  "ticket": zod.string(),
+  "state": zod.enum(['waiting', 'called', 'washing', 'held']),
+  "position": zod.number().nullable(),
+  "etaMinutes": zod.number().nullable(),
+  "bayCode": zod.string().nullable(),
+  "bayName": zod.string().nullable()
+}).nullable().describe('Place in the shared station queue once paid; null for a kiosk with its own bay or a finished visit')
 })
 
 
@@ -14804,7 +15108,15 @@ export const DeviceCancelVisitResponse = zod.object({
 }),
   "createdAt": zod.coerce.date(),
   "startedAt": zod.coerce.date().nullable(),
-  "exitedAt": zod.coerce.date().nullable()
+  "exitedAt": zod.coerce.date().nullable(),
+  "queue": zod.object({
+  "ticket": zod.string(),
+  "state": zod.enum(['waiting', 'called', 'washing', 'held']),
+  "position": zod.number().nullable(),
+  "etaMinutes": zod.number().nullable(),
+  "bayCode": zod.string().nullable(),
+  "bayName": zod.string().nullable()
+}).nullable().describe('Place in the shared station queue once paid; null for a kiosk with its own bay or a finished visit')
 })
 
 

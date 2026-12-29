@@ -1705,6 +1705,107 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /v1/operations/station:
+    get:
+      operationId: getStation
+      tags: [wash-workflow]
+      summary: One place for a W-station; kiosks, bays, package rules and the live shared queue
+      parameters:
+        - name: locationId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Station
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Station"
+        "404":
+          description: Site not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Site has no operating branch (NO_BRANCH)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+    put:
+      operationId: updateStation
+      tags: [wash-workflow]
+      summary: Save how kiosks sell, which bays share the queue and which vehicles each package is for
+      description: Stored on the station's devices (configuration.kiosk and configuration.bay). Launch approval is not affected.
+      parameters:
+        - name: locationId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StationInput"
+      responses:
+        "200":
+          description: Station
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Station"
+        "404":
+          description: Site not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "422":
+          description: Setting not possible for this station (STATION_INVALID)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/operations/station/sessions/{sessionId}:
+    post:
+      operationId: actOnStationSession
+      tags: [wash-workflow]
+      summary: Staff action on a car in the station queue
+      parameters:
+        - name: sessionId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StationSessionAction"
+      responses:
+        "200":
+          description: Updated queue
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StationQueue"
+        "404":
+          description: Session not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: The session changed state meanwhile (INVALID_TRANSITION)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /v1/operations/wash-sessions/{sessionId}/steps/{sequenceNo}:
     post:
       operationId: confirmWashSessionStep
@@ -8332,6 +8433,29 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /device/queue:
+    get:
+      operationId: deviceGetQueue
+      tags: [device]
+      summary: Shared queue of the station (calling board, bay machines)
+      description: >
+        Reading the queue also moves it: new payments get a ticket and free bays call the next car.
+        `current` is the car called to, or washing in, the bay of the calling device; its machine reports
+        wash.started and wash.completed for `current.visitId`.
+      responses:
+        "200":
+          description: Queue
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DeviceQueue"
+        "409":
+          description: Device has no location (NO_LOCATION)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /device/visits:
     post:
       operationId: deviceCreateVisit
@@ -8759,7 +8883,7 @@ components:
   schemas:
     DeviceKioskConfig:
       type: object
-      required: [configVersion, serverTime, saleEnabled, saleDisabledReason, device, bay, location, washModel, workflows, packages, payment, ownerInfo]
+      required: [configVersion, serverTime, saleEnabled, saleDisabledReason, device, bay, location, washModel, workflows, packages, payment, ownerInfo, station]
       properties:
         configVersion: { type: string }
         ownerInfo:
@@ -8776,7 +8900,25 @@ components:
             $ref: "#/components/schemas/DeviceWorkflow"
         serverTime: { type: string, format: date-time }
         saleEnabled: { type: boolean }
-        saleDisabledReason: { type: ["string", "null"], description: "SITE_NOT_OPERATING, BAY_NOT_ACTIVE, NO_BAY, SALES_PAUSED, PAYMENT_NOT_CONFIGURED, NO_PACKAGES" }
+        station:
+          type: object
+          required: [mode, laneCode, bays]
+          properties:
+            mode: { type: string, enum: [single, shared] }
+            laneCode: { type: ["string", "null"] }
+            bays:
+              type: array
+              description: Bays a shared kiosk sells for; empty for a kiosk with its own bay
+              items:
+                type: object
+                required: [code, name, vehicleTypes]
+                properties:
+                  code: { type: string }
+                  name: { type: string }
+                  vehicleTypes:
+                    type: array
+                    items: { type: string, enum: [motorcycle, car, commercial] }
+        saleDisabledReason: { type: ["string", "null"], description: "SITE_NOT_OPERATING, BAY_NOT_ACTIVE, NO_BAY, NO_SHARED_BAY, SALES_PAUSED, PAYMENT_NOT_CONFIGURED, NO_PACKAGES" }
         device:
           type: object
           required: [id, name, manufacturer, model, configuration]
@@ -9214,6 +9356,214 @@ components:
         deviceStatus: { type: ["string", "null"] }
         alert: { type: ["string", "null"], enum: [warning, overtime, waiting_staff, waiting_payment, null] }
 
+    DeviceQueueEntry:
+      type: object
+      required: [visitId, code, ticket, plateNumber, vehicleType, packageId, state, position, etaMinutes, bayCode, bayName, queuedAt, calledAt, startedAt]
+      properties:
+        visitId: { type: integer }
+        code: { type: string, description: "WC<visitId>" }
+        ticket: { type: string, description: "A012, or X012 for a motorcycle; restarts every day" }
+        plateNumber: { type: ["string", "null"] }
+        vehicleType: { type: string }
+        packageId: { type: string }
+        state: { type: string, enum: [waiting, called, washing, held], description: "held: called twice without coming, waits for staff" }
+        position: { type: ["integer", "null"], description: Place among the cars waiting for the same bays }
+        etaMinutes: { type: ["integer", "null"] }
+        bayCode: { type: ["string", "null"] }
+        bayName: { type: ["string", "null"] }
+        queuedAt: { type: ["string", "null"], format: date-time }
+        calledAt: { type: ["string", "null"], format: date-time }
+        startedAt: { type: ["string", "null"], format: date-time }
+
+    DeviceQueueBay:
+      type: object
+      required: [code, name, washModel, vehicleTypes, status]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        washModel: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+        vehicleTypes:
+          type: array
+          items: { type: string, enum: [motorcycle, car, commercial] }
+        status: { type: string, enum: [free, called, washing, stopped] }
+
+    DeviceQueue:
+      type: object
+      required: [serverTime, stationName, entries, bays, current]
+      properties:
+        serverTime: { type: string, format: date-time }
+        stationName: { type: string }
+        entries:
+          type: array
+          items: { $ref: "#/components/schemas/DeviceQueueEntry" }
+        bays:
+          type: array
+          items: { $ref: "#/components/schemas/DeviceQueueBay" }
+        current:
+          anyOf:
+            - $ref: "#/components/schemas/DeviceQueueEntry"
+            - type: "null"
+
+    StationQueueEntry:
+      type: object
+      required: [sessionId, visitId, code, ticket, plateNumber, vehicleType, packageId, state, position, etaMinutes, bayCode, bayName, queuedAt, calledAt, startedAt, bayId, kioskDeviceId]
+      properties:
+        sessionId: { type: string, format: uuid }
+        bayId: { type: ["string", "null"], format: uuid }
+        kioskDeviceId: { type: ["integer", "null"] }
+        visitId: { type: integer }
+        code: { type: string, description: "WC<visitId>" }
+        ticket: { type: string, description: "A012, or X012 for a motorcycle; restarts every day" }
+        plateNumber: { type: ["string", "null"] }
+        vehicleType: { type: string }
+        packageId: { type: string }
+        state: { type: string, enum: [waiting, called, washing, held], description: "held: called twice without coming, waits for staff" }
+        position: { type: ["integer", "null"], description: Place among the cars waiting for the same bays }
+        etaMinutes: { type: ["integer", "null"] }
+        bayCode: { type: ["string", "null"] }
+        bayName: { type: ["string", "null"] }
+        queuedAt: { type: ["string", "null"], format: date-time }
+        calledAt: { type: ["string", "null"], format: date-time }
+        startedAt: { type: ["string", "null"], format: date-time }
+
+    StationQueueBay:
+      type: object
+      required: [id, code, name, washModel, vehicleTypes, status]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        washModel: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+        vehicleTypes:
+          type: array
+          items: { type: string, enum: [motorcycle, car, commercial] }
+        status: { type: string, enum: [free, called, washing, stopped] }
+
+    StationQueue:
+      type: object
+      required: [serverTime, entries, bays]
+      properties:
+        serverTime: { type: string, format: date-time }
+        entries:
+          type: array
+          items: { $ref: "#/components/schemas/StationQueueEntry" }
+        bays:
+          type: array
+          items: { $ref: "#/components/schemas/StationQueueBay" }
+
+    StationSessionAction:
+      type: object
+      required: [action]
+      properties:
+        action:
+          type: string
+          enum: [start, complete, fault, skip, recall]
+          description: >
+            start: the car is in the bay. complete: washed and gone, the bay is free. fault: the machine failed, the money
+            becomes a credit. skip: the called car is not here, call the next one. recall: put a waiting car first.
+
+    StationKioskInput:
+      type: object
+      required: [deviceId, mode, laneCode, washModel, vehicleTypes, ownerInfo, staffCash]
+      properties:
+        deviceId: { type: integer, minimum: 1 }
+        mode: { type: string, enum: [single, shared], description: "single: sells for its own bay. shared: sells for every shared bay of the station" }
+        laneCode: { type: string, maxLength: 30 }
+        washModel: { type: ["string", "null"], enum: [SELF_WASH, AUTOMATIC_WASH, null], description: Shared kiosks only; null follows the first shared bay }
+        vehicleTypes:
+          type: array
+          items: { type: string, enum: [motorcycle, car, commercial] }
+        ownerInfo: { type: string, enum: ["off", optional, required] }
+        staffCash: { type: boolean }
+
+    StationKiosk:
+      allOf:
+        - $ref: "#/components/schemas/StationKioskInput"
+        - type: object
+          required: [name, status, lastOnline, bayCode, bayName]
+          properties:
+            name: { type: string }
+            status: { type: string }
+            lastOnline: { type: ["string", "null"], format: date-time }
+            bayCode: { type: ["string", "null"] }
+            bayName: { type: ["string", "null"] }
+
+    StationBayInput:
+      type: object
+      required: [id, sharedQueue, vehicleTypes]
+      properties:
+        id: { type: string, format: uuid }
+        sharedQueue: { type: boolean }
+        vehicleTypes:
+          type: array
+          description: Empty means every vehicle type
+          items: { type: string, enum: [motorcycle, car, commercial] }
+
+    StationBay:
+      allOf:
+        - $ref: "#/components/schemas/StationBayInput"
+        - type: object
+          required: [code, name, status, washModel, machineId, machineName, machineStatus, ownKiosk]
+          properties:
+            code: { type: string }
+            name: { type: string }
+            status: { type: string }
+            washModel: { type: string, enum: [SELF_WASH, AUTOMATIC_WASH] }
+            machineId: { type: ["integer", "null"] }
+            machineName: { type: ["string", "null"] }
+            machineStatus: { type: ["string", "null"] }
+            ownKiosk: { type: boolean, description: The bay is run by its own kiosk }
+
+    StationPackage:
+      type: object
+      required: [code, name, price, pricedVehicleTypes, vehicleTypes]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        price: { type: integer }
+        pricedVehicleTypes:
+          type: array
+          items: { type: string, enum: [motorcycle, car, commercial] }
+        vehicleTypes:
+          type: ["array", "null"]
+          description: Null means every vehicle type the package has a price for
+          items: { type: string, enum: [motorcycle, car, commercial] }
+
+    Station:
+      type: object
+      required: [locationId, branchId, name, kiosks, bays, packages, queue]
+      properties:
+        locationId: { type: string, format: uuid }
+        branchId: { type: integer }
+        name: { type: string }
+        kiosks:
+          type: array
+          items: { $ref: "#/components/schemas/StationKiosk" }
+        bays:
+          type: array
+          items: { $ref: "#/components/schemas/StationBay" }
+        packages:
+          type: array
+          items: { $ref: "#/components/schemas/StationPackage" }
+        queue: { $ref: "#/components/schemas/StationQueue" }
+
+    StationInput:
+      type: object
+      required: [kiosks, bays, packageVehicleTypes]
+      properties:
+        kiosks:
+          type: array
+          items: { $ref: "#/components/schemas/StationKioskInput" }
+        bays:
+          type: array
+          items: { $ref: "#/components/schemas/StationBayInput" }
+        packageVehicleTypes:
+          type: object
+          description: Package code to the vehicle types it is sold for; packages left out are sold for every priced type
+          additionalProperties:
+            type: array
+            items: { type: string, enum: [motorcycle, car, commercial] }
+
     WashMonitor:
       type: object
       required: [serverTime, sessions]
@@ -9431,7 +9781,7 @@ components:
 
     DeviceVisit:
       type: object
-      required: [id, code, status, outcome, washMode, washModel, workflow, serverTime, currentStep, steps, packageId, optionCodes, programId, optionsMask, plateNumber, order, payment, createdAt, startedAt, exitedAt]
+      required: [id, code, status, outcome, washMode, washModel, workflow, serverTime, currentStep, steps, packageId, optionCodes, programId, optionsMask, plateNumber, order, payment, createdAt, startedAt, exitedAt, queue]
       properties:
         id: { type: integer }
         code: { type: string, description: "WC<visitId>" }
@@ -9471,6 +9821,17 @@ components:
         createdAt: { type: string, format: date-time }
         startedAt: { type: ["string", "null"], format: date-time }
         exitedAt: { type: ["string", "null"], format: date-time }
+        queue:
+          type: ["object", "null"]
+          description: Place in the shared station queue once paid; null for a kiosk with its own bay or a finished visit
+          required: [ticket, state, position, etaMinutes, bayCode, bayName]
+          properties:
+            ticket: { type: string }
+            state: { type: string, enum: [waiting, called, washing, held] }
+            position: { type: ["integer", "null"] }
+            etaMinutes: { type: ["integer", "null"] }
+            bayCode: { type: ["string", "null"] }
+            bayName: { type: ["string", "null"] }
 
     DevicePaymentStatus:
       type: object
