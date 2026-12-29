@@ -34,7 +34,6 @@
       <text x="310" y="31" text-anchor="middle" font-family="'Bien so',BVP,sans-serif" font-weight="700" font-size="${Math.min(26, 560 / String(o.name || '-').length)}" fill="${W}">${esc(o.name || '')}</text>
       ${st === 'empty' ? `<g fill="${YEL}">${arrow(62, 130, 'ca')}${arrow(278, 130, 'ca')}</g>` : ''}${st === 'done' ? `<g fill="${YEL}">${arrow(278, 130, 'ca')}</g>` : ''}
       ${st === 'wait' ? car(310, DIM) : ''}${g ? car(at, W, st === 'scan' ? 'ci' : '') : ''}
-      ${['scan', 'ok'].includes(st) ? `<path d="M192 130L${190} 96v68z" fill="${st === 'ok' ? '#4bd07f' : YEL}" class="${st === 'scan' ? 'blink' : ''}"/>` : ''}
       ${self || st === 'scan' || st === 'ok' ? '' : run || st === 'wait' ? `<g class="cg">${gate(310, true)}${o.water === false ? '' : `<path d="M288 66v18M288 100v18M288 142v18M288 176v18M332 66v18M332 100v18M332 142v18M332 176v18" stroke="#9fe3ee" stroke-width="5"/>`}</g>` : gate(214, false)}
       ${self && run ? '<path d="M330 214V196l-10-14" stroke="#ffc400" stroke-width="7" fill="none"/><path class="blink" d="M314 172l-10-12M326 170v-14M302 182l-15-4" stroke="#9fe3ee" stroke-width="5"/>' : ''}`;
   }
