@@ -79,6 +79,8 @@ Camera đặt ở cửa vào khoang rửa đọc biển số và gửi lên máy
 1. **Camera gửi biển**: `POST /api/device/anpr/events` với `{externalEventId, rawPlate, confidence (0–100), capturedAt, direction: entry|exit}`.
    - Camera dùng chính token của kiosk, hoặc có token riêng (tạo thiết bị loại camera rồi cấp khóa như kiosk).
    - Nếu camera không gắn vào khoang nào, ghi `bayCode` trong body hoặc đặt `configuration.anpr.bayCode` cho thiết bị camera.
+   - Camera làn ra không cần khoang hay làn, chỉ cần `direction: exit`. Xe rời trạm khi chưa trả tiền, chưa rửa hoặc chưa rửa xong sẽ hiện ở mục "Cần xử lý" của trang Kiosk W-station.
+   - Biển số đọc ở làn hoặc khoang có kiosk do khách xác nhận, nên không vào danh sách chờ nhân viên kiểm tra.
    - Gửi lại cùng `externalEventId` không tạo bản ghi trùng.
 2. **Kiosk lấy biển**: `GET /api/device/anpr/latest?maxAgeSeconds=180` trả biển đọc gần nhất ở khoang này mà chưa gắn vào lượt rửa nào.
    - Kết quả có xe và khách quen nếu biển đã đăng ký. Tên và số điện thoại luôn được che bớt.
@@ -158,3 +160,9 @@ DATABASE_URL=postgresql://…/test_db pnpm --filter @workspace/api-server run te
 ```
 
 Hàng chờ chung: `pnpm --filter @workspace/api-server run test:station-queue`.
+
+## Gửi lại sự kiện và mất kết nối
+
+- Gửi lại cùng `eventId` là an toàn: sự kiện đã nhận không bị tính hai lần, sự kiện từng bị từ chối sẽ được xét lại theo trạng thái hiện tại.
+- Giờ gửi lên muộn hơn giờ máy chủ được tính bằng giờ máy chủ.
+- Thiết bị từng kết nối mà im lặng quá 5 phút được coi là mất kết nối, và khoang của máy đó không được mời xe vào.

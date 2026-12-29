@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler, Request, RequestHandler } from "express";
+import { parseDeviceToken } from "../lib/deviceTokens";
 
 const isProduction = () => process.env.NODE_ENV === "production";
 
@@ -51,6 +52,18 @@ export function apiRateLimit(): RequestHandler {
   sweeper.unref();
 
   const keyFor = (req: Request) => req.ip || req.socket.remoteAddress || "unknown";
+  // Every kiosk of a station shares one address, so each device gets its own bucket. The id comes from a token that is
+  // not checked yet: the address keeps a (wider) limit of its own, or made-up tokens would lift it.
+  const DEVICES_PER_ADDRESS = 20;
+  const count = (key: string, now: number) => {
+    let bucket = buckets.get(key);
+    if (!bucket || bucket.resetAt <= now) {
+      bucket = { count: 0, resetAt: now + windowMs };
+      buckets.set(key, bucket);
+    }
+    bucket.count += 1;
+    return bucket;
+  };
 
   return (req, res, next) => {
     if (req.path === "/healthz" || req.path.startsWith("/__clerk")) {
@@ -58,18 +71,15 @@ export function apiRateLimit(): RequestHandler {
       return;
     }
     const now = Date.now();
-    const key = keyFor(req);
-    let bucket = buckets.get(key);
-    if (!bucket || bucket.resetAt <= now) {
-      bucket = { count: 0, resetAt: now + windowMs };
-      buckets.set(key, bucket);
-    }
-    bucket.count += 1;
-    const remaining = Math.max(0, limit - bucket.count);
+    const address = keyFor(req);
+    const credential = req.path.startsWith("/device/") ? parseDeviceToken(req.header("authorization"))?.credentialId : undefined;
+    const bucket = count(credential ? `${address} ${credential}` : address, now);
+    const crowded = credential !== undefined && count(`${address} devices`, now).count > limit * DEVICES_PER_ADDRESS;
+    const remaining = crowded ? 0 : Math.max(0, limit - bucket.count);
     res.setHeader("RateLimit-Limit", String(limit));
     res.setHeader("RateLimit-Remaining", String(remaining));
     res.setHeader("RateLimit-Reset", String(Math.ceil((bucket.resetAt - now) / 1000)));
-    if (bucket.count > limit) {
+    if (crowded || bucket.count > limit) {
       res.setHeader("Retry-After", String(Math.ceil((bucket.resetAt - now) / 1000)));
       res.status(429).json({ error: "Too many requests. Please retry shortly.", code: "RATE_LIMITED" });
       return;

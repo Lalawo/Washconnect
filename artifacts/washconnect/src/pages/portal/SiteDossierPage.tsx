@@ -102,7 +102,7 @@ function TargetPicker({ onOpen, opening, identity }: { onOpen: (t: SiteDossierTa
   const targets = useListSiteDossierTargets(params, { query: { enabled: Boolean(identity), queryKey: [...getListSiteDossierTargetsQueryKey(params), identity] } });
   const items = targets.data?.items ?? [];
   return <Panel className="overflow-hidden">
-    <div className="border-b border-[#e7eeea] px-4 py-3.5"><Kicker>Dossier index</Kicker><h2 className="mt-1 text-sm font-semibold text-[#2c4847]">Chọn đề xuất hoặc địa điểm</h2><p className="mt-1 text-[10px] text-[#82928b]">Mỗi đề xuất hoặc trạm có một hồ sơ ngân sách và tài liệu riêng. Mở lần đầu sẽ tạo hồ sơ.</p></div>
+    <div className="border-b border-[#e7eeea] px-4 py-3.5"><Kicker>Danh mục hồ sơ</Kicker><h2 className="mt-1 text-sm font-semibold text-[#2c4847]">Chọn đề xuất hoặc địa điểm</h2><p className="mt-1 text-[10px] text-[#82928b]">Mỗi đề xuất hoặc trạm có một hồ sơ ngân sách và tài liệu riêng. Mở lần đầu sẽ tạo hồ sơ.</p></div>
     <div className="border-b border-[#e7eeea] bg-[#fafcf9] p-3"><label className="relative flex items-center"><Search size={14} className="absolute left-3 text-[#82958d]" /><input value={q} onChange={e => setQ(e.target.value)} maxLength={160} className={`${textInputClass()} pl-9`} placeholder="Tìm tên địa điểm hoặc đối tác" aria-label="Tìm hồ sơ" data-testid="input-search-dossier-target" /></label></div>
     {targets.isLoading ? <Skel rows={5} /> : targets.isError ? <ErrorBox error={targets.error} onRetry={() => void targets.refetch()} /> : items.length ? <ul className="divide-y divide-[#edf2ee]" data-testid="list-dossier-targets">
       {items.map(t => { const key = `${t.targetType}-${t.targetId}`; const busy = opening === key; return <li key={key}>
@@ -305,7 +305,7 @@ function DossierWorkspace({ detail, onRefresh, notify }: { detail: SiteDossierDe
 
     {tab === "costs" && <Panel className="overflow-hidden">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#e7eeea] px-4 py-3">
-        <div><Kicker>Budget lines</Kicker><p className="mt-1 text-[10px] text-[#82928b]">Khoản đã gửi hoặc đã duyệt không thể sửa. Phát sinh sau duyệt cần thêm dòng chi mới.</p></div>
+        <div><Kicker>Các khoản ngân sách</Kicker><p className="mt-1 text-[10px] text-[#82928b]">Khoản đã gửi hoặc đã duyệt không thể sửa. Phát sinh sau duyệt cần thêm dòng chi mới.</p></div>
         <div className="flex items-center gap-2">
           <div className="flex rounded-lg border border-[#dce7e1] p-0.5 text-[10px] font-semibold" role="group" aria-label="Nhóm theo">{(["category", "milestone"] as const).map(g => <button key={g} type="button" onClick={() => setGroup(g)} aria-pressed={group === g} className={`rounded-md px-2.5 py-1 ${group === g ? "bg-[#e5f1e9] text-[#2d6f5f]" : "text-[#7b8d86]"}`} data-testid={`button-group-${g}`}>{g === "category" ? "Hạng mục" : "Mốc"}</button>)}</div>
           {dossier.canWrite && <ActionButton onClick={() => setCostDialog({})} testId="button-add-cost"><Plus size={14} />Thêm khoản chi</ActionButton>}
@@ -329,7 +329,7 @@ function DossierWorkspace({ detail, onRefresh, notify }: { detail: SiteDossierDe
     </Panel>}
 
     {tab === "documents" && <Panel className="overflow-hidden">
-      <div className="border-b border-[#e7eeea] px-4 py-3"><Kicker>Private documents</Kicker><p className="mt-1 text-[10px] text-[#82928b]">Tài liệu riêng tư, chỉ tải xuống qua phiên đăng nhập. Tài liệu bị từ chối được thay bằng bản tải lên mới, bản cũ vẫn lưu trong lịch sử.</p></div>
+      <div className="border-b border-[#e7eeea] px-4 py-3"><Kicker>Hồ sơ riêng</Kicker><p className="mt-1 text-[10px] text-[#82928b]">Tài liệu riêng tư, chỉ tải xuống qua phiên đăng nhập. Tài liệu bị từ chối được thay bằng bản tải lên mới, bản cũ vẫn lưu trong lịch sử.</p></div>
       {dossier.canWrite && <UploadForm dossierId={dossier.id} milestones={milestones} onDone={onRefresh} notify={notify} />}
       {documents.length ? <ul className="divide-y divide-[#edf2ee]">{documents.map(doc => <li key={doc.id} className="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center" data-testid={`row-document-${doc.id}`}>
         <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-[#eef5f0] text-[#518474]">{doc.contentType === "application/pdf" ? <FileText size={15} /> : <ImageIcon size={15} />}</span>
@@ -342,7 +342,7 @@ function DossierWorkspace({ detail, onRefresh, notify }: { detail: SiteDossierDe
     </Panel>}
 
     {tab === "history" && <Panel className="overflow-hidden">
-      <div className="border-b border-[#e7eeea] px-4 py-3"><Kicker>Audit trail</Kicker><p className="mt-1 text-[10px] text-[#82928b]">Toàn bộ thao tác trên hồ sơ, không thể chỉnh sửa.</p></div>
+      <div className="border-b border-[#e7eeea] px-4 py-3"><Kicker>Lịch sử thay đổi</Kicker><p className="mt-1 text-[10px] text-[#82928b]">Toàn bộ thao tác trên hồ sơ, không thể chỉnh sửa.</p></div>
       {sortedHistory.length ? <ol className="relative px-4 py-3" data-testid="list-dossier-history">{sortedHistory.map(ev => <li key={ev.id} className="relative border-l border-[#dce7e1] pb-4 pl-5 last:pb-0" data-testid={`row-history-${ev.id}`}>
         <span className="absolute -left-[5px] top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#4b9c80]" />
         <div className="flex flex-wrap items-baseline gap-x-2"><b className="text-[11px] text-[#3c5753]">{actionLabel[ev.action] ?? ev.action.replaceAll("_", " ")}</b>{entityName(ev.entityId) && <span className="text-[10px] text-[#5f7a72]">· {entityName(ev.entityId)}</span>}</div>
@@ -428,7 +428,7 @@ export default function SiteDossierPage() {
 
   return <Module>
     <div className="wc-development">
-      <PageHeading eyebrow="WashConnect / site development / dossier" title="Ngân sách & hồ sơ" description="Một sổ ghi chung cho dự toán, chi phí thực tế và tài liệu riêng tư của từng địa điểm, mỗi thay đổi đều có người chịu trách nhiệm." action={<Link href="/site-development" className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#cfddd6] bg-white px-3.5 text-xs font-semibold text-[#476860] hover:bg-[#f2f7f3]" data-testid="link-dossier-site-development"><ArrowLeft size={14} />Site Development</Link>} />
+      <PageHeading eyebrow="Phát triển trạm / hồ sơ" title="Ngân sách & hồ sơ" description="Một sổ ghi chung cho dự toán, chi phí thực tế và tài liệu riêng tư của từng địa điểm, mỗi thay đổi đều có người chịu trách nhiệm." action={<Link href="/site-development" className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#cfddd6] bg-white px-3.5 text-xs font-semibold text-[#476860] hover:bg-[#f2f7f3]" data-testid="link-dossier-site-development"><ArrowLeft size={14} />Site Development</Link>} />
       <div className="mb-3 space-y-2" aria-live="polite">
         {notice.message && <div className="relative"><Feedback message={notice.message} error={notice.error} /><button type="button" onClick={() => setNotice({ message: "" })} aria-label="Đóng thông báo" className="absolute right-2 top-2 rounded p-1 text-current opacity-60 hover:opacity-100" data-testid="button-dismiss-notice"><X size={13} /></button></div>}
       </div>

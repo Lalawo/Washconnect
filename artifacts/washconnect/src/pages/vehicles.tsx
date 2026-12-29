@@ -382,12 +382,12 @@ export function Vehicle360Page() {
   return (
     <div className="wc-module space-y-4">
       <ModuleHeader
-        eyebrow="Customer & Vehicle · Master Data"
-        title="Vehicle 360"
+        eyebrow="Khách hàng và xe"
+        title="Hồ sơ xe 360"
         description="Tra cứu hồ sơ xe trên toàn mạng lưới: chủ xe, biển số cũ, lượt rửa, giao dịch, trạm và sự kiện ANPR được ghi nhận."
         actions={<div className="flex flex-wrap gap-2">
           {returnTo && <Link href={returnTo} className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent" data-testid="link-return-to-station">Quay lại trạm</Link>}
-          <Link href="/customer-vehicle?view=vehicles" className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent">Vehicle List</Link>
+          <Link href="/customer-vehicle?view=vehicles" className="inline-flex h-10 items-center rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent">Danh sách xe</Link>
         </div>}
       />
       <div className="grid gap-3 xl:grid-cols-[280px_minmax(0,1fr)]">

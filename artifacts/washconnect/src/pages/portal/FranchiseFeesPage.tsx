@@ -247,7 +247,7 @@ export default function FranchiseFeesPage() {
 
   return <Module>
     <PageHeading
-      eyebrow="Super Admin / Partner & Franchise"
+      eyebrow="Đối tác và nhượng quyền"
       title="Phí & Royalty nhượng quyền"
       description="Cấu hình royalty theo dịch vụ hoàn tất, phí cố định hằng năm theo trạm và theo dõi khoản phải thu có thể kiểm tra lại."
       action={<ActionButton onClick={() => { setGeneratePartnerId(filterPartner || partners[0]?.partnerId || ""); setGenerateOpen(true); }} disabled={!partners.length} testId="button-generate-franchise-charge"><Plus size={15} />Lập khoản phải thu</ActionButton>}

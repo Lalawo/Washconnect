@@ -144,11 +144,11 @@ export function AnprReviewPanel({ branchId, admin }: { branchId: number; admin: 
       <div className="flex flex-col gap-3 border-b border-[#e4ece9] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
         <div>
           <div className="flex items-center gap-2"><ScanLine className="h-4 w-4 text-[#4b8179]" /><h2 className="font-semibold text-[#2c4547]">Nhận dạng biển số & duyệt xe đến</h2></div>
-          <p className="mt-1 text-xs text-[#82918f]">Chế độ hiện tại chỉ mô phỏng dữ liệu — chưa kết nối camera hoặc AI thật. Không tự sửa hồ sơ xe đã xác minh.</p>
+          <p className="mt-1 text-xs text-[#82918f]">Biển số camera đọc ở làn nhận xe tại quầy. Xe vào làn kiosk do khách tự xác nhận. Hồ sơ xe đã xác minh không bị sửa tự động.</p>
         </div>
-        <button type="button" onClick={() => { setError(""); setLaneCode(activeLanes[0]?.laneCode ?? ""); setCaptureOpen((open) => !open); }} disabled={!activeLanes.length} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#176c70] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" data-testid="button-create-anpr-demo">
+        {import.meta.env.DEV && <button type="button" onClick={() => { setError(""); setLaneCode(activeLanes[0]?.laneCode ?? ""); setCaptureOpen((open) => !open); }} disabled={!activeLanes.length} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-[#176c70] px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50" data-testid="button-create-anpr-demo">
           <ScanLine size={15} /> {captureOpen ? "Đóng nhập mô phỏng" : "Tạo sự kiện mô phỏng"}
-        </button>
+        </button>}
       </div>
       {notice && <div className="border-b border-[#d8ebe0] bg-[#f2f9f4] px-5 py-3 text-xs text-[#347054]" role="status">{notice}</div>}
       {error && !reviewing && <div className="border-b border-[#efd0c9] bg-[#fff4f0] px-5 py-3 text-xs text-[#934d40]" role="alert">{error}</div>}

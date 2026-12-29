@@ -43,7 +43,7 @@ export function BayTypeMasterPage() {
     }));
   }, [models]);
   return <Module>
-    <PageHeading eyebrow="Wash Configuration / Bay Type Master" title="Loại khoang rửa" description="Danh mục loại khoang chuẩn dùng khi thiết kế Wash Model và khi khai báo khoang tại trạm." />
+    <PageHeading eyebrow="Cấu hình rửa xe" title="Loại khoang rửa" description="Danh mục loại khoang chuẩn dùng khi thiết kế Wash Model và khi khai báo khoang tại trạm." />
     <Panel className="overflow-hidden">
       {query.isLoading ? <QueryState loading onRetry={() => void query.refetch()} />
         : query.isError ? <QueryState loading={false} error={query.error} onRetry={() => void query.refetch()} />
@@ -77,7 +77,7 @@ export function EquipmentMasterPage() {
       .sort((a, b) => a.name.localeCompare(b.name, "vi"));
   }, [models, search]);
   return <Module>
-    <PageHeading eyebrow="Wash Configuration / Equipment Master" title="Danh mục thiết bị" description="Thiết bị chuẩn mà từng Wash Model yêu cầu. Máy thực tế lắp tại trạm được quản lý ở mục Thiết bị."
+    <PageHeading eyebrow="Cấu hình rửa xe" title="Danh mục thiết bị" description="Thiết bị chuẩn mà từng Wash Model yêu cầu. Máy thực tế lắp tại trạm được quản lý ở mục Thiết bị."
       action={<Link href="/devices" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#cbded2] bg-white px-3 text-xs font-semibold text-[#3b7166] hover:bg-[#f1f8f4]"><Cpu size={15} />Thiết bị lắp tại trạm</Link>} />
     <Panel className="overflow-hidden">
       <div className="flex items-center justify-between gap-3 border-b border-[#e4ece9] px-4 py-3"><p className="text-xs text-[#6f8580]">{rows.length} loại thiết bị</p><label className="relative w-full max-w-xs"><Search className="absolute left-3 top-2.5 h-4 w-4 text-[#8ba09d]" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm mã hoặc tên thiết bị" className="min-h-9 w-full rounded-lg border border-[#d5e2da] pl-9 pr-3 text-xs" /></label></div>
@@ -102,7 +102,7 @@ export function WorkflowQcPage() {
   const { query, models } = usePlatformModels();
   const [view, setView] = useState<"templates" | "steps">("templates");
   return <Module>
-    <PageHeading eyebrow="Wash Configuration / Workflow & QC" title="Quy trình & kiểm tra chất lượng" description="Quy trình rửa và tiêu chí QC của từng Wash Model; trạm áp dụng tự động theo mô hình đã chọn." />
+    <PageHeading eyebrow="Cấu hình rửa xe" title="Quy trình & kiểm tra chất lượng" description="Quy trình rửa và tiêu chí QC của từng Wash Model; trạm áp dụng tự động theo mô hình đã chọn." />
     <div className="mb-4 flex gap-1 rounded-xl border border-[#dce7e5] bg-white p-1 text-xs font-semibold" role="tablist">
       <button type="button" role="tab" aria-selected={view === "templates"} onClick={() => setView("templates")} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 ${view === "templates" ? "bg-[#e8f3ee] text-[#1f5d55]" : "text-[#6f8580]"}`}><ListChecks size={14} />Quy trình & QC theo Wash Model</button>
       <button type="button" role="tab" aria-selected={view === "steps"} onClick={() => setView("steps")} className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 ${view === "steps" ? "bg-[#e8f3ee] text-[#1f5d55]" : "text-[#6f8580]"}`}><Droplets size={14} />Công đoạn tính phí (tự phục vụ)</button>

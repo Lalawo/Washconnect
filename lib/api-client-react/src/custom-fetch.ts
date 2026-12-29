@@ -379,3 +379,10 @@ export async function customFetch<T = unknown>(
 
   return (await parseSuccessBody(response, responseType, requestInfo)) as T;
 }
+
+/** The reason the server gave, when it is written for people (Vietnamese); null for technical or missing text. */
+export function serverMessage(error: unknown): string | null {
+  if (!(error instanceof ApiError) || error.status >= 500) return null;
+  const text = getStringField(error.data, "error") ?? getStringField(error.data, "message");
+  return text && /[à-ỹđ]/i.test(text) ? text : null;
+}

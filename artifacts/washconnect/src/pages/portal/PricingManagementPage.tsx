@@ -56,7 +56,7 @@ function WashModelPricingDirectory({ vehicleOnly = false }: { vehicleOnly?: bool
 
   return (
     <Module>
-      <PageHeading eyebrow="Pricing Management" title={title} description={description} />
+      <PageHeading eyebrow="Bảng giá" title={title} description={description} />
       {modelsQuery.isLoading || modelsQuery.isError
         ? <QueryState loading={modelsQuery.isLoading} error={modelsQuery.error} onRetry={() => void modelsQuery.refetch()} />
         : (
@@ -129,7 +129,7 @@ export function PricingManagementPage({ slug }: { slug: string }) {
   if (!page) {
     return (
       <Module>
-        <PageHeading eyebrow="Pricing Management" title="Không tìm thấy màn hình" description="Mục quản lý giá này không tồn tại." />
+        <PageHeading eyebrow="Bảng giá" title="Không tìm thấy màn hình" description="Mục quản lý giá này không tồn tại." />
       </Module>
     );
   }
@@ -137,7 +137,7 @@ export function PricingManagementPage({ slug }: { slug: string }) {
 
   return (
     <Module>
-      <PageHeading eyebrow="Pricing Management" title={page.title} description={page.description} />
+      <PageHeading eyebrow="Bảng giá" title={page.title} description={page.description} />
       <ServicePricingPanel
         key={slug}
         standalone

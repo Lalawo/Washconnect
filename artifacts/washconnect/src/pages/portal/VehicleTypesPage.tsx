@@ -573,8 +573,8 @@ export default function VehicleTypesPage() {
   return (
     <Module>
       <PageHeading
-        eyebrow="Master data / Vehicle configuration"
-        title="Vehicle Types"
+        eyebrow="Cấu hình rửa xe"
+        title="Loại xe"
         description="Danh mục phân cấp: 2W / 4W → loại xe cụ thể. Khả năng rửa thực tế được quyết định tại từng Site theo Wash Model, bay và thiết bị."
         action={admin ? <ActionButton onClick={startCreate} testId="button-create-vehicle-type"><Plus className="h-4 w-4" />Thêm loại xe</ActionButton> : undefined}
       />
@@ -593,7 +593,7 @@ export default function VehicleTypesPage() {
           <section className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Tổng quan loại xe">
             <StatCard label="Tổng loại xe" value={profiles.length} caption="Hồ sơ master đã khai báo" icon={<CarFront className="h-4 w-4" />} />
             <StatCard label="Đang hoạt động" value={activeCount} caption="Được phép chọn trong cấu hình" icon={<Check className="h-4 w-4" />} />
-            <StatCard label="Vehicle Category" value={2} caption="2W · phương tiện hai bánh / 4W · phương tiện bốn bánh" icon={<Truck className="h-4 w-4" />} />
+            <StatCard label="Nhóm xe" value={2} caption="2W · phương tiện hai bánh / 4W · phương tiện bốn bánh" icon={<Truck className="h-4 w-4" />} />
             <StatCard label="Cần kiểm tra kích thước" value={oversizedCount} caption="Xe vượt chuẩn hoặc cần xác nhận" icon={<Ruler className="h-4 w-4" />} />
           </section>
 
@@ -611,7 +611,7 @@ export default function VehicleTypesPage() {
                   </label>
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-                  <div className="inline-flex rounded-lg border border-[#e3ebe7] bg-[#f7faf8] p-1" role="tablist" aria-label="Vehicle Category">
+                  <div className="inline-flex rounded-lg border border-[#e3ebe7] bg-[#f7faf8] p-1" role="tablist" aria-label="Nhóm xe">
                     {([
                       { value: "all", label: "Tất cả", count: profiles.length },
                       { value: "2W", label: "2W · Hai bánh", count: categoryCounts["2W"] },
@@ -701,7 +701,7 @@ export default function VehicleTypesPage() {
                     <section>
                       <SectionTitle title="Thông số phương tiện" step="01" />
                       <div className="mt-2 grid grid-cols-2 gap-2">
-                        <Metric label="Vehicle Category" value={categoryForClass(selected.vehicleClass) === "2W" ? "TWO_WHEELS · 2W" : "FOUR_WHEELS · 4W"} />
+                        <Metric label="Nhóm xe" value={categoryForClass(selected.vehicleClass) === "2W" ? "TWO_WHEELS · 2W" : "FOUR_WHEELS · 4W"} />
                         <Metric label="Mã tương thích dữ liệu cũ" value={selected.washTypeCode} />
                         <Metric label="Số chỗ" value={selected.seatCountMin || selected.seatCountMax ? `${selected.seatCountMin ?? "—"}–${selected.seatCountMax ?? "—"}` : "Chưa khai báo"} />
                         <Metric label="D × R × C" value={selected.lengthMm ? `${selected.lengthMm.toLocaleString("vi-VN")} × ${selected.widthMm?.toLocaleString("vi-VN") ?? "—"} × ${selected.heightMm?.toLocaleString("vi-VN") ?? "—"} mm` : "Chưa khai báo"} />

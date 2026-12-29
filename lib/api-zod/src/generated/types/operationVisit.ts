@@ -15,6 +15,8 @@ import type { OperationVisitType } from './operationVisitType';
 
 export interface OperationVisit {
   id: number;
+  /** Sold at a kiosk; the kiosk and its machine run this visit, staff only take cash for it */
+  kiosk?: boolean;
   publicId: string;
   branchId: number;
   /** @nullable */

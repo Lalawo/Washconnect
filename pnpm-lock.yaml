@@ -542,6 +542,9 @@ importers:
       '@workspace/api-client-react':
         specifier: workspace:*
         version: link:../../lib/api-client-react
+      '@workspace/station-ui':
+        specifier: workspace:*
+        version: link:../../lib/station-ui
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1
@@ -740,6 +743,9 @@ importers:
       '@workspace/api-client-react':
         specifier: workspace:*
         version: link:../../lib/api-client-react
+      '@workspace/station-ui':
+        specifier: workspace:*
+        version: link:../../lib/station-ui
       class-variance-authority:
         specifier: 'catalog:'
         version: 0.7.1
@@ -858,6 +864,19 @@ importers:
       drizzle-kit:
         specifier: ^0.31.10
         version: 0.31.10
+
+  lib/station-ui:
+    dependencies:
+      '@tanstack/react-query':
+        specifier: 'catalog:'
+        version: 5.100.9(react@19.1.4)
+      '@workspace/api-client-react':
+        specifier: workspace:*
+        version: link:../api-client-react
+    devDependencies:
+      '@types/react':
+        specifier: 'catalog:'
+        version: 19.2.14
 
   scripts:
     devDependencies:

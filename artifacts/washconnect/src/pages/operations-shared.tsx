@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "wouter";
 import {
   getListOperationVisitsQueryKey,
   getListOperationServicesQueryKey,
@@ -59,7 +60,7 @@ type ServiceOption = {
   id: string;
   name: string;
   description: string;
-  price: number;
+  price: (type: VehicleType, mode: WashMode) => number;
   types: VehicleType[];
   modes: WashMode[];
 };
@@ -200,7 +201,8 @@ export default function Operations({
           id: service.code,
           name: service.name,
           description: service.description,
-          price: service.price,
+          // The amount charged comes from the price for this vehicle and wash type; the base price is only a fallback.
+          price: (type, mode) => Number(service.pricingRules.find((rule) => rule.vehicleType === type && rule.mode === mode)?.price ?? service.price),
           types: service.vehicleTypes,
           modes: service.modes,
           branchId: service.branchId,
@@ -356,7 +358,7 @@ export default function Operations({
   );
   const selectedServices = selected?.services ?? [];
   const draftServices = serviceOptions.filter((service) => draft.services.includes(service.id));
-  const draftTotal = draftServices.reduce((sum, service) => sum + service.price, 0);
+  const draftTotal = draftServices.reduce((sum, service) => sum + service.price(draft.type, draft.mode), 0);
   const duplicate = selected
     ? visits.some(
         (visit) =>
@@ -855,7 +857,7 @@ export default function Operations({
                             <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${chosen ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300"}`}>{chosen && <Check className="h-3 w-3" />}</span>
                             <span><span className="block text-xs font-semibold text-slate-800">{service.name}</span><span className="mt-0.5 block text-[10px] text-slate-500">{service.description}</span></span>
                           </span>
-                          <span className="shrink-0 text-xs font-semibold text-slate-700">{formatMoney(service.price)}</span>
+                          <span className="shrink-0 text-xs font-semibold text-slate-700">{formatMoney(service.price(draft.type, draft.mode))}</span>
                         </button>
                       );
                     })}
@@ -938,13 +940,14 @@ export default function Operations({
                   </div>
                   {selected.reworkCount > 0 && <div className="mt-2 flex items-center gap-1.5 text-xs text-amber-700"><RefreshCw className="h-3.5 w-3.5" />Đã làm lại {selected.reworkCount} lần · không tạo phí mới</div>}
                   <div className="mt-4 flex flex-wrap gap-2 border-t border-slate-100 pt-4">
-                    {stageAction && stageLabel && <Button disabled={busy || !selected.orderConfirmed} onClick={() => { if (stageAction === "exit") { setExitPlate(""); setExitKeys(false); setExitOpen(true); } else void applyAction(stageAction); }} className="h-9 gap-2 bg-slate-900 text-white hover:bg-slate-800" data-testid="button-advance-stage">{stageLabel}<ArrowRight className="h-3.5 w-3.5" /></Button>}
-                    {selected.status === "quality" && <Button disabled={busy} onClick={() => void applyAction("rework")} variant="outline" className="h-9 gap-2 border-amber-300 text-amber-800 hover:bg-amber-50" data-testid="button-rework"><RefreshCw className="h-3.5 w-3.5" />Yêu cầu làm lại</Button>}
+                    {selected.kiosk && !["handed", "exited"].includes(selected.status) && <Link href="/operations/w-station" className="inline-flex h-9 items-center rounded-md bg-[#176c70] px-3 text-sm font-semibold text-white">Lượt bán tại kiosk, xử lý ở Kiosk W-station</Link>}
+                    {!selected.kiosk && stageAction && stageLabel && <Button disabled={busy || !selected.orderConfirmed} onClick={() => { if (stageAction === "exit") { setExitPlate(""); setExitKeys(false); setExitOpen(true); } else void applyAction(stageAction); }} className="h-9 gap-2 bg-slate-900 text-white hover:bg-slate-800" data-testid="button-advance-stage">{stageLabel}<ArrowRight className="h-3.5 w-3.5" /></Button>}
+                    {!selected.kiosk && selected.status === "quality" && <Button disabled={busy} onClick={() => void applyAction("rework")} variant="outline" className="h-9 gap-2 border-amber-300 text-amber-800 hover:bg-amber-50" data-testid="button-rework"><RefreshCw className="h-3.5 w-3.5" />Yêu cầu làm lại</Button>}
                     
                     {selected.paid && <span className="inline-flex h-9 items-center gap-1.5 rounded-md bg-emerald-50 px-3 text-xs font-semibold text-emerald-800"><CheckCircle2 className="h-4 w-4" />Đã đủ điều kiện thanh toán</span>}
                     {showExitException && <Button disabled={busy} onClick={() => setOverrideOpen(true)} variant="outline" className="h-9 border-amber-300 text-amber-800" data-testid="button-open-exit-override">Ghi nhận xe rời trạm ngoại lệ</Button>}
                   </div>
-                  {selected.orderConfirmed && !selected.paid && (selected.paymentMethod === "cash" || selected.paymentMethod === "qr") && (
+                  {selected.orderConfirmed && !selected.paid && selected.status !== "exited" && (selected.paymentMethod === "cash" || (selected.paymentMethod === "qr" && !selected.kiosk)) && (
                     <OperationPaymentPanel
                       visitId={selected.id}
                       method={selected.paymentMethod}
@@ -984,7 +987,7 @@ export default function Operations({
       </div>
 
       {arrivalOpen && (
-        <Modal title="Tiếp nhận xe" subtitle="Nhập biển số xe vào trạm. Khi camera ANPR được kết nối, lượt xe sẽ được tạo tự động." onClose={() => setArrivalOpen(false)}>
+        <Modal title="Tiếp nhận xe" subtitle="Nhập biển số xe vào trạm. Xe đã được camera đọc thì xác nhận ở mục Biển số camera đọc." onClose={() => setArrivalOpen(false)}>
           <div className="space-y-4">
             <Notice tone="blue"><Activity className="mt-0.5 h-4 w-4 shrink-0" /><span>Lượt mới sẽ được lưu trên máy chủ cho cơ sở đã chọn. Biển số có độ tin cậy thấp cần được nhân viên xác nhận.</span></Notice>
             <div className="grid gap-3 sm:grid-cols-2">

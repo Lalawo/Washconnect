@@ -38,6 +38,7 @@ import {
   CreateDeviceCredentialBody,
   CreateMachineCommandBody,
 } from "@workspace/api-zod";
+import { withConnection } from "../lib/deviceConnection";
 import { formatDeviceToken, hashDeviceSecret, newDeviceSecret, tokenPrefix } from "../lib/deviceTokens";
 import { commandView } from "./deviceApi";
 import {
@@ -120,11 +121,11 @@ router.get("/devices", async (req, res): Promise<void> => {
   const conditions = [
     parsed.data.branchId ? eq(devicesTable.branchId, parsed.data.branchId) : undefined,
     branchIds ? inArray(devicesTable.branchId, branchIds) : undefined,
-    parsed.data.status ? eq(devicesTable.status, parsed.data.status) : undefined,
   ].filter((condition): condition is SQL => condition !== undefined);
-  const rows = await db.select().from(devicesTable)
+  const rows = (await withConnection(db, await db.select().from(devicesTable)
     .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(asc(devicesTable.branchId), asc(devicesTable.id));
+    .orderBy(asc(devicesTable.branchId), asc(devicesTable.id))))
+    .filter((device) => !parsed.data.status || device.status === parsed.data.status);
   const needle = parsed.data.search?.trim().toLowerCase();
   res.json(ListDevicesResponse.parse(rows.filter((device) => !needle || [
     device.deviceType, device.iotTopic, device.manufacturer, device.model, device.serialNumber,
@@ -195,7 +196,7 @@ router.get("/devices/:id", async (req, res): Promise<void> => {
     res.status(404).json({ error: "Resource not found." });
     return;
   }
-  res.json(GetDeviceResponse.parse(parseDevice(device)));
+  res.json(GetDeviceResponse.parse(parseDevice((await withConnection(db, [device]))[0]!)));
 });
 
 router.patch("/devices/:id", requirePermission("devices.manage"), async (req, res): Promise<void> => {

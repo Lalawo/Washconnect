@@ -22,7 +22,7 @@ export function ConfigurationModulePage({ category, slug }: { category: string; 
   }
   const item = getConfigurationItemByPath(category, slug);
   if (!item) {
-    return <Module><PageHeading eyebrow="Configuration" title="Menu chưa được cấu hình" description="Không tìm thấy màn hình cấu hình này." /><Link href="/configuration/wash-models" className="text-sm font-semibold text-[#28776d]">Quay lại Configuration</Link></Module>;
+    return <Module><PageHeading eyebrow="Cấu hình" title="Menu chưa được cấu hình" description="Không tìm thấy màn hình cấu hình này." /><Link href="/configuration/wash-models" className="text-sm font-semibold text-[#28776d]">Quay lại Configuration</Link></Module>;
   }
   if (category === "wash-models") return <WashModelListPage />;
   if (category === "services") {
@@ -48,7 +48,7 @@ export function ConfigurationModulePage({ category, slug }: { category: string; 
           : category === "operations-configuration" ? "/location-setup?tab=workflow"
             : "/configuration/wash-models";
   return <Module>
-    <PageHeading eyebrow={`Configuration / ${categoryLabel}`} title={item.label} description={item.description} />
+    <PageHeading eyebrow={`Cấu hình / ${categoryLabel}`} title={item.label} description={item.description} />
     <Panel className="p-5 sm:p-7">
       <div className="flex items-start gap-3">
         <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#547b71]" />

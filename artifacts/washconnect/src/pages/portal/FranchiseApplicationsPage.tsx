@@ -100,7 +100,7 @@ export default function FranchiseApplicationsPage() {
   };
   const pending = create.isPending || update.isPending;
   return <Module>
-    <PageHeading eyebrow="Partner & Franchise" title="Hồ sơ Partner và nhượng quyền" description="Tiếp nhận, thẩm định, liên kết đối tác và theo dõi yêu cầu phát triển mạng lưới." action={<ActionButton onClick={openCreate} testId="button-create-franchise-application"><FilePlus2 className="h-4 w-4" />Tạo hồ sơ</ActionButton>} />
+    <PageHeading eyebrow="Đối tác và nhượng quyền" title="Hồ sơ đối tác và nhượng quyền" description="Tiếp nhận, thẩm định, liên kết đối tác và theo dõi yêu cầu phát triển mạng lưới." action={<ActionButton onClick={openCreate} testId="button-create-franchise-application"><FilePlus2 className="h-4 w-4" />Tạo hồ sơ</ActionButton>} />
     {notice.message && <div className="mb-4"><Feedback message={notice.message} error={notice.error} /></div>}
     <section className="wc-franchise-intro mb-4" data-testid="franchise-applications-summary">
       <div><span className="wc-franchise-kicker">PARTNER ONBOARDING / 01</span><h2>Rà soát hồ sơ với đầy đủ ngữ cảnh.</h2><p>Kiểm tra đầu mối, địa bàn và quy mô trước khi phê duyệt quyền phát triển hoặc liên kết Partner.</p></div>

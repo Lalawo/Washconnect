@@ -1806,6 +1806,78 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /v1/operations/station/credits/{creditId}:
+    post:
+      operationId: settleStationCredit
+      tags: [wash-workflow]
+      summary: Pay back money the station owes a customer, or note that a free wash settled it
+      parameters:
+        - name: creditId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StationCreditAction"
+      responses:
+        "200":
+          description: Updated station
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Station"
+        "404":
+          description: Not found at this station
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Already settled, no open shift, or the day is closed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
+  /v1/operations/station/transfers/{transferId}:
+    post:
+      operationId: resolveStationTransfer
+      tags: [wash-workflow]
+      summary: Tie a bank transfer without a usable code to a visit, or set it aside
+      parameters:
+        - name: transferId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StationTransferAction"
+      responses:
+        "200":
+          description: Updated station
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Station"
+        "404":
+          description: Not found at this station
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+        "409":
+          description: Already handled, or sent to another account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /v1/operations/wash-sessions/{sessionId}/steps/{sequenceNo}:
     post:
       operationId: confirmWashSessionStep
@@ -9531,7 +9603,7 @@ components:
 
     Station:
       type: object
-      required: [locationId, branchId, name, kiosks, bays, packages, queue]
+      required: [locationId, branchId, name, kiosks, bays, packages, queue, singles, attention]
       properties:
         locationId: { type: string, format: uuid }
         branchId: { type: integer }
@@ -9546,6 +9618,95 @@ components:
           type: array
           items: { $ref: "#/components/schemas/StationPackage" }
         queue: { $ref: "#/components/schemas/StationQueue" }
+        singles:
+          type: array
+          description: Paid or washing cars at kiosks with their own bay
+          items: { $ref: "#/components/schemas/StationQueueEntry" }
+        attention: { $ref: "#/components/schemas/StationAttention" }
+
+    StationCredit:
+      type: object
+      required: [id, code, visitId, visitCode, plateNumber, customerPhone, amount, reason, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        visitId: { type: ["integer", "null"] }
+        visitCode: { type: ["string", "null"] }
+        plateNumber: { type: ["string", "null"] }
+        customerPhone: { type: ["string", "null"] }
+        amount: { type: integer }
+        reason: { type: string, enum: [faulted, abandoned, late_payment, overpayment, underpayment, duplicate_payment] }
+        createdAt: { type: string, format: date-time }
+
+    StationCash:
+      type: object
+      required: [visitId, visitCode, plateNumber, amount, at]
+      properties:
+        visitId: { type: integer }
+        visitCode: { type: string }
+        plateNumber: { type: ["string", "null"] }
+        amount: { type: integer }
+        at: { type: string, format: date-time }
+
+    StationTransfer:
+      type: object
+      required: [id, amount, content, receivedAt]
+      properties:
+        id: { type: string, format: uuid }
+        amount: { type: integer }
+        content: { type: string }
+        receivedAt: { type: string, format: date-time }
+
+    StationAlert:
+      type: object
+      required: [id, message, at]
+      properties:
+        id: { type: integer }
+        message: { type: string }
+        at: { type: string, format: date-time }
+
+    StationAttention:
+      type: object
+      description: Things only a person can settle
+      required: [cash, credits, transfers, exits, help]
+      properties:
+        cash:
+          type: array
+          description: Customers at a kiosk who chose to pay staff in cash and are waiting
+          items: { $ref: "#/components/schemas/StationCash" }
+        credits:
+          type: array
+          items: { $ref: "#/components/schemas/StationCredit" }
+        transfers:
+          type: array
+          description: Money in the station's account that names no visit
+          items: { $ref: "#/components/schemas/StationTransfer" }
+        exits:
+          type: array
+          description: Cars the exit camera saw leaving without their wash, last 12 hours
+          items: { $ref: "#/components/schemas/StationAlert" }
+        help:
+          type: array
+          description: Customers who asked for help at a kiosk, last 30 minutes
+          items: { $ref: "#/components/schemas/StationAlert" }
+
+    StationCreditAction:
+      type: object
+      required: [locationId, action, note]
+      properties:
+        locationId: { type: string, format: uuid }
+        action: { type: string, enum: [refund, rewash] }
+        note: { type: string, minLength: 3, maxLength: 200 }
+        paidBackIn: { type: string, enum: [cash, qr], description: "How the money went back; cash leaves the drawer of the shift" }
+
+    StationTransferAction:
+      type: object
+      required: [locationId, action]
+      properties:
+        locationId: { type: string, format: uuid }
+        action: { type: string, enum: [assign, dismiss] }
+        visitCode: { type: string, maxLength: 20, description: "WC<number>, required to assign" }
+        note: { type: string, maxLength: 200, description: Required to dismiss }
 
     StationInput:
       type: object
@@ -11042,6 +11203,9 @@ components:
       properties:
         id:
           type: integer
+        kiosk:
+          type: boolean
+          description: Sold at a kiosk; the kiosk and its machine run this visit, staff only take cash for it
         publicId:
           type: string
         branchId:
@@ -14686,6 +14850,9 @@ components:
           type: ["string", "null"]
         deviceType:
           type: ["string", "null"]
+        locationId:
+          type: ["string", "null"]
+          description: Station whose page settles this alert
         createdAt:
           type: string
         resolved:

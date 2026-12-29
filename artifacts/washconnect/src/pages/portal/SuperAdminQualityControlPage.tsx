@@ -213,7 +213,7 @@ export default function SuperAdminQualityControlPage() {
     <Module>
       <div className="wc-superadmin px-3 pt-3 sm:px-4 sm:pt-4">
         <PageHeading
-          eyebrow="Operations / Quality control"
+          eyebrow="Vận hành"
           title="Kiểm soát chất lượng"
           description="Theo dõi lượt rửa đang chờ duyệt, xem quyết định đã lưu và ghi nhận kết quả QC theo từng chi nhánh."
           action={

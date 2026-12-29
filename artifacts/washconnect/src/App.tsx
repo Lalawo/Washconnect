@@ -78,7 +78,7 @@ function PublicLanding() {
   return (
     <main className="min-h-screen overflow-hidden bg-[#102326] text-white">
       <header className="mx-auto flex max-w-7xl items-center justify-between px-5 py-5 sm:px-8">
-        <Link href="/" className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#176c70]"><Droplets size={20} /></span><span><span className="block text-[10px] font-bold uppercase tracking-[.18em] text-[#a6c8bf]">Network control</span><span className="block text-lg font-bold">WashConnect</span></span></Link>
+        <Link href="/" className="flex items-center gap-3"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#176c70]"><Droplets size={20} /></span><span><span className="block text-[10px] font-bold uppercase tracking-[.18em] text-[#a6c8bf]">Quản lý mạng lưới</span><span className="block text-lg font-bold">WashConnect</span></span></Link>
         {import.meta.env.DEV ? (
           <span className="rounded-full border border-[#47706a] bg-[#183438] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[.14em] text-[#9de0c8]">Development · chọn portal</span>
         ) : (
@@ -96,15 +96,15 @@ function PublicLanding() {
         <div className="relative grid gap-3 sm:grid-cols-2">
           {import.meta.env.DEV ? (
             <>
-              <PortalEntryCard icon={<ShieldCheck />} title="Super Admin" description="Quản lý tổ chức, đối tác, địa điểm và quyền truy cập." onClick={() => enterDevelopmentPortal("super_admin")} testId="portal-entry-super-admin" />
-              <PortalEntryCard icon={<Network />} title="Partner" description="Theo dõi địa điểm, hoạt động và phạm vi của đối tác." onClick={() => enterDevelopmentPortal("partner")} testId="portal-entry-partner" />
-              <PortalEntryCard icon={<Droplets />} title="Staff" description="Tiếp nhận xe và theo dõi quy trình rửa tại cơ sở." onClick={() => enterDevelopmentPortal("staff")} testId="portal-entry-staff" className="sm:col-span-2" />
+              <PortalEntryCard icon={<ShieldCheck />} title="Chủ hệ thống" description="Quản lý tổ chức, đối tác, địa điểm và quyền truy cập." onClick={() => enterDevelopmentPortal("super_admin")} testId="portal-entry-super-admin" />
+              <PortalEntryCard icon={<Network />} title="Đối tác" description="Theo dõi địa điểm, hoạt động và phạm vi của đối tác." onClick={() => enterDevelopmentPortal("partner")} testId="portal-entry-partner" />
+              <PortalEntryCard icon={<Droplets />} title="Nhân viên trạm" description="Tiếp nhận xe và theo dõi quy trình rửa tại cơ sở." onClick={() => enterDevelopmentPortal("staff")} testId="portal-entry-staff" className="sm:col-span-2" />
             </>
           ) : (
             <>
-              <FeatureCard icon={<ShieldCheck />} title="Super Admin" description="Quản lý tổ chức, đối tác, địa điểm và quyền truy cập." />
-              <FeatureCard icon={<MapPinIcon />} title="Partner Portal" description="Theo dõi cơ sở được phân công, không xem dữ liệu ngoài phạm vi." />
-              <FeatureCard icon={<Droplets />} title="Staff Portal" description="Nhân viên vận hành tiếp nhận xe và xử lý quy trình tại cơ sở." />
+              <FeatureCard icon={<ShieldCheck />} title="Chủ hệ thống" description="Quản lý tổ chức, đối tác, địa điểm và quyền truy cập." />
+              <FeatureCard icon={<MapPinIcon />} title="Đối tác" description="Theo dõi cơ sở được phân công, không xem dữ liệu ngoài phạm vi." />
+              <FeatureCard icon={<Droplets />} title="Nhân viên trạm" description="Nhân viên vận hành tiếp nhận xe và xử lý quy trình tại cơ sở." />
             </>
           )}
           <div className="rounded-2xl border border-[#315457] bg-[#183438]/90 p-5 sm:col-span-2">

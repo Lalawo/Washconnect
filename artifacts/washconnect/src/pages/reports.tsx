@@ -26,6 +26,9 @@ import { MetricCard, ModuleHeader } from "./modules/shared";
 import { csvDownload, formatMoney, getApiError } from "./modules/shared-utils";
 
 const modeNames: Record<string, string> = {
+  automatic: "Máy rửa tự động",
+  self: "Khách tự rửa",
+  manual: "Nhân viên rửa",
   pre_wash: "Xịt sơ",
   foam: "Phun bọt",
   high_pressure: "Áp lực cao",
@@ -41,7 +44,7 @@ type DateFilters = { from: string; to: string; regionId: string; partnerId: stri
 type ReportView = "platform" | "partners" | "sites" | "province" | "revenue" | "washes" | "customers" | "programs";
 
 const reportViews: { id: ReportView; label: string; title: string; description: string }[] = [
-  { id: "platform", label: "Nền tảng", title: "BI hoạt động toàn mạng lưới", description: "KPI tổng hợp về phiên rửa, khách hàng, thiết bị và đối soát trong phạm vi bạn được cấp." },
+  { id: "platform", label: "Nền tảng", title: "Báo cáo hoạt động", description: "KPI tổng hợp về phiên rửa, khách hàng, thiết bị và đối soát trong phạm vi bạn được cấp." },
   { id: "partners", label: "Đối tác", title: "Xếp hạng đối tác", description: "So sánh hiệu quả đối tác theo doanh thu phiên hoàn tất, lượt rửa và tình trạng thiết bị." },
   { id: "sites", label: "Trạm rửa", title: "Hiệu suất trạm rửa", description: "Xếp hạng địa điểm theo kết quả trong kỳ đã chọn; có thể lọc theo khu vực và đối tác." },
   { id: "province", label: "Tỉnh / thành", title: "Hiệu suất theo tỉnh / thành", description: "Tổng hợp các địa điểm đã gắn tỉnh / thành trong hồ sơ địa điểm." },
@@ -63,7 +66,7 @@ function defaultFilters(): DateFilters {
 }
 
 function shortDate(value: string) {
-  return new Date(`${value}T00:00:00`).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
+  return new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit" });
 }
 
 export default function Reports() {
@@ -209,8 +212,8 @@ export default function Reports() {
       ["Thiết bị đang kết nối", report.summary.activeDevices],
       ["Tổng thiết bị", report.summary.totalDevices],
       ["Tỷ lệ thiết bị đang kết nối (%)", report.summary.deviceUptimePercent],
-      ["Payout của settlement đã chốt (VND)", report.summary.payoutDue],
-      ["Số settlement đã chốt", report.summary.settlementCount],
+      ["Tiền phải trả của lần đối soát đã chốt (VND)", report.summary.payoutDue],
+      ["Số lần đối soát đã chốt", report.summary.settlementCount],
       [],
       ["Xu hướng theo ngày"],
       ["Ngày", "Giá trị phiên hoàn tất (VND)", "Đã thu (VND)", "Đã hoàn (VND)", "Thực thu (VND)", "Phiên"],
@@ -221,7 +224,7 @@ export default function Reports() {
       ...report.byMode.map((entry) => [modeNames[entry.mode] ?? entry.mode, entry.revenue, entry.washes]),
       [],
       ["Theo địa điểm"],
-      ["Khu vực", "Đối tác", "Địa điểm", "Giá trị phiên hoàn tất (VND)", "Đã thu (VND)", "Đã hoàn (VND)", "Điều chỉnh (VND)", "Công nợ (VND)", "Thực thu (VND)", "Thực thu đã quyết toán (VND)", "Chênh lệch quyết toán (VND)", "Payout đã chốt (VND)", "Settlement đã chốt", "Phiên", "Khách duy nhất", "Phiên đang chạy", "Lượt dùng gói", "Lượt đổi gói", "Thiết bị trực tuyến", "Tổng thiết bị"],
+      ["Khu vực", "Đối tác", "Địa điểm", "Giá trị phiên hoàn tất (VND)", "Đã thu (VND)", "Đã hoàn (VND)", "Điều chỉnh (VND)", "Công nợ (VND)", "Thực thu (VND)", "Thực thu đã quyết toán (VND)", "Chênh lệch quyết toán (VND)", "Tiền phải trả đối tác (VND)", "Settlement đã chốt", "Phiên", "Khách duy nhất", "Phiên đang chạy", "Lượt dùng gói", "Lượt đổi gói", "Thiết bị trực tuyến", "Tổng thiết bị"],
       ...report.branches.map((branch) => [
         branch.regionName, branch.partnerName, branch.branchName, branch.revenue,
         branch.grossCollected, branch.refunds, branch.adjustments, branch.receivables, branch.netCollected,
@@ -288,13 +291,13 @@ export default function Reports() {
               <MetricCard label="Tiền đã thu" value={formatMoney(summary.grossCollected)} note="Giao dịch thanh toán đã ghi nhận" color="blue" />
               <MetricCard label="Tiền hoàn đã ghi nhận" value={formatMoney(summary.refunds)} note="Không tính yêu cầu hoàn đang chờ" color="rose" />
               <MetricCard label="Thực thu" value={formatMoney(summary.netCollected)} note="Đã thu − đã hoàn + điều chỉnh" color="green" />
-              <MetricCard label="Thực thu đã quyết toán" value={formatMoney(summary.settledNetCollected)} note={`${summary.settlementCount} settlement đã chốt hoặc thanh toán`} color="blue" />
+              <MetricCard label="Thực thu đã quyết toán" value={formatMoney(summary.settledNetCollected)} note={`${summary.settlementCount} lần đối soát đã chốt`} color="blue" />
               <MetricCard label="Lệch so với quyết toán" value={formatMoney(summary.settlementVariance)} note="0 VND nghĩa là khớp sổ giao dịch" color={summary.settlementVariance === 0 ? "green" : "rose"} />
             </>}
             <MetricCard label="Phiên hoàn tất" value={summary.completedWashes} note="Đã ghi nhận trong kỳ" />
             {(view === "platform" || view === "customers") && <MetricCard label="Khách quay lại" value={`${summary.repeatCustomers} / ${summary.uniqueCustomers}`} note={`${summary.repeatCustomerRate}% khách có nhiều phiên`} color="blue" />}
             {(view === "platform" || view === "programs") && <MetricCard label="Lượt dùng gói" value={summary.packageRedemptions} note="Ghi nhận trong kỳ" color="amber" />}
-            {(view === "platform" || view === "revenue") && <MetricCard label="Payout đã chốt" value={formatMoney(summary.payoutDue)} note={`${summary.settlementCount} settlement đã chốt`} color="amber" />}
+            {(view === "platform" || view === "revenue") && <MetricCard label="Tiền phải trả đối tác" value={formatMoney(summary.payoutDue)} note={`${summary.settlementCount} lần đối soát đã chốt`} color="amber" />}
             {(view === "platform" || view === "programs") && <MetricCard label="Lượt đổi gói" value={summary.packageExchanges} note="Không tính là tiền thu" color="amber" />}
             {(view === "platform" || view === "revenue") && <MetricCard label="Thiết bị online" value={`${summary.activeDevices} / ${summary.totalDevices}`} note={`${summary.deviceUptimePercent}% online hiện tại`} color={summary.deviceUptimePercent >= 90 ? "green" : "rose"} />}
             {view === "platform" && <><MetricCard label="Địa điểm" value={report.branches.length} note="Trong phạm vi bộ lọc" /><MetricCard label="Chế độ dịch vụ" value={report.byMode.length} note="Nhóm có phiên hoàn tất" /></>}
@@ -304,7 +307,7 @@ export default function Reports() {
             <Card className="rounded-xl border-slate-200">
               <CardHeader><CardTitle>Giá trị và số phiên theo ngày</CardTitle><CardDescription>Khoảng ngày không có phiên vẫn hiển thị đầy đủ với giá trị 0.</CardDescription></CardHeader>
               <CardContent className="h-[340px]">
-                {report.trend.length ? <ResponsiveContainer width="100%" height="100%"><BarChart data={report.trend} margin={{ top: 8, right: 12, left: 5, bottom: 4 }}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="date" tickFormatter={shortDate} tick={{ fontSize: 10 }} minTickGap={18} /><YAxis yAxisId="revenue" tickFormatter={(value) => new Intl.NumberFormat("vi-VN", { notation: "compact" }).format(Number(value))} tick={{ fontSize: 10 }} width={52} /><YAxis yAxisId="washes" orientation="right" allowDecimals={false} tick={{ fontSize: 10 }} width={32} /><Tooltip labelFormatter={(label) => new Date(`${label}T00:00:00`).toLocaleDateString("vi-VN")} formatter={(value, name) => [name === "Doanh thu" ? formatMoney(Number(value)) : Number(value), name]} /><Bar yAxisId="revenue" dataKey="revenue" name="Doanh thu" fill="#0f766e" radius={[4, 4, 0, 0]} /><Bar yAxisId="washes" dataKey="washes" name="Phiên" fill="#6ea7a0" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer> : <EmptyState text="Không có dữ liệu xu hướng trong phạm vi này." />}
+                {report.trend.length ? <ResponsiveContainer width="100%" height="100%"><BarChart data={report.trend} margin={{ top: 8, right: 12, left: 5, bottom: 4 }}><CartesianGrid strokeDasharray="3 3" vertical={false} /><XAxis dataKey="date" tickFormatter={shortDate} tick={{ fontSize: 10 }} minTickGap={18} /><YAxis yAxisId="revenue" tickFormatter={(value) => new Intl.NumberFormat("vi-VN", { notation: "compact" }).format(Number(value))} tick={{ fontSize: 10 }} width={52} /><YAxis yAxisId="washes" orientation="right" allowDecimals={false} tick={{ fontSize: 10 }} width={32} /><Tooltip labelFormatter={(label) => new Date(`${String(label).slice(0, 10)}T00:00:00`).toLocaleDateString("vi-VN")} formatter={(value, name) => [name === "Doanh thu" ? formatMoney(Number(value)) : Number(value), name]} /><Bar yAxisId="revenue" dataKey="revenue" name="Doanh thu" fill="#0f766e" radius={[4, 4, 0, 0]} /><Bar yAxisId="washes" dataKey="washes" name="Phiên" fill="#6ea7a0" radius={[4, 4, 0, 0]} /></BarChart></ResponsiveContainer> : <EmptyState text="Không có dữ liệu xu hướng trong phạm vi này." />}
               </CardContent>
             </Card>
             {(view === "platform" || view === "washes") && <Card className="rounded-xl border-slate-200">
@@ -321,8 +324,8 @@ export default function Reports() {
           {view === "customers" && <Card className="rounded-xl border-slate-200">
             <CardHeader><CardTitle>Tra cứu hồ sơ master</CardTitle><CardDescription>Báo cáo BI chỉ tổng hợp số lượng khách có phiên, không trả thông tin cá nhân hoặc số xe.</CardDescription></CardHeader>
             <CardContent className="flex flex-wrap gap-3">
-              <Link href="/customers" className="rounded-lg bg-[#176c70] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#105b60]">Mở Customer 360</Link>
-              <Link href="/vehicles" className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Mở Vehicle 360</Link>
+              <Link href="/customers" className="rounded-lg bg-[#176c70] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#105b60]">Mở hồ sơ khách</Link>
+              <Link href="/vehicles" className="rounded-lg border border-slate-200 px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Mở hồ sơ xe</Link>
             </CardContent>
           </Card>}
 
@@ -342,7 +345,7 @@ export default function Reports() {
               </div>
             ) : <div className="overflow-x-auto">
               <table className="w-full min-w-[1050px] text-sm">
-                 <thead className="bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">{view === "partners" ? "Đối tác" : view === "province" ? "Tỉnh / thành" : "Khu vực / đối tác / địa điểm"}</th>{(view === "partners" || view === "province") && <th className="px-4 py-3 text-right">Số trạm</th>}<th className="px-4 py-3 text-right">Giá trị phiên</th>{(view === "sites" || view === "platform" || view === "washes") && <><th className="px-4 py-3 text-right">Đã thu</th><th className="px-4 py-3 text-right">Đã hoàn</th><th className="px-4 py-3 text-right">Thực thu</th><th className="px-4 py-3 text-right">Đã quyết toán</th><th className="px-4 py-3 text-right">Chênh lệch</th><th className="px-4 py-3 text-right">Payout chốt</th><th className="px-4 py-3 text-right">Settlement</th></>}<th className="px-4 py-3 text-right">Phiên hoàn tất</th>{view === "sites" || view === "platform" || view === "washes" ? <><th className="px-4 py-3 text-right">Khách riêng</th><th className="px-4 py-3 text-right">Đang chạy</th><th className="px-4 py-3 text-right">Dùng gói</th><th className="px-4 py-3 text-right">Đổi gói</th></> : <th className="px-4 py-3 text-right">Đang chạy</th>}<th className="px-4 py-3 text-right">Thiết bị online</th></tr></thead>
+                 <thead className="bg-slate-50 text-left text-[10px] uppercase tracking-wide text-slate-500"><tr><th className="px-4 py-3">{view === "partners" ? "Đối tác" : view === "province" ? "Tỉnh / thành" : "Khu vực / đối tác / địa điểm"}</th>{(view === "partners" || view === "province") && <th className="px-4 py-3 text-right">Số trạm</th>}<th className="px-4 py-3 text-right">Giá trị phiên</th>{(view === "sites" || view === "platform" || view === "washes") && <><th className="px-4 py-3 text-right">Đã thu</th><th className="px-4 py-3 text-right">Đã hoàn</th><th className="px-4 py-3 text-right">Thực thu</th><th className="px-4 py-3 text-right">Đã quyết toán</th><th className="px-4 py-3 text-right">Chênh lệch</th><th className="px-4 py-3 text-right">Phải trả đối tác</th><th className="px-4 py-3 text-right">Số lần chốt</th></>}<th className="px-4 py-3 text-right">Phiên hoàn tất</th>{view === "sites" || view === "platform" || view === "washes" ? <><th className="px-4 py-3 text-right">Khách riêng</th><th className="px-4 py-3 text-right">Đang chạy</th><th className="px-4 py-3 text-right">Dùng gói</th><th className="px-4 py-3 text-right">Đổi gói</th></> : <th className="px-4 py-3 text-right">Đang chạy</th>}<th className="px-4 py-3 text-right">Thiết bị online</th></tr></thead>
                 <tbody className="divide-y divide-slate-100">
                   {view === "partners" ? partnerRows.map((partner) => <tr key={partner.key}><td className="px-4 py-3 font-medium text-slate-900">{partner.name}</td><td className="px-4 py-3 text-right">{partner.sites}</td><td className="px-4 py-3 text-right font-mono">{formatMoney(partner.revenue)}</td><td className="px-4 py-3 text-right">{partner.washes}</td><td className="px-4 py-3 text-right">{partner.activeSessions}</td><td className="px-4 py-3 text-right">{partner.onlineDevices} / {partner.totalDevices}</td></tr>)
                     : view === "province" ? provinceRows.map((province) => <tr key={province.key}><td className="px-4 py-3 font-medium text-slate-900">{province.name}</td><td className="px-4 py-3 text-right">{province.sites}</td><td className="px-4 py-3 text-right font-mono">{formatMoney(province.revenue)}</td><td className="px-4 py-3 text-right">{province.washes}</td><td className="px-4 py-3 text-right">{province.activeSessions}</td><td className="px-4 py-3 text-right">{province.onlineDevices} / {province.totalDevices}</td></tr>)

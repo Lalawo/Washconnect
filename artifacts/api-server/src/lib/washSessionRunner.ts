@@ -12,6 +12,7 @@ import {
   type WashSessionStep,
 } from "@workspace/db";
 import { issueCredit } from "./kioskPayments";
+import { orderMoneyKept } from "./refunds";
 import {
   canCustomerComplete,
   elapsedSeconds,
@@ -226,7 +227,7 @@ export async function finishSession(
     endReason: input.message ?? outcome,
     updatedAt: new Date(),
   }).where(eq(machineSessionsTable.id, session.id));
-  const amount = order.paymentStatus === "unpaid" ? 0 : Number(order.totalAmount);
+  const amount = await orderMoneyKept(tx, order.id);
   const creditId = await issueCredit(tx, {
     branchId: visit.branchId,
     visitId: visit.id,

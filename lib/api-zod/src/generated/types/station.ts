@@ -5,10 +5,12 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { StationAttention } from './stationAttention';
 import type { StationBay } from './stationBay';
 import type { StationKiosk } from './stationKiosk';
 import type { StationPackage } from './stationPackage';
 import type { StationQueue } from './stationQueue';
+import type { StationQueueEntry } from './stationQueueEntry';
 
 export interface Station {
   locationId: string;
@@ -18,4 +20,7 @@ export interface Station {
   bays: StationBay[];
   packages: StationPackage[];
   queue: StationQueue;
+  /** Paid or washing cars at kiosks with their own bay */
+  singles: StationQueueEntry[];
+  attention: StationAttention;
 }

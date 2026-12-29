@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertCircle, CheckCircle2, LoaderCircle, X } from "lucide-react";
-import { useGetMe, getGetMeQueryKey, type PortalAuthContext } from "@workspace/api-client-react";
+import { serverMessage, useGetMe, getGetMeQueryKey, type PortalAuthContext } from "@workspace/api-client-react";
 
 export function usePortalAuth(provided?: PortalAuthContext) {
   const query = useGetMe({
@@ -20,6 +20,8 @@ export function isPartner(auth?: PortalAuthContext) {
 export function errorText(error: unknown) {
   const schemaNotice = schemaReadinessNotice(error);
   if (schemaNotice) return `${schemaNotice.message} ${schemaNotice.action}`;
+  const reason = serverMessage(error);
+  if (reason) return reason;
   if (error instanceof Error) {
     const status = error.message.match(/^HTTP\s+(\d+)/)?.[1];
     return status

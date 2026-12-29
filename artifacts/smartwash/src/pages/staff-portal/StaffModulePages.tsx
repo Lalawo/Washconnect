@@ -79,7 +79,7 @@ export function StaffCashPage() {
           <CashShiftPanel branchId={activeBranch.id} canManage={canManageCash} />
           <StaffApprovedRefundsPanel branchId={activeBranch.id} canProcess={canProcessApprovedRefund} />
           <p className="rounded-xl border border-[#5c5034] bg-[#242117] px-4 py-3 text-xs leading-5 text-[#ddc982]">
-            QR được ghi nhận thủ công trong hệ thống. Chưa kết nối nhà cung cấp thanh toán bên ngoài.
+            Chuyển khoản tại kiosk được tự xác nhận khi ngân hàng báo có. Chuyển khoản tại quầy cần thu ngân xác nhận tay.
           </p>
         </>
       )}

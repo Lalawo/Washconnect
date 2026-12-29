@@ -163,8 +163,8 @@ export function PartnerSite360Page() {
     return (
       <Module>
         <PageHeading
-          eyebrow={admin ? "Super Admin / Quản lý trạm" : "Partner Portal / Quản lý trạm"}
-          title="Site 360"
+          eyebrow={admin ? "Quản lý trạm" : "Quản lý trạm"}
+          title="Hồ sơ trạm 360"
           description={admin ? "Chọn một trạm trong mạng lưới để xem hồ sơ, cấu hình và hiệu suất." : "Chọn một trạm đã được phân công để xem hồ sơ, cấu hình, lịch sử phục vụ và hiệu suất."}
         />
         <Panel className="overflow-hidden">

@@ -1456,6 +1456,71 @@ export interface StationPackage {
   vehicleTypes: StationPackageVehicleTypesItem[] | null;
 }
 
+export interface StationCash {
+  visitId: number;
+  visitCode: string;
+  /** @nullable */
+  plateNumber: string | null;
+  amount: number;
+  at: string;
+}
+
+export type StationCreditReason = typeof StationCreditReason[keyof typeof StationCreditReason];
+
+
+export const StationCreditReason = {
+  faulted: 'faulted',
+  abandoned: 'abandoned',
+  late_payment: 'late_payment',
+  overpayment: 'overpayment',
+  underpayment: 'underpayment',
+  duplicate_payment: 'duplicate_payment',
+} as const;
+
+export interface StationCredit {
+  id: string;
+  code: string;
+  /** @nullable */
+  visitId: number | null;
+  /** @nullable */
+  visitCode: string | null;
+  /** @nullable */
+  plateNumber: string | null;
+  /** @nullable */
+  customerPhone: string | null;
+  amount: number;
+  reason: StationCreditReason;
+  createdAt: string;
+}
+
+export interface StationTransfer {
+  id: string;
+  amount: number;
+  content: string;
+  receivedAt: string;
+}
+
+export interface StationAlert {
+  id: number;
+  message: string;
+  at: string;
+}
+
+/**
+ * Things only a person can settle
+ */
+export interface StationAttention {
+  /** Customers at a kiosk who chose to pay staff in cash and are waiting */
+  cash: StationCash[];
+  credits: StationCredit[];
+  /** Money in the station's account that names no visit */
+  transfers: StationTransfer[];
+  /** Cars the exit camera saw leaving without their wash, last 12 hours */
+  exits: StationAlert[];
+  /** Customers who asked for help at a kiosk, last 30 minutes */
+  help: StationAlert[];
+}
+
 export interface Station {
   locationId: string;
   branchId: number;
@@ -1464,6 +1529,63 @@ export interface Station {
   bays: StationBay[];
   packages: StationPackage[];
   queue: StationQueue;
+  /** Paid or washing cars at kiosks with their own bay */
+  singles: StationQueueEntry[];
+  attention: StationAttention;
+}
+
+export type StationCreditActionAction = typeof StationCreditActionAction[keyof typeof StationCreditActionAction];
+
+
+export const StationCreditActionAction = {
+  refund: 'refund',
+  rewash: 'rewash',
+} as const;
+
+/**
+ * How the money went back; cash leaves the drawer of the shift
+ */
+export type StationCreditActionPaidBackIn = typeof StationCreditActionPaidBackIn[keyof typeof StationCreditActionPaidBackIn];
+
+
+export const StationCreditActionPaidBackIn = {
+  cash: 'cash',
+  qr: 'qr',
+} as const;
+
+export interface StationCreditAction {
+  locationId: string;
+  action: StationCreditActionAction;
+  /**
+     * @minLength 3
+     * @maxLength 200
+     */
+  note: string;
+  /** How the money went back; cash leaves the drawer of the shift */
+  paidBackIn?: StationCreditActionPaidBackIn;
+}
+
+export type StationTransferActionAction = typeof StationTransferActionAction[keyof typeof StationTransferActionAction];
+
+
+export const StationTransferActionAction = {
+  assign: 'assign',
+  dismiss: 'dismiss',
+} as const;
+
+export interface StationTransferAction {
+  locationId: string;
+  action: StationTransferActionAction;
+  /**
+     * WC<number>, required to assign
+     * @maxLength 20
+     */
+  visitCode?: string;
+  /**
+     * Required to dismiss
+     * @maxLength 200
+     */
+  note?: string;
 }
 
 export type StationInputPackageVehicleTypesItem = typeof StationInputPackageVehicleTypesItem[keyof typeof StationInputPackageVehicleTypesItem];
@@ -3437,6 +3559,8 @@ export const OperationVisitPaymentStatus = {
 
 export interface OperationVisit {
   id: number;
+  /** Sold at a kiosk; the kiosk and its machine run this visit, staff only take cash for it */
+  kiosk?: boolean;
   publicId: string;
   branchId: number;
   /** @nullable */
@@ -9009,6 +9133,11 @@ export interface Alert {
   branchName?: string | null;
   /** @nullable */
   deviceType?: string | null;
+  /**
+     * Station whose page settles this alert
+     * @nullable
+     */
+  locationId?: string | null;
   createdAt: string;
   resolved?: boolean;
 }

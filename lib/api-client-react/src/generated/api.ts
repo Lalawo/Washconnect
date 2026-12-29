@@ -386,9 +386,11 @@ import type {
   StaffListItem,
   StaffUpdate,
   Station,
+  StationCreditAction,
   StationInput,
   StationQueue,
   StationSessionAction,
+  StationTransferAction,
   SyncBranchesResult,
   Telemetry,
   TopupInput,
@@ -5708,6 +5710,150 @@ export const useActOnStationSession = <TError = ErrorType<Error>,
         TContext
       > => {
       return useMutation(getActOnStationSessionMutationOptions(options));
+    }
+
+export const getSettleStationCreditUrl = (creditId: string,) => {
+
+
+
+
+  return `/api/v1/operations/station/credits/${creditId}`
+}
+
+/**
+ * @summary Pay back money the station owes a customer, or note that a free wash settled it
+ */
+export const settleStationCredit = async (creditId: string,
+    stationCreditAction: StationCreditAction, options?: RequestInit): Promise<Station> => {
+
+  return customFetch<Station>(getSettleStationCreditUrl(creditId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      stationCreditAction,)
+  }
+);}
+
+
+
+
+export const getSettleStationCreditMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settleStationCredit>>, TError,{creditId: string;data: BodyType<StationCreditAction>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof settleStationCredit>>, TError,{creditId: string;data: BodyType<StationCreditAction>}, TContext> => {
+
+const mutationKey = ['settleStationCredit'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof settleStationCredit>>, {creditId: string;data: BodyType<StationCreditAction>}> = (props) => {
+          const {creditId,data} = props ?? {};
+
+          return  settleStationCredit(creditId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SettleStationCreditMutationResult = NonNullable<Awaited<ReturnType<typeof settleStationCredit>>>
+    export type SettleStationCreditMutationBody = BodyType<StationCreditAction>
+    export type SettleStationCreditMutationError = ErrorType<Error>
+
+    /**
+ * @summary Pay back money the station owes a customer, or note that a free wash settled it
+ */
+export const useSettleStationCredit = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof settleStationCredit>>, TError,{creditId: string;data: BodyType<StationCreditAction>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof settleStationCredit>>,
+        TError,
+        {creditId: string;data: BodyType<StationCreditAction>},
+        TContext
+      > => {
+      return useMutation(getSettleStationCreditMutationOptions(options));
+    }
+
+export const getResolveStationTransferUrl = (transferId: string,) => {
+
+
+
+
+  return `/api/v1/operations/station/transfers/${transferId}`
+}
+
+/**
+ * @summary Tie a bank transfer without a usable code to a visit, or set it aside
+ */
+export const resolveStationTransfer = async (transferId: string,
+    stationTransferAction: StationTransferAction, options?: RequestInit): Promise<Station> => {
+
+  return customFetch<Station>(getResolveStationTransferUrl(transferId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      stationTransferAction,)
+  }
+);}
+
+
+
+
+export const getResolveStationTransferMutationOptions = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveStationTransfer>>, TError,{transferId: string;data: BodyType<StationTransferAction>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof resolveStationTransfer>>, TError,{transferId: string;data: BodyType<StationTransferAction>}, TContext> => {
+
+const mutationKey = ['resolveStationTransfer'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof resolveStationTransfer>>, {transferId: string;data: BodyType<StationTransferAction>}> = (props) => {
+          const {transferId,data} = props ?? {};
+
+          return  resolveStationTransfer(transferId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ResolveStationTransferMutationResult = NonNullable<Awaited<ReturnType<typeof resolveStationTransfer>>>
+    export type ResolveStationTransferMutationBody = BodyType<StationTransferAction>
+    export type ResolveStationTransferMutationError = ErrorType<Error>
+
+    /**
+ * @summary Tie a bank transfer without a usable code to a visit, or set it aside
+ */
+export const useResolveStationTransfer = <TError = ErrorType<Error>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof resolveStationTransfer>>, TError,{transferId: string;data: BodyType<StationTransferAction>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof resolveStationTransfer>>,
+        TError,
+        {transferId: string;data: BodyType<StationTransferAction>},
+        TContext
+      > => {
+      return useMutation(getResolveStationTransferMutationOptions(options));
     }
 
 export const getConfirmWashSessionStepUrl = (sessionId: string,

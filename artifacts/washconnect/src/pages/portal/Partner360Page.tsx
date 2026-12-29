@@ -319,7 +319,7 @@ export function Partner360Page() {
           <section className="mb-5 rounded-xl border border-[#dce7e2] bg-[#fffefa] p-4 sm:p-5" aria-label="Partner master record">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="font-mono text-[9px] font-bold uppercase tracking-[.14em] text-[#568476]">Governed master record</p>
+                <p className="font-mono text-[9px] font-bold uppercase tracking-[.14em] text-[#568476]">Hồ sơ gốc</p>
                 <h2 className="mt-1 text-sm font-bold text-[#2e4648]">Pháp lý, đại diện & thanh toán</h2>
                 <p className="mt-1 text-[10px] text-[#81918b]">Onboarding và trạng thái vận hành là hai trạng thái riêng.</p>
               </div>

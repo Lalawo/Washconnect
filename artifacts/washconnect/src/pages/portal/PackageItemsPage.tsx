@@ -127,7 +127,7 @@ export default function PackageItemsPage() {
     <Module>
       <PageHeading
         eyebrow="Programs & Packages · cấu phần master"
-        title="Package Items"
+        title="Dịch vụ trong gói"
         description="Mỗi quyền lợi là một dịch vụ hoặc add-on có số lượng, cách đổi, hiệu lực và giá phân bổ riêng. Gói đã phát hành được khóa để giữ nguyên lịch sử."
       />
       <div className="mb-4 space-y-2"><Feedback message={notice} /><Feedback message={error} error /></div>
