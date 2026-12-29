@@ -61,10 +61,10 @@
       row('Chờ gửi', L('out', st.S.outbox.length)), st.shared ? '' : row('Khoang rửa', state), row('Phiên bản', LiveStation.VERSION)].join('')}</dl></section>
       ${st.shared ? '' : `<section><h2>Khoang rửa</h2><div class="acts">${m.status === 'error' ? btn('Đã xử lý xong, mở lại khoang', 'fix', { cls: 'main' }) : btn('Báo máy gặp sự cố', 'break', { ask: 'Bấm lần nữa để báo lỗi' })}</div></section>`}
       <section><h2>Thử camera</h2><p>Gửi một biển số lên Washconnect như camera vừa đọc. Dùng khi chưa lắp camera.</p><label>Biển số<input id="plate" autocomplete="off" placeholder="51K12345"></label><div class="acts">${btn('Gửi biển số thử', 'testPlate')}</div></section>
-      <section><div class="acts">${btn('Về màn hình khách', 'leave', { cls: 'main' })}${btn('Đổi khóa thiết bị', 'dropKey', { ask: 'Bấm lần nữa để xóa khóa' })}</div></section></div>`;
+      <section><div class="acts">${btn('Về màn hình khách', 'leave', { cls: 'main' })}${btn(app.full ? 'Thu nhỏ' : 'Toàn màn hình', 'full')}${btn('Đổi khóa thiết bị', 'dropKey', { ask: 'Bấm lần nữa để xóa khóa' })}</div></section></div>`;
   }
   Object.assign(app.act, {
-    full: () => { const d = document.documentElement; if (d.requestFullscreen) d.requestFullscreen().catch(() => {}); },
+    full: () => { const d = document.documentElement; if (document.fullscreenElement) document.exitFullscreen(); else if (d.requestFullscreen) d.requestFullscreen().catch(() => {}); },
     async saveKey() {
       const v = $('#key').value.trim(); if (!/^wcd_[0-9a-f]{32}_\S{20,}$/.test(v)) { note = 'Khóa thiết bị bắt đầu bằng wcd_ và dài hơn 50 ký tự.'; return; }
       const old = key; key = v; note = 'Đang kiểm tra khóa.';
@@ -125,6 +125,7 @@
   every(4000, ready(() => st.watchJoin()));
   every(8000, ready(() => st.shared ? null : st.watchVisit()));
   every(2500, ready(() => st.watchQueue()));
+  every(4000, ready(() => st.watchBoard()));
   every(5000, () => st.flushOut());
   if (key) st.event('kiosk.started', null, { softwareVersion: LiveStation.VERSION });
   document.addEventListener('DOMContentLoaded', render);

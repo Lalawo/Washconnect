@@ -93,7 +93,7 @@
         version: 1, at: S.clock, welcome: S.config.welcome, methods: {},
         services: c.packages.filter((p) => GROUP_OF[p.vehicleType] && p.price > 0).map((p) => {
           const w = flow(p), sec = p.durationSeconds || (w && w.totalSeconds) || 600, steps = p.steps.length ? p.steps : w ? w.stages.map((s) => s.stageName) : [];
-          return { code: p.id, group: GROUP_OF[p.vehicleType], name: p.name, mode: self ? 'self' : 'auto', price: p.price, promo: 0, min: Math.max(1, Math.round(sec / 60)), sec, desc: p.description || '', cond: '', steps: steps.length ? steps : ['Đang rửa'] };
+          return { code: p.id, group: GROUP_OF[p.vehicleType], name: p.name, mode: self ? 'self' : 'auto', price: p.price, promo: 0, min: Math.max(1, Math.round(sec / 60)), sec, desc: p.description || '', cond: '', steps: steps.length ? steps : ['Đang rửa'], stepSec: !p.steps.length && w && w.stages.every((x) => x.targetSeconds > 0) ? w.stages.map((x) => x.targetSeconds) : null };
         }),
       };
       Object.keys(Core.METHODS).forEach((m) => { delete Core.METHODS[m]; });
@@ -231,7 +231,22 @@
     dispatch() { if (!this.shared) super.dispatch(); }
     stuck(o) { return this.shared ? false : super.stuck(o); }
     position(o) { return this.shared ? o.position || 1 : super.position(o); }
-    eta(code, before) { const o = this.shared && before && this.order(before); return o ? o.eta || 0 : this.shared ? 0 : super.eta(code, before); }
+    eta(code, before) { const o = this.shared && before && this.order(before); return o ? o.eta || 0 : this.shared ? this.sharedWait(code) : super.eta(code, before); }
+    /** Thời gian chờ trước khi mua, tính trên hàng chờ thật của trạm: khoang hợp gói còn trống và không ai chờ thì vào ngay. */
+    sharedWait(code) {
+      const b = this.board, own = this.machinesFor(code).filter((m) => m.status !== 'paused'); if (!b || !own.length) return 0;
+      const sec = (e) => { const s = this.S.config.services.find((x) => x.code === e.packageId); return s ? s.sec : 600; }, codes = own.map((m) => m.code);
+      const wait = b.entries.filter((e) => e.state === 'waiting' && this.S.config.services.some((s) => TYPE_OF[s.group] === e.vehicleType && own.some((m) => m.services.includes(s.code))));
+      if (!wait.length && own.some((m) => !m.taken)) return 0;
+      const left = b.entries.filter((e) => codes.includes(e.bayCode)).reduce((n, e) => n + Math.max(60, sec(e) - (e.startedAt ? (this.S.clock - Date.parse(e.startedAt)) / 1000 : 0)), 0);
+      return Math.max(1, Math.ceil((left + wait.reduce((n, e) => n + sec(e), 0)) / own.length / 60));
+    }
+    /** Khoang trống, đang rửa, tạm ngưng và số xe chờ của cả trạm, để màn hình chào và màn hình chọn gói nói đúng tình hình. */
+    async watchBoard() {
+      if (!this.shared || !['welcome', 'found', 'plate', 'join', 'service'].includes(this.k.step)) return;
+      const b = await this.api('GET', '/queue'); this.board = b; this.S.waiting = b.entries.filter((e) => e.state === 'waiting').length;
+      b.bays.forEach((x) => { const m = this.machine(x.code); if (m) { m.status = x.status === 'stopped' ? 'paused' : 'idle'; m.taken = x.status !== 'free'; } });   // Lượt rửa ở khoang do máy của khoang giữ, kiosk chỉ cần biết khoang có xe hay không
+    }
     /** Số thứ tự, vị trí chờ và khoang được mời đều lấy từ Washconnect nên mọi kiosk và bảng gọi số luôn khớp nhau. */
     async watchQueue(now) {
       const k = this.k, o = this.orderOf(k.sid); if (!this.shared || !o || !o.visit || !(now || k.step === 'follow') || !['QUEUED', 'ASSIGNED', 'MANUAL_REVIEW'].includes(o.status)) return;
@@ -315,7 +330,7 @@
       k.err = '';
     }
   }
-  LiveStation.VERSION = 'kiosk-web 1.1.0';
+  LiveStation.VERSION = 'kiosk-web 1.2.0';
   LiveStation.blank = blank;
   if (typeof module !== 'undefined' && module.exports) module.exports = LiveStation; else root.LiveStation = LiveStation;
 })(typeof window !== 'undefined' ? window : globalThis);
