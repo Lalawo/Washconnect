@@ -26188,6 +26188,83 @@ export function useDeviceAnprLatest<TData = Awaited<ReturnType<typeof deviceAnpr
 
 
 
+export const getDeviceAnprPhotoUrl = (eventId: string,) => {
+
+
+
+
+  return `/api/device/anpr/events/${eventId}/photo`
+}
+
+/**
+ * @summary Picture of the car the camera sent with this read, for the kiosk that serves it.
+ */
+export const deviceAnprPhoto = async (eventId: string, options?: RequestInit): Promise<Blob> => {
+
+  return customFetch<Blob>(getDeviceAnprPhotoUrl(eventId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeviceAnprPhotoQueryKey = (eventId: string,) => {
+    return [
+    `/api/device/anpr/events/${eventId}/photo`
+    ] as const;
+    }
+
+
+export const getDeviceAnprPhotoQueryOptions = <TData = Awaited<ReturnType<typeof deviceAnprPhoto>>, TError = ErrorType<Error>>(eventId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceAnprPhoto>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDeviceAnprPhotoQueryKey(eventId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof deviceAnprPhoto>>> = ({ signal }) => deviceAnprPhoto(eventId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(eventId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof deviceAnprPhoto>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DeviceAnprPhotoQueryResult = NonNullable<Awaited<ReturnType<typeof deviceAnprPhoto>>>
+export type DeviceAnprPhotoQueryError = ErrorType<Error>
+
+
+/**
+ * @summary Picture of the car the camera sent with this read, for the kiosk that serves it.
+ */
+
+export function useDeviceAnprPhoto<TData = Awaited<ReturnType<typeof deviceAnprPhoto>>, TError = ErrorType<Error>>(
+ eventId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceAnprPhoto>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDeviceAnprPhotoQueryOptions(eventId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
 export const getDeviceVehicleLookupUrl = (params: DeviceVehicleLookupParams,) => {
   const normalizedParams = new URLSearchParams();
 

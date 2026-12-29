@@ -9,6 +9,7 @@ import type { StationAttention } from './stationAttention';
 import type { StationBay } from './stationBay';
 import type { StationKiosk } from './stationKiosk';
 import type { StationPackage } from './stationPackage';
+import type { StationPhotos } from './stationPhotos';
 import type { StationQueue } from './stationQueue';
 import type { StationQueueEntry } from './stationQueueEntry';
 
@@ -19,6 +20,7 @@ export interface Station {
   kiosks: StationKiosk[];
   bays: StationBay[];
   packages: StationPackage[];
+  photos: StationPhotos;
   queue: StationQueue;
   /** Paid or washing cars at kiosks with their own bay */
   singles: StationQueueEntry[];

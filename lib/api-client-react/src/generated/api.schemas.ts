@@ -53,7 +53,22 @@ export type DeviceKioskConfigStationBaysItem = {
   vehicleTypes: DeviceKioskConfigStationBaysItemVehicleTypesItem[];
 };
 
+/**
+ * Photo addresses (https) shown on every kiosk of the station; empty keeps the built-in picture
+ */
+export interface StationPhotos {
+  /** @maxLength 1000 */
+  welcome: string;
+  /** @maxLength 1000 */
+  motorcycle: string;
+  /** @maxLength 1000 */
+  car: string;
+  /** @maxLength 1000 */
+  commercial: string;
+}
+
 export type DeviceKioskConfigStation = {
+  photos: StationPhotos;
   mode: DeviceKioskConfigStationMode;
   /** The machine controller reports start and end */
   machineLink: boolean;
@@ -237,6 +252,11 @@ export interface DeviceWashPackage {
      * @nullable
      */
   workflowCode: string | null;
+  /**
+     * Photo of the package from the service catalog (https)
+     * @nullable
+     */
+  imageUrl: string | null;
   name: string;
   description: string;
   vehicleType: DeviceWashPackageVehicleType;
@@ -1630,6 +1650,7 @@ export interface Station {
   kiosks: StationKiosk[];
   bays: StationBay[];
   packages: StationPackage[];
+  photos: StationPhotos;
   queue: StationQueue;
   /** Paid or washing cars at kiosks with their own bay */
   singles: StationQueueEntry[];
@@ -1709,6 +1730,7 @@ export interface StationInput {
   bays: StationBayInput[];
   /** Package code to the vehicle types it is sold for; packages left out are sold for every priced type */
   packageVehicleTypes: StationInputPackageVehicleTypes;
+  photos?: StationPhotos;
 }
 
 export interface WashMonitor {
@@ -1795,6 +1817,11 @@ export interface DeviceAnprEventInput {
   bayCode?: string;
   /** @maxLength 40 */
   vehicleCategory?: string;
+  /**
+     * Base64 JPEG of the car, about 200 KB at most. Only the newest one of each camera is kept
+     * @maxLength 280000
+     */
+  photo?: string;
 }
 
 export type DeviceAnprDetectionDirection = typeof DeviceAnprDetectionDirection[keyof typeof DeviceAnprDetectionDirection];
@@ -1857,6 +1884,8 @@ export interface DeviceAnprDetection {
      * @nullable
      */
   vehicleCategory?: string | null;
+  /** The camera sent a picture: GET /device/anpr/events/{eventId}/photo */
+  hasPhoto: boolean;
   /** @nullable */
   vehicle: DeviceAnprDetectionVehicle;
   /** @nullable */

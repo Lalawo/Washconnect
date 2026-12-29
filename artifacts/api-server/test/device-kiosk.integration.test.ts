@@ -34,6 +34,8 @@ import {
   washServicesTable,
   washVisitStatusHistoriesTable,
   washVisitsTable,
+  serviceCatalogItemsTable,
+  serviceMasterDetailsTable,
 } from "@workspace/db";
 import deviceApiRouter, { setSiteGateForTests } from "../src/routes/deviceApi";
 import { formatDeviceToken, hashDeviceSecret, newDeviceSecret, tokenPrefix } from "../src/lib/deviceTokens";
@@ -705,6 +707,39 @@ test("a package can be limited to some vehicle types, and the kiosk can call sta
   await save();
   const help = await postEvents(event("kiosk.help_requested", null, { step: "pay" }));
   assert.equal(help.body.results[0].status, "accepted");
+});
+
+test("photos: the newest car picture of a camera, package photo from the catalog, station photos", async () => {
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(`car ${runId}`)]);
+  const read = async (n: number, photo?: string) => (await call("/api/device/anpr/events", {
+    method: "POST", body: { externalEventId: `photo-${runId}-${n}`, rawPlate: `51F${20000 + n}`, confidence: 97, capturedAt: new Date().toISOString(), ...(photo ? { photo } : {}) },
+  })).body as { eventId: string; hasPhoto: boolean };
+  const picture = (id: string, auth = token) => fetch(`${baseUrl}/api/device/anpr/events/${id}/photo`, { headers: { authorization: `Bearer ${auth}` } });
+  const first = await read(1, jpeg.toString("base64"));
+  assert.equal(first.hasPhoto, true);
+  const shown = await picture(first.eventId);
+  assert.equal(shown.headers.get("content-type"), "image/jpeg");
+  assert.equal(shown.headers.get("cache-control"), "no-store");
+  assert.deepEqual(Buffer.from(await shown.arrayBuffer()), jpeg);
+  assert.equal((await call("/api/device/anpr/latest")).body.detection.hasPhoto, true);
+  assert.equal((await picture(first.eventId, "wcd_x")).status, 401);
+
+  const second = await read(2, Buffer.from("<svg onload=alert(1)>").toString("base64"));
+  assert.equal(second.hasPhoto, false, "only a JPEG is kept, the plate read itself still counts");
+  assert.equal((await picture(first.eventId)).status, 404, "the picture of the car before is dropped");
+  assert.equal((await call("/api/device/anpr/latest")).body.detection.hasPhoto, false);
+
+  const code = `BASIC_${runId}`;
+  const [item] = await db.insert(serviceCatalogItemsTable).values({ code, itemType: "service", name: "Rửa cơ bản" }).returning();
+  await db.insert(serviceMasterDetailsTable).values({ catalogItemId: item!.id, imageUrl: "http://example.com/plain.jpg" });
+  const config = async () => (await call("/api/device/config")).body;
+  const plain = await config();
+  assert.equal(plain.packages[0].imageUrl, null, "the kiosk page cannot show a picture that is not https");
+  await db.update(serviceMasterDetailsTable).set({ imageUrl: "https://example.com/basic.jpg" }).where(eq(serviceMasterDetailsTable.catalogItemId, item!.id));
+  const withPhoto = await config();
+  assert.equal(withPhoto.packages[0].imageUrl, "https://example.com/basic.jpg");
+  assert.notEqual(withPhoto.configVersion, plain.configVersion, "kiosks notice a new photo");
+  assert.deepEqual(withPhoto.station.photos, { welcome: "", motorcycle: "", car: "", commercial: "" });
 });
 
 // ----- kiosk web app (artifacts/washconnect/public/kiosk) against the real device API -----

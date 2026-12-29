@@ -23,6 +23,8 @@ export type RecognitionPayload = {
   adapterLabel: string;
   demoOnly: boolean;
   input?: Record<string, unknown>;
+  /** Base64 JPEG of the car, kept only for the newest read of each camera. */
+  photo?: string;
 };
 
 export const anprEventsTable = pgTable(

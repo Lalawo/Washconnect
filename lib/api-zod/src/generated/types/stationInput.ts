@@ -8,10 +8,12 @@
 import type { StationBayInput } from './stationBayInput';
 import type { StationInputPackageVehicleTypes } from './stationInputPackageVehicleTypes';
 import type { StationKioskInput } from './stationKioskInput';
+import type { StationPhotos } from './stationPhotos';
 
 export interface StationInput {
   kiosks: StationKioskInput[];
   bays: StationBayInput[];
   /** Package code to the vehicle types it is sold for; packages left out are sold for every priced type */
   packageVehicleTypes: StationInputPackageVehicleTypes;
+  photos?: StationPhotos;
 }

@@ -17,6 +17,7 @@ type VehicleType = Station["kiosks"][number]["vehicleTypes"][number];
 const VEHICLES: Array<[VehicleType, string]> = [["motorcycle", "Xe máy"], ["car", "Ô tô con"], ["commercial", "Xe tải, xe thương mại"]];
 const ALL = VEHICLES.map(([code]) => code);
 const WASH: Record<string, string> = { SELF_WASH: "Khách tự rửa", AUTOMATIC_WASH: "Máy rửa tự động" };
+const PHOTOS: Array<[keyof Station["photos"], string, string]> = [["welcome", "Màn hình chào", "Ảnh trạm hoặc khoang rửa, chụp ngang."], ["motorcycle", "Rửa xe máy", "Hiện khi khách xe máy chọn gói và khi máy đang rửa."], ["car", "Rửa ô tô con", "Hiện khi khách ô tô chọn gói và khi máy đang rửa."], ["commercial", "Rửa xe tải, xe thương mại", "Hiện khi khách xe tải chọn gói và khi máy đang rửa."]];
 const money = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
 
 /** Editable copy of the station settings. */
@@ -25,6 +26,7 @@ function toForm(station: Station) {
     kiosks: station.kiosks.map(({ deviceId, mode, laneCode, washModel, vehicleTypes, ownerInfo, staffCash, machineLink }) => ({ deviceId, mode, laneCode, washModel, vehicleTypes, ownerInfo, staffCash, machineLink })),
     bays: station.bays.map(({ id, sharedQueue, vehicleTypes }) => ({ id, sharedQueue, vehicleTypes })),
     packageVehicleTypes: Object.fromEntries(station.packages.filter((item) => item.vehicleTypes).map((item) => [item.code, item.vehicleTypes!])),
+    photos: station.photos,
   } satisfies StationInput;
 }
 
@@ -32,6 +34,12 @@ function toForm(station: Station) {
 function VehicleBoxes({ value, options = ALL, onChange, label, emptyIsAll }: { value: VehicleType[]; options?: VehicleType[]; onChange: (next: VehicleType[]) => void; label: string; emptyIsAll?: boolean }) {
   const current = emptyIsAll && !value.length ? ALL : value;
   return <div role="group" aria-label={label} className="flex flex-wrap gap-x-4 gap-y-1">{VEHICLES.filter(([code]) => options.includes(code)).map(([code, name]) => <label key={code} className="flex min-h-8 items-center gap-2 text-xs text-[#385052]"><input type="checkbox" checked={current.includes(code)} onChange={(event) => onChange(event.target.checked ? ALL.filter((item) => item === code || current.includes(item)) : current.filter((item) => item !== code))} />{name}</label>)}</div>;
+}
+
+function PhotoPreview({ url, label }: { url: string; label: string }) {
+  const [broken, setBroken] = useState(false);
+  if (!url.startsWith("https://")) return null;
+  return broken ? <p role="status" className="text-xs text-[#876a1f]">Chưa mở được ảnh này. Kiosk sẽ dùng ảnh có sẵn.</p> : <img src={url} alt={`Xem trước: ${label}`} onError={() => setBroken(true)} className="aspect-video w-full rounded-lg bg-[#eef3f1] object-cover" />;
 }
 
 export function StationPage() {
@@ -114,6 +122,10 @@ function Settings({ station }: { station: Station }) {
 
       <div className="space-y-2"><h3 className="text-sm font-semibold text-[#30494a]">Gói rửa bán cho loại xe nào</h3>
         {station.packages.length ? <ul className="divide-y divide-[#e8efec]">{station.packages.map((item) => <li key={item.code} className="flex flex-wrap items-center gap-x-6 gap-y-1 py-2 text-xs"><span className="min-w-[220px] flex-1 font-medium text-[#20383a]">{item.name}<span className="ml-2 font-normal text-[#687d81]">{money(item.price)}</span></span><VehicleBoxes label={`Loại xe của gói ${item.name}`} options={item.pricedVehicleTypes} value={form.packageVehicleTypes[item.code] ?? item.pricedVehicleTypes} onChange={(vehicleTypes) => edit({ packageVehicleTypes: { ...form.packageVehicleTypes, [item.code]: vehicleTypes } })} /></li>)}</ul> : <p className="text-xs text-[#687d81]">Trạm chưa có gói rửa đang bán.</p>}
+      </div>
+
+      <div className="space-y-3"><h3 className="text-sm font-semibold text-[#30494a]">Ảnh trên màn hình kiosk</h3><p className="text-xs leading-5 text-[#687d81]">Dán đường dẫn ảnh bắt đầu bằng https://. Để trống thì kiosk dùng ảnh có sẵn. Ảnh của từng gói sửa ở phần dịch vụ, ô Ảnh minh họa; gói bán cho nhiều loại xe thì kiosk hiện ảnh theo loại xe. Chỉ dùng ảnh trạm tự chụp hoặc có quyền sử dụng.</p>
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{PHOTOS.map(([slot, label, hint]) => <div key={slot} className="space-y-2"><FormField label={label} hint={hint}><input type="url" inputMode="url" maxLength={1000} placeholder="https://" value={form.photos?.[slot] ?? ""} onChange={(event) => edit({ photos: { ...station.photos, ...form.photos, [slot]: event.target.value } })} className={textInputClass()} /></FormField><PhotoPreview key={form.photos?.[slot]} url={form.photos?.[slot] ?? ""} label={label} /></div>)}</div>
       </div>
 
       {warning && <p role="status" className="rounded-lg bg-[#fff9e9] px-3.5 py-3 text-xs text-[#876a1f]">{warning}</p>}

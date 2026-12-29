@@ -31,6 +31,15 @@
   const saved = load(), st = new LiveStation(saved.S, request); if (saved.S) st.resume(saved.gone);
   const save = () => write(STORE, JSON.stringify({ at: Date.now(), S: st.S })); st.onSave = save; st.onRestart = () => { save(); location.reload(); };
 
+  let shown = '';
+  /** Ảnh cần khóa thiết bị nên tải bằng fetch rồi mới đưa vào trang. Ảnh trước được bỏ khỏi bộ nhớ. */
+  st.onPhoto = async (path) => {
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 10000);
+    try {
+      const r = await fetch(path, { cache: 'no-store', credentials: 'omit', signal: stop.signal, headers: { authorization: 'Bearer ' + key } }); if (!r.ok) return '';
+      if (shown) URL.revokeObjectURL(shown); return shown = URL.createObjectURL(await r.blob());
+    } finally { clearTimeout(t); }
+  };
   const app = window.App = {
     st, live: true, full: false, get S() { return st.S; }, esc, money, hm, hms, mmss, L, W, btn, act: {},
     appLink: () => st.S.ownerInfo === 'off' ? '' : location.origin + '/sign-up',
@@ -44,7 +53,7 @@
       for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
       return `<svg class="qr" viewBox="-3 -3 ${n + 6} ${n + 6}" role="img" aria-label="Mã QR"><path fill="#fff" d="M-3-3h${n + 6}v${n + 6}H-3z"/><path d="${d}"/></svg>`;
     },
-    come: () => st.come(),
+    come: () => st.come(), redraw: () => render(),
   };
 
   // ---------- Khóa thiết bị và bảng kỹ thuật (địa chỉ có #ky-thuat, không có lối vào từ màn hình khách) ----------

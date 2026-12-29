@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, max, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gt, inArray, isNotNull, isNull, lt, max, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import {
   anprEventsTable,
   anprReviewDecisionsTable,
@@ -18,6 +18,8 @@ import {
   paymentIntentsTable,
   paymentWebhookEventsTable,
   membershipsTable,
+  serviceCatalogItemsTable,
+  serviceMasterDetailsTable,
   usersTable,
   vehiclePlateHistoryTable,
   vehicleCustomerLinksTable,
@@ -38,6 +40,7 @@ import {
   DeviceAckCommandBody,
   DeviceAnprEventBody,
   DeviceAnprLatestQueryParams,
+  DeviceAnprPhotoParams,
   DeviceVehicleLookupQueryParams,
   DeviceCancelVisitBody,
   DeviceCreatePaymentIntentBody,
@@ -48,7 +51,7 @@ import {
 import { bankLabel, readBankQr, transferContentForVisit, vietQrImageUrl, vietQrPayload, type BankQrConfig } from "../lib/bankQr";
 import { parseDeviceToken, secretMatches } from "../lib/deviceTokens";
 import { siteCanOperate } from "../lib/siteLaunchApproval";
-import { syncSiteOperationServices } from "../lib/siteOperationServices";
+import { operationServiceCode, syncSiteOperationServices } from "../lib/siteOperationServices";
 import { applyCashInserted, applyIncomingPayment, creditUnusedCash } from "../lib/kioskPayments";
 import {
   applyOutcome,
@@ -181,7 +184,21 @@ type KioskSettings = {
   machineLink: boolean;
   /** Station rule: vehicle types a package is sold for. Packages not listed are sold for every type they have a price for. */
   packageVehicleTypes: Record<string, unknown>;
+  photos: StationPhotos;
 };
+
+/** Photos a station shows on its kiosks: the welcome screen and one per vehicle type. Empty means the kiosk's own drawing or stock photo. */
+export const PHOTO_SLOTS = ["welcome", "motorcycle", "car", "commercial"] as const;
+export type StationPhotos = Record<(typeof PHOTO_SLOTS)[number], string>;
+/** The kiosk page is served over https, so a photo address must be too. */
+export function photoUrl(value: unknown): string {
+  if (typeof value !== "string" || value.length > 1000) return "";
+  try { return new URL(value.trim()).protocol === "https:" ? value.trim() : ""; } catch { return ""; }
+}
+function readPhotos(value: unknown): StationPhotos {
+  const saved = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  return { welcome: photoUrl(saved.welcome), motorcycle: photoUrl(saved.motorcycle), car: photoUrl(saved.car), commercial: photoUrl(saved.commercial) };
+}
 
 type OwnerInfoMode = "off" | "optional" | "required";
 
@@ -216,6 +233,7 @@ export function kioskSettings(device: Device): KioskSettings {
     shared: kiosk.mode === "shared",
     machineLink: kiosk.mode !== "shared" && kiosk.machineLink === true,
     packageVehicleTypes: kiosk.packageVehicleTypes && typeof kiosk.packageVehicleTypes === "object" ? kiosk.packageVehicleTypes as Record<string, unknown> : {},
+    photos: readPhotos(kiosk.photos),
     laneCode: typeof kiosk.laneCode === "string" ? kiosk.laneCode.trim().slice(0, 30) : "",
   };
 }
@@ -248,6 +266,7 @@ type DevicePackage = {
   sortOrder: number;
   options: Array<{ code: string; name: string; price: number; bit: number }>;
   workflowCode: string | null;
+  imageUrl: string | null;
 };
 
 type DeviceContext = {
@@ -293,6 +312,11 @@ export async function loadCatalog(branchId: number, settings: KioskSettings, mod
     const existing = byCode.get(service.code);
     if (!existing || (existing.branchId !== branchId && service.branchId === branchId)) byCode.set(service.code, service);
   }
+  // Photos are kept on the platform service catalog; a branch service carries the catalog code in lower case.
+  const pictures = await db.select({ code: serviceCatalogItemsTable.code, imageUrl: serviceMasterDetailsTable.imageUrl }).from(serviceMasterDetailsTable)
+    .innerJoin(serviceCatalogItemsTable, eq(serviceCatalogItemsTable.id, serviceMasterDetailsTable.catalogItemId))
+    .where(ne(serviceMasterDetailsTable.imageUrl, ""));
+  const pictureOf = new Map(pictures.map((item) => [operationServiceCode(item.code), photoUrl(item.imageUrl)]));
   const packages: DevicePackage[] = [];
   for (const vehicleType of settings.vehicleTypes) {
     const options = Object.entries(settings.options).flatMap(([code, { bit }]) => {
@@ -322,6 +346,7 @@ export async function loadCatalog(branchId: number, settings: KioskSettings, mod
         sortOrder: service.sortOrder,
         options,
         workflowCode: typeof meta.workflowCode === "string" && meta.workflowCode ? meta.workflowCode : null,
+        imageUrl: pictureOf.get(operationServiceCode(service.code)) || null,
       });
     }
   }
@@ -703,6 +728,7 @@ deviceRouter.get("/config", async (req, res): Promise<void> => {
       mode: context.settings.shared ? "shared" : "single",
       laneCode: context.settings.laneCode || null,
       machineLink: context.settings.machineLink,
+      photos: context.settings.photos,
       bays: context.stationBays.map((item) => ({
         code: item.code,
         name: item.name,
@@ -1182,6 +1208,7 @@ async function detectionView(event: AnprEventRow, device: Device) {
     direction: anprInput(event).direction === "exit" ? "exit" as const : "entry" as const,
     needsConfirmation: confidence < confirmThreshold(device.configuration),
     vehicleCategory: anprInput(event).vehicleCategory ?? null,
+    hasPhoto: Boolean(event.payload?.photo),
     ...await vehicleView(match, device),
   };
 }
@@ -1247,6 +1274,9 @@ async function recordExit(event: AnprEventRow, device: Device) {
   });
 }
 
+/** A picture that is not a JPEG is left out; the plate read itself is still kept. */
+const isJpeg = (photo: string) => Buffer.from(photo.slice(0, 8), "base64").subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
+
 deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
   const parsed = DeviceAnprEventBody.safeParse(req.body);
   if (!parsed.success) {
@@ -1300,11 +1330,18 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
     const settings = kioskSettings(item);
     return item.id === device.id || item.id === bay?.machineId || (settings.shared && Boolean(laneCode) && settings.laneCode === laneCode);
   });
+  const photo = body.photo && isJpeg(body.photo) ? body.photo : null;
   const match = await matchVehicle(db, key);
   const rawPlate = body.rawPlate.trim().toUpperCase().replace(/\s+/g, " ").slice(0, 20);
   let event: AnprEventRow;
   try {
     event = await db.transaction(async (tx) => {
+      // Only the car now at the camera needs its picture: the earlier ones of this camera are dropped.
+      await tx.update(anprEventsTable).set({ payload: sql`${anprEventsTable.payload} - 'photo'` }).where(and(
+        eq(anprEventsTable.locationId, locationId),
+        sql`${anprEventsTable.payload}->'input'->>'deviceId' = ${String(device.id)}`,
+        sql`jsonb_exists(${anprEventsTable.payload}, 'photo')`,
+      ));
       const [created] = await tx.insert(anprEventsTable).values({
         locationId: locationId,
         laneId: lane?.id ?? null,
@@ -1318,6 +1355,7 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
           adapterLabel: `kiosk:${device.id}`,
           demoOnly: false,
           input: { deviceId: device.id, bayId: bay?.id ?? null, laneCode, direction, vehicleCategory: body.vehicleCategory ?? null },
+          ...(photo ? { photo } : {}),
         },
       }).returning();
       await tx.insert(vehicleRecognitionResultsTable).values({
@@ -1370,7 +1408,9 @@ deviceRouter.get("/anpr/latest", async (req, res): Promise<void> => {
   }
   const maxAge = parsed.data.maxAgeSeconds ?? ANPR_LATEST_DEFAULT_SECONDS;
   const since = new Date(Date.now() - maxAge * 1000);
-  const [row] = await db.select({ event: anprEventsTable }).from(anprEventsTable)
+  // The kiosk asks every second or two: tell it that a picture exists, do not read the picture each time.
+  const payload = sql<AnprEventRow["payload"]>`case when jsonb_exists(${anprEventsTable.payload}, 'photo') then jsonb_set(${anprEventsTable.payload}, '{photo}', '"1"') else ${anprEventsTable.payload} end`;
+  const [row] = await db.select({ event: { ...getTableColumns(anprEventsTable), payload } }).from(anprEventsTable)
     .leftJoin(washVisitsTable, eq(washVisitsTable.anprEventId, anprEventsTable.id))
     .where(and(
       eq(anprEventsTable.locationId, locationId),
@@ -1383,6 +1423,29 @@ deviceRouter.get("/anpr/latest", async (req, res): Promise<void> => {
     .orderBy(desc(anprEventsTable.capturedAt))
     .limit(1);
   res.json({ detection: row ? await detectionView(row.event, device) : null });
+});
+
+deviceRouter.get("/anpr/events/:eventId/photo", async (req, res): Promise<void> => {
+  const parsed = DeviceAnprPhotoParams.safeParse(req.params);
+  if (!parsed.success) {
+    fail(res, 400, "INVALID_ID", "Mã lần đọc không hợp lệ.");
+    return;
+  }
+  const device = currentDevice(res);
+  const [bay] = await db.select({ id: locationBaysTable.id }).from(locationBaysTable).where(eq(locationBaysTable.machineId, device.id)).limit(1);
+  const [row] = await db.select({ payload: anprEventsTable.payload }).from(anprEventsTable)
+    .innerJoin(locationsTable, eq(locationsTable.id, anprEventsTable.locationId))
+    .where(and(
+      eq(anprEventsTable.id, parsed.data.eventId),
+      eq(locationsTable.legacyBranchId, device.branchId),
+      anprForKiosk(device, kioskSettings(device), bay?.id ?? null),
+    )).limit(1);
+  if (!row?.payload.photo) {
+    fail(res, 404, "NO_PHOTO", "Lần đọc này không có ảnh xe.");
+    return;
+  }
+  res.setHeader("Cache-Control", "no-store");
+  res.type("image/jpeg").send(Buffer.from(row.payload.photo, "base64"));
 });
 
 deviceRouter.get("/vehicles/lookup", async (req, res): Promise<void> => {

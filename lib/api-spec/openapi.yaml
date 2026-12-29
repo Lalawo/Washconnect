@@ -8481,6 +8481,29 @@ paths:
               schema:
                 $ref: "#/components/schemas/Error"
 
+  /device/anpr/events/{eventId}/photo:
+    get:
+      operationId: deviceAnprPhoto
+      tags: [device]
+      summary: Picture of the car the camera sent with this read, for the kiosk that serves it.
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: OK
+          content:
+            image/jpeg:
+              schema: { type: string, format: binary }
+        "404":
+          description: No picture for this read (NO_PHOTO)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+
   /device/vehicles/lookup:
     get:
       operationId: deviceVehicleLookup
@@ -9007,8 +9030,9 @@ components:
         saleEnabled: { type: boolean }
         station:
           type: object
-          required: [mode, laneCode, machineLink, bays]
+          required: [mode, laneCode, machineLink, photos, bays]
           properties:
+            photos: { $ref: "#/components/schemas/StationPhotos" }
             mode: { type: string, enum: [single, shared] }
             machineLink: { type: boolean, description: The machine controller reports start and end }
             laneCode: { type: ["string", "null"] }
@@ -9083,10 +9107,11 @@ components:
 
     DeviceWashPackage:
       type: object
-      required: [id, name, description, vehicleType, price, durationSeconds, programId, steps, sortOrder, options, workflowCode]
+      required: [id, name, description, vehicleType, price, durationSeconds, programId, steps, sortOrder, options, workflowCode, imageUrl]
       properties:
         id: { type: string, description: Wash service code }
         workflowCode: { type: ["string", "null"], description: Workflow run for this package (null = default workflow) }
+        imageUrl: { type: ["string", "null"], description: Photo of the package from the service catalog (https) }
         name: { type: string }
         description: { type: string }
         vehicleType: { type: string, enum: [motorcycle, car, commercial] }
@@ -9695,7 +9720,7 @@ components:
 
     Station:
       type: object
-      required: [locationId, branchId, name, kiosks, bays, packages, queue, singles, attention]
+      required: [locationId, branchId, name, kiosks, bays, packages, photos, queue, singles, attention]
       properties:
         locationId: { type: string, format: uuid }
         branchId: { type: integer }
@@ -9709,6 +9734,7 @@ components:
         packages:
           type: array
           items: { $ref: "#/components/schemas/StationPackage" }
+        photos: { $ref: "#/components/schemas/StationPhotos" }
         queue: { $ref: "#/components/schemas/StationQueue" }
         singles:
           type: array
@@ -9816,6 +9842,17 @@ components:
           additionalProperties:
             type: array
             items: { type: string, enum: [motorcycle, car, commercial] }
+        photos: { $ref: "#/components/schemas/StationPhotos" }
+
+    StationPhotos:
+      type: object
+      description: Photo addresses (https) shown on every kiosk of the station; empty keeps the built-in picture
+      required: [welcome, motorcycle, car, commercial]
+      properties:
+        welcome: { type: string, maxLength: 1000 }
+        motorcycle: { type: string, maxLength: 1000 }
+        car: { type: string, maxLength: 1000 }
+        commercial: { type: string, maxLength: 1000 }
 
     WashMonitor:
       type: object
@@ -9873,10 +9910,11 @@ components:
         laneCode: { type: string, maxLength: 40 }
         bayCode: { type: string, maxLength: 40, description: Used when the sending device is not assigned to a bay }
         vehicleCategory: { type: string, maxLength: 40 }
+        photo: { type: string, maxLength: 280000, description: "Base64 JPEG of the car, about 200 KB at most. Only the newest one of each camera is kept" }
 
     DeviceAnprDetection:
       type: object
-      required: [eventId, plateNumber, displayPlate, confidence, capturedAt, direction, needsConfirmation, vehicle, customer]
+      required: [eventId, plateNumber, displayPlate, confidence, capturedAt, direction, needsConfirmation, hasPhoto, vehicle, customer]
       properties:
         eventId: { type: string, format: uuid }
         plateNumber: { type: string, description: Normalized plate (letters and digits only) }
@@ -9888,6 +9926,7 @@ components:
           type: boolean
           description: True when confidence is below devices.configuration.kiosk.anprConfirmBelow (default 90).
         vehicleCategory: { type: ["string", "null"], description: Vehicle category reported by the camera }
+        hasPhoto: { type: boolean, description: "The camera sent a picture: GET /device/anpr/events/{eventId}/photo" }
         vehicle:
           type: ["object", "null"]
           required: [id, vehicleType]

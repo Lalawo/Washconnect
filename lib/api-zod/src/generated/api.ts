@@ -2399,6 +2399,14 @@ export const GetStationQueryParams = zod.object({
 
 export const getStationResponseKiosksItemOneLaneCodeMax = 30;
 
+export const getStationResponsePhotosWelcomeMax = 1000;
+
+export const getStationResponsePhotosMotorcycleMax = 1000;
+
+export const getStationResponsePhotosCarMax = 1000;
+
+export const getStationResponsePhotosCommercialMax = 1000;
+
 
 
 export const GetStationResponse = zod.object({
@@ -2442,6 +2450,12 @@ export const GetStationResponse = zod.object({
   "pricedVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).nullable().describe('Null means every vehicle type the package has a price for')
 })),
+  "photos": zod.object({
+  "welcome": zod.string().max(getStationResponsePhotosWelcomeMax),
+  "motorcycle": zod.string().max(getStationResponsePhotosMotorcycleMax),
+  "car": zod.string().max(getStationResponsePhotosCarMax),
+  "commercial": zod.string().max(getStationResponsePhotosCommercialMax)
+}).describe('Photo addresses (https) shown on every kiosk of the station; empty keeps the built-in picture'),
   "queue": zod.object({
   "serverTime": zod.coerce.date(),
   "entries": zod.array(zod.object({
@@ -2541,6 +2555,14 @@ export const UpdateStationQueryParams = zod.object({
 
 export const updateStationBodyKiosksItemLaneCodeMax = 30;
 
+export const updateStationBodyPhotosWelcomeMax = 1000;
+
+export const updateStationBodyPhotosMotorcycleMax = 1000;
+
+export const updateStationBodyPhotosCarMax = 1000;
+
+export const updateStationBodyPhotosCommercialMax = 1000;
+
 
 
 export const UpdateStationBody = zod.object({
@@ -2559,11 +2581,25 @@ export const UpdateStationBody = zod.object({
   "sharedQueue": zod.boolean(),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).describe('Empty means every vehicle type')
 })),
-  "packageVehicleTypes": zod.record(zod.string(), zod.array(zod.enum(['motorcycle', 'car', 'commercial']))).describe('Package code to the vehicle types it is sold for; packages left out are sold for every priced type')
+  "packageVehicleTypes": zod.record(zod.string(), zod.array(zod.enum(['motorcycle', 'car', 'commercial']))).describe('Package code to the vehicle types it is sold for; packages left out are sold for every priced type'),
+  "photos": zod.object({
+  "welcome": zod.string().max(updateStationBodyPhotosWelcomeMax),
+  "motorcycle": zod.string().max(updateStationBodyPhotosMotorcycleMax),
+  "car": zod.string().max(updateStationBodyPhotosCarMax),
+  "commercial": zod.string().max(updateStationBodyPhotosCommercialMax)
+}).optional().describe('Photo addresses (https) shown on every kiosk of the station; empty keeps the built-in picture')
 })
 
 
 export const updateStationResponseKiosksItemOneLaneCodeMax = 30;
+
+export const updateStationResponsePhotosWelcomeMax = 1000;
+
+export const updateStationResponsePhotosMotorcycleMax = 1000;
+
+export const updateStationResponsePhotosCarMax = 1000;
+
+export const updateStationResponsePhotosCommercialMax = 1000;
 
 
 
@@ -2608,6 +2644,12 @@ export const UpdateStationResponse = zod.object({
   "pricedVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).nullable().describe('Null means every vehicle type the package has a price for')
 })),
+  "photos": zod.object({
+  "welcome": zod.string().max(updateStationResponsePhotosWelcomeMax),
+  "motorcycle": zod.string().max(updateStationResponsePhotosMotorcycleMax),
+  "car": zod.string().max(updateStationResponsePhotosCarMax),
+  "commercial": zod.string().max(updateStationResponsePhotosCommercialMax)
+}).describe('Photo addresses (https) shown on every kiosk of the station; empty keeps the built-in picture'),
   "queue": zod.object({
   "serverTime": zod.coerce.date(),
   "entries": zod.array(zod.object({
@@ -2761,6 +2803,14 @@ export const SettleStationCreditBody = zod.object({
 
 export const settleStationCreditResponseKiosksItemOneLaneCodeMax = 30;
 
+export const settleStationCreditResponsePhotosWelcomeMax = 1000;
+
+export const settleStationCreditResponsePhotosMotorcycleMax = 1000;
+
+export const settleStationCreditResponsePhotosCarMax = 1000;
+
+export const settleStationCreditResponsePhotosCommercialMax = 1000;
+
 
 
 export const SettleStationCreditResponse = zod.object({
@@ -2804,6 +2854,12 @@ export const SettleStationCreditResponse = zod.object({
   "pricedVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).nullable().describe('Null means every vehicle type the package has a price for')
 })),
+  "photos": zod.object({
+  "welcome": zod.string().max(settleStationCreditResponsePhotosWelcomeMax),
+  "motorcycle": zod.string().max(settleStationCreditResponsePhotosMotorcycleMax),
+  "car": zod.string().max(settleStationCreditResponsePhotosCarMax),
+  "commercial": zod.string().max(settleStationCreditResponsePhotosCommercialMax)
+}).describe('Photo addresses (https) shown on every kiosk of the station; empty keeps the built-in picture'),
   "queue": zod.object({
   "serverTime": zod.coerce.date(),
   "entries": zod.array(zod.object({
@@ -2915,6 +2971,14 @@ export const ResolveStationTransferBody = zod.object({
 
 export const resolveStationTransferResponseKiosksItemOneLaneCodeMax = 30;
 
+export const resolveStationTransferResponsePhotosWelcomeMax = 1000;
+
+export const resolveStationTransferResponsePhotosMotorcycleMax = 1000;
+
+export const resolveStationTransferResponsePhotosCarMax = 1000;
+
+export const resolveStationTransferResponsePhotosCommercialMax = 1000;
+
 
 
 export const ResolveStationTransferResponse = zod.object({
@@ -2958,6 +3022,12 @@ export const ResolveStationTransferResponse = zod.object({
   "pricedVehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])).nullable().describe('Null means every vehicle type the package has a price for')
 })),
+  "photos": zod.object({
+  "welcome": zod.string().max(resolveStationTransferResponsePhotosWelcomeMax),
+  "motorcycle": zod.string().max(resolveStationTransferResponsePhotosMotorcycleMax),
+  "car": zod.string().max(resolveStationTransferResponsePhotosCarMax),
+  "commercial": zod.string().max(resolveStationTransferResponsePhotosCommercialMax)
+}).describe('Photo addresses (https) shown on every kiosk of the station; empty keeps the built-in picture'),
   "queue": zod.object({
   "serverTime": zod.coerce.date(),
   "entries": zod.array(zod.object({
@@ -15015,6 +15085,14 @@ export const DeviceGetConfigHeader = zod.object({
   "If-None-Match": zod.string().optional()
 })
 
+export const deviceGetConfigResponseStationPhotosWelcomeMax = 1000;
+
+export const deviceGetConfigResponseStationPhotosMotorcycleMax = 1000;
+
+export const deviceGetConfigResponseStationPhotosCarMax = 1000;
+
+export const deviceGetConfigResponseStationPhotosCommercialMax = 1000;
+
 export const deviceGetConfigResponsePackagesItemOptionsItemBitMin = 0;
 export const deviceGetConfigResponsePackagesItemOptionsItemBitMax = 15;
 
@@ -15051,6 +15129,12 @@ export const DeviceGetConfigResponse = zod.object({
   "serverTime": zod.coerce.date(),
   "saleEnabled": zod.boolean(),
   "station": zod.object({
+  "photos": zod.object({
+  "welcome": zod.string().max(deviceGetConfigResponseStationPhotosWelcomeMax),
+  "motorcycle": zod.string().max(deviceGetConfigResponseStationPhotosMotorcycleMax),
+  "car": zod.string().max(deviceGetConfigResponseStationPhotosCarMax),
+  "commercial": zod.string().max(deviceGetConfigResponseStationPhotosCommercialMax)
+}).describe('Photo addresses (https) shown on every kiosk of the station; empty keeps the built-in picture'),
   "mode": zod.enum(['single', 'shared']),
   "machineLink": zod.boolean().describe('The machine controller reports start and end'),
   "laneCode": zod.string().nullable(),
@@ -15085,6 +15169,7 @@ export const DeviceGetConfigResponse = zod.object({
   "packages": zod.array(zod.object({
   "id": zod.string().describe('Wash service code'),
   "workflowCode": zod.string().nullable().describe('Workflow run for this package (null = default workflow)'),
+  "imageUrl": zod.string().nullable().describe('Photo of the package from the service catalog (https)'),
   "name": zod.string(),
   "description": zod.string(),
   "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
@@ -15173,6 +15258,8 @@ export const deviceAnprEventBodyBayCodeMax = 40;
 
 export const deviceAnprEventBodyVehicleCategoryMax = 40;
 
+export const deviceAnprEventBodyPhotoMax = 280000;
+
 
 
 export const DeviceAnprEventBody = zod.object({
@@ -15183,7 +15270,8 @@ export const DeviceAnprEventBody = zod.object({
   "direction": zod.enum(['entry', 'exit']).default(deviceAnprEventBodyDirectionDefault),
   "laneCode": zod.string().max(deviceAnprEventBodyLaneCodeMax).optional(),
   "bayCode": zod.string().max(deviceAnprEventBodyBayCodeMax).optional().describe('Used when the sending device is not assigned to a bay'),
-  "vehicleCategory": zod.string().max(deviceAnprEventBodyVehicleCategoryMax).optional()
+  "vehicleCategory": zod.string().max(deviceAnprEventBodyVehicleCategoryMax).optional(),
+  "photo": zod.string().max(deviceAnprEventBodyPhotoMax).optional().describe('Base64 JPEG of the car, about 200 KB at most. Only the newest one of each camera is kept')
 })
 
 
@@ -15210,6 +15298,7 @@ export const DeviceAnprLatestResponse = zod.object({
   "direction": zod.enum(['entry', 'exit']),
   "needsConfirmation": zod.boolean().describe('True when confidence is below devices.configuration.kiosk.anprConfirmBelow (default 90).'),
   "vehicleCategory": zod.string().nullish().describe('Vehicle category reported by the camera'),
+  "hasPhoto": zod.boolean().describe('The camera sent a picture: GET \/device\/anpr\/events\/{eventId}\/photo'),
   "vehicle": zod.object({
   "id": zod.number(),
   "vehicleType": zod.string().nullable()
@@ -15226,6 +15315,14 @@ export const DeviceAnprLatestResponse = zod.object({
   "at": zod.coerce.date()
 }).nullish().describe('Last paid kiosk wash of this vehicle at this location')
 }),zod.null()])
+})
+
+
+/**
+ * @summary Picture of the car the camera sent with this read, for the kiosk that serves it.
+ */
+export const DeviceAnprPhotoParams = zod.object({
+  "eventId": zod.coerce.string().uuid()
 })
 
 

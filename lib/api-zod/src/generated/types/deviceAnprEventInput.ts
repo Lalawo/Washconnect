@@ -35,4 +35,9 @@ export interface DeviceAnprEventInput {
   bayCode?: string;
   /** @maxLength 40 */
   vehicleCategory?: string;
+  /**
+     * Base64 JPEG of the car, about 200 KB at most. Only the newest one of each camera is kept
+     * @maxLength 280000
+     */
+  photo?: string;
 }

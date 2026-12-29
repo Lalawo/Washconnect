@@ -939,6 +939,7 @@ export * from './stationKioskInputWashModel';
 export * from './stationPackage';
 export * from './stationPackagePricedVehicleTypesItem';
 export * from './stationPackageVehicleTypesItem';
+export * from './stationPhotos';
 export * from './stationQueue';
 export * from './stationQueueBay';
 export * from './stationQueueBayStatus';

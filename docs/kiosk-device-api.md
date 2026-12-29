@@ -76,7 +76,7 @@ ghi trùng.
 
 Camera đặt ở cửa vào khoang rửa đọc biển số và gửi lên máy chủ; kiosk lấy biển vừa đọc để điền sẵn cho khách.
 
-1. **Camera gửi biển**: `POST /api/device/anpr/events` với `{externalEventId, rawPlate, confidence (0–100), capturedAt, direction: entry|exit}`.
+1. **Camera gửi biển**: `POST /api/device/anpr/events` với `{externalEventId, rawPlate, confidence (0–100), capturedAt, direction: entry|exit}`. Có thể kèm `photo`: ảnh xe JPEG mã base64, khoảng 200 KB trở xuống, để khách nhìn thấy đúng xe của mình trên kiosk. Washconnect chỉ giữ ảnh mới nhất của mỗi camera; kiosk lấy ảnh ở `GET /api/device/anpr/events/{eventId}/photo` khi `hasPhoto` là true.
    - Camera dùng chính token của kiosk, hoặc có token riêng (tạo thiết bị loại camera rồi cấp khóa như kiosk).
    - Nếu camera không gắn vào khoang nào, ghi `bayCode` trong body hoặc đặt `configuration.anpr.bayCode` cho thiết bị camera.
    - Camera làn ra không cần khoang hay làn, chỉ cần `direction: exit`. Xe rời trạm khi chưa trả tiền, chưa rửa hoặc chưa rửa xong sẽ hiện ở mục "Cần xử lý" của trang Kiosk W-station.
@@ -203,3 +203,11 @@ Hàng chờ chung: `pnpm --filter @workspace/api-server run test:station-queue`.
 Lượt rửa trả về `trackId`. Kiosk đổi `trackId` thành mã QR mở trang `/washconnect/kiosk/theo-doi.html#<trackId>` để khách xem số thứ tự, khoang được mời, biên nhận và khoản tiền trạm đang giữ.
 
 Trang gọi `GET /api/public/washes/{trackId}`, không cần đăng nhập. API này chỉ đọc, không trả tên hay số điện thoại, và ngừng trả lời sau 90 ngày. `phase` gồm `unpaid`, `waiting`, `called`, `held`, `washing`, `done`, `problem`, `cancelled`. `callEndsAt` chỉ có ở trạm dùng hàng chờ chung.
+
+## Ảnh trên màn hình kiosk
+
+Kiosk chọn ảnh theo thứ tự: ảnh trạm đặt ở trang Trạm W-station (`station.photos`), ảnh có sẵn đi kèm kiosk (`public/kiosk/anh`), rồi sơ đồ khoang. Ảnh không mở được thì kiosk tự lùi một bậc, việc bán và rửa không bị ảnh hưởng.
+
+- Ảnh gói lấy từ ô Ảnh minh họa của dịch vụ (`packages[].imageUrl`), chỉ hiện khi gói bán cho một loại xe trên kiosk đó.
+- Lúc mời xe vào, máy dừng và mời xe ra, màn hình luôn dùng sơ đồ có mũi tên.
+- Chỉ nhận đường dẫn `https://`.
