@@ -84,6 +84,17 @@ export const machineSessionsTable = pgTable(
     workflowSnapshot: jsonb("workflow_snapshot").$type<Record<string, unknown>>(),
     /** Running total reported by the kiosk's bill acceptor. */
     cashReceived: integer("cash_received").notNull().default(0),
+    /**
+     * Shared station queue (many kiosks, many bays): the kiosk that sold the wash. Null for a kiosk with its own bay.
+     * Such a session belongs to the kiosk while the customer pays, waits as `queued`, then moves to the machine of
+     * the bay it is called to (deviceId), so one machine never holds two cars.
+     */
+    kioskDeviceId: integer("kiosk_device_id").references(() => devicesTable.id, { onDelete: "restrict" }),
+    ticketNo: integer("ticket_no"),
+    queuedAt: timestamp("queued_at", { withTimezone: true }),
+    calledAt: timestamp("called_at", { withTimezone: true }),
+    missedCalls: integer("missed_calls").notNull().default(0),
+    plannedSeconds: integer("planned_seconds"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
   },
@@ -99,9 +110,12 @@ export const machineSessionsTable = pgTable(
       .on(table.deviceId)
       .where(sql`${table.status} in ('pending_payment', 'paid', 'washing')`),
     index("machine_sessions_branch_created_idx").on(table.branchId, table.createdAt),
+    index("machine_sessions_station_queue_idx")
+      .on(table.locationId, table.queuedAt)
+      .where(sql`${table.kioskDeviceId} is not null and ${table.status} in ('pending_payment', 'paid', 'queued', 'washing')`),
     check(
       "machine_sessions_status_check",
-      sql`${table.status} in ('pending_payment', 'paid', 'washing', 'completed', 'faulted', 'abandoned', 'cancelled')`,
+      sql`${table.status} in ('pending_payment', 'paid', 'queued', 'washing', 'completed', 'faulted', 'abandoned', 'cancelled')`,
     ),
     check("machine_sessions_rating_check", sql`${table.rating} is null or ${table.rating} between 1 and 5`),
   ],

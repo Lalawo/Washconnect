@@ -72,6 +72,19 @@ import {
   plateKey,
 } from "../lib/anprKiosk";
 import {
+  bayQueueSettings,
+  bayTakes,
+  closeIfVisitEnded,
+  dispatchStation,
+  lockSessionById,
+  lockSessionRows,
+  sharedBays,
+  stationQueue,
+  VEHICLE_TYPES,
+  type SharedBay,
+} from "../lib/stationQueue";
+import { logger } from "../lib/logger";
+import {
   isBankProvider,
   parseWebhook,
   providerConfigured,
@@ -155,11 +168,17 @@ type KioskSettings = {
   cash: { staff: boolean; acceptor: boolean };
   washModel: unknown;
   ownerInfo: OwnerInfoMode;
+  /** The kiosk sells for the whole station: paid cars wait in the shared queue for any free bay. */
+  shared: boolean;
+  /** Entry lane of a shared kiosk; a camera with the same laneCode feeds it. */
+  laneCode: string;
+  /** Station rule: vehicle types a package is sold for. Packages not listed are sold for every type they have a price for. */
+  packageVehicleTypes: Record<string, unknown>;
 };
 
 type OwnerInfoMode = "off" | "optional" | "required";
 
-function kioskSettings(device: Device): KioskSettings {
+export function kioskSettings(device: Device): KioskSettings {
   const config = (device.configuration ?? {}) as Record<string, unknown>;
   const kiosk = (config.kiosk && typeof config.kiosk === "object" ? config.kiosk : {}) as Record<string, unknown>;
   const vehicleTypes = Array.isArray(kiosk.vehicleTypes)
@@ -187,6 +206,9 @@ function kioskSettings(device: Device): KioskSettings {
     },
     washModel: kiosk.washModel,
     ownerInfo: kiosk.ownerInfo === "off" || kiosk.ownerInfo === "optional" ? kiosk.ownerInfo : "required",
+    shared: kiosk.mode === "shared",
+    packageVehicleTypes: kiosk.packageVehicleTypes && typeof kiosk.packageVehicleTypes === "object" ? kiosk.packageVehicleTypes as Record<string, unknown> : {},
+    laneCode: typeof kiosk.laneCode === "string" ? kiosk.laneCode.trim().slice(0, 30) : "",
   };
 }
 
@@ -227,6 +249,8 @@ type DeviceContext = {
   location: typeof locationsTable.$inferSelect | null;
   branchId: number;
   washModel: WashModelCode;
+  /** Bays a shared kiosk sells for; empty for a kiosk with its own bay. */
+  stationBays: SharedBay[];
   workflows: ResolvedWorkflow[];
   bank: BankQrConfig | null;
   packages: DevicePackage[];
@@ -248,7 +272,7 @@ function modePrice(service: typeof washServicesTable.$inferSelect, vehicleType: 
   return rule ? Math.round(rule.price) : null;
 }
 
-async function loadCatalog(branchId: number, settings: KioskSettings, mode: "self" | "automatic"): Promise<DevicePackage[]> {
+export async function loadCatalog(branchId: number, settings: KioskSettings, mode: "self" | "automatic"): Promise<DevicePackage[]> {
   await syncSiteOperationServices(branchId).catch(() => undefined);
   const services = await db.select().from(washServicesTable)
     .where(and(
@@ -274,6 +298,8 @@ async function loadCatalog(branchId: number, settings: KioskSettings, mode: "sel
       if (!meta) continue;
       // A package can be limited to some vehicle types when the site sells the same catalog for all of them.
       if (Array.isArray(meta.vehicleTypes) && !meta.vehicleTypes.includes(vehicleType)) continue;
+      const allowed = settings.packageVehicleTypes[service.code];
+      if (Array.isArray(allowed) && !allowed.includes(vehicleType)) continue;
       const price = modePrice(service, vehicleType, mode);
       if (price === null) continue;
       packages.push({
@@ -296,17 +322,24 @@ async function loadCatalog(branchId: number, settings: KioskSettings, mode: "sel
 
 async function loadDeviceContext(device: Device): Promise<DeviceContext> {
   const settings = kioskSettings(device);
-  const [bay] = await db.select().from(locationBaysTable).where(eq(locationBaysTable.machineId, device.id)).limit(1);
+  const [ownBay] = await db.select().from(locationBaysTable).where(eq(locationBaysTable.machineId, device.id)).limit(1);
+  const bay = settings.shared ? undefined : ownBay;
   const [location] = bay
     ? await db.select().from(locationsTable).where(eq(locationsTable.id, bay.locationId)).limit(1)
     : await db.select().from(locationsTable).where(eq(locationsTable.legacyBranchId, device.branchId)).limit(1);
   const branchId = location?.legacyBranchId ?? device.branchId;
   const bank = readBankQr(location?.developmentProfile);
-  const washModel = await bayWashModel(db, bay ?? null, settings.washModel);
+  // A shared kiosk sells one wash model: the configured one, else the one of the station's first shared bay.
+  const shared = settings.shared && location ? await sharedBays(db, location.id) : [];
+  const washModel = settings.shared
+    ? settings.washModel === "SELF_WASH" || settings.washModel === "AUTOMATIC_WASH" ? settings.washModel : shared[0]?.washModel ?? "AUTOMATIC_WASH"
+    : await bayWashModel(db, bay ?? null, settings.washModel);
+  const stationBays = shared.filter((item) => item.washModel === washModel);
   const workflows = location
     ? await resolveWorkflows(db, { locationId: location.id, partnerId: location.partnerId }, washModel)
     : [];
   const packages = (await loadCatalog(branchId, settings, washModel === "SELF_WASH" ? "self" : "automatic"))
+    .filter((pkg) => !settings.shared || stationBays.some((item) => bayTakes(item, pkg.vehicleType, washModel)))
     .map((pkg) => (pkg.workflowCode && !workflows.some((workflow) => workflow.code === pkg.workflowCode)
       ? { ...pkg, workflowCode: null }
       : pkg));
@@ -314,8 +347,9 @@ async function loadDeviceContext(device: Device): Promise<DeviceContext> {
   const cashEnabled = settings.cash.staff || settings.cash.acceptor;
   let reason: string | null = null;
   if (!location) reason = "NO_LOCATION";
-  else if (!bay) reason = "NO_BAY";
-  else if (bay.status !== "active") reason = "BAY_NOT_ACTIVE";
+  else if (settings.shared && !stationBays.length) reason = "NO_SHARED_BAY";
+  else if (!settings.shared && !bay) reason = "NO_BAY";
+  else if (bay && bay.status !== "active") reason = "BAY_NOT_ACTIVE";
   else if (settings.salesPaused) reason = "SALES_PAUSED";
   else if (!bank && !walletMethods.length && !cashEnabled) reason = "PAYMENT_NOT_CONFIGURED";
   else if (!packages.length) reason = "NO_PACKAGES";
@@ -326,6 +360,7 @@ async function loadDeviceContext(device: Device): Promise<DeviceContext> {
     workflows: workflows.map((workflow) => [workflow.code, workflow.version, workflow.isDefault, workflow.stages.map((stage) => stage.targetSeconds)]),
     cash: settings.cash,
     ownerInfo: settings.ownerInfo,
+    ...(settings.shared ? { station: stationBays.map(({ machineStatus: _status, ...item }) => item), lane: settings.laneCode } : {}),
   });
   return {
     device,
@@ -334,6 +369,7 @@ async function loadDeviceContext(device: Device): Promise<DeviceContext> {
     location: location ?? null,
     branchId,
     washModel,
+    stationBays,
     workflows,
     bank,
     packages,
@@ -431,12 +467,15 @@ async function paymentView(
   };
 }
 
+/** Sessions a device may read: its own, and for a shared kiosk also those it sold that now wait or wash elsewhere. */
+const ownedBy = (deviceId: number) => or(eq(machineSessionsTable.deviceId, deviceId), eq(machineSessionsTable.kioskDeviceId, deviceId));
+
 async function loadSessionRows(deviceId: number, visitId: number) {
   const [row] = await db.select({ session: machineSessionsTable, visit: washVisitsTable, order: washOrdersTable })
     .from(machineSessionsTable)
     .innerJoin(washVisitsTable, eq(washVisitsTable.id, machineSessionsTable.visitId))
     .innerJoin(washOrdersTable, eq(washOrdersTable.id, machineSessionsTable.orderId))
-    .where(and(eq(machineSessionsTable.visitId, visitId), eq(machineSessionsTable.deviceId, deviceId)))
+    .where(and(eq(machineSessionsTable.visitId, visitId), ownedBy(deviceId)))
     .limit(1);
   return row ?? null;
 }
@@ -446,6 +485,34 @@ async function hasOutcomeCredit(sessionId: string) {
     .where(and(eq(kioskCreditsTable.machineSessionId, sessionId), inArray(kioskCreditsTable.reason, ["faulted", "abandoned"])))
     .limit(1);
   return Boolean(credit);
+}
+
+/** Move the shared queue before reading it. A failed pass only delays the next call: the next reader repeats it. */
+export async function moveQueue(locationId: string) {
+  try {
+    await dispatchStation(locationId);
+  } catch (error) {
+    logger.warn({ err: error, locationId }, "Station queue pass failed; it will run again on the next read");
+  }
+}
+
+async function moveQueueOf(deviceId: number, visitId: number) {
+  const [session] = await db.select({ locationId: machineSessionsTable.locationId, kiosk: machineSessionsTable.kioskDeviceId })
+    .from(machineSessionsTable).where(and(eq(machineSessionsTable.visitId, visitId), ownedBy(deviceId))).limit(1);
+  if (session?.kiosk) await moveQueue(session.locationId);
+}
+
+async function queueView(session: MachineSession) {
+  if (!session.kioskDeviceId || session.ticketNo === null) return null;
+  const entry = (await stationQueue(session.locationId)).entries.find((item) => item.sessionId === session.id);
+  return entry ? {
+    ticket: entry.ticket,
+    state: entry.state,
+    position: entry.position,
+    etaMinutes: entry.etaMinutes,
+    bayCode: entry.bayCode,
+    bayName: entry.bayName,
+  } : null;
 }
 
 async function deviceVisitView(deviceId: number, visitId: number) {
@@ -484,6 +551,7 @@ async function deviceVisitView(deviceId: number, visitId: number) {
     createdAt: session.createdAt.toISOString(),
     startedAt: session.startedAt?.toISOString() ?? null,
     exitedAt: visit.exitedAt?.toISOString() ?? null,
+    queue: await queueView(session),
   };
 }
 
@@ -491,28 +559,12 @@ async function deviceVisitView(deviceId: number, visitId: number) {
 // Session state changes (all inside a transaction holding the session row)
 // ---------------------------------------------------------------------------
 
-async function lockSession(tx: Tx, deviceId: number, visitId: number) {
+/** The device that runs the session, or with `sold` also the shared kiosk that sold it (payment and rating only). */
+async function lockSession(tx: Tx, deviceId: number, visitId: number, sold = false) {
   const [session] = await tx.select().from(machineSessionsTable)
-    .where(and(eq(machineSessionsTable.visitId, visitId), eq(machineSessionsTable.deviceId, deviceId)))
+    .where(and(eq(machineSessionsTable.visitId, visitId), sold ? ownedBy(deviceId) : eq(machineSessionsTable.deviceId, deviceId)))
     .for("update");
-  if (!session) return null;
-  const [visit] = await tx.select().from(washVisitsTable).where(eq(washVisitsTable.id, visitId)).for("update");
-  const [order] = await tx.select().from(washOrdersTable).where(eq(washOrdersTable.id, session.orderId)).for("update");
-  if (!visit || !order) return null;
-  // Staff may have confirmed the transfer by hand; treat the session as paid.
-  if (session.status === "pending_payment" && order.paymentStatus !== "unpaid") {
-    const now = new Date();
-    const [updated] = await tx.update(machineSessionsTable).set({
-      status: "paid",
-      paidAt: now,
-      paidAmount: order.totalAmount,
-      paidMethod: order.paymentMethod === "cash" ? "cash" : "vietqr",
-      confirmedBy: "staff",
-      updatedAt: now,
-    }).where(eq(machineSessionsTable.id, session.id)).returning();
-    return { session: updated!, visit, order };
-  }
-  return { session, visit, order };
+  return lockSessionRows(tx, session);
 }
 
 async function cancelPendingSession(tx: Tx, session: MachineSession, visit: typeof washVisitsTable.$inferSelect, reason: string) {
@@ -617,6 +669,15 @@ deviceRouter.get("/config", async (req, res): Promise<void> => {
     },
     washModel: context.washModel,
     ownerInfo: context.settings.ownerInfo,
+    station: {
+      mode: context.settings.shared ? "shared" : "single",
+      laneCode: context.settings.laneCode || null,
+      bays: context.stationBays.map((item) => ({
+        code: item.code,
+        name: item.name,
+        vehicleTypes: item.vehicleTypes.length ? item.vehicleTypes : [...VEHICLE_TYPES],
+      })),
+    },
     workflows: context.workflows.map(deviceWorkflowView),
     packages: context.packages,
     payment: {
@@ -715,7 +776,7 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
   }
   const device = currentDevice(res);
   const [replay] = await db.select({ visitId: machineSessionsTable.visitId }).from(machineSessionsTable)
-    .where(and(eq(machineSessionsTable.deviceId, device.id), eq(machineSessionsTable.createIdempotencyKey, idempotencyKey)))
+    .where(and(ownedBy(device.id), eq(machineSessionsTable.createIdempotencyKey, idempotencyKey)))
     .limit(1);
   if (replay) {
     res.status(200).json(await deviceVisitView(device.id, replay.visitId));
@@ -723,7 +784,8 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
   }
 
   const context = await loadDeviceContext(device);
-  if (!context.saleEnabled || !context.location || !context.bay) {
+  const shared = context.settings.shared;
+  if (!context.saleEnabled || !context.location || (!shared && !context.bay)) {
     fail(res, 409, "SALES_DISABLED", `Máy đang tạm ngưng bán (${context.saleDisabledReason}).`);
     return;
   }
@@ -762,6 +824,9 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
   const publicId = `WV-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
   const location = context.location;
   const bay = context.bay;
+  const plannedSeconds = pkg.durationSeconds ?? workflow?.totalSeconds ?? null;
+  // The previous car of a shared kiosk may be paid but not queued yet; it must not block the next customer.
+  if (shared) await moveQueue(location.id);
   const snapshots: WashOrderServiceSnapshot[] = [
     { id: pkg.id, name: pkg.name, price: pkg.price },
     ...options.map((option) => ({ id: option!.code, name: option!.name, price: option!.price })),
@@ -773,14 +838,18 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
       const [open] = await tx.select({ id: machineSessionsTable.id }).from(machineSessionsTable).where(and(
         eq(machineSessionsTable.deviceId, device.id),
         inArray(machineSessionsTable.status, ["pending_payment", "paid", "washing"]),
-      )).limit(1);
-      if (open) return { error: "BAY_BUSY" as const };
+      )).limit(1).for("update");
+      if (open) {
+        const locked = await lockSessionById(tx, open.id);
+        // Staff closed or refunded this visit on another screen: the machine is free again.
+        if (!locked || !await closeIfVisitEnded(tx, locked)) return { error: "BAY_BUSY" as const };
+      }
       let anpr: { event: typeof anprEventsTable.$inferSelect; resultId: string; confidence: number } | null = null;
       if (anprEventId) {
         const [event] = await tx.select().from(anprEventsTable).where(and(
           eq(anprEventsTable.id, anprEventId),
           eq(anprEventsTable.locationId, location.id),
-          sql`${anprEventsTable.payload}->'input'->>'bayId' = ${bay.id}`,
+          anprForKiosk(device, context.settings, bay?.id ?? null),
           sql`coalesce(${anprEventsTable.payload}->'input'->>'direction', 'entry') = 'entry'`,
           sql`${anprEventsTable.processingStatus} <> 'rejected'`,
         )).for("update").limit(1);
@@ -813,7 +882,7 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
         plateNumber: plate ?? `KIOSK-${publicId.slice(3)}`,
         detectedPlate: anpr?.event.rawPlate ?? plate,
         confidence: anpr ? (plateSource === "anpr" ? anpr.confidence : 100) : plate ? 80 : 0,
-        lane: bay.bayCode,
+        lane: bay?.bayCode ?? (context.settings.laneCode || "CHO"),
         vehicleType,
         customerName: match?.name || "Khách tự phục vụ",
         customerKind: "walkin",
@@ -854,14 +923,16 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
       await tx.insert(washVisitEventsTable).values({
         visitId: visit!.id,
         eventType: "arrival",
-        message: `Khách chọn gói ${pkg.name} tại kiosk ${bay.bayName}; chờ thanh toán ${total}.`,
+        message: `Khách chọn gói ${pkg.name} tại kiosk ${bay?.bayName ?? (context.settings.laneCode || device.id)}; chờ thanh toán ${total}.`,
         actorId: SYSTEM_ACTOR,
       });
       const [session] = await tx.insert(machineSessionsTable).values({
         deviceId: device.id,
         branchId: context.branchId,
         locationId: location.id,
-        bayId: bay.id,
+        bayId: bay?.id ?? null,
+        kioskDeviceId: shared ? device.id : null,
+        plannedSeconds,
         visitId: visit!.id,
         orderId: order!.id,
         status: "pending_payment",
@@ -893,7 +964,7 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
   } catch (error) {
     if (isUniqueViolation(error, "machine_sessions_create_idempotency_unique")) {
       const [again] = await db.select({ visitId: machineSessionsTable.visitId }).from(machineSessionsTable)
-        .where(and(eq(machineSessionsTable.deviceId, device.id), eq(machineSessionsTable.createIdempotencyKey, idempotencyKey)))
+        .where(and(ownedBy(device.id), eq(machineSessionsTable.createIdempotencyKey, idempotencyKey)))
         .limit(1);
       if (again) {
         res.status(200).json(await deviceVisitView(device.id, again.visitId));
@@ -920,7 +991,7 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
 // ANPR: camera plate reads at the bay, used by the kiosk to pre-fill the plate
 // ---------------------------------------------------------------------------
 
-type AnprInput = { deviceId: number; bayId: string | null; direction: "entry" | "exit"; vehicleCategory?: string | null };
+type AnprInput = { deviceId: number; bayId: string | null; laneCode?: string | null; direction: "entry" | "exit"; vehicleCategory?: string | null };
 type AnprEventRow = typeof anprEventsTable.$inferSelect;
 
 function anprInput(event: AnprEventRow): AnprInput {
@@ -1095,6 +1166,13 @@ async function resolveAnprBay(device: Device, bayCode: string | undefined) {
   return bay ?? null;
 }
 
+/** Camera reads a kiosk may use: those of its bay, or for a shared kiosk its own reads and those of its entry lane. */
+function anprForKiosk(device: Device, settings: KioskSettings, bayId: string | null) {
+  if (!settings.shared) return sql`${anprEventsTable.payload}->'input'->>'bayId' = ${bayId}`;
+  const own = sql`${anprEventsTable.payload}->'input'->>'deviceId' = ${String(device.id)}`;
+  return settings.laneCode ? or(own, sql`${anprEventsTable.payload}->'input'->>'laneCode' = ${settings.laneCode}`)! : own;
+}
+
 async function recordExit(event: AnprEventRow) {
   const since = new Date(event.capturedAt.getTime() - ANPR_EXIT_LOOKBACK_MS);
   const [visit] = await db.select({ id: washVisitsTable.id }).from(washVisitsTable).where(and(
@@ -1132,14 +1210,22 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
     return;
   }
   const device = currentDevice(res);
-  const bay = await resolveAnprBay(device, body.bayCode);
-  if (!bay) {
+  const anprLane = ((device.configuration ?? {}) as { anpr?: { laneCode?: unknown } }).anpr?.laneCode;
+  const kiosk = kioskSettings(device);
+  const laneCode = body.laneCode?.trim() || (typeof anprLane === "string" ? anprLane.trim() : "") || kiosk.laneCode || null;
+  const bay = kiosk.shared ? null : await resolveAnprBay(device, body.bayCode);
+  // A camera at the entry lane of a shared queue has no bay: the read belongs to the lane.
+  const [site] = bay || !(kiosk.shared || laneCode)
+    ? []
+    : await db.select({ id: locationsTable.id }).from(locationsTable).where(eq(locationsTable.legacyBranchId, device.branchId)).limit(1);
+  const locationId = bay?.locationId ?? site?.id;
+  if (!locationId) {
     fail(res, 409, "NO_BAY", "Thiết bị chưa được gắn với khoang rửa nào.");
     return;
   }
   const externalEventId = `${device.id}:${body.externalEventId}`;
   const [existing] = await db.select().from(anprEventsTable).where(and(
-    eq(anprEventsTable.locationId, bay.locationId),
+    eq(anprEventsTable.locationId, locationId),
     eq(anprEventsTable.source, "provider"),
     eq(anprEventsTable.externalEventId, externalEventId),
   )).limit(1);
@@ -1147,9 +1233,9 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
     res.status(200).json(await detectionView(existing, device));
     return;
   }
-  const [lane] = body.laneCode
+  const [lane] = laneCode
     ? await db.select({ id: locationLanesTable.id }).from(locationLanesTable)
-      .where(and(eq(locationLanesTable.locationId, bay.locationId), eq(locationLanesTable.laneCode, body.laneCode))).limit(1)
+      .where(and(eq(locationLanesTable.locationId, locationId), eq(locationLanesTable.laneCode, laneCode))).limit(1)
     : [];
   const direction = body.direction ?? "entry";
   const match = await matchVehicle(db, key);
@@ -1158,7 +1244,7 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
   try {
     event = await db.transaction(async (tx) => {
       const [created] = await tx.insert(anprEventsTable).values({
-        locationId: bay.locationId,
+        locationId: locationId,
         laneId: lane?.id ?? null,
         source: "provider",
         externalEventId,
@@ -1169,12 +1255,12 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
         payload: {
           adapterLabel: `kiosk:${device.id}`,
           demoOnly: false,
-          input: { deviceId: device.id, bayId: bay.id, direction, vehicleCategory: body.vehicleCategory ?? null },
+          input: { deviceId: device.id, bayId: bay?.id ?? null, laneCode, direction, vehicleCategory: body.vehicleCategory ?? null },
         },
       }).returning();
       await tx.insert(vehicleRecognitionResultsTable).values({
         eventId: created!.id,
-        locationId: bay.locationId,
+        locationId: locationId,
         providerCode: "kiosk_camera",
         providerLabel: [device.manufacturer, device.model].filter(Boolean).join(" ") || `Camera thiết bị ${device.id}`,
         recognizedPlate: rawPlate.length >= 2 ? rawPlate : key,
@@ -1188,7 +1274,7 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
   } catch (error) {
     if (isUniqueViolation(error, "anpr_events_location_source_external_unique")) {
       const [again] = await db.select().from(anprEventsTable).where(and(
-        eq(anprEventsTable.locationId, bay.locationId),
+        eq(anprEventsTable.locationId, locationId),
         eq(anprEventsTable.source, "provider"),
         eq(anprEventsTable.externalEventId, externalEventId),
       )).limit(1);
@@ -1210,8 +1296,13 @@ deviceRouter.get("/anpr/latest", async (req, res): Promise<void> => {
     return;
   }
   const device = currentDevice(res);
+  const settings = kioskSettings(device);
   const [bay] = await db.select().from(locationBaysTable).where(eq(locationBaysTable.machineId, device.id)).limit(1);
-  if (!bay) {
+  const [site] = bay || !settings.shared
+    ? []
+    : await db.select({ id: locationsTable.id }).from(locationsTable).where(eq(locationsTable.legacyBranchId, device.branchId)).limit(1);
+  const locationId = bay?.locationId ?? site?.id;
+  if (!locationId) {
     fail(res, 409, "NO_BAY", "Thiết bị chưa được gắn với khoang rửa nào.");
     return;
   }
@@ -1220,8 +1311,8 @@ deviceRouter.get("/anpr/latest", async (req, res): Promise<void> => {
   const [row] = await db.select({ event: anprEventsTable }).from(anprEventsTable)
     .leftJoin(washVisitsTable, eq(washVisitsTable.anprEventId, anprEventsTable.id))
     .where(and(
-      eq(anprEventsTable.locationId, bay.locationId),
-      sql`${anprEventsTable.payload}->'input'->>'bayId' = ${bay.id}`,
+      eq(anprEventsTable.locationId, locationId),
+      anprForKiosk(device, settings, bay?.id ?? null),
       sql`coalesce(${anprEventsTable.payload}->'input'->>'direction', 'entry') = 'entry'`,
       sql`${anprEventsTable.processingStatus} <> 'rejected'`,
       sql`${anprEventsTable.capturedAt} >= ${since.toISOString()}`,
@@ -1250,7 +1341,10 @@ function parseVisitId(value: string | undefined) {
 
 deviceRouter.get("/visits/:visitId", async (req, res): Promise<void> => {
   const visitId = parseVisitId(req.params.visitId);
-  if (visitId) await syncSessionTimers(currentDevice(res).id, visitId);
+  if (visitId) {
+    await syncSessionTimers(currentDevice(res).id, visitId);
+    await moveQueueOf(currentDevice(res).id, visitId);
+  }
   const view = visitId ? await deviceVisitView(currentDevice(res).id, visitId) : null;
   if (!view) {
     fail(res, 404, "NOT_FOUND", "Không tìm thấy lượt của máy này.");
@@ -1266,7 +1360,8 @@ deviceRouter.get("/visits/:visitId/payment", async (req, res): Promise<void> => 
     fail(res, 404, "NOT_FOUND", "Không tìm thấy lượt của máy này.");
     return;
   }
-  const locked = await db.transaction((tx) => lockSession(tx, device.id, visitId));
+  await moveQueueOf(device.id, visitId);
+  const locked = await db.transaction((tx) => lockSession(tx, device.id, visitId, true));
   if (!locked) {
     fail(res, 404, "NOT_FOUND", "Không tìm thấy lượt của máy này.");
     return;
@@ -1294,7 +1389,7 @@ deviceRouter.post("/visits/:visitId/cancel", async (req, res): Promise<void> => 
   }
   const device = currentDevice(res);
   const result = await db.transaction(async (tx) => {
-    const locked = await lockSession(tx, device.id, visitId);
+    const locked = await lockSession(tx, device.id, visitId, true);
     if (!locked) return "not_found" as const;
     if (locked.session.status === "cancelled") return "ok" as const;
     if (locked.session.status !== "pending_payment") return "paid" as const;
@@ -1493,7 +1588,7 @@ async function runSteps(
   return result;
 }
 
-async function beginWashing(tx: Tx, locked: Locked, at: Date, data: Record<string, unknown>, key: string | null) {
+export async function beginWashing(tx: Tx, locked: Locked, at: Date, data: Record<string, unknown>, key: string | null) {
   const int = (value: unknown) => (Number.isSafeInteger(Number(value)) ? Number(value) : undefined);
   const { session, visit } = locked;
   const [updated] = await tx.update(machineSessionsTable).set({
@@ -1579,6 +1674,20 @@ async function applyCashEvent(tx: Tx, device: Device, event: EventInput, key: st
   return outcome ? null : "VISIT_NOT_FOUND";
 }
 
+/** The machine finished its program (or staff confirm it did): every remaining stage is done by the device. */
+export async function completeWash(tx: Tx, locked: Locked, at: Date, data: Record<string, unknown> = {}, key: string | null = null) {
+  const { session } = locked;
+  const counters = (data.counters as Record<string, unknown> | undefined) ?? null;
+  const washing = session.status === "paid" ? await beginWashing(tx, locked, at, data, null) : locked;
+  const result = await runSteps(tx, washing, (states) => applyAction(states, { type: "finish_all" }, at, "device", { applyTimeoutActions: false }), key, at);
+  const [fresh] = await tx.select().from(machineSessionsTable).where(eq(machineSessionsTable.id, session.id));
+  if (fresh?.status === "washing" || !result) {
+    await finishSession(tx, { ...washing, session: fresh ?? washing.session }, "completed", { at, counters });
+  } else if (counters) {
+    await tx.update(machineSessionsTable).set({ counters }).where(eq(machineSessionsTable.id, session.id));
+  }
+}
+
 async function applyWashEvent(tx: Tx, device: Device, event: EventInput, key: string | null = null): Promise<string | null> {
   if (!event.visitId) return "VISIT_REQUIRED";
   const locked = await lockSession(tx, device.id, event.visitId);
@@ -1606,19 +1715,7 @@ async function applyWashEvent(tx: Tx, device: Device, event: EventInput, key: st
     case "wash.completed": {
       if (session.status === "completed") return null;
       if (session.status !== "washing" && session.status !== "paid") return "INVALID_TRANSITION";
-      const washing = session.status === "paid" ? await beginWashing(tx, locked, at, data, null) : locked;
-      // The machine finished its program: every remaining stage is done by the device.
-      const result = await runSteps(tx, washing, (states) => applyAction(states, { type: "finish_all" }, at, "device", { applyTimeoutActions: false }), key, at);
-      const [fresh] = await tx.select().from(machineSessionsTable).where(eq(machineSessionsTable.id, session.id));
-      if (fresh?.status === "washing" || !result) {
-        await finishSession(tx, { ...washing, session: fresh ?? washing.session }, "completed", {
-          at,
-          counters: (data.counters as Record<string, unknown> | undefined) ?? null,
-        });
-      } else if (data.counters) {
-        await tx.update(machineSessionsTable).set({ counters: data.counters as Record<string, unknown> })
-          .where(eq(machineSessionsTable.id, session.id));
-      }
+      await completeWash(tx, locked, at, data, key);
       return null;
     }
     case "wash.faulted":
@@ -1644,7 +1741,7 @@ async function applyRating(tx: Tx, device: Device, event: EventInput): Promise<s
   const stars = Number((event.data as Record<string, unknown> | undefined)?.stars);
   if (!Number.isInteger(stars) || stars < 1 || stars > 5) return "INVALID_RATING";
   const [session] = await tx.select().from(machineSessionsTable)
-    .where(and(eq(machineSessionsTable.visitId, event.visitId), eq(machineSessionsTable.deviceId, device.id))).for("update");
+    .where(and(eq(machineSessionsTable.visitId, event.visitId), ownedBy(device.id))).for("update");
   if (!session) return "VISIT_NOT_FOUND";
   await tx.update(machineSessionsTable).set({ rating: stars, ratedAt: new Date(event.occurredAt), updatedAt: new Date() })
     .where(eq(machineSessionsTable.id, session.id));
@@ -1741,7 +1838,34 @@ deviceRouter.post("/events", async (req, res): Promise<void> => {
     });
     results.push(result);
   }
+  // A shared bay may be free now: call the next car at once instead of waiting for the next read.
+  const queueAt = bayQueueSettings(device).sharedQueue ? await deviceLocationId(device) : null;
+  if (queueAt) await moveQueue(queueAt);
   res.json({ results });
+});
+
+async function deviceLocationId(device: Device) {
+  const [bay] = await db.select({ id: locationBaysTable.locationId }).from(locationBaysTable).where(eq(locationBaysTable.machineId, device.id)).limit(1);
+  if (bay) return bay.id;
+  const [location] = await db.select({ id: locationsTable.id }).from(locationsTable).where(eq(locationsTable.legacyBranchId, device.branchId)).limit(1);
+  return location?.id ?? null;
+}
+
+/** Shared queue of the station, for the calling board and for bay machines (`current` is the car this machine must wash). */
+deviceRouter.get("/queue", async (_req, res): Promise<void> => {
+  const device = currentDevice(res);
+  const locationId = await deviceLocationId(device);
+  if (!locationId) {
+    fail(res, 409, "NO_LOCATION", "Thiết bị chưa gắn với trạm nào.");
+    return;
+  }
+  await moveQueue(locationId);
+  const [location] = await db.select({ name: locationsTable.locationName }).from(locationsTable).where(eq(locationsTable.id, locationId)).limit(1);
+  const [bay] = await db.select({ id: locationBaysTable.id }).from(locationBaysTable).where(eq(locationBaysTable.machineId, device.id)).limit(1);
+  const { serverTime, entries, bays } = await stationQueue(locationId);
+  const view = entries.map(({ sessionId: _session, kioskDeviceId: _kiosk, bayId: _bay, ...entry }) => entry);
+  const current = bay ? entries.findIndex((entry) => entry.bayId === bay.id) : -1;
+  res.json({ serverTime, stationName: location?.name ?? "", entries: view, bays: bays.map(({ id: _id, ...item }) => item), current: view[current] ?? null });
 });
 
 // ----- commands -------------------------------------------------------------

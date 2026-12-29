@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { Link } from "wouter";
 import {
   getDevice,
   getListDeviceCredentialsQueryKey,
@@ -76,7 +77,7 @@ export function KioskSetupCard({ device }: { device: Device }) {
       <CardContent className="space-y-5 p-4">
         <div>
           <h2 className="flex items-center gap-2 font-semibold text-slate-900"><MonitorSmartphone className="h-4 w-4 text-teal-700" />Kiosk trên trình duyệt</h2>
-          <p className="mt-1 text-xs text-slate-500">Mở <a className="font-semibold text-teal-700 underline" href={kioskUrl} target="_blank" rel="noreferrer">{kioskUrl}</a> trên màn hình ở trạm rồi dán khóa thiết bị. Thiết bị phải được gắn với một khoang trong phần cài đặt địa điểm.</p>
+          <p className="mt-1 text-xs text-slate-500">Mở <a className="font-semibold text-teal-700 underline" href={kioskUrl} target="_blank" rel="noreferrer">{kioskUrl}</a> trên màn hình ở trạm rồi dán khóa thiết bị. Thiết bị phải được gắn với một khoang trong phần cài đặt địa điểm, hoặc dùng hàng chờ chung chọn ở <Link className="font-semibold text-teal-700 underline" href="/operations/w-station">Trạm W-station</Link>.</p>
         </div>
         {error && <p role="alert" className="text-xs text-rose-700">{error}</p>}
         {message && <p role="status" className="text-xs text-teal-800">{message}</p>}

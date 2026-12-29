@@ -15,3 +15,4 @@ export { LocationSetupPage } from "./LocationSetupPage";
 export { CustomerMasterPrototype } from "./CustomerMasterPrototype";
 export { VehicleMasterPrototype } from "./VehicleMasterPrototype";
 export { default as FranchiseLocationProposalsPage } from "./FranchiseLocationProposalsPage";
+export { StationPage } from "./StationPage";

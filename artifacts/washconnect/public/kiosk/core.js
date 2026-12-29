@@ -302,6 +302,7 @@
       });
     }
     /** Số phút chờ dự kiến: việc còn lại trên các máy hợp gói, chia cho số máy. */
+    position(o) { return this.S.queue.indexOf(o.id) + 1; }
     eta(code, before) {
       const ms = this.machinesFor(code).filter((m) => m.status !== 'error' && m.status !== 'paused'); if (!ms.length) return 0;
       let work = ms.reduce((n, m) => { const w = m.orderId && this.wash(m.orderId), o = m.orderId && this.order(m.orderId); return n + (w && w.status !== 'DONE' ? w.left / 60000 : o && o.status === 'ASSIGNED' ? o.service.min : 0); }, 0);
