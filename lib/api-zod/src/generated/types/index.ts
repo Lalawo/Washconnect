@@ -946,6 +946,7 @@ export * from './stationTransferActionAction';
 export * from './syncBranchesResult';
 export * from './telemetry';
 export * from './telemetrySource';
+export * from './tenancyImportInput';
 export * from './topupInput';
 export * from './topupInputMethod';
 export * from './transaction';

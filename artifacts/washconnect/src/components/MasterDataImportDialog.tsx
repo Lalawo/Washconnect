@@ -1,8 +1,12 @@
 import { useState, type ChangeEvent } from "react";
 import {
   commitCustomerImport,
+  commitPartnerImport,
+  commitSiteImport,
   commitVehicleImport,
   previewCustomerImport,
+  previewPartnerImport,
+  previewSiteImport,
   previewVehicleImport,
   type MasterDataImportResult,
   type MasterDataImportSourceRow,
@@ -38,9 +42,30 @@ const templates = {
     requiredHeaders: ["plateNumber", "vehicleType", "customerPhone"],
     help: "vehicleType: motorcycle, car hoặc commercial; relationshipType: owner, user hoặc driver.",
   },
+  partners: {
+    title: "Nhập danh sách đối tác",
+    filename: "mau-nhap-doi-tac.csv",
+    headers: ["ma_doi_tac", "ten_doi_tac", "ma_so_thue", "nguoi_dai_dien", "email_partner_admin", "so_dien_thoai", "dia_chi", "tinh_thanh"],
+    requiredHeaders: ["ten_doi_tac"],
+    help: "Để trống mã thì hệ thống tự sinh. Đối tác được tạo ở trạng thái hồ sơ nháp; tài khoản đăng nhập của đối tác cấp riêng.",
+  },
+  sites: {
+    title: "Nhập danh sách trạm",
+    filename: "mau-nhap-tram.csv",
+    headers: ["ma_tram", "ten_tram", "ma_hoac_ten_doi_tac", "dia_chi", "phuong_xa", "tinh_thanh", "mo_hinh_rua", "so_khoang", "gio_mo_cua", "gio_dong_cua", "so_dien_thoai", "vi_do", "kinh_do"],
+    requiredHeaders: ["ten_tram", "ma_hoac_ten_doi_tac", "dia_chi", "tinh_thanh"],
+    help: "Nhập đối tác trước. mo_hinh_rua: Tự rửa, Rửa tự động hoặc cả hai, cách nhau bằng dấu chấm phẩy. Trạm được tạo ở trạng thái chưa khai trương.",
+  },
 } as const;
 
 type ImportKind = keyof typeof templates;
+
+const requests = {
+  customers: { preview: previewCustomerImport, commit: commitCustomerImport },
+  vehicles: { preview: previewVehicleImport, commit: commitVehicleImport },
+  partners: { preview: previewPartnerImport, commit: commitPartnerImport },
+  sites: { preview: previewSiteImport, commit: commitSiteImport },
+} as const;
 
 export function MasterDataImportDialog({
   kind,
@@ -103,9 +128,7 @@ export function MasterDataImportDialog({
     setBusy(true);
     setError("");
     try {
-      const response = kind === "customers"
-        ? await previewCustomerImport({ rows })
-        : await previewVehicleImport({ rows });
+      const response = await requests[kind].preview({ rows });
       setResult(response);
     } catch (requestError) {
       setError(getApiError(requestError));
@@ -118,9 +141,7 @@ export function MasterDataImportDialog({
     setBusy(true);
     setError("");
     try {
-      const response = kind === "customers"
-        ? await commitCustomerImport({ rows })
-        : await commitVehicleImport({ rows });
+      const response = await requests[kind].commit({ rows });
       setResult(response);
       onImported();
       setConfirmOpen(false);
@@ -135,7 +156,7 @@ export function MasterDataImportDialog({
     if (!result) return;
     const failedRows = result.rows.filter((row) => row.errors.length);
     csvDownload(
-      `dong-loi-${kind === "customers" ? "khach-hang" : "phuong-tien"}.csv`,
+      template.filename.replace("mau-nhap", "dong-loi"),
       [
         [...template.headers, "errors"],
         ...failedRows.map((row) => [

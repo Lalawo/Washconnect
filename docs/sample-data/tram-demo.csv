@@ -1,0 +1,101 @@
+﻿ma_tram,ten_tram,ma_hoac_ten_doi_tac,dia_chi,phuong_xa,tinh_thanh,mo_hinh_rua,so_khoang,gio_mo_cua,gio_dong_cua,so_dien_thoai,vi_do,kinh_do
+DEMO-T001,[DEMO] Sông Hồng 01,DEMO-DT01,Địa chỉ mẫu 001,Phường Hoàn Kiếm,Hà Nội,Tự rửa,4,06:00,22:00,,21.0085,105.8392
+DEMO-T002,[DEMO] Sông Hồng 02,DEMO-DT01,Địa chỉ mẫu 002,Phường Cầu Giấy,Hà Nội,Rửa tự động,2,07:00,21:00,,21.0125,105.8602
+DEMO-T003,[DEMO] Sông Hồng 03,DEMO-DT01,Địa chỉ mẫu 003,Phường Long Biên,Hà Nội,Tự rửa;Rửa tự động,6,06:00,22:00,,21.0165,105.8512
+DEMO-T004,[DEMO] Sông Hồng 04,DEMO-DT01,Địa chỉ mẫu 004,Phường Hà Đông,Hà Nội,Tự rửa,4,07:00,21:00,,21.0205,105.8422
+DEMO-T005,[DEMO] Sông Hồng 05,DEMO-DT01,Địa chỉ mẫu 005,Phường Hoàn Kiếm,Hà Nội,Rửa tự động,2,06:00,22:00,,21.0245,105.8632
+DEMO-T006,[DEMO] Sông Hồng 06,DEMO-DT01,Địa chỉ mẫu 006,Phường Cầu Giấy,Hà Nội,Tự rửa;Rửa tự động,6,07:00,21:00,,21.0285,105.8542
+DEMO-T007,[DEMO] Sông Hồng 07,DEMO-DT01,Địa chỉ mẫu 007,Phường Long Biên,Hà Nội,Tự rửa,4,06:00,22:00,,21.0325,105.8452
+DEMO-T008,[DEMO] Sông Hồng 08,DEMO-DT01,Địa chỉ mẫu 008,Phường Hà Đông,Hà Nội,Rửa tự động,2,07:00,21:00,,21.0365,105.8662
+DEMO-T009,[DEMO] Sông Hồng 09,DEMO-DT01,Địa chỉ mẫu 009,Phường Hoàn Kiếm,Hà Nội,Tự rửa;Rửa tự động,6,06:00,22:00,,21.0405,105.8572
+DEMO-T010,[DEMO] Sông Hồng 10,DEMO-DT01,Địa chỉ mẫu 010,Phường Cầu Giấy,Hà Nội,Tự rửa,4,07:00,21:00,,21.0445,105.8482
+DEMO-T011,[DEMO] Cảng Biển 01,DEMO-DT02,Địa chỉ mẫu 011,Phường Lê Chân,Hải Phòng,Tự rửa,4,06:00,22:00,,20.8249,106.6731
+DEMO-T012,[DEMO] Cảng Biển 02,DEMO-DT02,Địa chỉ mẫu 012,Phường Ngô Quyền,Hải Phòng,Rửa tự động,2,07:00,21:00,,20.8289,106.6941
+DEMO-T013,[DEMO] Cảng Biển 03,DEMO-DT02,Địa chỉ mẫu 013,Phường Lê Chân,Hải Phòng,Tự rửa;Rửa tự động,6,06:00,22:00,,20.8329,106.6851
+DEMO-T014,[DEMO] Cảng Biển 04,DEMO-DT02,Địa chỉ mẫu 014,Phường Ngô Quyền,Hải Phòng,Tự rửa,4,07:00,21:00,,20.8369,106.6761
+DEMO-T015,[DEMO] Cảng Biển 05,DEMO-DT02,Địa chỉ mẫu 015,Phường Lê Chân,Hải Phòng,Rửa tự động,2,06:00,22:00,,20.8409,106.6971
+DEMO-T016,[DEMO] Cảng Biển 06,DEMO-DT02,Địa chỉ mẫu 016,Phường Ngô Quyền,Hải Phòng,Tự rửa;Rửa tự động,6,07:00,21:00,,20.8449,106.6881
+DEMO-T017,[DEMO] Cảng Biển 07,DEMO-DT02,Địa chỉ mẫu 017,Phường Lê Chân,Hải Phòng,Tự rửa,4,06:00,22:00,,20.8489,106.6791
+DEMO-T018,[DEMO] Cảng Biển 08,DEMO-DT02,Địa chỉ mẫu 018,Phường Ngô Quyền,Hải Phòng,Rửa tự động,2,07:00,21:00,,20.8529,106.7001
+DEMO-T019,[DEMO] Cảng Biển 09,DEMO-DT02,Địa chỉ mẫu 019,Phường Lê Chân,Hải Phòng,Tự rửa;Rửa tự động,6,06:00,22:00,,20.8569,106.6911
+DEMO-T020,[DEMO] Cảng Biển 10,DEMO-DT02,Địa chỉ mẫu 020,Phường Ngô Quyền,Hải Phòng,Tự rửa,4,07:00,21:00,,20.8609,106.6821
+DEMO-T021,[DEMO] Vịnh Xanh 01,DEMO-DT03,Địa chỉ mẫu 021,Phường Hạ Long,Quảng Ninh,Tự rửa,4,06:00,22:00,,20.9317,107.0659
+DEMO-T022,[DEMO] Vịnh Xanh 02,DEMO-DT03,Địa chỉ mẫu 022,Phường Cẩm Phả,Quảng Ninh,Rửa tự động,2,07:00,21:00,,20.9357,107.0869
+DEMO-T023,[DEMO] Vịnh Xanh 03,DEMO-DT03,Địa chỉ mẫu 023,Phường Hạ Long,Quảng Ninh,Tự rửa;Rửa tự động,6,06:00,22:00,,20.9397,107.0779
+DEMO-T024,[DEMO] Vịnh Xanh 04,DEMO-DT03,Địa chỉ mẫu 024,Phường Cẩm Phả,Quảng Ninh,Tự rửa,4,07:00,21:00,,20.9437,107.0689
+DEMO-T025,[DEMO] Vịnh Xanh 05,DEMO-DT03,Địa chỉ mẫu 025,Phường Hạ Long,Quảng Ninh,Rửa tự động,2,06:00,22:00,,20.9477,107.0899
+DEMO-T026,[DEMO] Vịnh Xanh 06,DEMO-DT03,Địa chỉ mẫu 026,Phường Cẩm Phả,Quảng Ninh,Tự rửa;Rửa tự động,6,07:00,21:00,,20.9517,107.0809
+DEMO-T027,[DEMO] Vịnh Xanh 07,DEMO-DT03,Địa chỉ mẫu 027,Phường Hạ Long,Quảng Ninh,Tự rửa,4,06:00,22:00,,20.9557,107.0719
+DEMO-T028,[DEMO] Vịnh Xanh 08,DEMO-DT03,Địa chỉ mẫu 028,Phường Cẩm Phả,Quảng Ninh,Rửa tự động,2,07:00,21:00,,20.9597,107.0929
+DEMO-T029,[DEMO] Vịnh Xanh 09,DEMO-DT03,Địa chỉ mẫu 029,Phường Hạ Long,Quảng Ninh,Tự rửa;Rửa tự động,6,06:00,22:00,,20.9637,107.0839
+DEMO-T030,[DEMO] Vịnh Xanh 10,DEMO-DT03,Địa chỉ mẫu 030,Phường Cẩm Phả,Quảng Ninh,Tự rửa,4,07:00,21:00,,20.9677,107.0749
+DEMO-T031,[DEMO] Lam Giang 01,DEMO-DT04,Địa chỉ mẫu 031,Phường Thành Vinh,Nghệ An,Tự rửa,4,06:00,22:00,,18.6596,105.6663
+DEMO-T032,[DEMO] Lam Giang 02,DEMO-DT04,Địa chỉ mẫu 032,Phường Trường Vinh,Nghệ An,Rửa tự động,2,07:00,21:00,,18.6636,105.6873
+DEMO-T033,[DEMO] Lam Giang 03,DEMO-DT04,Địa chỉ mẫu 033,Phường Thành Vinh,Nghệ An,Tự rửa;Rửa tự động,6,06:00,22:00,,18.6676,105.6783
+DEMO-T034,[DEMO] Lam Giang 04,DEMO-DT04,Địa chỉ mẫu 034,Phường Trường Vinh,Nghệ An,Tự rửa,4,07:00,21:00,,18.6716,105.6693
+DEMO-T035,[DEMO] Lam Giang 05,DEMO-DT04,Địa chỉ mẫu 035,Phường Thành Vinh,Nghệ An,Rửa tự động,2,06:00,22:00,,18.6756,105.6903
+DEMO-T036,[DEMO] Lam Giang 06,DEMO-DT04,Địa chỉ mẫu 036,Phường Trường Vinh,Nghệ An,Tự rửa;Rửa tự động,6,07:00,21:00,,18.6796,105.6813
+DEMO-T037,[DEMO] Lam Giang 07,DEMO-DT04,Địa chỉ mẫu 037,Phường Thành Vinh,Nghệ An,Tự rửa,4,06:00,22:00,,18.6836,105.6723
+DEMO-T038,[DEMO] Lam Giang 08,DEMO-DT04,Địa chỉ mẫu 038,Phường Trường Vinh,Nghệ An,Rửa tự động,2,07:00,21:00,,18.6876,105.6933
+DEMO-T039,[DEMO] Lam Giang 09,DEMO-DT04,Địa chỉ mẫu 039,Phường Thành Vinh,Nghệ An,Tự rửa;Rửa tự động,6,06:00,22:00,,18.6916,105.6843
+DEMO-T040,[DEMO] Lam Giang 10,DEMO-DT04,Địa chỉ mẫu 040,Phường Trường Vinh,Nghệ An,Tự rửa,4,07:00,21:00,,18.6956,105.6753
+DEMO-T041,[DEMO] Cố Đô 01,DEMO-DT05,Địa chỉ mẫu 041,Phường Thuận Hóa,Huế,Tự rửa,4,06:00,22:00,,16.4437,107.5759
+DEMO-T042,[DEMO] Cố Đô 02,DEMO-DT05,Địa chỉ mẫu 042,Phường Phú Xuân,Huế,Rửa tự động,2,07:00,21:00,,16.4477,107.5969
+DEMO-T043,[DEMO] Cố Đô 03,DEMO-DT05,Địa chỉ mẫu 043,Phường Thuận Hóa,Huế,Tự rửa;Rửa tự động,6,06:00,22:00,,16.4517,107.5879
+DEMO-T044,[DEMO] Cố Đô 04,DEMO-DT05,Địa chỉ mẫu 044,Phường Phú Xuân,Huế,Tự rửa,4,07:00,21:00,,16.4557,107.5789
+DEMO-T045,[DEMO] Cố Đô 05,DEMO-DT05,Địa chỉ mẫu 045,Phường Thuận Hóa,Huế,Rửa tự động,2,06:00,22:00,,16.4597,107.5999
+DEMO-T046,[DEMO] Cố Đô 06,DEMO-DT05,Địa chỉ mẫu 046,Phường Phú Xuân,Huế,Tự rửa;Rửa tự động,6,07:00,21:00,,16.4637,107.5909
+DEMO-T047,[DEMO] Cố Đô 07,DEMO-DT05,Địa chỉ mẫu 047,Phường Thuận Hóa,Huế,Tự rửa,4,06:00,22:00,,16.4677,107.5819
+DEMO-T048,[DEMO] Cố Đô 08,DEMO-DT05,Địa chỉ mẫu 048,Phường Phú Xuân,Huế,Rửa tự động,2,07:00,21:00,,16.4717,107.6029
+DEMO-T049,[DEMO] Cố Đô 09,DEMO-DT05,Địa chỉ mẫu 049,Phường Thuận Hóa,Huế,Tự rửa;Rửa tự động,6,06:00,22:00,,16.4757,107.5939
+DEMO-T050,[DEMO] Cố Đô 10,DEMO-DT05,Địa chỉ mẫu 050,Phường Phú Xuân,Huế,Tự rửa,4,07:00,21:00,,16.4797,107.5849
+DEMO-T051,[DEMO] Sông Hàn 01,DEMO-DT06,Địa chỉ mẫu 051,Phường Hải Châu,Đà Nẵng,Tự rửa,4,06:00,22:00,,16.0344,108.1872
+DEMO-T052,[DEMO] Sông Hàn 02,DEMO-DT06,Địa chỉ mẫu 052,Phường Sơn Trà,Đà Nẵng,Rửa tự động,2,07:00,21:00,,16.0384,108.2082
+DEMO-T053,[DEMO] Sông Hàn 03,DEMO-DT06,Địa chỉ mẫu 053,Phường Hải Châu,Đà Nẵng,Tự rửa;Rửa tự động,6,06:00,22:00,,16.0424,108.1992
+DEMO-T054,[DEMO] Sông Hàn 04,DEMO-DT06,Địa chỉ mẫu 054,Phường Sơn Trà,Đà Nẵng,Tự rửa,4,07:00,21:00,,16.0464,108.1902
+DEMO-T055,[DEMO] Sông Hàn 05,DEMO-DT06,Địa chỉ mẫu 055,Phường Hải Châu,Đà Nẵng,Rửa tự động,2,06:00,22:00,,16.0504,108.2112
+DEMO-T056,[DEMO] Sông Hàn 06,DEMO-DT06,Địa chỉ mẫu 056,Phường Sơn Trà,Đà Nẵng,Tự rửa;Rửa tự động,6,07:00,21:00,,16.0544,108.2022
+DEMO-T057,[DEMO] Sông Hàn 07,DEMO-DT06,Địa chỉ mẫu 057,Phường Hải Châu,Đà Nẵng,Tự rửa,4,06:00,22:00,,16.0584,108.1932
+DEMO-T058,[DEMO] Sông Hàn 08,DEMO-DT06,Địa chỉ mẫu 058,Phường Sơn Trà,Đà Nẵng,Rửa tự động,2,07:00,21:00,,16.0624,108.2142
+DEMO-T059,[DEMO] Sông Hàn 09,DEMO-DT06,Địa chỉ mẫu 059,Phường Hải Châu,Đà Nẵng,Tự rửa;Rửa tự động,6,06:00,22:00,,16.0664,108.2052
+DEMO-T060,[DEMO] Sông Hàn 10,DEMO-DT06,Địa chỉ mẫu 060,Phường Sơn Trà,Đà Nẵng,Tự rửa,4,07:00,21:00,,16.0704,108.1962
+DEMO-T061,[DEMO] Biển Nha Trang 01,DEMO-DT07,Địa chỉ mẫu 061,Phường Nha Trang,Khánh Hòa,Tự rửa,4,06:00,22:00,,12.2188,109.1817
+DEMO-T062,[DEMO] Biển Nha Trang 02,DEMO-DT07,Địa chỉ mẫu 062,Phường Bắc Nha Trang,Khánh Hòa,Rửa tự động,2,07:00,21:00,,12.2228,109.2027
+DEMO-T063,[DEMO] Biển Nha Trang 03,DEMO-DT07,Địa chỉ mẫu 063,Phường Nha Trang,Khánh Hòa,Tự rửa;Rửa tự động,6,06:00,22:00,,12.2268,109.1937
+DEMO-T064,[DEMO] Biển Nha Trang 04,DEMO-DT07,Địa chỉ mẫu 064,Phường Bắc Nha Trang,Khánh Hòa,Tự rửa,4,07:00,21:00,,12.2308,109.1847
+DEMO-T065,[DEMO] Biển Nha Trang 05,DEMO-DT07,Địa chỉ mẫu 065,Phường Nha Trang,Khánh Hòa,Rửa tự động,2,06:00,22:00,,12.2348,109.2057
+DEMO-T066,[DEMO] Biển Nha Trang 06,DEMO-DT07,Địa chỉ mẫu 066,Phường Bắc Nha Trang,Khánh Hòa,Tự rửa;Rửa tự động,6,07:00,21:00,,12.2388,109.1967
+DEMO-T067,[DEMO] Biển Nha Trang 07,DEMO-DT07,Địa chỉ mẫu 067,Phường Nha Trang,Khánh Hòa,Tự rửa,4,06:00,22:00,,12.2428,109.1877
+DEMO-T068,[DEMO] Biển Nha Trang 08,DEMO-DT07,Địa chỉ mẫu 068,Phường Bắc Nha Trang,Khánh Hòa,Rửa tự động,2,07:00,21:00,,12.2468,109.2087
+DEMO-T069,[DEMO] Biển Nha Trang 09,DEMO-DT07,Địa chỉ mẫu 069,Phường Nha Trang,Khánh Hòa,Tự rửa;Rửa tự động,6,06:00,22:00,,12.2508,109.1997
+DEMO-T070,[DEMO] Biển Nha Trang 10,DEMO-DT07,Địa chỉ mẫu 070,Phường Bắc Nha Trang,Khánh Hòa,Tự rửa,4,07:00,21:00,,12.2548,109.1907
+DEMO-T071,[DEMO] Cao Nguyên 01,DEMO-DT08,Địa chỉ mẫu 071,Phường Xuân Hương - Đà Lạt,Lâm Đồng,Tự rửa,4,06:00,22:00,,11.9204,108.4433
+DEMO-T072,[DEMO] Cao Nguyên 02,DEMO-DT08,Địa chỉ mẫu 072,Phường Lâm Viên - Đà Lạt,Lâm Đồng,Rửa tự động,2,07:00,21:00,,11.9244,108.4643
+DEMO-T073,[DEMO] Cao Nguyên 03,DEMO-DT08,Địa chỉ mẫu 073,Phường Xuân Hương - Đà Lạt,Lâm Đồng,Tự rửa;Rửa tự động,6,06:00,22:00,,11.9284,108.4553
+DEMO-T074,[DEMO] Cao Nguyên 04,DEMO-DT08,Địa chỉ mẫu 074,Phường Lâm Viên - Đà Lạt,Lâm Đồng,Tự rửa,4,07:00,21:00,,11.9324,108.4463
+DEMO-T075,[DEMO] Cao Nguyên 05,DEMO-DT08,Địa chỉ mẫu 075,Phường Xuân Hương - Đà Lạt,Lâm Đồng,Rửa tự động,2,06:00,22:00,,11.9364,108.4673
+DEMO-T076,[DEMO] Cao Nguyên 06,DEMO-DT08,Địa chỉ mẫu 076,Phường Lâm Viên - Đà Lạt,Lâm Đồng,Tự rửa;Rửa tự động,6,07:00,21:00,,11.9404,108.4583
+DEMO-T077,[DEMO] Cao Nguyên 07,DEMO-DT08,Địa chỉ mẫu 077,Phường Xuân Hương - Đà Lạt,Lâm Đồng,Tự rửa,4,06:00,22:00,,11.9444,108.4493
+DEMO-T078,[DEMO] Cao Nguyên 08,DEMO-DT08,Địa chỉ mẫu 078,Phường Lâm Viên - Đà Lạt,Lâm Đồng,Rửa tự động,2,07:00,21:00,,11.9484,108.4703
+DEMO-T079,[DEMO] Cao Nguyên 09,DEMO-DT08,Địa chỉ mẫu 079,Phường Xuân Hương - Đà Lạt,Lâm Đồng,Tự rửa;Rửa tự động,6,06:00,22:00,,11.9524,108.4613
+DEMO-T080,[DEMO] Cao Nguyên 10,DEMO-DT08,Địa chỉ mẫu 080,Phường Lâm Viên - Đà Lạt,Lâm Đồng,Tự rửa,4,07:00,21:00,,11.9564,108.4523
+DEMO-T081,[DEMO] Sài Gòn Xanh 01,DEMO-DT09,Địa chỉ mẫu 081,Phường Sài Gòn,TP Hồ Chí Minh,Tự rửa,4,06:00,22:00,,10.7569,106.6859
+DEMO-T082,[DEMO] Sài Gòn Xanh 02,DEMO-DT09,Địa chỉ mẫu 082,Phường Bến Thành,TP Hồ Chí Minh,Rửa tự động,2,07:00,21:00,,10.7609,106.7069
+DEMO-T083,[DEMO] Sài Gòn Xanh 03,DEMO-DT09,Địa chỉ mẫu 083,Phường Tân Định,TP Hồ Chí Minh,Tự rửa;Rửa tự động,6,06:00,22:00,,10.7649,106.6979
+DEMO-T084,[DEMO] Sài Gòn Xanh 04,DEMO-DT09,Địa chỉ mẫu 084,Phường Thủ Đức,TP Hồ Chí Minh,Tự rửa,4,07:00,21:00,,10.7689,106.6889
+DEMO-T085,[DEMO] Sài Gòn Xanh 05,DEMO-DT09,Địa chỉ mẫu 085,Phường Sài Gòn,TP Hồ Chí Minh,Rửa tự động,2,06:00,22:00,,10.7729,106.7099
+DEMO-T086,[DEMO] Sài Gòn Xanh 06,DEMO-DT09,Địa chỉ mẫu 086,Phường Bến Thành,TP Hồ Chí Minh,Tự rửa;Rửa tự động,6,07:00,21:00,,10.7769,106.7009
+DEMO-T087,[DEMO] Sài Gòn Xanh 07,DEMO-DT09,Địa chỉ mẫu 087,Phường Tân Định,TP Hồ Chí Minh,Tự rửa,4,06:00,22:00,,10.7809,106.6919
+DEMO-T088,[DEMO] Sài Gòn Xanh 08,DEMO-DT09,Địa chỉ mẫu 088,Phường Thủ Đức,TP Hồ Chí Minh,Rửa tự động,2,07:00,21:00,,10.7849,106.7129
+DEMO-T089,[DEMO] Sài Gòn Xanh 09,DEMO-DT09,Địa chỉ mẫu 089,Phường Sài Gòn,TP Hồ Chí Minh,Tự rửa;Rửa tự động,6,06:00,22:00,,10.7889,106.7039
+DEMO-T090,[DEMO] Sài Gòn Xanh 10,DEMO-DT09,Địa chỉ mẫu 090,Phường Bến Thành,TP Hồ Chí Minh,Tự rửa,4,07:00,21:00,,10.7929,106.6949
+DEMO-T091,[DEMO] Tây Đô 01,DEMO-DT10,Địa chỉ mẫu 091,Phường Ninh Kiều,Cần Thơ,Tự rửa,4,06:00,22:00,,10.0252,105.7319
+DEMO-T092,[DEMO] Tây Đô 02,DEMO-DT10,Địa chỉ mẫu 092,Phường Cái Răng,Cần Thơ,Rửa tự động,2,07:00,21:00,,10.0292,105.7529
+DEMO-T093,[DEMO] Tây Đô 03,DEMO-DT10,Địa chỉ mẫu 093,Phường Ninh Kiều,Cần Thơ,Tự rửa;Rửa tự động,6,06:00,22:00,,10.0332,105.7439
+DEMO-T094,[DEMO] Tây Đô 04,DEMO-DT10,Địa chỉ mẫu 094,Phường Cái Răng,Cần Thơ,Tự rửa,4,07:00,21:00,,10.0372,105.7349
+DEMO-T095,[DEMO] Tây Đô 05,DEMO-DT10,Địa chỉ mẫu 095,Phường Ninh Kiều,Cần Thơ,Rửa tự động,2,06:00,22:00,,10.0412,105.7559
+DEMO-T096,[DEMO] Tây Đô 06,DEMO-DT10,Địa chỉ mẫu 096,Phường Cái Răng,Cần Thơ,Tự rửa;Rửa tự động,6,07:00,21:00,,10.0452,105.7469
+DEMO-T097,[DEMO] Tây Đô 07,DEMO-DT10,Địa chỉ mẫu 097,Phường Ninh Kiều,Cần Thơ,Tự rửa,4,06:00,22:00,,10.0492,105.7379
+DEMO-T098,[DEMO] Tây Đô 08,DEMO-DT10,Địa chỉ mẫu 098,Phường Cái Răng,Cần Thơ,Rửa tự động,2,07:00,21:00,,10.0532,105.7589
+DEMO-T099,[DEMO] Tây Đô 09,DEMO-DT10,Địa chỉ mẫu 099,Phường Ninh Kiều,Cần Thơ,Tự rửa;Rửa tự động,6,06:00,22:00,,10.0572,105.7499
+DEMO-T100,[DEMO] Tây Đô 10,DEMO-DT10,Địa chỉ mẫu 100,Phường Cái Răng,Cần Thơ,Tự rửa,4,07:00,21:00,,10.0612,105.7409
