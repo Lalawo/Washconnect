@@ -32,7 +32,7 @@ import {
 import { and, desc, eq, exists, gte, ilike, inArray, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { alias } from "drizzle-orm/pg-core";
-import { getAccessContextForRequest, hasBranchPermission, type AccessContext } from "../lib/access-control";
+import { hasBranchPermission, type AccessContext } from "../lib/access-control";
 import { mayRefundDirectly, recordRefund, REFUND_ERRORS, REFUND_NEEDS_REQUEST, settleCreditsOf } from "../lib/refunds";
 import { isKiosk } from "../lib/stationQueue";
 
@@ -397,8 +397,9 @@ router.get("/operations/shifts", async (req, res): Promise<void> => {
 
 /** Money at a station (shift, payment, adjustment, day close) is for cashiers and station managers only. */
 const CASH_FORBIDDEN = "Chỉ thu ngân hoặc quản lý trạm được phân quyền thu tiền mới làm được việc này.";
-async function canHandleCash(req: Request, res: Response, branchId: number) {
-  const context = (res.locals.accessContext as AccessContext | undefined) ?? await getAccessContextForRequest(req);
+// The /operations branch middleware (routes/index.ts) always sets the access context first.
+async function canHandleCash(_req: Request, res: Response, branchId: number) {
+  const context = res.locals.accessContext as AccessContext | undefined;
   return !!context && (context.isPlatformAdmin || hasBranchPermission(context, branchId, "cash.manage"));
 }
 

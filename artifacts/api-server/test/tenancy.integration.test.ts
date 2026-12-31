@@ -890,7 +890,7 @@ test("Partner onboarding and site setup remain scoped and template-safe", async 
   assert.equal(location.districtId, district.id);
   assert.equal(location.wardId, ward.id);
 
-  const partnerCreatedLocation = await request("partner", "/v1/tenancy/locations", "POST", {
+  const partnerSitePayload = {
     partnerId: scopedPartnerId,
     locationCode: `TEN-${runId}-PARTNER-SITE`,
     locationName: "Partner-admin created test site",
@@ -906,7 +906,11 @@ test("Partner onboarding and site setup remain scoped and template-safe", async 
     propertyOwnership: "leased",
     plannedBayCount: 1,
     expectedDailyCapacity: 30,
-  });
+  };
+  // Partners propose new sites (franchise location proposals); creating the site itself is a platform action.
+  const partnerDirectCreate = await request("partner", "/v1/tenancy/locations", "POST", partnerSitePayload);
+  assert.equal(partnerDirectCreate.response.status, 403, JSON.stringify(partnerDirectCreate.body));
+  const partnerCreatedLocation = await request("super_admin", "/v1/tenancy/locations", "POST", partnerSitePayload);
   assert.equal(partnerCreatedLocation.response.status, 201, JSON.stringify(partnerCreatedLocation.body));
   testLocationIds.push((partnerCreatedLocation.body as { id: string }).id);
 

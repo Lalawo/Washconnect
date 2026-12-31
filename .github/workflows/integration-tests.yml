@@ -32,6 +32,9 @@ jobs:
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/washconnect_test
       MIGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/washconnect_test
       DB_MIGRATION_TARGET: test
+      # Placeholder Clerk keys so clerkMiddleware loads; requests without a session stay anonymous.
+      CLERK_PUBLISHABLE_KEY: pk_test_ZXhhbXBsZS5jbGVyay5hY2NvdW50cy5kZXYk
+      CLERK_SECRET_KEY: sk_test_integration_placeholder
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

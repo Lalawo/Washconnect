@@ -219,10 +219,9 @@ test("launch approval checks real configuration, enforces roles and invalidates 
     assert.equal(approved.response.status, 200, JSON.stringify(approved.body));
     assert.equal((approved.body as { approvalValid: boolean }).approvalValid, true);
     assert.ok((approved.body as { history: { actorName: string | null; createdAt: string }[] }).history.every(event => event.actorName && event.createdAt));
-    const activated = await request("super_admin", `/v1/tenancy/locations/${locationId}`, "PATCH", {
-      status: "active", statusReason: "Launch signed off",
-    });
-    assert.equal(activated.response.status, 200, JSON.stringify(activated.body));
+    // Approving the launch activates the site (no separate status change).
+    const [activatedLocation] = await db.select({ status: locationsTable.status }).from(locationsTable).where(eq(locationsTable.id, locationId));
+    assert.equal(activatedLocation?.status, "active");
     assert.equal(await siteCanOperate(locationId), true);
     const acceptedVisit = await request("super_admin", "/operations/visits", "POST", {
       branchId: branch.id, plate: "51A-12345", type: "car", mode: "manual", customer: "Launch test",
