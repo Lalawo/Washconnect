@@ -4,18 +4,20 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import express from "express";
-import { eq, inArray, like } from "drizzle-orm";
+import { count, eq, inArray, like } from "drizzle-orm";
 import {
-  branchesTable, db, locationBaysTable, locationOperatingHoursTable, locationsTable, locationStatusHistoriesTable,
+  branchesTable, db, devicesTable, locationBaysTable, locationOperatingHoursTable, locationsTable, locationStatusHistoriesTable,
   locationWashModelsTable, locationZonesTable, organizationsTable, partnersTable, pool, provincesTable, siteSetupProgressTable,
 } from "@workspace/db";
 import { parseMasterDataCsv } from "../../washconnect/src/lib/masterDataCsv";
 import { syncBuiltInAccessControl } from "../src/routes/auth";
+import partnerSiteDeleteRouter from "../src/routes/partnerSiteDelete";
 import partnerSiteImportRouter from "../src/routes/partnerSiteImport";
 
 // Runs the two demo lists in docs/sample-data through the real import.
 const app = express();
 app.use(express.json({ limit: "1mb" }));
+app.use(partnerSiteDeleteRouter);
 app.use(partnerSiteImportRouter);
 let server: ReturnType<typeof app.listen>;
 let baseUrl = "";
@@ -116,4 +118,40 @@ test("partner accounts cannot import", async () => {
 test("semicolon files from Excel are read, broken encodings are refused", () => {
   assert.equal(parseMasterDataCsv('ten_tram;mo_hinh_rua\nA;"Tự rửa;Rửa tự động"', ["ten_tram"])[0]!.values.mo_hinh_rua, "Tự rửa;Rửa tự động");
   assert.throws(() => parseMasterDataCsv("ten\nTr\ufffdm", ["ten"]), /UTF-8/);
+});
+
+async function remove(path: string, ids: string[], portal = "super_admin") {
+  const response = await fetch(`${baseUrl}/v1/tenancy/${path}/delete`, {
+    method: "POST", headers: { "content-type": "application/json", "x-washconnect-dev-portal": portal }, body: JSON.stringify({ ids }),
+  });
+  return { status: response.status, body: await response.json() as { deletedCount: number; results: Array<{ id: string; deleted: boolean; error: string | null }> } };
+}
+
+test("unused records are deleted; opened stations, devices and partners with stations are kept", async () => {
+  const partners = await db.select().from(partnersTable).where(like(partnersTable.partnerCode, "DEMO-DT%"));
+  const partnerIds = partners.map(({ id }) => id);
+  const sites = await db.select().from(locationsTable).where(inArray(locationsTable.partnerId, partnerIds));
+  const [opened, equipped, ...unused] = sites;
+  await db.update(locationsTable).set({ status: "active" }).where(eq(locationsTable.id, opened!.id));
+  const [device] = await db.insert(devicesTable).values({ branchId: equipped!.legacyBranchId!, deviceType: "washer", iotTopic: "test/washer" }).returning();
+  const branchCount = async () => (await db.select({ total: count() }).from(branchesTable))[0]!.total;
+  const branchesBefore = await branchCount();
+
+  assert.equal((await remove("locations", [unused[0]!.id], "partner")).status, 403);
+  assert.equal((await remove("partners", partnerIds)).body.deletedCount, 0, "partners still have stations");
+
+  const { body } = await remove("locations", [opened!.id, equipped!.id, ...unused.slice(0, 98).map(({ id }) => id)]);
+  assert.equal(body.deletedCount, 98);
+  assert.match(body.results.find(({ id }) => id === opened!.id)!.error!, /hoạt động/);
+  assert.match(body.results.find(({ id }) => id === equipped!.id)!.error!, /thiết bị/);
+  assert.equal(await branchCount(), branchesBefore - 98);
+  assert.equal((await db.select().from(locationBaysTable).where(eq(locationBaysTable.locationId, equipped!.id))).length > 0, true, "a kept station keeps its setup");
+
+  await db.delete(devicesTable).where(eq(devicesTable.id, device!.id));
+  await db.update(locationsTable).set({ status: "unassigned" }).where(eq(locationsTable.id, opened!.id));
+  const rest = await remove("locations", [opened!.id, equipped!.id, ...unused.slice(98).map(({ id }) => id)]);
+  assert.equal(rest.body.deletedCount, sites.length - 98);
+
+  assert.equal((await remove("partners", partnerIds)).body.deletedCount, 10);
+  assert.equal((await db.select().from(organizationsTable).where(like(organizationsTable.organizationCode, "DEMO-DT%"))).length, 0);
 });
