@@ -973,10 +973,11 @@ test("Partner onboarding and site setup remain scoped and template-safe", async 
     ["CAR", "MOTORCYCLE"],
   );
   const progressSaved = await request("partner", `/v1/tenancy/locations/${location.id}/setup-progress`, "PUT", {
-    currentStep: 2,
+    // Step 1 (site profile) is complete for this site; a later current step leaves unfinished earlier steps blocked.
+    currentStep: 4,
   });
   assert.equal(progressSaved.response.status, 200, JSON.stringify(progressSaved.body));
-  assert.equal((progressSaved.body as { currentStep: number }).currentStep, 2);
+  assert.equal((progressSaved.body as { currentStep: number }).currentStep, 4);
   const progressAudit = await db.select({ id: auditLogsTable.id }).from(auditLogsTable)
     .where(and(
       eq(auditLogsTable.entityId, location.id),
@@ -987,7 +988,7 @@ test("Partner onboarding and site setup remain scoped and template-safe", async 
   const progressReloaded = await request("partner", `/v1/tenancy/locations/${location.id}/setup-progress`);
   assert.equal(progressReloaded.response.status, 200);
   const persistedProgress = progressReloaded.body as { currentStep: number; steps: Array<{ step: number; status: string; summary: string }> };
-  assert.equal(persistedProgress.currentStep, 2);
+  assert.equal(persistedProgress.currentStep, 4);
   assert.equal(persistedProgress.steps.length, 10);
   assert.ok(persistedProgress.steps.some((step) => step.status === "blocked" && step.summary.length > 0));
   const outOfScopeProgress = await request("partner", `/v1/tenancy/locations/${outsideLocationId}/setup-progress`);

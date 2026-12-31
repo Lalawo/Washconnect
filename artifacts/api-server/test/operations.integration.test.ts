@@ -54,6 +54,9 @@ import {
   type WashServicePricingRule,
 } from "@workspace/db";
 import { eq, inArray } from "drizzle-orm";
+import { makeSiteLaunchReady } from "./support/launchReadySite";
+
+let cleanupLaunch: (() => Promise<void>) | undefined;
 
 let branchId: number | undefined;
 let customerId: number | undefined;
@@ -294,6 +297,10 @@ before(async () => {
     bayType: "MANUAL_BAY",
     washModelId: testWashModelId,
   });
+  // Operations only run at a launched site (approved launch, active status).
+  cleanupLaunch = await makeSiteLaunchReady({
+    locationId: testLocationId!, partnerId: testPartnerId!, washModelId: testWashModelId!, actorUserId: adminActor!.id, runId: unique,
+  });
 
   const app = express();
   app.use(express.json());
@@ -325,6 +332,7 @@ before(async () => {
 });
 
 after(async () => {
+  if (cleanupLaunch) await cleanupLaunch();
   if (server?.listening) {
     server.close();
     await once(server, "close");
