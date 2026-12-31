@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearch } from "wouter";
-import { ArrowDownToLine, Check, ChevronLeft, ChevronRight, Link2, MapPin, Pencil, Plus, Search, Settings2, ShieldCheck, Store } from "lucide-react";
+import { ArrowDownToLine, Check, ChevronLeft, ChevronRight, Link2, MapPin, Pencil, Plus, Search, Settings2, ShieldCheck, Store, Upload } from "lucide-react";
 import {
   getListBrandsQueryKey,
   getListDistrictsQueryKey,
@@ -27,6 +27,7 @@ import {
   type PortalAuthContext,
 } from "@workspace/api-client-react";
 import { ActionButton, Dialog, errorText, Feedback, FormField, Module, PageHeading, Panel, QueryState, StatusTag, SubmitLabel, isPartner, isSuperAdmin, textInputClass, useNotice, usePortalAuth } from "@/components/portal/PortalPrimitives";
+import { MasterDataImportDialog } from "@/components/MasterDataImportDialog";
 import { PartnerAdminAssignment } from "./PartnerAdminAssignment";
 
 const locationStatuses = ["unassigned", "active", "suspended", "maintenance"] as const;
@@ -119,6 +120,7 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
   const requestedStatusView = routeParams.get("view") === "status";
   const { auth, query: authQuery } = usePortalAuth(authContext);
   const admin = isSuperAdmin(auth);
+  const [importOpen, setImportOpen] = useState(false);
   const partner = isPartner(auth);
   const createSiteDraftKey = `${createSiteDraftPrefix}:${auth?.id ?? "anonymous"}`;
   const [savedCreateDraft] = useState(() => (typeof window === "undefined" ? null : readCreateSiteDraft(createSiteDraftKey)));
@@ -533,8 +535,10 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
   return <Module>
     <PageHeading eyebrow="Quản trị mạng lưới / địa điểm" title={statusView ? "Trạng thái & kích hoạt trạm" : "Địa điểm"} description={statusView ? "Theo dõi trạng thái vận hành, địa điểm chưa phân công và các cơ sở cần được kích hoạt." : admin ? "Quản lý các cơ sở được phân công và đồng bộ chi nhánh cũ chưa được gán vào mạng lưới." : "Các địa điểm được phân công cho tài khoản đối tác của bạn."} action={<>
       {admin && <ActionButton kind="secondary" onClick={syncBranches} disabled={sync.isPending} testId="button-sync-legacy"><ArrowDownToLine className="h-4 w-4" /><SubmitLabel pending={sync.isPending}>Đồng bộ chi nhánh cũ</SubmitLabel></ActionButton>}
+      {admin && <ActionButton kind="secondary" onClick={() => setImportOpen(true)} testId="button-import-sites"><Upload className="h-4 w-4" />Nhập danh sách</ActionButton>}
       {canCreateLocation && <ActionButton onClick={() => { setNotice({ message: "" }); createDraftReady.current = true; setCreateOpen(true); }} testId="button-create-location"><Plus className="h-4 w-4" />Thêm địa điểm</ActionButton>}
     </>} />
+    {admin && <MasterDataImportDialog kind="sites" open={importOpen} onOpenChange={setImportOpen} onImported={() => { refreshLocations(); for (const queryKey of [getListProvincesQueryKey(), getListRegionsQueryKey(), getListWashModelsQueryKey()]) void client.invalidateQueries({ queryKey }); }} />}
     {notice.message && <div className="mb-4"><Feedback message={notice.message} error={notice.error} /></div>}
     {admin && statusView && <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
       {statusCounts.map(({ status, count }) => <button key={status} type="button" onClick={() => updateStatusFilter(statusFilter === status ? "" : status)} aria-pressed={statusFilter === status} className={`rounded-xl border px-3 py-3 text-left transition sm:px-4 ${statusFilter === status ? "border-[#74aaa0] bg-[#edf7f1] shadow-sm" : "border-[#dce7e2] bg-white hover:border-[#bad3ca] hover:bg-[#f7fbf8]"}`} data-testid={`button-location-status-${status}`}>

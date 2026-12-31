@@ -11061,6 +11061,14 @@ export interface CustomerImportInput {
   rows: MasterDataImportSourceRow[];
 }
 
+export interface TenancyImportInput {
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  rows: MasterDataImportSourceRow[];
+}
+
 export interface VehicleImportInput {
   /**
      * @minItems 1

@@ -2,6 +2,10 @@ export type ParsedCsvRow = { line: number; values: Record<string, string> };
 
 export function parseMasterDataCsv(text: string, requiredHeaders: string[], maxRows = 100): ParsedCsvRow[] {
   const source = text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+  if (source.includes("\ufffd")) throw new Error("Tệp không ở mã UTF-8. Trong Excel hãy chọn Lưu dưới dạng \"CSV UTF-8\".");
+  // Excel with Vietnamese regional settings separates columns with semicolons.
+  const headerLine = source.split(/[\r\n]/, 1)[0]!;
+  const separator = !headerLine.includes(",") && headerLine.includes(";") ? ";" : ",";
   const records: { line: number; fields: string[] }[] = [];
   let fields: string[] = [];
   let field = "";
@@ -25,7 +29,7 @@ export function parseMasterDataCsv(text: string, requiredHeaders: string[], maxR
     }
     if (character === '"' && field.length === 0) {
       quoted = true;
-    } else if (character === ",") {
+    } else if (character === separator) {
       fields.push(field);
       field = "";
     } else if (character === "\r" || character === "\n") {

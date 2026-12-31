@@ -356,6 +356,98 @@ paths:
         "404":
           description: Organization not found
 
+  /v1/tenancy/partners/import/preview:
+    post:
+      operationId: previewPartnerImport
+      tags: [tenancy]
+      summary: Validate a partner list before import
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenancyImportInput"
+      responses:
+        "200":
+          description: Per-row result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MasterDataImportResult"
+        "400":
+          description: Invalid import request
+        "403":
+          description: Super Admin access required
+
+  /v1/tenancy/partners/import/commit:
+    post:
+      operationId: commitPartnerImport
+      tags: [tenancy]
+      summary: Create the valid partners of a list as onboarding drafts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenancyImportInput"
+      responses:
+        "200":
+          description: Per-row result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MasterDataImportResult"
+        "400":
+          description: Invalid import request
+        "403":
+          description: Super Admin access required
+
+  /v1/tenancy/locations/import/preview:
+    post:
+      operationId: previewSiteImport
+      tags: [tenancy]
+      summary: Validate a station list before import
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenancyImportInput"
+      responses:
+        "200":
+          description: Per-row result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MasterDataImportResult"
+        "400":
+          description: Invalid import request
+        "403":
+          description: Super Admin access required
+
+  /v1/tenancy/locations/import/commit:
+    post:
+      operationId: commitSiteImport
+      tags: [tenancy]
+      summary: Create the valid stations of a list, not yet opened
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TenancyImportInput"
+      responses:
+        "200":
+          description: Per-row result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MasterDataImportResult"
+        "400":
+          description: Invalid import request
+        "403":
+          description: Super Admin access required
+
   /v1/tenancy/partners:
     get:
       operationId: listPartners
@@ -16445,6 +16537,17 @@ components:
             $ref: "#/components/schemas/CustomerConsent"
 
     CustomerImportInput:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/MasterDataImportSourceRow"
+
+    TenancyImportInput:
       type: object
       required: [rows]
       properties:

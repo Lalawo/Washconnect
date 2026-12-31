@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearch } from "wouter";
-import { ArrowUpRight, Check, ClipboardList, Pencil, Plus, Search, Send, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, Check, ClipboardList, Pencil, Plus, Search, Send, ShieldCheck, Upload } from "lucide-react";
 import {
   getGetPartner360QueryKey,
   getListOrganizationsQueryKey,
@@ -14,6 +14,7 @@ import {
   type PartnerCreateInput,
 } from "@workspace/api-client-react";
 import { ActionButton, Dialog, errorText, Feedback, FormField, Module, PageHeading, Panel, QueryState, StatusTag, SubmitLabel, formatDate, isSuperAdmin, textInputClass, useNotice, usePortalAuth } from "@/components/portal/PortalPrimitives";
+import { MasterDataImportDialog } from "@/components/MasterDataImportDialog";
 import { FranchisePartnerSection } from "./FranchisePartnerSection";
 
 type PartnerDraft = Omit<PartnerCreateInput, "organizationId"> & { organizationId: string };
@@ -67,6 +68,7 @@ export function PartnerMasterWorkspace() {
   const params = new URLSearchParams(routeSearch);
   const franchiseView = ["agreements", "territories"].includes(params.get("view") ?? "");
   const [search, setSearch] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Partner | null>(null);
   const [draft, setDraft] = useState<PartnerDraft>(emptyDraft);
@@ -177,7 +179,8 @@ export function PartnerMasterWorkspace() {
   const currentPartnerId = params.get("partnerId") ?? partners[0]?.id ?? "";
 
   return <Module>
-    <PageHeading eyebrow="Quản trị mạng lưới / master data" title={franchiseView ? (params.get("view") === "agreements" ? "Hợp đồng nhượng quyền" : "Phân công địa bàn") : "Đối tác"} description={franchiseView ? "Hồ sơ hợp đồng, phạm vi địa bàn và lịch sử theo master record đối tác." : "Hồ sơ đối tác là bản ghi chủ quản; onboarding được gửi và rà soát riêng, không tự động kích hoạt quyền vận hành."} action={!franchiseView && admin ? <ActionButton onClick={openCreate}><Plus className="h-4 w-4" />Thêm đối tác</ActionButton> : undefined} />
+    <PageHeading eyebrow="Quản trị mạng lưới / master data" title={franchiseView ? (params.get("view") === "agreements" ? "Hợp đồng nhượng quyền" : "Phân công địa bàn") : "Đối tác"} description={franchiseView ? "Hồ sơ hợp đồng, phạm vi địa bàn và lịch sử theo master record đối tác." : "Hồ sơ đối tác là bản ghi chủ quản; onboarding được gửi và rà soát riêng, không tự động kích hoạt quyền vận hành."} action={!franchiseView && admin ? <><ActionButton kind="secondary" onClick={() => setImportOpen(true)} testId="button-import-partners"><Upload className="h-4 w-4" />Nhập danh sách</ActionButton><ActionButton onClick={openCreate}><Plus className="h-4 w-4" />Thêm đối tác</ActionButton></> : undefined} />
+    {admin && <MasterDataImportDialog kind="partners" open={importOpen} onOpenChange={setImportOpen} onImported={() => { void client.invalidateQueries({ queryKey: getListPartnersQueryKey() }); void client.invalidateQueries({ queryKey: getListOrganizationsQueryKey() }); }} />}
     {notice.message && <div className="mb-4"><Feedback message={notice.message} error={notice.error} /></div>}
     {!admin ? <Panel className="p-8 text-center"><ShieldCheck className="mx-auto text-[#7caaa0]" /><p className="mt-3 text-sm font-semibold text-[#334b4d]">Danh mục này chỉ dành cho Super Admin.</p></Panel>
       : franchiseView ? <div className="space-y-4">

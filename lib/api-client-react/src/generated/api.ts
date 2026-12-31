@@ -393,6 +393,7 @@ import type {
   StationTransferAction,
   SyncBranchesResult,
   Telemetry,
+  TenancyImportInput,
   TopupInput,
   Transaction,
   UpdateStationParams,
@@ -1502,6 +1503,290 @@ export const useUpdateOrganization = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getUpdateOrganizationMutationOptions(options));
+    }
+
+export const getPreviewPartnerImportUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/partners/import/preview`
+}
+
+/**
+ * @summary Validate a partner list before import
+ */
+export const previewPartnerImport = async (tenancyImportInput: TenancyImportInput, options?: RequestInit): Promise<MasterDataImportResult> => {
+
+  return customFetch<MasterDataImportResult>(getPreviewPartnerImportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      tenancyImportInput,)
+  }
+);}
+
+
+
+
+export const getPreviewPartnerImportMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewPartnerImport>>, TError,{data: BodyType<TenancyImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewPartnerImport>>, TError,{data: BodyType<TenancyImportInput>}, TContext> => {
+
+const mutationKey = ['previewPartnerImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewPartnerImport>>, {data: BodyType<TenancyImportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewPartnerImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewPartnerImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewPartnerImport>>>
+    export type PreviewPartnerImportMutationBody = BodyType<TenancyImportInput>
+    export type PreviewPartnerImportMutationError = ErrorType<void>
+
+    /**
+ * @summary Validate a partner list before import
+ */
+export const usePreviewPartnerImport = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewPartnerImport>>, TError,{data: BodyType<TenancyImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewPartnerImport>>,
+        TError,
+        {data: BodyType<TenancyImportInput>},
+        TContext
+      > => {
+      return useMutation(getPreviewPartnerImportMutationOptions(options));
+    }
+
+export const getCommitPartnerImportUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/partners/import/commit`
+}
+
+/**
+ * @summary Create the valid partners of a list as onboarding drafts
+ */
+export const commitPartnerImport = async (tenancyImportInput: TenancyImportInput, options?: RequestInit): Promise<MasterDataImportResult> => {
+
+  return customFetch<MasterDataImportResult>(getCommitPartnerImportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      tenancyImportInput,)
+  }
+);}
+
+
+
+
+export const getCommitPartnerImportMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commitPartnerImport>>, TError,{data: BodyType<TenancyImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof commitPartnerImport>>, TError,{data: BodyType<TenancyImportInput>}, TContext> => {
+
+const mutationKey = ['commitPartnerImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commitPartnerImport>>, {data: BodyType<TenancyImportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  commitPartnerImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommitPartnerImportMutationResult = NonNullable<Awaited<ReturnType<typeof commitPartnerImport>>>
+    export type CommitPartnerImportMutationBody = BodyType<TenancyImportInput>
+    export type CommitPartnerImportMutationError = ErrorType<void>
+
+    /**
+ * @summary Create the valid partners of a list as onboarding drafts
+ */
+export const useCommitPartnerImport = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commitPartnerImport>>, TError,{data: BodyType<TenancyImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof commitPartnerImport>>,
+        TError,
+        {data: BodyType<TenancyImportInput>},
+        TContext
+      > => {
+      return useMutation(getCommitPartnerImportMutationOptions(options));
+    }
+
+export const getPreviewSiteImportUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/locations/import/preview`
+}
+
+/**
+ * @summary Validate a station list before import
+ */
+export const previewSiteImport = async (tenancyImportInput: TenancyImportInput, options?: RequestInit): Promise<MasterDataImportResult> => {
+
+  return customFetch<MasterDataImportResult>(getPreviewSiteImportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      tenancyImportInput,)
+  }
+);}
+
+
+
+
+export const getPreviewSiteImportMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewSiteImport>>, TError,{data: BodyType<TenancyImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewSiteImport>>, TError,{data: BodyType<TenancyImportInput>}, TContext> => {
+
+const mutationKey = ['previewSiteImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewSiteImport>>, {data: BodyType<TenancyImportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewSiteImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewSiteImportMutationResult = NonNullable<Awaited<ReturnType<typeof previewSiteImport>>>
+    export type PreviewSiteImportMutationBody = BodyType<TenancyImportInput>
+    export type PreviewSiteImportMutationError = ErrorType<void>
+
+    /**
+ * @summary Validate a station list before import
+ */
+export const usePreviewSiteImport = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewSiteImport>>, TError,{data: BodyType<TenancyImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewSiteImport>>,
+        TError,
+        {data: BodyType<TenancyImportInput>},
+        TContext
+      > => {
+      return useMutation(getPreviewSiteImportMutationOptions(options));
+    }
+
+export const getCommitSiteImportUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/locations/import/commit`
+}
+
+/**
+ * @summary Create the valid stations of a list, not yet opened
+ */
+export const commitSiteImport = async (tenancyImportInput: TenancyImportInput, options?: RequestInit): Promise<MasterDataImportResult> => {
+
+  return customFetch<MasterDataImportResult>(getCommitSiteImportUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      tenancyImportInput,)
+  }
+);}
+
+
+
+
+export const getCommitSiteImportMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commitSiteImport>>, TError,{data: BodyType<TenancyImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof commitSiteImport>>, TError,{data: BodyType<TenancyImportInput>}, TContext> => {
+
+const mutationKey = ['commitSiteImport'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof commitSiteImport>>, {data: BodyType<TenancyImportInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  commitSiteImport(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CommitSiteImportMutationResult = NonNullable<Awaited<ReturnType<typeof commitSiteImport>>>
+    export type CommitSiteImportMutationBody = BodyType<TenancyImportInput>
+    export type CommitSiteImportMutationError = ErrorType<void>
+
+    /**
+ * @summary Create the valid stations of a list, not yet opened
+ */
+export const useCommitSiteImport = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof commitSiteImport>>, TError,{data: BodyType<TenancyImportInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof commitSiteImport>>,
+        TError,
+        {data: BodyType<TenancyImportInput>},
+        TContext
+      > => {
+      return useMutation(getCommitSiteImportMutationOptions(options));
     }
 
 export const getListPartnersUrl = () => {

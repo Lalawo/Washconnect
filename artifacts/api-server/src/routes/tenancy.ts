@@ -1601,7 +1601,7 @@ router.post(
 // launch checklist are keyed on it. New sites get one automatically (closed
 // until launch approval governs operation).
 type TenancyTx = Parameters<Parameters<typeof db.transaction>[0]>[0];
-async function provisionOperationalBranch(
+export async function provisionOperationalBranch(
   tx: TenancyTx,
   location: typeof locationsTable.$inferSelect,
 ) {
