@@ -53,6 +53,7 @@ const permissionSeeds = [
   ["operations.read", "operations", "read", "View wash visits and orders"],
   ["operations.write", "operations", "write", "Update wash visits and orders"],
   ["operations.exit_override", "operations", "exit_override", "Override visit exit blockers with a recorded reason"],
+  ["cash.manage", "operations", "cash", "Open and close cashier shifts, record payments, cash adjustments and day close at a station"],
   ["incidents.read", "incidents", "read", "View incidents in assigned scopes"],
   ["incidents.write", "incidents", "write", "Create incidents and add comments in assigned scopes"],
   ["incidents.manage", "incidents", "manage", "Assign, reprioritize, transition, and resolve incidents"],
@@ -99,7 +100,7 @@ const permissionsByRole: Record<string, string[]> = {
     "franchise.read",
   ],
   location_manager: [
-    "portal.access", "operations.read", "operations.write", "branches.read",
+    "portal.access", "operations.read", "operations.write", "operations.exit_override", "cash.manage", "branches.read",
     "devices.read", "devices.manage", "customers.read", "technician.read", "staff.read",
     "incidents.read", "incidents.write", "incidents.manage",
   ],
@@ -112,7 +113,7 @@ const permissionsByRole: Record<string, string[]> = {
     "devices.read", "devices.manage", "technician.read", "incidents.read", "incidents.write",
   ],
   cashier: [
-    "portal.access", "operations.read", "operations.write", "branches.read", "customers.read",
+    "portal.access", "operations.read", "operations.write", "cash.manage", "branches.read", "customers.read",
     "incidents.read", "incidents.write",
   ],
 };

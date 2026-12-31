@@ -61,7 +61,7 @@ import { and, asc, desc, eq, gte, inArray, isNull, lte, max, or, sql } from "dri
 import { membershipEligibilityError } from "../lib/membership-eligibility";
 import { findBranchCustomerAtBranch } from "../lib/branch-customers";
 import { consumeReservedPackageUse, releaseReservedPackageUse, reservePackageUse } from "../lib/customer-packages";
-import type { AccessContext } from "../lib/access-control";
+import { hasBranchPermission, type AccessContext } from "../lib/access-control";
 import { expireStaleSessions } from "./deviceApi";
 
 const router: IRouter = Router();
@@ -1103,6 +1103,7 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
     | "incompatible_membership"
     | "customer_package_reservation_failed"
     | "permission_denied"
+    | "cash_permission_required"
     | "recipient_required"
     | "kiosk_visit";
   const result: { id: number } | { error: VisitActionError } = await db.transaction(async (tx) => {
@@ -1134,6 +1135,10 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
         return { error: "payment_not_required" as const };
       }
       if (order.paymentStatus !== "unpaid") return { error: "payment_not_required" as const };
+      const cashContext = res.locals.accessContext as AccessContext | undefined;
+      if (!cashContext || !(cashContext.isPlatformAdmin || hasBranchPermission(cashContext, visit.branchId, "cash.manage"))) {
+        return { error: "cash_permission_required" as const };
+      }
       const actor = currentActorId(res);
       if (!actor) return { error: "actor_required" as const };
       await tx.execute(sql`select pg_advisory_xact_lock(${visit.branchId}, 0)`);
@@ -1460,12 +1465,13 @@ router.post("/operations/visits/:id/actions", async (req, res): Promise<void> =>
       incompatible_membership: "Gói thành viên không áp dụng cho loại xe hoặc hình thức rửa này.",
       customer_package_reservation_failed: "Không thể hoàn tất lượt gói đã giữ. Vui lòng kiểm tra sổ giao dịch.",
       permission_denied: "Bạn không có quyền bỏ qua điều kiện rời trạm.",
+      cash_permission_required: "Chỉ thu ngân hoặc quản lý trạm được phân quyền thu tiền mới ghi nhận được khoản thu.",
       recipient_required: "Cần xác nhận người nhận xe.",
       kiosk_visit: "Lượt này bán tại kiosk. Hãy bắt đầu, kết thúc hoặc báo lỗi ở mục Kiosk W-station.",
     };
     const statusCode = result.error === "not_found"
       ? 404
-      : result.error === "permission_denied"
+      : result.error === "permission_denied" || result.error === "cash_permission_required"
         ? 403
         : result.error === "recipient_required"
           ? 400

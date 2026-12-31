@@ -1,0 +1,75 @@
+name: Integration tests
+
+# Every API test file against a real PostgreSQL built from the migrations.
+# Each file runs on its own so one failure does not hide the others; the job
+# fails at the end if any file failed, with a summary per file.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: washconnect_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d washconnect_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/washconnect_test
+      MIGRATION_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/washconnect_test
+      DB_MIGRATION_TARGET: test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.26.1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the schema from the migrations
+        working-directory: lib/db
+        run: node scripts/migrations.mjs migrate
+      - name: Run every API test file
+        working-directory: artifacts/api-server
+        shell: bash
+        run: |
+          set +e
+          mkdir -p node_modules/.cache
+          : > /tmp/results.txt
+          for file in test/*.test.ts; do
+            name=$(basename "$file" .ts)
+            out="node_modules/.cache/$name.cjs"
+            if ! pnpm exec esbuild "$file" --bundle --platform=node --format=cjs --outfile="$out" \
+                --external:@clerk/express --external:express --external:pino --external:pino-http --log-level=error; then
+              echo "BUILD-FAIL $name" >> /tmp/results.txt
+              continue
+            fi
+            echo "::group::$name"
+            WASHCONNECT_INTEGRATION_TESTS=1 NODE_ENV=development timeout 600 node --test --test-reporter=spec "$PWD/$out" 2>&1 | tee "/tmp/$name.log"
+            code=${PIPESTATUS[0]}
+            echo "::endgroup::"
+            pass=$(grep -oE "^ℹ pass [0-9]+" "/tmp/$name.log" | grep -oE "[0-9]+" | tail -1)
+            fail=$(grep -oE "^ℹ fail [0-9]+" "/tmp/$name.log" | grep -oE "[0-9]+" | tail -1)
+            if [ "$code" = "0" ]; then status=PASS; else status=FAIL; fi
+            echo "$status $name pass=${pass:-?} fail=${fail:-?}" >> /tmp/results.txt
+          done
+          echo "## API test files" >> "$GITHUB_STEP_SUMMARY"
+          sed 's/^/- /' /tmp/results.txt >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/results.txt
+          ! grep -qE "^(FAIL|BUILD-FAIL)" /tmp/results.txt
