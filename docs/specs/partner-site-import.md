@@ -15,3 +15,11 @@ Dành cho Super Admin. Nút **Nhập danh sách** ở trang *Danh sách đối t
 ## File mẫu
 
 `docs/sample-data/doi-tac-demo.csv` (10 đối tác) và `docs/sample-data/tram-demo.csv` (100 trạm). Toàn bộ là dữ liệu giả: tên có `[DEMO]`, mã bắt đầu bằng `DEMO-`.
+
+## Xoá đối tác và trạm
+
+Super Admin xoá từng mục hoặc nhiều mục đã chọn ở hai trang danh sách. Xoá là vĩnh viễn và được ghi vào nhật ký.
+
+- **Trạm:** chỉ xoá khi chưa từng khai trương, không còn tài khoản được cấp quyền, thiết bị hay dữ liệu phát sinh. Khoang, khu, giờ mở cửa, mô hình rửa và chi nhánh vận hành của trạm bị xoá theo.
+- **Đối tác:** chỉ xoá khi không còn trạm, tài khoản, hợp đồng, giá hay dữ liệu khác. Tổ chức riêng do chức năng nhập tạo ra bị xoá theo nếu không còn ai dùng.
+- Mục không đủ điều kiện được giữ nguyên và báo lý do; các mục khác vẫn xoá. Với bản ghi đã dùng, chuyển sang **Tạm ngưng**.

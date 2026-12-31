@@ -393,6 +393,8 @@ import type {
   StationTransferAction,
   SyncBranchesResult,
   Telemetry,
+  TenancyDeleteInput,
+  TenancyDeleteResult,
   TenancyImportInput,
   TopupInput,
   Transaction,
@@ -1787,6 +1789,148 @@ export const useCommitSiteImport = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getCommitSiteImportMutationOptions(options));
+    }
+
+export const getDeletePartnersUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/partners/delete`
+}
+
+/**
+ * @summary Permanently delete partners that have no stations or other data
+ */
+export const deletePartners = async (tenancyDeleteInput: TenancyDeleteInput, options?: RequestInit): Promise<TenancyDeleteResult> => {
+
+  return customFetch<TenancyDeleteResult>(getDeletePartnersUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      tenancyDeleteInput,)
+  }
+);}
+
+
+
+
+export const getDeletePartnersMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePartners>>, TError,{data: BodyType<TenancyDeleteInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deletePartners>>, TError,{data: BodyType<TenancyDeleteInput>}, TContext> => {
+
+const mutationKey = ['deletePartners'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deletePartners>>, {data: BodyType<TenancyDeleteInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  deletePartners(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeletePartnersMutationResult = NonNullable<Awaited<ReturnType<typeof deletePartners>>>
+    export type DeletePartnersMutationBody = BodyType<TenancyDeleteInput>
+    export type DeletePartnersMutationError = ErrorType<void>
+
+    /**
+ * @summary Permanently delete partners that have no stations or other data
+ */
+export const useDeletePartners = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deletePartners>>, TError,{data: BodyType<TenancyDeleteInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deletePartners>>,
+        TError,
+        {data: BodyType<TenancyDeleteInput>},
+        TContext
+      > => {
+      return useMutation(getDeletePartnersMutationOptions(options));
+    }
+
+export const getDeleteSitesUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/locations/delete`
+}
+
+/**
+ * @summary Permanently delete stations that never opened and have no activity
+ */
+export const deleteSites = async (tenancyDeleteInput: TenancyDeleteInput, options?: RequestInit): Promise<TenancyDeleteResult> => {
+
+  return customFetch<TenancyDeleteResult>(getDeleteSitesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      tenancyDeleteInput,)
+  }
+);}
+
+
+
+
+export const getDeleteSitesMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSites>>, TError,{data: BodyType<TenancyDeleteInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteSites>>, TError,{data: BodyType<TenancyDeleteInput>}, TContext> => {
+
+const mutationKey = ['deleteSites'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteSites>>, {data: BodyType<TenancyDeleteInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  deleteSites(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteSitesMutationResult = NonNullable<Awaited<ReturnType<typeof deleteSites>>>
+    export type DeleteSitesMutationBody = BodyType<TenancyDeleteInput>
+    export type DeleteSitesMutationError = ErrorType<void>
+
+    /**
+ * @summary Permanently delete stations that never opened and have no activity
+ */
+export const useDeleteSites = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteSites>>, TError,{data: BodyType<TenancyDeleteInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteSites>>,
+        TError,
+        {data: BodyType<TenancyDeleteInput>},
+        TContext
+      > => {
+      return useMutation(getDeleteSitesMutationOptions(options));
     }
 
 export const getListPartnersUrl = () => {

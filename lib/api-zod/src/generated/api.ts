@@ -567,6 +567,48 @@ export const CommitSiteImportResponse = zod.object({
 
 
 /**
+ * @summary Permanently delete partners that have no stations or other data
+ */
+export const deletePartnersBodyIdsMax = 100;
+
+
+
+export const DeletePartnersBody = zod.object({
+  "ids": zod.array(zod.string().uuid()).min(1).max(deletePartnersBodyIdsMax)
+})
+
+export const DeletePartnersResponse = zod.object({
+  "deletedCount": zod.number(),
+  "results": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "deleted": zod.boolean(),
+  "error": zod.string().nullable()
+}))
+})
+
+
+/**
+ * @summary Permanently delete stations that never opened and have no activity
+ */
+export const deleteSitesBodyIdsMax = 100;
+
+
+
+export const DeleteSitesBody = zod.object({
+  "ids": zod.array(zod.string().uuid()).min(1).max(deleteSitesBodyIdsMax)
+})
+
+export const DeleteSitesResponse = zod.object({
+  "deletedCount": zod.number(),
+  "results": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "deleted": zod.boolean(),
+  "error": zod.string().nullable()
+}))
+})
+
+
+/**
  * @summary List partners visible to the current user
  */
 export const listPartnersResponseTaxCodeRegExp = new RegExp('^\\d{10}$');
