@@ -865,6 +865,8 @@ test("Partner onboarding and site setup remain scoped and template-safe", async 
   const washModel = washModelResult.body as { id: string };
   testWashModelIds.push(washModel.id);
 
+  // Sites can only be created for an active, approved partner.
+  await db.update(partnersTable).set({ status: "active", onboardingStatus: "approved" }).where(eq(partnersTable.id, scopedPartnerId));
   const locationResult = await request("super_admin", "/v1/tenancy/locations", "POST", {
     partnerId: scopedPartnerId,
     locationCode: `TEN-${runId}-SETUP`,

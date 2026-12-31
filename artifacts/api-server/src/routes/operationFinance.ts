@@ -1,4 +1,4 @@
-import { Router, type IRouter, type Response } from "express";
+import { Router, type IRouter, type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
 import {
   ApproveOperationRefundRequestBody,
@@ -32,7 +32,7 @@ import {
 import { and, desc, eq, exists, gte, ilike, inArray, lt, or, sql } from "drizzle-orm";
 import { z } from "zod";
 import { alias } from "drizzle-orm/pg-core";
-import { hasBranchPermission, type AccessContext } from "../lib/access-control";
+import { getAccessContextForRequest, hasBranchPermission, type AccessContext } from "../lib/access-control";
 import { mayRefundDirectly, recordRefund, REFUND_ERRORS, REFUND_NEEDS_REQUEST, settleCreditsOf } from "../lib/refunds";
 import { isKiosk } from "../lib/stationQueue";
 
@@ -397,8 +397,8 @@ router.get("/operations/shifts", async (req, res): Promise<void> => {
 
 /** Money at a station (shift, payment, adjustment, day close) is for cashiers and station managers only. */
 const CASH_FORBIDDEN = "Chỉ thu ngân hoặc quản lý trạm được phân quyền thu tiền mới làm được việc này.";
-function canHandleCash(res: { locals: Record<string, unknown> }, branchId: number) {
-  const context = res.locals.accessContext as AccessContext | undefined;
+async function canHandleCash(req: Request, res: Response, branchId: number) {
+  const context = (res.locals.accessContext as AccessContext | undefined) ?? await getAccessContextForRequest(req);
   return !!context && (context.isPlatformAdmin || hasBranchPermission(context, branchId, "cash.manage"));
 }
 
@@ -412,7 +412,7 @@ router.post("/operations/shifts/open", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  if (!canHandleCash(res, parsed.data.branchId)) {
+  if (!(await canHandleCash(req, res, parsed.data.branchId))) {
     res.status(403).json({ error: CASH_FORBIDDEN, code: "CASH_PERMISSION_REQUIRED" });
     return;
   }
@@ -474,7 +474,7 @@ router.post("/operations/shifts/:id/close", async (req, res): Promise<void> => {
     res.status(400).json({ error: parsed.success ? "Mã ca không hợp lệ." : parsed.error.message });
     return;
   }
-  if (!canHandleCash(res, parsed.data.branchId)) {
+  if (!(await canHandleCash(req, res, parsed.data.branchId))) {
     res.status(403).json({ error: CASH_FORBIDDEN, code: "CASH_PERMISSION_REQUIRED" });
     return;
   }
@@ -1021,7 +1021,7 @@ router.post("/operations/transactions/adjustment", async (req, res): Promise<voi
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  if (!canHandleCash(res, parsed.data.branchId)) {
+  if (!(await canHandleCash(req, res, parsed.data.branchId))) {
     res.status(403).json({ error: CASH_FORBIDDEN, code: "CASH_PERMISSION_REQUIRED" });
     return;
   }
@@ -1144,7 +1144,7 @@ router.post("/operations/settlements/close", async (req, res): Promise<void> => 
     res.status(400).json({ error: parsed.error.message });
     return;
   }
-  if (!canHandleCash(res, parsed.data.branchId)) {
+  if (!(await canHandleCash(req, res, parsed.data.branchId))) {
     res.status(403).json({ error: CASH_FORBIDDEN, code: "CASH_PERMISSION_REQUIRED" });
     return;
   }

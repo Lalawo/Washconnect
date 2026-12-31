@@ -11,7 +11,7 @@ import {
   partnersTable,
   siteDevelopmentTaskEventsTable,
   siteDevelopmentTasksTable,
-  auditLogsTable, appUsersTable, branchesTable, locationWashModelsTable, washModelsTable,
+  auditLogsTable, appUsersTable, branchesTable, locationWashModelsTable, siteWashModelVehicleTypesTable, washModelsTable,
   platformWashModelsTable, locationServiceAssignmentsTable, serviceCatalogItemsTable,
   servicePriceRecordsTable, locationOperatingHoursTable, locationBaysTable, locationZonesTable,
   locationPaymentMethodsTable, partnerPaymentMethodsTable, paymentMethodsTable,
@@ -177,7 +177,9 @@ test("launch approval checks real configuration, enforces roles and invalidates 
       modelCode: `LAUNCH-${runId}`, modelName: "Launch model", platformModelCode: "SELF_WASH",
     }).returning();
     modelId = model.id;
-    await db.insert(locationWashModelsTable).values({ locationId, washModelId: modelId, effectiveFrom: "2020-01-01" });
+    const [modelAssignment] = await db.insert(locationWashModelsTable).values({ locationId, washModelId: modelId, effectiveFrom: "2020-01-01" }).returning();
+    // Launch requires the vehicle types each wash model serves at the site (SELF_WASH supports CAR).
+    await db.insert(siteWashModelVehicleTypesTable).values({ assignmentId: modelAssignment!.id, vehicleTypeCode: "CAR" });
     const [catalog] = await db.insert(serviceCatalogItemsTable).values({ code: `LAUNCH-${runId}`, name: "Launch wash", itemType: "service" }).returning();
     catalogId = catalog.id;
     await db.insert(locationServiceAssignmentsTable).values({ locationId, catalogItemId: catalogId, effectiveFrom: "2020-01-01" });
@@ -292,6 +294,9 @@ test("launch approval checks real configuration, enforces roles and invalidates 
     await db.delete(washVisitsTable).where(eq(washVisitsTable.branchId, branch.id));
     await db.delete(locationStatusHistoriesTable).where(eq(locationStatusHistoriesTable.locationId, locationId));
     await db.delete(auditLogsTable).where(eq(auditLogsTable.entityId, locationId));
+    const assignmentIds = (await db.select({ id: locationWashModelsTable.id }).from(locationWashModelsTable)
+      .where(eq(locationWashModelsTable.locationId, locationId))).map((row) => row.id);
+    if (assignmentIds.length) await db.delete(siteWashModelVehicleTypesTable).where(inArray(siteWashModelVehicleTypesTable.assignmentId, assignmentIds));
     await db.delete(locationWashModelsTable).where(eq(locationWashModelsTable.locationId, locationId));
     await db.delete(locationServiceAssignmentsTable).where(eq(locationServiceAssignmentsTable.locationId, locationId));
     const catalogIds = [catalogId, unrelatedCatalogId].filter(Boolean);

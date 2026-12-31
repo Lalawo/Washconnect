@@ -44,6 +44,8 @@ let ready = false;
 let originalEnv: string | undefined;
 const root = "/v1/franchise/site-development";
 const dossierIds: string[] = [];
+let createdPartnerId = "";
+let createdOrganizationId = "";
 
 async function request(portal: "partner" | "super_admin" | undefined, path: string, method = "GET", body?: unknown) {
   const response = await fetch(base + path, {
@@ -59,8 +61,19 @@ before(async () => {
   originalEnv = process.env.NODE_ENV;
   process.env.NODE_ENV = "development";
   await syncBuiltInAccessControl();
-  const [partner] = await db.select({ id: partnersTable.id }).from(partnersTable).where(eq(partnersTable.status, "active"))
+  let [partner] = await db.select({ id: partnersTable.id }).from(partnersTable).where(eq(partnersTable.status, "active"))
     .orderBy(asc(partnersTable.createdAt), asc(partnersTable.id)).limit(1);
+  if (!partner) {
+    // A clean test database (CI) has no partner yet; the development partner portal uses the oldest active one.
+    const suffix = Date.now().toString(36).toUpperCase();
+    const [organization] = await db.insert(organizationsTable).values({ organizationCode: `DOSSIER-ORG-${suffix}`, organizationName: "Dossier test organization" }).returning({ id: organizationsTable.id });
+    createdOrganizationId = organization!.id;
+    [partner] = await db.insert(partnersTable).values({
+      organizationId: organization!.id, partnerCode: `DOSSIER-${suffix}`, partnerName: "Dossier test partner",
+      status: "active", onboardingStatus: "approved",
+    }).returning({ id: partnersTable.id });
+    createdPartnerId = partner!.id;
+  }
   assert.ok(partner, "An existing development partner is required");
   partnerId = partner.id;
   const app = express();
@@ -93,6 +106,8 @@ after(async () => {
   if (outsidePartner) await db.delete(partnersTable).where(eq(partnersTable.id, outsidePartner));
   if (organizationId) await db.delete(organizationsTable).where(eq(organizationsTable.id, organizationId));
   if (originalEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = originalEnv;
+  if (createdPartnerId) await db.delete(partnersTable).where(eq(partnersTable.id, createdPartnerId)).catch(() => undefined);
+  if (createdOrganizationId) await db.delete(organizationsTable).where(eq(organizationsTable.id, createdOrganizationId)).catch(() => undefined);
 });
 
 test("anonymous access is denied and missing dossier schema is explicit", async () => {
