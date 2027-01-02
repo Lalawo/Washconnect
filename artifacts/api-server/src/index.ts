@@ -2,6 +2,7 @@ import type { Server } from "node:http";
 import { clerkClient } from "@clerk/express";
 import { pool } from "@workspace/db";
 import app from "./app";
+import { watchConnections } from "./lib/deviceGateway";
 import { logger } from "./lib/logger";
 import { validateRuntimeConfig } from "./lib/runtimeConfig";
 import { syncBuiltInAccessControl } from "./routes/auth";
@@ -63,6 +64,8 @@ async function startServer() {
 
     logger.info({ port, env: process.env.NODE_ENV }, "Server listening");
   });
+  const watch = setInterval(() => void watchConnections().catch((err) => logger.error({ err }, "Could not check device connections")), 60_000);
+  watch.unref();
   // Keep-alive must outlive the platform proxy's idle timeout to avoid 502s.
   server.keepAliveTimeout = Number(process.env.KEEP_ALIVE_TIMEOUT_MS ?? 65_000);
   server.headersTimeout = server.keepAliveTimeout + 5_000;

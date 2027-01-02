@@ -47,11 +47,14 @@ import {
   DeviceQuoteBody,
   DeviceHeartbeatBody,
   DevicePostEventsBody,
+  DeviceReportStationStatusBody,
+  DeviceTakeStationCommandsBody,
   DeviceReportConnectionTestsBody,
 } from "@workspace/api-zod";
 import { bankLabel, readBankQr, transferContentForVisit, vietQrImageUrl, vietQrPayload, type BankQrConfig } from "../lib/bankQr";
 import { parseDeviceToken, secretMatches } from "../lib/deviceTokens";
 import { decryptDeviceSecret } from "../lib/deviceSecrets";
+import { applyStatusReports, gatewayDevices, simulatorEnabled, takeStationCommands } from "../lib/deviceGateway";
 import { gatewayStation, recordConnectionTest, stationResources } from "../lib/stationResources";
 import { siteCanOperate } from "../lib/siteLaunchApproval";
 import { syncSiteOperationServices } from "../lib/siteOperationServices";
@@ -163,7 +166,22 @@ async function requireDevice(req: Request, res: Response, next: NextFunction): P
     await db.update(deviceCredentialsTable).set({ lastUsedAt: new Date(now) })
       .where(eq(deviceCredentialsTable.id, row.credential.id));
   }
-  res.locals.device = row.device;
+  res.locals.simulated = req.header("x-device-simulated") === "true";
+  if (res.locals.simulated && !simulatorEnabled()) {
+    fail(res, 403, "SIMULATOR_DISABLED", "Máy chủ này không nhận dữ liệu từ thiết bị mô phỏng.");
+    return;
+  }
+  // A station gateway may speak for a device that is paired in its station, for example a camera without its own key.
+  const behalf = Number(req.header("x-device-id"));
+  if (req.header("x-device-id") !== undefined && behalf !== row.device.id) {
+    const locationId = await gatewayStation(db, row.device.id);
+    const found = locationId ? (await gatewayDevices(db, locationId)).find((item) => item.device.id === behalf) : undefined;
+    if (!found) {
+      fail(res, 403, "NOT_A_GATEWAY", "Thiết bị này không được gửi thay cho thiết bị đó.");
+      return;
+    }
+    res.locals.device = found.device;
+  } else res.locals.device = row.device;
   next();
 }
 
@@ -1424,7 +1442,7 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
         processingStatus: needsStaff ? "review_required" : "accepted",
         payload: {
           adapterLabel: `kiosk:${device.id}`,
-          demoOnly: false,
+          demoOnly: res.locals.simulated === true,
           input: { deviceId: device.id, bayId: bay?.id ?? null, laneCode, direction, vehicleCategory: body.vehicleCategory ?? null },
         },
       }).returning();
@@ -1437,7 +1455,7 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
         normalizedPlate: key,
         confidence: Math.round(body.confidence),
         candidateVehicleId: match?.vehicleId ?? null,
-        resultPayload: { demoOnly: false, confidence: body.confidence, direction, deviceId: device.id },
+        resultPayload: { demoOnly: res.locals.simulated === true, confidence: body.confidence, direction, deviceId: device.id },
       });
       if (direction === "entry" && body.vehicleCategory?.trim()) {
         // A camera that reads both still answers as two engines. It gives no separate confidence, so the plate's is not borrowed.
@@ -2015,6 +2033,7 @@ deviceRouter.post("/events", async (req, res): Promise<void> => {
         message: (event.message?.trim() || EVENT_MESSAGES[event.type] || event.type).slice(0, 500),
         details: { ...(event.data ?? {}), visitId: event.visitId ?? null, errorCode: event.errorCode ?? null, occurredAt: event.occurredAt },
         source: "device",
+        simulated: res.locals.simulated === true,
         idempotencyKey: key,
       }).onConflictDoNothing().returning({ id: deviceEventsTable.id });
       let recordId = inserted?.id;
@@ -2160,6 +2179,24 @@ deviceRouter.post("/station/connection-tests", async (req, res): Promise<void> =
     }
   });
   res.json({ accepted: parsed.data.results.length - unknown.length, unknown });
+});
+
+deviceRouter.post("/station/status", async (req, res): Promise<void> => {
+  const parsed = DeviceReportStationStatusBody.safeParse(req.body);
+  if (!parsed.success) { fail(res, 400, "INVALID_BODY", parsed.error.message); return; }
+  const gateway = currentDevice(res), locationId = await gatewayStation(db, gateway.id);
+  if (!locationId) { fail(res, 403, "NOT_A_GATEWAY", "Thiết bị này không phải gateway của trạm."); return; }
+  if (!simulatorEnabled() && parsed.data.devices.some((item) => item.simulated)) { fail(res, 403, "SIMULATOR_DISABLED", "Máy chủ này không nhận dữ liệu từ thiết bị mô phỏng."); return; }
+  res.json(await applyStatusReports(gateway, locationId, parsed.data.devices));
+});
+
+deviceRouter.post("/station/commands", async (req, res): Promise<void> => {
+  const parsed = DeviceTakeStationCommandsBody.safeParse(req.body);
+  if (!parsed.success) { fail(res, 400, "INVALID_BODY", parsed.error.message); return; }
+  const locationId = await gatewayStation(db, currentDevice(res).id);
+  if (!locationId) { fail(res, 403, "NOT_A_GATEWAY", "Thiết bị này không phải gateway của trạm."); return; }
+  await moveQueue(locationId);
+  res.json({ commands: (await takeStationCommands(locationId, parsed.data.connectedDeviceIds)).map(commandView) });
 });
 
 const ACK_TRANSITIONS: Record<string, string[]> = {

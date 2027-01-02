@@ -618,6 +618,15 @@ importers:
         specifier: 'catalog:'
         version: 3.25.76
 
+  artifacts/station-gateway:
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 25.6.2
+      esbuild:
+        specifier: 0.27.3
+        version: 0.27.3
+
   artifacts/washconnect:
     devDependencies:
       '@clerk/react':

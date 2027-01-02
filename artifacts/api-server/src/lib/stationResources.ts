@@ -514,7 +514,7 @@ export async function stationChecks(reader: Reader, locationId: string): Promise
     });
     if (problems.length) incompatible.push(row);
   }
-  const connected = (row: typeof active[number]) => row.realTest?.passed === true && !row.silent && row.paired?.device.status !== "error";
+  const connected = (row: typeof active[number]) => row.realTest?.passed === true && !row.silent && !row.paired?.device.simulated && row.paired?.device.status !== "error";
   const untested = required.filter((row) => !connected(row));
   const onlySimulated = untested.filter((row) => row.simulatedTest?.passed);
   return {

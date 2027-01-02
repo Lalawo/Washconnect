@@ -44,6 +44,7 @@ import {
   CreateMachineCommandBody,
 } from "@workspace/api-zod";
 import { withConnection } from "../lib/deviceConnection";
+import { commandBlocked, MOVING_COMMANDS } from "../lib/deviceGateway";
 import { formatDeviceToken, hashDeviceSecret, newDeviceSecret, tokenPrefix } from "../lib/deviceTokens";
 import { commandView } from "./deviceApi";
 import {
@@ -786,7 +787,16 @@ router.post("/devices/:id/commands", requirePermission("devices.manage"), async 
     res.status(400).json({ error: "Lệnh chạy thử cần programId." });
     return;
   }
-  const ttlSeconds = parsed.data.ttlSeconds ?? 300;
+  if (["authorize_wash", "cancel_wash"].includes(parsed.data.type)) {
+    res.status(400).json({ error: "Chỉ hệ thống cấp phép rửa theo lượt đã thanh toán." });
+    return;
+  }
+  const blocked = await commandBlocked(db, device, parsed.data.type);
+  if (blocked) {
+    res.status(409).json({ error: blocked.message, code: blocked.code });
+    return;
+  }
+  const ttlSeconds = Math.min(parsed.data.ttlSeconds ?? 300, MOVING_COMMANDS.includes(parsed.data.type) ? 60 : 86_400);
   const command = await db.transaction(async (tx) => {
     const [row] = await tx.insert(machineCommandsTable).values({
       deviceId: device.id,
@@ -807,7 +817,7 @@ router.post("/devices/:id/commands", requirePermission("devices.manage"), async 
       deviceId: device.id,
       branchId: device.branchId,
       eventType: "command",
-      message: `Đã gửi lệnh ${parsed.data.type} cho kiosk.`,
+      message: `Đã gửi lệnh ${parsed.data.type} cho thiết bị.`,
       details: { commandId: row!.id, type: parsed.data.type, payload },
       actorId: context.user.id,
     });

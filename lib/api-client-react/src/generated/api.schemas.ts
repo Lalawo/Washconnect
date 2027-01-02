@@ -2262,6 +2262,43 @@ export interface DeviceEventBatchResult {
   results: DeviceEventBatchResultResultsItem[];
 }
 
+export interface DeviceSafety {
+  estop: boolean;
+  interlockOk: boolean;
+  vehicleInPosition?: boolean;
+}
+
+export type GatewayStatusReportDevicesItem = {
+  deviceId: number;
+  connected: boolean;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  machineState?: string | null;
+  safety?: DeviceSafety | null;
+  /**
+     * @maxLength 80
+     * @nullable
+     */
+  errorCode?: string | null;
+  /** @maxLength 300 */
+  message?: string;
+  /** @maxLength 80 */
+  firmwareVersion?: string;
+  simulated?: boolean;
+};
+
+export interface GatewayStatusReport {
+  /** @maxItems 200 */
+  devices: GatewayStatusReportDevicesItem[];
+}
+
+export interface GatewayCommandRequest {
+  /** @maxItems 200 */
+  connectedDeviceIds: number[];
+}
+
 export type MachineCommandType = typeof MachineCommandType[keyof typeof MachineCommandType];
 
 
@@ -2272,6 +2309,10 @@ export const MachineCommandType = {
   reset_error: 'reset_error',
   restart_app: 'restart_app',
   reload_config: 'reload_config',
+  request_status: 'request_status',
+  stop_wash: 'stop_wash',
+  authorize_wash: 'authorize_wash',
+  cancel_wash: 'cancel_wash',
 } as const;
 
 export type MachineCommandInputPayload = { [key: string]: unknown };
@@ -5682,6 +5723,63 @@ export interface PromotionVoucher {
   expiresAt: string | null;
   status: PromotionVoucherStatus;
   createdAt: string;
+}
+
+export type MonitoredDeviceLink = typeof MonitoredDeviceLink[keyof typeof MonitoredDeviceLink];
+
+
+export const MonitoredDeviceLink = {
+  direct: 'direct',
+  gateway: 'gateway',
+  none: 'none',
+} as const;
+
+export interface MonitoredDevice {
+  id: number;
+  name: string;
+  deviceType: string;
+  /** @nullable */
+  deviceTypeCode: string | null;
+  /** @nullable */
+  resourceCode: string | null;
+  /** @nullable */
+  place: string | null;
+  /** @nullable */
+  role: string | null;
+  status: string;
+  /** @nullable */
+  lastSeenAt: string | null;
+  firmwareVersion: string;
+  softwareVersion: string;
+  /** @nullable */
+  serialNumber: string | null;
+  simulated: boolean;
+  link: MonitoredDeviceLink;
+  /** @nullable */
+  machineState: string | null;
+  safety: DeviceSafety | null;
+  message: string;
+  /** @nullable */
+  blockedReason: string | null;
+  commands: MachineCommandType[];
+}
+
+export interface MonitoredEvent {
+  id: number;
+  deviceId: number;
+  eventType: string;
+  severity: string;
+  message: string;
+  simulated: boolean;
+  createdAt: string;
+}
+
+export interface DeviceMonitor {
+  gateway: MonitoredDevice | null;
+  devices: MonitoredDevice[];
+  events: MonitoredEvent[];
+  commands: MachineCommand[];
+  canManage: boolean;
 }
 
 export type PartnerServiceAuthorizationStatus = typeof PartnerServiceAuthorizationStatus[keyof typeof PartnerServiceAuthorizationStatus];
@@ -14893,6 +14991,22 @@ export type ListWashOrdersChannel = typeof ListWashOrdersChannel[keyof typeof Li
 export const ListWashOrdersChannel = {
   counter: 'counter',
   kiosk: 'kiosk',
+} as const;
+
+export type GetDeviceMonitorParams = {
+locationId: string;
+deviceId?: number;
+severity?: GetDeviceMonitorSeverity;
+};
+
+export type GetDeviceMonitorSeverity = typeof GetDeviceMonitorSeverity[keyof typeof GetDeviceMonitorSeverity];
+
+
+export const GetDeviceMonitorSeverity = {
+  info: 'info',
+  warning: 'warning',
+  error: 'error',
+  critical: 'critical',
 } as const;
 
 export type ListPartnerServiceAuthorizationsParams = {
