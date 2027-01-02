@@ -271,6 +271,7 @@ before(async () => {
     })(req, res, next);
   app.use("/api/operations/transactions", branchPermission);
   app.use("/api/operations/refund-requests", branchPermission);
+  app.use("/api/operations/shifts", branchPermission);
   app.use("/api", operationFinanceRouter);
   app.use("/api", paymentConfigurationRouter);
   server = app.listen(0, "127.0.0.1");

@@ -16,23 +16,20 @@ import {
   userRoleAssignmentsTable,
 } from "@workspace/db";
 import {
-  AssignUserRoleBody,
-  AssignUserRoleParams,
   BootstrapPlatformAdminResponse,
   GetMeResponse,
-  ListAccessRolesResponse,
-  ListAccessUsersResponse,
 } from "@workspace/api-zod";
 import {
   ensureAppUser,
-  getAccessContextForRequest,
   loadAccessContext,
-  requirePermission,
+  verifiedEmailsFor,
+  type AccessContext,
 } from "../lib/access-control";
+import { claimInvitations } from "../lib/accessGrants";
 
 const router: IRouter = Router();
 
-const builtInRoles = [
+export const builtInRoles = [
   { roleCode: "platform_super_admin", roleName: "Super Admin", portalType: "super_admin", scopeType: "PLATFORM" },
   { roleCode: "organization_admin", roleName: "Organization Admin", portalType: "partner", scopeType: "ORGANIZATION" },
   { roleCode: "partner_admin", roleName: "Partner Admin", portalType: "partner", scopeType: "PARTNER" },
@@ -49,10 +46,12 @@ const permissionSeeds = [
   ["tenancy.read", "tenancy", "read", "View assigned organizations, partners, and locations"],
   ["tenancy.write", "tenancy", "write", "Manage organizations, partners, and locations"],
   ["access.manage", "access", "manage", "Assign user roles and scopes"],
+  ["audit.read", "audit", "read", "View the audit log of assigned scopes"],
   ["branches.read", "branches", "read", "View assigned locations"],
   ["operations.read", "operations", "read", "View wash visits and orders"],
   ["operations.write", "operations", "write", "Update wash visits and orders"],
   ["operations.exit_override", "operations", "exit_override", "Override visit exit blockers with a recorded reason"],
+  ["cash.manage", "operations", "cash", "Open and close cashier shifts, record payments, cash adjustments and day close at a station"],
   ["incidents.read", "incidents", "read", "View incidents in assigned scopes"],
   ["incidents.write", "incidents", "write", "Create incidents and add comments in assigned scopes"],
   ["incidents.manage", "incidents", "manage", "Assign, reprioritize, transition, and resolve incidents"],
@@ -78,19 +77,19 @@ const permissionsByRole: Record<string, string[]> = {
     "portal.access", "tenancy.read", "tenancy.write", "operations.read", "operations.write",
     "branches.read", "devices.read", "devices.manage", "reports.read",
     "incidents.read", "incidents.write", "incidents.manage", "payment_config.read", "payment_config.write",
-    "franchise.read",
+    "franchise.read", "staff.read", "audit.read",
   ],
   partner_manager: [
     "portal.access", "tenancy.read", "tenancy.write", "operations.read", "operations.write",
     "branches.read", "devices.read", "devices.manage", "reports.read",
     "incidents.read", "incidents.write", "incidents.manage", "payment_config.read", "payment_config.write",
-    "franchise.read",
+    "franchise.read", "staff.read",
   ],
   organization_admin: [
     "portal.access", "tenancy.read", "tenancy.write", "operations.read", "operations.write",
     "branches.read", "devices.read", "devices.manage", "reports.read",
     "incidents.read", "incidents.write", "incidents.manage", "payment_config.read", "payment_config.write",
-    "franchise.read",
+    "franchise.read", "staff.read", "audit.read",
   ],
   brand_manager: [
     "portal.access", "tenancy.read", "tenancy.write", "operations.read", "operations.write",
@@ -99,7 +98,7 @@ const permissionsByRole: Record<string, string[]> = {
     "franchise.read",
   ],
   location_manager: [
-    "portal.access", "operations.read", "operations.write", "branches.read",
+    "portal.access", "operations.read", "operations.write", "operations.exit_override", "cash.manage", "branches.read",
     "devices.read", "devices.manage", "customers.read", "technician.read", "staff.read",
     "incidents.read", "incidents.write", "incidents.manage",
   ],
@@ -112,7 +111,7 @@ const permissionsByRole: Record<string, string[]> = {
     "devices.read", "devices.manage", "technician.read", "incidents.read", "incidents.write",
   ],
   cashier: [
-    "portal.access", "operations.read", "operations.write", "branches.read", "customers.read",
+    "portal.access", "operations.read", "operations.write", "cash.manage", "branches.read", "customers.read",
     "incidents.read", "incidents.write",
   ],
 };
@@ -151,7 +150,7 @@ export async function syncBuiltInAccessControl() {
   await db.transaction(async (tx) => seedBuiltInAccessControl(tx));
 }
 
-function contextResponse(context: Awaited<ReturnType<typeof getAccessContextForRequest>>) {
+export function contextResponse(context: AccessContext | null) {
   if (!context) return null;
   const rolesByCode = new Map<string, (typeof builtInRoles)[number]>(
     builtInRoles.map((role) => [role.roleCode, role] as const),
@@ -177,11 +176,22 @@ function contextResponse(context: Awaited<ReturnType<typeof getAccessContextForR
 
 router.get("/auth/me", async (req, res, next): Promise<void> => {
   try {
-    const context = await getAccessContextForRequest(req);
-    if (!context) {
+    const user = await ensureAppUser(req);
+    if (!user) {
       res.status(401).json({ error: "Authentication required." });
       return;
     }
+    let current = user;
+    try {
+      // The portals ask who they are first, so this is where an invited person's access starts.
+      if (await claimInvitations(user, () => verifiedEmailsFor(req))) {
+        const [updated] = await db.select().from(appUsersTable).where(eq(appUsersTable.id, user.id)).limit(1);
+        if (updated) current = updated;
+      }
+    } catch (error) {
+      req.log?.error({ err: error }, "Could not claim invitations");
+    }
+    const context = await loadAccessContext(current);
     res.json(GetMeResponse.parse(contextResponse(context)));
   } catch (error) {
     next(error);
@@ -274,148 +284,5 @@ router.post("/v1/auth/bootstrap", async (req, res, next): Promise<void> => {
     next(error);
   }
 });
-
-router.get(
-  "/v1/access/users",
-  requirePermission("access.manage", { platformOnly: true }),
-  async (_req, res, next): Promise<void> => {
-    try {
-      const users = await db.select().from(appUsersTable);
-      const accessUsers = await Promise.all(users.map(async (user) => {
-        const context = await loadAccessContext(user);
-        return {
-          id: user.id,
-          email: user.email,
-          name: user.displayName || user.email,
-          status: user.status,
-          roles: context.roles,
-        };
-      }));
-      res.json(ListAccessUsersResponse.parse(accessUsers));
-    } catch (error) {
-      next(error);
-    }
-  },
-);
-
-router.get(
-  "/v1/access/roles",
-  requirePermission("access.manage", { platformOnly: true }),
-  (_req, res) => {
-    res.json(ListAccessRolesResponse.parse(builtInRoles.map((role) => ({
-      code: role.roleCode,
-      name: role.roleName,
-      portalType: role.portalType,
-      scopeType: role.scopeType,
-    }))));
-  },
-);
-
-router.post(
-  "/v1/access/users/:userId/roles",
-  requirePermission("access.manage", { platformOnly: true }),
-  async (req, res, next): Promise<void> => {
-    try {
-      const params = AssignUserRoleParams.safeParse(req.params);
-      const body = AssignUserRoleBody.safeParse(req.body);
-      if (!params.success) {
-        res.status(400).json({ error: params.error.message });
-        return;
-      }
-      if (!body.success) {
-        res.status(400).json({ error: body.error.message });
-        return;
-      }
-
-      const [targetUser] = await db.select().from(appUsersTable)
-        .where(eq(appUsersTable.id, params.data.userId)).limit(1);
-      const [role] = await db.select().from(rolesTable)
-        .where(eq(rolesTable.roleCode, body.data.roleCode)).limit(1);
-      if (!targetUser || !role) {
-        res.status(404).json({ error: "User or role not found." });
-        return;
-      }
-      if (role.scopeType !== body.data.scopeType) {
-        res.status(400).json({ error: "The selected role does not match the requested data scope." });
-        return;
-      }
-      if (body.data.scopeType === "PLATFORM" ? body.data.scopeId !== undefined && body.data.scopeId !== null : !body.data.scopeId) {
-        res.status(400).json({ error: "A scope ID is required for this role." });
-        return;
-      }
-
-      await db.transaction(async (tx) => {
-        const [existingAssignment] = await tx
-          .select({ id: userRoleAssignmentsTable.id })
-          .from(userRoleAssignmentsTable)
-          .where(
-            and(
-              eq(userRoleAssignmentsTable.userId, targetUser.id),
-              eq(userRoleAssignmentsTable.roleId, role.id),
-              eq(userRoleAssignmentsTable.status, "active"),
-            ),
-          )
-          .limit(1);
-        if (!existingAssignment) {
-          await tx.insert(userRoleAssignmentsTable).values({
-            userId: targetUser.id,
-            roleId: role.id,
-            status: "active",
-            createdBy: res.locals.appUser.id,
-          });
-        }
-        const currentScope = await tx
-          .select({ id: userDataScopesTable.id })
-          .from(userDataScopesTable)
-          .where(
-            and(
-              eq(userDataScopesTable.userId, targetUser.id),
-              eq(userDataScopesTable.scopeType, body.data.scopeType),
-              body.data.scopeId
-                ? eq(userDataScopesTable.scopeId, body.data.scopeId)
-                : isNull(userDataScopesTable.scopeId),
-              eq(userDataScopesTable.status, "active"),
-            ),
-          )
-          .limit(1);
-        if (!currentScope.length) {
-          await tx.insert(userDataScopesTable).values({
-            userId: targetUser.id,
-            scopeType: body.data.scopeType,
-            scopeId: body.data.scopeId ?? null,
-            accessLevel: body.data.accessLevel,
-            status: "active",
-          });
-        } else {
-          await tx.update(userDataScopesTable)
-            .set({ accessLevel: body.data.accessLevel })
-            .where(eq(userDataScopesTable.id, currentScope[0]!.id));
-        }
-        await tx.update(appUsersTable).set({ status: "active", updatedAt: new Date() })
-          .where(eq(appUsersTable.id, targetUser.id));
-        await tx.insert(auditLogsTable).values({
-          userId: res.locals.appUser.id,
-          portalType: "super_admin",
-          action: "role_assigned",
-          module: "access",
-          entityType: "app_user",
-          entityId: targetUser.id,
-          afterData: {
-            roleCode: body.data.roleCode,
-            scopeType: body.data.scopeType,
-            scopeId: body.data.scopeId ?? null,
-            accessLevel: body.data.accessLevel,
-          },
-        });
-      });
-
-      const [updatedUser] = await db.select().from(appUsersTable).where(eq(appUsersTable.id, targetUser.id)).limit(1);
-      const context = updatedUser ? await loadAccessContext(updatedUser) : null;
-      res.status(201).json(context ? GetMeResponse.parse(contextResponse(context)) : {});
-    } catch (error) {
-      next(error);
-    }
-  },
-);
 
 export default router;

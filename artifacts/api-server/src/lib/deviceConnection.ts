@@ -1,14 +1,13 @@
 import { and, inArray, isNull, max } from "drizzle-orm";
 import { db, deviceCredentialsTable, devicesTable } from "@workspace/db";
+import { getSystemSetting } from "./systemSettings";
 
 type Reader = Parameters<Parameters<typeof db.transaction>[0]>[0] | typeof db;
 type Device = Pick<typeof devicesTable.$inferSelect, "id" | "status" | "lastOnline">;
 
-/** Connected devices report every 30 seconds; after this long without a word they are off or out of network. */
-export const SILENT_AFTER_MS = 5 * 60 * 1000;
-
 /**
- * Devices that used to talk to the server and stopped. The stored status is the last thing a device said, so a kiosk
+ * Devices that used to talk to the server and stopped. Connected devices report every 30 seconds, so after the
+ * minutes set in the platform settings without a word they are off or out of network. The stored status is the last thing a device said, so a kiosk
  * that lost power would stay "online" for ever. Devices that never connected keep the status staff gave them.
  */
 export async function silentDevices(reader: Reader, devices: Device[]): Promise<Set<number>> {
@@ -17,7 +16,7 @@ export async function silentDevices(reader: Reader, devices: Device[]): Promise<
     .from(deviceCredentialsTable)
     .where(and(inArray(deviceCredentialsTable.deviceId, devices.map((device) => device.id)), isNull(deviceCredentialsTable.revokedAt)))
     .groupBy(deviceCredentialsTable.deviceId);
-  const limit = Date.now() - SILENT_AFTER_MS;
+  const limit = Date.now() - await getSystemSetting(reader, "devices.offline_after_minutes") * 60_000;
   const silent = new Set<number>();
   for (const { deviceId, lastUsedAt } of rows) {
     const device = devices.find((item) => item.id === deviceId);

@@ -16,6 +16,18 @@ import PackageExpiryPage from "./PackageExpiryPage";
 
 export { PartnerModelPermissionsPage, WashModelListPage, WashModelsRoute };
 
+/** Roadmap phase of each page that has no data yet; a page missing here is not planned in the roadmap. */
+const plannedPhase: Record<string, string> = {
+  categories: "Phase 02 (danh mục chuẩn)",
+  models: "Phase 02 (danh mục chuẩn)",
+  "workflow-templates": "Phase 02 (danh mục chuẩn)",
+  "checklist-templates": "Phase 02 (danh mục chuẩn)",
+  "bay-configuration": "Phase 05 (tài nguyên trạm)",
+  "queue-rules": "Phase 08 (đơn hàng và vận hành)",
+  "booking-types": "Phase 08 (đơn hàng và vận hành)",
+  "order-status": "Phase 08 (đơn hàng và vận hành)",
+};
+
 export function ConfigurationModulePage({ category, slug }: { category: string; slug: string }) {
   if (category === "operations-configuration" && slug === "process-steps") {
     return <ProcessStepsMasterPage />;
@@ -41,7 +53,10 @@ export function ConfigurationModulePage({ category, slug }: { category: string; 
   if (category === "system-configuration" && slug === "payment-methods") return <PaymentConfigurationPage />;
 
   const categoryLabel = configurationMenuGroups.find((group) => group.id === category)?.label ?? category;
-  const relatedHref = category === "service-pricing" ? "/service-catalog"
+  const phase = plannedPhase[slug];
+  const relatedHref = slug === "bay-configuration" ? "/configuration/bay-types"
+    : ["workflow-templates", "checklist-templates"].includes(slug) ? "/configuration/workflow-qc"
+    : category === "service-pricing" ? "/service-catalog"
     : category === "programs-packages" ? "/configuration/programs-packages/packages"
       : category === "vehicle-configuration" ? "/vehicles"
         : category === "system-configuration" ? "/access"
@@ -53,9 +68,9 @@ export function ConfigurationModulePage({ category, slug }: { category: string; 
       <div className="flex items-start gap-3">
         <ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-[#547b71]" />
         <div>
-          <h2 className="text-sm font-semibold text-[#304649]">Chưa có luồng dữ liệu được bật</h2>
-          <p className="mt-2 max-w-3xl text-sm leading-6 text-[#718481]">Mục này chưa có API và quyền ghi dữ liệu hoàn chỉnh. Không có bản ghi mẫu hoặc số liệu giả được hiển thị; hãy dùng màn hình liên quan đang kết nối bên dưới.</p>
-          <Link href={relatedHref} className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#cbdad7] px-3 py-2 text-xs font-semibold text-[#31575a] hover:bg-[#eff7f4]" data-testid="link-configuration-related-module">Mở module liên quan <ArrowUpRight className="h-3.5 w-3.5" /></Link>
+          <h2 className="text-sm font-semibold text-[#304649]">{phase ? `Chưa xây dựng, thuộc ${phase}` : "Chưa nằm trong lộ trình 10 Phase"}</h2>
+          <p className="mt-2 max-w-3xl text-sm leading-6 text-[#718481]">Trang này chưa đọc hoặc ghi dữ liệu. Trong lúc chờ, hãy dùng màn hình liên quan đang hoạt động bên dưới.</p>
+          <Link href={relatedHref} className="mt-4 inline-flex items-center gap-2 rounded-lg border border-[#cbdad7] px-3 py-2 text-xs font-semibold text-[#31575a] hover:bg-[#eff7f4]" data-testid="link-configuration-related-module">Mở màn hình liên quan <ArrowUpRight className="h-3.5 w-3.5" /></Link>
         </div>
       </div>
     </Panel>

@@ -9,7 +9,7 @@ import { asc, eq, inArray, sql } from "drizzle-orm";
 import {
   appUsersTable, auditLogsTable, db, franchiseLocationMilestonesTable as milestones,
   franchiseLocationProposalsTable as proposals, locationsTable as locations,
-  organizationsTable, partnersTable, provincesTable, siteCostsTable as costs,
+  countriesTable, organizationsTable, partnersTable, provincesTable, regionsTable, siteCostsTable as costs,
   siteDocumentsTable as docs, siteDossierEventsTable as events, siteDossiersTable as dossiers,
 } from "@workspace/db";
 import { createSiteDossiersRouter } from "../src/routes/siteDossiers";
@@ -44,6 +44,10 @@ let ready = false;
 let originalEnv: string | undefined;
 const root = "/v1/franchise/site-development";
 const dossierIds: string[] = [];
+let createdPartnerId = "";
+let createdOrganizationId = "";
+let createdProvinceId = "";
+let createdRegionId = "";
 
 async function request(portal: "partner" | "super_admin" | undefined, path: string, method = "GET", body?: unknown) {
   const response = await fetch(base + path, {
@@ -59,8 +63,19 @@ before(async () => {
   originalEnv = process.env.NODE_ENV;
   process.env.NODE_ENV = "development";
   await syncBuiltInAccessControl();
-  const [partner] = await db.select({ id: partnersTable.id }).from(partnersTable).where(eq(partnersTable.status, "active"))
+  let [partner] = await db.select({ id: partnersTable.id }).from(partnersTable).where(eq(partnersTable.status, "active"))
     .orderBy(asc(partnersTable.createdAt), asc(partnersTable.id)).limit(1);
+  if (!partner) {
+    // A clean test database (CI) has no partner yet; the development partner portal uses the oldest active one.
+    const suffix = Date.now().toString(36).toUpperCase();
+    const [organization] = await db.insert(organizationsTable).values({ organizationCode: `DOSSIER-ORG-${suffix}`, organizationName: "Dossier test organization" }).returning({ id: organizationsTable.id });
+    createdOrganizationId = organization!.id;
+    [partner] = await db.insert(partnersTable).values({
+      organizationId: organization!.id, partnerCode: `DOSSIER-${suffix}`, partnerName: "Dossier test partner",
+      status: "active", onboardingStatus: "approved",
+    }).returning({ id: partnersTable.id });
+    createdPartnerId = partner!.id;
+  }
   assert.ok(partner, "An existing development partner is required");
   partnerId = partner.id;
   const app = express();
@@ -93,6 +108,10 @@ after(async () => {
   if (outsidePartner) await db.delete(partnersTable).where(eq(partnersTable.id, outsidePartner));
   if (organizationId) await db.delete(organizationsTable).where(eq(organizationsTable.id, organizationId));
   if (originalEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = originalEnv;
+  if (createdPartnerId) await db.delete(partnersTable).where(eq(partnersTable.id, createdPartnerId)).catch(() => undefined);
+  if (createdOrganizationId) await db.delete(organizationsTable).where(eq(organizationsTable.id, createdOrganizationId)).catch(() => undefined);
+  if (createdProvinceId) await db.delete(provincesTable).where(eq(provincesTable.id, createdProvinceId)).catch(() => undefined);
+  if (createdRegionId) await db.delete(regionsTable).where(eq(regionsTable.id, createdRegionId)).catch(() => undefined);
 });
 
 test("anonymous access is denied and missing dossier schema is explicit", async () => {
@@ -126,7 +145,16 @@ test("site-only access never expands to sibling sites or another partner", async
 
 test("canonical dossier, cost review, private documents, versions and audit persist", async t => {
   if (!ready) { t.skip("Apply reviewed development migration 0019 using MIGRATION_DATABASE_URL before the persistence test."); return; }
-  const province = (await db.select({ id: provincesTable.id }).from(provincesTable).limit(1))[0]!;
+  let province = (await db.select({ id: provincesTable.id }).from(provincesTable).limit(1))[0];
+  if (!province) {
+    // A clean database (CI) has countries only; proposals need a province.
+    const suffix = Date.now().toString(36).toUpperCase();
+    const [country] = await db.select({ id: countriesTable.id }).from(countriesTable).where(eq(countriesTable.countryCode, "VN")).limit(1);
+    const [region] = await db.insert(regionsTable).values({ regionCode: `DOSSIER-R-${suffix}`, regionName: "Dossier test region" }).returning({ id: regionsTable.id });
+    createdRegionId = region!.id;
+    [province] = await db.insert(provincesTable).values({ countryId: country!.id, regionId: region!.id, provinceCode: `DOSSIER-P-${suffix}`, provinceName: "Dossier test province" }).returning({ id: provincesTable.id });
+    createdProvinceId = province!.id;
+  }
   const createProposal = async (owner: string, site: string) => (await db.insert(proposals).values({
     partnerId: owner, locationId: site, locationName: `TEST dossier proposal ${site}`, address: "TEST address",
     provinceId: province.id, plannedOpeningDate: "2099-01-01", status: "approved",

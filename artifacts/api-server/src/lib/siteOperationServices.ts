@@ -1,5 +1,5 @@
-import { and, eq, inArray, isNotNull, notInArray } from "drizzle-orm";
-import { db, locationsTable, platformWashModelsTable, washServicesTable } from "@workspace/db";
+import { and, eq, inArray } from "drizzle-orm";
+import { db, locationsTable, platformWashModelsTable, serviceCatalogItemsTable, washServicesTable } from "@workspace/db";
 import { siteLaunchState } from "./siteLaunchApproval";
 
 type Mode = "manual" | "self" | "automatic";
@@ -16,7 +16,8 @@ function modeOf(model: { modelCode: string; operatingMethod: string; category: s
  * Builds the branch-level operational service list (used by check-in, order
  * confirmation and pricing at the counter) from the site configuration:
  * assigned services, their winning approved price, the site's wash models and
- * vehicle types. Services no longer offered are deactivated, never deleted.
+ * vehicle types. Catalog services no longer offered are deactivated, never deleted;
+ * services created directly for the branch are not touched.
  */
 export async function syncSiteOperationServices(branchId: number) {
   const [location] = await db.select({ id: locationsTable.id }).from(locationsTable)
@@ -59,10 +60,16 @@ export async function syncSiteOperationServices(branchId: number) {
       if (existing) await tx.update(washServicesTable).set(values).where(eq(washServicesTable.id, existing.id));
       else await tx.insert(washServicesTable).values({ ...values, branchId, code });
     }
-    await tx.update(washServicesTable).set({ isActive: false, updatedAt: new Date() }).where(and(
-      eq(washServicesTable.branchId, branchId),
-      isNotNull(washServicesTable.branchId),
-      offered.length ? notInArray(washServicesTable.code, offered) : undefined,
-    ));
+    // Only rows this sync manages (codes derived from the service catalog) are retired.
+    // Branch services created by hand at the counter are left alone.
+    const catalogCodes = (await tx.select({ code: serviceCatalogItemsTable.code }).from(serviceCatalogItemsTable))
+      .map((row) => row.code.toLowerCase().replace(/[^a-z0-9-]+/g, "-"));
+    const retired = [...new Set(catalogCodes)].filter((code) => !offered.includes(code));
+    if (retired.length) {
+      await tx.update(washServicesTable).set({ isActive: false, updatedAt: new Date() }).where(and(
+        eq(washServicesTable.branchId, branchId),
+        inArray(washServicesTable.code, retired),
+      ));
+    }
   });
 }

@@ -86,6 +86,7 @@ import {
   type SharedBay,
   isKiosk,
 } from "../lib/stationQueue";
+import { getSystemSetting } from "../lib/systemSettings";
 import { logger } from "../lib/logger";
 import {
   isBankProvider,
@@ -1154,7 +1155,7 @@ async function detectionView(event: AnprEventRow, device: Device) {
     confidence,
     capturedAt: event.capturedAt.toISOString(),
     direction: anprInput(event).direction === "exit" ? "exit" as const : "entry" as const,
-    needsConfirmation: confidence < confirmThreshold(device.configuration),
+    needsConfirmation: confidence < confirmThreshold(device.configuration, await getSystemSetting(db, "anpr.confirm_below_percent")),
     vehicleCategory: anprInput(event).vehicleCategory ?? null,
     ...await vehicleView(match, device),
   };

@@ -865,6 +865,8 @@ test("Partner onboarding and site setup remain scoped and template-safe", async 
   const washModel = washModelResult.body as { id: string };
   testWashModelIds.push(washModel.id);
 
+  // Sites can only be created for an active, approved partner.
+  await db.update(partnersTable).set({ status: "active", onboardingStatus: "approved" }).where(eq(partnersTable.id, scopedPartnerId));
   const locationResult = await request("super_admin", "/v1/tenancy/locations", "POST", {
     partnerId: scopedPartnerId,
     locationCode: `TEN-${runId}-SETUP`,
@@ -888,7 +890,7 @@ test("Partner onboarding and site setup remain scoped and template-safe", async 
   assert.equal(location.districtId, district.id);
   assert.equal(location.wardId, ward.id);
 
-  const partnerCreatedLocation = await request("partner", "/v1/tenancy/locations", "POST", {
+  const partnerSitePayload = {
     partnerId: scopedPartnerId,
     locationCode: `TEN-${runId}-PARTNER-SITE`,
     locationName: "Partner-admin created test site",
@@ -904,7 +906,11 @@ test("Partner onboarding and site setup remain scoped and template-safe", async 
     propertyOwnership: "leased",
     plannedBayCount: 1,
     expectedDailyCapacity: 30,
-  });
+  };
+  // Partners propose new sites (franchise location proposals); creating the site itself is a platform action.
+  const partnerDirectCreate = await request("partner", "/v1/tenancy/locations", "POST", partnerSitePayload);
+  assert.equal(partnerDirectCreate.response.status, 403, JSON.stringify(partnerDirectCreate.body));
+  const partnerCreatedLocation = await request("super_admin", "/v1/tenancy/locations", "POST", partnerSitePayload);
   assert.equal(partnerCreatedLocation.response.status, 201, JSON.stringify(partnerCreatedLocation.body));
   testLocationIds.push((partnerCreatedLocation.body as { id: string }).id);
 
@@ -967,10 +973,11 @@ test("Partner onboarding and site setup remain scoped and template-safe", async 
     ["CAR", "MOTORCYCLE"],
   );
   const progressSaved = await request("partner", `/v1/tenancy/locations/${location.id}/setup-progress`, "PUT", {
-    currentStep: 2,
+    // Step 1 (site profile) is complete for this site; a later current step leaves unfinished earlier steps blocked.
+    currentStep: 4,
   });
   assert.equal(progressSaved.response.status, 200, JSON.stringify(progressSaved.body));
-  assert.equal((progressSaved.body as { currentStep: number }).currentStep, 2);
+  assert.equal((progressSaved.body as { currentStep: number }).currentStep, 4);
   const progressAudit = await db.select({ id: auditLogsTable.id }).from(auditLogsTable)
     .where(and(
       eq(auditLogsTable.entityId, location.id),
@@ -981,7 +988,7 @@ test("Partner onboarding and site setup remain scoped and template-safe", async 
   const progressReloaded = await request("partner", `/v1/tenancy/locations/${location.id}/setup-progress`);
   assert.equal(progressReloaded.response.status, 200);
   const persistedProgress = progressReloaded.body as { currentStep: number; steps: Array<{ step: number; status: string; summary: string }> };
-  assert.equal(persistedProgress.currentStep, 2);
+  assert.equal(persistedProgress.currentStep, 4);
   assert.equal(persistedProgress.steps.length, 10);
   assert.ok(persistedProgress.steps.some((step) => step.status === "blocked" && step.summary.length > 0));
   const outOfScopeProgress = await request("partner", `/v1/tenancy/locations/${outsideLocationId}/setup-progress`);

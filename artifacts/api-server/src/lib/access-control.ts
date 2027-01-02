@@ -195,6 +195,17 @@ export async function ensureAppUser(req: Request) {
   return created;
 }
 
+/** Email addresses of the signed-in user that the identity provider has verified. */
+export async function verifiedEmailsFor(req: Request): Promise<string[]> {
+  if (isDevelopmentPortalRequest(req)) return [];
+  const clerkUserId = getAuth(req).userId;
+  if (!clerkUserId) return [];
+  const clerkUser = await clerkClient.users.getUser(clerkUserId);
+  return clerkUser.emailAddresses
+    .filter((item) => item.verification?.status === "verified")
+    .map((item) => item.emailAddress);
+}
+
 export async function loadAccessContext(
   user: typeof appUsersTable.$inferSelect,
 ): Promise<AccessContext> {

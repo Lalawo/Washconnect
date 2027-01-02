@@ -41,7 +41,7 @@ import {
 } from "@workspace/api-client-react";
 import { basePath } from "@/auth/clerk";
 
-type NavigationItem = { label: string; href?: string; icon: typeof LayoutDashboard; disabled?: boolean };
+type NavigationItem = { label: string; href?: string; icon: typeof LayoutDashboard; disabled?: boolean; /** Shown only to people who hold this permission. */ permission?: string };
 type NavigationGroup = { title: string; icon: typeof LayoutDashboard; items: NavigationItem[] };
 type NavigationSection = { title: string; description?: string; items: NavigationItem[]; groups?: NavigationGroup[] };
 type NavigationEntry = { item: NavigationItem; sectionTitle: string; groupTitle?: string };
@@ -61,13 +61,17 @@ const adminNavigation: NavigationSection[] = [
     menuItem("Độ phủ đối tác và trạm", "/network-territory?view=coverage", UsersRound),
     menuItem("Hiệu quả theo tỉnh thành", "/network-territory?view=performance", FileChartColumn),
   ] },
-  { title: "Đối tác", description: "Hồ sơ đối tác, thỏa thuận, quyền truy cập và hiệu quả.", items: [
+  { title: "Tổ chức và phân quyền", description: "Tổ chức sở hữu, người dùng, lời mời và quyền theo vai trò.", items: [
+    menuItem("Tổ chức", "/organizations", Building2),
+    menuItem("Người dùng", "/access", UsersRound),
+    menuItem("Lời mời", "/access?view=invitations", FilePlus2),
+    menuItem("Vai trò và quyền", "/access?view=permissions", ShieldCheck),
+  ] },
+  { title: "Đối tác", description: "Hồ sơ đối tác, thỏa thuận và hiệu quả.", items: [
     menuItem("Danh sách đối tác", "/partners", UsersRound),
     menuItem("Thêm đối tác", "/partners?create=1", FilePlus2),
     menuItem("Hồ sơ đối tác 360", "/partners?view=360", Building2),
     menuItem("Hợp đồng và hồ sơ", "/partners?view=agreements", FileCheck2),
-    menuItem("Người dùng và vai trò", "/access", UsersRound),
-    menuItem("Quyền của đối tác", "/access?view=permissions", ShieldCheck),
     menuItem("Hiệu quả đối tác", "/reports?view=partners&focus=performance", FileChartColumn),
   ] },
   { title: "Phát triển trạm", description: "Đề xuất, tiến độ, phê duyệt và trạng thái địa điểm.", items: [
@@ -112,11 +116,12 @@ const adminNavigation: NavigationSection[] = [
     menuItem("Đối soát với đối tác", "/finance/settlements", FileCheck2),
     menuItem("Phí nhượng quyền", "/franchise/fees", Banknote),
   ] },
-  { title: "Báo cáo và hệ thống", description: "Báo cáo, thiết bị, người dùng và nhật ký.", items: [
+  { title: "Báo cáo và hệ thống", description: "Báo cáo, thiết bị, cấu hình chung và nhật ký.", items: [
     menuItem("Báo cáo toàn mạng lưới", "/reports?view=platform", FileChartColumn),
     menuItem("Báo cáo đối tác", "/reports?view=partners", UsersRound),
     menuItem("Thiết bị và kết nối", "/devices", Wrench),
     menuItem("Sự cố", "/incidents", TriangleAlert),
+    menuItem("Cấu hình hệ thống", "/system-settings", Settings2),
     menuItem("Nhật ký hệ thống", "/logs", History),
   ] },
 ];
@@ -142,7 +147,8 @@ const partnerNavigation: NavigationSection[] = [
     menuItem("Cài đặt trạm", "/location-setup", Settings2),
     menuItem("Dịch vụ", "/services-pricing", Tags),
     menuItem("Giá dịch vụ", "/location-setup?tab=pricing", Banknote),
-    menuItem("Nhân sự và vai trò", "/location-setup?tab=staff", UsersRound),
+    { ...menuItem("Nhân sự", "/partner-modules/staff", UsersRound), permission: "staff.read" },
+    menuItem("Phân công tại trạm", "/location-setup?tab=staff", UsersRound),
   ] },
   { title: "Khách hàng và xe", description: "Khách và xe đã dùng dịch vụ tại trạm của bạn.", items: [
     menuItem("Khách hàng và xe", "/partner-modules/customer-vehicle", UserRoundSearch),
@@ -153,8 +159,9 @@ const partnerNavigation: NavigationSection[] = [
     menuItem("Đề xuất đã gửi", "/franchise/location-proposals", Activity),
     menuItem("Hồ sơ trạm", "/site-development/dossier", FileText),
   ] },
-  { title: "Hồ sơ đối tác", description: "Thông tin doanh nghiệp của bạn.", items: [
+  { title: "Hồ sơ đối tác", description: "Thông tin doanh nghiệp và lịch sử thay đổi.", items: [
     menuItem("Hồ sơ đối tác", "/partner-profile", Building2),
+    { ...menuItem("Nhật ký thay đổi", "/logs", History), permission: "audit.read" },
   ] },
 ];
 
@@ -171,7 +178,10 @@ export function PortalShell({
   const { signOut } = useClerk();
   const cache = useQueryClient();
   const isAdmin = auth.roles.some((role) => role.portalType === "super_admin");
-  const navigation = isAdmin ? adminNavigation : partnerNavigation;
+  const navigation = isAdmin ? adminNavigation : partnerNavigation.map((section) => ({
+    ...section,
+    items: section.items.filter((item) => !item.permission || auth.permissions.includes(item.permission)),
+  }));
   const allNavigationItems = navigation.flatMap((section) => [
     ...section.items,
     ...(section.groups?.flatMap((group) => group.items) ?? []),

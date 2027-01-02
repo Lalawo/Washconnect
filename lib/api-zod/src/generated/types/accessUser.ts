@@ -5,9 +5,11 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { AccessUserScope } from './accessUserScope';
 import type { AccessUserStatus } from './accessUserStatus';
 
 export interface AccessUser {
+  scopes: AccessUserScope[];
   id: string;
   email: string;
   name: string;

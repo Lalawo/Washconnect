@@ -17,4 +17,9 @@ export interface OrganizationCreateInput {
      * @maxLength 200
      */
   organizationName: string;
+  /**
+     * @maxLength 50
+     * @nullable
+     */
+  organizationTypeCode?: string | null;
 }

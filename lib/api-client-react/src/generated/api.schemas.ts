@@ -3922,6 +3922,8 @@ export interface Organization {
   id: string;
   organizationCode: string;
   organizationName: string;
+  /** @nullable */
+  organizationTypeCode?: string | null;
   status: string;
   createdAt?: string;
   updatedAt?: string;
@@ -3938,6 +3940,11 @@ export interface OrganizationCreateInput {
      * @maxLength 200
      */
   organizationName: string;
+  /**
+     * @maxLength 50
+     * @nullable
+     */
+  organizationTypeCode?: string | null;
 }
 
 export type OrganizationUpdateInputStatus = typeof OrganizationUpdateInputStatus[keyof typeof OrganizationUpdateInputStatus];
@@ -3954,6 +3961,11 @@ export interface OrganizationUpdateInput {
      * @maxLength 200
      */
   organizationName?: string;
+  /**
+     * @maxLength 50
+     * @nullable
+     */
+  organizationTypeCode?: string | null;
   status?: OrganizationUpdateInputStatus;
 }
 
@@ -8508,12 +8520,231 @@ export const AccessUserStatus = {
   suspended: 'suspended',
 } as const;
 
+export interface AccessUserScope {
+  id: string;
+  scopeType: string;
+  /** @nullable */
+  scopeId: string | null;
+  /** @nullable */
+  scopeName: string | null;
+  accessLevel: string;
+}
+
 export interface AccessUser {
+  scopes: AccessUserScope[];
   id: string;
   email: string;
   name: string;
   status: AccessUserStatus;
   roles: string[];
+}
+
+export type AccessUserStatusInputStatus = typeof AccessUserStatusInputStatus[keyof typeof AccessUserStatusInputStatus];
+
+
+export const AccessUserStatusInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface AccessUserStatusInput {
+  status: AccessUserStatusInputStatus;
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  reason: string;
+}
+
+export type AccessInvitationStatus = typeof AccessInvitationStatus[keyof typeof AccessInvitationStatus];
+
+
+export const AccessInvitationStatus = {
+  pending: 'pending',
+  accepted: 'accepted',
+  revoked: 'revoked',
+  expired: 'expired',
+} as const;
+
+export interface AccessInvitation {
+  id: string;
+  email: string;
+  roleCode: string;
+  roleName: string;
+  scopeType: string;
+  /** @nullable */
+  scopeId: string | null;
+  /** @nullable */
+  scopeName: string | null;
+  accessLevel: string;
+  status: AccessInvitationStatus;
+  expiresAt: string;
+  createdAt: string;
+  /** @nullable */
+  invitedByName: string | null;
+  /** @nullable */
+  acceptedAt: string | null;
+}
+
+export type AccessInvitationInputScopeType = typeof AccessInvitationInputScopeType[keyof typeof AccessInvitationInputScopeType];
+
+
+export const AccessInvitationInputScopeType = {
+  PLATFORM: 'PLATFORM',
+  ORGANIZATION: 'ORGANIZATION',
+  PARTNER: 'PARTNER',
+  BRAND: 'BRAND',
+  LOCATION: 'LOCATION',
+} as const;
+
+export type AccessInvitationInputAccessLevel = typeof AccessInvitationInputAccessLevel[keyof typeof AccessInvitationInputAccessLevel];
+
+
+export const AccessInvitationInputAccessLevel = {
+  VIEW: 'VIEW',
+  MANAGE: 'MANAGE',
+  ADMIN: 'ADMIN',
+} as const;
+
+export interface AccessInvitationInput {
+  /** @maxLength 254 */
+  email: string;
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  roleCode: string;
+  scopeType: AccessInvitationInputScopeType;
+  /** @nullable */
+  scopeId?: string | null;
+  accessLevel: AccessInvitationInputAccessLevel;
+}
+
+export type RolePermissionMatrixRolesItem = {
+  code: string;
+  name: string;
+  portalType: string;
+  scopeType: string;
+  editable: boolean;
+  userCount: number;
+  permissions: string[];
+};
+
+export type RolePermissionMatrixPermissionsItem = {
+  code: string;
+  module: string;
+  action: string;
+  description: string;
+  platformOnly: boolean;
+};
+
+export interface RolePermissionMatrix {
+  roles: RolePermissionMatrixRolesItem[];
+  permissions: RolePermissionMatrixPermissionsItem[];
+}
+
+export interface RolePermissionsInput {
+  /** @maxItems 200 */
+  permissions: string[];
+}
+
+export type TenancyStaffMemberRolesItem = {
+  code: string;
+  name: string;
+};
+
+export interface TenancyStaffMember {
+  userId: string;
+  name: string;
+  email: string;
+  status: string;
+  roles: TenancyStaffMemberRolesItem[];
+  scopes: AccessUserScope[];
+}
+
+export type OrganizationTypeStatus = typeof OrganizationTypeStatus[keyof typeof OrganizationTypeStatus];
+
+
+export const OrganizationTypeStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export interface OrganizationType {
+  code: string;
+  name: string;
+  description: string;
+  status: OrganizationTypeStatus;
+  sortOrder: number;
+}
+
+export interface OrganizationTypeCreateInput {
+  /** @pattern ^[A-Z][A-Z0-9_]{1,49}$ */
+  code: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /** @maxLength 500 */
+  description?: string;
+  /**
+     * @minimum 0
+     * @maximum 9999
+     */
+  sortOrder?: number;
+}
+
+export type OrganizationTypeUpdateInputStatus = typeof OrganizationTypeUpdateInputStatus[keyof typeof OrganizationTypeUpdateInputStatus];
+
+
+export const OrganizationTypeUpdateInputStatus = {
+  active: 'active',
+  inactive: 'inactive',
+} as const;
+
+export interface OrganizationTypeUpdateInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name?: string;
+  /** @maxLength 500 */
+  description?: string;
+  status?: OrganizationTypeUpdateInputStatus;
+  /**
+     * @minimum 0
+     * @maximum 9999
+     */
+  sortOrder?: number;
+}
+
+export interface SystemSetting {
+  key: string;
+  group: string;
+  label: string;
+  description: string;
+  unit: string;
+  value: number;
+  defaultValue: number;
+  minimum: number;
+  maximum: number;
+  /** 0 while the setting still has its default */
+  version: number;
+  /** @nullable */
+  updatedAt: string | null;
+  /** @nullable */
+  updatedByName: string | null;
+}
+
+export interface SystemSettingInput {
+  /** @nullable */
+  value: number | null;
+  /**
+     * The version the change was based on
+     * @minimum 0
+     */
+  version: number;
 }
 
 export type BranchStatus = typeof BranchStatus[keyof typeof BranchStatus];
@@ -12929,6 +13160,14 @@ export type ListProvincesParams = {
 regionId?: string;
 };
 
+export type ListTenancyStaffParams = {
+/**
+ * @maxLength 120
+ */
+q?: string;
+locationId?: string;
+};
+
 export type ListBranchCustomersParams = {
 branchId: number;
 /**
@@ -13461,6 +13700,11 @@ module?: string;
  * @maxLength 80
  */
 action?: string;
+/**
+ * @maxLength 80
+ */
+entityType?: string;
+userId?: string;
 /**
  * @pattern ^\d{4}-\d{2}-\d{2}$
  */

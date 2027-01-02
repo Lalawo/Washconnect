@@ -27,6 +27,7 @@ import {
   type PortalAuthContext,
 } from "@workspace/api-client-react";
 import { ActionButton, Dialog, errorText, Feedback, FormField, Module, PageHeading, Panel, QueryState, StatusTag, SubmitLabel, isPartner, isSuperAdmin, textInputClass, useNotice, usePortalAuth } from "@/components/portal/PortalPrimitives";
+import { StationAdministrativeAddress } from "@/components/portal/StationAdministrativeAddress";
 import { MasterDataImportDialog } from "@/components/MasterDataImportDialog";
 import { DeleteRecordsDialog, type DeletableRecord } from "@/components/portal/DeleteRecordsDialog";
 import { PartnerAdminAssignment } from "./PartnerAdminAssignment";
@@ -820,6 +821,8 @@ export function LocationsPage({ authContext }: { authContext?: PortalAuthContext
         <FormField label="Kinh độ"><input type="number" min="-180" max="180" step="any" value={editLongitude} onChange={event => setEditLongitude(event.target.value)} className={textInputClass()} data-testid="input-edit-location-longitude"/></FormField>
         <FormField label="Ngày khai trương dự kiến"><input type="date" value={editPlannedOpeningDate} onChange={event => setEditPlannedOpeningDate(event.target.value)} className={textInputClass()} data-testid="input-edit-location-opening-date"/></FormField>
       </div></section>
+      {admin && <StationAdministrativeAddress siteId={editing.id} addressLine={editing.address ?? ""} />}
+      {admin && <p className="text-[11px] leading-5 text-[#788987]">Ba ô tỉnh, quận/huyện, phường/xã bên dưới theo địa giới cũ, giữ lại cho dữ liệu đã có.</p>}
       <FormField label="Tỉnh / thành phố"><select value={editProvinceId} onChange={(event) => { setEditProvinceId(event.target.value); setEditDistrictId(""); setEditWardId(""); }} className={textInputClass()} data-testid="select-edit-location-province"><option value="">Chưa xác định</option>{activeProvinces.map((province) => <option key={province.id} value={province.id}>{province.provinceName} · {regionsQuery.data?.find((item) => item.id === province.regionId)?.regionName ?? "Khu vực"}</option>)}</select></FormField>
       {editProvinceId && <FormField label="Quận / huyện"><select value={editDistrictId} onChange={(event) => { setEditDistrictId(event.target.value); setEditWardId(""); }} className={textInputClass()} disabled={districtsQuery.isLoading || districtsQuery.isError} data-testid="select-edit-location-district"><option value="">Chưa chọn</option>{(districtsQuery.data ?? []).map((district) => <option key={district.id} value={district.id}>{district.districtName}</option>)}</select></FormField>}
       {editDistrictId && <FormField label="Phường / xã"><select value={editWardId} onChange={(event) => setEditWardId(event.target.value)} className={textInputClass()} disabled={wardsQuery.isLoading || wardsQuery.isError} data-testid="select-edit-location-ward"><option value="">Chưa chọn</option>{(wardsQuery.data ?? []).map((ward) => <option key={ward.id} value={ward.id}>{ward.wardName}</option>)}</select></FormField>}
