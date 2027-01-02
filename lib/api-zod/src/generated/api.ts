@@ -2909,6 +2909,58 @@ export const UpdateStationMachineResponse = zod.object({
 
 
 /**
+ * @summary Vehicle types and wash models a station of this partner can use
+ */
+export const GetStationSetupOptionsQueryParams = zod.object({
+  "partnerId": zod.coerce.string().uuid().optional()
+})
+
+export const GetStationSetupOptionsResponse = zod.object({
+  "vehicleTypes": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string()
+})),
+  "models": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "operationMode": zod.enum(['self_service', 'automatic', 'staffed']),
+  "vehicleTypeCodes": zod.array(zod.string()),
+  "unavailableReason": zod.string().nullable()
+}))
+})
+
+
+/**
+ * @summary Device and machine models a technician can choose from
+ */
+export const GetInstallationCatalogResponse = zod.object({
+  "deviceTypes": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string()
+})),
+  "deviceModels": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "typeCode": zod.string(),
+  "manufacturer": zod.string(),
+  "protocolCodes": zod.array(zod.string())
+})),
+  "machineModels": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "typeCode": zod.string(),
+  "manufacturer": zod.string(),
+  "protocolCodes": zod.array(zod.string())
+})),
+  "protocols": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string()
+}))
+})
+
+
+/**
  * @summary List the services partners may offer
  */
 export const ListPartnerServiceAuthorizationsQueryParams = zod.object({

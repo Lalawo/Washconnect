@@ -2,12 +2,12 @@ import { Router, type IRouter, type NextFunction, type Response } from "express"
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import {
-  appUsersTable, db, deviceConnectionProfilesTable, deviceEventsTable, deviceModelsTable, deviceRequirementAssignmentsTable, devicesTable, deviceTypesTable,
-  equipmentManufacturersTable, locationsTable, machineModelsTable, resourceValidationRecordsTable, stationResourceChangeRequestsTable, stationResourceGenerationsTable,
-  stationResourceItemsTable, washMachinesTable, type ResourceGenerationInput,
+  appUsersTable, communicationProtocolsTable, db, deviceConnectionProfilesTable, deviceEventsTable, deviceModelsTable, deviceRequirementAssignmentsTable, devicesTable, deviceTypesTable,
+  equipmentManufacturersTable, locationsTable, machineModelsTable, platformWashModelsTable, resourceProfilesTable, resourceValidationRecordsTable, stationResourceChangeRequestsTable, stationResourceGenerationsTable,
+  stationResourceItemsTable, vehicleTypesTable, washMachinesTable, washModelsTable, washModelVehicleTypesTable, type ResourceGenerationInput,
 } from "@workspace/db";
 import {
-  CreateStationSetupBody, DecideResourceChangeBody, DecideResourceChangeParams, GenerateStationResourcesBody, GetStationResourcesParams,
+  CreateStationSetupBody, DecideResourceChangeBody, DecideResourceChangeParams, GenerateStationResourcesBody, GetInstallationCatalogResponse, GetStationSetupOptionsQueryParams, GetStationSetupOptionsResponse, GetStationResourcesParams,
   GetStationResourcesResponse, ListInstallationStationsResponse, ListResourceChangeRequestsQueryParams, ListResourceChangeRequestsResponse,
   ListResourceChangeRequestsResponseItem, PairStationDeviceBody, PairStationDeviceParams, PairStationDeviceResponse, PreviewStationResourceChangeBody,
   PreviewStationResourceChangeResponse, PreviewStationSetupBody, PreviewStationSetupResponse, RequestStationResourceChangeBody, TestStationDeviceBody,
@@ -15,12 +15,13 @@ import {
 } from "@workspace/api-zod";
 import { hasBranchPermission, requirePermission, type AccessContext } from "../lib/access-control";
 import { canStoreDeviceSecrets, encryptDeviceSecret } from "../lib/deviceSecrets";
+import { unauthorizedModels } from "../lib/partnerRights";
 import { assignResourceCodes } from "../lib/resourcePlan";
 import {
   applyChangeRequest, completeMachineTask, currentGeneration, endAssignment, generateStation, gatewayStation, pairDevice, pairingProblems, planStation, recordConnectionTest, serverEvidence,
   StationResourceError, stationDiff, stationResources, validateStation, type Tx,
 } from "../lib/stationResources";
-import { auditNewLocation, canManageLocation, insertLocation, newLocationProblem, recordTenancyAudit, visibleLocations } from "./tenancy";
+import { auditNewLocation, canManageLocation, insertLocation, newLocationProblem, recordTenancyAudit, scopedPartnerIds, visibleLocations } from "./tenancy";
 
 const router: IRouter = Router();
 const platform = requirePermission("tenancy.write", { platformOnly: true });
@@ -88,6 +89,33 @@ async function changeRequests(where: ReturnType<typeof and>) {
 }
 
 // --- Creating a station -----------------------------------------------------
+
+router.get("/v1/tenancy/station-setup/options", requirePermission("tenancy.read"), async (req, res, next): Promise<void> => {
+  try {
+    const query = GetStationSetupOptionsQueryParams.safeParse(req.query);
+    if (!query.success) throw invalid();
+    const visible = await scopedPartnerIds(contextOf(res));
+    if (query.data.partnerId && visible && !visible.includes(query.data.partnerId)) throw notFound();
+    const [vehicleTypes, models, supported, profiles] = await Promise.all([
+      db.select({ code: vehicleTypesTable.typeCode, name: vehicleTypesTable.typeName }).from(vehicleTypesTable).where(eq(vehicleTypesTable.status, "active")).orderBy(vehicleTypesTable.sortOrder),
+      db.select({ code: platformWashModelsTable.modelCode, name: platformWashModelsTable.modelName, description: platformWashModelsTable.description, operationMode: platformWashModelsTable.operationMode,
+        status: platformWashModelsTable.status, approval: platformWashModelsTable.approvalStatus, washModelId: washModelsTable.id })
+        .from(platformWashModelsTable).leftJoin(washModelsTable, and(eq(washModelsTable.platformModelCode, platformWashModelsTable.modelCode), eq(washModelsTable.status, "active")))
+        .where(eq(platformWashModelsTable.isSelectable, true)).orderBy(platformWashModelsTable.modelCode),
+      db.select({ model: washModelVehicleTypesTable.platformModelCode, vehicle: washModelVehicleTypesTable.vehicleTypeCode }).from(washModelVehicleTypesTable).where(eq(washModelVehicleTypesTable.status, "active")),
+      db.select({ model: resourceProfilesTable.platformModelCode }).from(resourceProfilesTable).where(and(eq(resourceProfilesTable.status, "approved"), eq(resourceProfilesTable.scope, "wash_model"))),
+    ]);
+    const refused = new Set(query.data.partnerId ? (await unauthorizedModels(db, { id: "00000000-0000-0000-0000-000000000000", partnerId: query.data.partnerId }, models.flatMap((row) => row.washModelId ? [row.washModelId] : []))).map((row) => row.code) : []);
+    res.json(GetStationSetupOptionsResponse.parse({
+      vehicleTypes,
+      models: models.filter((row, index) => models.findIndex((other) => other.code === row.code) === index).map((row) => ({
+        ...row, vehicleTypeCodes: supported.filter((item) => item.model === row.code).map((item) => item.vehicle),
+        unavailableReason: row.status !== "active" || row.approval !== "approved" || !row.washModelId ? "Mô hình chưa được duyệt"
+          : !profiles.some((item) => item.model === row.code) ? "Chưa có cấu hình tài nguyên được duyệt" : refused.has(row.code) ? "Đối tác chưa được cấp quyền" : null,
+      })),
+    }));
+  } catch (error) { fail(error, res, next); }
+});
 
 router.post("/v1/tenancy/station-setup/preview", platform, async (req, res, next): Promise<void> => {
   try {
@@ -258,6 +286,21 @@ router.post("/v1/tenancy/resource-changes/:id/decision", requirePermission("tena
 });
 
 // --- Installation -----------------------------------------------------------
+
+router.get("/v1/installation/catalog", readDevices, async (_req, res, next): Promise<void> => {
+  try {
+    const maker = equipmentManufacturersTable;
+    const [deviceTypes, deviceModels, machineModels, protocols] = await Promise.all([
+      db.select({ code: deviceTypesTable.code, name: deviceTypesTable.name }).from(deviceTypesTable).orderBy(deviceTypesTable.sortOrder),
+      db.select({ code: deviceModelsTable.code, name: deviceModelsTable.name, typeCode: deviceModelsTable.deviceTypeCode, manufacturer: maker.name, protocolCodes: deviceModelsTable.protocolCodes })
+        .from(deviceModelsTable).innerJoin(maker, eq(maker.code, deviceModelsTable.manufacturerCode)).where(eq(deviceModelsTable.status, "active")).orderBy(maker.name, deviceModelsTable.name),
+      db.select({ code: machineModelsTable.code, name: machineModelsTable.name, typeCode: machineModelsTable.machineTypeCode, manufacturer: maker.name, protocolCodes: machineModelsTable.protocolCodes })
+        .from(machineModelsTable).innerJoin(maker, eq(maker.code, machineModelsTable.manufacturerCode)).where(eq(machineModelsTable.status, "active")).orderBy(maker.name, machineModelsTable.name),
+      db.select({ code: communicationProtocolsTable.code, name: communicationProtocolsTable.name }).from(communicationProtocolsTable).where(eq(communicationProtocolsTable.status, "active")).orderBy(communicationProtocolsTable.sortOrder),
+    ]);
+    res.json(GetInstallationCatalogResponse.parse({ deviceTypes, deviceModels, machineModels, protocols }));
+  } catch (error) { fail(error, res, next); }
+});
 
 router.get("/v1/installation/stations", readDevices, async (_req, res, next): Promise<void> => {
   try {

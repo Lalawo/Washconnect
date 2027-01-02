@@ -171,7 +171,9 @@ export function StatusTag({ value }: { value: string }) {
     maintenance: "Bảo trì",
     critical: "Nghiêm trọng",
     error: "Lỗi",
-    unassigned: "Chưa phân công",
+    unassigned: "Nháp",
+    setup: "Đang lắp đặt",
+    ready: "Sẵn sàng kích hoạt",
     pending: "Đang chờ",
     warning: "Cảnh báo",
     info: "Thông tin",
@@ -201,7 +203,7 @@ export function StatusTag({ value }: { value: string }) {
     ? "border-[#c3e5d8] bg-[#eef8f2] text-[#237152] before:bg-[#3c9a70]"
     : ["suspended", "maintenance", "critical", "error", "refunded", "rejected"].includes(normalized)
       ? "border-[#efd5cf] bg-[#fff3ef] text-[#a44e3d] before:bg-[#c96b58]"
-      : ["unassigned", "pending", "warning", "terms_missing", "receivable", "partially_refunded", "requested", "approved"].includes(normalized)
+      : ["unassigned", "setup", "ready", "pending", "warning", "terms_missing", "receivable", "partially_refunded", "requested", "approved"].includes(normalized)
         ? "border-[#eadcb4] bg-[#fff9e9] text-[#876a1f] before:bg-[#c39b3c]"
         : "border-[#dce4e2] bg-[#f2f6f4] text-[#627572] before:bg-[#829590]";
   return <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-semibold tracking-[.01em] before:h-1.5 before:w-1.5 before:shrink-0 before:rounded-full ${tone}`}>{labels[normalized] ?? (value || "Không xác định")}</span>;

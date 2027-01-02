@@ -4734,6 +4734,50 @@ export interface GatewayTestResult {
   unknown: number[];
 }
 
+export interface StationSetupVehicle {
+  code: string;
+  name: string;
+}
+
+export type StationSetupModelOperationMode = typeof StationSetupModelOperationMode[keyof typeof StationSetupModelOperationMode];
+
+
+export const StationSetupModelOperationMode = {
+  self_service: 'self_service',
+  automatic: 'automatic',
+  staffed: 'staffed',
+} as const;
+
+export interface StationSetupModel {
+  code: string;
+  name: string;
+  description: string;
+  operationMode: StationSetupModelOperationMode;
+  vehicleTypeCodes: string[];
+  /** @nullable */
+  unavailableReason: string | null;
+}
+
+export interface StationSetupOptions {
+  vehicleTypes: StationSetupVehicle[];
+  models: StationSetupModel[];
+}
+
+export interface InstallationModel {
+  code: string;
+  name: string;
+  typeCode: string;
+  manufacturer: string;
+  protocolCodes: string[];
+}
+
+export interface InstallationCatalog {
+  deviceTypes: StationSetupVehicle[];
+  deviceModels: InstallationModel[];
+  machineModels: InstallationModel[];
+  protocols: StationSetupVehicle[];
+}
+
 export type PartnerServiceAuthorizationStatus = typeof PartnerServiceAuthorizationStatus[keyof typeof PartnerServiceAuthorizationStatus];
 
 
@@ -13877,6 +13921,10 @@ export const ListResourceChangeRequestsStatus = {
   rejected: 'rejected',
   cancelled: 'cancelled',
 } as const;
+
+export type GetStationSetupOptionsParams = {
+partnerId?: string;
+};
 
 export type ListPartnerServiceAuthorizationsParams = {
 partnerId?: string;

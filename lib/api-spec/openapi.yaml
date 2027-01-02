@@ -1389,6 +1389,32 @@ paths:
               schema: { $ref: "#/components/schemas/StationResourceItem" }
         "409": { description: "A rule of the station was broken" }
 
+  /v1/tenancy/station-setup/options:
+    get:
+      operationId: getStationSetupOptions
+      tags: [tenancy]
+      summary: Vehicle types and wash models a station of this partner can use
+      parameters:
+        - { name: partnerId, in: query, required: false, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: "Choices"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StationSetupOptions" }
+
+  /v1/installation/catalog:
+    get:
+      operationId: getInstallationCatalog
+      tags: [tenancy]
+      summary: Device and machine models a technician can choose from
+      responses:
+        "200":
+          description: "Catalog"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/InstallationCatalog" }
+
   /v1/tenancy/partner-service-authorizations:
     get:
       operationId: listPartnerServiceAuthorizations
@@ -12822,6 +12848,50 @@ components:
       properties:
         accepted: { type: integer }
         unknown: { type: array, items: { type: integer } }
+
+    StationSetupVehicle:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string }
+        name: { type: string }
+
+    StationSetupModel:
+      type: object
+      required: [code, name, description, operationMode, vehicleTypeCodes, unavailableReason]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        description: { type: string }
+        operationMode: { type: string, enum: [self_service, automatic, staffed] }
+        vehicleTypeCodes: { type: array, items: { type: string } }
+        unavailableReason: { type: ["string", "null"] }
+
+    StationSetupOptions:
+      type: object
+      required: [vehicleTypes, models]
+      properties:
+        vehicleTypes: { type: array, items: { $ref: "#/components/schemas/StationSetupVehicle" } }
+        models: { type: array, items: { $ref: "#/components/schemas/StationSetupModel" } }
+
+    InstallationModel:
+      type: object
+      required: [code, name, typeCode, manufacturer, protocolCodes]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        typeCode: { type: string }
+        manufacturer: { type: string }
+        protocolCodes: { type: array, items: { type: string } }
+
+    InstallationCatalog:
+      type: object
+      required: [deviceTypes, deviceModels, machineModels, protocols]
+      properties:
+        deviceTypes: { type: array, items: { $ref: "#/components/schemas/StationSetupVehicle" } }
+        deviceModels: { type: array, items: { $ref: "#/components/schemas/InstallationModel" } }
+        machineModels: { type: array, items: { $ref: "#/components/schemas/InstallationModel" } }
+        protocols: { type: array, items: { $ref: "#/components/schemas/StationSetupVehicle" } }
 
     PartnerServiceAuthorization:
       type: object

@@ -417,7 +417,7 @@ router.get(
         ));
       const locationConditions = [
         or(
-          eq(locationsTable.status, "unassigned"),
+          inArray(locationsTable.status, ["unassigned", "setup", "ready"]),
           isNotNull(locationsTable.plannedOpeningDate),
           inArray(locationsTable.id, checklistLocationIds),
         )!,

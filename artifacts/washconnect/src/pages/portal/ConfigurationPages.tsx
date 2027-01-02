@@ -12,6 +12,7 @@ import ServiceConfigurationPage from "./ServiceConfigurationPage";
 import PackageItemsPage from "./PackageItemsPage";
 import PackageAssignmentsPage from "./PackageAssignmentsPage";
 import VehicleTypesPage from "./VehicleTypesPage";
+import { ResourceProfilesPage } from "./ResourceProfilesPage";
 import { PricingManagementPage } from "./PricingManagementPage";
 import PackageExpiryPage from "./PackageExpiryPage";
 
@@ -19,7 +20,6 @@ export { PartnerModelPermissionsPage, WashModelListPage, WashModelsRoute };
 
 /** Roadmap phase of each page that has no data yet; a page missing here is not planned in the roadmap. */
 const plannedPhase: Record<string, string> = {
-  "bay-configuration": "Phase 05 (tài nguyên trạm)",
   "queue-rules": "Phase 08 (đơn hàng và vận hành)",
   "booking-types": "Phase 08 (đơn hàng và vận hành)",
   "order-status": "Phase 08 (đơn hàng và vận hành)",
@@ -51,10 +51,11 @@ export function ConfigurationModulePage({ category, slug }: { category: string; 
   if (category === "vehicle-configuration" && slug === "types") return <VehicleTypesPage />;
   if (category === "system-configuration" && slug === "payment-methods") return <PaymentConfigurationPage />;
 
+  if (category === "operations-configuration" && slug === "bay-configuration") return <ResourceProfilesPage />;
+
   const categoryLabel = configurationMenuGroups.find((group) => group.id === category)?.label ?? category;
   const phase = plannedPhase[slug];
-  const relatedHref = slug === "bay-configuration" ? "/configuration/bay-types"
-    : category === "service-pricing" ? "/service-catalog"
+  const relatedHref = category === "service-pricing" ? "/service-catalog"
     : category === "programs-packages" ? "/configuration/programs-packages/packages"
       : category === "vehicle-configuration" ? "/vehicles"
         : category === "system-configuration" ? "/access"

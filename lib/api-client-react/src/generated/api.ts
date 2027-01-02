@@ -174,6 +174,7 @@ import type {
   GetOperationLocationContextParams,
   GetOperationShiftParams,
   GetStationParams,
+  GetStationSetupOptionsParams,
   GetVehicleRecognitionMetricsParams,
   GetVehicleRecognitionSettingsParams,
   GetWashMonitorParams,
@@ -185,6 +186,7 @@ import type {
   IncidentCommentInput,
   IncidentCreateInput,
   IncidentUpdateInput,
+  InstallationCatalog,
   InstallationStation,
   IssueCustomerPackageInput,
   IssuedDeviceCredential,
@@ -432,6 +434,7 @@ import type {
   StationResources,
   StationSessionAction,
   StationSetupInput,
+  StationSetupOptions,
   StationSetupPreviewInput,
   StationSetupResult,
   StationTransferAction,
@@ -5244,6 +5247,167 @@ export const useUpdateStationMachine = <TError = ErrorType<void>,
       > => {
       return useMutation(getUpdateStationMachineMutationOptions(options));
     }
+
+export const getGetStationSetupOptionsUrl = (params?: GetStationSetupOptionsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/tenancy/station-setup/options?${stringifiedParams}` : `/api/v1/tenancy/station-setup/options`
+}
+
+/**
+ * @summary Vehicle types and wash models a station of this partner can use
+ */
+export const getStationSetupOptions = async (params?: GetStationSetupOptionsParams, options?: RequestInit): Promise<StationSetupOptions> => {
+
+  return customFetch<StationSetupOptions>(getGetStationSetupOptionsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStationSetupOptionsQueryKey = (params?: GetStationSetupOptionsParams,) => {
+    return [
+    `/api/v1/tenancy/station-setup/options`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetStationSetupOptionsQueryOptions = <TData = Awaited<ReturnType<typeof getStationSetupOptions>>, TError = ErrorType<unknown>>(params?: GetStationSetupOptionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStationSetupOptions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStationSetupOptionsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStationSetupOptions>>> = ({ signal }) => getStationSetupOptions(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStationSetupOptions>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetStationSetupOptionsQueryResult = NonNullable<Awaited<ReturnType<typeof getStationSetupOptions>>>
+export type GetStationSetupOptionsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Vehicle types and wash models a station of this partner can use
+ */
+
+export function useGetStationSetupOptions<TData = Awaited<ReturnType<typeof getStationSetupOptions>>, TError = ErrorType<unknown>>(
+ params?: GetStationSetupOptionsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStationSetupOptions>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetStationSetupOptionsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetInstallationCatalogUrl = () => {
+
+
+
+
+  return `/api/v1/installation/catalog`
+}
+
+/**
+ * @summary Device and machine models a technician can choose from
+ */
+export const getInstallationCatalog = async ( options?: RequestInit): Promise<InstallationCatalog> => {
+
+  return customFetch<InstallationCatalog>(getGetInstallationCatalogUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetInstallationCatalogQueryKey = () => {
+    return [
+    `/api/v1/installation/catalog`
+    ] as const;
+    }
+
+
+export const getGetInstallationCatalogQueryOptions = <TData = Awaited<ReturnType<typeof getInstallationCatalog>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInstallationCatalog>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetInstallationCatalogQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getInstallationCatalog>>> = ({ signal }) => getInstallationCatalog({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getInstallationCatalog>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetInstallationCatalogQueryResult = NonNullable<Awaited<ReturnType<typeof getInstallationCatalog>>>
+export type GetInstallationCatalogQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Device and machine models a technician can choose from
+ */
+
+export function useGetInstallationCatalog<TData = Awaited<ReturnType<typeof getInstallationCatalog>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getInstallationCatalog>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetInstallationCatalogQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getListPartnerServiceAuthorizationsUrl = (params?: ListPartnerServiceAuthorizationsParams,) => {
   const normalizedParams = new URLSearchParams();

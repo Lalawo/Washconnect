@@ -29,6 +29,7 @@ const navigation = [
   { href: "/staff/queue", label: "Hàng đợi tại quầy", icon: ListChecks, permission: "operations.read" },
   { href: "/staff/operations", label: "Vận hành rửa", icon: Waves, permission: "operations.read", activeOn: ["/staff/technician"] },
   { href: "/staff/devices", label: "Khoang & thiết bị", icon: Cpu, permission: "devices.read" },
+  { href: "/staff/installation", label: "Lắp đặt thiết bị", icon: Wrench, permission: "devices.read" },
   { href: "/staff/quality-control", label: "Kiểm soát chất lượng", icon: ClipboardCheck, permission: "operations.read" },
   { href: "/staff/handover", label: "Bàn giao", icon: MapPinned, permission: "operations.read" },
   { href: "/staff/customers", label: "Khách hàng & xe", icon: UsersRound, permission: "customers.read" },

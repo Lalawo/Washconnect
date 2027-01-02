@@ -13,6 +13,9 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { PortalShell } from "@/components/layout/PortalShell";
 import { HeaderProvider } from "@/contexts/HeaderContext";
 import { MasterCatalogPage } from "@/pages/portal/MasterCatalogPage";
+import { StationWizardPage } from "@/pages/portal/StationWizardPage";
+import { StationResourcesPage, StationResourcesListPage } from "@/pages/portal/StationResourcesPage";
+import { ResourceProfilesPage } from "@/pages/portal/ResourceProfilesPage";
 import { BusinessModelsPage, PartnerRightsPage } from "@/pages/portal/PartnerRightsPage";
 import { PortalDashboard, OrganizationsPage, PartnersPage, Partner360Page, PartnerProfilePage, BrandsPage, LocationsPage, PartnerSite360Page, RegionsPage, GeographyMasterPage, NetworkTerritoryPage, LocationSetupPage, StationPage, AccessUsersPage, PartnerOperationsPage, FranchiseLocationProposalsPage } from "@/pages/portal";
 import { clerkAppearance, clerkProxyUrl, clerkPubKey, basePath, stripBase } from "@/auth/clerk";
@@ -224,6 +227,10 @@ function ClerkProviderWithRoutes() {
             <Route path="/geography"><PortalGate adminOnly><GeographyMasterPage /></PortalGate></Route>
             <Route path="/network-territory"><PortalGate adminOnly><NetworkTerritoryPage /></PortalGate></Route>
             <Route path="/locations"><PortalGate><LocationsPage /></PortalGate></Route>
+            <Route path="/stations/new"><PortalGate adminOnly><StationWizardPage /></PortalGate></Route>
+            <Route path="/station-resources"><PortalGate><StationResourcesListPage /></PortalGate></Route>
+            <Route path="/station-resources/:id"><PortalGate><StationResourcesPage /></PortalGate></Route>
+            <Route path="/configuration/resource-profiles"><PortalGate adminOnly><ResourceProfilesPage /></PortalGate></Route>
             <Route path="/site-360"><PortalGate><PartnerSite360Page /></PortalGate></Route>
             <Route path="/site-360/:id"><PortalGate><PartnerSite360Page /></PortalGate></Route>
             <Route path="/location-setup"><PortalGate><LocationSetupPage /></PortalGate></Route>
