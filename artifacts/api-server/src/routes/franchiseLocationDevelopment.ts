@@ -303,7 +303,7 @@ async function recordProposalEvent(
   });
 }
 
-async function loadProposal(proposalId: string) {
+export async function loadProposal(proposalId: string) {
   const [row] = await db.select({
     proposal: franchiseLocationProposalsTable,
     partnerName: partnersTable.partnerName,
@@ -400,8 +400,9 @@ router.get(
         return;
       }
       const context = contextFrom(res);
-      const { status, partnerId, q, limit, offset } = parsed.data;
+      const { id, status, partnerId, q, limit, offset } = parsed.data;
       const conditions = [];
+      if (id) conditions.push(eq(franchiseLocationProposalsTable.id, id));
       if (!context.isPlatformAdmin) {
         const partnerIds = await scopedPartnerIds(context);
         if (!partnerIds?.length) {

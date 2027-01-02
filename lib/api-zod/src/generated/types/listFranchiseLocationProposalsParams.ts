@@ -8,6 +8,10 @@
 import type { ListFranchiseLocationProposalsStatus } from './listFranchiseLocationProposalsStatus';
 
 export type ListFranchiseLocationProposalsParams = {
+/**
+ * Only this proposal
+ */
+id?: string;
 status?: ListFranchiseLocationProposalsStatus;
 partnerId?: string;
 /**

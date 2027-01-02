@@ -5,6 +5,7 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { ListSiteDevelopmentTasksOverdue } from './listSiteDevelopmentTasksOverdue';
 import type { ListSiteDevelopmentTasksStatus } from './listSiteDevelopmentTasksStatus';
 import type { ListSiteDevelopmentTasksTaskType } from './listSiteDevelopmentTasksTaskType';
 
@@ -14,6 +15,10 @@ proposalId?: string;
 locationId?: string;
 taskType?: ListSiteDevelopmentTasksTaskType;
 status?: ListSiteDevelopmentTasksStatus;
+/**
+ * true lists only open tasks whose due date has passed
+ */
+overdue?: ListSiteDevelopmentTasksOverdue;
 /**
  * @maxLength 120
  */

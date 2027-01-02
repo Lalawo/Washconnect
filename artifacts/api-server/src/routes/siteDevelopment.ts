@@ -47,6 +47,7 @@ import { requirePermission, type AccessContext } from "../lib/access-control";
 import {
   siteDevelopmentTaskEventSnapshot,
   standardLaunchChecklist,
+  vietnamToday,
 } from "../lib/siteDevelopmentPolicy";
 import { isValidCalendarDate } from "../lib/franchiseLocationDevelopmentPolicy";
 import { siteLaunchState } from "../lib/siteLaunchApproval";
@@ -133,7 +134,7 @@ function contextFrom(res: Parameters<Parameters<typeof router.get>[1]>[1]) {
 }
 
 function today() {
-  return new Date().toISOString().slice(0, 10);
+  return vietnamToday();
 }
 
 async function taskRows(
@@ -388,6 +389,7 @@ router.get(
       const milestoneWhere = and(
         proposalWhere,
         sql`${franchiseLocationMilestonesTable.status} <> 'completed'`,
+        sql`${franchiseLocationProposalsTable.status} <> 'rejected'`,
         gte(franchiseLocationMilestonesTable.plannedDate, today()),
       );
       const upcomingMilestonesRows = await db.select({
@@ -418,7 +420,6 @@ router.get(
       const locationConditions = [
         or(
           inArray(locationsTable.status, ["unassigned", "setup", "ready"]),
-          isNotNull(locationsTable.plannedOpeningDate),
           inArray(locationsTable.id, checklistLocationIds),
         )!,
         ...(partnerIds ? [inArray(locationsTable.partnerId, partnerIds)] : []),
@@ -534,6 +535,7 @@ router.get(
       if (parsed.data.locationId) conditions.push(eq(siteDevelopmentTasksTable.locationId, parsed.data.locationId));
       if (parsed.data.taskType) conditions.push(eq(siteDevelopmentTasksTable.taskType, parsed.data.taskType));
       if (parsed.data.status) conditions.push(eq(siteDevelopmentTasksTable.status, parsed.data.status));
+      if (parsed.data.overdue) conditions.push(sql`${siteDevelopmentTasksTable.status} not in ('completed', 'cancelled') and ${siteDevelopmentTasksTable.dueDate} < ${today()}`);
       if (parsed.data.q?.trim()) {
         const pattern = `%${parsed.data.q.trim()}%`;
         conditions.push(or(
