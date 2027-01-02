@@ -1,0 +1,3 @@
+ALTER TABLE "location_bays" DROP CONSTRAINT "location_bays_type_check";--> statement-breakpoint
+ALTER TABLE "wash_model_bay_requirements" DROP CONSTRAINT "wash_model_bay_requirements_type_check";--> statement-breakpoint
+ALTER TABLE "locations" ADD COLUMN "development_profile" jsonb DEFAULT '{"englishName":"","siteType":"","siteCategory":"","timezone":"Asia/Ho_Chi_Minh","expectedStaffCount":null,"contacts":[],"holidaySchedule":[],"managementNotes":""}'::jsonb NOT NULL;

@@ -1,0 +1,286 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795305875935,
+      "tag": "0000_current_schema_baseline",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795308595527,
+      "tag": "0001_geography-location-master",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795308643306,
+      "tag": "0002_location-hierarchy-constraints",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795309371293,
+      "tag": "0003_location-status-and-address-checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1795311412051,
+      "tag": "0004_vehicle-recognition-and-qc",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1795313177913,
+      "tag": "0005_customer_addresses_and_consent_history",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1795421607390,
+      "tag": "0006_sweet_zaladane",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795423219607,
+      "tag": "0007_large_ultimatum",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795424839097,
+      "tag": "0008_bouncy_swordsman",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1795425241681,
+      "tag": "0009_white_dazzler",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1795426362231,
+      "tag": "0010_platform_master_codes",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1795477729453,
+      "tag": "0011_thin_robin_chapel",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795483385939,
+      "tag": "0012_tearful_callisto",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795620505714,
+      "tag": "0013_customer_identity_merges",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795685337455,
+      "tag": "0014_slow_thanos",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1795687413687,
+      "tag": "0015_quick_wendell_rand",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1795688805030,
+      "tag": "0016_loving_whistler",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1795699760417,
+      "tag": "0017_jazzy_jack_power",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1795705006886,
+      "tag": "0018_service_package_configuration",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1795779454503,
+      "tag": "0019_site-dossiers",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1795841036891,
+      "tag": "0020_far_prima",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1795846257261,
+      "tag": "0021_vehicle_type_profiles",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1795851349251,
+      "tag": "0022_tricky_cobalt_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1796024288591,
+      "tag": "0023_sweet_aqueduct",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1796027397824,
+      "tag": "0024_mysterious_shooting_star",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1796053088241,
+      "tag": "0025_fantastic_black_knight",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1796088353195,
+      "tag": "0026_quiet_oracle",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1796088388361,
+      "tag": "0027_naive_silk_fever",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1796453994703,
+      "tag": "0028_device_kiosk_automation",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1796478262130,
+      "tag": "0029_wash_workflow_config",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1798541340199,
+      "tag": "0030_station_shared_queue",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1798881048616,
+      "tag": "0031_platform_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798882430796,
+      "tag": "0032_master_catalogs",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798883712378,
+      "tag": "0033_business_models_partner_rights",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798884654554,
+      "tag": "0034_station_resources",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1798886423811,
+      "tag": "0035_service_pricing_resources",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798887325192,
+      "tag": "0036_kiosk_recognition",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798888365525,
+      "tag": "0037_orders_promotions",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798889782419,
+      "tag": "0038_device_gateway",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1798890773735,
+      "tag": "0039_config_releases",
+      "breakpoints": true
+    }
+  ]
+}
