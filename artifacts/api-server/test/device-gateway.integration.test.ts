@@ -9,7 +9,7 @@ import { after, before, test } from "node:test";
 import express from "express";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import {
-  appUsersTable, branchesTable, db, deviceConnectionProfilesTable, deviceConnectionTestsTable, deviceCredentialsTable, deviceEventsTable, deviceRequirementAssignmentsTable, devicesTable, locationBaysTable, locationsTable,
+  appUsersTable, branchesTable, db, deviceConnectionProfilesTable, deviceConnectionTestsTable, deviceCredentialsTable, deviceEventsTable, deviceRequirementAssignmentsTable, devicesTable, locationBaysTable, locationLanesTable, locationsTable,
   locationZonesTable, machineCommandsTable, machineSessionsTable, organizationsTable, partnersTable, pool, rolesTable, stationResourceGenerationsTable, stationResourceItemsTable, vehicleRecognitionResultsTable, washServicesTable,
 } from "@workspace/db";
 import { StationGateway } from "../../station-gateway/src/gateway";
@@ -86,11 +86,11 @@ before(async () => {
   mcu = new McuSimulator({ serial: `MCU-${run}`, secret: SECRET, speed: 300 });
   mcuPort = await mcu.start();
   const generations = await db.insert(stationResourceGenerationsTable).values(locations.map((id) => ({ locationId: id, version: 1, requestKey: randomUUID(), input: { operatingModel: "", vehicleTypeCodes: [], units: [], deviceQuantities: [] }, profileVersions: [] }))).returning();
-  const add = async (who: Who, station: number, deviceType: string, deviceTypeCode: string | null, role: string | null, configuration: Json = {}, key = false) => {
+  const add = async (who: Who, station: number, deviceType: string, deviceTypeCode: string | null, role: string | null, configuration: Json = {}, key = false, parentId: string | null = null) => {
     const [row] = await db.insert(devicesTable).values({ branchId: branches[station]!, deviceType, deviceTypeCode, serialNumber: `${who.toUpperCase()}-${run}`, iotTopic: `wc/dg/${run}/${who}`, configuration }).returning();
     ids[who] = row!.id;
     if (role) {
-      const [item] = await db.insert(stationResourceItemsTable).values({ locationId: locations[station]!, generationId: generations[station]!.id, itemKey: who, kind: "device", resourceCode: `${who.toUpperCase()}-01`, name: who, deviceTypeCode, role, safetyCritical: role === "controller" }).returning();
+      const [item] = await db.insert(stationResourceItemsTable).values({ locationId: locations[station]!, generationId: generations[station]!.id, parentId, itemKey: who, kind: "device", resourceCode: `${who.toUpperCase()}-01`, name: who, deviceTypeCode, role, safetyCritical: role === "controller" }).returning();
       await db.insert(deviceRequirementAssignmentsTable).values({ itemId: item!.id, deviceId: row!.id });
     }
     if (key) {
@@ -102,7 +102,9 @@ before(async () => {
   await add("kiosk", 0, "kiosk", "KIOSK", null, { kiosk: { mode: "shared", vehicleTypes: ["car"], ownerInfo: "off" } }, true);
   await add("gateway", 0, "gateway", "NETWORK_GATEWAY", "gateway", {}, true);
   await add("mcu", 0, "wash_machine", "MCU_PLC", "controller", { bay: { sharedQueue: true } });
-  await add("anpr", 0, "camera", "ANPR_CAMERA", "anpr");
+  const [lane] = await db.insert(locationLanesTable).values({ locationId, laneCode: "LANE-IN", laneName: "Làn vào", direction: "entry" }).returning();
+  const [laneItem] = await db.insert(stationResourceItemsTable).values({ locationId, generationId: generations[0]!.id, itemKey: "lane", kind: "lane", resourceCode: "LANE-01", name: "Làn vào", laneDirection: "entry", laneId: lane!.id }).returning();
+  await add("anpr", 0, "camera", "ANPR_CAMERA", "anpr", {}, false, laneItem!.id);
   await add("foreign", 1, "wash_machine", "MCU_PLC", "controller");
   await db.insert(deviceConnectionProfilesTable).values([
     { deviceId: ids.mcu, protocolCode: "WC_MCU", host: "127.0.0.1", port: mcuPort, secretCiphertext: encryptDeviceSecret(ids.mcu, SECRET) },

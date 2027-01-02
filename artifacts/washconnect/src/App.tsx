@@ -37,6 +37,7 @@ import AnprEventsPage from "@/pages/portal/AnprEventsPage";
 import { KiosksPage } from "@/pages/portal/KiosksPage";
 import { OrdersPage } from "@/pages/portal/OrdersPage";
 import { PromotionsPage } from "@/pages/portal/PromotionsPage";
+import { DeviceMonitorPage } from "@/pages/portal/DeviceMonitorPage";
 import { VehicleReadsPage } from "@/pages/portal/VehicleReadsPage";
 import NotFound from "@/pages/not-found";
 import CustomersPage, { Customer360Page } from "@/pages/customers";
@@ -253,6 +254,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/customer-vehicle"><PortalGate adminOnly><CustomerVehicleManagementPage /></PortalGate></Route>
             <Route path="/finance/settlements"><PortalGate adminOnly><PartnerOperationsPage view="finance" /></PortalGate></Route>
             <Route path="/kiosks"><PortalGate><KiosksPage /></PortalGate></Route>
+            <Route path="/device-monitor"><PortalGate><DeviceMonitorPage /></PortalGate></Route>
             <Route path="/vehicle-reads"><PortalGate><VehicleReadsPage /></PortalGate></Route>
             <Route path="/anpr/events"><PortalGate adminOnly><AnprEventsPage /></PortalGate></Route>
             <Route path="/wash-orders"><PortalGate><OrdersPage /></PortalGate></Route>

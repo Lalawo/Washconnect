@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import {
   anprEventsTable,
   anprReviewDecisionsTable,
@@ -11,7 +12,9 @@ import {
   devicesTable,
   kioskCreditsTable,
   locationBaysTable,
+  deviceRequirementAssignmentsTable,
   locationLanesTable,
+  stationResourceItemsTable,
   locationsTable,
   machineCommandsTable,
   machineSessionsTable,
@@ -1317,16 +1320,28 @@ async function resolveAnprBay(device: Device, bayCode: string | undefined) {
   return bay ?? null;
 }
 
+/** The generated lane a camera was paired to on the installation page. */
+async function pairedLane(deviceId: number) {
+  const lane = alias(stationResourceItemsTable, "lane_item");
+  const [row] = await db.select({ laneCode: locationLanesTable.laneCode, direction: locationLanesTable.direction }).from(deviceRequirementAssignmentsTable)
+    .innerJoin(stationResourceItemsTable, eq(stationResourceItemsTable.id, deviceRequirementAssignmentsTable.itemId))
+    .innerJoin(lane, eq(lane.id, stationResourceItemsTable.parentId))
+    .innerJoin(locationLanesTable, eq(locationLanesTable.id, lane.laneId))
+    .where(and(eq(deviceRequirementAssignmentsTable.deviceId, deviceId), eq(deviceRequirementAssignmentsTable.status, "active"))).limit(1);
+  return row ?? null;
+}
+
 /** Where a camera result belongs: the bay, else the entry lane of a shared queue. An exit camera belongs to the station. */
-async function readPlace(device: Device, body: { laneCode?: string; bayCode?: string }, exit: boolean) {
+async function readPlace(device: Device, body: { laneCode?: string; bayCode?: string; direction?: "entry" | "exit" }) {
   const anprLane = ((device.configuration ?? {}) as { anpr?: { laneCode?: unknown } }).anpr?.laneCode;
-  const kiosk = kioskSettings(device);
-  const laneCode = body.laneCode?.trim() || (typeof anprLane === "string" ? anprLane.trim() : "") || kiosk.laneCode || null;
+  const kiosk = kioskSettings(device), paired = await pairedLane(device.id);
+  const direction = body.direction ?? (paired?.direction === "exit" ? "exit" as const : "entry" as const);
+  const laneCode = body.laneCode?.trim() || (typeof anprLane === "string" ? anprLane.trim() : "") || kiosk.laneCode || paired?.laneCode || null;
   const bay = kiosk.shared ? null : await resolveAnprBay(device, body.bayCode);
-  const [site] = bay || !(kiosk.shared || laneCode || exit)
+  const [site] = bay || !(kiosk.shared || laneCode || direction === "exit")
     ? []
     : await db.select({ id: locationsTable.id }).from(locationsTable).where(eq(locationsTable.legacyBranchId, device.branchId)).limit(1);
-  return { bay, laneCode, locationId: bay?.locationId ?? site?.id ?? null };
+  return { bay, laneCode, direction, locationId: bay?.locationId ?? site?.id ?? null };
 }
 
 /** Camera reads a kiosk may use: those of its bay, or for a shared kiosk its own reads and those of its entry lane. */
@@ -1395,7 +1410,7 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
   // A camera clock running ahead would keep its old read the "latest" one for hours.
   const capturedAt = eventTime(body.capturedAt);
   const device = currentDevice(res);
-  const { bay, laneCode, locationId } = await readPlace(device, body, body.direction === "exit");
+  const { bay, laneCode, direction, locationId } = await readPlace(device, body);
   if (!locationId) {
     fail(res, 409, "NO_BAY", "Thiết bị chưa được gắn với khoang rửa nào.");
     return;
@@ -1418,7 +1433,6 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
     ? await db.select({ id: locationLanesTable.id }).from(locationLanesTable)
       .where(and(eq(locationLanesTable.locationId, locationId), eq(locationLanesTable.laneCode, laneCode))).limit(1)
     : [];
-  const direction = body.direction ?? "entry";
   // Only cars staff receive by hand need a person to check the plate; at a kiosk the customer does, and a leaving car is no arrival.
   const branchDevices = direction === "exit" ? [] : await db.select().from(devicesTable).where(eq(devicesTable.branchId, device.branchId));
   const needsStaff = direction === "entry" && !branchDevices.filter(isKiosk).some((item) => {
@@ -1491,7 +1505,7 @@ deviceRouter.post("/classifications", async (req, res): Promise<void> => {
     return;
   }
   const device = currentDevice(res), body = parsed.data;
-  const { bay, laneCode, locationId } = await readPlace(device, body, false);
+  const { bay, laneCode, locationId } = await readPlace(device, body);
   if (!locationId) {
     fail(res, 409, "NO_BAY", "Thiết bị chưa được gắn với khoang hoặc làn nào.");
     return;

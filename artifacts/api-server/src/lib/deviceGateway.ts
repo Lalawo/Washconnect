@@ -209,6 +209,5 @@ export async function watchConnections() {
 /** Commands a person may send from the monitor page, by what the device is. */
 export function commandsFor(device: Device, role: string | null): string[] {
   if (role === "controller") return ["request_status", "stop_wash", "reset_error", "test_program"];
-  if (role === "gateway") return ["reload_config", "restart_app"];
   return device.gatewayDeviceId !== null ? ["request_status"] : [];
 }

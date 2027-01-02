@@ -2,7 +2,7 @@ import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Socket } from "node:net";
 
 /**
- * WC-MCU/1, the protocol between the station gateway and a controller (see docs/specs/device-protocol.md).
+ * WC-MCU/1, the protocol between the station gateway and a controller (see docs/specs/device-gateway.md).
  * One JSON object per line over TCP. After the handshake every line starts with the first 16 bytes of its HMAC, and `n`
  * counts up in each direction, so a line can be neither changed nor replayed.
  */

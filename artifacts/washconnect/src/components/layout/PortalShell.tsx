@@ -138,6 +138,7 @@ const adminNavigation: NavigationSection[] = [
   { title: "Báo cáo và hệ thống", description: "Báo cáo, thiết bị, cấu hình chung và nhật ký.", items: [
     menuItem("Báo cáo toàn mạng lưới", "/reports?view=platform", FileChartColumn),
     menuItem("Báo cáo đối tác", "/reports?view=partners", UsersRound),
+    menuItem("Giám sát thiết bị", "/device-monitor", Activity),
     menuItem("Thiết bị và kết nối", "/devices", Wrench),
     menuItem("Sự cố", "/incidents", TriangleAlert),
     menuItem("Cấu hình hệ thống", "/system-settings", Settings2),
@@ -156,6 +157,7 @@ const partnerNavigation: NavigationSection[] = [
     menuItem("Nhận diện loại xe", "/vehicle-reads", CarFront),
     menuItem("Hàng đợi tại quầy", "/operations", Activity),
     menuItem("Đơn rửa", "/wash-orders", ReceiptText),
+    menuItem("Giám sát thiết bị", "/device-monitor", Activity),
     menuItem("Thiết bị", "/devices", Cpu),
     menuItem("Sự cố", "/incidents", TriangleAlert),
   ] },

@@ -160,6 +160,8 @@ Năm bước: Nhận diện, Dịch vụ, Thanh toán, Rửa xe, Xong. Hình kho
 `reload_config`. Tạm ngưng/mở bán có hiệu lực ngay ở backend. Kiosk lấy lệnh
 qua `GET /api/device/commands` và báo lại `acknowledged → verified/failed`.
 
+Bộ điều khiển và camera không có khóa riêng thì đi qua gateway của trạm, xem `docs/specs/device-gateway.md`. Lệnh làm máy chuyển động bị từ chối khi mất kết nối, đang dừng khẩn cấp, liên động mở hoặc đang rửa.
+
 ## Kiểm thử
 
 ```
