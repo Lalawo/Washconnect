@@ -31,6 +31,15 @@
   const saved = load(), st = new LiveStation(saved.S, request); if (saved.S) st.resume(saved.gone);
   const save = () => write(STORE, JSON.stringify({ at: Date.now(), S: st.S })); st.onSave = save; st.onRestart = () => { save(); location.reload(); };
 
+  let shown = '';
+  /** Ảnh cần khóa thiết bị nên tải bằng fetch rồi mới đưa vào trang. Ảnh trước được bỏ khỏi bộ nhớ. */
+  st.onPhoto = async (path) => {
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 10000);
+    try {
+      const r = await fetch(path, { cache: 'no-store', credentials: 'omit', signal: stop.signal, headers: { authorization: 'Bearer ' + key } }); if (!r.ok) return '';
+      if (shown) URL.revokeObjectURL(shown); return shown = URL.createObjectURL(await r.blob());
+    } finally { clearTimeout(t); }
+  };
   const app = window.App = {
     st, live: true, full: false, get S() { return st.S; }, esc, money, hm, hms, mmss, L, W, btn, act: {},
     appLink: () => st.S.ownerInfo === 'off' ? '' : location.origin + '/sign-up',
@@ -44,7 +53,7 @@
       for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
       return `<svg class="qr" viewBox="-3 -3 ${n + 6} ${n + 6}" role="img" aria-label="Mã QR"><path fill="#fff" d="M-3-3h${n + 6}v${n + 6}H-3z"/><path d="${d}"/></svg>`;
     },
-    come: () => st.come(),
+    come: () => st.come(), redraw: () => render(),
   };
 
   // ---------- Khóa thiết bị và bảng kỹ thuật (địa chỉ có #ky-thuat, không có lối vào từ màn hình khách) ----------
@@ -59,7 +68,7 @@
     const c = st.cfgNow, k = st.k, m = st.m, state = { idle: 'Trống', called: 'Chờ xe vào', washing: 'Đang rửa', clearing: 'Xe đang ra', error: 'Đang báo lỗi', paused: 'Tạm ngưng' }[m.status];
     return `<div class="setup"><h1>Bảng kỹ thuật</h1>${note ? `<p role="status"><b>${esc(note)}</b></p>` : ''}<section><dl>${[
       row('Kết nối', st.keyBad ? 'Khóa không đúng' : k.net && c ? 'Đang nối' : 'Mất kết nối'), row('Báo về lần cuối', L('beat', hms(st.beatAt) || 'Chưa báo')), row('Trạm', esc(st.S.station.name)), row('Kiểu kiosk', st.shared ? 'Hàng chờ chung của trạm' : 'Một kiosk, một khoang'), row('Khoang', st.shared ? S0(st.S.machines) : c && c.bay ? esc(`${c.bay.name} (${c.bay.code})`) : 'Chưa gắn'),
-      row('Bán hàng', k.paused ? `Đang ngưng. ${esc(k.why)}` : 'Đang mở'), row('Gói rửa', st.S.config.services.length), row('Cách trả tiền', Object.values(Core.METHODS).join(', ') || 'Chưa có'), row('Tiền tự xác nhận', c && c.payment.autoConfirm ? 'Có' : 'Chưa, nhân viên xác nhận'),
+      st.shared ? '' : row('Máy rửa', st.linked ? 'Tự báo chạy và báo xong' : 'Chưa nối, kiosk tính giờ'), row('Bán hàng', k.paused ? `Đang ngưng. ${esc(k.why)}` : 'Đang mở'), row('Gói rửa', st.S.config.services.length), row('Cách trả tiền', Object.values(Core.METHODS).join(', ') || 'Chưa có'), row('Tiền tự xác nhận', c && c.payment.autoConfirm ? 'Có' : 'Chưa, nhân viên xác nhận'),
       row('Chờ gửi', L('out', st.S.outbox.length)), st.shared ? '' : row('Khoang rửa', state), row('Phiên bản', LiveStation.VERSION)].join('')}</dl></section>
       ${st.shared ? '' : `<section><h2>Khoang rửa</h2><div class="acts">${m.status === 'error' ? btn('Đã xử lý xong, mở lại khoang', 'fix', { cls: 'main' }) : btn('Báo máy gặp sự cố', 'break', { ask: 'Bấm lần nữa để báo lỗi' })}</div></section>`}
       <section><h2>Thử camera</h2><p>Gửi một biển số lên Washconnect như camera vừa đọc. Dùng khi chưa lắp camera.</p><label>Biển số<input id="plate" autocomplete="off" placeholder="51K12345"></label><div class="acts">${btn('Gửi biển số thử', 'testPlate')}</div></section>
@@ -120,15 +129,16 @@
     run();
   }
   const ready = (fn) => () => st.cfgNow ? fn() : null;
-  every(30000, async () => { if (!st.cfgNow) await st.loadConfig(); await st.heartbeat(); });
+  every(10000, async () => { if (!st.cfgNow) await st.loadConfig(); await st.heartbeat(); });
   every(3000, async () => { if (!st.cfgNow && !st.keyBad) await st.loadConfig(); });
   every(1500, ready(() => st.watchCamera(false)));
   every(3000, ready(() => st.watchPayment(false)));
   every(4000, ready(() => st.watchJoin()));
-  every(8000, ready(() => st.shared ? null : st.watchVisit()));
+  every(3000, ready(() => st.shared ? null : st.watchVisit()));
   every(2500, ready(() => st.watchQueue()));
   every(4000, ready(() => st.watchBoard()));
   every(5000, () => st.flushOut());
+  every(300000, ready(async () => { if (await Core.newer() && st.k.step === 'welcome' && !st.S.outbox.length) st.onRestart(); }));
   if (key) st.event('kiosk.started', null, { softwareVersion: LiveStation.VERSION });
   document.addEventListener('DOMContentLoaded', render);
   let was = performance.now(), savedAt = 0;

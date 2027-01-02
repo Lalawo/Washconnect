@@ -12,7 +12,7 @@
   const LABELS = { QR: 'QR ngân hàng', MOMO: 'Ví MoMo', ZALOPAY: 'Ví ZaloPay', VNPAY: 'VNPay', CASH: 'Tiền mặt tại quầy' };
   const REASONS = {
     NO_LOCATION: 'Thiết bị chưa gắn với trạm nào.', NO_BAY: 'Thiết bị chưa gắn với khoang rửa.', NO_SHARED_BAY: 'Trạm chưa có khoang nào nhận xe từ hàng chờ chung.', BAY_NOT_ACTIVE: 'Khoang rửa chưa hoạt động.',
-    SALES_PAUSED: 'Đang tạm ngưng bán.', PAYMENT_NOT_CONFIGURED: 'Trạm chưa cài cách nhận tiền.', NO_PACKAGES: 'Trạm chưa có gói rửa để bán.', SITE_NOT_OPERATING: 'Trạm đang ngoài giờ hoặc chưa mở.',
+    SALES_PAUSED: 'Đang tạm ngưng bán.', PAYMENT_NOT_CONFIGURED: 'Trạm chưa cài cách nhận tiền.', NO_PACKAGES: 'Trạm chưa có gói rửa để bán.', MACHINE_OFFLINE: 'Máy rửa đang mất kết nối hoặc báo lỗi.', SITE_NOT_OPERATING: 'Trạm đang ngoài giờ hoặc chưa mở.',
   };
   const ERRORS = {
     BAY_BUSY: 'Khoang rửa đang có một lượt chưa xong. Mời quý khách chờ hoặc gọi nhân viên.', PLATE_OPEN: 'Biển số này đang có một lượt rửa chưa xong. Mời quý khách gọi nhân viên.',
@@ -21,7 +21,7 @@
     METHOD_NOT_AVAILABLE: 'Cách trả tiền này đang tạm ngưng. Mời quý khách chọn cách khác.', PROVIDER_ERROR: 'Ví điện tử chưa phản hồi. Mời quý khách chọn cách khác.', CASH_IN_PROGRESS: 'Máy đã nhận một phần tiền mặt. Mời quý khách gọi nhân viên.',
   };
   const OFFLINE = 'Kiosk đang mất mạng. Mời quý khách thử lại sau giây lát hoặc gọi nhân viên.';
-  const JOIN_MS = 240000, DONE_MS = 20000, READ_MS = 6000, TICKET_MS = 30000;
+  const JOIN_MS = 240000, DONE_MS = 20000, READ_MS = 6000, TICKET_MS = 30000, ANSWER_MS = 30000, FAULT_MS = 90000;
   const uuid = () => root.crypto && root.crypto.randomUUID ? root.crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16));
 
   class ApiError extends Error { constructor(status, code, message) { super(message || code); this.status = status; this.code = code; } }
@@ -45,6 +45,12 @@
     /** Mô hình 2: kiosk bán cho cả trạm, Washconnect giữ hàng chờ chung và gọi xe vào khoang. */
     get shared() { return this.S.model === 2; }
 
+    /** Máy rửa đã nối Washconnect: máy báo chạy, báo còn bao lâu và báo xong. Kiosk chỉ xin chạy và hiện theo, không tự tính là đã rửa xong. */
+    get linked() { return !this.shared && !!this.cfgNow && !!this.cfgNow.station && this.cfgNow.station.machineLink === true; }
+    /** Giờ của máy chủ. Đồng hồ kiosk chạy sai thì giờ bắt đầu và giờ xong ghi trên Washconnect vẫn đúng. */
+    get serverNow() { return this.S.clock + (this.skew || 0); }
+    setClock(serverTime, sentAt) { const t = Date.parse(serverTime), mid = (sentAt + Date.now()) / 2; if (t) this.skew = Math.abs(t - mid) < 1500 ? 0 : Math.round(t - mid); }
+
     // ---------- Gọi máy chủ ----------
     async api(method, path, body, key) {
       let r;
@@ -59,7 +65,7 @@
     offline() { if (this.k.net) { this.k.net = false; this.S.offAt = this.S.clock; } }
     online() { if (this.k.net) return; this.k.net = true; const mins = Math.round((this.S.clock - (this.S.offAt || this.S.clock)) / 60000); this.event('kiosk.offline_resumed', null, { offlineMinutes: mins }); }
     /** Hộp gửi: việc đã xảy ra ở kiosk được ghi xuống trước rồi mới gửi. Mất mạng thì gửi bù, mỗi việc có mã riêng nên không bị tính hai lần. */
-    event(type, visitId, data, extra) { this.post('/events', { events: [Object.assign({ eventId: uuid(), type, occurredAt: new Date(this.S.clock).toISOString(), visitId: visitId || null, data: data || {} }, extra)] }); }
+    event(type, visitId, data, extra) { this.post('/events', { events: [Object.assign({ eventId: uuid(), type, occurredAt: new Date(this.serverNow).toISOString(), visitId: visitId || null, data: data || {} }, extra)] }); }
     post(path, body, orderId) { this.S.outbox.push({ path, body, orderId: orderId || null }); this.k.pending = this.S.outbox.length; this.save(); this.flushOut(); }
     flushOut() {
       if (this.flushing) return this.flushing;
@@ -88,18 +94,19 @@
       const S = this.S, first = !this.cfgNow, changed = !first && this.cfgNow.configVersion !== c.configVersion; this.cfgNow = c;
       const shared = !!c.station && c.station.mode === 'shared'; S.model = shared ? 2 : 1;
       S.station = { code: c.bay ? c.bay.code : '', name: c.location.name || 'Trạm rửa xe', hotline: c.location.hotline || '' };
-      const flow = (p) => c.workflows.find((w) => w.code === p.workflowCode) || c.workflows.find((w) => w.isDefault) || null, self = c.washModel === 'SELF_WASH';
+      const flow = (p) => c.workflows.find((w) => w.code === p.workflowCode) || c.workflows.find((w) => w.isDefault) || null, self = c.washModel === 'SELF_WASH', one = (p) => c.packages.filter((x) => x.id === p.id).length === 1; // Gói bán cho nhiều loại xe chỉ có một ảnh, không hiện ảnh ô tô cho khách xe máy
       S.config = {
         version: 1, at: S.clock, welcome: S.config.welcome, methods: {},
         services: c.packages.filter((p) => GROUP_OF[p.vehicleType] && p.price > 0).map((p) => {
           const w = flow(p), known = p.durationSeconds || (w && w.totalSeconds) || 0, sec = known || 600, steps = p.steps.length ? p.steps : w ? w.stages.map((s) => s.stageName) : [];
-          return { code: p.id, group: GROUP_OF[p.vehicleType], name: p.name, mode: self ? 'self' : 'auto', price: p.price, promo: 0, min: Math.max(1, Math.round(sec / 60)), sec, timed: known > 0, desc: p.description || '', cond: '', steps: steps.length ? steps : ['Đang rửa'], stepSec: !p.steps.length && w && w.stages.every((x) => x.targetSeconds > 0) ? w.stages.map((x) => x.targetSeconds) : null };
+          return { code: p.id, group: GROUP_OF[p.vehicleType], name: p.name, mode: self ? 'self' : 'auto', price: p.price, promo: 0, min: Math.max(1, Math.round(sec / 60)), sec, timed: known > 0, desc: p.description || '', img: one(p) ? p.imageUrl || '' : '', cond: '', steps: steps.length ? steps : ['Đang rửa'], stepSec: !p.steps.length && w && w.stages.every((x) => x.targetSeconds > 0) ? w.stages.map((x) => x.targetSeconds) : null };
         }).sort((a, b) => a.price - b.price),
       };
       Object.keys(Core.METHODS).forEach((m) => { delete Core.METHODS[m]; });
       c.payment.methods.forEach((w) => { const m = METHOD_OF[w]; if (m) { Core.METHODS[m] = LABELS[m]; S.config.methods[m] = true; } });
       S.configs = { 1: S.config }; S.ownerInfo = c.ownerInfo; S.groups = [...new Set(S.config.services.map((s) => s.group))];
       this.k.lane = shared ? c.station.laneCode || '' : c.bay ? c.bay.code : ''; this.k.cam = ('Camera ' + this.k.lane).trim(); this.k.name = shared ? 'Kiosk ' + (this.k.lane || c.device.id) : c.bay ? c.bay.name : 'Kiosk';
+      const own = (c.station && c.station.photos) || {}; S.photos = { welcome: own.welcome || '', '2W': own.motorcycle || '', '4W': own.car || '', '10W': own.commercial || '' };
       if (shared) {                                                                                 // Danh sách khoang chỉ để hiện cho khách; khoang nào nhận xe nào do Washconnect quyết định
         S.machines = c.station.bays.map((b) => ({ code: b.code, name: b.name, services: S.config.services.filter((s) => b.vehicleTypes.includes(TYPE_OF[s.group])).map((s) => s.code), status: 'idle', orderId: null, left: 0, done: 0, error: '' }));
         if (!S.machines.length) S.machines = [{ code: '', name: 'Khoang rửa', services: [], status: 'idle', orderId: null, left: 0, done: 0, error: '' }];
@@ -122,9 +129,12 @@
       this.S.handled = this.S.handled.filter((x) => x !== d.eventId).concat(d.eventId).slice(-50);
       const cat = GROUP_OF[String(d.vehicleCategory || '').toLowerCase()], one = this.S.groups.length === 1 ? this.S.groups[0] : null, g = cat || one;
       this.arrive(k.code, { plate: d.plateNumber, conf: Math.round(d.confidence), group: g || '4W', sure: !!g });
-      const s = this.session(k.sid); if (s) { s.eventId = d.eventId; s.doubt = d.needsConfirmation; if (this.S.ownerInfo === 'off') s.skipped = true; this.learn(s, d); }
+      const s = this.session(k.sid); if (s) { s.eventId = d.eventId; s.doubt = d.needsConfirmation; if (d.hasPhoto) this.shoot(s, d.eventId); if (this.S.ownerInfo === 'off') s.skipped = true; this.learn(s, d); }
       return true;
     }
+    /** Ảnh xe camera vừa chụp: chỉ hiện trong lượt này, không ghi vào bộ nhớ của kiosk. */
+    shoot(s, id) { if (!this.onPhoto) return; this.shot = { sid: s.id, url: '' }; const mine = this.shot; this.onPhoto('/api/device/anpr/events/' + id + '/photo').then((url) => { mine.url = url; }, () => {}); }
+    photoOf(s) { return s && this.shot && this.shot.sid === s.id ? this.shot.url : ''; }
     /** Khách đã chạm bắt đầu mà camera chưa đọc kịp và khách cũng chưa gõ gì: vẫn nhận lần đọc tới sau. */
     unread() { const k = this.k, s = this.session(k.sid); return s && !s.plate && (k.step === 'detecting' || k.step === 'typePlate' && !k.buf) ? s : null; }
     /** Không còn khoang nào chạy được thì không mời khách vào. */
@@ -190,7 +200,7 @@
         k.busy = false; super.choose(k.code, method);
         const cur = this.current(o), auto = method !== 'QR' || this.cfgNow.payment.autoConfirm;
         cur.qr = p.qrString || p.deeplink || ''; cur.manual = !auto; cur.bank = p.accountNumber ? [p.bankName, p.accountNumber, p.accountName].filter(Boolean).join(', ') : '';
-        const left = Date.parse(p.expiresAt) - Date.now(), max = this.cfgNow.payment.qrExpiresSeconds * 1000; k.payMs = Math.max(30000, left > 0 && left < max * 3 ? left : max);
+        const left = Date.parse(p.expiresAt) - this.serverNow, max = this.cfgNow.payment.qrExpiresSeconds * 1000; k.payMs = Math.max(30000, left > 0 && left < max * 3 ? left : max);
       } catch (e) {
         if (!here()) return; k.busy = false;
         if (e.code === 'NOT_AWAITING_PAYMENT') { await this.watchPayment(true).catch(() => {}); if (o.status !== 'PAID' && k.step === 'pay' && !this.current(o)) this.back2(k, 'order', 'Lượt này đã hết hạn thanh toán. Mời quý khách bấm Chọn gói khác để làm lại.'); return; }
@@ -268,13 +278,24 @@
     }
 
     // ---------- Rửa xe ----------
-    start(code) { const o = this.order(this.m.orderId), ok = super.start(code); if (ok && !this.quiet) { const w = this.wash(o.id); w.total = w.left = (o.service.sec || o.service.min * 60) * 1000; this.event('wash.started', o.visit, { source: 'kiosk_web', plannedSeconds: w.total / 1000 }); } return ok; }
+    /** Đã xin máy chạy mà quá 30 giây máy chưa nhận: mời khách gọi nhân viên, vẫn cho bấm lại. */
+    asked(o) { return !this.linked || !o.askedAt ? '' : this.S.clock - o.askedAt < ANSWER_MS ? 'wait' : 'late'; }
+    start(code) {
+      if (!this.linked || this.quiet) return this.begin(code);
+      const o = this.order(this.m.orderId); if (this.m.status !== 'called' || !o || this.asked(o) === 'wait') return false;
+      o.askedAt = this.S.clock; this.event('wash.start_requested', o.visit, { source: 'kiosk_web' }); return true;
+    }
+    begin(code) { const o = this.order(this.m.orderId), ok = super.start(code); if (ok && !this.quiet) { const w = this.wash(o.id); w.total = w.left = (o.service.sec || o.service.min * 60) * 1000; this.event('wash.started', o.visit, { source: 'kiosk_web', plannedSeconds: w.total / 1000 }); } return ok; }
     finish(code, by) {
-      const m = this.m, o = m.status === 'washing' && this.order(m.orderId); super.finish(code, by); if (!o) return;
+      const m = this.m, o = m.status === 'washing' && this.order(m.orderId);
+      if (this.linked && !this.quiet && o) { this.wash(o.id).left = 1000; if (by === 'Khách' && !o.stopAt) { o.stopAt = this.S.clock; this.event('wash.stop_requested', o.visit, { source: 'kiosk_web' }); } return; }
+      super.finish(code, by); if (!o) return;
       o.points = 0; o.exitIn = DONE_MS; if (!this.quiet) this.event('wash.completed', o.visit, { source: 'kiosk_web', endedBy: by === 'Khách' ? 'customer' : 'timer' });
     }
     breakMachine(code) { const o = this.order(this.m.orderId), was = o && o.status; super.breakMachine(code); if (was === 'IN_PROGRESS') this.event('wash.faulted', o.visit, { source: 'kiosk_web' }, { errorCode: 'KIOSK_REPORTED' }); else this.event('machine.error', null, { source: 'kiosk_web' }); }
     fixMachine(code) { super.fixMachine(code); this.event('machine.recovered', null, { source: 'kiosk_web' }); const o = this.orderOf(this.k.sid); if (o && o.status === 'DEVICE_ERROR') { this.endSession(this.session(o.sid), 'Máy lỗi, đã ghi lại tiền'); this.home(this.k); } }
+    /** Thời gian còn lại lấy theo máy chủ, để kiosk, màn hình đầu khoang và điện thoại đếm cùng một số. */
+    sync(o, v) { const w = this.wash(o.id), t = Date.parse(v.startedAt); if (!w || !t) return; const left = v.remainingSeconds != null ? v.remainingSeconds * 1000 : w.total - (this.serverNow - t); w.left = Math.min(w.total, Math.max(1000, left)); }
     /** Washconnect là nơi quyết định: nhân viên đóng lượt ở đó thì kiosk theo. */
     async watchVisit() {
       if (this.shared) return this.watchQueue();
@@ -282,7 +303,9 @@
       const v = await this.api('GET', '/visits/' + o.visit); if (k.sid !== o.sid || this.S.outbox.length) return;
       this.quiet = true;
       try {
-        if (v.status === 'washing' && o.status === 'ASSIGNED') this.start(this.m.code);
+        if (v.status === 'washing' && o.status === 'ASSIGNED') { this.start(this.m.code); this.sync(o, v); }
+        else if (v.status === 'washing' && this.linked) this.sync(o, v);
+        else if (v.outcome === 'faulted' && o.status === 'IN_PROGRESS') { super.breakMachine(this.m.code); this.faultAt = this.S.clock; }
         else if (['exited', 'cancelled'].includes(v.status)) {
           if (v.outcome === 'completed' && o.status === 'IN_PROGRESS') this.finish(this.m.code, 'Washconnect');
           else { this.S.queue = []; if (this.m.status !== 'error') this.m.status = 'idle'; this.m.orderId = null; this.endSession(this.session(o.sid), 'Washconnect đã đóng lượt'); this.home(k); }
@@ -317,11 +340,18 @@
 
     // ---------- Báo về Washconnect ----------
     async heartbeat() {
-      const m = this.m, o = this.orderOf(this.k.sid), state = this.shared ? 'ready' : m.status === 'error' ? 'error' : m.status === 'washing' ? 'washing' : m.status === 'called' ? 'positioning' : 'ready';
+      const m = this.m, o = this.orderOf(this.k.sid), sentAt = Date.now(), state = this.shared ? 'ready' : m.status === 'error' ? 'error' : m.status === 'washing' ? 'washing' : m.status === 'called' ? 'positioning' : 'ready';
       const r = await this.api('POST', '/heartbeat', { status: state === 'error' ? 'error' : state === 'ready' ? 'online' : 'busy', machineState: state, currentVisitId: (o && o.visit) || null, softwareVersion: LiveStation.VERSION, outboxPending: this.S.outbox.length });
-      this.beatAt = this.S.clock; if (r.pendingCommands) await this.commands();
+      this.setClock(r.serverTime, sentAt); this.beatAt = this.S.clock; if (this.linked) this.followMachine(r.machineStatus); if (r.pendingCommands) await this.commands();
       if (!this.cfgNow || r.configVersion !== this.cfgNow.configVersion) await this.loadConfig();
       return r;
+    }
+    /** Máy báo lỗi hay chạy lại thì kiosk đổi theo. Lượt đang dở vẫn giữ màn hình báo lỗi đủ lâu cho khách đọc. */
+    followMachine(status) {
+      const m = this.m, o = this.orderOf(this.k.sid);
+      if (status === 'error' && ['idle', 'called'].includes(m.status)) { if (o) o.askedAt = 0; super.breakMachine(m.code); this.faultAt = 0; }
+      if (status !== 'online' || m.status !== 'error' || this.S.clock - (this.faultAt || 0) < FAULT_MS) return;
+      super.fixMachine(m.code); if (o && o.status === 'DEVICE_ERROR') { this.endSession(this.session(o.sid), 'Máy lỗi, đã ghi lại tiền'); this.home(this.k); }
     }
     async commands() {
       const { commands } = await this.api('GET', '/commands'), ack = (c, status, message) => this.api('POST', `/commands/${c.id}/ack`, { status, message });
@@ -340,7 +370,7 @@
       k.err = '';
     }
   }
-  LiveStation.VERSION = 'kiosk-web 1.3.0';
+  LiveStation.VERSION = 'kiosk-web 1.5.0';
   LiveStation.blank = blank;
   if (typeof module !== 'undefined' && module.exports) module.exports = LiveStation; else root.LiveStation = LiveStation;
 })(typeof window !== 'undefined' ? window : globalThis);

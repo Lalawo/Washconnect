@@ -1,0 +1,13 @@
+/* Màn hình đầu khoang: tài xế nhìn từ trong xe, một màu và một việc cần làm. */
+body{background:#0c1112}
+#bay{flex:1;display:flex}
+.sign{flex:1;display:grid;grid-template-rows:auto minmax(0,1fr) auto;min-height:100vh;min-height:100dvh;color:#fff;background:#0c1112}
+.sign header,.sign footer{display:flex;align-items:center;justify-content:space-between;gap:3vmin;padding:3vmin 4vmin;font-size:clamp(18px,4vmin,54px);font-weight:700}
+.sign header span{font:700 1.3em/1 var(--num)}.sign footer{min-height:16vmin}
+.sign .say{display:flex;align-items:center;gap:6vmin;padding:0 4vmin}.sign h1{font:700 min(24vmin,17vw)/.92 var(--num);letter-spacing:0}.sign .say p{font-size:clamp(20px,5vmin,70px);font-weight:700;line-height:1.25;margin-top:4vmin}
+.sign .mark2{flex:none;width:34vmin;height:34vmin}.sign .plate{font-size:clamp(36px,11vmin,150px)}.sign .so{font:700 clamp(40px,13vmin,170px)/.9 var(--num)}
+.sign .time{font:700 min(40vmin,30vw)/.85 var(--num);font-variant-numeric:tabular-nums}
+.go{background:#00753b}.stop{background:#b9132b}.hold{background:var(--yel);color:#121a1b}
+.sign .bar{height:3vmin;background:#0004;margin:0}.sign .bar i{background:#fff}
+.setup h1{color:#fff}
+@media (orientation:portrait){.sign .say{flex-direction:column;align-items:flex-start;justify-content:center}.sign h1{font-size:23vw}.sign .time{font-size:42vw}.sign .mark2{width:44vw;height:44vw}.sign footer{flex-wrap:wrap}}

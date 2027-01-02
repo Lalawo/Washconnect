@@ -16,6 +16,11 @@ export interface DeviceWashPackage {
      * @nullable
      */
   workflowCode: string | null;
+  /**
+     * Photo of the package from the service catalog (https)
+     * @nullable
+     */
+  imageUrl: string | null;
   name: string;
   description: string;
   vehicleType: DeviceWashPackageVehicleType;

@@ -26,6 +26,8 @@ export interface DeviceAnprDetection {
      * @nullable
      */
   vehicleCategory?: string | null;
+  /** The camera sent a picture: GET /device/anpr/events/{eventId}/photo */
+  hasPhoto: boolean;
   /** @nullable */
   vehicle: DeviceAnprDetectionVehicle;
   /** @nullable */

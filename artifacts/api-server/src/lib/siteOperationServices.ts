@@ -12,6 +12,9 @@ function modeOf(model: { modelCode: string; operatingMethod: string; category: s
   return "manual";
 }
 
+/** Code of a branch service made from a platform catalog code. */
+export const operationServiceCode = (code: string) => code.toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+
 /**
  * Builds the branch-level operational service list (used by check-in, order
  * confirmation and pricing at the counter) from the site configuration:
@@ -41,7 +44,7 @@ export async function syncSiteOperationServices(branchId: number) {
     for (const [index, service] of services.entries()) {
       const price = prices.find((record) => record.catalogItemId === service.id);
       if (!price) continue;
-      const code = service.code.toLowerCase().replace(/[^a-z0-9-]+/g, "-");
+      const code = operationServiceCode(service.code);
       offered.push(code);
       const values = {
         name: service.name,

@@ -134,6 +134,11 @@ test("the station is configured in one place and kiosks follow it", async () => 
   assert.equal((await staff(url, "GET", undefined, "customer")).status, 403);
   const saved = await staff(url, "PUT", settings());
   assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  const photos = { welcome: "https://example.com/tram.jpg", motorcycle: "", car: "", commercial: "" };
+  assert.equal((await staff(url, "PUT", { ...settings(), photos: { ...photos, car: "javascript:alert(1)" } })).status, 422);
+  assert.deepEqual((await staff(url, "PUT", { ...settings(), photos })).body.photos, photos);
+  assert.deepEqual((await staff(url, "PUT", settings())).body.photos, photos, "an older page that does not send photos keeps them");
+  assert.deepEqual((await as("k1", "/config")).body.station.photos, photos);
   assert.deepEqual(saved.body.kiosks.map((item: { mode: string; laneCode: string }) => [item.mode, item.laneCode]), [["shared", "L1"], ["shared", "L2"]]);
   assert.deepEqual(saved.body.bays.map((item: { sharedQueue: boolean }) => item.sharedQueue), [true, true, false]);
   assert.deepEqual(saved.body.packages.find((item: { code: string }) => item.code === PLUS).vehicleTypes, ["car"]);

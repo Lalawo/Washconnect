@@ -639,6 +639,15 @@
     return S;
   }
 
-  const api = { Station, fresh, seeded, GROUPS, METHODS, STATUS, ROLES, SAMPLES, PAID_ACTIVE, PAY_MS, FOUND_MS, IDLE_MS, tone, title, plateOk, plateText, maskName, key, clone };
+  let build = '';
+  /** Màn hình ở trạm mở suốt ngày: hỏi xem Washconnect đã có bản mới của các tệp đang dùng chưa. Không hỏi được thì coi như chưa có. */
+  async function newer() {
+    const files = [location.pathname, ...[...document.querySelectorAll('script[src],link[rel=stylesheet]')].map((x) => x.src || x.href)];
+    const tags = await Promise.all(files.map(async (u) => { const r = await fetch(u, { method: 'HEAD', cache: 'no-store' }); if (!r.ok) throw new Error(u); return r.headers.get('etag') || r.headers.get('last-modified') || ''; })).catch(() => null);
+    if (!tags) return false;
+    const now = tags.join('|'), changed = !!build && build !== now; build = now; return changed;
+  }
+
+  const api = { Station, fresh, seeded, GROUPS, METHODS, STATUS, ROLES, SAMPLES, PAID_ACTIVE, PAY_MS, FOUND_MS, IDLE_MS, tone, title, plateOk, plateText, maskName, key, clone, newer };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof window !== 'undefined' ? window : null);

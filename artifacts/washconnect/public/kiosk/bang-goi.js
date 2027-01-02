@@ -32,7 +32,7 @@
     return `<div class="top"><b>${esc(data.stationName)}</b>${off ? '<span class="off" role="status">Mất kết nối, đang thử lại</span>' : ''}${sound || !window.speechSynthesis ? '' : '<button type="button" data-a="sound">Bật loa gọi số</button>'}<span>${new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</span></div>
       <div class="cols"><div class="bays${data.bays.length > 3 ? ' two' : ''}">${data.bays.map((b) => {
         const e = at(b), s = e ? e.state : b.status, fresh = e && Date.now() - heard.get(e.visitId + e.calledAt) < FRESH_MS;
-        return `<section class="bay ${s}${fresh ? ' fresh' : ''}"><h2>${esc(b.name)}</h2>${e ? `<p class="so">${esc(e.ticket)}</p><p class="pl">${esc(plate(e.plateNumber))}</p>` : ''}<p class="st">${{ called: 'Mời xe vào', washing: 'Đang rửa', free: 'Đang trống', stopped: 'Tạm ngưng' }[s]}</p></section>`;
+        return `<section class="bay ${s}${fresh ? ' fresh' : ''}"><h2>${esc(b.name)}</h2>${e ? `<p class="so">${esc(e.ticket)}</p>${e.plateNumber ? `<p class="plate">${esc(plate(e.plateNumber))}</p>` : ''}` : ''}<p class="st">${{ called: 'Mời xe vào', washing: 'Đang rửa', free: 'Đang trống', stopped: 'Tạm ngưng' }[s]}</p></section>`;
       }).join('') || '<p class="top">Trạm chưa có khoang nào nhận xe từ hàng chờ chung.</p>'}</div>
       <section class="wait"><h2>Xe đang chờ</h2>${wait.length ? `<ol>${wait.slice(0, 9).map((e) => `<li><b>${esc(e.ticket)}</b><span class="pl">${esc(plate(e.plateNumber))}</span><span>${e.etaMinutes ? `khoảng ${e.etaMinutes} phút` : ''}</span></li>`).join('')}</ol>${wait.length > 9 ? `<p>Và ${wait.length - 9} xe nữa</p>` : ''}` : '<p class="none">Chưa có xe nào chờ.</p>'}${held.length ? `<h2 style="margin-top:2vh">Mời gặp nhân viên</h2><p>${held.map((e) => esc(e.ticket)).join(', ')}</p>` : ''}<p class="how">Tới số của mình, mời quý khách cho xe vào khoang trong 3 phút. Lỡ lượt, xe được mời lại thêm một lần.</p></section></div>`;
   }
@@ -47,4 +47,5 @@
     render(); setTimeout(run, off ? 6000 : 2500);
   }
   render(); run(); setInterval(() => { if (key) render(); }, 1000);
+  Core.newer(); setInterval(async () => { if (await Core.newer()) location.reload(); }, 300000);
 })();

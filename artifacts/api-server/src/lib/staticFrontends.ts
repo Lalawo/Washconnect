@@ -43,6 +43,10 @@ export function mountStaticFrontends(app: Express) {
   app.get("/kiosk/bang-goi", (_req, res) => {
     res.redirect(302, "/washconnect/kiosk/bang-goi.html");
   });
+  app.get("/kiosk/dau-khoang", (req, res) => {
+    const bay = typeof req.query.bay === "string" ? `?bay=${encodeURIComponent(req.query.bay)}` : "";
+    res.redirect(302, `/washconnect/kiosk/dau-khoang.html${bay}`);
+  });
   app.use("/washconnect", express.static(washConnectRoot, staticOptions));
   app.use(express.static(smartWashRoot, staticOptions));
 

@@ -34,6 +34,8 @@ import {
   washServicesTable,
   washVisitStatusHistoriesTable,
   washVisitsTable,
+  serviceCatalogItemsTable,
+  serviceMasterDetailsTable,
 } from "@workspace/db";
 import deviceApiRouter, { setSiteGateForTests } from "../src/routes/deviceApi";
 import { formatDeviceToken, hashDeviceSecret, newDeviceSecret, tokenPrefix } from "../src/lib/deviceTokens";
@@ -707,6 +709,39 @@ test("a package can be limited to some vehicle types, and the kiosk can call sta
   assert.equal(help.body.results[0].status, "accepted");
 });
 
+test("photos: the newest car picture of a camera, package photo from the catalog, station photos", async () => {
+  const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(`car ${runId}`)]);
+  const read = async (n: number, photo?: string) => (await call("/api/device/anpr/events", {
+    method: "POST", body: { externalEventId: `photo-${runId}-${n}`, rawPlate: `51F${20000 + n}`, confidence: 97, capturedAt: new Date().toISOString(), ...(photo ? { photo } : {}) },
+  })).body as { eventId: string; hasPhoto: boolean };
+  const picture = (id: string, auth = token) => fetch(`${baseUrl}/api/device/anpr/events/${id}/photo`, { headers: { authorization: `Bearer ${auth}` } });
+  const first = await read(1, jpeg.toString("base64"));
+  assert.equal(first.hasPhoto, true);
+  const shown = await picture(first.eventId);
+  assert.equal(shown.headers.get("content-type"), "image/jpeg");
+  assert.equal(shown.headers.get("cache-control"), "no-store");
+  assert.deepEqual(Buffer.from(await shown.arrayBuffer()), jpeg);
+  assert.equal((await call("/api/device/anpr/latest")).body.detection.hasPhoto, true);
+  assert.equal((await picture(first.eventId, "wcd_x")).status, 401);
+
+  const second = await read(2, Buffer.from("<svg onload=alert(1)>").toString("base64"));
+  assert.equal(second.hasPhoto, false, "only a JPEG is kept, the plate read itself still counts");
+  assert.equal((await picture(first.eventId)).status, 404, "the picture of the car before is dropped");
+  assert.equal((await call("/api/device/anpr/latest")).body.detection.hasPhoto, false);
+
+  const code = `BASIC_${runId}`;
+  const [item] = await db.insert(serviceCatalogItemsTable).values({ code, itemType: "service", name: "Rửa cơ bản" }).returning();
+  await db.insert(serviceMasterDetailsTable).values({ catalogItemId: item!.id, imageUrl: "http://example.com/plain.jpg" });
+  const config = async () => (await call("/api/device/config")).body;
+  const plain = await config();
+  assert.equal(plain.packages[0].imageUrl, null, "the kiosk page cannot show a picture that is not https");
+  await db.update(serviceMasterDetailsTable).set({ imageUrl: "https://example.com/basic.jpg" }).where(eq(serviceMasterDetailsTable.catalogItemId, item!.id));
+  const withPhoto = await config();
+  assert.equal(withPhoto.packages[0].imageUrl, "https://example.com/basic.jpg");
+  assert.notEqual(withPhoto.configVersion, plain.configVersion, "kiosks notice a new photo");
+  assert.deepEqual(withPhoto.station.photos, { welcome: "", motorcycle: "", car: "", commercial: "" });
+});
+
 // ----- kiosk web app (artifacts/washconnect/public/kiosk) against the real device API -----
 
 type WebKiosk = {
@@ -905,6 +940,110 @@ test("kiosk web: cancel, late money, lost network and staff closing the visit", 
   await kiosk.heartbeat();
   const [handled] = await db.select().from(machineCommandsTable).where(eq(machineCommandsTable.id, command!.id));
   assert.equal(handled!.status, "rejected");
+});
+
+test("machine link: the machine starts, times and ends the wash; kiosk, bay screen and server show the same", async () => {
+  const [before] = await db.select().from(devicesTable).where(eq(devicesTable.id, deviceId));
+  const configuration = before!.configuration as { kiosk: Record<string, unknown> };
+  await db.update(devicesTable).set({ configuration: { ...configuration, kiosk: { ...configuration.kiosk, machineLink: true } }, lastOnline: null, status: "offline", updatedAt: new Date() }).where(eq(devicesTable.id, deviceId));
+  const machine = (status: string) => call("/api/device/heartbeat", { method: "POST", body: { status, softwareVersion: "plc-gateway 1.0" } });
+  const bay = async () => (await call("/api/device/bay")).body;
+
+  // The kiosk screen alone does not make the station sellable: the machine has to be there.
+  assert.equal((await call("/api/device/config")).body.saleDisabledReason, "MACHINE_OFFLINE");
+  const { kiosk } = await webKiosk();
+  const k = kiosk.k;
+  assert.equal(k.paused, true);
+  await kiosk.heartbeat();
+  assert.equal((await bay()).bay.status, "stopped", "a heartbeat of the screen does not count as the machine");
+  assert.equal((await machine("online")).body.machineStatus, "online");
+  await kiosk.loadConfig();
+  assert.equal(k.paused, false);
+  assert.equal((await bay()).bay.status, "free");
+
+  const buy = async (plate: string, id: number) => {
+    await cameraReads(plate);
+    assert.equal(await kiosk.watchCamera(false), true);
+    kiosk.tick(1500);
+    kiosk.confirmPlate("K01");
+    (kiosk as unknown as { skipJoin(c: string): void }).skipJoin("K01");
+    kiosk.pick("K01", `BASIC_${runId}`);
+    kiosk.toOrder("K01");
+    await kiosk.choose("K01", "QR");
+    const order = kiosk.orderOf(k.sid)!;
+    await sepay(order.code, 50000, id);
+    await kiosk.watchPayment(false);
+    kiosk.tick(3000);
+    return order;
+  };
+  const digits = String(10000 + Math.floor(Math.random() * 89999));
+  const first = await buy(`64A${digits}`, Number(`84${Date.now() % 1e8}`));
+  let view = await bay();
+  assert.equal(view.bay.status, "called");
+  assert.equal(view.current.visitId, first.visit);
+  assert.equal(view.current.programId, 3);
+  assert.equal(view.current.startRequestedAt, null);
+
+  // Pressing start only asks. Nothing is washing until the machine says so.
+  assert.equal(kiosk.start("M01"), true);
+  assert.equal(kiosk.start("M01"), false, "one request is enough");
+  await kiosk.flushOut();
+  assert.equal(first.status, "ASSIGNED");
+  view = await bay();
+  assert.ok(view.current.startRequestedAt);
+  assert.equal(view.current.state, "called");
+  await postEvents(event("wash.started", first.visit));
+  await kiosk.watchVisit();
+  assert.equal(first.status, "IN_PROGRESS");
+  await postEvents(event("wash.progress", first.visit, { remainingSeconds: 90 }));
+  await kiosk.watchVisit();
+  const washes = (kiosk.S as unknown as { washes: Array<{ left: number }> }).washes;
+  assert.ok(Math.abs(washes.at(-1)!.left - 90_000) <= 2000);
+  assert.ok(Math.abs((await bay()).current.remainingSeconds - 90) <= 2);
+  kiosk.tick(200_000);
+  await kiosk.flushOut();
+  assert.equal(first.status, "IN_PROGRESS", "the kiosk timer never ends a wash of a linked machine");
+  await postEvents(event("wash.completed", first.visit));
+  await kiosk.watchVisit();
+  assert.equal(first.status, "COMPLETED");
+  view = await bay();
+  assert.equal(view.current, null);
+  assert.equal(view.last.outcome, "completed");
+  for (let i = 0; i < 6; i++) kiosk.tick(5000);
+  assert.equal(k.step, "welcome");
+
+  // The machine fails: the customer sees it at once, and the money is kept for them.
+  const second = await buy(`65A${digits}`, Number(`85${Date.now() % 1e8}`));
+  kiosk.start("M01");
+  await kiosk.flushOut();
+  await postEvents(event("wash.started", second.visit));
+  await kiosk.watchVisit();
+  await postEvents(event("wash.faulted", second.visit));
+  await kiosk.watchVisit();
+  assert.equal(second.status, "DEVICE_ERROR");
+  assert.equal(k.step, "follow");
+  assert.equal((await db.select().from(kioskCreditsTable).where(eq(kioskCreditsTable.visitId, second.visit))).length, 1);
+  await machine("online");
+  kiosk.tick(91_000);
+  await kiosk.heartbeat();
+  assert.equal(k.step, "welcome");
+  assert.equal(kiosk.m.status, "idle");
+  await machine("error");
+  assert.equal((await call("/api/device/config")).body.saleEnabled, false, "a faulty machine sells nothing");
+  await db.update(devicesTable).set({ configuration, updatedAt: new Date() }).where(eq(devicesTable.id, deviceId));
+});
+
+test("kiosk web: a wrong kiosk clock does not reach the records", async () => {
+  await call("/api/device/heartbeat", { method: "POST", body: { status: "online" } });
+  const { kiosk } = await webKiosk();
+  await kiosk.heartbeat();
+  const own = kiosk as unknown as { setClock(server: string, sentAt: number): void; serverNow: number; skew: number };
+  own.setClock(new Date(Date.now() + 3 * 3600_000).toISOString(), Date.now());
+  assert.ok(Math.abs(own.skew - 3 * 3600_000) < 2000);
+  kiosk.help("K01");
+  const sent = (kiosk.S.outbox.at(-1) as unknown as { body: { events: Array<{ occurredAt: string }> } }).body.events[0]!.occurredAt;
+  assert.ok(Math.abs(Date.parse(sent) - own.serverNow) < 2000);
+  await kiosk.flushOut();
 });
 
 test("revoked credential is refused (runs last)", async () => {

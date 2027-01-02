@@ -47,6 +47,11 @@ export interface DeviceVisit {
   createdAt: Date;
   /** @nullable */
   startedAt: Date | null;
+  /**
+     * While washing: seconds left, the same number every screen counts from
+     * @nullable
+     */
+  remainingSeconds?: number | null;
   /** @nullable */
   exitedAt: Date | null;
   /**

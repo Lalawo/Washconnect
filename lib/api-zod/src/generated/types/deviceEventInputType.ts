@@ -21,6 +21,8 @@ export const DeviceEventInputType = {
   washcompleted: 'wash.completed',
   washfaulted: 'wash.faulted',
   washabandoned: 'wash.abandoned',
+  washstart_requested: 'wash.start_requested',
+  washstop_requested: 'wash.stop_requested',
   machineerror: 'machine.error',
   machineestop: 'machine.estop',
   machinerecovered: 'machine.recovered',

@@ -7,9 +7,13 @@
  */
 import type { DeviceKioskConfigStationBaysItem } from './deviceKioskConfigStationBaysItem';
 import type { DeviceKioskConfigStationMode } from './deviceKioskConfigStationMode';
+import type { StationPhotos } from './stationPhotos';
 
 export type DeviceKioskConfigStation = {
+  photos: StationPhotos;
   mode: DeviceKioskConfigStationMode;
+  /** The machine controller reports start and end */
+  machineLink: boolean;
   /** @nullable */
   laneCode: string | null;
   /** Bays a shared kiosk sells for; empty for a kiosk with its own bay */

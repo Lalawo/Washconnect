@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, getTableColumns, gt, inArray, isNotNull, isNull, lt, max, ne, notInArray, or, sql, type SQL } from "drizzle-orm";
 import {
   anprEventsTable,
   anprReviewDecisionsTable,
@@ -18,6 +18,8 @@ import {
   paymentIntentsTable,
   paymentWebhookEventsTable,
   membershipsTable,
+  serviceCatalogItemsTable,
+  serviceMasterDetailsTable,
   usersTable,
   vehiclePlateHistoryTable,
   vehicleCustomerLinksTable,
@@ -38,6 +40,7 @@ import {
   DeviceAckCommandBody,
   DeviceAnprEventBody,
   DeviceAnprLatestQueryParams,
+  DeviceAnprPhotoParams,
   DeviceVehicleLookupQueryParams,
   DeviceCancelVisitBody,
   DeviceCreatePaymentIntentBody,
@@ -48,7 +51,7 @@ import {
 import { bankLabel, readBankQr, transferContentForVisit, vietQrImageUrl, vietQrPayload, type BankQrConfig } from "../lib/bankQr";
 import { parseDeviceToken, secretMatches } from "../lib/deviceTokens";
 import { siteCanOperate } from "../lib/siteLaunchApproval";
-import { syncSiteOperationServices } from "../lib/siteOperationServices";
+import { operationServiceCode, syncSiteOperationServices } from "../lib/siteOperationServices";
 import { applyCashInserted, applyIncomingPayment, creditUnusedCash } from "../lib/kioskPayments";
 import {
   applyOutcome,
@@ -85,7 +88,9 @@ import {
   VEHICLE_TYPES,
   type SharedBay,
   isKiosk,
+  ticketLabel,
 } from "../lib/stationQueue";
+import { silentDevices } from "../lib/deviceConnection";
 import { logger } from "../lib/logger";
 import {
   isBankProvider,
@@ -175,9 +180,25 @@ type KioskSettings = {
   shared: boolean;
   /** Entry lane of a shared kiosk; a camera with the same laneCode feeds it. */
   laneCode: string;
+  /** Single kiosks: the machine controller reports start, progress and end with its own credential of this device. */
+  machineLink: boolean;
   /** Station rule: vehicle types a package is sold for. Packages not listed are sold for every type they have a price for. */
   packageVehicleTypes: Record<string, unknown>;
+  photos: StationPhotos;
 };
+
+/** Photos a station shows on its kiosks: the welcome screen and one per vehicle type. Empty means the kiosk's own drawing or stock photo. */
+export const PHOTO_SLOTS = ["welcome", "motorcycle", "car", "commercial"] as const;
+export type StationPhotos = Record<(typeof PHOTO_SLOTS)[number], string>;
+/** The kiosk page is served over https, so a photo address must be too. */
+export function photoUrl(value: unknown): string {
+  if (typeof value !== "string" || value.length > 1000) return "";
+  try { return new URL(value.trim()).protocol === "https:" ? value.trim() : ""; } catch { return ""; }
+}
+function readPhotos(value: unknown): StationPhotos {
+  const saved = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+  return { welcome: photoUrl(saved.welcome), motorcycle: photoUrl(saved.motorcycle), car: photoUrl(saved.car), commercial: photoUrl(saved.commercial) };
+}
 
 type OwnerInfoMode = "off" | "optional" | "required";
 
@@ -210,7 +231,9 @@ export function kioskSettings(device: Device): KioskSettings {
     washModel: kiosk.washModel,
     ownerInfo: kiosk.ownerInfo === "off" || kiosk.ownerInfo === "optional" ? kiosk.ownerInfo : "required",
     shared: kiosk.mode === "shared",
+    machineLink: kiosk.mode !== "shared" && kiosk.machineLink === true,
     packageVehicleTypes: kiosk.packageVehicleTypes && typeof kiosk.packageVehicleTypes === "object" ? kiosk.packageVehicleTypes as Record<string, unknown> : {},
+    photos: readPhotos(kiosk.photos),
     laneCode: typeof kiosk.laneCode === "string" ? kiosk.laneCode.trim().slice(0, 30) : "",
   };
 }
@@ -243,6 +266,7 @@ type DevicePackage = {
   sortOrder: number;
   options: Array<{ code: string; name: string; price: number; bit: number }>;
   workflowCode: string | null;
+  imageUrl: string | null;
 };
 
 type DeviceContext = {
@@ -288,6 +312,11 @@ export async function loadCatalog(branchId: number, settings: KioskSettings, mod
     const existing = byCode.get(service.code);
     if (!existing || (existing.branchId !== branchId && service.branchId === branchId)) byCode.set(service.code, service);
   }
+  // Photos are kept on the platform service catalog; a branch service carries the catalog code in lower case.
+  const pictures = await db.select({ code: serviceCatalogItemsTable.code, imageUrl: serviceMasterDetailsTable.imageUrl }).from(serviceMasterDetailsTable)
+    .innerJoin(serviceCatalogItemsTable, eq(serviceCatalogItemsTable.id, serviceMasterDetailsTable.catalogItemId))
+    .where(ne(serviceMasterDetailsTable.imageUrl, ""));
+  const pictureOf = new Map(pictures.map((item) => [operationServiceCode(item.code), photoUrl(item.imageUrl)]));
   const packages: DevicePackage[] = [];
   for (const vehicleType of settings.vehicleTypes) {
     const options = Object.entries(settings.options).flatMap(([code, { bit }]) => {
@@ -317,11 +346,20 @@ export async function loadCatalog(branchId: number, settings: KioskSettings, mod
         sortOrder: service.sortOrder,
         options,
         workflowCode: typeof meta.workflowCode === "string" && meta.workflowCode ? meta.workflowCode : null,
+        imageUrl: pictureOf.get(operationServiceCode(service.code)) || null,
       });
     }
   }
   return packages;
 }
+
+/** With machineLink the stored status and lastOnline come from the machine controller only, never from the kiosk screen. */
+const MACHINE_SILENT_MS = 90_000;
+function linkedMachineStatus(device: Device): "online" | "offline" | "error" {
+  if (!device.lastOnline || Date.now() - device.lastOnline.getTime() > MACHINE_SILENT_MS) return "offline";
+  return device.status === "online" ? "online" : device.status === "offline" ? "offline" : "error";
+}
+const isKioskScreen = (softwareVersion: string | null | undefined) => Boolean(softwareVersion?.startsWith("kiosk-web"));
 
 async function loadDeviceContext(device: Device): Promise<DeviceContext> {
   const settings = kioskSettings(device);
@@ -354,6 +392,7 @@ async function loadDeviceContext(device: Device): Promise<DeviceContext> {
   else if (!settings.shared && !bay) reason = "NO_BAY";
   else if (bay && bay.status !== "active") reason = "BAY_NOT_ACTIVE";
   else if (settings.salesPaused) reason = "SALES_PAUSED";
+  else if (settings.machineLink && linkedMachineStatus(device) !== "online") reason = "MACHINE_OFFLINE";
   else if (!bank && !walletMethods.length && !cashEnabled) reason = "PAYMENT_NOT_CONFIGURED";
   else if (!packages.length) reason = "NO_PACKAGES";
   else if (!await siteOperating(location.id)) reason = "SITE_NOT_OPERATING";
@@ -518,6 +557,13 @@ async function queueView(session: MachineSession) {
   } : null;
 }
 
+/** Seconds left as the machine last reported, else the planned time minus what has passed. Every screen counts from this. */
+function remainingOf({ status, startedAt, plannedSeconds, remainingSeconds, updatedAt }: MachineSession, now: Date) {
+  if (status !== "washing" || !startedAt) return null;
+  const [seconds, since] = remainingSeconds === null ? [plannedSeconds, startedAt] : [remainingSeconds, updatedAt];
+  return seconds === null ? null : Math.max(0, Math.round(seconds - (now.getTime() - since.getTime()) / 1000));
+}
+
 async function deviceVisitView(deviceId: number, visitId: number) {
   const row = await loadSessionRows(deviceId, visitId);
   if (!row) return null;
@@ -554,6 +600,7 @@ async function deviceVisitView(deviceId: number, visitId: number) {
     payment: await paymentView(session, visit, amount, order),
     createdAt: session.createdAt.toISOString(),
     startedAt: session.startedAt?.toISOString() ?? null,
+    remainingSeconds: remainingOf(session, now),
     exitedAt: visit.exitedAt?.toISOString() ?? null,
     queue: await queueView(session),
   };
@@ -680,6 +727,8 @@ deviceRouter.get("/config", async (req, res): Promise<void> => {
     station: {
       mode: context.settings.shared ? "shared" : "single",
       laneCode: context.settings.laneCode || null,
+      machineLink: context.settings.machineLink,
+      photos: context.settings.photos,
       bays: context.stationBays.map((item) => ({
         code: item.code,
         name: item.name,
@@ -717,14 +766,16 @@ deviceRouter.post("/heartbeat", async (req, res): Promise<void> => {
   }
   const device = currentDevice(res);
   const body = parsed.data;
-  const nextStatus = body.status === "busy" ? "online" : body.status;
+  const settings = kioskSettings(device);
+  const screenOnly = settings.machineLink && isKioskScreen(body.softwareVersion);
+  const nextStatus = screenOnly ? device.status : body.status === "busy" ? "online" : body.status;
   const metrics = (body.metrics ?? {}) as Record<string, unknown>;
   const numeric = (value: unknown, max: number) => {
     const number = Number(value);
     return Number.isFinite(number) && Math.abs(number) < max ? number.toFixed(2) : undefined;
   };
   const now = new Date();
-  await db.update(devicesTable).set({
+  if (!screenOnly) await db.update(devicesTable).set({
     status: nextStatus,
     lastOnline: now,
     firmwareVersion: body.firmwareVersion ?? body.softwareVersion ?? undefined,
@@ -745,8 +796,8 @@ deviceRouter.post("/heartbeat", async (req, res): Promise<void> => {
   const cached = heartbeatCache.get(device.id);
   let summary = cached && cached.expiresAt > Date.now() ? cached : null;
   if (!summary) {
-    const context = await loadDeviceContext({ ...device, status: nextStatus });
-    summary = { configVersion: context.configVersion, saleEnabled: context.saleEnabled, expiresAt: Date.now() + 30_000 };
+    const context = await loadDeviceContext(screenOnly ? device : { ...device, status: nextStatus, lastOnline: now });
+    summary = { configVersion: context.configVersion, saleEnabled: context.saleEnabled, expiresAt: Date.now() + 8_000 };
     heartbeatCache.set(device.id, summary);
   }
   const [pending] = await db.select({ count: sql<number>`count(*)::int` }).from(machineCommandsTable).where(and(
@@ -759,6 +810,7 @@ deviceRouter.post("/heartbeat", async (req, res): Promise<void> => {
     configVersion: summary.configVersion,
     pendingCommands: pending?.count ?? 0,
     saleEnabled: summary.saleEnabled,
+    machineStatus: settings.machineLink ? linkedMachineStatus(screenOnly ? device : { ...device, status: nextStatus, lastOnline: now }) : null,
   });
 });
 
@@ -1156,6 +1208,7 @@ async function detectionView(event: AnprEventRow, device: Device) {
     direction: anprInput(event).direction === "exit" ? "exit" as const : "entry" as const,
     needsConfirmation: confidence < confirmThreshold(device.configuration),
     vehicleCategory: anprInput(event).vehicleCategory ?? null,
+    hasPhoto: Boolean(event.payload?.photo),
     ...await vehicleView(match, device),
   };
 }
@@ -1221,6 +1274,9 @@ async function recordExit(event: AnprEventRow, device: Device) {
   });
 }
 
+/** A picture that is not a JPEG is left out; the plate read itself is still kept. */
+const isJpeg = (photo: string) => Buffer.from(photo.slice(0, 8), "base64").subarray(0, 3).equals(Buffer.from([0xff, 0xd8, 0xff]));
+
 deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
   const parsed = DeviceAnprEventBody.safeParse(req.body);
   if (!parsed.success) {
@@ -1274,11 +1330,18 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
     const settings = kioskSettings(item);
     return item.id === device.id || item.id === bay?.machineId || (settings.shared && Boolean(laneCode) && settings.laneCode === laneCode);
   });
+  const photo = body.photo && isJpeg(body.photo) ? body.photo : null;
   const match = await matchVehicle(db, key);
   const rawPlate = body.rawPlate.trim().toUpperCase().replace(/\s+/g, " ").slice(0, 20);
   let event: AnprEventRow;
   try {
     event = await db.transaction(async (tx) => {
+      // Only the car now at the camera needs its picture: the earlier ones of this camera are dropped.
+      await tx.update(anprEventsTable).set({ payload: sql`${anprEventsTable.payload} - 'photo'` }).where(and(
+        eq(anprEventsTable.locationId, locationId),
+        sql`${anprEventsTable.payload}->'input'->>'deviceId' = ${String(device.id)}`,
+        sql`jsonb_exists(${anprEventsTable.payload}, 'photo')`,
+      ));
       const [created] = await tx.insert(anprEventsTable).values({
         locationId: locationId,
         laneId: lane?.id ?? null,
@@ -1292,6 +1355,7 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
           adapterLabel: `kiosk:${device.id}`,
           demoOnly: false,
           input: { deviceId: device.id, bayId: bay?.id ?? null, laneCode, direction, vehicleCategory: body.vehicleCategory ?? null },
+          ...(photo ? { photo } : {}),
         },
       }).returning();
       await tx.insert(vehicleRecognitionResultsTable).values({
@@ -1344,7 +1408,9 @@ deviceRouter.get("/anpr/latest", async (req, res): Promise<void> => {
   }
   const maxAge = parsed.data.maxAgeSeconds ?? ANPR_LATEST_DEFAULT_SECONDS;
   const since = new Date(Date.now() - maxAge * 1000);
-  const [row] = await db.select({ event: anprEventsTable }).from(anprEventsTable)
+  // The kiosk asks every second or two: tell it that a picture exists, do not read the picture each time.
+  const payload = sql<AnprEventRow["payload"]>`case when jsonb_exists(${anprEventsTable.payload}, 'photo') then jsonb_set(${anprEventsTable.payload}, '{photo}', '"1"') else ${anprEventsTable.payload} end`;
+  const [row] = await db.select({ event: { ...getTableColumns(anprEventsTable), payload } }).from(anprEventsTable)
     .leftJoin(washVisitsTable, eq(washVisitsTable.anprEventId, anprEventsTable.id))
     .where(and(
       eq(anprEventsTable.locationId, locationId),
@@ -1357,6 +1423,29 @@ deviceRouter.get("/anpr/latest", async (req, res): Promise<void> => {
     .orderBy(desc(anprEventsTable.capturedAt))
     .limit(1);
   res.json({ detection: row ? await detectionView(row.event, device) : null });
+});
+
+deviceRouter.get("/anpr/events/:eventId/photo", async (req, res): Promise<void> => {
+  const parsed = DeviceAnprPhotoParams.safeParse(req.params);
+  if (!parsed.success) {
+    fail(res, 400, "INVALID_ID", "Mã lần đọc không hợp lệ.");
+    return;
+  }
+  const device = currentDevice(res);
+  const [bay] = await db.select({ id: locationBaysTable.id }).from(locationBaysTable).where(eq(locationBaysTable.machineId, device.id)).limit(1);
+  const [row] = await db.select({ payload: anprEventsTable.payload }).from(anprEventsTable)
+    .innerJoin(locationsTable, eq(locationsTable.id, anprEventsTable.locationId))
+    .where(and(
+      eq(anprEventsTable.id, parsed.data.eventId),
+      eq(locationsTable.legacyBranchId, device.branchId),
+      anprForKiosk(device, kioskSettings(device), bay?.id ?? null),
+    )).limit(1);
+  if (!row?.payload.photo) {
+    fail(res, 404, "NO_PHOTO", "Lần đọc này không có ảnh xe.");
+    return;
+  }
+  res.setHeader("Cache-Control", "no-store");
+  res.type("image/jpeg").send(Buffer.from(row.payload.photo, "base64"));
 });
 
 deviceRouter.get("/vehicles/lookup", async (req, res): Promise<void> => {
@@ -1573,6 +1662,8 @@ type EventInput = ReturnType<typeof DevicePostEventsBody.parse>["events"][number
 type EventResult = { eventId: string; status: "accepted" | "duplicate" | "rejected"; error: string | null };
 
 const EVENT_MESSAGES: Record<string, string> = {
+  "wash.start_requested": "Khách bấm bắt đầu rửa, chờ máy chạy.",
+  "wash.stop_requested": "Khách bấm rửa xong, chờ máy dừng.",
   "wash.started": "Máy bắt đầu rửa.",
   "wash.progress": "Cập nhật tiến trình rửa.",
   "wash.completed": "Máy báo rửa xong.",
@@ -1912,6 +2003,90 @@ deviceRouter.get("/queue", async (_req, res): Promise<void> => {
   res.json({ serverTime, stationName: location?.name ?? "", entries: view, bays: bays.map(({ id: _id, ...item }) => item), current: view[current] ?? null });
 });
 
+const BAY_LAST_MS = 2 * 60 * 1000;
+
+/** One bay, for its machine controller and the screen over its door. Same answer for single-kiosk and shared-queue stations. */
+deviceRouter.get("/bay", async (req, res): Promise<void> => {
+  const device = currentDevice(res);
+  const locationId = await deviceLocationId(device);
+  if (!locationId) {
+    fail(res, 409, "NO_LOCATION", "Thiết bị chưa gắn với trạm nào.");
+    return;
+  }
+  await moveQueue(locationId);
+  const rows = await db.select({ bay: locationBaysTable, station: locationsTable.locationName, machine: devicesTable }).from(locationBaysTable)
+    .innerJoin(locationsTable, eq(locationsTable.id, locationBaysTable.locationId))
+    .leftJoin(devicesTable, eq(devicesTable.id, locationBaysTable.machineId))
+    .where(eq(locationBaysTable.locationId, locationId))
+    .orderBy(asc(locationBaysTable.bayCode));
+  const code = typeof req.query.bay === "string" ? req.query.bay : "";
+  const row = code ? rows.find((item) => item.bay.bayCode === code) : rows.find((item) => item.bay.machineId === device.id) ?? (rows.length === 1 ? rows[0] : undefined);
+  const list = rows.map((item) => ({ code: item.bay.bayCode, name: item.bay.bayName }));
+  if (!row) {
+    res.status(404).json({ code: "NO_BAY", error: "Chưa chọn khoang rửa cho màn hình này.", bays: list });
+    return;
+  }
+  const { bay, machine } = row;
+  // A single-kiosk session belongs to the device of the bay; a shared one carries the bay it was called to.
+  const mine = machine
+    ? or(eq(machineSessionsTable.bayId, bay.id), and(eq(machineSessionsTable.deviceId, machine.id), isNull(machineSessionsTable.kioskDeviceId)))
+    : eq(machineSessionsTable.bayId, bay.id);
+  const read = (where: SQL | undefined) => db.select({ session: machineSessionsTable, visit: washVisitsTable }).from(machineSessionsTable)
+    .innerJoin(washVisitsTable, eq(washVisitsTable.id, machineSessionsTable.visitId))
+    .where(and(eq(machineSessionsTable.locationId, locationId), mine, where));
+  const [[open], [ended]] = await Promise.all([
+    read(and(inArray(machineSessionsTable.status, ["paid", "washing"]), notInArray(washVisitsTable.status, ["exited", "handed"]))).orderBy(desc(machineSessionsTable.createdAt)).limit(1),
+    read(and(inArray(machineSessionsTable.status, ["completed", "faulted"]), gt(machineSessionsTable.endedAt, new Date(Date.now() - BAY_LAST_MS)))).orderBy(desc(machineSessionsTable.endedAt)).limit(1),
+  ]);
+  type Visit = typeof washVisitsTable.$inferSelect;
+  const now = new Date();
+  const plate = (visit: Visit) => visit.plateNumber.startsWith("KIOSK-") ? null : visit.detectedPlate ?? visit.plateNumber;
+  const ticket = (session: MachineSession, visit: Visit) => ticketLabel(visit.vehicleType, session.ticketNo) || null;
+  const asked = open && machine
+    ? await db.select({ type: deviceEventsTable.eventType, at: max(deviceEventsTable.createdAt) }).from(deviceEventsTable)
+      .where(and(
+        eq(deviceEventsTable.deviceId, machine.id),
+        inArray(deviceEventsTable.eventType, ["wash.start_requested", "wash.stop_requested"]),
+        gt(deviceEventsTable.createdAt, open.session.createdAt),
+        sql`${deviceEventsTable.details}->>'visitId' = ${String(open.session.visitId)}`,
+      )).groupBy(deviceEventsTable.eventType)
+    : [];
+  const askedAt = (type: string) => asked.find((item) => item.type === type)?.at?.toISOString() ?? null;
+  const linked = machine ? kioskSettings(machine).machineLink : false;
+  const stopped = bay.status !== "active" || !machine || ["error", "maintenance"].includes(machine.status)
+    || (linked ? linkedMachineStatus(machine) !== "online" : (await silentDevices(db, [machine])).has(machine.id));
+  const state = open?.session.status === "washing" ? "washing" as const : "called" as const;
+  res.json({
+    serverTime: now.toISOString(),
+    stationName: row.station,
+    bay: { code: bay.bayCode, name: bay.bayName, washModel: await bayWashModel(db, bay), status: stopped ? "stopped" : open ? state : "free" },
+    bays: list,
+    current: open ? {
+      visitId: open.session.visitId,
+      code: transferContentForVisit(open.session.visitId),
+      ticket: ticket(open.session, open.visit),
+      plateNumber: plate(open.visit),
+      vehicleType: open.visit.vehicleType,
+      state,
+      packageId: open.session.serviceCode,
+      programId: open.session.programId,
+      optionsMask: open.session.optionsMask,
+      calledAt: (open.session.calledAt ?? open.session.paidAt)?.toISOString() ?? null,
+      startRequestedAt: askedAt("wash.start_requested"),
+      stopRequestedAt: askedAt("wash.stop_requested"),
+      startedAt: open.session.startedAt?.toISOString() ?? null,
+      plannedSeconds: open.session.plannedSeconds,
+      remainingSeconds: remainingOf(open.session, now),
+    } : null,
+    last: ended ? {
+      plateNumber: plate(ended.visit),
+      ticket: ticket(ended.session, ended.visit),
+      outcome: ended.session.status as "completed" | "faulted",
+      endedAt: ended.session.endedAt!.toISOString(),
+    } : null,
+  });
+});
+
 // ----- commands -------------------------------------------------------------
 
 export function commandView(command: MachineCommand) {
@@ -2059,6 +2234,7 @@ router.get("/public/washes/:trackId", async (req, res): Promise<void> => {
     lastCall: phase === "called" && session.missedCalls >= MAX_MISSED_CALLS - 1,
     startedAt: session.startedAt?.toISOString() ?? null,
     plannedSeconds: session.plannedSeconds,
+    remainingSeconds: remainingOf(session, now),
     endedAt: session.endedAt?.toISOString() ?? null,
     currentStep: currentStepNo(steps),
     steps: stepViews(steps, now).map((step) => ({ no: step.sequenceNo, name: step.stageName })),

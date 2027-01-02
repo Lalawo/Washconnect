@@ -23,7 +23,7 @@ import { syncSiteOperationServices } from "../lib/siteOperationServices";
 import { bayQueueSettings, isKiosk, lockSessionById, readVehicleTypes, recallToFront, skipCalled, stationQueue } from "../lib/stationQueue";
 import { finishSession } from "../lib/washSessionRunner";
 import { bayWashModel } from "../lib/washWorkflow";
-import { beginWashing, completeWash, EXIT_UNEXPECTED, kioskSettings, moveQueue } from "./deviceApi";
+import { beginWashing, completeWash, EXIT_UNEXPECTED, kioskSettings, moveQueue, photoUrl, PHOTO_SLOTS, type StationPhotos } from "./deviceApi";
 
 /**
  * One place for a station: how each kiosk sells, which bays share the queue, which package suits which vehicle,
@@ -76,6 +76,7 @@ async function stationView(location: typeof locationsTable.$inferSelect, branchI
   const addOns = new Set(kiosks.flatMap((device) => Object.keys(kioskSettings(device).options)));
   const limits = kiosks.map((device) => kioskSettings(device).packageVehicleTypes);
   await moveQueue(location.id);
+  const photos = kiosks.map((device) => kioskSettings(device).photos);
   return {
     locationId: location.id,
     branchId,
@@ -96,6 +97,7 @@ async function stationView(location: typeof locationsTable.$inferSelect, branchI
         vehicleTypes: settings.vehicleTypes,
         ownerInfo: settings.ownerInfo,
         staffCash: settings.cash.staff,
+        machineLink: settings.machineLink,
       };
     }),
     bays: await Promise.all(bays.map(async (bay) => {
@@ -125,6 +127,7 @@ async function stationView(location: typeof locationsTable.$inferSelect, branchI
         vehicleTypes: limit ? readVehicleTypes(limit) : null,
       };
     }),
+    photos: Object.fromEntries(PHOTO_SLOTS.map((slot) => [slot, photos.find((item) => item[slot])?.[slot] ?? ""])) as StationPhotos,
     queue: await stationQueue(location.id),
     singles: await singleBaySessions(location.id),
     attention: await attention(location, branchId),
@@ -223,6 +226,11 @@ router.put("/v1/operations/station", requirePermission("devices.manage"), async 
   const station = await findStation(res, query.data.locationId, "devices.manage");
   if (!station) return;
   const body = parsed.data;
+  const photos = body.photos && Object.fromEntries(PHOTO_SLOTS.map((slot) => [slot, photoUrl(body.photos![slot])]));
+  if (photos && PHOTO_SLOTS.some((slot) => body.photos![slot].trim() && !photos[slot])) {
+    fail(res, 422, "PHOTO_INVALID", "Đường dẫn ảnh phải bắt đầu bằng https://.");
+    return;
+  }
   const problem = await db.transaction(async (tx) => {
     const devices = await tx.select().from(devicesTable).where(eq(devicesTable.branchId, station.branchId)).orderBy(asc(devicesTable.id)).for("update");
     const bays = await tx.select().from(locationBaysTable).where(eq(locationBaysTable.locationId, station.location.id));
@@ -241,7 +249,9 @@ router.put("/v1/operations/station", requirePermission("devices.manage"), async 
         washModel: input.washModel ?? undefined,
         ownerInfo: input.ownerInfo,
         cash: { ...record(kiosk.cash), staff: input.staffCash },
+        ...(input.machineLink === undefined ? {} : { machineLink: input.machineLink }),
         packageVehicleTypes: body.packageVehicleTypes,
+        ...(photos ? { photos } : {}),
       } });
     }
     for (const input of body.bays) {

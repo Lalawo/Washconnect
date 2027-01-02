@@ -21,8 +21,8 @@
     }
     if (d.phase === 'held') return ['bad', `<h1>Mời quý khách gặp nhân viên</h1>${so ? `<div class="num1">${so}</div>` : ''}<p>Trạm đã mời hai lần mà xe chưa vào khoang. Lượt rửa đã trả tiền vẫn còn, nhân viên sẽ xếp lại lượt.</p>`];
     if (d.phase === 'washing') {
-      const sec = (Date.parse(d.startedAt) - now()) / 1000 + (d.plannedSeconds || 0), step = d.steps.length > 1 && d.steps.find((x) => x.no === d.currentStep);
-      return ['', `<h1>Xe đang được rửa ở ${bay}</h1><p>${step ? `Bước ${d.steps.indexOf(step) + 1} trên ${d.steps.length}: <b>${esc(step.name)}</b>. ` : ''}${d.plannedSeconds && sec > 30 ? `Còn khoảng <b>${Math.ceil(sec / 60)} phút</b>.` : d.plannedSeconds ? 'Sắp xong.' : `Bắt đầu lúc ${hm(d.startedAt)}.`}</p>`];
+      const sec = d.remainingSeconds != null ? d.remainingSeconds - (now() - Date.parse(d.serverTime)) / 1000 : (Date.parse(d.startedAt) - now()) / 1000 + (d.plannedSeconds || 0), step = d.steps.length > 1 && d.steps.find((x) => x.no === d.currentStep);
+      return ['', `<h1>Xe đang được rửa ở ${bay}</h1><p>${step ? `Bước ${d.steps.indexOf(step) + 1} trên ${d.steps.length}: <b>${esc(step.name)}</b>. ` : ''}${d.plannedSeconds ? '' : `Bắt đầu lúc ${hm(d.startedAt)}.`}</p>${d.plannedSeconds ? `<div class="num1"><div><small>${sec > 30 ? 'Còn khoảng' : 'Máy đang'}</small><span class="so">${sec > 30 ? `${Math.ceil(sec / 60)} phút` : 'Sắp xong'}</span></div></div>` : ''}`];
     }
     if (d.phase === 'done') return ['done', `<h1>Xe đã rửa xong</h1><p>${two ? 'Mời quý khách kiểm tra lại chìa khóa, mũ và đồ treo trên xe.' : 'Mời quý khách mở gương, bật lại gạt mưa trước khi đi.'} Cảm ơn quý khách.</p>`];
     if (d.phase === 'problem') return ['bad', `<h1>Lượt rửa chưa hoàn thành</h1><p>Xin lỗi quý khách. ${held ? 'Trạm đã ghi lại số tiền của quý khách để rửa lại hoặc trả lại.' : 'Mời quý khách gặp nhân viên nếu cần hỗ trợ thêm.'}</p>`];
@@ -38,7 +38,7 @@
     const two = d.vehicleType === 'motorcycle', self = d.washMode === 'self';
     const list = two ? ['Dắt xe vào khoang, dựng chân chống giữa.', 'Rút chìa khóa, lấy mũ và đồ treo trên xe.', self ? 'Bấm bắt đầu ở máy khi quý khách đã sẵn sàng.' : 'Bước hẳn ra ngoài khoang trước khi máy chạy.']
       : ['Lái chậm vào khoang, dừng đúng vị trí, về số P và kéo phanh tay.', self ? 'Xuống xe, đóng kín cửa và cửa kính.' : 'Đóng kín cửa kính, gập gương, tắt gạt mưa tự động.', self ? 'Bấm bắt đầu ở máy khi quý khách đã sẵn sàng.' : 'Ngồi yên trong xe cho tới khi máy dừng hẳn.'];
-    return `<div class="todo-box"><h2>Khi vào khoang</h2><ol class="todo" style="margin-top:10px">${list.map((x) => `<li>${x}</li>`).join('')}</ol></div>`;
+    return `<div class="todo-box"><h2>Khi vào khoang</h2><ol class="todo">${list.map((x) => `<li>${x}</li>`).join('')}</ol></div>`;
   }
   function screen() {
     if (gone) return '<div class="now-is"><h1>Không tìm thấy lượt rửa này</h1><p>Mời quý khách quét lại mã ở kiosk. Trang theo dõi được giữ trong 90 ngày.</p></div>';
@@ -48,7 +48,7 @@
       ${lost ? '<p class="lost" role="status">Mất kết nối, đang thử lại. Thông tin dưới đây có thể đã cũ.</p>' : ''}
       <section class="now-is ${cls}" aria-live="polite">${head}</section>
       <div class="body">${d.credits.map(credit).join('')}${d.phase === 'waiting' && !sound ? '<button type="button" data-a="sound">Bật chuông báo khi tới lượt</button>' : ''}${todo(d)}
-      <section><h2 style="margin-bottom:10px">${d.paidAt ? 'Biên nhận' : 'Đơn của quý khách'}</h2><dl>${row('Mã đơn', esc(d.code))}${row('Dịch vụ', esc(d.packageName))}${row('Số tiền', money(d.amount))}${row('Cách trả', d.paidAt && esc(METHODS[d.paidMethod] || ''))}${row('Trả lúc', d.paidAt && day(d.paidAt))}${row('Rửa xong lúc', d.phase === 'done' && d.endedAt && day(d.endedAt))}</dl></section>
+      <section><h2>${d.paidAt ? 'Biên nhận' : 'Đơn của quý khách'}</h2><dl>${row('Mã đơn', esc(d.code))}${row('Dịch vụ', esc(d.packageName))}${row('Số tiền', money(d.amount))}${row('Cách trả', d.paidAt && esc(METHODS[d.paidMethod] || ''))}${row('Trả lúc', d.paidAt && day(d.paidAt))}${row('Rửa xong lúc', d.phase === 'done' && d.endedAt && day(d.endedAt))}</dl></section>
       ${tel ? `<a class="call" href="tel:${esc(tel)}">Gọi trạm ${esc(d.station.hotline)}</a>` : ''}</div>
       <p class="foot">Quý khách lưu trang này để xem lại khi cần. Biên nhận này không thay cho hóa đơn điện tử.</p>`;
   }

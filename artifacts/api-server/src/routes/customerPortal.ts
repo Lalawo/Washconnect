@@ -35,6 +35,7 @@ import {
   customerBusinessVehiclesTable,
   customerPackageEntitlementsTable,
   db,
+  machineSessionsTable,
   servicePackageBranchesTable,
   servicePackagesTable,
   transactionsTable,
@@ -529,6 +530,7 @@ async function customerPortalProfile(customer: typeof usersTable.$inferSelect) {
       visit: washVisitsTable,
       branchName: branchesTable.name,
       amount: washOrdersTable.totalAmount,
+      trackId: sql<string | null>`(select s.id from ${machineSessionsTable} s where s.visit_id = ${washVisitsTable.id} and s.created_at > now() - interval '90 days' order by s.created_at desc limit 1)`,
     }).from(washVisitsTable)
       .innerJoin(branchesTable, eq(washVisitsTable.branchId, branchesTable.id))
       .leftJoin(washOrdersTable, eq(washOrdersTable.visitId, washVisitsTable.id))
@@ -564,7 +566,8 @@ async function customerPortalProfile(customer: typeof usersTable.$inferSelect) {
     },
     vehicles,
     businesses,
-    recentVisits: visits.map(({ visit, branchName, amount }) => ({
+    recentVisits: visits.map(({ visit, branchName, amount, trackId }) => ({
+      trackId,
       id: visit.id,
       publicId: visit.publicId,
       branchName,
