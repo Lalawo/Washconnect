@@ -7,6 +7,7 @@ import {
   useApplyOperationVisitAction,
   useResolveStationTransfer,
   useSettleStationCredit,
+  type OperationService,
   type Station,
   type StationCreditReason,
   type StationQueueEntry,
@@ -14,6 +15,15 @@ import {
 } from "@workspace/api-client-react";
 
 /** Live work of one station, the same in the management portal and the staff portal. */
+
+type PricedService = Pick<OperationService, "price" | "pricingRules" | "vehicleTypes" | "modes">;
+/** What the counter charges one vehicle, or null when the service is not sold for it. Same rule as the server. */
+export function counterPrice(service: PricedService, vehicle: { type: string; vehicleTypeCode?: string | null }, mode: string): number | null {
+  if (!service.vehicleTypes.some((type) => type === vehicle.type) || !service.modes.some((item) => item === mode)) return null;
+  const own = service.pricingRules.filter((rule) => rule.vehicleType === vehicle.type && rule.mode === mode);
+  if (vehicle.vehicleTypeCode && own.some((rule) => rule.vehicleTypeCode)) return own.find((rule) => rule.vehicleTypeCode === vehicle.vehicleTypeCode)?.price ?? null;
+  return Number(own[0]?.price ?? service.price);
+}
 
 const VEHICLE: Record<string, string> = { motorcycle: "Xe máy", car: "Ô tô con", commercial: "Xe tải, xe thương mại" };
 const STATE: Record<StationQueueEntry["state"], string> = { waiting: "Đang chờ", called: "Đã mời vào", washing: "Đang rửa", held: "Hai lần mời chưa vào" };

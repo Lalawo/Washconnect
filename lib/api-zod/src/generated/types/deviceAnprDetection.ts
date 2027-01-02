@@ -8,6 +8,7 @@
 import type { DeviceAnprDetectionCustomer } from './deviceAnprDetectionCustomer';
 import type { DeviceAnprDetectionDirection } from './deviceAnprDetectionDirection';
 import type { DeviceAnprDetectionVehicle } from './deviceAnprDetectionVehicle';
+import type { DeviceClassification } from './deviceClassification';
 import type { DeviceLastWash } from './deviceLastWash';
 
 export interface DeviceAnprDetection {
@@ -31,4 +32,5 @@ export interface DeviceAnprDetection {
   /** @nullable */
   customer: DeviceAnprDetectionCustomer;
   lastWash?: DeviceLastWash | null;
+  classification?: DeviceClassification | null;
 }

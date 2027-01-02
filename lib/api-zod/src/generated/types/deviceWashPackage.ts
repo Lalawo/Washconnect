@@ -5,6 +5,7 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { DeviceVehiclePrice } from './deviceVehiclePrice';
 import type { DeviceWashOption } from './deviceWashOption';
 import type { DeviceWashPackageVehicleType } from './deviceWashPackageVehicleType';
 
@@ -27,4 +28,6 @@ export interface DeviceWashPackage {
   steps: string[];
   sortOrder: number;
   options: DeviceWashOption[];
+  /** Price per exact vehicle type of this class; empty when the package has one price */
+  vehiclePrices: DeviceVehiclePrice[];
 }

@@ -253,6 +253,13 @@
       "when": 1798886423811,
       "tag": "0035_service_pricing_resources",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1798887325192,
+      "tag": "0036_kiosk_recognition",
+      "breakpoints": true
     }
   ]
 }

@@ -12,8 +12,10 @@ import type { DeviceKioskConfigOwnerInfo } from './deviceKioskConfigOwnerInfo';
 import type { DeviceKioskConfigPayment } from './deviceKioskConfigPayment';
 import type { DeviceKioskConfigStation } from './deviceKioskConfigStation';
 import type { DeviceKioskConfigWashModel } from './deviceKioskConfigWashModel';
+import type { DeviceVehicleType } from './deviceVehicleType';
 import type { DeviceWashPackage } from './deviceWashPackage';
 import type { DeviceWorkflow } from './deviceWorkflow';
+import type { KioskScreen } from './kioskScreen';
 
 export interface DeviceKioskConfig {
   configVersion: string;
@@ -39,4 +41,7 @@ export interface DeviceKioskConfig {
   location: DeviceKioskConfigLocation;
   packages: DeviceWashPackage[];
   payment: DeviceKioskConfigPayment;
+  /** Exact vehicle types sold here; ask the customer when a class has more than one */
+  vehicleTypes?: DeviceVehicleType[];
+  screen?: KioskScreen;
 }

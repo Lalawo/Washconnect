@@ -62,7 +62,7 @@
       row('Bán hàng', k.paused ? `Đang ngưng. ${esc(k.why)}` : 'Đang mở'), row('Gói rửa', st.S.config.services.length), row('Cách trả tiền', Object.values(Core.METHODS).join(', ') || 'Chưa có'), row('Tiền tự xác nhận', c && c.payment.autoConfirm ? 'Có' : 'Chưa, nhân viên xác nhận'),
       row('Chờ gửi', L('out', st.S.outbox.length)), st.shared ? '' : row('Khoang rửa', state), row('Phiên bản', LiveStation.VERSION)].join('')}</dl></section>
       ${st.shared ? '' : `<section><h2>Khoang rửa</h2><div class="acts">${m.status === 'error' ? btn('Đã xử lý xong, mở lại khoang', 'fix', { cls: 'main' }) : btn('Báo máy gặp sự cố', 'break', { ask: 'Bấm lần nữa để báo lỗi' })}</div></section>`}
-      <section><h2>Thử camera</h2><p>Gửi một biển số lên Washconnect như camera vừa đọc. Dùng khi chưa lắp camera.</p><label>Biển số<input id="plate" autocomplete="off" placeholder="51K12345"></label><div class="acts">${btn('Gửi biển số thử', 'testPlate')}</div></section>
+      <section><h2>Thử camera</h2><p>Gửi một biển số lên Washconnect như camera vừa đọc. Dùng khi chưa lắp camera.</p><label>Biển số<input id="plate" autocomplete="off" placeholder="51K12345"></label><label>Nhãn loại xe máy phân loại trả về, bỏ trống nếu không thử<input id="label" autocomplete="off" placeholder="car"></label><div class="acts">${btn('Gửi biển số thử', 'testPlate')}</div></section>
       <section><div class="acts">${btn('Về màn hình khách', 'leave', { cls: 'main' })}${btn(app.full ? 'Thu nhỏ' : 'Toàn màn hình', 'full')}${btn('Đổi khóa thiết bị', 'dropKey', { ask: 'Bấm lần nữa để xóa khóa' })}</div></section></div>`;
   }
   Object.assign(app.act, {
@@ -77,7 +77,8 @@
     break: () => st.breakMachine('M01'), fix: () => st.fixMachine('M01'),
     async testPlate() {
       const p = Core.key($('#plate').value); if (!Core.plateOk(p)) { note = 'Biển số chưa đúng. Ví dụ: 51K12345.'; return; }
-      try { await st.api('POST', '/anpr/events', { externalEventId: 'ky-thuat-' + Date.now(), rawPlate: p, confidence: 97, capturedAt: new Date().toISOString(), direction: 'entry' }); note = `Đã gửi ${Core.plateText(p)}. Về màn hình khách để xem kiosk nhận xe.`; } catch (e) { note = e.message; }
+      const label = $('#label').value.trim(), id = 'ky-thuat-' + Date.now();
+      try { await st.api('POST', '/anpr/events', { externalEventId: id, rawPlate: p, confidence: 97, capturedAt: new Date().toISOString(), direction: 'entry' }); if (label) await st.api('POST', '/classifications', { externalEventId: id, anprExternalEventId: id, engineCode: 'ky-thuat', label, confidence: 97, capturedAt: new Date().toISOString(), simulated: true }); note = `Đã gửi ${Core.plateText(p)}. Về màn hình khách để xem kiosk nhận xe.`; } catch (e) { note = e.message; }
     },
   });
 

@@ -16,7 +16,7 @@
   };
   const ERRORS = {
     BAY_BUSY: 'Khoang rửa đang có một lượt chưa xong. Mời quý khách chờ hoặc gọi nhân viên.', PLATE_OPEN: 'Biển số này đang có một lượt rửa chưa xong. Mời quý khách gọi nhân viên.',
-    SALES_DISABLED: 'Trạm vừa tạm ngưng bán. Mời quý khách gọi nhân viên.', PRICE_MISMATCH: 'Giá vừa được cập nhật. Mời quý khách chọn lại gói.', PACKAGE_UNAVAILABLE: 'Gói này vừa ngừng bán. Mời quý khách chọn gói khác.',
+    SALES_DISABLED: 'Trạm vừa tạm ngưng bán. Mời quý khách gọi nhân viên.', VEHICLE_TYPE_INVALID: 'Loại xe vừa chọn không còn dùng được. Mời quý khách chọn lại.', PRICE_MISMATCH: 'Giá vừa được cập nhật. Mời quý khách chọn lại gói.', PACKAGE_UNAVAILABLE: 'Gói này vừa ngừng bán. Mời quý khách chọn gói khác.',
     OWNER_REQUIRED: 'Mời quý khách điền họ tên và số điện thoại trước khi thanh toán.', OWNER_INVALID: 'Họ tên hoặc số điện thoại chưa đúng. Mời quý khách xem lại.',
     METHOD_NOT_AVAILABLE: 'Cách trả tiền này đang tạm ngưng. Mời quý khách chọn cách khác.', PROVIDER_ERROR: 'Ví điện tử chưa phản hồi. Mời quý khách chọn cách khác.', CASH_IN_PROGRESS: 'Máy đã nhận một phần tiền mặt. Mời quý khách gọi nhân viên.',
   };
@@ -90,15 +90,15 @@
       S.station = { code: c.bay ? c.bay.code : '', name: c.location.name || 'Trạm rửa xe', hotline: c.location.hotline || '' };
       const flow = (p) => c.workflows.find((w) => w.code === p.workflowCode) || c.workflows.find((w) => w.isDefault) || null, self = c.washModel === 'SELF_WASH';
       S.config = {
-        version: 1, at: S.clock, welcome: S.config.welcome, methods: {},
+        version: 1, at: S.clock, welcome: (c.screen && c.screen.welcome) || 'Mời quý khách chạy xe vào', methods: {},
         services: c.packages.filter((p) => GROUP_OF[p.vehicleType] && p.price > 0).map((p) => {
           const w = flow(p), known = p.durationSeconds || (w && w.totalSeconds) || 0, sec = known || 600, steps = p.steps.length ? p.steps : w ? w.stages.map((s) => s.stageName) : [];
-          return { code: p.id, group: GROUP_OF[p.vehicleType], name: p.name, mode: self ? 'self' : 'auto', price: p.price, promo: 0, min: Math.max(1, Math.round(sec / 60)), sec, timed: known > 0, desc: p.description || '', cond: '', steps: steps.length ? steps : ['Đang rửa'], stepSec: !p.steps.length && w && w.stages.every((x) => x.targetSeconds > 0) ? w.stages.map((x) => x.targetSeconds) : null };
+          return { code: p.id, group: GROUP_OF[p.vehicleType], name: p.name, prices: Object.fromEntries((p.vehiclePrices || []).map((x) => [x.vehicleTypeCode, x.price])), mode: self ? 'self' : 'auto', price: p.price, promo: 0, min: Math.max(1, Math.round(sec / 60)), sec, timed: known > 0, desc: p.description || '', cond: '', steps: steps.length ? steps : ['Đang rửa'], stepSec: !p.steps.length && w && w.stages.every((x) => x.targetSeconds > 0) ? w.stages.map((x) => x.targetSeconds) : null };
         }).sort((a, b) => a.price - b.price),
       };
       Object.keys(Core.METHODS).forEach((m) => { delete Core.METHODS[m]; });
       c.payment.methods.forEach((w) => { const m = METHOD_OF[w]; if (m) { Core.METHODS[m] = LABELS[m]; S.config.methods[m] = true; } });
-      S.configs = { 1: S.config }; S.ownerInfo = c.ownerInfo; S.groups = [...new Set(S.config.services.map((s) => s.group))];
+      S.configs = { 1: S.config }; S.types = c.vehicleTypes || []; S.notice = (c.screen && c.screen.notice) || ''; S.idleMs = ((c.screen && c.screen.idleSeconds) || 90) * 1000; S.ownerInfo = c.ownerInfo; S.groups = [...new Set(S.config.services.map((s) => s.group))];
       this.k.lane = shared ? c.station.laneCode || '' : c.bay ? c.bay.code : ''; this.k.cam = ('Camera ' + this.k.lane).trim(); this.k.name = shared ? 'Kiosk ' + (this.k.lane || c.device.id) : c.bay ? c.bay.name : 'Kiosk';
       if (shared) {                                                                                 // Danh sách khoang chỉ để hiện cho khách; khoang nào nhận xe nào do Washconnect quyết định
         S.machines = c.station.bays.map((b) => ({ code: b.code, name: b.name, services: S.config.services.filter((s) => b.vehicleTypes.includes(TYPE_OF[s.group])).map((s) => s.code), status: 'idle', orderId: null, left: 0, done: 0, error: '' }));
@@ -120,9 +120,10 @@
       const empty = this.unread(); if (!d || k.step !== 'welcome' && !empty || (!tap && this.S.handled.includes(d.eventId))) return false;
       if (empty) { this.endSession(empty, 'Camera vừa đọc được biển số'); k.sid = null; k.step = 'welcome'; }
       this.S.handled = this.S.handled.filter((x) => x !== d.eventId).concat(d.eventId).slice(-50);
-      const cat = GROUP_OF[String(d.vehicleCategory || '').toLowerCase()], one = this.S.groups.length === 1 ? this.S.groups[0] : null, g = cat || one;
-      this.arrive(k.code, { plate: d.plateNumber, conf: Math.round(d.confidence), group: g || '4W', sure: !!g });
-      const s = this.session(k.sid); if (s) { s.eventId = d.eventId; s.doubt = d.needsConfirmation; if (this.S.ownerInfo === 'off') s.skipped = true; this.learn(s, d); }
+      const cl = d.classification, kindOf = cl && GROUP_OF[cl.vehicleClass];                         // Máy phân loại chưa chắc thì chỉ gợi ý, khách là người chọn
+      const cat = cl ? cl.needsConfirmation ? null : kindOf : GROUP_OF[String(d.vehicleCategory || '').toLowerCase()], one = this.S.groups.length === 1 ? this.S.groups[0] : null, g = cat || one;
+      this.arrive(k.code, { plate: d.plateNumber, conf: Math.round(d.confidence), group: g || kindOf || '4W', sure: !!g });
+      const s = this.session(k.sid); if (s) { if (cl && !cl.needsConfirmation) s.type = cl.vehicleTypeCode; s.eventId = d.eventId; s.doubt = d.needsConfirmation; if (this.S.ownerInfo === 'off') s.skipped = true; this.learn(s, d); }
       return true;
     }
     /** Khách đã chạm bắt đầu mà camera chưa đọc kịp và khách cũng chưa gõ gì: vẫn nhận lần đọc tới sau. */
@@ -138,7 +139,7 @@
     /** Ghi điều Washconnect biết về biển số vào lượt đang mở. Tên và số điện thoại nhận về đã được che sẵn. */
     learn(s, r) {
       const v = this.remember(s.plate), g = r.vehicle && GROUP_OF[String(r.vehicle.vehicleType || '').toLowerCase()];
-      v.known = !!r.vehicle; v.group = g || null; v.last = r.lastWash ? { code: r.lastWash.packageId, at: Date.parse(r.lastWash.at) } : null; v.owner = null;
+      v.known = !!r.vehicle; v.group = g || null; if (!s.type && r.vehicle && r.vehicle.vehicleTypeCode) s.type = r.vehicle.vehicleTypeCode; v.last = r.lastWash ? { code: r.lastWash.packageId, at: Date.parse(r.lastWash.at) } : null; v.owner = null;
       if (r.customer) {
         const c = { id: 'WC' + r.customer.id, name: r.customer.displayName, phone: r.customer.phoneMasked || '', app: !!r.customer.hasApp, tier: r.customer.tier || '', points: 0, wallet: 0, vouchers: [], pack: null, remote: true };
         this.S.customers = this.S.customers.filter((x) => x.id !== c.id).concat(c); v.owner = c.id;
@@ -146,8 +147,28 @@
       s.looked = s.plate;
     }
     lookup(plate) { return this.api('GET', '/vehicles/lookup?plate=' + encodeURIComponent(plate)); }
+    // ---------- Loại xe chi tiết: cùng là ô tô nhưng giá từng loại có thể khác nhau ----------
+    typesOf(g) { return (this.S.types || []).filter((t) => GROUP_OF[t.vehicleClass] === g); }
+    /** Loại đã biết và đúng nhóm xe. Trạm chỉ bán cho một loại trong nhóm thì không phải hỏi. */
+    typeOf(s, g) { const all = this.typesOf(g || s.group), t = all.find((x) => x.code === s.type); return t || (all.length === 1 ? all[0] : null); }
+    /** Chỉ hỏi khi câu trả lời làm đổi gói hoặc giá. */
+    mustAsk(s, g) {
+      if (!g || this.typeOf(s, g)) return false; const all = this.typesOf(g);
+      return all.length > 1 && this.S.config.services.some((x) => { const p = Object.values(x.prices || {}); return x.group === g && p.length && (p.length < all.length || p.some((v) => v !== p[0])); });
+    }
+    setKind(code, g) { const s = this.session(this.kiosk(code).sid); if (s && s.group !== g && !this.typesOf(g).some((t) => t.code === s.type)) s.type = null; super.setKind(code, g); }
+    setType(code, type) { const k = this.kiosk(code), s = this.session(k.sid), t = this.S.types.find((x) => x.code === type); if (!t || !s) return; s.type = t.code; s.group = GROUP_OF[t.vehicleClass]; k.idle = 0; k.err = ''; }
+    confirmPlate(code) {
+      const k = this.kiosk(code), s = this.session(k.sid), g = s.group || (s.sure ? s.guess : null);
+      if (this.mustAsk(s, g)) { s.group = g; if (k.step !== 'plate') this.go(k, 'plate'); else this.fail(k, 'Mời quý khách chọn đúng loại xe.'); return; }
+      const t = this.typeOf(s, g); s.type = t ? t.code : null; super.confirmPlate(code);
+    }
+    offers(k) {
+      const s = this.session(k.sid);
+      return super.offers(k).flatMap((x) => { const p = x.s.prices || {}; if (!s || !s.type || !Object.keys(p).length) return [x]; return p[s.type] === undefined ? [] : [Object.assign({}, x, { price: p[s.type], s: Object.assign({}, x.s, { price: p[s.type] }) })]; });
+    }
     identify(k, s) {
-      if (s.looked === s.plate) return super.identify(k, s);
+      if (s.looked === s.plate) { const v = this.vehicle(s.plate), g = v && v.group || s.group || (s.sure ? s.guess : null); super.identify(k, s); if (k.step === 'found' && this.mustAsk(s, g)) { s.group = g; this.go(k, 'plate'); } return; }
       if (s.looking === s.plate) return; s.looking = s.plate;                                       // Biển số gõ tay: hỏi Washconnect trước rồi mới đi tiếp
       this.go(k, 'detecting', 0);
       this.lookup(s.plate).then((r) => { if (s.looking === s.plate) this.learn(s, r); }, () => { s.looked = s.plate; }).then(() => {
@@ -194,7 +215,7 @@
       } catch (e) {
         if (!here()) return; k.busy = false;
         if (e.code === 'NOT_AWAITING_PAYMENT') { await this.watchPayment(true).catch(() => {}); if (o.status !== 'PAID' && k.step === 'pay' && !this.current(o)) this.back2(k, 'order', 'Lượt này đã hết hạn thanh toán. Mời quý khách bấm Chọn gói khác để làm lại.'); return; }
-        if (['PRICE_MISMATCH', 'PACKAGE_UNAVAILABLE', 'SALES_DISABLED'].includes(e.code)) { await this.loadConfig().catch(() => {}); if (!here()) return; this.dropOrder(k, 'Gói hoặc giá vừa đổi'); k.sel = null; return this.back2(k, 'service', e.message); }
+        if (['PRICE_MISMATCH', 'PACKAGE_UNAVAILABLE', 'SALES_DISABLED', 'VEHICLE_TYPE_INVALID'].includes(e.code)) { await this.loadConfig().catch(() => {}); if (!here()) return; this.dropOrder(k, 'Gói hoặc giá vừa đổi'); k.sel = null; return this.back2(k, 'service', e.message); }
         if (['OWNER_REQUIRED', 'OWNER_INVALID'].includes(e.code)) { this.dropOrder(k, 'Thiếu thông tin khách'); return this.back2(k, 'join', e.message); }
         this.back2(k, 'order', e.message);
       } finally { if (k.sid === s.id || !k.sid) k.busy = false; this.save(); }
@@ -203,7 +224,7 @@
     /** Tạo lượt rửa và đơn trên Washconnect. Cùng một mã gửi lại nhiều lần vẫn chỉ ra một đơn. */
     async open(s, o) {
       const body = () => ({
-        packageId: o.service.code, expectedAmount: o.total, vehicleType: TYPE_OF[o.group], plateNumber: Core.plateText(s.plate).replace(/^(\d{2})-([A-Z]\d) /, '$1$2-'),
+        packageId: o.service.code, expectedAmount: o.total, vehicleType: TYPE_OF[o.group], ...(s.type ? { vehicleTypeCode: s.type } : {}), plateNumber: Core.plateText(s.plate).replace(/^(\d{2})-([A-Z]\d) /, '$1$2-'),
         plateSource: !s.eventId ? 'manual' : s.plate === s.readPlate ? 'anpr' : 'anpr_corrected', localSessionId: o.id,
         ...(s.eventId ? { anprEventId: s.eventId } : {}), ...(s.owner ? { owner: s.owner } : {}),
       });
@@ -340,7 +361,7 @@
       k.err = '';
     }
   }
-  LiveStation.VERSION = 'kiosk-web 1.3.0';
+  LiveStation.VERSION = 'kiosk-web 1.4.0';
   LiveStation.blank = blank;
   if (typeof module !== 'undefined' && module.exports) module.exports = LiveStation; else root.LiveStation = LiveStation;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -35,4 +35,9 @@ export interface DeviceAnprEventInput {
   bayCode?: string;
   /** @maxLength 40 */
   vehicleCategory?: string;
+  /**
+     * From POST /device/recognition-images
+     * @maxLength 200
+     */
+  imagePath?: string;
 }

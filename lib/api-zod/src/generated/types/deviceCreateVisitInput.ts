@@ -21,6 +21,11 @@ export interface DeviceCreateVisitInput {
   expectedAmount: number;
   vehicleType?: DeviceCreateVisitInputVehicleType;
   /**
+     * Exact vehicle type the customer confirmed; decides the price when the package has prices per type
+     * @maxLength 40
+     */
+  vehicleTypeCode?: string;
+  /**
      * @maxLength 20
      * @nullable
      */

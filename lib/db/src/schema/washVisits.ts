@@ -19,6 +19,7 @@ import { z } from "zod/v4";
 import { branchesTable } from "./branches";
 import { customerPackageEntitlementsTable } from "./packages";
 import { membershipsTable } from "./memberships";
+import { vehicleTypesTable } from "./platformMasters";
 import { usersTable } from "./users";
 import { vehiclesTable } from "./vehicles";
 import { locationsTable } from "./tenancy";
@@ -45,6 +46,8 @@ export const washVisitsTable = pgTable(
     confidence: integer("confidence").notNull().default(100),
     lane: text("lane").notNull(),
     vehicleType: text("vehicle_type").notNull(),
+    /** Exact catalog type behind the vehicle class above. Empty when nobody chose one. */
+    vehicleTypeCode: text("vehicle_type_code").references(() => vehicleTypesTable.typeCode, { onDelete: "restrict" }),
     customerName: text("customer_name").notNull(),
     customerKind: text("customer_kind").notNull(),
     customerId: integer("customer_id").references(() => usersTable.id, { onDelete: "set null" }),

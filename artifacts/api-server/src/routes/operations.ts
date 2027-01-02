@@ -64,6 +64,8 @@ import { consumeReservedPackageUse, releaseReservedPackageUse, reservePackageUse
 import { hasBranchPermission, type AccessContext } from "../lib/access-control";
 import { expireStaleSessions } from "./deviceApi";
 
+import { activeVehicleType, pricingRuleFor, vehicleTypesByCode } from "../lib/vehicleRecognition";
+
 const router: IRouter = Router();
 const operationEventClients = new Map<number, Set<Response>>();
 
@@ -182,6 +184,7 @@ export async function getOperationVisitView(id: number) {
     confidence: row.visit.confidence,
     lane: row.visit.lane,
     type: row.visit.vehicleType,
+    vehicleTypeCode: row.visit.vehicleTypeCode,
     customer: row.visit.customerName,
     customerKind: row.visit.customerKind,
     customerId: row.visit.customerId,
@@ -408,6 +411,8 @@ router.get("/operations/location-context", async (req, res): Promise<void> => {
   res.json(GetOperationLocationContextResponse.parse({
     ...base,
     washModels,
+    vehicleTypes: await vehicleTypesByCode(db, (await db.select({ rules: washServicesTable.pricingRules }).from(washServicesTable)
+      .where(and(eq(washServicesTable.branchId, base.branchId), eq(washServicesTable.isActive, true)))).flatMap((row) => row.rules.flatMap((rule) => rule.vehicleTypeCode ?? []))),
     operatingHours: hours,
     zones,
     lanes,
@@ -461,6 +466,7 @@ router.get("/operations/visits", async (req, res): Promise<void> => {
       confidence: visit.confidence,
       lane: visit.lane,
       type: visit.vehicleType,
+      vehicleTypeCode: visit.vehicleTypeCode,
       customer: visit.customerName,
       customerKind: visit.customerKind,
       customerId: visit.customerId,
@@ -510,6 +516,10 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
     .limit(1);
   if (!location || !await siteCanOperate(location.id)) {
     res.status(409).json({ error: "Trạm chưa hoạt động hoặc chưa có phê duyệt khai trương hợp lệ.", code: "SITE_LAUNCH_NOT_APPROVED" });
+    return;
+  }
+  if (parsed.data.vehicleTypeCode && (await activeVehicleType(db, parsed.data.vehicleTypeCode))?.vehicleClass !== parsed.data.type) {
+    res.status(400).json({ error: "Loại xe chi tiết không khớp nhóm xe đã chọn." });
     return;
   }
   let customerId: number | null = null;
@@ -576,6 +586,7 @@ router.post("/operations/visits", async (req, res): Promise<void> => {
           confidence: parsed.data.confidence,
           lane: parsed.data.lane,
           vehicleType: parsed.data.type,
+          vehicleTypeCode: parsed.data.vehicleTypeCode ?? null,
           customerName,
           customerKind: parsed.data.customerKind,
           customerId,
@@ -658,7 +669,7 @@ router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
       if (parsed.data.plate !== undefined) patch.plateNumber = normalizePlate(parsed.data.plate);
       if (parsed.data.confidence !== undefined) patch.confidence = parsed.data.confidence;
       if (parsed.data.lane !== undefined) patch.lane = parsed.data.lane;
-      if (parsed.data.type !== undefined) patch.vehicleType = parsed.data.type;
+      if (parsed.data.type !== undefined && parsed.data.type !== visit.vehicleType) Object.assign(patch, { vehicleType: parsed.data.type, vehicleTypeCode: null });
       if (parsed.data.customerId !== undefined) {
         if (parsed.data.customerId === null) {
           patch.customerId = null;
@@ -844,11 +855,7 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
     const selectedServices = parsed.data.services.map((code) => serviceByCode.get(code));
     const selectedRules = selectedServices.map((service) =>
       service
-        ? servicePricingRules(service).find(
-            (rule) =>
-              rule.vehicleType === visit.vehicleType &&
-              rule.mode === visit.washMode,
-          )
+        ? pricingRuleFor(servicePricingRules(service), visit, visit.washMode)
         : undefined,
     );
     if (

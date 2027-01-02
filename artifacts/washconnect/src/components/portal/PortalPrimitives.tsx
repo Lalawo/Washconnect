@@ -160,7 +160,7 @@ export function Panel({ children, className = "", "data-testid": testId }: { chi
   return <section data-testid={testId} className={`rounded-xl border border-[#dce7e5] bg-white shadow-[0_2px_8px_rgba(23,54,57,.035)] ${className}`}>{children}</section>;
 }
 
-export function StatusTag({ value }: { value: string }) {
+export function StatusTag({ value, label }: { value: string; label?: string }) {
   const normalized = value.toLowerCase();
   const labels: Record<string, string> = {
     active: "Đang hoạt động",
@@ -207,7 +207,7 @@ export function StatusTag({ value }: { value: string }) {
       : ["unassigned", "setup", "ready", "pending", "warning", "terms_missing", "receivable", "partially_refunded", "requested", "approved"].includes(normalized)
         ? "border-[#eadcb4] bg-[#fff9e9] text-[#876a1f] before:bg-[#c39b3c]"
         : "border-[#dce4e2] bg-[#f2f6f4] text-[#627572] before:bg-[#829590]";
-  return <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-semibold tracking-[.01em] before:h-1.5 before:w-1.5 before:shrink-0 before:rounded-full ${tone}`}>{labels[normalized] ?? (value || "Không xác định")}</span>;
+  return <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-semibold tracking-[.01em] before:h-1.5 before:w-1.5 before:shrink-0 before:rounded-full ${tone}`}>{label ?? labels[normalized] ?? (value || "Không xác định")}</span>;
 }
 
 export function LoadingRows({ rows = 5 }: { rows?: number }) {
@@ -324,6 +324,8 @@ export function SubmitLabel({ pending, children }: { pending: boolean; children:
 export function textInputClass() {
   return "min-h-9 w-full rounded-lg border border-[#d5e1de] bg-white px-3 py-2 text-xs text-[#253e40] outline-none transition focus:border-[#6daaa4] focus:ring-2 focus:ring-[#cce4df] placeholder:text-[#9aabaa]";
 }
+
+export const formatTime = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit", year: "numeric" });
 
 export function formatDate(value?: string | null) {
   if (!value) return "—";

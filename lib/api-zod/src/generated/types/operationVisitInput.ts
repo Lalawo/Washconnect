@@ -37,4 +37,6 @@ export interface OperationVisitInput {
   /** @minimum 1 */
   customerId?: number;
   mode: OperationVisitInputMode;
+  /** @maxLength 40 */
+  vehicleTypeCode?: string;
 }

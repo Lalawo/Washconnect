@@ -36,7 +36,9 @@ import {
 } from "@workspace/db";
 import {
   DeviceAckCommandBody,
+  CreateDeviceRecognitionImageBody,
   DeviceAnprEventBody,
+  PostDeviceClassificationBody,
   DeviceAnprLatestQueryParams,
   DeviceVehicleLookupQueryParams,
   DeviceCancelVisitBody,
@@ -109,6 +111,11 @@ import {
   type WalletProvider,
 } from "../lib/walletPayments";
 
+import {
+  activeVehicleType, classificationOfRead, classificationView, confirmClassification, IMAGE_PATH, linkWaitingClassification, recordClassification, settledType, vehicleTypesByCode,
+} from "../lib/vehicleRecognition";
+import { siteDocumentStorage } from "../lib/siteDocumentStorage";
+
 const router: IRouter = Router();
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 type Device = typeof devicesTable.$inferSelect;
@@ -180,6 +187,10 @@ type KioskSettings = {
   shared: boolean;
   /** Entry lane of a shared kiosk; a camera with the same laneCode feeds it. */
   laneCode: string;
+  /** Text and timing of the customer screen. */
+  screen: { welcome: string; notice: string; idleSeconds: number };
+  /** Payment methods the station switched off at this kiosk. */
+  disabledMethods: string[];
   /** Station rule: vehicle types a package is sold for. Packages not listed are sold for every type they have a price for. */
   packageVehicleTypes: Record<string, unknown>;
 };
@@ -200,6 +211,10 @@ export function kioskSettings(device: Device): KioskSettings {
     }
   }
   const seconds = Number(kiosk.qrExpiresSeconds);
+  const screen = (kiosk.screen && typeof kiosk.screen === "object" ? kiosk.screen : {}) as Record<string, unknown>;
+  const idle = Number(screen.idleSeconds);
+  const disabledMethods = Array.isArray(kiosk.disabledMethods) ? kiosk.disabledMethods.map(String) : [];
+  const cashOn = !disabledMethods.includes("cash");
   return {
     vehicleTypes: vehicleTypes.length ? vehicleTypes : ["car"],
     packages: kiosk.packages && typeof kiosk.packages === "object"
@@ -209,12 +224,18 @@ export function kioskSettings(device: Device): KioskSettings {
     qrExpiresSeconds: Number.isInteger(seconds) && seconds >= 60 && seconds <= 900 ? seconds : DEFAULT_QR_SECONDS,
     salesPaused: config.salesPaused === true,
     cash: {
-      staff: (kiosk.cash as { staff?: unknown } | undefined)?.staff === true,
-      acceptor: (kiosk.cash as { acceptor?: unknown } | undefined)?.acceptor === true,
+      staff: cashOn && (kiosk.cash as { staff?: unknown } | undefined)?.staff === true,
+      acceptor: cashOn && (kiosk.cash as { acceptor?: unknown } | undefined)?.acceptor === true,
     },
     washModel: kiosk.washModel,
     ownerInfo: kiosk.ownerInfo === "off" || kiosk.ownerInfo === "optional" ? kiosk.ownerInfo : "required",
     shared: kiosk.mode === "shared",
+    screen: {
+      welcome: typeof screen.welcome === "string" ? screen.welcome.slice(0, 80) : "",
+      notice: typeof screen.notice === "string" ? screen.notice.slice(0, 160) : "",
+      idleSeconds: Number.isInteger(idle) && idle >= 30 && idle <= 300 ? idle : 90,
+    },
+    disabledMethods,
     packageVehicleTypes: kiosk.packageVehicleTypes && typeof kiosk.packageVehicleTypes === "object" ? kiosk.packageVehicleTypes as Record<string, unknown> : {},
     laneCode: typeof kiosk.laneCode === "string" ? kiosk.laneCode.trim().slice(0, 30) : "",
   };
@@ -236,6 +257,7 @@ async function siteOperating(locationId: string) {
   return value;
 }
 
+type VehiclePrice = { vehicleTypeCode: string; price: number };
 type DevicePackage = {
   id: string;
   name: string;
@@ -246,7 +268,9 @@ type DevicePackage = {
   programId: number | null;
   steps: string[];
   sortOrder: number;
-  options: Array<{ code: string; name: string; price: number; bit: number }>;
+  options: Array<{ code: string; name: string; price: number; bit: number; vehiclePrices?: VehiclePrice[] }>;
+  /** Prices per exact vehicle type; empty when the package has one price for the class. */
+  vehiclePrices: VehiclePrice[];
   workflowCode: string | null;
 };
 
@@ -280,6 +304,15 @@ function modePrice(service: typeof washServicesTable.$inferSelect, vehicleType: 
   return rule ? Math.round(rule.price) : null;
 }
 
+function vehiclePrices(service: typeof washServicesTable.$inferSelect, vehicleType: VehicleType, mode: "self" | "automatic"): VehiclePrice[] {
+  return service.pricingRules.flatMap((rule) => rule.mode === mode && rule.vehicleType === vehicleType && rule.vehicleTypeCode
+    ? [{ vehicleTypeCode: rule.vehicleTypeCode, price: Math.round(rule.price) }] : []);
+}
+
+/** What one vehicle pays, or null when this package or option is not sold for its type. */
+const priceOf = (item: { price: number; vehiclePrices?: VehiclePrice[] }, vehicleTypeCode: string | null) =>
+  vehicleTypeCode && item.vehiclePrices?.length ? item.vehiclePrices.find((row) => row.vehicleTypeCode === vehicleTypeCode)?.price ?? null : item.price;
+
 export async function loadCatalog(branchId: number, settings: KioskSettings, mode: "self" | "automatic"): Promise<DevicePackage[]> {
   await syncSiteOperationServices(branchId).catch(() => undefined);
   const services = await db.select().from(washServicesTable)
@@ -298,8 +331,8 @@ export async function loadCatalog(branchId: number, settings: KioskSettings, mod
   for (const vehicleType of settings.vehicleTypes) {
     const options = Object.entries(settings.options).flatMap(([code, { bit }]) => {
       const service = byCode.get(code);
-      const price = service ? modePrice(service, vehicleType, mode) : null;
-      return service && price !== null ? [{ code, name: service.name, price, bit }] : [];
+      const price = service ? modePrice(service, vehicleType, mode) : null, byType = service ? vehiclePrices(service, vehicleType, mode) : [];
+      return service && price !== null ? [{ code, name: service.name, price, bit, ...(byType.length ? { vehiclePrices: byType } : {}) }] : [];
     });
     for (const service of byCode.values()) {
       if (settings.options[service.code]) continue;
@@ -322,6 +355,7 @@ export async function loadCatalog(branchId: number, settings: KioskSettings, mod
         steps: Array.isArray(meta.steps) ? meta.steps.map(String) : [],
         sortOrder: service.sortOrder,
         options,
+        vehiclePrices: vehiclePrices(service, vehicleType, mode),
         workflowCode: typeof meta.workflowCode === "string" && meta.workflowCode ? meta.workflowCode : null,
       });
     }
@@ -329,7 +363,7 @@ export async function loadCatalog(branchId: number, settings: KioskSettings, mod
   return packages;
 }
 
-async function loadDeviceContext(device: Device): Promise<DeviceContext> {
+export async function loadDeviceContext(device: Device): Promise<DeviceContext> {
   const settings = kioskSettings(device);
   const [ownBay] = await db.select().from(locationBaysTable).where(eq(locationBaysTable.machineId, device.id)).limit(1);
   const bay = settings.shared ? undefined : ownBay;
@@ -337,7 +371,7 @@ async function loadDeviceContext(device: Device): Promise<DeviceContext> {
     ? await db.select().from(locationsTable).where(eq(locationsTable.id, bay.locationId)).limit(1)
     : await db.select().from(locationsTable).where(eq(locationsTable.legacyBranchId, device.branchId)).limit(1);
   const branchId = location?.legacyBranchId ?? device.branchId;
-  const bank = readBankQr(location?.developmentProfile);
+  const bank = settings.disabledMethods.includes("vietqr") ? null : readBankQr(location?.developmentProfile);
   // A shared kiosk sells one wash model: the configured one, else the one of the station's first shared bay.
   const shared = settings.shared && location ? await sharedBays(db, location.id) : [];
   const washModel = settings.shared
@@ -353,7 +387,7 @@ async function loadDeviceContext(device: Device): Promise<DeviceContext> {
     .map((pkg) => (pkg.workflowCode && !workflows.some((workflow) => workflow.code === pkg.workflowCode)
       ? { ...pkg, workflowCode: null }
       : pkg));
-  const walletMethods = enabledWalletMethods();
+  const walletMethods = enabledWalletMethods().filter((method) => !settings.disabledMethods.includes(method));
   const cashEnabled = settings.cash.staff || settings.cash.acceptor;
   let reason: string | null = null;
   if (!location) reason = "NO_LOCATION";
@@ -370,6 +404,7 @@ async function loadDeviceContext(device: Device): Promise<DeviceContext> {
     workflows: workflows.map((workflow) => [workflow.code, workflow.version, workflow.isDefault, workflow.stages.map((stage) => stage.targetSeconds)]),
     cash: settings.cash,
     ownerInfo: settings.ownerInfo,
+    screen: settings.screen,
     ...(settings.shared ? { station: stationBays.map(({ machineStatus: _status, silent: _silent, ...item }) => item), lane: settings.laneCode } : {}),
   });
   return {
@@ -695,6 +730,8 @@ deviceRouter.get("/config", async (req, res): Promise<void> => {
     },
     workflows: context.workflows.map(deviceWorkflowView),
     packages: context.packages,
+    vehicleTypes: await vehicleTypesByCode(db, context.packages.flatMap((pkg) => pkg.vehiclePrices.map((row) => row.vehicleTypeCode))),
+    screen: context.settings.screen,
     payment: {
       methods: [
         ...(bank ? ["vietqr"] : []),
@@ -735,6 +772,7 @@ deviceRouter.post("/heartbeat", async (req, res): Promise<void> => {
     status: nextStatus,
     lastOnline: now,
     firmwareVersion: body.firmwareVersion ?? body.softwareVersion ?? undefined,
+    softwareVersion: body.softwareVersion ?? undefined,
     temperature: numeric(metrics.cpuTempC ?? metrics.temperatureC ?? metrics.waterTempC, 1000),
     pressure: numeric(metrics.pressureBar, 10000),
   }).where(eq(devicesTable.id, device.id));
@@ -805,11 +843,17 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
     return;
   }
   const body = parsed.data;
-  const vehicleType = (body.vehicleType ?? context.settings.vehicleTypes[0]) as VehicleType;
+  const exactType = body.vehicleTypeCode ? await activeVehicleType(db, body.vehicleTypeCode) : null;
+  if (body.vehicleTypeCode && (!exactType || (body.vehicleType && body.vehicleType !== exactType.vehicleClass))) {
+    fail(res, 422, "VEHICLE_TYPE_INVALID", "Loại xe này không dùng được. Hãy tải lại cấu hình.");
+    return;
+  }
+  const vehicleType = (exactType?.vehicleClass ?? body.vehicleType ?? context.settings.vehicleTypes[0]) as VehicleType;
   const pkg = context.packages.find((candidate) => candidate.id === body.packageId && candidate.vehicleType === vehicleType);
   const optionCodes = [...new Set(body.optionCodes ?? [])];
   const options = optionCodes.map((code) => pkg?.options.find((option) => option.code === code));
-  if (!pkg || options.some((option) => !option)) {
+  const prices = [pkg, ...options].map((item) => item ? priceOf(item, exactType?.code ?? null) : null);
+  if (!pkg || prices.some((price) => price === null)) {
     fail(res, 422, "PACKAGE_UNAVAILABLE", "Gói hoặc tùy chọn không còn bán tại máy này.");
     return;
   }
@@ -822,7 +866,7 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
     return;
   }
   const frozen = workflow ? sessionSnapshot(workflow) : null;
-  const total = pkg.price + options.reduce((sum, option) => sum + option!.price, 0);
+  const total = prices.reduce<number>((sum, price) => sum + price!, 0);
   if (total !== body.expectedAmount) {
     fail(res, 422, "PRICE_MISMATCH", `Giá đã thay đổi: tổng mới là ${total}. Hãy tải lại cấu hình.`);
     return;
@@ -843,8 +887,8 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
   // The previous car of a shared kiosk may be paid but not queued yet; it must not block the next customer.
   if (shared) await moveQueue(location.id);
   const snapshots: WashOrderServiceSnapshot[] = [
-    { id: pkg.id, name: pkg.name, price: pkg.price },
-    ...options.map((option) => ({ id: option!.code, name: option!.name, price: option!.price })),
+    { id: pkg.id, name: pkg.name, price: prices[0]! },
+    ...options.map((option, index) => ({ id: option!.code, name: option!.name, price: prices[index + 1]! })),
   ];
 
   try {
@@ -899,6 +943,7 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
         confidence: anpr ? (plateSource === "anpr" ? anpr.confidence : 100) : plate ? 80 : 0,
         lane: bay?.bayCode ?? (context.settings.laneCode || "CHO"),
         vehicleType,
+        vehicleTypeCode: exactType?.code ?? null,
         customerName: match?.name || "Khách tự phục vụ",
         customerKind: "walkin",
         customerId: match?.customerId ?? null,
@@ -906,6 +951,11 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
         washMode: context.washModel === "SELF_WASH" ? "self" : "automatic",
         status: "waiting",
       }).returning();
+      if (anpr && exactType) {
+        const read = await classificationOfRead(tx, anpr.event.id);
+        // The customer is asked only when the engine is unsure; an answer that differs from a sure result is kept for staff to see.
+        if (read && settledType(read) !== exactType.code) await confirmClassification(tx, read.id, { vehicleTypeCode: exactType.code, source: "customer" });
+      }
       if (anpr) {
         await tx.insert(anprReviewDecisionsTable).values({
           eventId: anpr.event.id,
@@ -1125,7 +1175,7 @@ async function matchVehicle(executor: Tx | typeof db, key: string) {
 /** What the kiosk may show about a registered plate: names and phones are always masked. */
 async function vehicleView(match: VehicleMatch | null, device: Device) {
   const [last] = match
-    ? await db.select({ packageId: machineSessionsTable.serviceCode, at: machineSessionsTable.paidAt }).from(machineSessionsTable)
+    ? await db.select({ packageId: machineSessionsTable.serviceCode, at: machineSessionsTable.paidAt, vehicleTypeCode: washVisitsTable.vehicleTypeCode }).from(machineSessionsTable)
       .innerJoin(washVisitsTable, eq(washVisitsTable.id, machineSessionsTable.visitId))
       .where(and(
         eq(washVisitsTable.vehicleId, match.vehicleId),
@@ -1135,7 +1185,7 @@ async function vehicleView(match: VehicleMatch | null, device: Device) {
       .orderBy(desc(machineSessionsTable.paidAt)).limit(1)
     : [];
   return {
-    vehicle: match ? { id: match.vehicleId, vehicleType: match.vehicleType ?? null } : null,
+    vehicle: match ? { id: match.vehicleId, vehicleType: match.vehicleType ?? null, ...(last?.vehicleTypeCode ? { vehicleTypeCode: last.vehicleTypeCode } : {}) } : null,
     customer: match?.customerId ? {
       id: String(match.customerId),
       displayName: maskName(match.name),
@@ -1154,6 +1204,7 @@ async function detectionView(event: AnprEventRow, device: Device) {
     .limit(1);
   const confidence = Number((recognition?.resultPayload as { confidence?: unknown } | undefined)?.confidence ?? recognition?.confidence ?? 0);
   const match = await matchVehicle(db, event.normalizedPlate);
+  const classification = await classificationOfRead(db, event.id);
   return {
     eventId: event.id,
     plateNumber: event.normalizedPlate,
@@ -1163,6 +1214,7 @@ async function detectionView(event: AnprEventRow, device: Device) {
     direction: anprInput(event).direction === "exit" ? "exit" as const : "entry" as const,
     needsConfirmation: confidence < confirmThreshold(device.configuration, await getSystemSetting(db, "anpr.confirm_below_percent")),
     vehicleCategory: anprInput(event).vehicleCategory ?? null,
+    classification: classification ? await classificationView(db, classification) : null,
     ...await vehicleView(match, device),
   };
 }
@@ -1179,6 +1231,18 @@ async function resolveAnprBay(device: Device, bayCode: string | undefined) {
   const [bay] = await db.select().from(locationBaysTable)
     .where(and(eq(locationBaysTable.locationId, location.id), eq(locationBaysTable.bayCode, code))).limit(1);
   return bay ?? null;
+}
+
+/** Where a camera result belongs: the bay, else the entry lane of a shared queue. An exit camera belongs to the station. */
+async function readPlace(device: Device, body: { laneCode?: string; bayCode?: string }, exit: boolean) {
+  const anprLane = ((device.configuration ?? {}) as { anpr?: { laneCode?: unknown } }).anpr?.laneCode;
+  const kiosk = kioskSettings(device);
+  const laneCode = body.laneCode?.trim() || (typeof anprLane === "string" ? anprLane.trim() : "") || kiosk.laneCode || null;
+  const bay = kiosk.shared ? null : await resolveAnprBay(device, body.bayCode);
+  const [site] = bay || !(kiosk.shared || laneCode || exit)
+    ? []
+    : await db.select({ id: locationsTable.id }).from(locationsTable).where(eq(locationsTable.legacyBranchId, device.branchId)).limit(1);
+  return { bay, laneCode, locationId: bay?.locationId ?? site?.id ?? null };
 }
 
 /** Camera reads a kiosk may use: those of its bay, or for a shared kiosk its own reads and those of its entry lane. */
@@ -1247,17 +1311,13 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
   // A camera clock running ahead would keep its old read the "latest" one for hours.
   const capturedAt = eventTime(body.capturedAt);
   const device = currentDevice(res);
-  const anprLane = ((device.configuration ?? {}) as { anpr?: { laneCode?: unknown } }).anpr?.laneCode;
-  const kiosk = kioskSettings(device);
-  const laneCode = body.laneCode?.trim() || (typeof anprLane === "string" ? anprLane.trim() : "") || kiosk.laneCode || null;
-  const bay = kiosk.shared ? null : await resolveAnprBay(device, body.bayCode);
-  // A camera at the entry lane of a shared queue has no bay: the read belongs to the lane. An exit camera belongs to the station.
-  const [site] = bay || !(kiosk.shared || laneCode || body.direction === "exit")
-    ? []
-    : await db.select({ id: locationsTable.id }).from(locationsTable).where(eq(locationsTable.legacyBranchId, device.branchId)).limit(1);
-  const locationId = bay?.locationId ?? site?.id;
+  const { bay, laneCode, locationId } = await readPlace(device, body, body.direction === "exit");
   if (!locationId) {
     fail(res, 409, "NO_BAY", "Thiết bị chưa được gắn với khoang rửa nào.");
+    return;
+  }
+  if (body.imagePath && !IMAGE_PATH.test(body.imagePath)) {
+    fail(res, 400, "INVALID_IMAGE", "Đường dẫn ảnh không hợp lệ.");
     return;
   }
   const externalEventId = `${device.id}:${body.externalEventId}`;
@@ -1294,6 +1354,7 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
         rawPlate: rawPlate.length >= 2 ? rawPlate : key,
         normalizedPlate: key,
         capturedAt,
+        imagePath: body.imagePath ?? null,
         processingStatus: needsStaff ? "review_required" : "accepted",
         payload: {
           adapterLabel: `kiosk:${device.id}`,
@@ -1312,6 +1373,13 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
         candidateVehicleId: match?.vehicleId ?? null,
         resultPayload: { demoOnly: false, confidence: body.confidence, direction, deviceId: device.id },
       });
+      if (direction === "entry" && body.vehicleCategory?.trim()) {
+        // A camera that reads both still answers as two engines. It gives no separate confidence, so the plate's is not borrowed.
+        await recordClassification(tx, {
+          locationId, deviceId: device.id, externalEventId: `anpr:${body.externalEventId}`, engineCode: "camera", label: body.vehicleCategory, confidence: 100,
+          capturedAt, bayId: bay?.id ?? null, laneCode, anprEventId: created!.id, imagePath: body.imagePath,
+        });
+      } else if (direction === "entry") await linkWaitingClassification(tx, created!, bay?.id ?? null, laneCode);
       return created!;
     });
   } catch (error) {
@@ -1330,6 +1398,37 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
   }
   if (direction === "exit") await recordExit(event, device);
   res.status(201).json(await detectionView(event, device));
+});
+
+deviceRouter.post("/classifications", async (req, res): Promise<void> => {
+  const parsed = PostDeviceClassificationBody.safeParse(req.body);
+  if (!parsed.success || Number.isNaN(new Date(parsed.data.capturedAt).getTime()) || !parsed.data.label.trim() || (parsed.data.imagePath && !IMAGE_PATH.test(parsed.data.imagePath))) {
+    fail(res, 400, "INVALID_BODY", parsed.error?.message ?? "Kết quả nhận diện loại xe không hợp lệ.");
+    return;
+  }
+  const device = currentDevice(res), body = parsed.data;
+  const { bay, laneCode, locationId } = await readPlace(device, body, false);
+  if (!locationId) {
+    fail(res, 409, "NO_BAY", "Thiết bị chưa được gắn với khoang hoặc làn nào.");
+    return;
+  }
+  const row = await db.transaction((tx) => recordClassification(tx, { ...body, locationId, deviceId: device.id, capturedAt: eventTime(body.capturedAt), bayId: bay?.id ?? null, laneCode }));
+  res.json(await classificationView(db, row));
+});
+
+deviceRouter.post("/recognition-images", async (req, res): Promise<void> => {
+  const parsed = CreateDeviceRecognitionImageBody.safeParse(req.body);
+  if (!parsed.success) {
+    fail(res, 400, "INVALID_BODY", "Chỉ nhận ảnh JPEG hoặc PNG.");
+    return;
+  }
+  try {
+    const { uploadURL, objectPath } = await siteDocumentStorage.reserve();
+    res.json({ uploadUrl: uploadURL, imagePath: objectPath });
+  } catch (error) {
+    logger.warn({ err: error }, "Image storage is not available; recognition continues without images");
+    fail(res, 503, "IMAGE_STORAGE_UNAVAILABLE", "Kho ảnh chưa sẵn sàng. Kết quả nhận diện vẫn gửi được khi không có ảnh.");
+  }
 });
 
 deviceRouter.get("/anpr/latest", async (req, res): Promise<void> => {
@@ -1473,6 +1572,10 @@ deviceRouter.post("/visits/:visitId/payment-intents", async (req, res): Promise<
     return;
   }
   const method = parsed.data.method as PaymentMethodCode;
+  if (kioskSettings(device).disabledMethods.includes(method)) {
+    fail(res, 422, "METHOD_NOT_AVAILABLE", "Kiosk này không nhận phương thức thanh toán đã chọn.");
+    return;
+  }
   if (method === "cash") {
     const settings = kioskSettings(device);
     if (!settings.cash.staff && !settings.cash.acceptor) {

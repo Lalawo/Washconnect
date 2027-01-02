@@ -16,6 +16,8 @@ import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { appUsersTable } from "./accessControl";
 import { locationLanesTable } from "./locationMaster";
+import { devicesTable } from "./devices";
+import { vehicleTypesTable } from "./platformMasters";
 import { locationsTable } from "./tenancy";
 import { vehiclesTable } from "./vehicles";
 
@@ -36,6 +38,8 @@ export const anprEventsTable = pgTable(
     rawPlate: text("raw_plate").notNull(),
     normalizedPlate: text("normalized_plate").notNull(),
     capturedAt: timestamp("captured_at", { withTimezone: true }).notNull(),
+    /** Private object storage path of the camera image. */
+    imagePath: text("image_path"),
     processingStatus: text("processing_status").notNull().default("review_required"),
     receivedBy: uuid("received_by").references(() => appUsersTable.id, { onDelete: "set null" }),
     receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
@@ -92,6 +96,50 @@ export const vehicleRecognitionResultsTable = pgTable(
       "vehicle_recognition_results_plate_check",
       sql`length(trim(${table.normalizedPlate})) between 2 and 20`,
     ),
+  ],
+);
+
+/** What the vehicle classification engine said, kept apart from the plate reader: either one can fail or be replaced alone. */
+export const vehicleClassificationResultsTable = pgTable(
+  "vehicle_classification_results",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    locationId: uuid("location_id").notNull().references(() => locationsTable.id, { onDelete: "restrict" }),
+    deviceId: integer("device_id").references(() => devicesTable.id, { onDelete: "restrict" }),
+    externalEventId: text("external_event_id").notNull(),
+    /** Plate read of the same vehicle, when there is one. */
+    anprEventId: uuid("anpr_event_id"),
+    bayId: uuid("bay_id"),
+    laneCode: text("lane_code"),
+    engineCode: text("engine_code").notNull(),
+    simulated: boolean("simulated").notNull().default(false),
+    /** The engine's own word, before the platform mapping. */
+    label: text("label").notNull(),
+    vehicleTypeCode: text("vehicle_type_code").references(() => vehicleTypesTable.typeCode, { onDelete: "restrict" }),
+    confidence: integer("confidence").notNull(),
+    status: text("status").notNull(),
+    imagePath: text("image_path"),
+    capturedAt: timestamp("captured_at", { withTimezone: true }).notNull(),
+    confirmedTypeCode: text("confirmed_type_code").references(() => vehicleTypesTable.typeCode, { onDelete: "restrict" }),
+    confirmedSource: text("confirmed_source"),
+    confirmedBy: uuid("confirmed_by").references(() => appUsersTable.id, { onDelete: "set null" }),
+    confirmedAt: timestamp("confirmed_at", { withTimezone: true }),
+    note: text("note").notNull().default(""),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("vehicle_classification_results_external_unique").on(table.deviceId, table.externalEventId),
+    uniqueIndex("vehicle_classification_results_anpr_unique").on(table.anprEventId).where(sql`${table.anprEventId} is not null`),
+    index("vehicle_classification_results_location_idx").on(table.locationId, table.status, table.capturedAt),
+    foreignKey({
+      columns: [table.anprEventId, table.locationId],
+      foreignColumns: [anprEventsTable.id, anprEventsTable.locationId],
+      name: "vehicle_classification_results_event_location_fk",
+    }).onDelete("restrict"),
+    check("vehicle_classification_results_confidence_check", sql`${table.confidence} between 0 and 100`),
+    check("vehicle_classification_results_status_check", sql`${table.status} in ('recognized', 'needs_confirmation', 'unmapped', 'confirmed')`),
+    check("vehicle_classification_results_confirmed_check",
+      sql`(${table.confirmedTypeCode} is null) = (${table.confirmedSource} is null) and (${table.confirmedSource} is null or ${table.confirmedSource} in ('customer', 'staff'))`),
   ],
 );
 
