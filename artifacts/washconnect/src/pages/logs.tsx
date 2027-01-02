@@ -81,6 +81,8 @@ const AUDIT_ENTITIES = [
   { value: "station_resource_change", label: "Yêu cầu thay đổi tài nguyên" },
   { value: "station_device", label: "Thiết bị lắp tại trạm" },
   { value: "wash_machine", label: "Máy rửa" },
+  { value: "station_service", label: "Dịch vụ tại trạm" },
+  { value: "service_price_policy", label: "Khung giá" },
 ];
 
 const DUPLICATE_AUDIT_LABELS: Record<string, string> = {

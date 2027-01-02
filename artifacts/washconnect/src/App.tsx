@@ -16,6 +16,8 @@ import { MasterCatalogPage } from "@/pages/portal/MasterCatalogPage";
 import { StationWizardPage } from "@/pages/portal/StationWizardPage";
 import { StationResourcesPage, StationResourcesListPage } from "@/pages/portal/StationResourcesPage";
 import { ResourceProfilesPage } from "@/pages/portal/ResourceProfilesPage";
+import { PricePoliciesPage } from "@/pages/portal/PricePoliciesPage";
+import { StationServicesPage } from "@/pages/portal/StationServicesPage";
 import { BusinessModelsPage, PartnerRightsPage } from "@/pages/portal/PartnerRightsPage";
 import { PortalDashboard, OrganizationsPage, PartnersPage, Partner360Page, PartnerProfilePage, BrandsPage, LocationsPage, PartnerSite360Page, RegionsPage, GeographyMasterPage, NetworkTerritoryPage, LocationSetupPage, StationPage, AccessUsersPage, PartnerOperationsPage, FranchiseLocationProposalsPage } from "@/pages/portal";
 import { clerkAppearance, clerkProxyUrl, clerkPubKey, basePath, stripBase } from "@/auth/clerk";
@@ -228,6 +230,8 @@ function ClerkProviderWithRoutes() {
             <Route path="/network-territory"><PortalGate adminOnly><NetworkTerritoryPage /></PortalGate></Route>
             <Route path="/locations"><PortalGate><LocationsPage /></PortalGate></Route>
             <Route path="/stations/new"><PortalGate adminOnly><StationWizardPage /></PortalGate></Route>
+            <Route path="/station-services"><PortalGate><StationServicesPage /></PortalGate></Route>
+            <Route path="/price-policies"><PortalGate><PricePoliciesPage /></PortalGate></Route>
             <Route path="/station-resources"><PortalGate><StationResourcesListPage /></PortalGate></Route>
             <Route path="/station-resources/:id"><PortalGate><StationResourcesPage /></PortalGate></Route>
             <Route path="/configuration/resource-profiles"><PortalGate adminOnly><ResourceProfilesPage /></PortalGate></Route>

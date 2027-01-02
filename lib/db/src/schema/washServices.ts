@@ -16,6 +16,8 @@ export type WashServicePricingRule = {
   vehicleType: "motorcycle" | "car" | "commercial";
   mode: "manual" | "self" | "automatic";
   price: number;
+  /** The exact vehicle type. Rules of one class come in catalog order, so the first is the usual type of the class. */
+  vehicleTypeCode?: string;
 };
 
 export const washServicesTable = pgTable(
@@ -30,6 +32,7 @@ export const washServicesTable = pgTable(
     vehicleTypes: text("vehicle_types").array().notNull().default(sql`ARRAY['car']::text[]`),
     modes: text("modes").array().notNull().default(sql`ARRAY['manual']::text[]`),
     pricingRules: jsonb("pricing_rules").$type<WashServicePricingRule[]>().notNull().default([]),
+    salesChannels: text("sales_channels").array().notNull().default(sql`ARRAY['kiosk', 'counter', 'online']::text[]`),
     isActive: boolean("is_active").notNull().default(true),
     sortOrder: integer("sort_order").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

@@ -854,7 +854,7 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
     if (
       selectedServices.some(
         (service) =>
-          !service || !service.isActive,
+          !service || !service.isActive || !service.salesChannels.includes("counter"),
       ) ||
       selectedRules.some((rule) => !rule)
     ) {

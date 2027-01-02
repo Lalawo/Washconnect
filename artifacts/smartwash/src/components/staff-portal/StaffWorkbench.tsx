@@ -253,7 +253,7 @@ export function StaffWorkbench({ technician = false, view = "dashboard" }: Props
   const waitingCount = allVisits.filter((visit) => !visit.kiosk && ["waiting", "assigned"].includes(visit.status)).length;
   const washCount = allVisits.filter((visit) => visit.status === "washing").length;
   const handoverCount = allVisits.filter((visit) => visit.status === "ready").length;
-  const activeServices = (servicesQuery.data ?? []).filter((service) => service.isActive);
+  const activeServices = (servicesQuery.data ?? []).filter((service) => service.isActive && service.salesChannels?.includes("counter") !== false);
   const canWriteOperations = me.data?.permissions.includes("operations.write") ?? false;
   const showArrivalTools = !technician && (view === "dashboard" || view === "check-in");
   const queryError = branchesQuery.error ? errorText(branchesQuery.error) : visitsQuery.error ? errorText(visitsQuery.error) : servicesQuery.error ? errorText(servicesQuery.error) : anprEventsQuery.error ? errorText(anprEventsQuery.error) : "";

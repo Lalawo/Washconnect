@@ -3162,6 +3162,15 @@ export interface OperationServiceSnapshot {
   price: number;
 }
 
+export type OperationServiceSalesChannelsItem = typeof OperationServiceSalesChannelsItem[keyof typeof OperationServiceSalesChannelsItem];
+
+
+export const OperationServiceSalesChannelsItem = {
+  kiosk: 'kiosk',
+  counter: 'counter',
+  online: 'online',
+} as const;
+
 export type OperationServiceVehicleTypesItem = typeof OperationServiceVehicleTypesItem[keyof typeof OperationServiceVehicleTypesItem];
 
 
@@ -3213,6 +3222,7 @@ export interface OperationService {
   name: string;
   description: string;
   price: number;
+  salesChannels?: OperationServiceSalesChannelsItem[];
   vehicleTypes: OperationServiceVehicleTypesItem[];
   modes: OperationServiceModesItem[];
   pricingRules: OperationServicePricingRule[];
@@ -4776,6 +4786,161 @@ export interface InstallationCatalog {
   deviceModels: InstallationModel[];
   machineModels: InstallationModel[];
   protocols: StationSetupVehicle[];
+}
+
+export type StationServiceOfferMode = typeof StationServiceOfferMode[keyof typeof StationServiceOfferMode];
+
+
+export const StationServiceOfferMode = {
+  manual: 'manual',
+  self: 'self',
+  automatic: 'automatic',
+} as const;
+
+export interface StationServiceOffer {
+  vehicleTypeCode: string;
+  vehicleTypeName: string;
+  vehicleClass: string;
+  modelCode: string;
+  modelName: string;
+  mode: StationServiceOfferMode;
+  bayIds: string[];
+  /** @nullable */
+  price: number | null;
+  /** @nullable */
+  priceScope: string | null;
+  /** @nullable */
+  priceProblem: string | null;
+  available: boolean;
+}
+
+export type StationServiceStatusSalesChannelsItem = typeof StationServiceStatusSalesChannelsItem[keyof typeof StationServiceStatusSalesChannelsItem];
+
+
+export const StationServiceStatusSalesChannelsItem = {
+  kiosk: 'kiosk',
+  counter: 'counter',
+  online: 'online',
+} as const;
+
+export interface StationServiceCheck {
+  code: string;
+  title: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface StationServiceStatus {
+  catalogItemId: string;
+  code: string;
+  name: string;
+  salesChannels: StationServiceStatusSalesChannelsItem[];
+  reservedBayIds: string[];
+  checks: StationServiceCheck[];
+  offers: StationServiceOffer[];
+  available: boolean;
+}
+
+export interface StationServiceBay {
+  id: string;
+  code: string;
+  name: string;
+  status: string;
+  /** @nullable */
+  modelName: string | null;
+}
+
+export interface StationServiceAvailability {
+  locationId: string;
+  canEdit: boolean;
+  bays: StationServiceBay[];
+  services: StationServiceStatus[];
+}
+
+export type StationServiceSettingsInputSalesChannelsItem = typeof StationServiceSettingsInputSalesChannelsItem[keyof typeof StationServiceSettingsInputSalesChannelsItem];
+
+
+export const StationServiceSettingsInputSalesChannelsItem = {
+  kiosk: 'kiosk',
+  counter: 'counter',
+  online: 'online',
+} as const;
+
+export interface StationServiceSettingsInput {
+  catalogItemId: string;
+  /** @maxItems 200 */
+  bayIds: string[];
+  /** @maxItems 3 */
+  salesChannels: StationServiceSettingsInputSalesChannelsItem[];
+}
+
+export type PricePolicyStatus = typeof PricePolicyStatus[keyof typeof PricePolicyStatus];
+
+
+export const PricePolicyStatus = {
+  active: 'active',
+  retired: 'retired',
+} as const;
+
+export interface PricePolicy {
+  id: string;
+  catalogItemId: string;
+  itemCode: string;
+  itemName: string;
+  /** @nullable */
+  vehicleTypeCode: string | null;
+  /** @nullable */
+  vehicleTypeName: string | null;
+  /** @nullable */
+  partnerId: string | null;
+  /** @nullable */
+  partnerName: string | null;
+  minPrice: number;
+  /** @nullable */
+  maxPrice: number | null;
+  status: PricePolicyStatus;
+  reason: string;
+  /** @nullable */
+  createdByName: string | null;
+  createdAt: string;
+  /** @nullable */
+  retiredAt: string | null;
+  canEdit: boolean;
+}
+
+export interface PricePolicyInput {
+  catalogItemId: string;
+  /**
+     * @maxLength 50
+     * @nullable
+     */
+  vehicleTypeCode?: string | null;
+  /** @nullable */
+  partnerId?: string | null;
+  /**
+     * @minimum 0
+     * @maximum 9999999999
+     */
+  minPrice: number;
+  /**
+     * @minimum 0
+     * @maximum 9999999999
+     * @nullable
+     */
+  maxPrice: number | null;
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  reason: string;
+}
+
+export interface PricePolicyRetireInput {
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  reason: string;
 }
 
 export type PartnerServiceAuthorizationStatus = typeof PartnerServiceAuthorizationStatus[keyof typeof PartnerServiceAuthorizationStatus];
@@ -8630,6 +8795,8 @@ export const ServicePriceRecordScopeType = {
   location: 'location',
 } as const;
 
+export type ServicePriceRecordVehiclePrices = {[key: string]: number};
+
 export type ServicePriceRecordStatus = typeof ServicePriceRecordStatus[keyof typeof ServicePriceRecordStatus];
 
 
@@ -8650,6 +8817,7 @@ export interface ServicePriceRecord {
   scopeName: string;
   /** @minimum 0 */
   price: number;
+  vehiclePrices: ServicePriceRecordVehiclePrices;
   /** @pattern ^\d{4}-\d{2}-\d{2}$ */
   effectiveFrom: string;
   /**
@@ -8687,6 +8855,8 @@ export const ServicePriceInputScopeType = {
   location: 'location',
 } as const;
 
+export type ServicePriceInputVehiclePrices = {[key: string]: number};
+
 export interface ServicePriceInput {
   catalogItemId: string;
   scopeType: ServicePriceInputScopeType;
@@ -8694,6 +8864,7 @@ export interface ServicePriceInput {
   scopeId: string | null;
   /** @minimum 0 */
   price: number;
+  vehiclePrices?: ServicePriceInputVehiclePrices;
   /** @pattern ^\d{4}-\d{2}-\d{2}$ */
   effectiveFrom: string;
   /**

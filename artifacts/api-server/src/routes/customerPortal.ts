@@ -749,7 +749,7 @@ router.patch("/customer-portal/me", async (req, res): Promise<void> => {
 router.get("/customer-portal/catalog", async (_req, res): Promise<void> => {
   const [branches, services, packages] = await Promise.all([
     db.select().from(branchesTable).orderBy(asc(branchesTable.name)),
-    db.select().from(washServicesTable).where(eq(washServicesTable.isActive, true))
+    db.select().from(washServicesTable).where(and(eq(washServicesTable.isActive, true), sql`'online' = any(${washServicesTable.salesChannels})`))
       .orderBy(asc(washServicesTable.sortOrder), asc(washServicesTable.name)),
     db.select().from(servicePackagesTable).where(eq(servicePackagesTable.status, "active"))
       .orderBy(asc(servicePackagesTable.packageName)),

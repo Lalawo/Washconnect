@@ -7,6 +7,7 @@
  */
 import type { ServicePriceRecordScopeType } from './servicePriceRecordScopeType';
 import type { ServicePriceRecordStatus } from './servicePriceRecordStatus';
+import type { ServicePriceRecordVehiclePrices } from './servicePriceRecordVehiclePrices';
 
 export interface ServicePriceRecord {
   id: string;
@@ -19,6 +20,7 @@ export interface ServicePriceRecord {
   scopeName: string;
   /** @minimum 0 */
   price: number;
+  vehiclePrices: ServicePriceRecordVehiclePrices;
   /** @pattern ^\d{4}-\d{2}-\d{2}$ */
   effectiveFrom: string;
   /**

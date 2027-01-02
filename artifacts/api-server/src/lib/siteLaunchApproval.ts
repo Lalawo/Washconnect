@@ -12,6 +12,7 @@ import {
 } from "@workspace/db";
 import { launchFingerprint } from "./launchFingerprint";
 import { resourceReadiness } from "./stationResources";
+import { winningPrice } from "./stationServices";
 import { standardLaunchChecklist } from "./siteDevelopmentPolicy";
 
 type Reader = Pick<typeof db, "select">;
@@ -129,14 +130,7 @@ export async function siteLaunchState(locationId: string, reader: Reader = db) {
   const serviceItems = services.filter(row => row.catalog.itemType === "service");
   // Only the winning effective price of each offered service affects this site's operation.
   // A platform/partner record overridden by a site price is not a reviewed dependency.
-  const priceRank = { location: 3, partner: 2, platform: 1 } as const;
-  const appliedPrices = serviceItems.flatMap(service => {
-    const candidates = prices.filter(price => price.catalogItemId === service.catalog.id).sort((left, right) =>
-      (priceRank[right.scopeType as keyof typeof priceRank] ?? 0) - (priceRank[left.scopeType as keyof typeof priceRank] ?? 0)
-      || right.effectiveFrom.localeCompare(left.effectiveFrom)
-      || right.id.localeCompare(left.id));
-    return candidates[0] ? [candidates[0]] : [];
-  });
+  const appliedPrices = serviceItems.flatMap(service => winningPrice(prices.filter(price => price.catalogItemId === service.catalog.id)) ?? []);
   const complete = (code: string) => tasks.some(task => task.code === code && task.status === "completed");
   const vehicleTypesReady = models.length > 0 && models.every(({ assignment, model }) =>
     Boolean(model.platformModelCode) &&
@@ -204,9 +198,12 @@ export async function siteLaunchState(locationId: string, reader: Reader = db) {
     assignmentId: item.assignmentId,
     vehicleTypeCode: item.vehicleTypeCode,
   }));
+  const vehiclePrices = appliedPrices.filter(price => Object.keys(price.vehiclePrices ?? {}).length)
+    .map(price => ({ id: price.id, vehiclePrices: Object.entries(price.vehiclePrices ?? {}).sort(([left], [right]) => left.localeCompare(right)) }));
   const fingerprint = launchFingerprint(fingerprintInput, {
     ...(vehicleTypesForFingerprint.length ? { vehicleTypes: vehicleTypesForFingerprint } : {}),
     ...(location.operatingModel ? { operatingModel: location.operatingModel } : {}),
+    ...(vehiclePrices.length ? { vehiclePrices } : {}),
   });
   if (!vehicleTypesForFingerprint.length && legacyApproval) {
     checks.find((check) => check.code === "vehicle_types")!.passed = true;
@@ -218,14 +215,6 @@ export async function siteLaunchState(locationId: string, reader: Reader = db) {
     locationId, status, ready, fingerprint,
     approvalValid: status === "approved" && ready && latest?.afterData?.fingerprint === fingerprint,
     checks,
-    // What the site actually offers, used to build the operational service list.
-    operational: {
-      legacyBranchId: location.legacyBranchId,
-      services: serviceItems.map((row) => row.catalog),
-      prices: appliedPrices,
-      platformModelCodes: modelCodes,
-      vehicleTypeCodes: [...new Set(siteVehicleTypes.map((item) => item.vehicleTypeCode))],
-    },
     history: history.map(({ event, actorName }) => ({
       id: event.id, action: event.action, note: String(event.afterData?.note ?? ""), actorName, createdAt: event.createdAt,
     })),

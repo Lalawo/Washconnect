@@ -2961,6 +2961,198 @@ export const GetInstallationCatalogResponse = zod.object({
 
 
 /**
+ * @summary What the station can sell now and what is missing for the rest
+ */
+export const GetStationServiceAvailabilityParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const GetStationServiceAvailabilityResponse = zod.object({
+  "locationId": zod.string().uuid(),
+  "canEdit": zod.boolean(),
+  "bays": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "status": zod.string(),
+  "modelName": zod.string().nullable()
+})),
+  "services": zod.array(zod.object({
+  "catalogItemId": zod.string().uuid(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "salesChannels": zod.array(zod.enum(['kiosk', 'counter', 'online'])),
+  "reservedBayIds": zod.array(zod.string().uuid()),
+  "checks": zod.array(zod.object({
+  "code": zod.string(),
+  "title": zod.string(),
+  "passed": zod.boolean(),
+  "detail": zod.string()
+})),
+  "offers": zod.array(zod.object({
+  "vehicleTypeCode": zod.string(),
+  "vehicleTypeName": zod.string(),
+  "vehicleClass": zod.string(),
+  "modelCode": zod.string(),
+  "modelName": zod.string(),
+  "mode": zod.enum(['manual', 'self', 'automatic']),
+  "bayIds": zod.array(zod.string().uuid()),
+  "price": zod.number().nullable(),
+  "priceScope": zod.string().nullable(),
+  "priceProblem": zod.string().nullable(),
+  "available": zod.boolean()
+})),
+  "available": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Choose the bays and sales channels of one service
+ */
+export const UpdateStationServiceSettingsParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const updateStationServiceSettingsBodyBayIdsMax = 200;
+
+export const updateStationServiceSettingsBodySalesChannelsMax = 3;
+
+
+
+export const UpdateStationServiceSettingsBody = zod.object({
+  "catalogItemId": zod.string().uuid(),
+  "bayIds": zod.array(zod.string().uuid()).max(updateStationServiceSettingsBodyBayIdsMax),
+  "salesChannels": zod.array(zod.enum(['kiosk', 'counter', 'online'])).max(updateStationServiceSettingsBodySalesChannelsMax)
+})
+
+export const UpdateStationServiceSettingsResponse = zod.object({
+  "locationId": zod.string().uuid(),
+  "canEdit": zod.boolean(),
+  "bays": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "status": zod.string(),
+  "modelName": zod.string().nullable()
+})),
+  "services": zod.array(zod.object({
+  "catalogItemId": zod.string().uuid(),
+  "code": zod.string(),
+  "name": zod.string(),
+  "salesChannels": zod.array(zod.enum(['kiosk', 'counter', 'online'])),
+  "reservedBayIds": zod.array(zod.string().uuid()),
+  "checks": zod.array(zod.object({
+  "code": zod.string(),
+  "title": zod.string(),
+  "passed": zod.boolean(),
+  "detail": zod.string()
+})),
+  "offers": zod.array(zod.object({
+  "vehicleTypeCode": zod.string(),
+  "vehicleTypeName": zod.string(),
+  "vehicleClass": zod.string(),
+  "modelCode": zod.string(),
+  "modelName": zod.string(),
+  "mode": zod.enum(['manual', 'self', 'automatic']),
+  "bayIds": zod.array(zod.string().uuid()),
+  "price": zod.number().nullable(),
+  "priceScope": zod.string().nullable(),
+  "priceProblem": zod.string().nullable(),
+  "available": zod.boolean()
+})),
+  "available": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Price ranges the caller is bound by or manages
+ */
+export const ListPricePoliciesResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "catalogItemId": zod.string().uuid(),
+  "itemCode": zod.string(),
+  "itemName": zod.string(),
+  "vehicleTypeCode": zod.string().nullable(),
+  "vehicleTypeName": zod.string().nullable(),
+  "partnerId": zod.string().uuid().nullable(),
+  "partnerName": zod.string().nullable(),
+  "minPrice": zod.number(),
+  "maxPrice": zod.number().nullable(),
+  "status": zod.enum(['active', 'retired']),
+  "reason": zod.string(),
+  "createdByName": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "retiredAt": zod.coerce.date().nullable(),
+  "canEdit": zod.boolean()
+})
+export const ListPricePoliciesResponse = zod.array(ListPricePoliciesResponseItem)
+
+
+/**
+ * @summary Set the range for a service, replacing the active one
+ */
+export const savePricePolicyBodyVehicleTypeCodeMax = 50;
+
+export const savePricePolicyBodyMinPriceMin = 0;
+export const savePricePolicyBodyMinPriceMax = 9999999999;
+
+export const savePricePolicyBodyMaxPriceMin = 0;
+export const savePricePolicyBodyMaxPriceMax = 9999999999;
+
+export const savePricePolicyBodyReasonMin = 3;
+export const savePricePolicyBodyReasonMax = 500;
+
+
+
+export const SavePricePolicyBody = zod.object({
+  "catalogItemId": zod.string().uuid(),
+  "vehicleTypeCode": zod.string().max(savePricePolicyBodyVehicleTypeCodeMax).nullish(),
+  "partnerId": zod.string().uuid().nullish(),
+  "minPrice": zod.number().min(savePricePolicyBodyMinPriceMin).max(savePricePolicyBodyMinPriceMax),
+  "maxPrice": zod.number().min(savePricePolicyBodyMaxPriceMin).max(savePricePolicyBodyMaxPriceMax).nullable(),
+  "reason": zod.string().min(savePricePolicyBodyReasonMin).max(savePricePolicyBodyReasonMax)
+})
+
+
+/**
+ * @summary Remove a range and keep its history
+ */
+export const RetirePricePolicyParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const retirePricePolicyBodyReasonMin = 3;
+export const retirePricePolicyBodyReasonMax = 500;
+
+
+
+export const RetirePricePolicyBody = zod.object({
+  "reason": zod.string().min(retirePricePolicyBodyReasonMin).max(retirePricePolicyBodyReasonMax)
+})
+
+export const RetirePricePolicyResponse = zod.object({
+  "id": zod.string().uuid(),
+  "catalogItemId": zod.string().uuid(),
+  "itemCode": zod.string(),
+  "itemName": zod.string(),
+  "vehicleTypeCode": zod.string().nullable(),
+  "vehicleTypeName": zod.string().nullable(),
+  "partnerId": zod.string().uuid().nullable(),
+  "partnerName": zod.string().nullable(),
+  "minPrice": zod.number(),
+  "maxPrice": zod.number().nullable(),
+  "status": zod.enum(['active', 'retired']),
+  "reason": zod.string(),
+  "createdByName": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "retiredAt": zod.coerce.date().nullable(),
+  "canEdit": zod.boolean()
+})
+
+
+/**
  * @summary List the services partners may offer
  */
 export const ListPartnerServiceAuthorizationsQueryParams = zod.object({
@@ -6504,6 +6696,9 @@ export const ListServicePricingQueryParams = zod.object({
 
 export const listServicePricingResponseRecordsItemPriceMin = 0;
 
+export const listServicePricingResponseRecordsItemVehiclePricesMinOne = 0;
+export const listServicePricingResponseRecordsItemVehiclePricesMaxOne = 9999999999;
+
 export const listServicePricingResponseRecordsItemEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const listServicePricingResponseRecordsItemEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 
@@ -6519,6 +6714,7 @@ export const ListServicePricingResponse = zod.object({
   "scopeId": zod.string().uuid().nullable(),
   "scopeName": zod.string(),
   "price": zod.number().min(listServicePricingResponseRecordsItemPriceMin),
+  "vehiclePrices": zod.record(zod.string(), zod.number().min(listServicePricingResponseRecordsItemVehiclePricesMinOne).max(listServicePricingResponseRecordsItemVehiclePricesMaxOne)),
   "effectiveFrom": zod.string().regex(listServicePricingResponseRecordsItemEffectiveFromRegExp),
   "effectiveTo": zod.string().regex(listServicePricingResponseRecordsItemEffectiveToRegExp).nullable(),
   "status": zod.enum(['pending', 'approved', 'rejected']),
@@ -6539,6 +6735,9 @@ export const ListServicePricingResponse = zod.object({
  */
 export const proposeServicePriceBodyPriceMin = 0;
 
+export const proposeServicePriceBodyVehiclePricesMinOne = 0;
+export const proposeServicePriceBodyVehiclePricesMaxOne = 9999999999;
+
 export const proposeServicePriceBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const proposeServicePriceBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const proposeServicePriceBodyReasonMin = 3;
@@ -6551,6 +6750,7 @@ export const ProposeServicePriceBody = zod.object({
   "scopeType": zod.enum(['platform', 'partner', 'location']),
   "scopeId": zod.string().uuid().nullable(),
   "price": zod.number().min(proposeServicePriceBodyPriceMin),
+  "vehiclePrices": zod.record(zod.string(), zod.number().min(proposeServicePriceBodyVehiclePricesMinOne).max(proposeServicePriceBodyVehiclePricesMaxOne)).optional(),
   "effectiveFrom": zod.string().regex(proposeServicePriceBodyEffectiveFromRegExp),
   "effectiveTo": zod.string().regex(proposeServicePriceBodyEffectiveToRegExp).nullish(),
   "reason": zod.string().min(proposeServicePriceBodyReasonMin).max(proposeServicePriceBodyReasonMax)
@@ -6576,6 +6776,9 @@ export const ReviewServicePriceBody = zod.object({
 
 export const reviewServicePriceResponsePriceMin = 0;
 
+export const reviewServicePriceResponseVehiclePricesMinOne = 0;
+export const reviewServicePriceResponseVehiclePricesMaxOne = 9999999999;
+
 export const reviewServicePriceResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const reviewServicePriceResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 
@@ -6589,6 +6792,7 @@ export const ReviewServicePriceResponse = zod.object({
   "scopeId": zod.string().uuid().nullable(),
   "scopeName": zod.string(),
   "price": zod.number().min(reviewServicePriceResponsePriceMin),
+  "vehiclePrices": zod.record(zod.string(), zod.number().min(reviewServicePriceResponseVehiclePricesMinOne).max(reviewServicePriceResponseVehiclePricesMaxOne)),
   "effectiveFrom": zod.string().regex(reviewServicePriceResponseEffectiveFromRegExp),
   "effectiveTo": zod.string().regex(reviewServicePriceResponseEffectiveToRegExp).nullable(),
   "status": zod.enum(['pending', 'approved', 'rejected']),
@@ -15539,6 +15743,7 @@ export const ListOperationServicesResponseItem = zod.object({
   "name": zod.string(),
   "description": zod.string(),
   "price": zod.number(),
+  "salesChannels": zod.array(zod.enum(['kiosk', 'counter', 'online'])).optional(),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
   "modes": zod.array(zod.enum(['manual', 'self', 'automatic'])),
   "pricingRules": zod.array(zod.object({
@@ -15651,6 +15856,7 @@ export const UpdateOperationServiceResponse = zod.object({
   "name": zod.string(),
   "description": zod.string(),
   "price": zod.number(),
+  "salesChannels": zod.array(zod.enum(['kiosk', 'counter', 'online'])).optional(),
   "vehicleTypes": zod.array(zod.enum(['motorcycle', 'car', 'commercial'])),
   "modes": zod.array(zod.enum(['manual', 'self', 'automatic'])),
   "pricingRules": zod.array(zod.object({
