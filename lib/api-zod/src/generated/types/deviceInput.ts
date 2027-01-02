@@ -22,6 +22,11 @@ export interface DeviceInput {
      * @maxLength 200
      */
   iotTopic: string;
+  /**
+     * @maxLength 50
+     * @nullable
+     */
+  deviceModelCode?: string | null;
   /** @maxLength 100 */
   manufacturer?: string;
   /** @maxLength 100 */

@@ -8,7 +8,6 @@
 import type { VehicleTypeProfileUpdateBodyStyle } from './vehicleTypeProfileUpdateBodyStyle';
 import type { VehicleTypeProfileUpdateStatus } from './vehicleTypeProfileUpdateStatus';
 import type { VehicleTypeProfileUpdateVehicleClass } from './vehicleTypeProfileUpdateVehicleClass';
-import type { VehicleTypeProfileUpdateWashTypeCode } from './vehicleTypeProfileUpdateWashTypeCode';
 
 export interface VehicleTypeProfileUpdate {
   /**
@@ -17,7 +16,11 @@ export interface VehicleTypeProfileUpdate {
      */
   typeName?: string;
   vehicleClass?: VehicleTypeProfileUpdateVehicleClass;
-  washTypeCode?: VehicleTypeProfileUpdateWashTypeCode;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  washTypeCode?: string;
   bodyStyle?: VehicleTypeProfileUpdateBodyStyle;
   /** @maxLength 1000 */
   description?: string;

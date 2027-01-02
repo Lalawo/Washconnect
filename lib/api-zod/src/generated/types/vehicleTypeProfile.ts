@@ -8,14 +8,17 @@
 import type { VehicleTypeProfileBodyStyle } from './vehicleTypeProfileBodyStyle';
 import type { VehicleTypeProfileStatus } from './vehicleTypeProfileStatus';
 import type { VehicleTypeProfileVehicleClass } from './vehicleTypeProfileVehicleClass';
-import type { VehicleTypeProfileWashTypeCode } from './vehicleTypeProfileWashTypeCode';
 
 export interface VehicleTypeProfile {
   id: string;
   typeCode: string;
   typeName: string;
   vehicleClass: VehicleTypeProfileVehicleClass;
-  washTypeCode: VehicleTypeProfileWashTypeCode;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  washTypeCode: string;
   bodyStyle: VehicleTypeProfileBodyStyle;
   description: string;
   /** @nullable */

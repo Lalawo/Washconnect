@@ -7,10 +7,13 @@
  */
 import type { WashModelVehicleTypeCapabilityRequirements } from './washModelVehicleTypeCapabilityRequirements';
 import type { WashModelVehicleTypeCapabilityStatus } from './washModelVehicleTypeCapabilityStatus';
-import type { WashModelVehicleTypeCapabilityVehicleTypeCode } from './washModelVehicleTypeCapabilityVehicleTypeCode';
 
 export interface WashModelVehicleTypeCapability {
-  vehicleTypeCode: WashModelVehicleTypeCapabilityVehicleTypeCode;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  vehicleTypeCode: string;
   vehicleTypeName: string;
   isSupported: boolean;
   requirements: WashModelVehicleTypeCapabilityRequirements;

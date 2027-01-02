@@ -1344,8 +1344,109 @@ export const UpdateBrandResponse = zod.object({
 
 
 /**
+ * @summary List the entries of a standard catalog
+ */
+export const ListMasterCatalogItemsParams = zod.object({
+  "catalog": zod.enum(['vehicle-types', 'vehicle-brands', 'vehicle-models', 'vehicle-classifications', 'equipment-categories', 'manufacturers', 'protocols', 'device-types', 'device-models', 'machine-types', 'machine-models'])
+})
+
+export const ListMasterCatalogItemsResponseItem = zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "sortOrder": zod.number(),
+  "attributes": zod.record(zod.string(), zod.unknown()),
+  "usedBy": zod.number()
+})
+export const ListMasterCatalogItemsResponse = zod.array(ListMasterCatalogItemsResponseItem)
+
+
+/**
+ * @summary Add an entry to a standard catalog
+ */
+export const CreateMasterCatalogItemParams = zod.object({
+  "catalog": zod.enum(['vehicle-types', 'vehicle-brands', 'vehicle-models', 'vehicle-classifications', 'equipment-categories', 'manufacturers', 'protocols', 'device-types', 'device-models', 'machine-types', 'machine-models'])
+})
+
+export const createMasterCatalogItemBodyCodeRegExp = new RegExp('^[A-Z0-9][A-Z0-9_-]{0,49}$');
+export const createMasterCatalogItemBodyNameMax = 120;
+
+
+export const createMasterCatalogItemBodyNameRegExp = new RegExp('\\S');
+export const createMasterCatalogItemBodyDescriptionMax = 1000;
+
+export const createMasterCatalogItemBodySortOrderMin = 0;
+export const createMasterCatalogItemBodySortOrderMax = 100000;
+
+
+
+export const CreateMasterCatalogItemBody = zod.object({
+  "code": zod.string().regex(createMasterCatalogItemBodyCodeRegExp),
+  "name": zod.string().min(1).max(createMasterCatalogItemBodyNameMax).regex(createMasterCatalogItemBodyNameRegExp),
+  "description": zod.string().max(createMasterCatalogItemBodyDescriptionMax).optional(),
+  "sortOrder": zod.number().min(createMasterCatalogItemBodySortOrderMin).max(createMasterCatalogItemBodySortOrderMax).optional(),
+  "attributes": zod.record(zod.string(), zod.unknown()).optional()
+})
+
+
+/**
+ * @summary Edit, suspend or reactivate a catalog entry
+ */
+export const UpdateMasterCatalogItemParams = zod.object({
+  "catalog": zod.enum(['vehicle-types', 'vehicle-brands', 'vehicle-models', 'vehicle-classifications', 'equipment-categories', 'manufacturers', 'protocols', 'device-types', 'device-models', 'machine-types', 'machine-models']),
+  "code": zod.coerce.string()
+})
+
+export const updateMasterCatalogItemBodyNameMax = 120;
+
+
+export const updateMasterCatalogItemBodyNameRegExp = new RegExp('\\S');
+export const updateMasterCatalogItemBodyDescriptionMax = 1000;
+
+export const updateMasterCatalogItemBodySortOrderMin = 0;
+export const updateMasterCatalogItemBodySortOrderMax = 100000;
+
+
+
+export const UpdateMasterCatalogItemBody = zod.object({
+  "name": zod.string().min(1).max(updateMasterCatalogItemBodyNameMax).regex(updateMasterCatalogItemBodyNameRegExp).optional(),
+  "description": zod.string().max(updateMasterCatalogItemBodyDescriptionMax).optional(),
+  "sortOrder": zod.number().min(updateMasterCatalogItemBodySortOrderMin).max(updateMasterCatalogItemBodySortOrderMax).optional(),
+  "status": zod.enum(['active', 'suspended']).optional(),
+  "attributes": zod.record(zod.string(), zod.unknown()).optional()
+})
+
+export const UpdateMasterCatalogItemResponse = zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['active', 'suspended']),
+  "sortOrder": zod.number(),
+  "attributes": zod.record(zod.string(), zod.unknown()),
+  "usedBy": zod.number()
+})
+
+
+/**
+ * @summary Services that stations offer although none of their wash models supports them
+ */
+export const ReviewServiceCompatibilityResponseItem = zod.object({
+  "locationId": zod.string().uuid(),
+  "locationName": zod.string(),
+  "locationCode": zod.string(),
+  "serviceId": zod.string().uuid(),
+  "serviceCode": zod.string(),
+  "serviceName": zod.string()
+})
+export const ReviewServiceCompatibilityResponse = zod.array(ReviewServiceCompatibilityResponseItem)
+
+
+/**
  * @summary List vehicle type profiles
  */
+export const listVehicleTypeProfilesResponseWashTypeCodeMax = 50;
+
 export const listVehicleTypeProfilesResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const listVehicleTypeProfilesResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 
@@ -1355,7 +1456,7 @@ export const ListVehicleTypeProfilesResponseItem = zod.object({
   "typeCode": zod.string(),
   "typeName": zod.string(),
   "vehicleClass": zod.enum(['motorcycle', 'car', 'commercial']),
-  "washTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "washTypeCode": zod.string().min(1).max(listVehicleTypeProfilesResponseWashTypeCodeMax),
   "bodyStyle": zod.enum(['standard_motorcycle', 'scooter', 'sport_motorcycle', 'sedan', 'hatchback', 'coupe', 'suv', 'mpv', 'pickup', 'van', 'light_truck', 'heavy_truck', 'bus', 'other']),
   "description": zod.string(),
   "seatCountMin": zod.number().nullable(),
@@ -1388,6 +1489,8 @@ export const createVehicleTypeProfileBodyTypeCodeMax = 50;
 export const createVehicleTypeProfileBodyTypeNameMin = 2;
 export const createVehicleTypeProfileBodyTypeNameMax = 150;
 
+export const createVehicleTypeProfileBodyWashTypeCodeMax = 50;
+
 export const createVehicleTypeProfileBodyDescriptionMax = 1000;
 
 export const createVehicleTypeProfileBodySeatCountMinMax = 100;
@@ -1417,7 +1520,7 @@ export const CreateVehicleTypeProfileBody = zod.object({
   "typeCode": zod.string().min(createVehicleTypeProfileBodyTypeCodeMin).max(createVehicleTypeProfileBodyTypeCodeMax),
   "typeName": zod.string().min(createVehicleTypeProfileBodyTypeNameMin).max(createVehicleTypeProfileBodyTypeNameMax),
   "vehicleClass": zod.enum(['motorcycle', 'car', 'commercial']),
-  "washTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "washTypeCode": zod.string().min(1).max(createVehicleTypeProfileBodyWashTypeCodeMax),
   "bodyStyle": zod.enum(['standard_motorcycle', 'scooter', 'sport_motorcycle', 'sedan', 'hatchback', 'coupe', 'suv', 'mpv', 'pickup', 'van', 'light_truck', 'heavy_truck', 'bus', 'other']),
   "description": zod.string().max(createVehicleTypeProfileBodyDescriptionMax),
   "seatCountMin": zod.number().min(1).max(createVehicleTypeProfileBodySeatCountMinMax).nullable(),
@@ -1448,6 +1551,8 @@ export const UpdateVehicleTypeProfileParams = zod.object({
 export const updateVehicleTypeProfileBodyTypeNameMin = 2;
 export const updateVehicleTypeProfileBodyTypeNameMax = 150;
 
+export const updateVehicleTypeProfileBodyWashTypeCodeMax = 50;
+
 export const updateVehicleTypeProfileBodyDescriptionMax = 1000;
 
 export const updateVehicleTypeProfileBodySeatCountMinMax = 100;
@@ -1476,7 +1581,7 @@ export const updateVehicleTypeProfileBodySortOrderMin = 0;
 export const UpdateVehicleTypeProfileBody = zod.object({
   "typeName": zod.string().min(updateVehicleTypeProfileBodyTypeNameMin).max(updateVehicleTypeProfileBodyTypeNameMax).optional(),
   "vehicleClass": zod.enum(['motorcycle', 'car', 'commercial']).optional(),
-  "washTypeCode": zod.enum(['MOTORCYCLE', 'CAR']).optional(),
+  "washTypeCode": zod.string().min(1).max(updateVehicleTypeProfileBodyWashTypeCodeMax).optional(),
   "bodyStyle": zod.enum(['standard_motorcycle', 'scooter', 'sport_motorcycle', 'sedan', 'hatchback', 'coupe', 'suv', 'mpv', 'pickup', 'van', 'light_truck', 'heavy_truck', 'bus', 'other']).optional(),
   "description": zod.string().max(updateVehicleTypeProfileBodyDescriptionMax).optional(),
   "seatCountMin": zod.number().min(1).max(updateVehicleTypeProfileBodySeatCountMinMax).nullish(),
@@ -1496,6 +1601,8 @@ export const UpdateVehicleTypeProfileBody = zod.object({
   "sortOrder": zod.number().min(updateVehicleTypeProfileBodySortOrderMin).optional()
 })
 
+export const updateVehicleTypeProfileResponseWashTypeCodeMax = 50;
+
 export const updateVehicleTypeProfileResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const updateVehicleTypeProfileResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 
@@ -1505,7 +1612,7 @@ export const UpdateVehicleTypeProfileResponse = zod.object({
   "typeCode": zod.string(),
   "typeName": zod.string(),
   "vehicleClass": zod.enum(['motorcycle', 'car', 'commercial']),
-  "washTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "washTypeCode": zod.string().min(1).max(updateVehicleTypeProfileResponseWashTypeCodeMax),
   "bodyStyle": zod.enum(['standard_motorcycle', 'scooter', 'sport_motorcycle', 'sedan', 'hatchback', 'coupe', 'suv', 'mpv', 'pickup', 'van', 'light_truck', 'heavy_truck', 'bus', 'other']),
   "description": zod.string(),
   "seatCountMin": zod.number().nullable(),
@@ -3277,11 +3384,17 @@ export const ConfirmWashSessionStepResponse = zod.object({
 
 export const getPlatformWashModelsResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const getPlatformWashModelsResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const getPlatformWashModelsResponseVehicleTypesItemVehicleTypeCodeMax = 50;
+
 
 export const getPlatformWashModelsResponseBayRequirementsItemBayTypeMin = 2;
 export const getPlatformWashModelsResponseBayRequirementsItemBayTypeMax = 50;
 
 export const getPlatformWashModelsResponseBayRequirementsItemMinimumCountMin = 0;
+
+export const getPlatformWashModelsResponseServiceCompatibilitiesItemVehicleTypeCodeMax = 50;
+
+export const getPlatformWashModelsResponsePricingRulesItemVehicleTypeCodeMax = 50;
 
 export const getPlatformWashModelsResponsePricingRulesItemMinimumPriceMin = 0;
 
@@ -3300,6 +3413,9 @@ export const GetPlatformWashModelsResponseItem = zod.object({
   "category": zod.string(),
   "icon": zod.string(),
   "operatingMethod": zod.string(),
+  "operationMode": zod.enum(['self_service', 'automatic', 'staffed']),
+  "parentModelCode": zod.string().nullable(),
+  "isSelectable": zod.boolean(),
   "estimatedDurationMinutes": zod.number().min(1).nullable(),
   "pricingMethod": zod.string(),
   "configurationSections": zod.array(zod.string()),
@@ -3313,7 +3429,7 @@ export const GetPlatformWashModelsResponseItem = zod.object({
   "effectiveTo": zod.string().regex(getPlatformWashModelsResponseEffectiveToRegExp).nullable(),
   "approvedAt": zod.coerce.date().nullish(),
   "vehicleTypes": zod.array(zod.object({
-  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "vehicleTypeCode": zod.string().min(1).max(getPlatformWashModelsResponseVehicleTypesItemVehicleTypeCodeMax),
   "vehicleTypeName": zod.string(),
   "isSupported": zod.boolean(),
   "requirements": zod.record(zod.string(), zod.unknown()),
@@ -3338,7 +3454,7 @@ export const GetPlatformWashModelsResponseItem = zod.object({
   "serviceId": zod.string().uuid(),
   "serviceCode": zod.string(),
   "serviceName": zod.string(),
-  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "vehicleTypeCode": zod.string().min(1).max(getPlatformWashModelsResponseServiceCompatibilitiesItemVehicleTypeCodeMax),
   "status": zod.enum(['active', 'suspended']),
   "notes": zod.string()
 })),
@@ -3346,7 +3462,7 @@ export const GetPlatformWashModelsResponseItem = zod.object({
   "ruleCode": zod.string(),
   "ruleName": zod.string(),
   "calculationMethod": zod.enum(['per_wash', 'per_minute', 'per_program', 'per_vehicle']),
-  "vehicleTypeCode": zod.union([zod.literal('MOTORCYCLE'),zod.literal('CAR'),zod.literal(null)]).nullable(),
+  "vehicleTypeCode": zod.string().min(1).max(getPlatformWashModelsResponsePricingRulesItemVehicleTypeCodeMax).nullable(),
   "serviceId": zod.string().uuid().nullable(),
   "minimumPrice": zod.number().min(getPlatformWashModelsResponsePricingRulesItemMinimumPriceMin).nullable(),
   "notes": zod.string(),
@@ -3403,6 +3519,8 @@ export const createPlatformWashModelBodyIconMax = 80;
 
 export const createPlatformWashModelBodyOperatingMethodMax = 2000;
 
+export const createPlatformWashModelBodyParentModelCodeMax = 50;
+
 export const createPlatformWashModelBodyEstimatedDurationMinutesMax = 1440;
 
 export const createPlatformWashModelBodyPricingMethodMax = 500;
@@ -3417,6 +3535,9 @@ export const CreatePlatformWashModelBody = zod.object({
   "category": zod.string().min(createPlatformWashModelBodyCategoryMin).max(createPlatformWashModelBodyCategoryMax),
   "icon": zod.string().max(createPlatformWashModelBodyIconMax).optional(),
   "operatingMethod": zod.string().max(createPlatformWashModelBodyOperatingMethodMax).optional(),
+  "operationMode": zod.enum(['self_service', 'automatic', 'staffed']).optional(),
+  "parentModelCode": zod.string().max(createPlatformWashModelBodyParentModelCodeMax).nullish(),
+  "isSelectable": zod.boolean().optional(),
   "estimatedDurationMinutes": zod.number().min(1).max(createPlatformWashModelBodyEstimatedDurationMinutesMax).nullish(),
   "pricingMethod": zod.string().max(createPlatformWashModelBodyPricingMethodMax).optional(),
   "configurationSections": zod.array(zod.string()).optional(),
@@ -3447,6 +3568,8 @@ export const updatePlatformWashModelBodyIconMax = 80;
 
 export const updatePlatformWashModelBodyOperatingMethodMax = 2000;
 
+export const updatePlatformWashModelBodyParentModelCodeMax = 50;
+
 export const updatePlatformWashModelBodyEstimatedDurationMinutesMax = 1440;
 
 export const updatePlatformWashModelBodyPricingMethodMax = 500;
@@ -3463,6 +3586,9 @@ export const UpdatePlatformWashModelBody = zod.object({
   "category": zod.string().min(updatePlatformWashModelBodyCategoryMin).max(updatePlatformWashModelBodyCategoryMax).optional(),
   "icon": zod.string().max(updatePlatformWashModelBodyIconMax).optional(),
   "operatingMethod": zod.string().max(updatePlatformWashModelBodyOperatingMethodMax).optional(),
+  "operationMode": zod.enum(['self_service', 'automatic', 'staffed']).optional(),
+  "parentModelCode": zod.string().max(updatePlatformWashModelBodyParentModelCodeMax).nullish(),
+  "isSelectable": zod.boolean().optional(),
   "estimatedDurationMinutes": zod.number().min(1).max(updatePlatformWashModelBodyEstimatedDurationMinutesMax).nullish(),
   "pricingMethod": zod.string().max(updatePlatformWashModelBodyPricingMethodMax).optional(),
   "configurationSections": zod.array(zod.string()).optional(),
@@ -3479,11 +3605,17 @@ export const UpdatePlatformWashModelBody = zod.object({
 
 export const updatePlatformWashModelResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const updatePlatformWashModelResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updatePlatformWashModelResponseVehicleTypesItemVehicleTypeCodeMax = 50;
+
 
 export const updatePlatformWashModelResponseBayRequirementsItemBayTypeMin = 2;
 export const updatePlatformWashModelResponseBayRequirementsItemBayTypeMax = 50;
 
 export const updatePlatformWashModelResponseBayRequirementsItemMinimumCountMin = 0;
+
+export const updatePlatformWashModelResponseServiceCompatibilitiesItemVehicleTypeCodeMax = 50;
+
+export const updatePlatformWashModelResponsePricingRulesItemVehicleTypeCodeMax = 50;
 
 export const updatePlatformWashModelResponsePricingRulesItemMinimumPriceMin = 0;
 
@@ -3502,6 +3634,9 @@ export const UpdatePlatformWashModelResponse = zod.object({
   "category": zod.string(),
   "icon": zod.string(),
   "operatingMethod": zod.string(),
+  "operationMode": zod.enum(['self_service', 'automatic', 'staffed']),
+  "parentModelCode": zod.string().nullable(),
+  "isSelectable": zod.boolean(),
   "estimatedDurationMinutes": zod.number().min(1).nullable(),
   "pricingMethod": zod.string(),
   "configurationSections": zod.array(zod.string()),
@@ -3515,7 +3650,7 @@ export const UpdatePlatformWashModelResponse = zod.object({
   "effectiveTo": zod.string().regex(updatePlatformWashModelResponseEffectiveToRegExp).nullable(),
   "approvedAt": zod.coerce.date().nullish(),
   "vehicleTypes": zod.array(zod.object({
-  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "vehicleTypeCode": zod.string().min(1).max(updatePlatformWashModelResponseVehicleTypesItemVehicleTypeCodeMax),
   "vehicleTypeName": zod.string(),
   "isSupported": zod.boolean(),
   "requirements": zod.record(zod.string(), zod.unknown()),
@@ -3540,7 +3675,7 @@ export const UpdatePlatformWashModelResponse = zod.object({
   "serviceId": zod.string().uuid(),
   "serviceCode": zod.string(),
   "serviceName": zod.string(),
-  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "vehicleTypeCode": zod.string().min(1).max(updatePlatformWashModelResponseServiceCompatibilitiesItemVehicleTypeCodeMax),
   "status": zod.enum(['active', 'suspended']),
   "notes": zod.string()
 })),
@@ -3548,7 +3683,7 @@ export const UpdatePlatformWashModelResponse = zod.object({
   "ruleCode": zod.string(),
   "ruleName": zod.string(),
   "calculationMethod": zod.enum(['per_wash', 'per_minute', 'per_program', 'per_vehicle']),
-  "vehicleTypeCode": zod.union([zod.literal('MOTORCYCLE'),zod.literal('CAR'),zod.literal(null)]).nullable(),
+  "vehicleTypeCode": zod.string().min(1).max(updatePlatformWashModelResponsePricingRulesItemVehicleTypeCodeMax).nullable(),
   "serviceId": zod.string().uuid().nullable(),
   "minimumPrice": zod.number().min(updatePlatformWashModelResponsePricingRulesItemMinimumPriceMin).nullable(),
   "notes": zod.string(),
@@ -3591,13 +3726,19 @@ export const UpdatePlatformWashModelConfigurationParams = zod.object({
   "modelCode": zod.coerce.string()
 })
 
+export const updatePlatformWashModelConfigurationBodyVehicleTypesItemVehicleTypeCodeMax = 50;
+
 
 export const updatePlatformWashModelConfigurationBodyBayRequirementsItemOneBayTypeMin = 2;
 export const updatePlatformWashModelConfigurationBodyBayRequirementsItemOneBayTypeMax = 50;
 
 export const updatePlatformWashModelConfigurationBodyBayRequirementsItemOneMinimumCountMin = 0;
 
+export const updatePlatformWashModelConfigurationBodyServiceCompatibilitiesItemVehicleTypeCodeMax = 50;
+
 export const updatePlatformWashModelConfigurationBodyServiceCompatibilitiesItemNotesMax = 1000;
+
+export const updatePlatformWashModelConfigurationBodyPricingRulesItemOneVehicleTypeCodeMax = 50;
 
 export const updatePlatformWashModelConfigurationBodyPricingRulesItemOneMinimumPriceMin = 0;
 
@@ -3608,7 +3749,7 @@ export const updatePlatformWashModelConfigurationBodyPricingRulesItemOneMinimumP
 
 export const UpdatePlatformWashModelConfigurationBody = zod.object({
   "vehicleTypes": zod.array(zod.object({
-  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "vehicleTypeCode": zod.string().min(1).max(updatePlatformWashModelConfigurationBodyVehicleTypesItemVehicleTypeCodeMax),
   "isSupported": zod.boolean(),
   "requirements": zod.record(zod.string(), zod.unknown()).optional(),
   "status": zod.enum(['active', 'suspended']).optional()
@@ -3630,7 +3771,7 @@ export const UpdatePlatformWashModelConfigurationBody = zod.object({
 })).optional(),
   "serviceCompatibilities": zod.array(zod.object({
   "serviceId": zod.string().uuid(),
-  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "vehicleTypeCode": zod.string().min(1).max(updatePlatformWashModelConfigurationBodyServiceCompatibilitiesItemVehicleTypeCodeMax),
   "status": zod.enum(['active', 'suspended']).optional(),
   "notes": zod.string().max(updatePlatformWashModelConfigurationBodyServiceCompatibilitiesItemNotesMax).optional()
 })).optional(),
@@ -3638,7 +3779,7 @@ export const UpdatePlatformWashModelConfigurationBody = zod.object({
   "ruleCode": zod.string(),
   "ruleName": zod.string(),
   "calculationMethod": zod.enum(['per_wash', 'per_minute', 'per_program', 'per_vehicle']),
-  "vehicleTypeCode": zod.union([zod.literal('MOTORCYCLE'),zod.literal('CAR'),zod.literal(null)]).nullable(),
+  "vehicleTypeCode": zod.string().min(1).max(updatePlatformWashModelConfigurationBodyPricingRulesItemOneVehicleTypeCodeMax).nullable(),
   "serviceId": zod.string().uuid().nullable(),
   "minimumPrice": zod.number().min(updatePlatformWashModelConfigurationBodyPricingRulesItemOneMinimumPriceMin).nullable(),
   "notes": zod.string(),
@@ -3668,11 +3809,17 @@ export const UpdatePlatformWashModelConfigurationBody = zod.object({
 
 export const updatePlatformWashModelConfigurationResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const updatePlatformWashModelConfigurationResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updatePlatformWashModelConfigurationResponseVehicleTypesItemVehicleTypeCodeMax = 50;
+
 
 export const updatePlatformWashModelConfigurationResponseBayRequirementsItemBayTypeMin = 2;
 export const updatePlatformWashModelConfigurationResponseBayRequirementsItemBayTypeMax = 50;
 
 export const updatePlatformWashModelConfigurationResponseBayRequirementsItemMinimumCountMin = 0;
+
+export const updatePlatformWashModelConfigurationResponseServiceCompatibilitiesItemVehicleTypeCodeMax = 50;
+
+export const updatePlatformWashModelConfigurationResponsePricingRulesItemVehicleTypeCodeMax = 50;
 
 export const updatePlatformWashModelConfigurationResponsePricingRulesItemMinimumPriceMin = 0;
 
@@ -3691,6 +3838,9 @@ export const UpdatePlatformWashModelConfigurationResponse = zod.object({
   "category": zod.string(),
   "icon": zod.string(),
   "operatingMethod": zod.string(),
+  "operationMode": zod.enum(['self_service', 'automatic', 'staffed']),
+  "parentModelCode": zod.string().nullable(),
+  "isSelectable": zod.boolean(),
   "estimatedDurationMinutes": zod.number().min(1).nullable(),
   "pricingMethod": zod.string(),
   "configurationSections": zod.array(zod.string()),
@@ -3704,7 +3854,7 @@ export const UpdatePlatformWashModelConfigurationResponse = zod.object({
   "effectiveTo": zod.string().regex(updatePlatformWashModelConfigurationResponseEffectiveToRegExp).nullable(),
   "approvedAt": zod.coerce.date().nullish(),
   "vehicleTypes": zod.array(zod.object({
-  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "vehicleTypeCode": zod.string().min(1).max(updatePlatformWashModelConfigurationResponseVehicleTypesItemVehicleTypeCodeMax),
   "vehicleTypeName": zod.string(),
   "isSupported": zod.boolean(),
   "requirements": zod.record(zod.string(), zod.unknown()),
@@ -3729,7 +3879,7 @@ export const UpdatePlatformWashModelConfigurationResponse = zod.object({
   "serviceId": zod.string().uuid(),
   "serviceCode": zod.string(),
   "serviceName": zod.string(),
-  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "vehicleTypeCode": zod.string().min(1).max(updatePlatformWashModelConfigurationResponseServiceCompatibilitiesItemVehicleTypeCodeMax),
   "status": zod.enum(['active', 'suspended']),
   "notes": zod.string()
 })),
@@ -3737,7 +3887,7 @@ export const UpdatePlatformWashModelConfigurationResponse = zod.object({
   "ruleCode": zod.string(),
   "ruleName": zod.string(),
   "calculationMethod": zod.enum(['per_wash', 'per_minute', 'per_program', 'per_vehicle']),
-  "vehicleTypeCode": zod.union([zod.literal('MOTORCYCLE'),zod.literal('CAR'),zod.literal(null)]).nullable(),
+  "vehicleTypeCode": zod.string().min(1).max(updatePlatformWashModelConfigurationResponsePricingRulesItemVehicleTypeCodeMax).nullable(),
   "serviceId": zod.string().uuid().nullable(),
   "minimumPrice": zod.number().min(updatePlatformWashModelConfigurationResponsePricingRulesItemMinimumPriceMin).nullable(),
   "notes": zod.string(),
@@ -3817,11 +3967,17 @@ export const ApprovePlatformWashModelParams = zod.object({
 
 export const approvePlatformWashModelResponseEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const approvePlatformWashModelResponseEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const approvePlatformWashModelResponseVehicleTypesItemVehicleTypeCodeMax = 50;
+
 
 export const approvePlatformWashModelResponseBayRequirementsItemBayTypeMin = 2;
 export const approvePlatformWashModelResponseBayRequirementsItemBayTypeMax = 50;
 
 export const approvePlatformWashModelResponseBayRequirementsItemMinimumCountMin = 0;
+
+export const approvePlatformWashModelResponseServiceCompatibilitiesItemVehicleTypeCodeMax = 50;
+
+export const approvePlatformWashModelResponsePricingRulesItemVehicleTypeCodeMax = 50;
 
 export const approvePlatformWashModelResponsePricingRulesItemMinimumPriceMin = 0;
 
@@ -3840,6 +3996,9 @@ export const ApprovePlatformWashModelResponse = zod.object({
   "category": zod.string(),
   "icon": zod.string(),
   "operatingMethod": zod.string(),
+  "operationMode": zod.enum(['self_service', 'automatic', 'staffed']),
+  "parentModelCode": zod.string().nullable(),
+  "isSelectable": zod.boolean(),
   "estimatedDurationMinutes": zod.number().min(1).nullable(),
   "pricingMethod": zod.string(),
   "configurationSections": zod.array(zod.string()),
@@ -3853,7 +4012,7 @@ export const ApprovePlatformWashModelResponse = zod.object({
   "effectiveTo": zod.string().regex(approvePlatformWashModelResponseEffectiveToRegExp).nullable(),
   "approvedAt": zod.coerce.date().nullish(),
   "vehicleTypes": zod.array(zod.object({
-  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "vehicleTypeCode": zod.string().min(1).max(approvePlatformWashModelResponseVehicleTypesItemVehicleTypeCodeMax),
   "vehicleTypeName": zod.string(),
   "isSupported": zod.boolean(),
   "requirements": zod.record(zod.string(), zod.unknown()),
@@ -3878,7 +4037,7 @@ export const ApprovePlatformWashModelResponse = zod.object({
   "serviceId": zod.string().uuid(),
   "serviceCode": zod.string(),
   "serviceName": zod.string(),
-  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "vehicleTypeCode": zod.string().min(1).max(approvePlatformWashModelResponseServiceCompatibilitiesItemVehicleTypeCodeMax),
   "status": zod.enum(['active', 'suspended']),
   "notes": zod.string()
 })),
@@ -3886,7 +4045,7 @@ export const ApprovePlatformWashModelResponse = zod.object({
   "ruleCode": zod.string(),
   "ruleName": zod.string(),
   "calculationMethod": zod.enum(['per_wash', 'per_minute', 'per_program', 'per_vehicle']),
-  "vehicleTypeCode": zod.union([zod.literal('MOTORCYCLE'),zod.literal('CAR'),zod.literal(null)]).nullable(),
+  "vehicleTypeCode": zod.string().min(1).max(approvePlatformWashModelResponsePricingRulesItemVehicleTypeCodeMax).nullable(),
   "serviceId": zod.string().uuid().nullable(),
   "minimumPrice": zod.number().min(approvePlatformWashModelResponsePricingRulesItemMinimumPriceMin).nullable(),
   "notes": zod.string(),
@@ -4186,6 +4345,8 @@ export const listServiceMasterResponseOneTagsItemMax = 40;
 
 export const listServiceMasterResponseOneEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const listServiceMasterResponseOneEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const listServiceMasterResponseOneCompatibilitiesItemVehicleTypeCodeMax = 50;
+
 export const listServiceMasterResponseOneCompatibilitiesItemNotesMax = 500;
 
 
@@ -4224,7 +4385,7 @@ export const ListServiceMasterResponseItem = zod.object({
   "effectiveTo": zod.string().regex(listServiceMasterResponseOneEffectiveToRegExp).nullable(),
   "compatibilities": zod.array(zod.object({
   "platformModelCode": zod.string(),
-  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "vehicleTypeCode": zod.string().min(1).max(listServiceMasterResponseOneCompatibilitiesItemVehicleTypeCodeMax),
   "status": zod.enum(['active', 'suspended']),
   "notes": zod.string().max(listServiceMasterResponseOneCompatibilitiesItemNotesMax)
 }))
@@ -4275,6 +4436,8 @@ export const createServiceMasterBodyTagsItemMax = 40;
 
 export const createServiceMasterBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const createServiceMasterBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createServiceMasterBodyCompatibilitiesItemVehicleTypeCodeMax = 50;
+
 export const createServiceMasterBodyCompatibilitiesItemNotesMax = 500;
 
 
@@ -4313,7 +4476,7 @@ export const CreateServiceMasterBody = zod.object({
   "effectiveTo": zod.string().regex(createServiceMasterBodyEffectiveToRegExp).nullable(),
   "compatibilities": zod.array(zod.object({
   "platformModelCode": zod.string(),
-  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "vehicleTypeCode": zod.string().min(1).max(createServiceMasterBodyCompatibilitiesItemVehicleTypeCodeMax),
   "status": zod.enum(['active', 'suspended']),
   "notes": zod.string().max(createServiceMasterBodyCompatibilitiesItemNotesMax)
 }))
@@ -4360,6 +4523,8 @@ export const updateServiceMasterBodyTagsItemMax = 40;
 
 export const updateServiceMasterBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const updateServiceMasterBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateServiceMasterBodyCompatibilitiesItemVehicleTypeCodeMax = 50;
+
 export const updateServiceMasterBodyCompatibilitiesItemNotesMax = 500;
 
 
@@ -4398,7 +4563,7 @@ export const UpdateServiceMasterBody = zod.object({
   "effectiveTo": zod.string().regex(updateServiceMasterBodyEffectiveToRegExp).nullable(),
   "compatibilities": zod.array(zod.object({
   "platformModelCode": zod.string(),
-  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "vehicleTypeCode": zod.string().min(1).max(updateServiceMasterBodyCompatibilitiesItemVehicleTypeCodeMax),
   "status": zod.enum(['active', 'suspended']),
   "notes": zod.string().max(updateServiceMasterBodyCompatibilitiesItemNotesMax)
 }))
@@ -4437,6 +4602,8 @@ export const updateServiceMasterResponseOneTagsItemMax = 40;
 
 export const updateServiceMasterResponseOneEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const updateServiceMasterResponseOneEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateServiceMasterResponseOneCompatibilitiesItemVehicleTypeCodeMax = 50;
+
 export const updateServiceMasterResponseOneCompatibilitiesItemNotesMax = 500;
 
 
@@ -4475,7 +4642,7 @@ export const UpdateServiceMasterResponse = zod.object({
   "effectiveTo": zod.string().regex(updateServiceMasterResponseOneEffectiveToRegExp).nullable(),
   "compatibilities": zod.array(zod.object({
   "platformModelCode": zod.string(),
-  "vehicleTypeCode": zod.enum(['MOTORCYCLE', 'CAR']),
+  "vehicleTypeCode": zod.string().min(1).max(updateServiceMasterResponseOneCompatibilitiesItemVehicleTypeCodeMax),
   "status": zod.enum(['active', 'suspended']),
   "notes": zod.string().max(updateServiceMasterResponseOneCompatibilitiesItemNotesMax)
 }))
@@ -4508,6 +4675,8 @@ export const listServiceAddonsResponseOneImageUrlMax = 1000;
 export const listServiceAddonsResponseOneDefaultPriceMin = 0;
 
 
+export const listServiceAddonsResponseOneVehicleTypeCodesItemMax = 50;
+
 
 
 export const ListServiceAddonsResponseItem = zod.object({
@@ -4533,7 +4702,7 @@ export const ListServiceAddonsResponseItem = zod.object({
   "selectionStage": zod.enum(['checkin', 'order', 'operation']),
   "compatibleServiceIds": zod.array(zod.string().uuid()),
   "washModelCodes": zod.array(zod.string()),
-  "vehicleTypeCodes": zod.array(zod.enum(['MOTORCYCLE', 'CAR']))
+  "vehicleTypeCodes": zod.array(zod.string().min(1).max(listServiceAddonsResponseOneVehicleTypeCodesItemMax))
 }).and(zod.object({
   "id": zod.string().uuid(),
   "createdAt": zod.coerce.date(),
@@ -4561,6 +4730,8 @@ export const createServiceAddonBodyImageUrlMax = 1000;
 export const createServiceAddonBodyDefaultPriceMin = 0;
 
 
+export const createServiceAddonBodyVehicleTypeCodesItemMax = 50;
+
 
 
 export const CreateServiceAddonBody = zod.object({
@@ -4586,7 +4757,7 @@ export const CreateServiceAddonBody = zod.object({
   "selectionStage": zod.enum(['checkin', 'order', 'operation']),
   "compatibleServiceIds": zod.array(zod.string().uuid()),
   "washModelCodes": zod.array(zod.string()),
-  "vehicleTypeCodes": zod.array(zod.enum(['MOTORCYCLE', 'CAR']))
+  "vehicleTypeCodes": zod.array(zod.string().min(1).max(createServiceAddonBodyVehicleTypeCodesItemMax))
 })
 
 
@@ -4613,6 +4784,8 @@ export const updateServiceAddonBodyImageUrlMax = 1000;
 export const updateServiceAddonBodyDefaultPriceMin = 0;
 
 
+export const updateServiceAddonBodyVehicleTypeCodesItemMax = 50;
+
 
 
 export const UpdateServiceAddonBody = zod.object({
@@ -4638,7 +4811,7 @@ export const UpdateServiceAddonBody = zod.object({
   "selectionStage": zod.enum(['checkin', 'order', 'operation']),
   "compatibleServiceIds": zod.array(zod.string().uuid()),
   "washModelCodes": zod.array(zod.string()),
-  "vehicleTypeCodes": zod.array(zod.enum(['MOTORCYCLE', 'CAR']))
+  "vehicleTypeCodes": zod.array(zod.string().min(1).max(updateServiceAddonBodyVehicleTypeCodesItemMax))
 })
 
 export const updateServiceAddonResponseOneAddonCodeMin = 2;
@@ -4656,6 +4829,8 @@ export const updateServiceAddonResponseOneImageUrlMax = 1000;
 
 export const updateServiceAddonResponseOneDefaultPriceMin = 0;
 
+
+export const updateServiceAddonResponseOneVehicleTypeCodesItemMax = 50;
 
 
 
@@ -4682,7 +4857,7 @@ export const UpdateServiceAddonResponse = zod.object({
   "selectionStage": zod.enum(['checkin', 'order', 'operation']),
   "compatibleServiceIds": zod.array(zod.string().uuid()),
   "washModelCodes": zod.array(zod.string()),
-  "vehicleTypeCodes": zod.array(zod.enum(['MOTORCYCLE', 'CAR']))
+  "vehicleTypeCodes": zod.array(zod.string().min(1).max(updateServiceAddonResponseOneVehicleTypeCodesItemMax))
 }).and(zod.object({
   "id": zod.string().uuid(),
   "createdAt": zod.coerce.date(),
@@ -8612,6 +8787,7 @@ export const ListDevicesResponseItem = zod.object({
   "pressure": zod.number().nullish(),
   "temperature": zod.number().nullish(),
   "flowRate": zod.number().nullish(),
+  "deviceModelCode": zod.string().nullish(),
   "manufacturer": zod.string().optional(),
   "model": zod.string().optional(),
   "serialNumber": zod.string().nullish(),
@@ -8632,6 +8808,8 @@ export const createDeviceBodyDeviceTypeMax = 100;
 
 export const createDeviceBodyIotTopicMax = 200;
 
+export const createDeviceBodyDeviceModelCodeMax = 50;
+
 export const createDeviceBodyManufacturerMax = 100;
 
 export const createDeviceBodyModelMax = 100;
@@ -8647,6 +8825,7 @@ export const CreateDeviceBody = zod.object({
   "boxId": zod.number().nullish(),
   "deviceType": zod.string().min(1).max(createDeviceBodyDeviceTypeMax),
   "iotTopic": zod.string().min(1).max(createDeviceBodyIotTopicMax),
+  "deviceModelCode": zod.string().max(createDeviceBodyDeviceModelCodeMax).nullish(),
   "manufacturer": zod.string().max(createDeviceBodyManufacturerMax).optional(),
   "model": zod.string().max(createDeviceBodyModelMax).optional(),
   "serialNumber": zod.string().max(createDeviceBodySerialNumberMax).nullish(),
@@ -8674,6 +8853,7 @@ export const GetDeviceResponse = zod.object({
   "pressure": zod.number().nullish(),
   "temperature": zod.number().nullish(),
   "flowRate": zod.number().nullish(),
+  "deviceModelCode": zod.string().nullish(),
   "manufacturer": zod.string().optional(),
   "model": zod.string().optional(),
   "serialNumber": zod.string().nullish(),
@@ -8696,6 +8876,8 @@ export const updateDeviceBodyDeviceTypeMax = 100;
 
 export const updateDeviceBodyIotTopicMax = 200;
 
+export const updateDeviceBodyDeviceModelCodeMax = 50;
+
 export const updateDeviceBodyManufacturerMax = 100;
 
 export const updateDeviceBodyModelMax = 100;
@@ -8710,6 +8892,7 @@ export const UpdateDeviceBody = zod.object({
   "boxId": zod.number().nullish(),
   "deviceType": zod.string().min(1).max(updateDeviceBodyDeviceTypeMax).optional(),
   "iotTopic": zod.string().min(1).max(updateDeviceBodyIotTopicMax).optional(),
+  "deviceModelCode": zod.string().max(updateDeviceBodyDeviceModelCodeMax).nullish(),
   "manufacturer": zod.string().max(updateDeviceBodyManufacturerMax).optional(),
   "model": zod.string().max(updateDeviceBodyModelMax).optional(),
   "serialNumber": zod.string().max(updateDeviceBodySerialNumberMax).nullish(),
@@ -8729,6 +8912,7 @@ export const UpdateDeviceResponse = zod.object({
   "pressure": zod.number().nullish(),
   "temperature": zod.number().nullish(),
   "flowRate": zod.number().nullish(),
+  "deviceModelCode": zod.string().nullish(),
   "manufacturer": zod.string().optional(),
   "model": zod.string().optional(),
   "serialNumber": zod.string().nullish(),

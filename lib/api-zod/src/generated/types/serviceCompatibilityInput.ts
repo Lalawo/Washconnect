@@ -6,11 +6,14 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ServiceCompatibilityInputStatus } from './serviceCompatibilityInputStatus';
-import type { ServiceCompatibilityInputVehicleTypeCode } from './serviceCompatibilityInputVehicleTypeCode';
 
 export interface ServiceCompatibilityInput {
   platformModelCode: string;
-  vehicleTypeCode: ServiceCompatibilityInputVehicleTypeCode;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  vehicleTypeCode: string;
   status: ServiceCompatibilityInputStatus;
   /** @maxLength 500 */
   notes: string;

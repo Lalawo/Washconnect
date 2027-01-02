@@ -7,6 +7,7 @@
  */
 import type { PlatformWashModelCreateFacilityRequirements } from './platformWashModelCreateFacilityRequirements';
 import type { PlatformWashModelCreateIntegrationConfiguration } from './platformWashModelCreateIntegrationConfiguration';
+import type { PlatformWashModelCreateOperationMode } from './platformWashModelCreateOperationMode';
 
 export interface PlatformWashModelCreate {
   /**
@@ -31,6 +32,13 @@ export interface PlatformWashModelCreate {
   icon?: string;
   /** @maxLength 2000 */
   operatingMethod?: string;
+  operationMode?: PlatformWashModelCreateOperationMode;
+  /**
+     * @maxLength 50
+     * @nullable
+     */
+  parentModelCode?: string | null;
+  isSelectable?: boolean;
   /**
      * @minimum 1
      * @maximum 1440

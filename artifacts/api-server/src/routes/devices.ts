@@ -9,6 +9,9 @@ import {
   deviceEventsTable,
   deviceMaintenanceTable,
   devicesTable,
+  deviceModelsTable,
+  deviceTypesTable,
+  equipmentManufacturersTable,
   locationsTable,
   washBoxesTable,
 } from "@workspace/db";
@@ -128,7 +131,20 @@ async function recordDeviceAudit(
   });
 }
 
-const auditedDeviceFields = ["boxId", "deviceType", "iotTopic", "status", "manufacturer", "model", "serialNumber", "firmwareVersion", "installedAt"] as const;
+/** A catalog model names the type, maker and model, so the device carries the same words as the catalog. */
+async function catalogModel(code: string | null | undefined, held: string | null = null) {
+  if (!code) return { values: {} };
+  const [found] = await db.select({
+    model: deviceModelsTable.name, status: deviceModelsTable.status, deviceType: deviceTypesTable.name, manufacturer: equipmentManufacturersTable.name,
+  }).from(deviceModelsTable)
+    .innerJoin(deviceTypesTable, eq(deviceTypesTable.code, deviceModelsTable.deviceTypeCode))
+    .innerJoin(equipmentManufacturersTable, eq(equipmentManufacturersTable.code, deviceModelsTable.manufacturerCode))
+    .where(eq(deviceModelsTable.code, code)).limit(1);
+  if (!found || (found.status !== "active" && code !== held)) return { error: "Mẫu thiết bị không tồn tại hoặc đã ngừng dùng." };
+  return { values: { deviceType: found.deviceType, manufacturer: found.manufacturer, model: found.model } };
+}
+
+const auditedDeviceFields = ["boxId", "deviceModelCode", "deviceType", "iotTopic", "status", "manufacturer", "model", "serialNumber", "firmwareVersion", "installedAt"] as const;
 
 router.get("/devices", async (req, res): Promise<void> => {
   const parsed = ListDevicesQueryParams.safeParse(req.query);
@@ -181,6 +197,11 @@ router.post("/devices", requirePermission("devices.manage"), async (req, res): P
       return;
     }
   }
+  const fromCatalog = await catalogModel(parsed.data.deviceModelCode);
+  if (fromCatalog.error) {
+    res.status(400).json({ error: fromCatalog.error });
+    return;
+  }
   try {
     const created = await db.transaction(async (tx) => {
       const [device] = await tx.insert(devicesTable).values({
@@ -195,6 +216,8 @@ router.post("/devices", requirePermission("devices.manage"), async (req, res): P
         firmwareVersion: parsed.data.firmwareVersion ?? "",
         installedAt: parsed.data.installedAt ? new Date(parsed.data.installedAt) : null,
         configuration: parsed.data.configuration ?? {},
+        deviceModelCode: parsed.data.deviceModelCode ?? null,
+        ...fromCatalog.values,
       }).returning();
       await tx.insert(deviceEventsTable).values({
         deviceId: device!.id,
@@ -262,10 +285,16 @@ router.patch("/devices/:id", requirePermission("devices.manage"), async (req, re
       return;
     }
   }
+  const fromCatalog = await catalogModel(parsed.data.deviceModelCode, existing.deviceModelCode);
+  if (fromCatalog.error) {
+    res.status(400).json({ error: fromCatalog.error });
+    return;
+  }
   try {
     const device = await db.transaction(async (tx) => {
       const [updated] = await tx.update(devicesTable).set({
         ...parsed.data,
+        ...fromCatalog.values,
         installedAt: parsed.data.installedAt === undefined ? undefined : parsed.data.installedAt,
         boxId: parsed.data.boxId,
         updatedAt: new Date(),

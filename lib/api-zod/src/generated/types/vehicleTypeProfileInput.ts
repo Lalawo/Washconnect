@@ -8,7 +8,6 @@
 import type { VehicleTypeProfileInputBodyStyle } from './vehicleTypeProfileInputBodyStyle';
 import type { VehicleTypeProfileInputStatus } from './vehicleTypeProfileInputStatus';
 import type { VehicleTypeProfileInputVehicleClass } from './vehicleTypeProfileInputVehicleClass';
-import type { VehicleTypeProfileInputWashTypeCode } from './vehicleTypeProfileInputWashTypeCode';
 
 export interface VehicleTypeProfileInput {
   /**
@@ -22,7 +21,11 @@ export interface VehicleTypeProfileInput {
      */
   typeName: string;
   vehicleClass: VehicleTypeProfileInputVehicleClass;
-  washTypeCode: VehicleTypeProfileInputWashTypeCode;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  washTypeCode: string;
   bodyStyle: VehicleTypeProfileInputBodyStyle;
   /** @maxLength 1000 */
   description: string;

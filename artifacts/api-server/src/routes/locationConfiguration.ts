@@ -34,6 +34,7 @@ import {
   washModelsTable,
 } from "@workspace/db";
 import { requirePermission, type AccessContext } from "../lib/access-control";
+import { incompatibleMessage, incompatibleServices } from "../lib/serviceCompatibility";
 import { canManageLocation, recordTenancyAudit, visibleLocations } from "./tenancy";
 
 const router: IRouter = Router();
@@ -389,6 +390,21 @@ router.put(
         item.status === "suspended" || catalogById.get(item.catalogItemId)?.status !== "active"
       ))) {
         res.status(400).json({ error: "Only active shared catalog items can be enabled at a location." });
+        return;
+      }
+
+      // A service the station already offers stays as it is; only a service being switched on is checked.
+      const offered = new Set((await db.select({ id: locationServiceAssignmentsTable.catalogItemId }).from(locationServiceAssignmentsTable)
+        .where(and(
+          eq(locationServiceAssignmentsTable.locationId, location.id),
+          eq(locationServiceAssignmentsTable.enabled, true),
+          eq(locationServiceAssignmentsTable.status, "active"),
+        ))).map((item) => item.id));
+      const switchedOn = [...new Set(input.filter((item) => item.enabled && !offered.has(item.catalogItemId)
+        && catalogById.get(item.catalogItemId)?.itemType === "service").map((item) => item.catalogItemId))];
+      const refused = (await incompatibleServices(db, [{ locationId: location.id, serviceIds: switchedOn }])).get(location.id);
+      if (refused) {
+        res.status(409).json({ error: incompatibleMessage(refused.map((id) => catalogById.get(id)!.name)), code: "SERVICE_INCOMPATIBLE" });
         return;
       }
 

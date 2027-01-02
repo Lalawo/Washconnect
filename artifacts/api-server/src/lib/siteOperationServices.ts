@@ -1,16 +1,11 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { db, locationsTable, platformWashModelsTable, serviceCatalogItemsTable, washServicesTable } from "@workspace/db";
+import { db, locationsTable, platformWashModelsTable, serviceCatalogItemsTable, vehicleTypesTable, washServicesTable } from "@workspace/db";
 import { siteLaunchState } from "./siteLaunchApproval";
 
 type Mode = "manual" | "self" | "automatic";
 type VehicleType = "motorcycle" | "car" | "commercial";
 
-function modeOf(model: { modelCode: string; operatingMethod: string; category: string }): Mode {
-  const text = `${model.modelCode} ${model.category} ${model.operatingMethod}`.toUpperCase();
-  if (/SELF/.test(text)) return "self";
-  if (/AUTOMATIC|TỰ ĐỘNG|TU DONG/.test(text)) return "automatic";
-  return "manual";
-}
+const modeOf: Record<string, Mode> = { self_service: "self", automatic: "automatic", staffed: "manual" };
 
 /**
  * Builds the branch-level operational service list (used by check-in, order
@@ -27,14 +22,13 @@ export async function syncSiteOperationServices(branchId: number) {
   if (!state) return;
   const { services, prices, platformModelCodes, vehicleTypeCodes } = state.operational;
   const models = platformModelCodes.length
-    ? await db.select({
-      modelCode: platformWashModelsTable.modelCode,
-      operatingMethod: platformWashModelsTable.operatingMethod,
-      category: platformWashModelsTable.category,
-    }).from(platformWashModelsTable).where(inArray(platformWashModelsTable.modelCode, platformModelCodes))
+    ? await db.select({ operationMode: platformWashModelsTable.operationMode }).from(platformWashModelsTable).where(inArray(platformWashModelsTable.modelCode, platformModelCodes))
     : [];
-  const modes = [...new Set(models.map(modeOf))];
-  const vehicleTypes = [...new Set(vehicleTypeCodes.map((code): VehicleType => code === "MOTORCYCLE" ? "motorcycle" : "car"))];
+  const types = vehicleTypeCodes.length
+    ? await db.select({ operationalClass: vehicleTypesTable.operationalClass }).from(vehicleTypesTable).where(inArray(vehicleTypesTable.typeCode, vehicleTypeCodes))
+    : [];
+  const modes = [...new Set(models.map((model) => modeOf[model.operationMode] ?? "manual"))];
+  const vehicleTypes = [...new Set(types.map((type) => type.operationalClass as VehicleType))];
   if (!modes.length || !vehicleTypes.length) return;
 
   const offered: string[] = [];

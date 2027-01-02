@@ -24,6 +24,8 @@ export interface Device {
   temperature?: number | null;
   /** @nullable */
   flowRate?: number | null;
+  /** @nullable */
+  deviceModelCode?: string | null;
   manufacturer?: string;
   model?: string;
   /** @nullable */

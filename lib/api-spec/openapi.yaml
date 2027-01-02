@@ -969,6 +969,78 @@ paths:
         "404":
           description: Brand not found
 
+  /v1/tenancy/master-catalogs/{catalog}:
+    get:
+      operationId: listMasterCatalogItems
+      tags: [tenancy]
+      summary: List the entries of a standard catalog
+      parameters:
+        - { name: catalog, in: path, required: true, schema: { $ref: "#/components/schemas/MasterCatalogKey" } }
+      responses:
+        "200":
+          description: Catalog entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/MasterCatalogItem" }
+    post:
+      operationId: createMasterCatalogItem
+      tags: [tenancy]
+      summary: Add an entry to a standard catalog
+      parameters:
+        - { name: catalog, in: path, required: true, schema: { $ref: "#/components/schemas/MasterCatalogKey" } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MasterCatalogItemInput" }
+      responses:
+        "201":
+          description: Entry created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MasterCatalogItem" }
+        "400": { description: Invalid entry }
+        "409": { description: Code already in use }
+
+  /v1/tenancy/master-catalogs/{catalog}/{code}:
+    patch:
+      operationId: updateMasterCatalogItem
+      tags: [tenancy]
+      summary: Edit, suspend or reactivate a catalog entry
+      parameters:
+        - { name: catalog, in: path, required: true, schema: { $ref: "#/components/schemas/MasterCatalogKey" } }
+        - { name: code, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/MasterCatalogItemUpdate" }
+      responses:
+        "200":
+          description: Entry updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/MasterCatalogItem" }
+        "400": { description: Invalid change }
+        "404": { description: Entry not found }
+        "409": { description: Entry is in use or the code is taken }
+
+  /v1/tenancy/service-compatibility-review:
+    get:
+      operationId: reviewServiceCompatibility
+      tags: [tenancy]
+      summary: Services that stations offer although none of their wash models supports them
+      responses:
+        "200":
+          description: Conflicts to review; nothing is changed
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/ServiceCompatibilityConflict" }
+
   /v1/tenancy/vehicle-types:
     get:
       operationId: listVehicleTypeProfiles
@@ -13244,6 +13316,53 @@ components:
           type: string
           enum: [active, suspended]
 
+    MasterCatalogKey:
+      type: string
+      enum: [vehicle-types, vehicle-brands, vehicle-models, vehicle-classifications, equipment-categories, manufacturers, protocols, device-types, device-models, machine-types, machine-models]
+
+    MasterCatalogItem:
+      type: object
+      required: [code, name, description, status, sortOrder, attributes, usedBy]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        description: { type: string }
+        status: { type: string, enum: [active, suspended] }
+        sortOrder: { type: integer }
+        attributes: { type: object, additionalProperties: true }
+        usedBy: { type: integer }
+
+    MasterCatalogItemInput:
+      type: object
+      required: [code, name]
+      properties:
+        code: { type: string, pattern: "^[A-Z0-9][A-Z0-9_-]{0,49}$" }
+        name: { type: string, minLength: 1, maxLength: 120, pattern: "\\S" }
+        description: { type: string, maxLength: 1000 }
+        sortOrder: { type: integer, minimum: 0, maximum: 100000 }
+        attributes: { type: object, additionalProperties: true }
+
+    MasterCatalogItemUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120, pattern: "\\S" }
+        description: { type: string, maxLength: 1000 }
+        sortOrder: { type: integer, minimum: 0, maximum: 100000 }
+        status: { type: string, enum: [active, suspended] }
+        attributes: { type: object, additionalProperties: true }
+
+    ServiceCompatibilityConflict:
+      type: object
+      required: [locationId, locationName, locationCode, serviceId, serviceCode, serviceName]
+      properties:
+        locationId: { type: string, format: uuid }
+        locationName: { type: string }
+        locationCode: { type: string }
+        serviceId: { type: string, format: uuid }
+        serviceCode: { type: string }
+        serviceName: { type: string }
+
     VehicleTypeProfile:
       type: object
       required: [id, typeCode, typeName, vehicleClass, washTypeCode, bodyStyle, description, seatCountMin, seatCountMax, lengthMm, widthMm, heightMm, maxPayloadKg, maxGrossWeightKg, supportedWashModels, requiresManualInspection, oversized, handlingNotes, status, effectiveFrom, effectiveTo, sortOrder, createdAt, updatedAt]
@@ -13252,7 +13371,7 @@ components:
         typeCode: { type: string }
         typeName: { type: string }
         vehicleClass: { type: string, enum: [motorcycle, car, commercial] }
-        washTypeCode: { type: string, enum: [MOTORCYCLE, CAR] }
+        washTypeCode: { type: string, minLength: 1, maxLength: 50 }
         bodyStyle:
           type: string
           enum: [standard_motorcycle, scooter, sport_motorcycle, sedan, hatchback, coupe, suv, mpv, pickup, van, light_truck, heavy_truck, bus, other]
@@ -13284,7 +13403,7 @@ components:
         typeCode: { type: string, minLength: 2, maxLength: 50 }
         typeName: { type: string, minLength: 2, maxLength: 150 }
         vehicleClass: { type: string, enum: [motorcycle, car, commercial] }
-        washTypeCode: { type: string, enum: [MOTORCYCLE, CAR] }
+        washTypeCode: { type: string, minLength: 1, maxLength: 50 }
         bodyStyle: { type: string, enum: [standard_motorcycle, scooter, sport_motorcycle, sedan, hatchback, coupe, suv, mpv, pickup, van, light_truck, heavy_truck, bus, other] }
         description: { type: string, maxLength: 1000 }
         seatCountMin: { type: ["integer", "null"], minimum: 1, maximum: 100 }
@@ -13309,7 +13428,7 @@ components:
       properties:
         typeName: { type: string, minLength: 2, maxLength: 150 }
         vehicleClass: { type: string, enum: [motorcycle, car, commercial] }
-        washTypeCode: { type: string, enum: [MOTORCYCLE, CAR] }
+        washTypeCode: { type: string, minLength: 1, maxLength: 50 }
         bodyStyle: { type: string, enum: [standard_motorcycle, scooter, sport_motorcycle, sedan, hatchback, coupe, suv, mpv, pickup, van, light_truck, heavy_truck, bus, other] }
         description: { type: string, maxLength: 1000 }
         seatCountMin: { type: ["integer", "null"], minimum: 1, maximum: 100 }
@@ -13443,7 +13562,7 @@ components:
 
     PlatformWashModelConfiguration:
       type: object
-      required: [modelCode, modelName, description, category, icon, operatingMethod, estimatedDurationMinutes, pricingMethod, configurationSections, facilityRequirements, programCodes, integrationConfiguration, status, approvalStatus, currentVersion, effectiveFrom, effectiveTo, vehicleTypes, equipmentRequirements, bayRequirements, serviceCompatibilities, pricingRules, workflowTemplates, qcTemplates, versions]
+      required: [modelCode, modelName, description, category, icon, operatingMethod, operationMode, parentModelCode, isSelectable, estimatedDurationMinutes, pricingMethod, configurationSections, facilityRequirements, programCodes, integrationConfiguration, status, approvalStatus, currentVersion, effectiveFrom, effectiveTo, vehicleTypes, equipmentRequirements, bayRequirements, serviceCompatibilities, pricingRules, workflowTemplates, qcTemplates, versions]
       properties:
         modelCode: { type: string }
         modelName: { type: string }
@@ -13451,6 +13570,9 @@ components:
         category: { type: string }
         icon: { type: string }
         operatingMethod: { type: string }
+        operationMode: { type: string, enum: [self_service, automatic, staffed] }
+        parentModelCode: { type: ["string", "null"] }
+        isSelectable: { type: boolean }
         estimatedDurationMinutes: { type: ["integer", "null"], minimum: 1 }
         pricingMethod: { type: string }
         configurationSections:
@@ -13502,6 +13624,9 @@ components:
         category: { type: string, minLength: 2, maxLength: 80 }
         icon: { type: string, maxLength: 80 }
         operatingMethod: { type: string, maxLength: 2000 }
+        operationMode: { type: string, enum: [self_service, automatic, staffed] }
+        parentModelCode: { type: ["string", "null"], maxLength: 50 }
+        isSelectable: { type: boolean }
         estimatedDurationMinutes: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
         pricingMethod: { type: string, maxLength: 500 }
         configurationSections:
@@ -13546,6 +13671,9 @@ components:
         category: { type: string, minLength: 2, maxLength: 80 }
         icon: { type: string, maxLength: 80 }
         operatingMethod: { type: string, maxLength: 2000 }
+        operationMode: { type: string, enum: [self_service, automatic, staffed] }
+        parentModelCode: { type: ["string", "null"], maxLength: 50 }
+        isSelectable: { type: boolean }
         estimatedDurationMinutes: { type: ["integer", "null"], minimum: 1, maximum: 1440 }
         pricingMethod: { type: string, maxLength: 500 }
         configurationSections:
@@ -13592,7 +13720,7 @@ components:
       type: object
       required: [vehicleTypeCode, vehicleTypeName, isSupported, requirements, status]
       properties:
-        vehicleTypeCode: { type: string, enum: [MOTORCYCLE, CAR] }
+        vehicleTypeCode: { type: string, minLength: 1, maxLength: 50 }
         vehicleTypeName: { type: string }
         isSupported: { type: boolean }
         requirements: { type: object, additionalProperties: true }
@@ -13602,7 +13730,7 @@ components:
       type: object
       required: [vehicleTypeCode, isSupported]
       properties:
-        vehicleTypeCode: { type: string, enum: [MOTORCYCLE, CAR] }
+        vehicleTypeCode: { type: string, minLength: 1, maxLength: 50 }
         isSupported: { type: boolean }
         requirements: { type: object, additionalProperties: true }
         status: { type: string, enum: [active, suspended] }
@@ -13643,7 +13771,7 @@ components:
         serviceId: { type: string, format: uuid }
         serviceCode: { type: string }
         serviceName: { type: string }
-        vehicleTypeCode: { type: string, enum: [MOTORCYCLE, CAR] }
+        vehicleTypeCode: { type: string, minLength: 1, maxLength: 50 }
         status: { type: string, enum: [active, suspended] }
         notes: { type: string }
 
@@ -13652,7 +13780,7 @@ components:
       required: [serviceId, vehicleTypeCode]
       properties:
         serviceId: { type: string, format: uuid }
-        vehicleTypeCode: { type: string, enum: [MOTORCYCLE, CAR] }
+        vehicleTypeCode: { type: string, minLength: 1, maxLength: 50 }
         status: { type: string, enum: [active, suspended] }
         notes: { type: string, maxLength: 1000 }
 
@@ -13663,7 +13791,7 @@ components:
         ruleCode: { type: string }
         ruleName: { type: string }
         calculationMethod: { type: string, enum: [per_wash, per_minute, per_program, per_vehicle] }
-        vehicleTypeCode: { type: ["string", "null"], enum: [MOTORCYCLE, CAR, null] }
+        vehicleTypeCode: { type: ["string", "null"], minLength: 1, maxLength: 50 }
         serviceId: { type: ["string", "null"], format: uuid }
         minimumPrice: { type: ["integer", "null"], minimum: 0 }
         notes: { type: string }
@@ -13823,7 +13951,7 @@ components:
       required: [platformModelCode, vehicleTypeCode, status, notes]
       properties:
         platformModelCode: { type: string }
-        vehicleTypeCode: { type: string, enum: [MOTORCYCLE, CAR] }
+        vehicleTypeCode: { type: string, minLength: 1, maxLength: 50 }
         status: { type: string, enum: [active, suspended] }
         notes: { type: string, maxLength: 500 }
 
@@ -13922,7 +14050,7 @@ components:
           items: { type: string }
         vehicleTypeCodes:
           type: array
-          items: { type: string, enum: [MOTORCYCLE, CAR] }
+          items: { type: string, minLength: 1, maxLength: 50 }
 
     ServiceAddon:
       allOf:
@@ -15045,6 +15173,8 @@ components:
           type: ["number", "null"]
         flowRate:
           type: ["number", "null"]
+        deviceModelCode:
+          type: ["string", "null"]
         manufacturer:
           type: string
         model:
@@ -15083,6 +15213,9 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+        deviceModelCode:
+          type: ["string", "null"]
+          maxLength: 50
         manufacturer:
           type: string
           maxLength: 100
@@ -15115,6 +15248,9 @@ components:
           type: string
           minLength: 1
           maxLength: 200
+        deviceModelCode:
+          type: ["string", "null"]
+          maxLength: 50
         manufacturer:
           type: string
           maxLength: 100

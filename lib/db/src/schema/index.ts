@@ -45,3 +45,4 @@ export * from "./customerIdentityMerges";
 export * from "./siteConfigurationTemplates";
 export * from "./deviceAutomation";
 export * from "./washWorkflow";
+export * from "./masterCatalog";

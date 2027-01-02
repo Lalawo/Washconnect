@@ -153,6 +153,9 @@ async function readPlatformModelConfiguration(modelCode: string) {
     category: model.category,
     icon: model.icon,
     operatingMethod: model.operatingMethod,
+    operationMode: model.operationMode,
+    parentModelCode: model.parentModelCode,
+    isSelectable: model.isSelectable,
     estimatedDurationMinutes: model.estimatedDurationMinutes,
     pricingMethod: model.pricingMethod,
     configurationSections: model.configurationSections,
@@ -240,6 +243,34 @@ function normalizeConfiguration(input: ReturnType<typeof UpdatePlatformWashModel
   };
 }
 
+class HierarchyError extends Error {}
+
+/** A group gathers concrete models; stations choose a concrete model, never the group. Groups have one level. */
+async function hierarchyProblem(modelCode: string, parentModelCode: string | null, isSelectable: boolean, wasSelectable = isSelectable) {
+  if (parentModelCode) {
+    if (!isSelectable) return "Nhóm mô hình không thể nằm trong một nhóm khác.";
+    const [parent] = parentModelCode === modelCode ? [] : await db.select().from(platformWashModelsTable)
+      .where(eq(platformWashModelsTable.modelCode, parentModelCode)).limit(1);
+    if (!parent || parent.isSelectable || parent.status === "retired") return "Nhóm mô hình đã chọn không tồn tại hoặc không phải là nhóm.";
+  }
+  if (isSelectable && !wasSelectable) {
+    const [child] = await db.select({ code: platformWashModelsTable.modelCode }).from(platformWashModelsTable)
+      .where(eq(platformWashModelsTable.parentModelCode, modelCode)).limit(1);
+    if (child) return "Nhóm còn mô hình con. Hãy chuyển các mô hình con ra trước.";
+  }
+  if (!isSelectable && wasSelectable) {
+    const [[assigned], [permitted]] = await Promise.all([
+      db.select({ id: locationWashModelsTable.id }).from(locationWashModelsTable)
+        .innerJoin(washModelsTable, eq(washModelsTable.id, locationWashModelsTable.washModelId))
+        .where(eq(washModelsTable.platformModelCode, modelCode)).limit(1),
+      db.select({ id: partnerWashModelPermissionsTable.id }).from(partnerWashModelPermissionsTable)
+        .where(eq(partnerWashModelPermissionsTable.platformModelCode, modelCode)).limit(1),
+    ]);
+    if (assigned || permitted) return "Mô hình đã được gán cho trạm hoặc đối tác nên không thể chuyển thành nhóm.";
+  }
+  return null;
+}
+
 async function createPlatformModel(
   input: ReturnType<typeof CreatePlatformWashModelBody.parse>,
   actorId: string | null,
@@ -250,6 +281,9 @@ async function createPlatformModel(
       .where(eq(platformWashModelsTable.modelCode, input.cloneFromModelCode.trim().toUpperCase())).limit(1)
     : [];
   if (input.cloneFromModelCode && !source) throw new Error("SOURCE_MODEL_NOT_FOUND");
+
+  const hierarchyError = await hierarchyProblem(modelCode, input.parentModelCode ?? null, input.isSelectable ?? true);
+  if (hierarchyError) throw new HierarchyError(hierarchyError);
 
   const [existingWashModel] = await db.select().from(washModelsTable)
     .where(eq(washModelsTable.modelCode, modelCode)).limit(1);
@@ -263,6 +297,9 @@ async function createPlatformModel(
       category: input.category.trim(),
       icon: input.icon?.trim() || "Droplets",
       operatingMethod: input.operatingMethod?.trim() ?? "",
+      operationMode: input.operationMode ?? source?.operationMode ?? "staffed",
+      parentModelCode: input.parentModelCode ?? null,
+      isSelectable: input.isSelectable ?? true,
       estimatedDurationMinutes: input.estimatedDurationMinutes ?? null,
       pricingMethod: input.pricingMethod?.trim() ?? "",
       configurationSections: input.configurationSections?.length ? input.configurationSections : defaultConfigurationSections,
@@ -339,6 +376,17 @@ async function syncWashModelConfiguration(
     configuration.pricingRules.some((item) => item.vehicleTypeCode && !supportedVehicleTypes.has(item.vehicleTypeCode))
   ) {
     return { error: "Dịch vụ và quy tắc giá phải dùng loại phương tiện đang được mô hình hỗ trợ." } as const;
+  }
+
+  const offeredTypes = configuration.vehicleTypes.filter((item) => (item.status ?? "active") === "active").map((item) => item.vehicleTypeCode);
+  const [knownTypes, heldTypes] = await Promise.all([
+    db.select({ code: vehicleTypesTable.typeCode, status: vehicleTypesTable.status }).from(vehicleTypesTable).where(inArray(vehicleTypesTable.typeCode, vehicleTypeCodes)),
+    db.select({ code: washModelVehicleTypesTable.vehicleTypeCode }).from(washModelVehicleTypesTable).where(eq(washModelVehicleTypesTable.platformModelCode, modelCode)),
+  ]);
+  const held = new Set(heldTypes.map((item) => item.code));
+  if (knownTypes.length !== vehicleTypeCodes.length
+    || knownTypes.some((type) => type.status !== "active" && offeredTypes.includes(type.code) && !held.has(type.code))) {
+    return { error: "Loại xe được chọn không tồn tại hoặc đã ngừng dùng." } as const;
   }
 
   const serviceIds = [...new Set([
@@ -571,6 +619,10 @@ router.post(
       });
       res.status(201).json(configuration);
     } catch (error) {
+      if (error instanceof HierarchyError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
       if ((error as { code?: string })?.code === "23505") {
         res.status(409).json({ error: "Mã mô hình đã được sử dụng." });
         return;
@@ -628,6 +680,15 @@ router.patch(
         return;
       }
       const context = res.locals.accessContext as AccessContext;
+      const parentModelCode = parsed.data.parentModelCode === undefined ? before.parentModelCode : parsed.data.parentModelCode;
+      const isSelectable = parsed.data.isSelectable ?? before.isSelectable;
+      if (parentModelCode !== before.parentModelCode || isSelectable !== before.isSelectable) {
+        const problem = await hierarchyProblem(before.modelCode, parentModelCode, isSelectable, before.isSelectable);
+        if (problem) {
+          res.status(409).json({ error: problem });
+          return;
+        }
+      }
       const nextVersion = before.currentVersion + 1;
       const approvedAt = requestedStatus === "active" ? new Date() : before.approvedAt;
       const [updated] = await db.update(platformWashModelsTable).set({
@@ -636,6 +697,9 @@ router.patch(
         category: parsed.data.category?.trim() ?? before.category,
         icon: parsed.data.icon?.trim() ?? before.icon,
         operatingMethod: parsed.data.operatingMethod?.trim() ?? before.operatingMethod,
+        operationMode: parsed.data.operationMode ?? before.operationMode,
+        parentModelCode,
+        isSelectable,
         estimatedDurationMinutes: parsed.data.estimatedDurationMinutes === undefined
           ? before.estimatedDurationMinutes
           : parsed.data.estimatedDurationMinutes,
@@ -656,7 +720,7 @@ router.patch(
       await db.update(washModelsTable).set({
         modelName: updated.modelName,
         description: updated.description,
-        status: requestedStatus === "active" ? "active" : "suspended",
+        status: requestedStatus === "active" && isSelectable ? "active" : "suspended",
         updatedAt: new Date(),
       }).where(eq(washModelsTable.platformModelCode, before.modelCode));
       await recordCurrentVersion(before.modelCode, parsed.data.changeNote ?? "Cập nhật hồ sơ mô hình", context.user.id);
@@ -753,6 +817,9 @@ router.post(
         category: source.category,
         icon: source.icon,
         operatingMethod: source.operatingMethod,
+        operationMode: source.operationMode,
+        parentModelCode: source.parentModelCode,
+        isSelectable: source.isSelectable,
         estimatedDurationMinutes: source.estimatedDurationMinutes,
         pricingMethod: source.pricingMethod,
         configurationSections: source.configurationSections,
@@ -769,6 +836,10 @@ router.post(
       });
       res.status(201).json(configuration);
     } catch (error) {
+      if (error instanceof HierarchyError) {
+        res.status(400).json({ error: error.message });
+        return;
+      }
       if ((error as { code?: string })?.code === "23505") {
         res.status(409).json({ error: "Mã mô hình đã được sử dụng." });
         return;
@@ -822,7 +893,7 @@ router.post(
           updatedAt: now,
         }).where(eq(platformWashModelsTable.modelCode, model.modelCode));
         await tx.update(washModelsTable).set({
-          status: "active",
+          status: model.isSelectable ? "active" : "suspended",
           updatedAt: now,
         }).where(eq(washModelsTable.platformModelCode, model.modelCode));
         await tx.update(platformWashModelVersionsTable).set({
@@ -1006,6 +1077,7 @@ router.post(
           eq(platformWashModelsTable.modelCode, parsed.data.platformModelCode),
           eq(platformWashModelsTable.status, "active"),
           eq(platformWashModelsTable.approvalStatus, "approved"),
+          eq(platformWashModelsTable.isSelectable, true),
         )).limit(1);
       if (!partner || !model) {
         res.status(404).json({ error: !partner ? "Partner not found." : "Active platform wash model not found." });

@@ -44,6 +44,7 @@ import stationOperationsRouter from "./stationOperations";
 import customerPortalRouter from "./customerPortal";
 import incidentsRouter from "./incidents";
 import masterDataDuplicatesRouter from "./masterDataDuplicates";
+import masterCatalogsRouter from "./masterCatalogs";
 import vehicleTypeProfilesRouter from "./vehicleTypeProfiles";
 import { requireActivePortalUser, requirePermission } from "../lib/access-control";
 
@@ -62,6 +63,7 @@ router.use(partnerSiteDeleteRouter);
 router.use(partnerSiteImportRouter);
 router.use(tenancyRouter);
 router.use(vehicleTypeProfilesRouter);
+router.use(masterCatalogsRouter);
 router.use(geographyRouter);
 router.use(administrativeGeographyRouter);
 router.use(locationConfigurationRouter);

@@ -6,13 +6,16 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { WashModelServiceCompatibilityStatus } from './washModelServiceCompatibilityStatus';
-import type { WashModelServiceCompatibilityVehicleTypeCode } from './washModelServiceCompatibilityVehicleTypeCode';
 
 export interface WashModelServiceCompatibility {
   serviceId: string;
   serviceCode: string;
   serviceName: string;
-  vehicleTypeCode: WashModelServiceCompatibilityVehicleTypeCode;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  vehicleTypeCode: string;
   status: WashModelServiceCompatibilityStatus;
   notes: string;
 }
