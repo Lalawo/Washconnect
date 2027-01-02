@@ -13,8 +13,8 @@ const tables = {
   profile: locationsTable, task: siteDevelopmentTasksTable, modelAssignment: locationWashModelsTable, model: washModelsTable, serviceAssignment: locationServiceAssignmentsTable,
   service: serviceCatalogItemsTable, price: servicePriceRecordsTable, hours: locationOperatingHoursTable, bay: locationBaysTable, qcTemplate: washModelQcTemplatesTable,
 };
-/** Columns deliberately left out of the signature. A new column must be added here or signed through `extras`. */
-const unsigned: Partial<Record<keyof typeof tables, string[]>> = { profile: ["status", "createdAt", "updatedAt", "operatingModel"] };
+/** Columns deliberately left out of the lists; prices per vehicle type are signed through `extras`. A new column must be added here or signed through `extras`. */
+const unsigned: Partial<Record<keyof typeof tables, string[]>> = { profile: ["status", "createdAt", "updatedAt", "operatingModel"], serviceAssignment: ["salesChannels"], price: ["vehiclePrices"] };
 const row = (kind: keyof typeof tables, without: string[] = []) =>
   Object.fromEntries(Object.keys(getTableColumns(tables[kind])).filter((name) => !without.includes(name)).map((name) => [name, `${kind}-${name}`]));
 
@@ -26,8 +26,8 @@ test("every column of a signed table is either signed or listed as unsigned", ()
 
 test("approvals given before the column lists existed stay valid, and a new column does not change them", () => {
   const rows = {
-    profile: row("profile"), tasks: [row("task")], models: [{ assignment: row("modelAssignment"), model: row("model") }], services: [{ assignment: row("serviceAssignment"), catalog: row("service") }],
-    prices: [row("price")], hours: [row("hours")], bays: [row("bay")], methods: [{ id: 1 }], staff: [{ id: 2 }], workflows: [{ id: 3 }], qcTemplates: [row("qcTemplate")],
+    profile: row("profile"), tasks: [row("task")], models: [{ assignment: row("modelAssignment"), model: row("model") }], services: [{ assignment: row("serviceAssignment", unsigned.serviceAssignment), catalog: row("service") }],
+    prices: [row("price", unsigned.price)], hours: [row("hours")], bays: [row("bay")], methods: [{ id: 1 }], staff: [{ id: 2 }], workflows: [{ id: 3 }], qcTemplates: [row("qcTemplate")],
   };
   // The algorithm before the lists: whole rows, in database column order, without the bookkeeping columns of the station.
   const old = createHash("sha256").update(JSON.stringify({ ...rows, profile: row("profile", unsigned.profile) })).digest("hex");

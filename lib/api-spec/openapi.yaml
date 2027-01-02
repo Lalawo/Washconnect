@@ -1415,6 +1415,92 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/InstallationCatalog" }
 
+  /v1/tenancy/locations/{locationId}/service-availability:
+    get:
+      operationId: getStationServiceAvailability
+      tags: [tenancy]
+      summary: What the station can sell now and what is missing for the rest
+      parameters:
+        - { name: locationId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: "Services"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StationServiceAvailability" }
+        "404": { description: "Station not found" }
+
+  /v1/tenancy/locations/{locationId}/service-settings:
+    put:
+      operationId: updateStationServiceSettings
+      tags: [tenancy]
+      summary: Choose the bays and sales channels of one service
+      parameters:
+        - { name: locationId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StationServiceSettingsInput" }
+      responses:
+        "200":
+          description: "Services"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StationServiceAvailability" }
+        "400": { description: "Invalid bay or channel" }
+        "404": { description: "Station or service not found" }
+
+  /v1/tenancy/price-policies:
+    get:
+      operationId: listPricePolicies
+      tags: [tenancy]
+      summary: Price ranges the caller is bound by or manages
+      responses:
+        "200":
+          description: "Policies"
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PricePolicy" } }
+    post:
+      operationId: savePricePolicy
+      tags: [tenancy]
+      summary: Set the range for a service, replacing the active one
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PricePolicyInput" }
+      responses:
+        "201":
+          description: "Saved"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PricePolicy" }
+        "400": { description: "Invalid range" }
+        "403": { description: "Not allowed" }
+        "409": { description: "Outside the platform range" }
+
+  /v1/tenancy/price-policies/{id}/retire:
+    post:
+      operationId: retirePricePolicy
+      tags: [tenancy]
+      summary: Remove a range and keep its history
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PricePolicyRetireInput" }
+      responses:
+        "200":
+          description: "Retired"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PricePolicy" }
+        "404": { description: "Policy not found" }
+
   /v1/tenancy/partner-service-authorizations:
     get:
       operationId: listPartnerServiceAuthorizations
@@ -11794,6 +11880,7 @@ components:
           type: string
         price:
           type: number
+        salesChannels: { type: array, items: { type: string, enum: [kiosk, counter, online] } }
         vehicleTypes:
           type: array
           items:
@@ -12892,6 +12979,109 @@ components:
         deviceModels: { type: array, items: { $ref: "#/components/schemas/InstallationModel" } }
         machineModels: { type: array, items: { $ref: "#/components/schemas/InstallationModel" } }
         protocols: { type: array, items: { $ref: "#/components/schemas/StationSetupVehicle" } }
+
+    StationServiceOffer:
+      type: object
+      required: [vehicleTypeCode, vehicleTypeName, vehicleClass, modelCode, modelName, mode, bayIds, price, priceScope, priceProblem, available]
+      properties:
+        vehicleTypeCode: { type: string }
+        vehicleTypeName: { type: string }
+        vehicleClass: { type: string }
+        modelCode: { type: string }
+        modelName: { type: string }
+        mode: { type: string, enum: [manual, self, automatic] }
+        bayIds: { type: array, items: { type: string, format: uuid } }
+        price: { type: ["number", "null"] }
+        priceScope: { type: ["string", "null"] }
+        priceProblem: { type: ["string", "null"] }
+        available: { type: boolean }
+
+    StationServiceStatus:
+      type: object
+      required: [catalogItemId, code, name, salesChannels, reservedBayIds, checks, offers, available]
+      properties:
+        catalogItemId: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        salesChannels: { type: array, items: { type: string, enum: [kiosk, counter, online] } }
+        reservedBayIds: { type: array, items: { type: string, format: uuid } }
+        checks: { type: array, items: { $ref: "#/components/schemas/StationServiceCheck" } }
+        offers: { type: array, items: { $ref: "#/components/schemas/StationServiceOffer" } }
+        available: { type: boolean }
+
+    StationServiceCheck:
+      type: object
+      required: [code, title, passed, detail]
+      properties:
+        code: { type: string }
+        title: { type: string }
+        passed: { type: boolean }
+        detail: { type: string }
+
+    StationServiceBay:
+      type: object
+      required: [id, code, name, status, modelName]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        status: { type: string }
+        modelName: { type: ["string", "null"] }
+
+    StationServiceAvailability:
+      type: object
+      required: [locationId, canEdit, bays, services]
+      properties:
+        locationId: { type: string, format: uuid }
+        canEdit: { type: boolean }
+        bays: { type: array, items: { $ref: "#/components/schemas/StationServiceBay" } }
+        services: { type: array, items: { $ref: "#/components/schemas/StationServiceStatus" } }
+
+    StationServiceSettingsInput:
+      type: object
+      required: [catalogItemId, bayIds, salesChannels]
+      properties:
+        catalogItemId: { type: string, format: uuid }
+        bayIds: { type: array, items: { type: string, format: uuid }, maxItems: 200 }
+        salesChannels: { type: array, items: { type: string, enum: [kiosk, counter, online] }, maxItems: 3 }
+
+    PricePolicy:
+      type: object
+      required: [id, catalogItemId, itemCode, itemName, vehicleTypeCode, vehicleTypeName, partnerId, partnerName, minPrice, maxPrice, status, reason, createdByName, createdAt, retiredAt, canEdit]
+      properties:
+        id: { type: string, format: uuid }
+        catalogItemId: { type: string, format: uuid }
+        itemCode: { type: string }
+        itemName: { type: string }
+        vehicleTypeCode: { type: ["string", "null"] }
+        vehicleTypeName: { type: ["string", "null"] }
+        partnerId: { type: ["string", "null"], format: uuid }
+        partnerName: { type: ["string", "null"] }
+        minPrice: { type: number }
+        maxPrice: { type: ["number", "null"] }
+        status: { type: string, enum: [active, retired] }
+        reason: { type: string }
+        createdByName: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+        retiredAt: { type: ["string", "null"], format: date-time }
+        canEdit: { type: boolean }
+
+    PricePolicyInput:
+      type: object
+      required: [catalogItemId, minPrice, maxPrice, reason]
+      properties:
+        catalogItemId: { type: string, format: uuid }
+        vehicleTypeCode: { type: ["string", "null"], maxLength: 50 }
+        partnerId: { type: ["string", "null"], format: uuid }
+        minPrice: { type: number, minimum: 0, maximum: 9999999999 }
+        maxPrice: { type: ["number", "null"], minimum: 0, maximum: 9999999999 }
+        reason: { type: string, minLength: 3, maxLength: 500 }
+
+    PricePolicyRetireInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
 
     PartnerServiceAuthorization:
       type: object
@@ -15118,7 +15308,7 @@ components:
 
     ServicePriceRecord:
       type: object
-      required: [id, catalogItemId, itemCode, itemName, scopeType, scopeId, scopeName, price, effectiveFrom, effectiveTo, status, reason, requestedBy, requestedByName, createdAt, reviewedBy, reviewedByName, reviewedAt, reviewReason]
+      required: [id, catalogItemId, itemCode, itemName, scopeType, scopeId, scopeName, price, vehiclePrices, effectiveFrom, effectiveTo, status, reason, requestedBy, requestedByName, createdAt, reviewedBy, reviewedByName, reviewedAt, reviewReason]
       properties:
         id: { type: string, format: uuid }
         catalogItemId: { type: string, format: uuid }
@@ -15128,6 +15318,7 @@ components:
         scopeId: { type: ["string", "null"], format: uuid }
         scopeName: { type: string }
         price: { type: number, minimum: 0 }
+        vehiclePrices: { type: object, additionalProperties: { type: number, minimum: 0, maximum: 9999999999 } }
         effectiveFrom: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
         effectiveTo: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
         status: { type: string, enum: [pending, approved, rejected] }
@@ -15157,6 +15348,7 @@ components:
         scopeType: { type: string, enum: [platform, partner, location] }
         scopeId: { type: ["string", "null"], format: uuid }
         price: { type: number, minimum: 0 }
+        vehiclePrices: { type: object, additionalProperties: { type: number, minimum: 0, maximum: 9999999999 } }
         effectiveFrom: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
         effectiveTo: { type: ["string", "null"], pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
         reason: { type: string, minLength: 3, maxLength: 500 }

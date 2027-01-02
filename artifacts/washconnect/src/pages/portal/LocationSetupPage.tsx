@@ -59,6 +59,7 @@ import {
   usePortalAuth,
 } from "@/components/portal/PortalPrimitives";
 import { PaymentSetupPanel } from "@/pages/portal/PaymentSetupPanel";
+import { StationServicesPanel } from "@/pages/portal/StationServicesPage";
 import { ServicePricingPanel } from "@/pages/portal/ServicePricingPanel";
 import { SiteStaffPanel } from "./SiteStaffPanel";
 import { SiteSetupWorkflow } from "./SiteSetupWorkflow";
@@ -549,6 +550,7 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
                                        })}</div> : <div className="rounded-lg border border-dashed border-[#d6e4df] p-8 text-center text-xs text-[#82918f]">Chưa gán dịch vụ hoặc tiện ích nào cho trạm.</div>}
                                        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[#e7efeb] pt-4"><p className="text-[10px] text-[#82918f]">Danh mục trung tâm và trạng thái gán theo trạm được lưu riêng.</p><ActionButton onClick={saveServiceConfiguration} disabled={updateServiceAssignments.isPending} testId="button-save-location-services"><Save className="h-4 w-4" /><SubmitLabel pending={updateServiceAssignments.isPending}>Lưu dịch vụ tại trạm</SubmitLabel></ActionButton></div>
                                      </>}
+                             {locationId && <div className="mt-6"><h3 className="mb-3 text-sm font-semibold text-[#30494a]">Dịch vụ đang bán tại trạm</h3><StationServicesPanel locationId={locationId} /></div>}
                            </section>}
                            {tab === "pricing" && <section data-testid="setup-group-pricing">
                              

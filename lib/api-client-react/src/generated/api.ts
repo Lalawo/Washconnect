@@ -334,6 +334,9 @@ import type {
   PlatformWashModelUpdate,
   PortalAuthContext,
   PortalRole,
+  PricePolicy,
+  PricePolicyInput,
+  PricePolicyRetireInput,
   ProgramActionInput,
   ProviderCallbackPayload,
   Province,
@@ -432,6 +435,8 @@ import type {
   StationQueue,
   StationResourceItem,
   StationResources,
+  StationServiceAvailability,
+  StationServiceSettingsInput,
   StationSessionAction,
   StationSetupInput,
   StationSetupOptions,
@@ -5408,6 +5413,375 @@ export function useGetInstallationCatalog<TData = Awaited<ReturnType<typeof getI
 
 
 
+
+export const getGetStationServiceAvailabilityUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/locations/${locationId}/service-availability`
+}
+
+/**
+ * @summary What the station can sell now and what is missing for the rest
+ */
+export const getStationServiceAvailability = async (locationId: string, options?: RequestInit): Promise<StationServiceAvailability> => {
+
+  return customFetch<StationServiceAvailability>(getGetStationServiceAvailabilityUrl(locationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStationServiceAvailabilityQueryKey = (locationId: string,) => {
+    return [
+    `/api/v1/tenancy/locations/${locationId}/service-availability`
+    ] as const;
+    }
+
+
+export const getGetStationServiceAvailabilityQueryOptions = <TData = Awaited<ReturnType<typeof getStationServiceAvailability>>, TError = ErrorType<void>>(locationId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStationServiceAvailability>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStationServiceAvailabilityQueryKey(locationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStationServiceAvailability>>> = ({ signal }) => getStationServiceAvailability(locationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(locationId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStationServiceAvailability>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetStationServiceAvailabilityQueryResult = NonNullable<Awaited<ReturnType<typeof getStationServiceAvailability>>>
+export type GetStationServiceAvailabilityQueryError = ErrorType<void>
+
+
+/**
+ * @summary What the station can sell now and what is missing for the rest
+ */
+
+export function useGetStationServiceAvailability<TData = Awaited<ReturnType<typeof getStationServiceAvailability>>, TError = ErrorType<void>>(
+ locationId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStationServiceAvailability>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetStationServiceAvailabilityQueryOptions(locationId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateStationServiceSettingsUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/locations/${locationId}/service-settings`
+}
+
+/**
+ * @summary Choose the bays and sales channels of one service
+ */
+export const updateStationServiceSettings = async (locationId: string,
+    stationServiceSettingsInput: StationServiceSettingsInput, options?: RequestInit): Promise<StationServiceAvailability> => {
+
+  return customFetch<StationServiceAvailability>(getUpdateStationServiceSettingsUrl(locationId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      stationServiceSettingsInput,)
+  }
+);}
+
+
+
+
+export const getUpdateStationServiceSettingsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStationServiceSettings>>, TError,{locationId: string;data: BodyType<StationServiceSettingsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateStationServiceSettings>>, TError,{locationId: string;data: BodyType<StationServiceSettingsInput>}, TContext> => {
+
+const mutationKey = ['updateStationServiceSettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateStationServiceSettings>>, {locationId: string;data: BodyType<StationServiceSettingsInput>}> = (props) => {
+          const {locationId,data} = props ?? {};
+
+          return  updateStationServiceSettings(locationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateStationServiceSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updateStationServiceSettings>>>
+    export type UpdateStationServiceSettingsMutationBody = BodyType<StationServiceSettingsInput>
+    export type UpdateStationServiceSettingsMutationError = ErrorType<void>
+
+    /**
+ * @summary Choose the bays and sales channels of one service
+ */
+export const useUpdateStationServiceSettings = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStationServiceSettings>>, TError,{locationId: string;data: BodyType<StationServiceSettingsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateStationServiceSettings>>,
+        TError,
+        {locationId: string;data: BodyType<StationServiceSettingsInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateStationServiceSettingsMutationOptions(options));
+    }
+
+export const getListPricePoliciesUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/price-policies`
+}
+
+/**
+ * @summary Price ranges the caller is bound by or manages
+ */
+export const listPricePolicies = async ( options?: RequestInit): Promise<PricePolicy[]> => {
+
+  return customFetch<PricePolicy[]>(getListPricePoliciesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPricePoliciesQueryKey = () => {
+    return [
+    `/api/v1/tenancy/price-policies`
+    ] as const;
+    }
+
+
+export const getListPricePoliciesQueryOptions = <TData = Awaited<ReturnType<typeof listPricePolicies>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPricePolicies>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPricePoliciesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPricePolicies>>> = ({ signal }) => listPricePolicies({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPricePolicies>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPricePoliciesQueryResult = NonNullable<Awaited<ReturnType<typeof listPricePolicies>>>
+export type ListPricePoliciesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Price ranges the caller is bound by or manages
+ */
+
+export function useListPricePolicies<TData = Awaited<ReturnType<typeof listPricePolicies>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPricePolicies>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPricePoliciesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getSavePricePolicyUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/price-policies`
+}
+
+/**
+ * @summary Set the range for a service, replacing the active one
+ */
+export const savePricePolicy = async (pricePolicyInput: PricePolicyInput, options?: RequestInit): Promise<PricePolicy> => {
+
+  return customFetch<PricePolicy>(getSavePricePolicyUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      pricePolicyInput,)
+  }
+);}
+
+
+
+
+export const getSavePricePolicyMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePricePolicy>>, TError,{data: BodyType<PricePolicyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof savePricePolicy>>, TError,{data: BodyType<PricePolicyInput>}, TContext> => {
+
+const mutationKey = ['savePricePolicy'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof savePricePolicy>>, {data: BodyType<PricePolicyInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  savePricePolicy(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type SavePricePolicyMutationResult = NonNullable<Awaited<ReturnType<typeof savePricePolicy>>>
+    export type SavePricePolicyMutationBody = BodyType<PricePolicyInput>
+    export type SavePricePolicyMutationError = ErrorType<void>
+
+    /**
+ * @summary Set the range for a service, replacing the active one
+ */
+export const useSavePricePolicy = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof savePricePolicy>>, TError,{data: BodyType<PricePolicyInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof savePricePolicy>>,
+        TError,
+        {data: BodyType<PricePolicyInput>},
+        TContext
+      > => {
+      return useMutation(getSavePricePolicyMutationOptions(options));
+    }
+
+export const getRetirePricePolicyUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/price-policies/${id}/retire`
+}
+
+/**
+ * @summary Remove a range and keep its history
+ */
+export const retirePricePolicy = async (id: string,
+    pricePolicyRetireInput: PricePolicyRetireInput, options?: RequestInit): Promise<PricePolicy> => {
+
+  return customFetch<PricePolicy>(getRetirePricePolicyUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      pricePolicyRetireInput,)
+  }
+);}
+
+
+
+
+export const getRetirePricePolicyMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retirePricePolicy>>, TError,{id: string;data: BodyType<PricePolicyRetireInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof retirePricePolicy>>, TError,{id: string;data: BodyType<PricePolicyRetireInput>}, TContext> => {
+
+const mutationKey = ['retirePricePolicy'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof retirePricePolicy>>, {id: string;data: BodyType<PricePolicyRetireInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  retirePricePolicy(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RetirePricePolicyMutationResult = NonNullable<Awaited<ReturnType<typeof retirePricePolicy>>>
+    export type RetirePricePolicyMutationBody = BodyType<PricePolicyRetireInput>
+    export type RetirePricePolicyMutationError = ErrorType<void>
+
+    /**
+ * @summary Remove a range and keep its history
+ */
+export const useRetirePricePolicy = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof retirePricePolicy>>, TError,{id: string;data: BodyType<PricePolicyRetireInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof retirePricePolicy>>,
+        TError,
+        {id: string;data: BodyType<PricePolicyRetireInput>},
+        TContext
+      > => {
+      return useMutation(getRetirePricePolicyMutationOptions(options));
+    }
 
 export const getListPartnerServiceAuthorizationsUrl = (params?: ListPartnerServiceAuthorizationsParams,) => {
   const normalizedParams = new URLSearchParams();

@@ -7,6 +7,7 @@
  */
 import type { OperationServiceModesItem } from './operationServiceModesItem';
 import type { OperationServicePricingRule } from './operationServicePricingRule';
+import type { OperationServiceSalesChannelsItem } from './operationServiceSalesChannelsItem';
 import type { OperationServiceVehicleTypesItem } from './operationServiceVehicleTypesItem';
 
 export interface OperationService {
@@ -17,6 +18,7 @@ export interface OperationService {
   name: string;
   description: string;
   price: number;
+  salesChannels?: OperationServiceSalesChannelsItem[];
   vehicleTypes: OperationServiceVehicleTypesItem[];
   modes: OperationServiceModesItem[];
   pricingRules: OperationServicePricingRule[];

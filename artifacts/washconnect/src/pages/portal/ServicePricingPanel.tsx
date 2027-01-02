@@ -3,12 +3,16 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   getListLocationsQueryKey,
   getListPartnersQueryKey,
+  getListMasterCatalogItemsQueryKey,
+  getListPricePoliciesQueryKey,
   getListServicePricingQueryKey,
   getListStandardServiceCatalogItemsQueryKey,
   getGetLocationServiceAssignmentsQueryKey,
   useGetLocationServiceAssignments,
   useListLocations,
+  useListMasterCatalogItems,
   useListPartners,
+  useListPricePolicies,
   useListServicePricing,
   useListStandardServiceCatalogItems,
   useProposeServicePrice,
@@ -72,6 +76,10 @@ export function ServicePricingPanel({
   const [selectedLocationId, setSelectedLocationId] = useState("");
   const [catalogItemId, setCatalogItemId] = useState("");
   const [price, setPrice] = useState("");
+  const [vehiclePrices, setVehiclePrices] = useState<Record<string, string>>({});
+  const vehicleTypes = useListMasterCatalogItems("vehicle-types", { query: { queryKey: getListMasterCatalogItemsQueryKey("vehicle-types") } });
+  const activeVehicles = (vehicleTypes.data ?? []).filter((item) => item.status === "active");
+  const policies = useListPricePolicies({ query: { queryKey: getListPricePoliciesQueryKey() } });
   const [effectiveFrom, setEffectiveFrom] = useState(today());
   const [effectiveTo, setEffectiveTo] = useState("");
   const [reason, setReason] = useState("");
@@ -139,6 +147,9 @@ export function ServicePricingPanel({
     : records.filter(matchesSelectedScope);
   const pendingRecords = records.filter((record) => record.status === "pending" &&
     (focus === "approvals" || matchesSelectedScope(record)));
+  const shownPolicies = (policies.data ?? []).filter((policy) => policy.status === "active" && policy.catalogItemId === catalogItemId
+    && (policy.partnerId === null || (scopeType === "location" && policy.partnerId === resolvedPartnerId)));
+  const vehiclePriceText = (record: ServicePriceRecord) => Object.entries(record.vehiclePrices).map(([code, value]) => `${vehicleTypes.data?.find((type) => type.code === code)?.name ?? code} ${money(value)}`).join(", ");
   const showEditor = focus === "manage";
   const showApprovalQueue = focus === "manage" || focus === "approvals";
   const showHistory = focus === "manage" || focus === "history";
@@ -166,12 +177,14 @@ export function ServicePricingPanel({
           scopeType,
           scopeId: targetScopeId,
           price: parsedPrice,
+          vehiclePrices: Object.fromEntries(Object.entries(vehiclePrices).filter(([, value]) => value !== "").map(([code, value]) => [code, Number(value)])),
           effectiveFrom,
           effectiveTo: effectiveTo || null,
           reason: reason.trim(),
         },
       });
       setPrice("");
+      setVehiclePrices({});
       setEffectiveTo("");
       setReason("");
       setFeedback(admin && scopeType === "platform" ? "Đã cập nhật giá nền tảng." : "Đã gửi thay đổi giá để duyệt.");
@@ -221,7 +234,7 @@ export function ServicePricingPanel({
                         const applied = effectiveByItem.get(item.id);
                         return <div key={item.id} className="rounded-lg border border-[#e2ebe7] bg-[#fbfdfb] p-3" data-testid={`effective-price-${item.id}`}>
                           <p className="text-xs font-semibold text-[#354b4d]">{item.name}</p>
-                          <p className="mt-1 text-sm font-bold text-[#28776d]">{applied ? money(applied.price) : "Chưa có giá được duyệt"}</p>
+                          <p className="mt-1 text-sm font-bold text-[#28776d]">{applied ? money(applied.price) : "Chưa có giá được duyệt"}</p>{applied && vehiclePriceText(applied) && <p className="text-[11px] text-[#47645f]">{vehiclePriceText(applied)}</p>}
                           <p className="mt-1 text-[10px] text-[#82918f]">{applied ? `Nguồn: ${applied.scopeName} · hiệu lực ${dateLabel(applied.effectiveFrom)}–${dateLabel(applied.effectiveTo)}` : "Mục này chưa có giá hiệu lực ở bất kỳ cấp nào."}</p>
                         </div>;
                       })}
@@ -260,9 +273,12 @@ export function ServicePricingPanel({
                         {activeItems.map((item) => <option key={item.id} value={item.id}>{item.name} · {item.code}</option>)}
                       </select>
                     </FormField>
-                    <FormField label="Giá (VND)">
+                    <FormField label="Giá chung (VND)">
                       <input type="number" min="0" step="1000" value={price} onChange={(event) => setPrice(event.target.value)} className="h-10 w-full rounded-lg border border-[#d6e2de] bg-white px-3 text-sm" data-testid="input-scope-price" />
                     </FormField>
+                    {activeVehicles.map((type) => <FormField key={type.code} label={`Giá riêng cho ${type.name}`}>
+                      <input type="number" min="0" step="1000" value={vehiclePrices[type.code] ?? ""} placeholder="Theo giá chung" onChange={(event) => setVehiclePrices((rows) => ({ ...rows, [type.code]: event.target.value }))} className="h-10 w-full rounded-lg border border-[#d6e2de] bg-white px-3 text-sm" data-testid={`input-price-${type.code}`} />
+                    </FormField>)}
                     <FormField label="Hiệu lực từ">
                       <input type="date" value={effectiveFrom} onChange={(event) => setEffectiveFrom(event.target.value)} className="h-10 w-full rounded-lg border border-[#d6e2de] bg-white px-3 text-sm" />
                     </FormField>
@@ -278,12 +294,14 @@ export function ServicePricingPanel({
                       </ActionButton>
                     </div>
                    </div>}
+                   {showEditor && <p className="-mt-2 mb-4 text-xs text-[#607674]" data-testid="price-launch-hint">Trạm đang bán dùng giá đã ký trong bản duyệt mở trạm. Khi giá đang áp dụng thay đổi, trạm tạm ngừng bán cho đến khi bản duyệt mở trạm được ký lại.</p>}
+                  {showEditor && shownPolicies.length > 0 && <p className="-mt-2 mb-4 text-xs text-[#607674]" data-testid="price-range-hint">Khung giá: {shownPolicies.map((policy) => `${policy.vehicleTypeName ?? "mọi loại xe"} ${policy.maxPrice === null ? `từ ${money(policy.minPrice)}` : `${money(policy.minPrice)} đến ${money(policy.maxPrice)}`}${policy.partnerName ? ` (${policy.partnerName})` : ""}`).join("; ")}.</p>}
                    {feedback && <p role="status" className="mb-4 rounded-lg border border-[#dce7e5] bg-[#f5faf7] px-3 py-2 text-xs text-[#47645f]">{feedback}</p>}
 
                    {admin && showApprovalQueue && pendingRecords.length > 0 && <div className="mb-5">
                     <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-[#876a1f]"><Clock3 className="h-4 w-4" />Đang chờ duyệt ({pendingRecords.length})</div>
                     <div className="space-y-2">{pendingRecords.map((record) => <div key={record.id} className="grid gap-3 rounded-lg border border-[#eadcb4] bg-[#fffdf6] p-3 lg:grid-cols-[1fr_260px_auto] lg:items-center">
-                      <div className="min-w-0"><p className="text-xs font-semibold text-[#405a57]">{record.itemName} · {money(record.price)} · {record.scopeName}</p><p className="mt-1 text-[10px] leading-4 text-[#82918f]">{dateLabel(record.effectiveFrom)}–{dateLabel(record.effectiveTo)} · {record.requestedByName} · {record.reason}</p></div>
+                      <div className="min-w-0"><p className="text-xs font-semibold text-[#405a57]">{record.itemName} · {money(record.price)}{vehiclePriceText(record) && ` (${vehiclePriceText(record)})`} · {record.scopeName}</p><p className="mt-1 text-[10px] leading-4 text-[#82918f]">{dateLabel(record.effectiveFrom)}–{dateLabel(record.effectiveTo)} · {record.requestedByName} · {record.reason}</p></div>
                       <input value={reviewReasons[record.id] ?? ""} onChange={(event) => setReviewReasons((currentReasons) => ({ ...currentReasons, [record.id]: event.target.value }))} placeholder="Lý do duyệt / từ chối" className="h-9 rounded-md border border-[#e5dcc2] bg-white px-3 text-xs" />
                       <div className="flex gap-2">
                         {record.requestedBy === auth?.id ? <span className="inline-flex min-h-9 items-center rounded-md bg-[#f6f1e2] px-2.5 text-[10px] font-semibold text-[#8a7340]" title="Người đề xuất không thể tự duyệt giá">Chờ người khác duyệt</span> : <ActionButton kind="secondary" disabled={mutationBusy || busyId === record.id} onClick={() => void decide(record, "approve")}><Check className="h-4 w-4" />Duyệt</ActionButton>}
@@ -308,7 +326,7 @@ export function ServicePricingPanel({
                           {visibleRecords.length ? [...visibleRecords].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).map((record) => <tr key={record.id}>
                           <td className="px-3 py-3"><span className="font-semibold">{record.itemName}</span><span className="ml-1 font-mono text-[10px] text-[#82918f]">{record.itemCode}</span></td>
                           <td className="px-3 py-3">{record.scopeName} <span className="text-[#82918f]">({record.scopeType === "platform" ? "Nền tảng" : record.scopeType === "partner" ? "Đối tác" : "Trạm"})</span></td>
-                          <td className="px-3 py-3 text-right font-mono font-semibold">{money(record.price)}</td>
+                          <td className="px-3 py-3 text-right font-semibold tabular-nums">{money(record.price)}{vehiclePriceText(record) && <span className="mt-0.5 block text-[10px] font-normal text-[#82918f]">{vehiclePriceText(record)}</span>}</td>
                           <td className="px-3 py-3">{dateLabel(record.effectiveFrom)}–{dateLabel(record.effectiveTo)}</td>
                           <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${record.status === "approved" ? "bg-emerald-50 text-emerald-700" : record.status === "rejected" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>{record.status === "approved" ? "Đã duyệt" : record.status === "rejected" ? "Từ chối" : "Chờ duyệt"}{queryLocationId ? effectiveByItem.get(record.catalogItemId)?.id === record.id ? " · Giá áp dụng tại trạm" : "" : current(record, today()) ? " · Đang hiệu lực" : ""}</span></td>
                           <td className="max-w-[220px] px-3 py-3"><p className="font-medium">{record.requestedByName}</p><p className="mt-0.5 text-[10px] text-[#82918f]">{record.reason}</p></td>

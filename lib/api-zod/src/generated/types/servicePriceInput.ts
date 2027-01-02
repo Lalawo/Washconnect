@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type { ServicePriceInputScopeType } from './servicePriceInputScopeType';
+import type { ServicePriceInputVehiclePrices } from './servicePriceInputVehiclePrices';
 
 export interface ServicePriceInput {
   catalogItemId: string;
@@ -14,6 +15,7 @@ export interface ServicePriceInput {
   scopeId: string | null;
   /** @minimum 0 */
   price: number;
+  vehiclePrices?: ServicePriceInputVehiclePrices;
   /** @pattern ^\d{4}-\d{2}-\d{2}$ */
   effectiveFrom: string;
   /**

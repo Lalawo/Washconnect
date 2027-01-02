@@ -15,8 +15,14 @@ import {
   locationsTable,
   partnersTable,
   serviceCatalogItemsTable,
+  locationWashModelsTable,
+  servicePricePoliciesTable,
   servicePriceRecordsTable,
+  siteWashModelVehicleTypesTable,
+  vehicleTypesTable,
+  washModelServiceCompatibilitiesTable,
 } from "@workspace/db";
+import { priceProblem } from "../lib/stationServices";
 import { alias } from "drizzle-orm/pg-core";
 import { requirePermission, type AccessContext } from "../lib/access-control";
 import {
@@ -85,6 +91,7 @@ async function serializeRecord(row: typeof servicePriceRecordsTable.$inferSelect
     scopeId: row.partnerId ?? row.locationId,
     scopeName: row.scopeType === "platform" ? "Nền tảng" : partner[0]?.name ?? location[0]?.name ?? "",
     price: Number(row.price),
+    vehiclePrices: row.vehiclePrices,
     effectiveFrom: row.effectiveFrom,
     effectiveTo: row.effectiveTo,
     status: row.status as ServicePriceRecord["status"],
@@ -135,6 +142,26 @@ async function selectRelevantRecords(context: AccessContext, locationId?: string
   return db.select().from(servicePriceRecordsTable)
     .where(or(...scopes))
     .orderBy(asc(servicePriceRecordsTable.effectiveFrom));
+}
+
+type Reader = Parameters<Parameters<typeof db.transaction>[0]>[0] | typeof db;
+
+/** The price against the ranges that bind it, for every vehicle type it will be charged to. */
+async function rangeProblem(reader: Reader, record: Pick<typeof servicePriceRecordsTable.$inferSelect, "catalogItemId" | "scopeType" | "partnerId" | "locationId" | "price" | "vehiclePrices">) {
+  const policies = await reader.select().from(servicePricePoliciesTable)
+    .where(and(eq(servicePricePoliciesTable.catalogItemId, record.catalogItemId), eq(servicePricePoliciesTable.status, "active")));
+  if (!policies.length) return null;
+  const [types, rules, station, own] = await Promise.all([
+    reader.select({ code: vehicleTypesTable.typeCode, name: vehicleTypesTable.typeName }).from(vehicleTypesTable).where(eq(vehicleTypesTable.status, "active")),
+    reader.select({ code: washModelServiceCompatibilitiesTable.vehicleTypeCode }).from(washModelServiceCompatibilitiesTable)
+      .where(and(eq(washModelServiceCompatibilitiesTable.serviceId, record.catalogItemId), eq(washModelServiceCompatibilitiesTable.status, "active"))),
+    reader.select({ partnerId: locationsTable.partnerId }).from(locationsTable).where(eq(locationsTable.id, record.locationId ?? "00000000-0000-0000-0000-000000000000")),
+    reader.select({ code: siteWashModelVehicleTypesTable.vehicleTypeCode }).from(siteWashModelVehicleTypesTable)
+      .innerJoin(locationWashModelsTable, eq(locationWashModelsTable.id, siteWashModelVehicleTypesTable.assignmentId))
+      .where(and(eq(locationWashModelsTable.locationId, record.locationId ?? "00000000-0000-0000-0000-000000000000"), eq(locationWashModelsTable.enabled, true), eq(siteWashModelVehicleTypesTable.status, "active"))),
+  ]);
+  const sold = types.filter((type) => (!rules.length || rules.some((rule) => rule.code === type.code)) && (!own.length || own.some((row) => row.code === type.code)));
+  return priceProblem(policies, { ...record, partnerId: record.partnerId ?? station[0]?.partnerId ?? null }, sold);
 }
 
 async function applyApprovedPrice(
@@ -266,6 +293,21 @@ router.post(
         return;
       }
 
+      const vehiclePrices = input.vehiclePrices ?? {}, vehicleCodes = Object.keys(vehiclePrices);
+      const known = vehicleCodes.length ? await db.select({ code: vehicleTypesTable.typeCode }).from(vehicleTypesTable).where(and(inArray(vehicleTypesTable.typeCode, vehicleCodes), eq(vehicleTypesTable.status, "active"))) : [];
+      if (known.length !== vehicleCodes.length) {
+        res.status(400).json({ error: "Có loại xe không còn trong danh mục." });
+        return;
+      }
+      const outOfRange = await rangeProblem(db, {
+        catalogItemId: input.catalogItemId, scopeType: input.scopeType, partnerId: input.scopeType === "partner" ? input.scopeId : null,
+        locationId: input.scopeType === "location" ? input.scopeId : null, price: String(input.price), vehiclePrices,
+      });
+      if (outOfRange) {
+        res.status(409).json({ error: outOfRange, code: "PRICE_OUT_OF_RANGE" });
+        return;
+      }
+
       const autoApprove = input.scopeType === "platform" && context.isPlatformAdmin;
       let created: typeof servicePriceRecordsTable.$inferSelect | undefined;
       let closedRecords: typeof servicePriceRecordsTable.$inferSelect[] = [];
@@ -278,6 +320,7 @@ router.post(
           partnerId: input.scopeType === "partner" ? input.scopeId : null,
           locationId: input.scopeType === "location" ? input.scopeId : null,
           price: String(input.price),
+          vehiclePrices,
           effectiveFrom: input.effectiveFrom,
           effectiveTo: input.effectiveTo ?? null,
           status: autoApprove ? "pending" : "pending",
@@ -303,6 +346,7 @@ router.post(
         scopeType: created.scopeType,
         scopeId: created.partnerId ?? created.locationId,
         price: Number(created.price),
+        ...(vehicleCodes.length ? { vehiclePrices } : {}),
         effectiveFrom: created.effectiveFrom,
         effectiveTo: created.effectiveTo,
         status: created.status,
@@ -361,6 +405,9 @@ router.post(
             ? { kind: "reviewed" as const, record: rejected, closedRecords: [] }
             : { kind: "missing" as const };
         }
+        // The range may have changed since the price was proposed.
+        const outOfRange = await rangeProblem(tx, pending);
+        if (outOfRange) return { kind: "range" as const, error: outOfRange };
         const applied = await applyApprovedPrice(tx, pending, reviewerId);
         if (applied.conflict) return { kind: "conflict" as const };
         if (!applied.record) return { kind: "missing" as const };
@@ -377,6 +424,10 @@ router.post(
       }
       if (result.kind === "self") {
         res.status(400).json({ error: "Người đề xuất không thể tự phê duyệt thay đổi giá." });
+        return;
+      }
+      if (result.kind === "range") {
+        res.status(409).json({ error: result.error, code: "PRICE_OUT_OF_RANGE" });
         return;
       }
       if (result.kind === "conflict") {

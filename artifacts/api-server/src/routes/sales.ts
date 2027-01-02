@@ -799,6 +799,7 @@ router.post("/orders", writePlatform, async (req, res): Promise<void> => {
         inArray(washServicesTable.code, serviceCodes),
         or(isNull(washServicesTable.branchId), eq(washServicesTable.branchId, input.branchId)),
         eq(washServicesTable.isActive, true),
+        sql`'counter' = any(${washServicesTable.salesChannels})`,
       ));
       const serviceByCode = new Map<string, typeof services[number]>();
       for (const service of services) {

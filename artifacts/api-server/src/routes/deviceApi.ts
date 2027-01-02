@@ -52,6 +52,7 @@ import { decryptDeviceSecret } from "../lib/deviceSecrets";
 import { gatewayStation, recordConnectionTest, stationResources } from "../lib/stationResources";
 import { siteCanOperate } from "../lib/siteLaunchApproval";
 import { syncSiteOperationServices } from "../lib/siteOperationServices";
+import { closedServicesByBay } from "../lib/stationServices";
 import { applyCashInserted, applyIncomingPayment, creditUnusedCash } from "../lib/kioskPayments";
 import {
   applyOutcome,
@@ -285,6 +286,7 @@ export async function loadCatalog(branchId: number, settings: KioskSettings, mod
     .where(and(
       or(isNull(washServicesTable.branchId), eq(washServicesTable.branchId, branchId)),
       eq(washServicesTable.isActive, true),
+      sql`'kiosk' = any(${washServicesTable.salesChannels})`,
     ))
     .orderBy(asc(washServicesTable.sortOrder), asc(washServicesTable.code));
   const byCode = new Map<string, typeof services[number]>();
@@ -345,8 +347,9 @@ async function loadDeviceContext(device: Device): Promise<DeviceContext> {
   const workflows = location
     ? await resolveWorkflows(db, { locationId: location.id, partnerId: location.partnerId }, washModel)
     : [];
+  const closedHere = bay ? (await closedServicesByBay(db, bay.locationId))(bay.id) : [];
   const packages = (await loadCatalog(branchId, settings, washModel === "SELF_WASH" ? "self" : "automatic"))
-    .filter((pkg) => !settings.shared || stationBays.some((item) => bayTakes(item, pkg.vehicleType, washModel)))
+    .filter((pkg) => settings.shared ? stationBays.some((item) => bayTakes(item, pkg.vehicleType, washModel, pkg.id)) : !closedHere.includes(pkg.id))
     .map((pkg) => (pkg.workflowCode && !workflows.some((workflow) => workflow.code === pkg.workflowCode)
       ? { ...pkg, workflowCode: null }
       : pkg));

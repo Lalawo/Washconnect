@@ -10,6 +10,7 @@ import {
   type MachineSession,
 } from "@workspace/db";
 import { silentDevices } from "./deviceConnection";
+import { closedServicesByBay } from "./stationServices";
 import { bayWashModel, type WashModelCode } from "./washWorkflow";
 import { KIOSK_ACTOR, moveVisit } from "./washSessionRunner";
 
@@ -63,6 +64,8 @@ export type SharedBay = {
   /** Empty means every vehicle type. */
   vehicleTypes: QueueVehicleType[];
   washModel: WashModelCode;
+  /** Services the station reserved for other bays. */
+  closedServices: string[];
 };
 
 /** Active bays that take cars from the shared queue. */
@@ -72,6 +75,7 @@ export async function sharedBays(reader: Reader, locationId: string): Promise<Sh
     .where(and(eq(locationBaysTable.locationId, locationId), eq(locationBaysTable.status, "active")))
     .orderBy(asc(locationBaysTable.bayCode));
   const silent = await silentDevices(reader, rows.map(({ machine }) => machine));
+  const closedFor = await closedServicesByBay(reader, locationId);
   const bays: SharedBay[] = [];
   for (const { bay, machine } of rows) {
     const settings = bayQueueSettings(machine);
@@ -85,13 +89,14 @@ export async function sharedBays(reader: Reader, locationId: string): Promise<Sh
       silent: silent.has(machine.id),
       vehicleTypes: settings.vehicleTypes,
       washModel: await bayWashModel(reader, bay),
+      closedServices: closedFor(bay.id),
     });
   }
   return bays;
 }
 
-export function bayTakes(bay: Pick<SharedBay, "vehicleTypes" | "washModel">, vehicleType: string, washModel: string | null) {
-  return bay.washModel === washModel && (!bay.vehicleTypes.length || bay.vehicleTypes.some((type) => type === vehicleType));
+export function bayTakes(bay: Pick<SharedBay, "vehicleTypes" | "washModel" | "closedServices">, vehicleType: string, washModel: string | null, serviceCode: string) {
+  return bay.washModel === washModel && !bay.closedServices.includes(serviceCode) && (!bay.vehicleTypes.length || bay.vehicleTypes.some((type) => type === vehicleType));
 }
 
 const running = (bay: SharedBay) => !bay.silent && !["error", "maintenance"].includes(bay.machineStatus);
@@ -237,7 +242,7 @@ export async function dispatchStation(locationId: string) {
       const { session } = row;
       if (session.status !== "paid" || !session.calledAt || Date.now() - session.calledAt.getTime() < CALL_TIMEOUT_MS) continue;
       const bay = bays.find((item) => item.id === session.bayId);
-      const next = open.find((other) => canCall(other) && bay && bayTakes(bay, other.vehicleType, other.session.washModel));
+      const next = open.find((other) => canCall(other) && bay && bayTakes(bay, other.vehicleType, other.session.washModel, other.session.serviceCode));
       if (!next) continue; // Nobody else can use the bay: keep it for this car.
       const locked = await lockSessionById(tx, session.id);
       if (locked?.session.status !== "paid" || locked.session.calledAt?.getTime() !== session.calledAt.getTime()) continue;
@@ -255,7 +260,7 @@ export async function dispatchStation(locationId: string) {
       .filter((bay) => running(bay) && !busy.some((item) => item.bayId === bay.id || item.deviceId === bay.machineId))
       .sort((a, b) => (a.vehicleTypes.length || 9) - (b.vehicleTypes.length || 9));
     for (const { session, vehicleType } of waiting) {
-      const index = free.findIndex((bay) => bayTakes(bay, vehicleType, session.washModel));
+      const index = free.findIndex((bay) => bayTakes(bay, vehicleType, session.washModel, session.serviceCode));
       if (index < 0) continue;
       const [bay] = free.splice(index, 1);
       const now = new Date();
@@ -295,7 +300,7 @@ export async function stationQueue(locationId: string) {
   const [bays, open] = await Promise.all([sharedBays(db, locationId), openSessions(db, locationId)]);
   const inQueue = open.filter((row) => row.session.ticketNo !== null && row.session.status !== "pending_payment");
   const canCall = inQueue.filter((row) => row.session.status === "queued" && row.session.missedCalls < MAX_MISSED_CALLS);
-  const usable = (row: (typeof open)[number]) => bays.filter((bay) => running(bay) && bayTakes(bay, row.vehicleType, row.session.washModel));
+  const usable = (row: (typeof open)[number]) => bays.filter((bay) => running(bay) && bayTakes(bay, row.vehicleType, row.session.washModel, row.session.serviceCode));
   const entries = inQueue.map((row): QueueEntry => {
     const { session } = row;
     const state = session.status === "washing" ? "washing" : session.status === "paid" ? "called" : session.missedCalls >= MAX_MISSED_CALLS ? "held" : "waiting";

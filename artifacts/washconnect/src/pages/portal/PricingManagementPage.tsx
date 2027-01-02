@@ -7,38 +7,38 @@ import { ServicePricingPanel } from "./ServicePricingPanel";
 
 const pricingPages = {
   "price-lists": {
-    title: "Price Lists",
+    title: "Bảng giá",
     description: "Theo dõi các mức giá đã tạo theo dịch vụ, phạm vi và thời hạn hiệu lực.",
     scope: "platform",
     showAllScopes: true,
   },
   "platform-pricing": {
-    title: "Platform Pricing",
+    title: "Giá nền tảng",
     description: "Thiết lập mức giá nền tảng; giá nền tảng đã duyệt được kế thừa xuống đối tác và trạm.",
     scope: "platform",
   },
   "service-pricing": {
-    title: "Service Pricing",
+    title: "Giá dịch vụ",
     description: "Quản lý mức giá dịch vụ và thời hạn áp dụng trên mạng lưới.",
     scope: "platform",
   },
   "partner-pricing": {
-    title: "Partner Pricing",
+    title: "Giá theo đối tác",
     description: "Thiết lập mức giá theo đối tác. Mọi thay đổi ở cấp đối tác cần được duyệt trước khi có hiệu lực.",
     scope: "partner",
   },
   "site-pricing": {
-    title: "Site Pricing",
+    title: "Giá theo trạm",
     description: "Thiết lập giá riêng cho trạm; giá trạm có mức ưu tiên cao nhất khi tính giá áp dụng.",
     scope: "location",
   },
   "approval-requests": {
-    title: "Approval Requests",
+    title: "Duyệt giá",
     description: "Duyệt hoặc từ chối các đề xuất giá theo đối tác và trạm, kèm lý do lưu vết.",
     scope: "platform",
   },
   "price-history": {
-    title: "Price History",
+    title: "Lịch sử giá",
     description: "Tra cứu thay đổi giá, người đề xuất, người duyệt và thời hạn hiệu lực.",
     scope: "platform",
   },
@@ -49,7 +49,7 @@ type PricingPageSlug = keyof typeof pricingPages;
 function WashModelPricingDirectory({ vehicleOnly = false }: { vehicleOnly?: boolean }) {
   const modelsQuery = useGetPlatformWashModels();
   const models = modelsQuery.data ?? [];
-  const title = vehicleOnly ? "Vehicle Pricing" : "Pricing Rules";
+  const title = vehicleOnly ? "Giá theo loại xe" : "Quy tắc giá";
   const description = vehicleOnly
     ? "Quản lý quy tắc giá tối thiểu theo loại xe và Wash Model."
     : "Quản lý phương pháp tính, điều kiện xe/dịch vụ và mức giá tối thiểu trong từng Wash Model.";

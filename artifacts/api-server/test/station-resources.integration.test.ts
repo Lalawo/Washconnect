@@ -6,9 +6,9 @@ import { after, before, test } from "node:test";
 import express from "express";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
-  appUsersTable, auditLogsTable, branchesTable, db, deviceConnectionProfilesTable, deviceConnectionTestsTable, deviceCredentialsTable, deviceEventsTable, deviceModelsTable,
+  appUsersTable, auditLogsTable, branchesTable, countriesTable, db, deviceConnectionProfilesTable, deviceConnectionTestsTable, deviceCredentialsTable, deviceEventsTable, deviceModelsTable,
   deviceRequirementAssignmentsTable, devicesTable, equipmentManufacturersTable, locationBaysTable, locationsTable, locationWashModelsTable, organizationsTable, partnersTable,
-  partnerWashModelPermissionsTable, platformWashModelsTable, provincesTable, resourceProfilesTable, rolesTable, siteDevelopmentTasksTable, siteWashModelVehicleTypesTable,
+  partnerWashModelPermissionsTable, platformWashModelsTable, provincesTable, regionsTable, resourceProfilesTable, rolesTable, siteDevelopmentTasksTable, siteWashModelVehicleTypesTable,
   stationResourceGenerationsTable, stationResourceItemsTable, washModelsTable,
 } from "@workspace/db";
 import { grantAccess } from "../src/lib/accessGrants";
@@ -65,12 +65,20 @@ async function token(deviceId: number) {
   return value;
 }
 
+/** A database without imported stations has no province yet. */
+async function addProvince() {
+  const [country] = await db.select({ id: countriesTable.id }).from(countriesTable).limit(1);
+  const [region] = await db.insert(regionsTable).values({ regionCode: `SR-${run}`, regionName: "Vùng thử" }).returning();
+  const [row] = await db.insert(provincesTable).values({ regionId: region!.id, countryId: country!.id, provinceCode: `SR-${run}`, provinceName: "Tỉnh thử" }).returning();
+  return row!.id;
+}
+
 before(async () => {
   await syncBuiltInAccessControl();
   const [organization] = await db.insert(organizationsTable).values({ organizationCode: `SR-${run}`, organizationName: "Station resources" }).returning();
   organizationId = organization!.id;
   const [province] = await db.select({ id: provincesTable.id }).from(provincesTable).where(eq(provincesTable.status, "active")).limit(1);
-  provinceId = province!.id;
+  provinceId = province?.id ?? await addProvince();
   for (const key of ["own", "other"]) {
     const [partner] = await db.insert(partnersTable).values({ organizationId, partnerCode: `SR-${key}-${run}`, partnerName: `Partner ${key}`, status: "active", onboardingStatus: "approved" }).returning();
     partners[key] = partner!.id;

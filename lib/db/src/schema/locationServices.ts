@@ -40,6 +40,8 @@ export const locationServiceAssignmentsTable = pgTable(
     effectiveFrom: date("effective_from", { mode: "string" }).notNull(),
     effectiveTo: date("effective_to", { mode: "string" }),
     status: text("status").notNull().default("active"),
+    /** Where the station sells the service: its kiosks, its counter, the customer app. */
+    salesChannels: text("sales_channels").array().notNull().default(sql`ARRAY['kiosk', 'counter', 'online']::text[]`),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
   },
@@ -54,6 +56,7 @@ export const locationServiceAssignmentsTable = pgTable(
       "location_service_assignments_effective_dates_check",
       sql`${table.effectiveTo} is null or ${table.effectiveTo} >= ${table.effectiveFrom}`,
     ),
+    check("location_service_assignments_channels_check", sql`${table.salesChannels} <@ ARRAY['kiosk', 'counter', 'online']::text[]`),
     check("location_service_assignments_status_check", sql`${table.status} in ('active', 'suspended')`),
   ],
 );

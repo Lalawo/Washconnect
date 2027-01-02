@@ -195,7 +195,7 @@ export default function Operations({
   );
   const serviceOptions = useMemo<ServiceOption[]>(() => {
     const effectiveByCode = new Map<string, ServiceOption & { branchId: number | null }>();
-    for (const service of (serviceQuery.data ?? []).filter((item) => item.isActive)) {
+    for (const service of (serviceQuery.data ?? []).filter((item) => item.isActive && item.salesChannels?.includes("counter") !== false)) {
       if (!effectiveByCode.has(service.code) || service.branchId === activeBranchId) {
         effectiveByCode.set(service.code, {
           id: service.code,
