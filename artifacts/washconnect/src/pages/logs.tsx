@@ -5,18 +5,26 @@ import {
   type ListAuditLogsParams,
 } from "@workspace/api-client-react";
 import { ChevronDown, ChevronLeft, ChevronRight, History, Search, ShieldCheck } from "lucide-react";
-import { Module, PageHeading, Panel, QueryState, textInputClass } from "@/components/portal/PortalPrimitives";
+import { Module, PageHeading, Panel, QueryState, isSuperAdmin, textInputClass, usePortalAuth } from "@/components/portal/PortalPrimitives";
 
 const PAGE_SIZE = 25;
 
 const AUDIT_MODULES = [
   { value: "tenancy", label: "Đối tác & địa bàn" },
-  { value: "auth", label: "Đăng nhập & phân quyền" },
+  { value: "access", label: "Người dùng & phân quyền" },
+  { value: "system", label: "Cấu hình hệ thống" },
+  { value: "devices", label: "Thiết bị" },
   { value: "customers", label: "Khách hàng" },
   { value: "vehicles", label: "Phương tiện" },
   { value: "sales", label: "Bán hàng" },
   { value: "incidents", label: "Sự cố" },
   { value: "operations", label: "Vận hành" },
+  { value: "operation_finance", label: "Tài chính vận hành" },
+  { value: "service_steps", label: "Công đoạn dịch vụ" },
+  { value: "site_location", label: "Địa chỉ trạm" },
+  { value: "site_development", label: "Phát triển trạm" },
+  { value: "franchise", label: "Nhượng quyền" },
+  { value: "administrative_geography", label: "Địa giới hành chính" },
   { value: "master_data_duplicates", label: "Gộp / bỏ qua hồ sơ trùng" },
 ];
 
@@ -24,12 +32,35 @@ const AUDIT_ACTIONS = [
   { value: "create", label: "Tạo mới" },
   { value: "update", label: "Cập nhật" },
   { value: "delete", label: "Xóa" },
-  { value: "assign", label: "Phân quyền" },
-  { value: "login", label: "Đăng nhập" },
-  { value: "logout", label: "Đăng xuất" },
+  { value: "role_assigned", label: "Gán vai trò" },
+  { value: "role_revoked", label: "Thu hồi vai trò" },
+  { value: "scope_revoked", label: "Thu hồi phạm vi" },
+  { value: "role_permissions_updated", label: "Đổi quyền của vai trò" },
+  { value: "user_locked", label: "Khóa tài khoản" },
+  { value: "user_unlocked", label: "Mở khóa tài khoản" },
+  { value: "user_invited", label: "Mời người dùng" },
+  { value: "invitation_accepted", label: "Nhận lời mời" },
+  { value: "invitation_revoked", label: "Hủy lời mời" },
+  { value: "key_issued", label: "Cấp khóa thiết bị" },
+  { value: "key_revoked", label: "Thu hồi khóa thiết bị" },
+  { value: "command", label: "Gửi lệnh thiết bị" },
   { value: "bootstrap", label: "Khởi tạo quyền" },
   { value: "merged", label: "Gộp hồ sơ" },
   { value: "ignored", label: "Bỏ qua gợi ý" },
+];
+
+const AUDIT_ENTITIES = [
+  { value: "app_user", label: "Người dùng" },
+  { value: "role", label: "Vai trò" },
+  { value: "user_invitation", label: "Lời mời" },
+  { value: "organization", label: "Tổ chức" },
+  { value: "organization_type", label: "Loại tổ chức" },
+  { value: "partner", label: "Đối tác" },
+  { value: "brand", label: "Thương hiệu" },
+  { value: "location", label: "Trạm" },
+  { value: "site_address", label: "Địa chỉ trạm" },
+  { value: "device", label: "Thiết bị" },
+  { value: "system_setting", label: "Cấu hình hệ thống" },
 ];
 
 const DUPLICATE_AUDIT_LABELS: Record<string, string> = {
@@ -75,7 +106,7 @@ function moduleLabel(value: string) {
 function duplicateEntityLabel(entityType: string) {
   if (entityType === "customer_duplicate") return "Khách hàng trùng";
   if (entityType === "vehicle_duplicate") return "Phương tiện trùng";
-  return entityType;
+  return AUDIT_ENTITIES.find((item) => item.value === entityType)?.label ?? entityType;
 }
 
 function duplicatePairLabel(entityId: string) {
@@ -93,7 +124,9 @@ function duplicateAuditValue(key: string, value: unknown) {
 }
 
 export default function Logs() {
-  const [draft, setDraft] = useState({ q: "", module: "", action: "", from: "", to: "" });
+  const [draft, setDraft] = useState({ q: "", module: "", action: "", entityType: "", userId: "", userName: "", from: "", to: "" });
+  const { auth } = usePortalAuth();
+  const admin = isSuperAdmin(auth);
   const [filters, setFilters] = useState(draft);
   const [offset, setOffset] = useState(0);
   const [expandedId, setExpandedId] = useState("");
@@ -102,6 +135,8 @@ export default function Logs() {
     ...(filters.q.trim() ? { q: filters.q.trim() } : {}),
     ...(filters.module ? { module: filters.module } : {}),
     ...(filters.action ? { action: filters.action } : {}),
+    ...(filters.entityType ? { entityType: filters.entityType } : {}),
+    ...(filters.userId ? { userId: filters.userId } : {}),
     ...(filters.from ? { from: filters.from } : {}),
     ...(filters.to ? { to: filters.to } : {}),
     limit: PAGE_SIZE,
@@ -112,6 +147,11 @@ export default function Logs() {
   });
   const page = query.data;
 
+  const filterByUser = (userId: string, userName: string) => {
+    setOffset(0);
+    setDraft((current) => ({ ...current, userId, userName }));
+    setFilters((current) => ({ ...current, userId, userName }));
+  };
   const applyFilters = () => {
     if (draft.from && draft.to && draft.from > draft.to) {
       setDateError("Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.");
@@ -125,21 +165,23 @@ export default function Logs() {
   return (
     <Module>
       <PageHeading
-        eyebrow="Bảo mật / quản trị nền tảng"
-        title="Nhật ký kiểm toán"
-        description="Tra cứu các thay đổi đã được ghi nhận trong hệ thống. Giá trị nhạy cảm trong bản chụp trước/sau được ẩn."
-        action={<span className="inline-flex items-center gap-2 rounded-lg border border-[#d7e4df] bg-white px-3 py-2 text-xs font-semibold text-[#56746e]"><ShieldCheck className="h-4 w-4 text-[#398477]" />Chỉ Super Admin</span>}
+        eyebrow={admin ? "Bảo mật / quản trị nền tảng" : "Hồ sơ đối tác"}
+        title={admin ? "Nhật ký hệ thống" : "Nhật ký thay đổi"}
+        description={admin ? "Tra cứu các thay đổi đã được ghi nhận trong hệ thống. Giá trị nhạy cảm trong bản chụp trước/sau được ẩn." : "Các thay đổi trong phạm vi đối tác và trạm của bạn."}
+        action={<span className="inline-flex items-center gap-2 rounded-lg border border-[#d7e4df] bg-white px-3 py-2 text-xs font-semibold text-[#56746e]"><ShieldCheck className="h-4 w-4 text-[#398477]" />{admin ? "Toàn nền tảng" : "Trong phạm vi của bạn"}</span>}
       />
       <Panel className="mb-5 p-4">
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-7">
           <label className="relative xl:col-span-2"><span className="mb-1 block text-[10px] font-semibold text-[#718481]">Từ khóa</span><Search className="absolute left-3 top-[31px] h-4 w-4 text-[#8ba09d]" /><input value={draft.q} onChange={(event) => setDraft({ ...draft, q: event.target.value })} onKeyDown={(event) => { if (event.key === "Enter") applyFilters(); }} className={`${textInputClass()} pl-9`} placeholder="Người thao tác, hành động, bản ghi" aria-label="Tìm nhật ký" data-testid="input-audit-search" /></label>
           <label><span className="mb-1 block text-[10px] font-semibold text-[#718481]">Module</span><select value={draft.module} onChange={(event) => setDraft({ ...draft, module: event.target.value })} className={textInputClass()} aria-label="Lọc module" data-testid="select-audit-module"><option value="">Tất cả module</option>{AUDIT_MODULES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
           <label><span className="mb-1 block text-[10px] font-semibold text-[#718481]">Hành động</span><select value={draft.action} onChange={(event) => setDraft({ ...draft, action: event.target.value })} className={textInputClass()} aria-label="Lọc hành động" data-testid="select-audit-action"><option value="">Tất cả hành động</option>{AUDIT_ACTIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
+          <label><span className="mb-1 block text-[10px] font-semibold text-[#718481]">Đối tượng</span><select value={draft.entityType} onChange={(event) => setDraft({ ...draft, entityType: event.target.value })} className={textInputClass()} aria-label="Lọc loại đối tượng" data-testid="select-audit-entity"><option value="">Tất cả đối tượng</option>{AUDIT_ENTITIES.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</select></label>
           <label><span className="mb-1 block text-[10px] font-semibold text-[#718481]">Từ ngày</span><input type="date" value={draft.from} onChange={(event) => setDraft({ ...draft, from: event.target.value })} className={textInputClass()} aria-label="Lọc từ ngày" data-testid="input-audit-from" /></label>
           <label><span className="mb-1 block text-[10px] font-semibold text-[#718481]">Đến ngày</span><input type="date" value={draft.to} onChange={(event) => setDraft({ ...draft, to: event.target.value })} className={textInputClass()} aria-label="Lọc đến ngày" data-testid="input-audit-to" /></label>
         </div>
         {dateError && <p role="alert" className="mt-3 text-xs text-[#a14e43]">{dateError}</p>}
         <button type="button" onClick={applyFilters} className="mt-3 rounded-lg bg-[#176c70] px-4 py-2 text-xs font-semibold text-white hover:bg-[#105b60]" data-testid="button-apply-audit-filters">Áp dụng bộ lọc</button>
+        {filters.userId && <button type="button" onClick={() => filterByUser("", "")} className="ml-2 mt-3 rounded-lg border border-[#d5e1de] px-3 py-2 text-xs font-semibold text-[#496765]" data-testid="button-clear-audit-user">Người thao tác: {filters.userName} ✕</button>}
       </Panel>
 
       <Panel className="overflow-hidden">
@@ -158,9 +200,9 @@ export default function Logs() {
                       const expanded = expandedId === item.id;
                       return <tr key={item.id} className="align-top" data-testid={`audit-row-${item.id}`}>
                         <td className="whitespace-nowrap px-4 py-3 text-xs text-[#607674]">{localDateTime(item.createdAt)}</td>
-                        <td className="px-4 py-3"><p className="text-xs font-semibold text-[#3c5554]">{item.actorName}</p><p className="mt-1 text-[10px] text-[#879591]">{item.portalType}{item.userId ? ` · ${item.userId.slice(0, 8)}` : ""}</p></td>
+                        <td className="px-4 py-3">{item.userId ? <button type="button" title="Chỉ xem thao tác của người này" onClick={() => filterByUser(item.userId!, item.actorName)} className="text-left text-xs font-semibold text-[#3c5554] underline-offset-2 hover:underline">{item.actorName}</button> : <p className="text-xs font-semibold text-[#3c5554]">{item.actorName}</p>}<p className="mt-1 text-[10px] text-[#879591]">{({ super_admin: "Quản trị nền tảng", partner: "Đối tác", staff: "Nhân viên trạm" } as Record<string, string>)[item.portalType] ?? item.portalType}</p></td>
                         <td className="px-4 py-3"><p className="text-xs font-semibold text-[#405b59]">{moduleLabel(item.module)}</p><div className="mt-1"><ActionLabel value={item.action} /></div></td>
-                        <td className="px-4 py-3"><p className="text-xs font-medium text-[#405b59]">{item.module === "master_data_duplicates" ? duplicateEntityLabel(item.entityType) : item.entityType}</p><p className="mt-1 font-mono text-[10px] text-[#849492]">{item.module === "master_data_duplicates" ? duplicatePairLabel(item.entityId) : item.entityId}</p></td>
+                        <td className="px-4 py-3"><p className="text-xs font-medium text-[#405b59]">{duplicateEntityLabel(item.entityType)}</p><p className="mt-1 font-mono text-[10px] text-[#849492]">{item.module === "master_data_duplicates" ? duplicatePairLabel(item.entityId) : item.entityId}</p></td>
                         <td className="px-4 py-3"><button type="button" onClick={() => setExpandedId(expanded ? "" : item.id)} aria-expanded={expanded} className="inline-flex items-center gap-1 text-xs font-semibold text-[#438077] hover:text-[#205d57]" data-testid={`button-audit-details-${item.id}`}>{expanded ? "Ẩn" : "Xem"}<ChevronDown className={`h-3.5 w-3.5 transition-transform ${expanded ? "rotate-180" : ""}`} /></button>
                           {expanded && <div className="mt-3 grid gap-2 xl:grid-cols-2"><AuditSnapshot title="Giá trị trước" value={item.beforeData} module={item.module} /><AuditSnapshot title="Giá trị sau" value={item.afterData} module={item.module} /></div>}
                         </td>

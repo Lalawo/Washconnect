@@ -44,8 +44,8 @@ export function maskPhone(phone: string | null | undefined): string | null {
   return `${digits.slice(0, 3)}${"*".repeat(digits.length - 6)}${digits.slice(-3)}`;
 }
 
-export function confirmThreshold(configuration: unknown): number {
+export function confirmThreshold(configuration: unknown, platformDefault = DEFAULT_ANPR_CONFIRM_BELOW): number {
   const kiosk = (configuration as { kiosk?: { anprConfirmBelow?: unknown } } | null)?.kiosk;
   const value = Number(kiosk?.anprConfirmBelow);
-  return Number.isFinite(value) && value >= 0 && value <= 100 ? value : DEFAULT_ANPR_CONFIRM_BELOW;
+  return Number.isFinite(value) && value >= 0 && value <= 100 ? value : platformDefault;
 }

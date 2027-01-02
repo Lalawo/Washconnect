@@ -1,6 +1,6 @@
 import { siteLaunchState } from "../lib/siteLaunchApproval";
 import { Router, type IRouter, type RequestHandler } from "express";
-import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, ne, lte, or, sql, type SQL } from "drizzle-orm";
 import {
   CreateBrandBody,
   CreateLocationBody,
@@ -57,6 +57,7 @@ import {
   locationWashModelsTable,
   type LocationDevelopmentProfile,
   organizationsTable,
+  organizationTypesTable,
   partnerBrandsTable,
   partnersTable,
   platformWashModelsTable,
@@ -273,6 +274,48 @@ export async function canManageLocation(context: AccessContext, location: {
     Boolean(location.brandId && hasWritableScope(context, "BRAND", location.brandId));
 }
 
+const uuidPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** The station and partner a change belongs to, so that partners can read the log of their own records. */
+async function auditOwner(entityId: string, data: Record<string, unknown>) {
+  const ids = (values: unknown[]) => values.filter((value): value is string => typeof value === "string" && uuidPattern.test(value));
+  const locationIds = ids([data.locationId, data.siteId, entityId]);
+  const [location] = locationIds.length
+    ? await db.select({ id: locationsTable.id, partnerId: locationsTable.partnerId }).from(locationsTable)
+      .where(inArray(locationsTable.id, locationIds)).limit(1)
+    : [];
+  if (location) return { locationId: location.id, partnerId: location.partnerId };
+  const partnerIds = ids([data.partnerId, entityId]);
+  const [partner] = partnerIds.length
+    ? await db.select({ id: partnersTable.id }).from(partnersTable).where(inArray(partnersTable.id, partnerIds)).limit(1)
+    : [];
+  return { locationId: null, partnerId: partner?.id ?? null };
+}
+
+/** Log records a caller may read: everything for the platform, otherwise only records of the caller's own partners. */
+async function auditScope(context: AccessContext) {
+  if (context.isPlatformAdmin) return undefined;
+  const scopeIds = (type: string) => context.scopes.flatMap((scope) => (scope.scopeType === type && scope.scopeId ? [scope.scopeId] : []));
+  const partnerIds = scopeIds("PARTNER");
+  const organizationIds = scopeIds("ORGANIZATION");
+  if (organizationIds.length) {
+    const rows = await db.select({ id: partnersTable.id }).from(partnersTable).where(inArray(partnersTable.organizationId, organizationIds));
+    partnerIds.push(...rows.map((row) => row.id));
+  }
+  if (!partnerIds.length) return sql`false`;
+  const locations = await db.select({ id: locationsTable.id }).from(locationsTable).where(inArray(locationsTable.partnerId, partnerIds));
+  const locationIds = locations.map((row) => row.id);
+  // Older records name their station or partner only in entity_id.
+  return or(
+    inArray(auditLogsTable.partnerId, partnerIds),
+    // A station that changed hands keeps its earlier history with the earlier partner.
+    and(isNull(auditLogsTable.partnerId), or(
+      inArray(auditLogsTable.entityId, [...partnerIds, ...locationIds]),
+      ...(locationIds.length ? [inArray(auditLogsTable.locationId, locationIds)] : []),
+    )),
+  )!;
+}
+
 export async function recordTenancyAudit(
   context: AccessContext,
   action: string,
@@ -281,10 +324,12 @@ export async function recordTenancyAudit(
   afterData: Record<string, unknown>,
   beforeData: Record<string, unknown> | null = null,
 ) {
-  const partnerRole = context.roles.find((role) => role.startsWith("partner_"));
+  const partnerRole = context.roles.find((role) =>
+    role.startsWith("partner_") || role === "organization_admin" || role === "brand_manager");
   await db.insert(auditLogsTable).values({
     userId: context.user.id,
     portalType: context.isPlatformAdmin ? "super_admin" : partnerRole ? "partner" : "staff",
+    ...await auditOwner(entityId, afterData),
     action,
     module: "tenancy",
     entityType,
@@ -364,9 +409,16 @@ async function validateLocationGeography(
   return null;
 }
 
+async function organizationTypeError(code: string | null | undefined) {
+  if (!code) return null;
+  const [type] = await db.select({ code: organizationTypesTable.code }).from(organizationTypesTable)
+    .where(and(eq(organizationTypesTable.code, code), eq(organizationTypesTable.status, "active"))).limit(1);
+  return type ? null : "Loại tổ chức không tồn tại hoặc đã ngừng dùng.";
+}
+
 router.get(
   "/v1/audit-logs",
-  requirePermission("access.manage", { platformOnly: true }),
+  requirePermission("audit.read"),
   async (req, res, next): Promise<void> => {
     try {
       const parsed = ListAuditLogsQueryParams.safeParse(req.query);
@@ -374,24 +426,33 @@ router.get(
         res.status(400).json({ error: parsed.error.message });
         return;
       }
-      const { q, module: moduleName, action, from, to, limit, offset } = parsed.data;
+      const { q, module: moduleName, action, entityType, userId, from, to, limit, offset } = parsed.data;
       if (from && to && from > to) {
         res.status(400).json({ error: "The start date must be on or before the end date." });
         return;
       }
-      const conditions = [];
+      const context = res.locals.accessContext as AccessContext;
+      const conditions: SQL[] = [];
+      const scope = await auditScope(context);
+      if (scope) conditions.push(scope);
       if (moduleName) conditions.push(eq(auditLogsTable.module, moduleName));
+      if (entityType) conditions.push(eq(auditLogsTable.entityType, entityType));
+      if (userId) conditions.push(eq(auditLogsTable.userId, userId));
+      // Partners see platform staff without a name, so they cannot search for one either.
+      if (userId && !context.isPlatformAdmin) conditions.push(ne(auditLogsTable.portalType, "super_admin"));
       if (action) conditions.push(eq(auditLogsTable.action, action));
-      if (from) conditions.push(gte(auditLogsTable.createdAt, new Date(`${from}T00:00:00.000Z`)));
+      if (from) conditions.push(gte(auditLogsTable.createdAt, new Date(`${from}T00:00:00.000+07:00`)));
       if (to) {
-        const until = new Date(`${to}T00:00:00.000Z`);
+        const until = new Date(`${to}T00:00:00.000+07:00`);
         until.setUTCDate(until.getUTCDate() + 1);
         conditions.push(lt(auditLogsTable.createdAt, until));
       }
       if (q?.trim()) {
         const pattern = `%${q.trim()}%`;
         conditions.push(or(
-          ilike(appUsersTable.displayName, pattern),
+          context.isPlatformAdmin
+            ? ilike(appUsersTable.displayName, pattern)
+            : and(ne(auditLogsTable.portalType, "super_admin"), ilike(appUsersTable.displayName, pattern)),
           ilike(auditLogsTable.action, pattern),
           ilike(auditLogsTable.module, pattern),
           ilike(auditLogsTable.entityType, pattern),
@@ -427,7 +488,9 @@ router.get(
       res.json({
         items: rows.map((row) => ({
           ...row,
-          actorName: row.actorName?.trim() || "Tài khoản đã ngừng hoạt động",
+          ...(!context.isPlatformAdmin && row.portalType === "super_admin"
+            ? { userId: null, actorName: "Quản trị nền tảng" }
+            : { actorName: row.actorName?.trim() || "Tài khoản đã ngừng hoạt động" }),
           beforeData: redactAuditValue(row.beforeData, 0, row.entityType) as Record<string, unknown> | null,
           afterData: redactAuditValue(row.afterData, 0, row.entityType) as Record<string, unknown> | null,
         })),
@@ -481,13 +544,22 @@ router.post(
         res.status(400).json({ error: parsed.error.message });
         return;
       }
+      const typeError = await organizationTypeError(parsed.data.organizationTypeCode);
+      if (typeError) {
+        res.status(400).json({ error: typeError });
+        return;
+      }
       const [organization] = await db.insert(organizationsTable).values(parsed.data).returning();
       await recordTenancyAudit(
         res.locals.accessContext as AccessContext,
         "create",
         "organization",
         organization.id,
-        { organizationCode: organization.organizationCode, organizationName: organization.organizationName },
+        {
+          organizationCode: organization.organizationCode,
+          organizationName: organization.organizationName,
+          organizationTypeCode: organization.organizationTypeCode,
+        },
       );
       res.status(201).json(organization);
     } catch (error) {
@@ -513,6 +585,13 @@ router.patch(
         res.status(404).json({ error: "Organization not found." });
         return;
       }
+      const typeError = parsed.data.organizationTypeCode === before.organizationTypeCode
+        ? null
+        : await organizationTypeError(parsed.data.organizationTypeCode);
+      if (typeError) {
+        res.status(400).json({ error: typeError });
+        return;
+      }
       const [organization] = await db.update(organizationsTable)
         .set({ ...parsed.data, updatedAt: new Date() })
         .where(eq(organizationsTable.id, params.data.id))
@@ -526,8 +605,8 @@ router.patch(
         "update",
         "organization",
         organization.id,
-        { organizationName: organization.organizationName, status: organization.status },
-        { organizationName: before.organizationName, status: before.status },
+        { organizationName: organization.organizationName, organizationTypeCode: organization.organizationTypeCode, status: organization.status },
+        { organizationName: before.organizationName, organizationTypeCode: before.organizationTypeCode, status: before.status },
       );
       res.json(UpdateOrganizationResponse.parse(organization));
     } catch (error) {

@@ -10,6 +10,8 @@ export interface Organization {
   id: string;
   organizationCode: string;
   organizationName: string;
+  /** @nullable */
+  organizationTypeCode?: string | null;
   status: string;
   createdAt?: Date;
   updatedAt?: Date;

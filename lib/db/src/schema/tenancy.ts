@@ -18,12 +18,31 @@ import { z } from "zod/v4";
 import { branchesTable } from "./branches";
 import { partnerTypesTable } from "./platformMasters";
 
+export const organizationTypesTable = pgTable(
+  "organization_types",
+  {
+    code: text("code").primaryKey(),
+    name: text("name").notNull(),
+    description: text("description").notNull().default(""),
+    status: text("status").notNull().default("active"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
+  },
+  (table) => [
+    check("organization_types_code_check", sql`${table.code} ~ '^[A-Z][A-Z0-9_]{1,49}$'`),
+    check("organization_types_status_check", sql`${table.status} in ('active', 'inactive')`),
+  ],
+);
+
 export const organizationsTable = pgTable(
   "organizations",
   {
     id: uuid("id").primaryKey().defaultRandom(),
     organizationCode: text("organization_code").notNull().unique(),
     organizationName: text("organization_name").notNull(),
+    organizationTypeCode: text("organization_type_code")
+      .references(() => organizationTypesTable.code, { onDelete: "restrict" }),
     status: text("status").notNull().default("active"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),

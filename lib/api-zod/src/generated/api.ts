@@ -395,6 +395,7 @@ export const ListOrganizationsResponseItem = zod.object({
   "id": zod.string().uuid(),
   "organizationCode": zod.string(),
   "organizationName": zod.string(),
+  "organizationTypeCode": zod.string().nullish(),
   "status": zod.string(),
   "createdAt": zod.coerce.date().optional(),
   "updatedAt": zod.coerce.date().optional()
@@ -411,11 +412,14 @@ export const createOrganizationBodyOrganizationCodeMax = 50;
 export const createOrganizationBodyOrganizationNameMin = 2;
 export const createOrganizationBodyOrganizationNameMax = 200;
 
+export const createOrganizationBodyOrganizationTypeCodeMax = 50;
+
 
 
 export const CreateOrganizationBody = zod.object({
   "organizationCode": zod.string().min(createOrganizationBodyOrganizationCodeMin).max(createOrganizationBodyOrganizationCodeMax),
-  "organizationName": zod.string().min(createOrganizationBodyOrganizationNameMin).max(createOrganizationBodyOrganizationNameMax)
+  "organizationName": zod.string().min(createOrganizationBodyOrganizationNameMin).max(createOrganizationBodyOrganizationNameMax),
+  "organizationTypeCode": zod.string().max(createOrganizationBodyOrganizationTypeCodeMax).nullish()
 })
 
 
@@ -429,10 +433,13 @@ export const UpdateOrganizationParams = zod.object({
 export const updateOrganizationBodyOrganizationNameMin = 2;
 export const updateOrganizationBodyOrganizationNameMax = 200;
 
+export const updateOrganizationBodyOrganizationTypeCodeMax = 50;
+
 
 
 export const UpdateOrganizationBody = zod.object({
   "organizationName": zod.string().min(updateOrganizationBodyOrganizationNameMin).max(updateOrganizationBodyOrganizationNameMax).optional(),
+  "organizationTypeCode": zod.string().max(updateOrganizationBodyOrganizationTypeCodeMax).nullish(),
   "status": zod.enum(['active', 'suspended']).optional()
 })
 
@@ -440,6 +447,7 @@ export const UpdateOrganizationResponse = zod.object({
   "id": zod.string().uuid(),
   "organizationCode": zod.string(),
   "organizationName": zod.string(),
+  "organizationTypeCode": zod.string().nullish(),
   "status": zod.string(),
   "createdAt": zod.coerce.date().optional(),
   "updatedAt": zod.coerce.date().optional()
@@ -7699,6 +7707,13 @@ export const AssignUserRoleBody = zod.object({
  * @summary List signed-in users available for role assignment
  */
 export const ListAccessUsersResponseItem = zod.object({
+  "scopes": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "scopeType": zod.string(),
+  "scopeId": zod.string().uuid().nullable(),
+  "scopeName": zod.string().nullable(),
+  "accessLevel": zod.string()
+})),
   "id": zod.string().uuid(),
   "email": zod.string(),
   "name": zod.string(),
@@ -7718,6 +7733,378 @@ export const ListAccessRolesResponseItem = zod.object({
   "scopeType": zod.string()
 })
 export const ListAccessRolesResponse = zod.array(ListAccessRolesResponseItem)
+
+
+/**
+ * @summary End a role, and the data scopes no other role of the user needs
+ */
+export const revokeUserRolePathRoleCodeMax = 80;
+
+
+
+export const RevokeUserRoleParams = zod.object({
+  "userId": zod.coerce.string().uuid(),
+  "roleCode": zod.coerce.string().max(revokeUserRolePathRoleCodeMax)
+})
+
+export const RevokeUserRoleResponse = zod.object({
+  "scopes": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "scopeType": zod.string(),
+  "scopeId": zod.string().uuid().nullable(),
+  "scopeName": zod.string().nullable(),
+  "accessLevel": zod.string()
+})),
+  "id": zod.string().uuid(),
+  "email": zod.string(),
+  "name": zod.string(),
+  "status": zod.enum(['pending', 'active', 'suspended']),
+  "roles": zod.array(zod.string())
+})
+
+
+/**
+ * @summary End one data scope of a user
+ */
+export const RevokeUserScopeParams = zod.object({
+  "userId": zod.coerce.string().uuid(),
+  "scopeId": zod.coerce.string().uuid()
+})
+
+export const RevokeUserScopeResponse = zod.object({
+  "scopes": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "scopeType": zod.string(),
+  "scopeId": zod.string().uuid().nullable(),
+  "scopeName": zod.string().nullable(),
+  "accessLevel": zod.string()
+})),
+  "id": zod.string().uuid(),
+  "email": zod.string(),
+  "name": zod.string(),
+  "status": zod.enum(['pending', 'active', 'suspended']),
+  "roles": zod.array(zod.string())
+})
+
+
+/**
+ * @summary Lock or unlock a user account
+ */
+export const UpdateAccessUserStatusParams = zod.object({
+  "userId": zod.coerce.string().uuid()
+})
+
+export const updateAccessUserStatusBodyReasonMin = 3;
+export const updateAccessUserStatusBodyReasonMax = 500;
+
+
+
+export const UpdateAccessUserStatusBody = zod.object({
+  "status": zod.enum(['active', 'suspended']),
+  "reason": zod.string().min(updateAccessUserStatusBodyReasonMin).max(updateAccessUserStatusBodyReasonMax)
+})
+
+export const UpdateAccessUserStatusResponse = zod.object({
+  "scopes": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "scopeType": zod.string(),
+  "scopeId": zod.string().uuid().nullable(),
+  "scopeName": zod.string().nullable(),
+  "accessLevel": zod.string()
+})),
+  "id": zod.string().uuid(),
+  "email": zod.string(),
+  "name": zod.string(),
+  "status": zod.enum(['pending', 'active', 'suspended']),
+  "roles": zod.array(zod.string())
+})
+
+
+/**
+ * @summary List user invitations, newest first
+ */
+export const ListAccessInvitationsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "email": zod.string(),
+  "roleCode": zod.string(),
+  "roleName": zod.string(),
+  "scopeType": zod.string(),
+  "scopeId": zod.string().uuid().nullable(),
+  "scopeName": zod.string().nullable(),
+  "accessLevel": zod.string(),
+  "status": zod.enum(['pending', 'accepted', 'revoked', 'expired']),
+  "expiresAt": zod.coerce.date(),
+  "createdAt": zod.coerce.date(),
+  "invitedByName": zod.string().nullable(),
+  "acceptedAt": zod.coerce.date().nullable()
+})
+export const ListAccessInvitationsResponse = zod.array(ListAccessInvitationsResponseItem)
+
+
+/**
+ * @summary Invite an email address to a role and data scope
+ */
+export const createAccessInvitationBodyEmailMax = 254;
+
+export const createAccessInvitationBodyRoleCodeMax = 80;
+
+
+
+export const CreateAccessInvitationBody = zod.object({
+  "email": zod.string().email().max(createAccessInvitationBodyEmailMax),
+  "roleCode": zod.string().min(1).max(createAccessInvitationBodyRoleCodeMax),
+  "scopeType": zod.enum(['PLATFORM', 'ORGANIZATION', 'PARTNER', 'BRAND', 'LOCATION']),
+  "scopeId": zod.string().uuid().nullish(),
+  "accessLevel": zod.enum(['VIEW', 'MANAGE', 'ADMIN'])
+})
+
+
+/**
+ * @summary Withdraw a pending invitation
+ */
+export const RevokeAccessInvitationParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const RevokeAccessInvitationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "email": zod.string(),
+  "roleCode": zod.string(),
+  "roleName": zod.string(),
+  "scopeType": zod.string(),
+  "scopeId": zod.string().uuid().nullable(),
+  "scopeName": zod.string().nullable(),
+  "accessLevel": zod.string(),
+  "status": zod.enum(['pending', 'accepted', 'revoked', 'expired']),
+  "expiresAt": zod.coerce.date(),
+  "createdAt": zod.coerce.date(),
+  "invitedByName": zod.string().nullable(),
+  "acceptedAt": zod.coerce.date().nullable()
+})
+
+
+/**
+ * @summary List roles, permissions and what each role may do
+ */
+export const GetRolePermissionMatrixResponse = zod.object({
+  "roles": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "portalType": zod.string(),
+  "scopeType": zod.string(),
+  "editable": zod.boolean(),
+  "userCount": zod.number(),
+  "permissions": zod.array(zod.string())
+})),
+  "permissions": zod.array(zod.object({
+  "code": zod.string(),
+  "module": zod.string(),
+  "action": zod.string(),
+  "description": zod.string(),
+  "platformOnly": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Replace the permissions of a role
+ */
+export const updateRolePermissionsPathRoleCodeMax = 80;
+
+
+
+export const UpdateRolePermissionsParams = zod.object({
+  "roleCode": zod.coerce.string().max(updateRolePermissionsPathRoleCodeMax)
+})
+
+export const updateRolePermissionsBodyPermissionsItemMax = 80;
+
+export const updateRolePermissionsBodyPermissionsMax = 200;
+
+
+
+export const UpdateRolePermissionsBody = zod.object({
+  "permissions": zod.array(zod.string().max(updateRolePermissionsBodyPermissionsItemMax)).max(updateRolePermissionsBodyPermissionsMax)
+})
+
+export const UpdateRolePermissionsResponse = zod.object({
+  "roles": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "portalType": zod.string(),
+  "scopeType": zod.string(),
+  "editable": zod.boolean(),
+  "userCount": zod.number(),
+  "permissions": zod.array(zod.string())
+})),
+  "permissions": zod.array(zod.object({
+  "code": zod.string(),
+  "module": zod.string(),
+  "action": zod.string(),
+  "description": zod.string(),
+  "platformOnly": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary List users who hold access inside the scopes of the current user
+ */
+export const listTenancyStaffQueryQMax = 120;
+
+
+
+export const ListTenancyStaffQueryParams = zod.object({
+  "q": zod.coerce.string().max(listTenancyStaffQueryQMax).optional(),
+  "locationId": zod.coerce.string().uuid().optional()
+})
+
+export const ListTenancyStaffResponseItem = zod.object({
+  "userId": zod.string().uuid(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "status": zod.string(),
+  "roles": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string()
+})),
+  "scopes": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "scopeType": zod.string(),
+  "scopeId": zod.string().uuid().nullable(),
+  "scopeName": zod.string().nullable(),
+  "accessLevel": zod.string()
+}))
+})
+export const ListTenancyStaffResponse = zod.array(ListTenancyStaffResponseItem)
+
+
+/**
+ * @summary List organization types
+ */
+export const ListOrganizationTypesResponseItem = zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['active', 'inactive']),
+  "sortOrder": zod.number()
+})
+export const ListOrganizationTypesResponse = zod.array(ListOrganizationTypesResponseItem)
+
+
+/**
+ * @summary Create an organization type
+ */
+export const createOrganizationTypeBodyCodeRegExp = new RegExp('^[A-Z][A-Z0-9_]{1,49}$');
+export const createOrganizationTypeBodyNameMin = 2;
+export const createOrganizationTypeBodyNameMax = 120;
+
+export const createOrganizationTypeBodyDescriptionMax = 500;
+
+export const createOrganizationTypeBodySortOrderMin = 0;
+export const createOrganizationTypeBodySortOrderMax = 9999;
+
+
+
+export const CreateOrganizationTypeBody = zod.object({
+  "code": zod.string().regex(createOrganizationTypeBodyCodeRegExp),
+  "name": zod.string().min(createOrganizationTypeBodyNameMin).max(createOrganizationTypeBodyNameMax),
+  "description": zod.string().max(createOrganizationTypeBodyDescriptionMax).optional(),
+  "sortOrder": zod.number().min(createOrganizationTypeBodySortOrderMin).max(createOrganizationTypeBodySortOrderMax).optional()
+})
+
+
+/**
+ * @summary Rename, reorder, activate or retire an organization type
+ */
+export const updateOrganizationTypePathCodeMax = 50;
+
+
+
+export const UpdateOrganizationTypeParams = zod.object({
+  "code": zod.coerce.string().max(updateOrganizationTypePathCodeMax)
+})
+
+export const updateOrganizationTypeBodyNameMin = 2;
+export const updateOrganizationTypeBodyNameMax = 120;
+
+export const updateOrganizationTypeBodyDescriptionMax = 500;
+
+export const updateOrganizationTypeBodySortOrderMin = 0;
+export const updateOrganizationTypeBodySortOrderMax = 9999;
+
+
+
+export const UpdateOrganizationTypeBody = zod.object({
+  "name": zod.string().min(updateOrganizationTypeBodyNameMin).max(updateOrganizationTypeBodyNameMax).optional(),
+  "description": zod.string().max(updateOrganizationTypeBodyDescriptionMax).optional(),
+  "status": zod.enum(['active', 'inactive']).optional(),
+  "sortOrder": zod.number().min(updateOrganizationTypeBodySortOrderMin).max(updateOrganizationTypeBodySortOrderMax).optional()
+})
+
+export const UpdateOrganizationTypeResponse = zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "status": zod.enum(['active', 'inactive']),
+  "sortOrder": zod.number()
+})
+
+
+/**
+ * @summary List platform settings with their current and default values
+ */
+export const ListSystemSettingsResponseItem = zod.object({
+  "key": zod.string(),
+  "group": zod.string(),
+  "label": zod.string(),
+  "description": zod.string(),
+  "unit": zod.string(),
+  "value": zod.number(),
+  "defaultValue": zod.number(),
+  "minimum": zod.number(),
+  "maximum": zod.number(),
+  "version": zod.number().describe('0 while the setting still has its default'),
+  "updatedAt": zod.coerce.date().nullable(),
+  "updatedByName": zod.string().nullable()
+})
+export const ListSystemSettingsResponse = zod.array(ListSystemSettingsResponseItem)
+
+
+/**
+ * @summary Change a platform setting, or return it to its default with null
+ */
+export const updateSystemSettingPathKeyMax = 80;
+
+
+
+export const UpdateSystemSettingParams = zod.object({
+  "key": zod.coerce.string().max(updateSystemSettingPathKeyMax)
+})
+
+export const updateSystemSettingBodyVersionMin = 0;
+
+
+
+export const UpdateSystemSettingBody = zod.object({
+  "value": zod.number().nullable(),
+  "version": zod.number().min(updateSystemSettingBodyVersionMin).describe('The version the change was based on')
+})
+
+export const UpdateSystemSettingResponse = zod.object({
+  "key": zod.string(),
+  "group": zod.string(),
+  "label": zod.string(),
+  "description": zod.string(),
+  "unit": zod.string(),
+  "value": zod.number(),
+  "defaultValue": zod.number(),
+  "minimum": zod.number(),
+  "maximum": zod.number(),
+  "version": zod.number().describe('0 while the setting still has its default'),
+  "updatedAt": zod.coerce.date().nullable(),
+  "updatedByName": zod.string().nullable()
+})
 
 
 /**
@@ -14737,6 +15124,8 @@ export const listAuditLogsQueryModuleMax = 80;
 
 export const listAuditLogsQueryActionMax = 80;
 
+export const listAuditLogsQueryEntityTypeMax = 80;
+
 export const listAuditLogsQueryFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const listAuditLogsQueryToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
 export const listAuditLogsQueryLimitDefault = 50;
@@ -14752,6 +15141,8 @@ export const ListAuditLogsQueryParams = zod.object({
   "q": zod.coerce.string().max(listAuditLogsQueryQMax).optional(),
   "module": zod.coerce.string().max(listAuditLogsQueryModuleMax).optional(),
   "action": zod.coerce.string().max(listAuditLogsQueryActionMax).optional(),
+  "entityType": zod.coerce.string().max(listAuditLogsQueryEntityTypeMax).optional(),
+  "userId": zod.coerce.string().uuid().optional(),
   "from": zod.coerce.string().regex(listAuditLogsQueryFromRegExp).optional(),
   "to": zod.coerce.string().regex(listAuditLogsQueryToRegExp).optional(),
   "limit": zod.coerce.number().min(1).max(listAuditLogsQueryLimitMax).default(listAuditLogsQueryLimitDefault),

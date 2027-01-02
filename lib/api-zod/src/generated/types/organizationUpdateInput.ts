@@ -13,5 +13,10 @@ export interface OrganizationUpdateInput {
      * @maxLength 200
      */
   organizationName?: string;
+  /**
+     * @maxLength 50
+     * @nullable
+     */
+  organizationTypeCode?: string | null;
   status?: OrganizationUpdateInputStatus;
 }

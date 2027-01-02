@@ -32,6 +32,8 @@ import CustomersPage, { Customer360Page } from "@/pages/customers";
 import VehiclesPage, { Vehicle360Page } from "@/pages/vehicles";
 import { ArrowRight, Droplets, LockKeyhole, Network, ShieldCheck } from "lucide-react";
 import { PartnerModuleStatusPage } from "@/pages/portal/PartnerModuleStatusPage";
+import PartnerStaffPage from "@/pages/portal/PartnerStaffPage";
+import SystemSettingsPage from "@/pages/portal/SystemSettingsPage";
 import { PartnerCustomerVehiclePage } from "@/pages/portal/PartnerCustomerVehiclePage";
 import StationsDirectory from "@/pages/modules/StationsDirectory";
 import TransactionsPage from "@/pages/modules/Transactions";
@@ -236,11 +238,12 @@ function ClerkProviderWithRoutes() {
             <Route path="/services-pricing"><PortalGate partnerOnly><LocationSetupPage initialTab="services" /></PortalGate></Route>
             <Route path="/partner-modules/customer-vehicle"><PortalGate partnerOnly><PartnerCustomerVehiclePage /></PortalGate></Route>
             <Route path="/partner-modules/programs-packages"><PortalGate partnerOnly><PartnerModuleStatusPage module="programsPackages" /></PortalGate></Route>
-            <Route path="/partner-modules/staff"><PortalGate partnerOnly><PartnerModuleStatusPage module="staff" /></PortalGate></Route>
+            <Route path="/partner-modules/staff"><PortalGate partnerOnly><PartnerStaffPage /></PortalGate></Route>
             <Route path="/incidents"><PortalGate><IncidentsPage /></PortalGate></Route>
             <Route path="/devices"><PortalGate><DeviceInventory /></PortalGate></Route>
             <Route path="/reports"><PortalGate><Reports /></PortalGate></Route>
-            <Route path="/logs"><PortalGate adminOnly><Logs /></PortalGate></Route>
+            <Route path="/logs"><PortalGate><Logs /></PortalGate></Route>
+            <Route path="/system-settings"><PortalGate adminOnly><SystemSettingsPage /></PortalGate></Route>
             <Route path="/customers/360"><PortalGate adminOnly><Customer360Page /></PortalGate></Route>
             <Route path="/customers"><PortalGate adminOnly><CustomersPage /></PortalGate></Route>
             <Route path="/vehicles/360"><PortalGate adminOnly><Vehicle360Page /></PortalGate></Route>

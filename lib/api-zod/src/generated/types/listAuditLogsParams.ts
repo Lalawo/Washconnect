@@ -20,6 +20,11 @@ module?: string;
  */
 action?: string;
 /**
+ * @maxLength 80
+ */
+entityType?: string;
+userId?: string;
+/**
  * @pattern ^\d{4}-\d{2}-\d{2}$
  */
 from?: string;

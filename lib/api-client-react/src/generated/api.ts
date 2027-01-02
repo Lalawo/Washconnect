@@ -20,7 +20,10 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccessInvitation,
+  AccessInvitationInput,
   AccessUser,
+  AccessUserStatusInput,
   Alert,
   AnprEvent,
   AnprEventInput,
@@ -210,6 +213,7 @@ import type {
   ListServicePricingParams,
   ListSiteDevelopmentTasksParams,
   ListSiteDossierTargetsParams,
+  ListTenancyStaffParams,
   ListVehicleRecognitionEventsParams,
   ListVehiclesParams,
   ListWardsParams,
@@ -266,6 +270,9 @@ import type {
   OperationVisitWorkflow,
   Organization,
   OrganizationCreateInput,
+  OrganizationType,
+  OrganizationTypeCreateInput,
+  OrganizationTypeUpdateInput,
   OrganizationUpdateInput,
   PackageAdjustmentInput,
   PackageAssignment,
@@ -327,6 +334,8 @@ import type {
   RegionUpdateInput,
   RevenueEntry,
   RoleAssignmentInput,
+  RolePermissionMatrix,
+  RolePermissionsInput,
   SalesOrder,
   SalesOrderInput,
   SalesOrderSummary,
@@ -392,10 +401,13 @@ import type {
   StationSessionAction,
   StationTransferAction,
   SyncBranchesResult,
+  SystemSetting,
+  SystemSettingInput,
   Telemetry,
   TenancyDeleteInput,
   TenancyDeleteResult,
   TenancyImportInput,
+  TenancyStaffMember,
   TopupInput,
   Transaction,
   UpdateStationParams,
@@ -12282,6 +12294,1042 @@ export function useListAccessRoles<TData = Awaited<ReturnType<typeof listAccessR
 
 
 
+
+export const getRevokeUserRoleUrl = (userId: string,
+    roleCode: string,) => {
+
+
+
+
+  return `/api/v1/access/users/${userId}/roles/${roleCode}`
+}
+
+/**
+ * @summary End a role, and the data scopes no other role of the user needs
+ */
+export const revokeUserRole = async (userId: string,
+    roleCode: string, options?: RequestInit): Promise<AccessUser> => {
+
+  return customFetch<AccessUser>(getRevokeUserRoleUrl(userId,roleCode),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getRevokeUserRoleMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeUserRole>>, TError,{userId: string;roleCode: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeUserRole>>, TError,{userId: string;roleCode: string}, TContext> => {
+
+const mutationKey = ['revokeUserRole'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeUserRole>>, {userId: string;roleCode: string}> = (props) => {
+          const {userId,roleCode} = props ?? {};
+
+          return  revokeUserRole(userId,roleCode,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeUserRoleMutationResult = NonNullable<Awaited<ReturnType<typeof revokeUserRole>>>
+
+    export type RevokeUserRoleMutationError = ErrorType<void>
+
+    /**
+ * @summary End a role, and the data scopes no other role of the user needs
+ */
+export const useRevokeUserRole = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeUserRole>>, TError,{userId: string;roleCode: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof revokeUserRole>>,
+        TError,
+        {userId: string;roleCode: string},
+        TContext
+      > => {
+      return useMutation(getRevokeUserRoleMutationOptions(options));
+    }
+
+export const getRevokeUserScopeUrl = (userId: string,
+    scopeId: string,) => {
+
+
+
+
+  return `/api/v1/access/users/${userId}/scopes/${scopeId}`
+}
+
+/**
+ * @summary End one data scope of a user
+ */
+export const revokeUserScope = async (userId: string,
+    scopeId: string, options?: RequestInit): Promise<AccessUser> => {
+
+  return customFetch<AccessUser>(getRevokeUserScopeUrl(userId,scopeId),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getRevokeUserScopeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeUserScope>>, TError,{userId: string;scopeId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeUserScope>>, TError,{userId: string;scopeId: string}, TContext> => {
+
+const mutationKey = ['revokeUserScope'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeUserScope>>, {userId: string;scopeId: string}> = (props) => {
+          const {userId,scopeId} = props ?? {};
+
+          return  revokeUserScope(userId,scopeId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeUserScopeMutationResult = NonNullable<Awaited<ReturnType<typeof revokeUserScope>>>
+
+    export type RevokeUserScopeMutationError = ErrorType<void>
+
+    /**
+ * @summary End one data scope of a user
+ */
+export const useRevokeUserScope = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeUserScope>>, TError,{userId: string;scopeId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof revokeUserScope>>,
+        TError,
+        {userId: string;scopeId: string},
+        TContext
+      > => {
+      return useMutation(getRevokeUserScopeMutationOptions(options));
+    }
+
+export const getUpdateAccessUserStatusUrl = (userId: string,) => {
+
+
+
+
+  return `/api/v1/access/users/${userId}/status`
+}
+
+/**
+ * @summary Lock or unlock a user account
+ */
+export const updateAccessUserStatus = async (userId: string,
+    accessUserStatusInput: AccessUserStatusInput, options?: RequestInit): Promise<AccessUser> => {
+
+  return customFetch<AccessUser>(getUpdateAccessUserStatusUrl(userId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      accessUserStatusInput,)
+  }
+);}
+
+
+
+
+export const getUpdateAccessUserStatusMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAccessUserStatus>>, TError,{userId: string;data: BodyType<AccessUserStatusInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateAccessUserStatus>>, TError,{userId: string;data: BodyType<AccessUserStatusInput>}, TContext> => {
+
+const mutationKey = ['updateAccessUserStatus'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateAccessUserStatus>>, {userId: string;data: BodyType<AccessUserStatusInput>}> = (props) => {
+          const {userId,data} = props ?? {};
+
+          return  updateAccessUserStatus(userId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateAccessUserStatusMutationResult = NonNullable<Awaited<ReturnType<typeof updateAccessUserStatus>>>
+    export type UpdateAccessUserStatusMutationBody = BodyType<AccessUserStatusInput>
+    export type UpdateAccessUserStatusMutationError = ErrorType<void>
+
+    /**
+ * @summary Lock or unlock a user account
+ */
+export const useUpdateAccessUserStatus = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateAccessUserStatus>>, TError,{userId: string;data: BodyType<AccessUserStatusInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateAccessUserStatus>>,
+        TError,
+        {userId: string;data: BodyType<AccessUserStatusInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateAccessUserStatusMutationOptions(options));
+    }
+
+export const getListAccessInvitationsUrl = () => {
+
+
+
+
+  return `/api/v1/access/invitations`
+}
+
+/**
+ * @summary List user invitations, newest first
+ */
+export const listAccessInvitations = async ( options?: RequestInit): Promise<AccessInvitation[]> => {
+
+  return customFetch<AccessInvitation[]>(getListAccessInvitationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListAccessInvitationsQueryKey = () => {
+    return [
+    `/api/v1/access/invitations`
+    ] as const;
+    }
+
+
+export const getListAccessInvitationsQueryOptions = <TData = Awaited<ReturnType<typeof listAccessInvitations>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAccessInvitations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListAccessInvitationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listAccessInvitations>>> = ({ signal }) => listAccessInvitations({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listAccessInvitations>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListAccessInvitationsQueryResult = NonNullable<Awaited<ReturnType<typeof listAccessInvitations>>>
+export type ListAccessInvitationsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List user invitations, newest first
+ */
+
+export function useListAccessInvitations<TData = Awaited<ReturnType<typeof listAccessInvitations>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listAccessInvitations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListAccessInvitationsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateAccessInvitationUrl = () => {
+
+
+
+
+  return `/api/v1/access/invitations`
+}
+
+/**
+ * @summary Invite an email address to a role and data scope
+ */
+export const createAccessInvitation = async (accessInvitationInput: AccessInvitationInput, options?: RequestInit): Promise<AccessInvitation> => {
+
+  return customFetch<AccessInvitation>(getCreateAccessInvitationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      accessInvitationInput,)
+  }
+);}
+
+
+
+
+export const getCreateAccessInvitationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAccessInvitation>>, TError,{data: BodyType<AccessInvitationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createAccessInvitation>>, TError,{data: BodyType<AccessInvitationInput>}, TContext> => {
+
+const mutationKey = ['createAccessInvitation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createAccessInvitation>>, {data: BodyType<AccessInvitationInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createAccessInvitation(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateAccessInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof createAccessInvitation>>>
+    export type CreateAccessInvitationMutationBody = BodyType<AccessInvitationInput>
+    export type CreateAccessInvitationMutationError = ErrorType<void>
+
+    /**
+ * @summary Invite an email address to a role and data scope
+ */
+export const useCreateAccessInvitation = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createAccessInvitation>>, TError,{data: BodyType<AccessInvitationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createAccessInvitation>>,
+        TError,
+        {data: BodyType<AccessInvitationInput>},
+        TContext
+      > => {
+      return useMutation(getCreateAccessInvitationMutationOptions(options));
+    }
+
+export const getRevokeAccessInvitationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/access/invitations/${id}/revoke`
+}
+
+/**
+ * @summary Withdraw a pending invitation
+ */
+export const revokeAccessInvitation = async (id: string, options?: RequestInit): Promise<AccessInvitation> => {
+
+  return customFetch<AccessInvitation>(getRevokeAccessInvitationUrl(id),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getRevokeAccessInvitationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeAccessInvitation>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof revokeAccessInvitation>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['revokeAccessInvitation'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof revokeAccessInvitation>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  revokeAccessInvitation(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RevokeAccessInvitationMutationResult = NonNullable<Awaited<ReturnType<typeof revokeAccessInvitation>>>
+
+    export type RevokeAccessInvitationMutationError = ErrorType<void>
+
+    /**
+ * @summary Withdraw a pending invitation
+ */
+export const useRevokeAccessInvitation = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof revokeAccessInvitation>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof revokeAccessInvitation>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getRevokeAccessInvitationMutationOptions(options));
+    }
+
+export const getGetRolePermissionMatrixUrl = () => {
+
+
+
+
+  return `/api/v1/access/role-permissions`
+}
+
+/**
+ * @summary List roles, permissions and what each role may do
+ */
+export const getRolePermissionMatrix = async ( options?: RequestInit): Promise<RolePermissionMatrix> => {
+
+  return customFetch<RolePermissionMatrix>(getGetRolePermissionMatrixUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetRolePermissionMatrixQueryKey = () => {
+    return [
+    `/api/v1/access/role-permissions`
+    ] as const;
+    }
+
+
+export const getGetRolePermissionMatrixQueryOptions = <TData = Awaited<ReturnType<typeof getRolePermissionMatrix>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRolePermissionMatrix>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetRolePermissionMatrixQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getRolePermissionMatrix>>> = ({ signal }) => getRolePermissionMatrix({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getRolePermissionMatrix>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetRolePermissionMatrixQueryResult = NonNullable<Awaited<ReturnType<typeof getRolePermissionMatrix>>>
+export type GetRolePermissionMatrixQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List roles, permissions and what each role may do
+ */
+
+export function useGetRolePermissionMatrix<TData = Awaited<ReturnType<typeof getRolePermissionMatrix>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getRolePermissionMatrix>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetRolePermissionMatrixQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateRolePermissionsUrl = (roleCode: string,) => {
+
+
+
+
+  return `/api/v1/access/roles/${roleCode}/permissions`
+}
+
+/**
+ * @summary Replace the permissions of a role
+ */
+export const updateRolePermissions = async (roleCode: string,
+    rolePermissionsInput: RolePermissionsInput, options?: RequestInit): Promise<RolePermissionMatrix> => {
+
+  return customFetch<RolePermissionMatrix>(getUpdateRolePermissionsUrl(roleCode),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      rolePermissionsInput,)
+  }
+);}
+
+
+
+
+export const getUpdateRolePermissionsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRolePermissions>>, TError,{roleCode: string;data: BodyType<RolePermissionsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateRolePermissions>>, TError,{roleCode: string;data: BodyType<RolePermissionsInput>}, TContext> => {
+
+const mutationKey = ['updateRolePermissions'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateRolePermissions>>, {roleCode: string;data: BodyType<RolePermissionsInput>}> = (props) => {
+          const {roleCode,data} = props ?? {};
+
+          return  updateRolePermissions(roleCode,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateRolePermissionsMutationResult = NonNullable<Awaited<ReturnType<typeof updateRolePermissions>>>
+    export type UpdateRolePermissionsMutationBody = BodyType<RolePermissionsInput>
+    export type UpdateRolePermissionsMutationError = ErrorType<void>
+
+    /**
+ * @summary Replace the permissions of a role
+ */
+export const useUpdateRolePermissions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateRolePermissions>>, TError,{roleCode: string;data: BodyType<RolePermissionsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateRolePermissions>>,
+        TError,
+        {roleCode: string;data: BodyType<RolePermissionsInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateRolePermissionsMutationOptions(options));
+    }
+
+export const getListTenancyStaffUrl = (params?: ListTenancyStaffParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/tenancy/staff?${stringifiedParams}` : `/api/v1/tenancy/staff`
+}
+
+/**
+ * @summary List users who hold access inside the scopes of the current user
+ */
+export const listTenancyStaff = async (params?: ListTenancyStaffParams, options?: RequestInit): Promise<TenancyStaffMember[]> => {
+
+  return customFetch<TenancyStaffMember[]>(getListTenancyStaffUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListTenancyStaffQueryKey = (params?: ListTenancyStaffParams,) => {
+    return [
+    `/api/v1/tenancy/staff`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListTenancyStaffQueryOptions = <TData = Awaited<ReturnType<typeof listTenancyStaff>>, TError = ErrorType<unknown>>(params?: ListTenancyStaffParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTenancyStaff>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListTenancyStaffQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listTenancyStaff>>> = ({ signal }) => listTenancyStaff(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listTenancyStaff>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListTenancyStaffQueryResult = NonNullable<Awaited<ReturnType<typeof listTenancyStaff>>>
+export type ListTenancyStaffQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List users who hold access inside the scopes of the current user
+ */
+
+export function useListTenancyStaff<TData = Awaited<ReturnType<typeof listTenancyStaff>>, TError = ErrorType<unknown>>(
+ params?: ListTenancyStaffParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listTenancyStaff>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListTenancyStaffQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListOrganizationTypesUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/organization-types`
+}
+
+/**
+ * @summary List organization types
+ */
+export const listOrganizationTypes = async ( options?: RequestInit): Promise<OrganizationType[]> => {
+
+  return customFetch<OrganizationType[]>(getListOrganizationTypesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListOrganizationTypesQueryKey = () => {
+    return [
+    `/api/v1/tenancy/organization-types`
+    ] as const;
+    }
+
+
+export const getListOrganizationTypesQueryOptions = <TData = Awaited<ReturnType<typeof listOrganizationTypes>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOrganizationTypes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListOrganizationTypesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listOrganizationTypes>>> = ({ signal }) => listOrganizationTypes({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listOrganizationTypes>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListOrganizationTypesQueryResult = NonNullable<Awaited<ReturnType<typeof listOrganizationTypes>>>
+export type ListOrganizationTypesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List organization types
+ */
+
+export function useListOrganizationTypes<TData = Awaited<ReturnType<typeof listOrganizationTypes>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listOrganizationTypes>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListOrganizationTypesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateOrganizationTypeUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/organization-types`
+}
+
+/**
+ * @summary Create an organization type
+ */
+export const createOrganizationType = async (organizationTypeCreateInput: OrganizationTypeCreateInput, options?: RequestInit): Promise<OrganizationType> => {
+
+  return customFetch<OrganizationType>(getCreateOrganizationTypeUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      organizationTypeCreateInput,)
+  }
+);}
+
+
+
+
+export const getCreateOrganizationTypeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOrganizationType>>, TError,{data: BodyType<OrganizationTypeCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createOrganizationType>>, TError,{data: BodyType<OrganizationTypeCreateInput>}, TContext> => {
+
+const mutationKey = ['createOrganizationType'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createOrganizationType>>, {data: BodyType<OrganizationTypeCreateInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createOrganizationType(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateOrganizationTypeMutationResult = NonNullable<Awaited<ReturnType<typeof createOrganizationType>>>
+    export type CreateOrganizationTypeMutationBody = BodyType<OrganizationTypeCreateInput>
+    export type CreateOrganizationTypeMutationError = ErrorType<void>
+
+    /**
+ * @summary Create an organization type
+ */
+export const useCreateOrganizationType = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createOrganizationType>>, TError,{data: BodyType<OrganizationTypeCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createOrganizationType>>,
+        TError,
+        {data: BodyType<OrganizationTypeCreateInput>},
+        TContext
+      > => {
+      return useMutation(getCreateOrganizationTypeMutationOptions(options));
+    }
+
+export const getUpdateOrganizationTypeUrl = (code: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/organization-types/${code}`
+}
+
+/**
+ * @summary Rename, reorder, activate or retire an organization type
+ */
+export const updateOrganizationType = async (code: string,
+    organizationTypeUpdateInput: OrganizationTypeUpdateInput, options?: RequestInit): Promise<OrganizationType> => {
+
+  return customFetch<OrganizationType>(getUpdateOrganizationTypeUrl(code),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      organizationTypeUpdateInput,)
+  }
+);}
+
+
+
+
+export const getUpdateOrganizationTypeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOrganizationType>>, TError,{code: string;data: BodyType<OrganizationTypeUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateOrganizationType>>, TError,{code: string;data: BodyType<OrganizationTypeUpdateInput>}, TContext> => {
+
+const mutationKey = ['updateOrganizationType'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateOrganizationType>>, {code: string;data: BodyType<OrganizationTypeUpdateInput>}> = (props) => {
+          const {code,data} = props ?? {};
+
+          return  updateOrganizationType(code,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateOrganizationTypeMutationResult = NonNullable<Awaited<ReturnType<typeof updateOrganizationType>>>
+    export type UpdateOrganizationTypeMutationBody = BodyType<OrganizationTypeUpdateInput>
+    export type UpdateOrganizationTypeMutationError = ErrorType<void>
+
+    /**
+ * @summary Rename, reorder, activate or retire an organization type
+ */
+export const useUpdateOrganizationType = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateOrganizationType>>, TError,{code: string;data: BodyType<OrganizationTypeUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateOrganizationType>>,
+        TError,
+        {code: string;data: BodyType<OrganizationTypeUpdateInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateOrganizationTypeMutationOptions(options));
+    }
+
+export const getListSystemSettingsUrl = () => {
+
+
+
+
+  return `/api/v1/system-settings`
+}
+
+/**
+ * @summary List platform settings with their current and default values
+ */
+export const listSystemSettings = async ( options?: RequestInit): Promise<SystemSetting[]> => {
+
+  return customFetch<SystemSetting[]>(getListSystemSettingsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListSystemSettingsQueryKey = () => {
+    return [
+    `/api/v1/system-settings`
+    ] as const;
+    }
+
+
+export const getListSystemSettingsQueryOptions = <TData = Awaited<ReturnType<typeof listSystemSettings>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSystemSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListSystemSettingsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listSystemSettings>>> = ({ signal }) => listSystemSettings({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listSystemSettings>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListSystemSettingsQueryResult = NonNullable<Awaited<ReturnType<typeof listSystemSettings>>>
+export type ListSystemSettingsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List platform settings with their current and default values
+ */
+
+export function useListSystemSettings<TData = Awaited<ReturnType<typeof listSystemSettings>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listSystemSettings>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListSystemSettingsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateSystemSettingUrl = (key: string,) => {
+
+
+
+
+  return `/api/v1/system-settings/${key}`
+}
+
+/**
+ * @summary Change a platform setting, or return it to its default with null
+ */
+export const updateSystemSetting = async (key: string,
+    systemSettingInput: SystemSettingInput, options?: RequestInit): Promise<SystemSetting> => {
+
+  return customFetch<SystemSetting>(getUpdateSystemSettingUrl(key),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      systemSettingInput,)
+  }
+);}
+
+
+
+
+export const getUpdateSystemSettingMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSystemSetting>>, TError,{key: string;data: BodyType<SystemSettingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateSystemSetting>>, TError,{key: string;data: BodyType<SystemSettingInput>}, TContext> => {
+
+const mutationKey = ['updateSystemSetting'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateSystemSetting>>, {key: string;data: BodyType<SystemSettingInput>}> = (props) => {
+          const {key,data} = props ?? {};
+
+          return  updateSystemSetting(key,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateSystemSettingMutationResult = NonNullable<Awaited<ReturnType<typeof updateSystemSetting>>>
+    export type UpdateSystemSettingMutationBody = BodyType<SystemSettingInput>
+    export type UpdateSystemSettingMutationError = ErrorType<void>
+
+    /**
+ * @summary Change a platform setting, or return it to its default with null
+ */
+export const useUpdateSystemSetting = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateSystemSetting>>, TError,{key: string;data: BodyType<SystemSettingInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateSystemSetting>>,
+        TError,
+        {key: string;data: BodyType<SystemSettingInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateSystemSettingMutationOptions(options));
+    }
 
 export const getListBranchesUrl = () => {
 

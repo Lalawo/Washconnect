@@ -2,12 +2,14 @@ import { Router, type IRouter, type Response } from "express";
 import { and, asc, desc, eq, inArray, type SQL } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
 import {
+  auditLogsTable,
   db,
   deviceCredentialsTable,
   machineCommandsTable,
   deviceEventsTable,
   deviceMaintenanceTable,
   devicesTable,
+  locationsTable,
   washBoxesTable,
 } from "@workspace/db";
 import {
@@ -100,6 +102,34 @@ async function getScopedDevice(id: number, context: AccessContext, permission: "
   return allowed ? device : null;
 }
 
+/** Who changed which device. Payloads and keys stay out: the log only says what kind of change it was. */
+async function recordDeviceAudit(
+  tx: Parameters<Parameters<typeof db.transaction>[0]>[0],
+  context: AccessContext,
+  device: { id: number; branchId: number },
+  action: string,
+  afterData: Record<string, unknown>,
+  beforeData: Record<string, unknown> | null = null,
+) {
+  const [location] = await tx.select({ id: locationsTable.id, partnerId: locationsTable.partnerId }).from(locationsTable)
+    .where(eq(locationsTable.legacyBranchId, device.branchId)).limit(1);
+  await tx.insert(auditLogsTable).values({
+    userId: context.user.id,
+    portalType: context.isPlatformAdmin ? "super_admin"
+      : context.roles.some((role) => /^(partner_|organization_admin$|brand_manager$)/.test(role)) ? "partner" : "staff",
+    locationId: location?.id ?? null,
+    partnerId: location?.partnerId ?? null,
+    action,
+    module: "devices",
+    entityType: "device",
+    entityId: String(device.id),
+    beforeData,
+    afterData,
+  });
+}
+
+const auditedDeviceFields = ["boxId", "deviceType", "iotTopic", "status", "manufacturer", "model", "serialNumber", "firmwareVersion", "installedAt"] as const;
+
 router.get("/devices", async (req, res): Promise<void> => {
   const parsed = ListDevicesQueryParams.safeParse(req.query);
   if (!parsed.success) {
@@ -173,6 +203,9 @@ router.post("/devices", requirePermission("devices.manage"), async (req, res): P
         message: "Đã đăng ký thiết bị vào danh mục.",
         actorId: context.user.id,
       });
+      await recordDeviceAudit(tx, context, device!, "create", {
+        deviceType: device!.deviceType, manufacturer: device!.manufacturer, model: device!.model, serialNumber: device!.serialNumber,
+      });
       return device!;
     });
     res.status(201).json(GetDeviceResponse.parse(parseDevice(created)));
@@ -245,6 +278,11 @@ router.patch("/devices/:id", requirePermission("devices.manage"), async (req, re
         message: "Cấu hình hoặc thông tin thiết bị đã được cập nhật.",
         actorId: context.user.id,
       });
+      const changed = auditedDeviceFields.filter((field) => String(existing[field] ?? "") !== String(updated[field] ?? ""));
+      const configurationChanged = JSON.stringify(existing.configuration ?? {}) !== JSON.stringify(updated.configuration ?? {});
+      await recordDeviceAudit(tx, context, updated, "update",
+        { ...Object.fromEntries(changed.map((field) => [field, updated[field]])), configurationChanged },
+        Object.fromEntries(changed.map((field) => [field, existing[field]])));
       return updated;
     });
     if (!device) {
@@ -648,6 +686,7 @@ router.post("/devices/:id/credentials", requirePermission("devices.manage"), asy
       details: { credentialId },
       actorId: context.user.id,
     });
+    await recordDeviceAudit(tx, context, device, "key_issued", { keyId: credentialId });
     return credential!;
   });
   res.status(201).json({ ...credentialView(created), token });
@@ -676,6 +715,7 @@ router.delete("/devices/:id/credentials/:credentialId", requirePermission("devic
       details: { credentialId },
       actorId: context.user.id,
     });
+    await recordDeviceAudit(tx, context, device, "key_revoked", { keyId: credentialId });
     return row;
   });
   if (!revoked) {
@@ -742,6 +782,7 @@ router.post("/devices/:id/commands", requirePermission("devices.manage"), async 
       details: { commandId: row!.id, type: parsed.data.type, payload },
       actorId: context.user.id,
     });
+    await recordDeviceAudit(tx, context, device, "command", { commandId: row!.id, type: parsed.data.type });
     return row!;
   });
   res.status(201).json(commandView(command));

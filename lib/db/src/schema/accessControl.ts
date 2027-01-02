@@ -1,6 +1,8 @@
 import {
   boolean,
+  check,
   index,
+  integer,
   jsonb,
   pgTable,
   text,
@@ -8,6 +10,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { organizationsTable, partnersTable, brandsTable, locationsTable } from "./tenancy";
@@ -96,6 +99,43 @@ export const userDataScopesTable = pgTable(
     index("user_data_scopes_lookup_idx").on(table.scopeType, table.scopeId, table.status),
   ],
 );
+
+/** Access promised to an email address before its owner has an account; claimed at their first verified sign-in. */
+export const userInvitationsTable = pgTable(
+  "user_invitations",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    email: text("email").notNull(),
+    roleId: uuid("role_id").notNull().references(() => rolesTable.id, { onDelete: "restrict" }),
+    scopeType: text("scope_type").notNull(),
+    scopeId: uuid("scope_id"),
+    accessLevel: text("access_level").notNull(),
+    status: text("status").notNull().default("pending"),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    invitedBy: uuid("invited_by").references(() => appUsersTable.id, { onDelete: "set null" }),
+    acceptedBy: uuid("accepted_by").references(() => appUsersTable.id, { onDelete: "set null" }),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    revokedBy: uuid("revoked_by").references(() => appUsersTable.id, { onDelete: "set null" }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("user_invitations_email_status_idx").on(table.email, table.status),
+    check("user_invitations_email_check", sql`${table.email} = lower(${table.email})`),
+    check("user_invitations_status_check", sql`${table.status} in ('pending', 'accepted', 'revoked')`),
+    check("user_invitations_level_check", sql`${table.accessLevel} in ('VIEW', 'MANAGE', 'ADMIN')`),
+    check("user_invitations_scope_check", sql`(${table.scopeType} = 'PLATFORM' and ${table.scopeId} is null) or (${table.scopeType} in ('ORGANIZATION', 'PARTNER', 'BRAND', 'LOCATION') and ${table.scopeId} is not null)`),
+  ],
+);
+
+/** Only settings changed from their default have a row; the allowed keys and ranges live in the API. */
+export const systemSettingsTable = pgTable("system_settings", {
+  key: text("key").primaryKey(),
+  value: jsonb("value").$type<number>().notNull(),
+  version: integer("version").notNull().default(1),
+  updatedBy: uuid("updated_by").references(() => appUsersTable.id, { onDelete: "set null" }),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const auditLogsTable = pgTable(
   "audit_logs",
