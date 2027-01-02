@@ -447,6 +447,168 @@ export const UpdateOrganizationResponse = zod.object({
 
 
 /**
+ * @summary Validate a partner list before import
+ */
+export const previewPartnerImportBodyRowsItemLineMin = 2;
+
+export const previewPartnerImportBodyRowsMax = 100;
+
+
+
+export const PreviewPartnerImportBody = zod.object({
+  "rows": zod.array(zod.object({
+  "line": zod.number().min(previewPartnerImportBodyRowsItemLineMin),
+  "values": zod.record(zod.string(), zod.string())
+})).min(1).max(previewPartnerImportBodyRowsMax)
+})
+
+export const PreviewPartnerImportResponse = zod.object({
+  "totalCount": zod.number(),
+  "validCount": zod.number(),
+  "importedCount": zod.number(),
+  "rejectedCount": zod.number(),
+  "rows": zod.array(zod.object({
+  "line": zod.number(),
+  "values": zod.record(zod.string(), zod.string()),
+  "errors": zod.array(zod.string()),
+  "imported": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Create the valid partners of a list as onboarding drafts
+ */
+export const commitPartnerImportBodyRowsItemLineMin = 2;
+
+export const commitPartnerImportBodyRowsMax = 100;
+
+
+
+export const CommitPartnerImportBody = zod.object({
+  "rows": zod.array(zod.object({
+  "line": zod.number().min(commitPartnerImportBodyRowsItemLineMin),
+  "values": zod.record(zod.string(), zod.string())
+})).min(1).max(commitPartnerImportBodyRowsMax)
+})
+
+export const CommitPartnerImportResponse = zod.object({
+  "totalCount": zod.number(),
+  "validCount": zod.number(),
+  "importedCount": zod.number(),
+  "rejectedCount": zod.number(),
+  "rows": zod.array(zod.object({
+  "line": zod.number(),
+  "values": zod.record(zod.string(), zod.string()),
+  "errors": zod.array(zod.string()),
+  "imported": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Validate a station list before import
+ */
+export const previewSiteImportBodyRowsItemLineMin = 2;
+
+export const previewSiteImportBodyRowsMax = 100;
+
+
+
+export const PreviewSiteImportBody = zod.object({
+  "rows": zod.array(zod.object({
+  "line": zod.number().min(previewSiteImportBodyRowsItemLineMin),
+  "values": zod.record(zod.string(), zod.string())
+})).min(1).max(previewSiteImportBodyRowsMax)
+})
+
+export const PreviewSiteImportResponse = zod.object({
+  "totalCount": zod.number(),
+  "validCount": zod.number(),
+  "importedCount": zod.number(),
+  "rejectedCount": zod.number(),
+  "rows": zod.array(zod.object({
+  "line": zod.number(),
+  "values": zod.record(zod.string(), zod.string()),
+  "errors": zod.array(zod.string()),
+  "imported": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Create the valid stations of a list, not yet opened
+ */
+export const commitSiteImportBodyRowsItemLineMin = 2;
+
+export const commitSiteImportBodyRowsMax = 100;
+
+
+
+export const CommitSiteImportBody = zod.object({
+  "rows": zod.array(zod.object({
+  "line": zod.number().min(commitSiteImportBodyRowsItemLineMin),
+  "values": zod.record(zod.string(), zod.string())
+})).min(1).max(commitSiteImportBodyRowsMax)
+})
+
+export const CommitSiteImportResponse = zod.object({
+  "totalCount": zod.number(),
+  "validCount": zod.number(),
+  "importedCount": zod.number(),
+  "rejectedCount": zod.number(),
+  "rows": zod.array(zod.object({
+  "line": zod.number(),
+  "values": zod.record(zod.string(), zod.string()),
+  "errors": zod.array(zod.string()),
+  "imported": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Permanently delete partners that have no stations or other data
+ */
+export const deletePartnersBodyIdsMax = 100;
+
+
+
+export const DeletePartnersBody = zod.object({
+  "ids": zod.array(zod.string().uuid()).min(1).max(deletePartnersBodyIdsMax)
+})
+
+export const DeletePartnersResponse = zod.object({
+  "deletedCount": zod.number(),
+  "results": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "deleted": zod.boolean(),
+  "error": zod.string().nullable()
+}))
+})
+
+
+/**
+ * @summary Permanently delete stations that never opened and have no activity
+ */
+export const deleteSitesBodyIdsMax = 100;
+
+
+
+export const DeleteSitesBody = zod.object({
+  "ids": zod.array(zod.string().uuid()).min(1).max(deleteSitesBodyIdsMax)
+})
+
+export const DeleteSitesResponse = zod.object({
+  "deletedCount": zod.number(),
+  "results": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "deleted": zod.boolean(),
+  "error": zod.string().nullable()
+}))
+})
+
+
+/**
  * @summary List partners visible to the current user
  */
 export const listPartnersResponseTaxCodeRegExp = new RegExp('^\\d{10}$');

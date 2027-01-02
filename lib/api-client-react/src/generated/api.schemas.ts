@@ -11061,6 +11061,34 @@ export interface CustomerImportInput {
   rows: MasterDataImportSourceRow[];
 }
 
+export interface TenancyDeleteInput {
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  ids: string[];
+}
+
+export type TenancyDeleteResultResultsItem = {
+  id: string;
+  deleted: boolean;
+  /** @nullable */
+  error: string | null;
+};
+
+export interface TenancyDeleteResult {
+  deletedCount: number;
+  results: TenancyDeleteResultResultsItem[];
+}
+
+export interface TenancyImportInput {
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  rows: MasterDataImportSourceRow[];
+}
+
 export interface VehicleImportInput {
   /**
      * @minItems 1

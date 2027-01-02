@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useSearch } from "wouter";
-import { ArrowUpRight, Check, ClipboardList, Pencil, Plus, Search, Send, ShieldCheck } from "lucide-react";
+import { ArrowUpRight, Check, ClipboardList, Pencil, Plus, Search, Send, ShieldCheck, Trash2, Upload } from "lucide-react";
 import {
   getGetPartner360QueryKey,
   getListOrganizationsQueryKey,
@@ -14,6 +14,8 @@ import {
   type PartnerCreateInput,
 } from "@workspace/api-client-react";
 import { ActionButton, Dialog, errorText, Feedback, FormField, Module, PageHeading, Panel, QueryState, StatusTag, SubmitLabel, formatDate, isSuperAdmin, textInputClass, useNotice, usePortalAuth } from "@/components/portal/PortalPrimitives";
+import { MasterDataImportDialog } from "@/components/MasterDataImportDialog";
+import { DeleteRecordsDialog, type DeletableRecord } from "@/components/portal/DeleteRecordsDialog";
 import { FranchisePartnerSection } from "./FranchisePartnerSection";
 
 type PartnerDraft = Omit<PartnerCreateInput, "organizationId"> & { organizationId: string };
@@ -67,6 +69,14 @@ export function PartnerMasterWorkspace() {
   const params = new URLSearchParams(routeSearch);
   const franchiseView = ["agreements", "territories"].includes(params.get("view") ?? "");
   const [search, setSearch] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [deleting, setDeleting] = useState<DeletableRecord[] | null>(null);
+  const toggleSelected = (id: string) => setSelectedIds((current) => {
+    const next = new Set(current);
+    if (!next.delete(id)) next.add(id);
+    return next;
+  });
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<Partner | null>(null);
   const [draft, setDraft] = useState<PartnerDraft>(emptyDraft);
@@ -81,6 +91,8 @@ export function PartnerMasterWorkspace() {
   const partners = useMemo(() => (partnersQuery.data ?? []).filter((partner) =>
     `${partner.partnerName} ${partner.partnerCode} ${partner.taxCode ?? ""} ${partner.legalEntityName}`.toLowerCase().includes(search.toLowerCase())), [partnersQuery.data, search]);
   const organizations = organizationsQuery.data ?? [];
+  const recordOf = (partner: Partner): DeletableRecord => ({ id: partner.id, name: partner.partnerName, code: partner.partnerCode });
+  const selectedRecords = partners.filter(({ id }) => selectedIds.has(id)).map(recordOf);
   const refresh = (partnerId?: string) => {
     void client.invalidateQueries({ queryKey: getListPartnersQueryKey() });
     if (partnerId) void client.invalidateQueries({ queryKey: getGetPartner360QueryKey(partnerId) });
@@ -177,7 +189,8 @@ export function PartnerMasterWorkspace() {
   const currentPartnerId = params.get("partnerId") ?? partners[0]?.id ?? "";
 
   return <Module>
-    <PageHeading eyebrow="Quản trị mạng lưới / master data" title={franchiseView ? (params.get("view") === "agreements" ? "Hợp đồng nhượng quyền" : "Phân công địa bàn") : "Đối tác"} description={franchiseView ? "Hồ sơ hợp đồng, phạm vi địa bàn và lịch sử theo master record đối tác." : "Hồ sơ đối tác là bản ghi chủ quản; onboarding được gửi và rà soát riêng, không tự động kích hoạt quyền vận hành."} action={!franchiseView && admin ? <ActionButton onClick={openCreate}><Plus className="h-4 w-4" />Thêm đối tác</ActionButton> : undefined} />
+    <PageHeading eyebrow="Quản trị mạng lưới / master data" title={franchiseView ? (params.get("view") === "agreements" ? "Hợp đồng nhượng quyền" : "Phân công địa bàn") : "Đối tác"} description={franchiseView ? "Hồ sơ hợp đồng, phạm vi địa bàn và lịch sử theo master record đối tác." : "Hồ sơ đối tác là bản ghi chủ quản; onboarding được gửi và rà soát riêng, không tự động kích hoạt quyền vận hành."} action={!franchiseView && admin ? <><ActionButton kind="secondary" onClick={() => setImportOpen(true)} testId="button-import-partners"><Upload className="h-4 w-4" />Nhập danh sách</ActionButton><ActionButton onClick={openCreate}><Plus className="h-4 w-4" />Thêm đối tác</ActionButton></> : undefined} />
+    {admin && <MasterDataImportDialog kind="partners" open={importOpen} onOpenChange={setImportOpen} onImported={() => { void client.invalidateQueries({ queryKey: getListPartnersQueryKey() }); void client.invalidateQueries({ queryKey: getListOrganizationsQueryKey() }); }} />}
     {notice.message && <div className="mb-4"><Feedback message={notice.message} error={notice.error} /></div>}
     {!admin ? <Panel className="p-8 text-center"><ShieldCheck className="mx-auto text-[#7caaa0]" /><p className="mt-3 text-sm font-semibold text-[#334b4d]">Danh mục này chỉ dành cho Super Admin.</p></Panel>
       : franchiseView ? <div className="space-y-4">
@@ -186,16 +199,18 @@ export function PartnerMasterWorkspace() {
       </div>
       : <Panel className="overflow-hidden">
         <div className="flex flex-col gap-3 border-b border-[#e4ece9] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5"><div><h2 className="font-semibold text-[#2c4547]">Danh sách đối tác</h2><p className="mt-1 text-xs text-[#82918f]">{partners.length} hồ sơ · mã ngân hàng chỉ hiển thị 4 số cuối</p></div><label className="relative w-full sm:max-w-xs"><Search className="absolute left-3 top-2.5 h-4 w-4 text-[#8ba09d]" /><input value={search} onChange={(e) => setSearch(e.target.value)} className={`${textInputClass()} pl-9`} placeholder="Tìm tên, mã, MST" /></label></div>
+        {admin && partners.length > 0 && <div className="flex flex-wrap items-center gap-3 border-b border-[#e4ece9] bg-[#fafcfb] px-4 py-2.5 text-xs text-[#526c6b] sm:px-5"><label className="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" className="h-4 w-4 accent-[#176c70]" checked={partners.every(({ id }) => selectedIds.has(id))} onChange={(event) => setSelectedIds(event.target.checked ? new Set(partners.map(({ id }) => id)) : new Set())} data-testid="checkbox-select-all" />Chọn tất cả {partners.length} đối tác đang hiển thị</label>{selectedRecords.length > 0 && <button type="button" onClick={() => setDeleting(selectedRecords)} className="inline-flex min-h-8 items-center gap-1.5 rounded-md border border-[#e3beb3] px-3 font-semibold text-[#a8432f] hover:bg-[#fff3ef]" data-testid="button-delete-selected"><Trash2 className="h-3.5 w-3.5" />Xoá {selectedRecords.length} đối tác đã chọn</button>}</div>}
         {partnersQuery.isLoading || organizationsQuery.isLoading ? <QueryState loading onRetry={() => { void partnersQuery.refetch(); void organizationsQuery.refetch(); }} />
           : partnersQuery.isError ? <QueryState loading={false} error={partnersQuery.error} onRetry={() => void partnersQuery.refetch()} />
             : partners.length ? <div className="divide-y divide-[#edf1ef]">{partners.map((p) => <article key={p.id} className="grid gap-3 px-4 py-4 md:grid-cols-[minmax(220px,1.2fr)_minmax(190px,1fr)_140px_auto] md:items-center md:px-5">
-              <div className="min-w-0"><Link href={`/partners/${p.id}`} className="inline-flex items-center gap-1 text-sm font-semibold text-[#2e4648] hover:text-[#176c70]">{p.partnerName}<ArrowUpRight size={13} /></Link><p className="mt-1 font-mono text-[10px] text-[#82918f]">{p.partnerCode} · MST {p.taxCode || "chưa cập nhật"}</p><p className="mt-1 truncate text-[10px] text-[#718481]">{p.legalEntityName || p.contactName || "Chưa cập nhật pháp nhân"}</p></div>
+              <div className="flex min-w-0 gap-3"><input type="checkbox" className="mt-0.5 h-4 w-4 shrink-0 accent-[#176c70]" checked={selectedIds.has(p.id)} onChange={() => toggleSelected(p.id)} aria-label={`Chọn ${p.partnerName}`} /><div className="min-w-0"><Link href={`/partners/${p.id}`} className="inline-flex items-center gap-1 text-sm font-semibold text-[#2e4648] hover:text-[#176c70]">{p.partnerName}<ArrowUpRight size={13} /></Link><p className="mt-1 font-mono text-[10px] text-[#82918f]">{p.partnerCode} · MST {p.taxCode || "chưa cập nhật"}</p><p className="mt-1 truncate text-[10px] text-[#718481]">{p.legalEntityName || p.contactName || "Chưa cập nhật pháp nhân"}</p></div></div>
               <div><p className="text-[9px] uppercase tracking-wider text-[#93a19a]">Tổ chức</p><p className="mt-1 text-xs text-[#526c6b]">{organizations.find((o) => o.id === p.organizationId)?.organizationName ?? "Không có thông tin"}</p><p className="mt-1 text-[10px] text-[#82918f]">Đại diện: {p.representativeName || "Chưa cập nhật"}</p></div>
               <div className="flex flex-wrap gap-1.5"><StatusTag value={p.status} /><span className={`rounded-full px-2 py-1 text-[9px] font-bold ${p.onboardingStatus === "approved" ? "bg-[#e8f4eb] text-[#3f7d63]" : p.onboardingStatus === "returned" ? "bg-[#fff1e9] text-[#a2624c]" : p.onboardingStatus === "submitted" ? "bg-[#edf3fa] text-[#597c9a]" : "bg-[#f1f3ed] text-[#7a8267]"}`}>{p.onboardingStatus === "approved" ? "Onboarding · đã duyệt" : p.onboardingStatus === "returned" ? "Onboarding · trả lại" : p.onboardingStatus === "submitted" ? "Onboarding · chờ rà soát" : "Onboarding · nháp"}</span></div>
-              <div className="flex flex-wrap gap-1">{p.onboardingStatus === "draft" || p.onboardingStatus === "returned" ? <button type="button" onClick={() => transition(p, "submitted")} className="inline-flex min-h-8 items-center gap-1 rounded-md bg-[#eaf5ee] px-2.5 text-[10px] font-semibold text-[#397967]"><Send size={12} />Gửi rà soát</button> : null}{p.onboardingStatus === "submitted" && <><button type="button" onClick={() => transition(p, "approved")} className="inline-flex min-h-8 items-center gap-1 rounded-md bg-[#eaf5ee] px-2.5 text-[10px] font-semibold text-[#397967]"><Check size={12} />Phê duyệt</button><button type="button" onClick={() => transition(p, "returned")} className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[#e8d3c9] px-2.5 text-[10px] font-semibold text-[#9a614f]">Trả hồ sơ</button></>}<button type="button" onClick={() => openEdit(p)} className="inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 text-[10px] font-semibold text-[#477b77] hover:bg-[#eef6f3]"><Pencil size={12} />Sửa</button><Link href={`/partners/${p.id}`} className="inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 text-[10px] font-semibold text-[#477b77] hover:bg-[#eef6f3]"><ClipboardList size={12} />360°</Link></div>
+              <div className="flex flex-wrap gap-1">{p.onboardingStatus === "draft" || p.onboardingStatus === "returned" ? <button type="button" onClick={() => transition(p, "submitted")} className="inline-flex min-h-8 items-center gap-1 rounded-md bg-[#eaf5ee] px-2.5 text-[10px] font-semibold text-[#397967]"><Send size={12} />Gửi rà soát</button> : null}{p.onboardingStatus === "submitted" && <><button type="button" onClick={() => transition(p, "approved")} className="inline-flex min-h-8 items-center gap-1 rounded-md bg-[#eaf5ee] px-2.5 text-[10px] font-semibold text-[#397967]"><Check size={12} />Phê duyệt</button><button type="button" onClick={() => transition(p, "returned")} className="inline-flex min-h-8 items-center gap-1 rounded-md border border-[#e8d3c9] px-2.5 text-[10px] font-semibold text-[#9a614f]">Trả hồ sơ</button></>}<button type="button" onClick={() => openEdit(p)} className="inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 text-[10px] font-semibold text-[#477b77] hover:bg-[#eef6f3]"><Pencil size={12} />Sửa</button><Link href={`/partners/${p.id}`} className="inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 text-[10px] font-semibold text-[#477b77] hover:bg-[#eef6f3]"><ClipboardList size={12} />360°</Link><button type="button" onClick={() => setDeleting([recordOf(p)])} className="inline-flex min-h-8 items-center gap-1 rounded-md px-2.5 text-[10px] font-semibold text-[#a8432f] hover:bg-[#fff3ef]"><Trash2 size={12} />Xoá</button></div>
             </article>)}</div>
               : <QueryState loading={false} onRetry={() => void partnersQuery.refetch()} empty emptyTitle={search ? "Không tìm thấy đối tác" : "Chưa có master record đối tác"} />}
       </Panel>}
+    {deleting && <DeleteRecordsDialog kind="partners" records={deleting} onClose={() => setDeleting(null)} onDeleted={() => { setSelectedIds(new Set()); void client.invalidateQueries({ queryKey: getListPartnersQueryKey() }); void client.invalidateQueries({ queryKey: getListOrganizationsQueryKey() }); }} />}
     {dialogOpen && <Dialog title={editing ? "Cập nhật hồ sơ master" : "Tạo partner master"} onClose={() => setDialogOpen(false)}>
       <form noValidate onSubmit={submitDraft} className="max-h-[78vh] space-y-4 overflow-y-auto pr-1">
         <p className="rounded-lg border border-[#dce9e1] bg-[#f4f8f4] p-3 text-[11px] leading-5 text-[#687e75]">Chỉ cần nhập các trường có dấu * để tạo hồ sơ. Các thông tin khác bổ sung sau, trước khi bấm “Gửi rà soát”.</p>
