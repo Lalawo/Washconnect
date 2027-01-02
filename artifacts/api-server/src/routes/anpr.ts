@@ -28,6 +28,8 @@ import {
 import { findBranchCustomerAtBranch } from "../lib/branch-customers";
 import { recognizePlate } from "../lib/recognition-adapter";
 
+import { activeVehicleType, classificationOfRead, settledType } from "../lib/vehicleRecognition";
+
 const router: IRouter = Router();
 
 function normalizePlate(value: string): string {
@@ -413,6 +415,8 @@ router.post("/operations/anpr/events/:id/review", async (req, res): Promise<void
       }
 
       const plate = acceptedPlate!;
+      const settled = settledType(await classificationOfRead(tx, event.id));
+      const exact = settled ? await activeVehicleType(tx, settled) : null;
       const [createdVisit] = await tx
         .insert(washVisitsTable)
         .values({
@@ -427,7 +431,9 @@ router.post("/operations/anpr/events/:id/review", async (req, res): Promise<void
             .from(locationLanesTable)
             .where(eq(locationLanesTable.id, event.laneId!))
             .limit(1))[0]?.laneCode ?? "ANPR",
-          vehicleType: parsed.data.vehicleType ?? "car",
+          vehicleType: parsed.data.vehicleType ?? exact?.vehicleClass ?? "car",
+          // Staff chose another class than the engine: their choice stands and the exact type stays open.
+          vehicleTypeCode: exact && (!parsed.data.vehicleType || parsed.data.vehicleType === exact.vehicleClass) ? exact.code : null,
           customerName: customer?.name ?? parsed.data.customer?.trim() ?? "Khách vãng lai",
           customerKind,
           customerId: customer?.id ?? null,

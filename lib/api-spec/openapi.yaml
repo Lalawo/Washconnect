@@ -1501,6 +1501,123 @@ paths:
               schema: { $ref: "#/components/schemas/PricePolicy" }
         "404": { description: "Policy not found" }
 
+  /v1/kiosks:
+    get:
+      operationId: listKiosks
+      tags: [devices]
+      summary: Kiosks of every station the user may see
+      responses:
+        "200":
+          description: "Kiosks"
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/KioskSummary" } }
+
+  /v1/kiosks/{deviceId}:
+    get:
+      operationId: getKiosk
+      tags: [devices]
+      summary: One kiosk with its station, services, payment, screen and recent activity
+      parameters:
+        - { name: deviceId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: "Kiosk"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KioskProfile" }
+        "404": { description: "Not found" }
+    put:
+      operationId: updateKioskSettings
+      tags: [devices]
+      summary: Change the screen and the payment methods of a kiosk
+      parameters:
+        - { name: deviceId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/KioskSettingsInput" }
+      responses:
+        "200":
+          description: "Kiosk"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/KioskProfile" }
+        "404": { description: "Not found" }
+
+  /v1/operations/vehicle-reads:
+    get:
+      operationId: listVehicleReads
+      tags: [operations]
+      summary: Latest results of the vehicle classification engine at a station
+      parameters:
+        - { name: locationId, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: "Reads"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VehicleReadBoard" }
+        "404": { description: "Not found" }
+
+  /v1/operations/vehicle-reads/{readId}/confirm:
+    post:
+      operationId: confirmVehicleRead
+      tags: [operations]
+      summary: Staff state the vehicle type the engine could not
+      parameters:
+        - { name: readId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VehicleReadConfirmInput" }
+      responses:
+        "200":
+          description: "Read"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/VehicleRead" }
+        "404": { description: "Not found" }
+        "409": { description: "Already confirmed" }
+
+  /device/classifications:
+    post:
+      operationId: postDeviceClassification
+      tags: [device]
+      summary: Result of the vehicle classification engine, independent of the plate reader
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeviceClassificationInput" }
+      responses:
+        "200":
+          description: "Classification"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeviceClassification" }
+        "409": { description: "Device has no bay or lane" }
+
+  /device/recognition-images:
+    post:
+      operationId: createDeviceRecognitionImage
+      tags: [device]
+      summary: Private upload address for one camera image
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeviceRecognitionImageInput" }
+      responses:
+        "200":
+          description: "Upload address"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeviceRecognitionImage" }
+        "503": { description: "Image storage is not available" }
+
   /v1/tenancy/partner-service-authorizations:
     get:
       operationId: listPartnerServiceAuthorizations
@@ -10084,10 +10201,15 @@ components:
                 bankName: { type: string }
                 accountNumber: { type: string }
                 accountName: { type: string }
+        vehicleTypes:
+          type: array
+          description: Exact vehicle types sold here; ask the customer when a class has more than one
+          items: { $ref: "#/components/schemas/DeviceVehicleType" }
+        screen: { $ref: "#/components/schemas/KioskScreen" }
 
     DeviceWashPackage:
       type: object
-      required: [id, name, description, vehicleType, price, durationSeconds, programId, steps, sortOrder, options, workflowCode]
+      required: [id, name, description, vehicleType, price, durationSeconds, programId, steps, sortOrder, options, workflowCode, vehiclePrices]
       properties:
         id: { type: string, description: Wash service code }
         workflowCode: { type: ["string", "null"], description: Workflow run for this package (null = default workflow) }
@@ -10105,6 +10227,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DeviceWashOption"
+        vehiclePrices:
+          type: array
+          description: Price per exact vehicle type of this class; empty when the package has one price
+          items: { $ref: "#/components/schemas/DeviceVehiclePrice" }
 
     DeviceWashOption:
       type: object
@@ -10114,6 +10240,9 @@ components:
         name: { type: string }
         price: { type: integer }
         bit: { type: integer, minimum: 0, maximum: 15 }
+        vehiclePrices:
+          type: array
+          items: { $ref: "#/components/schemas/DeviceVehiclePrice" }
 
     DeviceHeartbeatInput:
       type: object
@@ -10149,6 +10278,7 @@ components:
           items: { type: string, maxLength: 80 }
         expectedAmount: { type: integer, minimum: 0 }
         vehicleType: { type: string, enum: [motorcycle, car, commercial] }
+        vehicleTypeCode: { type: string, maxLength: 40, description: Exact vehicle type the customer confirmed; decides the price when the package has prices per type }
         plateNumber: { type: ["string", "null"], maxLength: 20 }
         customerPhone: { type: ["string", "null"], maxLength: 20 }
         configVersion: { type: string, maxLength: 80 }
@@ -10819,6 +10949,7 @@ components:
         laneCode: { type: string, maxLength: 40 }
         bayCode: { type: string, maxLength: 40, description: Used when the sending device is not assigned to a bay }
         vehicleCategory: { type: string, maxLength: 40 }
+        imagePath: { type: string, maxLength: 200, description: From POST /device/recognition-images }
 
     DeviceAnprDetection:
       type: object
@@ -10840,6 +10971,7 @@ components:
           properties:
             id: { type: integer }
             vehicleType: { type: ["string", "null"] }
+            vehicleTypeCode: { type: ["string", "null"], description: Exact type confirmed at the last wash here }
         customer:
           type: ["object", "null"]
           required: [id, displayName, tier, phoneMasked]
@@ -10851,6 +10983,10 @@ components:
             hasApp: { type: boolean, description: The owner has signed in to the customer app }
         lastWash:
           $ref: "#/components/schemas/DeviceLastWash"
+        classification:
+          oneOf:
+            - $ref: "#/components/schemas/DeviceClassification"
+            - type: "null"
 
     DeviceLastWash:
       type: ["object", "null"]
@@ -10872,6 +11008,7 @@ components:
           properties:
             id: { type: integer }
             vehicleType: { type: ["string", "null"] }
+            vehicleTypeCode: { type: ["string", "null"], description: Exact type confirmed at the last wash here }
         customer:
           type: ["object", "null"]
           required: [id, displayName, tier, phoneMasked, hasApp]
@@ -11999,6 +12136,7 @@ components:
         price:
           type: number
           minimum: 0
+        vehicleTypeCode: { type: string, description: Exact vehicle type this price is for; empty when it covers the class }
 
     OperationServicePricingRuleInput:
       type: object
@@ -12313,6 +12451,7 @@ components:
           type: string
         exitedAt:
           type: ["string", "null"]
+        vehicleTypeCode: { type: ["string", "null"] }
 
     OperationVisitInput:
       type: object
@@ -12349,6 +12488,7 @@ components:
         mode:
           type: string
           enum: [manual, self, automatic]
+        vehicleTypeCode: { type: string, maxLength: 40 }
 
     OperationVisitUpdate:
       type: object
@@ -13082,6 +13222,187 @@ components:
       required: [reason]
       properties:
         reason: { type: string, minLength: 3, maxLength: 500 }
+
+    KioskSummary:
+      type: object
+      required: [deviceId, name, serialNumber, locationId, locationName, partnerName, status, lastOnline, softwareVersion, mode, bayName, laneCode, salesPaused, vehicleClasses]
+      properties:
+        deviceId: { type: integer }
+        name: { type: string }
+        serialNumber: { type: ["string", "null"] }
+        locationId: { type: ["string", "null"], format: uuid }
+        locationName: { type: string }
+        partnerName: { type: ["string", "null"] }
+        status: { type: string }
+        lastOnline: { type: ["string", "null"], format: date-time }
+        softwareVersion: { type: string }
+        mode: { type: string, enum: [single, shared] }
+        bayName: { type: ["string", "null"] }
+        laneCode: { type: ["string", "null"] }
+        salesPaused: { type: boolean }
+        vehicleClasses: { type: array, items: { type: string, enum: [motorcycle, car, commercial] } }
+
+    KioskService:
+      type: object
+      required: [code, name, vehicleClass, price, vehiclePrices]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        vehicleClass: { type: string, enum: [motorcycle, car, commercial] }
+        price: { type: integer }
+        vehiclePrices: { type: array, items: { $ref: "#/components/schemas/DeviceVehiclePrice" } }
+
+    KioskScreen:
+      type: object
+      required: [welcome, notice, idleSeconds]
+      properties:
+        welcome: { type: string, maxLength: 80 }
+        notice: { type: string, maxLength: 160 }
+        idleSeconds: { type: integer, minimum: 30, maximum: 300 }
+
+    KioskPaymentMethod:
+      type: object
+      required: [method, ready, enabled]
+      properties:
+        method: { type: string, enum: [vietqr, momo, zalopay, vnpay, cash] }
+        ready: { type: boolean }
+        enabled: { type: boolean }
+
+    KioskActivity:
+      type: object
+      required: [id, eventType, severity, message, createdAt]
+      properties:
+        id: { type: integer }
+        eventType: { type: string }
+        severity: { type: string }
+        message: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    KioskRecognition:
+      type: object
+      required: [plateReads, plateUnsure, classifications, classificationsUnsure, lastReadAt]
+      properties:
+        plateReads: { type: integer }
+        plateUnsure: { type: integer }
+        classifications: { type: integer }
+        classificationsUnsure: { type: integer }
+        lastReadAt: { type: ["string", "null"], format: date-time }
+
+    KioskProfile:
+      type: object
+      required: [kiosk, canEdit, saleEnabled, saleDisabledReason, washModel, services, vehicleTypes, paymentMethods, screen, recognition, activity]
+      properties:
+        kiosk: { $ref: "#/components/schemas/KioskSummary" }
+        canEdit: { type: boolean }
+        saleEnabled: { type: boolean }
+        saleDisabledReason: { type: ["string", "null"] }
+        washModel: { type: string }
+        services: { type: array, items: { $ref: "#/components/schemas/KioskService" } }
+        vehicleTypes: { type: array, items: { $ref: "#/components/schemas/DeviceVehicleType" } }
+        paymentMethods: { type: array, items: { $ref: "#/components/schemas/KioskPaymentMethod" } }
+        screen: { $ref: "#/components/schemas/KioskScreen" }
+        recognition: { $ref: "#/components/schemas/KioskRecognition" }
+        activity: { type: array, items: { $ref: "#/components/schemas/KioskActivity" } }
+
+    KioskSettingsInput:
+      type: object
+      required: [screen, disabledMethods]
+      properties:
+        screen: { $ref: "#/components/schemas/KioskScreen" }
+        disabledMethods: { type: array, items: { type: string, enum: [vietqr, momo, zalopay, vnpay, cash] } }
+
+    VehicleRead:
+      type: object
+      required: [id, capturedAt, plate, place, engine, simulated, label, vehicleTypeCode, vehicleTypeName, confidence, status, confirmedTypeCode, confirmedTypeName, confirmedSource, confirmedByName, note, hasImage]
+      properties:
+        id: { type: string, format: uuid }
+        capturedAt: { type: string, format: date-time }
+        plate: { type: ["string", "null"] }
+        place: { type: string }
+        engine: { type: string }
+        simulated: { type: boolean }
+        label: { type: string }
+        vehicleTypeCode: { type: ["string", "null"] }
+        vehicleTypeName: { type: ["string", "null"] }
+        confidence: { type: integer }
+        status: { type: string, enum: [recognized, needs_confirmation, unmapped, confirmed] }
+        confirmedTypeCode: { type: ["string", "null"] }
+        confirmedTypeName: { type: ["string", "null"] }
+        confirmedSource: { type: ["string", "null"], enum: [customer, staff] }
+        confirmedByName: { type: ["string", "null"] }
+        note: { type: string }
+        hasImage: { type: boolean }
+
+    VehicleReadBoard:
+      type: object
+      required: [canConfirm, vehicleTypes, reads]
+      properties:
+        canConfirm: { type: boolean }
+        vehicleTypes: { type: array, items: { $ref: "#/components/schemas/DeviceVehicleType" } }
+        reads: { type: array, items: { $ref: "#/components/schemas/VehicleRead" } }
+
+    VehicleReadConfirmInput:
+      type: object
+      required: [vehicleTypeCode]
+      properties:
+        vehicleTypeCode: { type: string, minLength: 1, maxLength: 40 }
+        note: { type: string, maxLength: 300 }
+
+    DeviceVehicleType:
+      type: object
+      required: [code, name, vehicleClass]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        vehicleClass: { type: string, enum: [motorcycle, car, commercial] }
+
+    DeviceVehiclePrice:
+      type: object
+      required: [vehicleTypeCode, price]
+      properties:
+        vehicleTypeCode: { type: string }
+        price: { type: integer }
+
+    DeviceClassificationInput:
+      type: object
+      required: [externalEventId, engineCode, label, confidence, capturedAt]
+      properties:
+        externalEventId: { type: string, minLength: 1, maxLength: 100 }
+        engineCode: { type: string, minLength: 1, maxLength: 60 }
+        label: { type: string, minLength: 1, maxLength: 60 }
+        confidence: { type: number, minimum: 0, maximum: 100 }
+        capturedAt: { type: string, format: date-time }
+        laneCode: { type: string, maxLength: 40 }
+        bayCode: { type: string, maxLength: 40 }
+        anprExternalEventId: { type: string, maxLength: 100 }
+        imagePath: { type: string, maxLength: 200 }
+        simulated: { type: boolean }
+
+    DeviceClassification:
+      type: object
+      required: [id, label, vehicleTypeCode, vehicleTypeName, vehicleClass, confidence, status, needsConfirmation]
+      properties:
+        id: { type: string, format: uuid }
+        label: { type: string }
+        vehicleTypeCode: { type: ["string", "null"] }
+        vehicleTypeName: { type: ["string", "null"] }
+        vehicleClass: { type: ["string", "null"], enum: [motorcycle, car, commercial] }
+        confidence: { type: integer }
+        status: { type: string, enum: [recognized, needs_confirmation, unmapped, confirmed] }
+        needsConfirmation: { type: boolean }
+
+    DeviceRecognitionImageInput:
+      type: object
+      required: [contentType]
+      properties:
+        contentType: { type: string, enum: [image/jpeg, image/png] }
+
+    DeviceRecognitionImage:
+      type: object
+      required: [uploadUrl, imagePath]
+      properties:
+        uploadUrl: { type: string }
+        imagePath: { type: string }
 
     PartnerServiceAuthorization:
       type: object
@@ -19346,6 +19667,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/OperationStationBay"
+        vehicleTypes:
+          type: array
+          description: Exact vehicle types the station has prices for
+          items: { $ref: "#/components/schemas/DeviceVehicleType" }
 
     OperationStationLocation:
       type: object

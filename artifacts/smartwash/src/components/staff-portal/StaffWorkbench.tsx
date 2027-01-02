@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { counterPrice } from "@workspace/station-ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
@@ -51,6 +52,7 @@ type VisitStatus = OperationVisit["status"];
 type IntakeValues = {
   plate: string;
   type: "car" | "motorcycle" | "commercial";
+  vehicleTypeCode?: string;
   customer: string;
   customerKind: "customer" | "walkin";
   customerId: number | null;
@@ -253,6 +255,7 @@ export function StaffWorkbench({ technician = false, view = "dashboard" }: Props
   const waitingCount = allVisits.filter((visit) => !visit.kiosk && ["waiting", "assigned"].includes(visit.status)).length;
   const washCount = allVisits.filter((visit) => visit.status === "washing").length;
   const handoverCount = allVisits.filter((visit) => visit.status === "ready").length;
+  const exactTypes = (stationContextQuery.data?.vehicleTypes ?? []).filter((item) => item.vehicleClass === intake.type);
   const activeServices = (servicesQuery.data ?? []).filter((service) => service.isActive && service.salesChannels?.includes("counter") !== false);
   const canWriteOperations = me.data?.permissions.includes("operations.write") ?? false;
   const showArrivalTools = !technician && (view === "dashboard" || view === "check-in");
@@ -626,7 +629,8 @@ export function StaffWorkbench({ technician = false, view = "dashboard" }: Props
     {intakeOpen && <Modal title="Ghi nhận xe đến" eyebrow="TIẾP NHẬN / MỞ LƯỢT XE" onClose={() => setIntakeOpen(false)}>
       <div className="sw-form-grid">
         <FormField label="Biển số xe" wide><input autoFocus value={intake.plate} onChange={(e) => setIntake({ ...intake, plate: e.target.value.toUpperCase() })} placeholder="Ví dụ: 51K-123.45" data-testid="input-arrival-plate" /></FormField>
-        <FormField label="Loại xe"><select value={intake.type} onChange={(e) => setIntake({ ...intake, type: e.target.value as IntakeValues["type"] })}>{Object.entries(vehicleLabels).map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></FormField>
+        <FormField label="Loại xe"><select value={intake.type} onChange={(e) => setIntake({ ...intake, type: e.target.value as IntakeValues["type"], vehicleTypeCode: undefined })}>{Object.entries(vehicleLabels).map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></FormField>
+        {exactTypes.length > 1 && <FormField label="Dòng xe"><select value={intake.vehicleTypeCode ?? ""} onChange={(e) => setIntake({ ...intake, vehicleTypeCode: e.target.value || undefined })} data-testid="intake-vehicle-type"><option value="">Chưa xác định, dùng giá phổ biến</option>{exactTypes.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}</select></FormField>}
         <FormField label="Hình thức rửa"><select value={intake.mode} onChange={(e) => setIntake({ ...intake, mode: e.target.value as IntakeValues["mode"] })}>{Object.entries(modeLabels).map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></FormField>
          <FormField label="Làn tiếp nhận"><input value={intake.lane} onChange={(e) => setIntake({ ...intake, lane: e.target.value })} placeholder="A" data-testid="input-arrival-lane" /></FormField>
          <FormField label="Loại khách"><select value={intake.customerKind} onChange={(e) => {
@@ -693,8 +697,8 @@ export function StaffWorkbench({ technician = false, view = "dashboard" }: Props
 
     {ordering && <Modal title="Xác nhận dịch vụ" eyebrow={`LƯỢT #${ordering.id} / ${ordering.plate}`} onClose={() => setOrdering(null)}>
       <div className="sw-order-intro"><span>DỊCH VỤ ÁP DỤNG</span><span>{vehicleLabels[ordering.type]} <b>·</b> {modeLabels[ordering.mode]}</span></div>
-      {servicesQuery.isLoading ? <SkeletonRows /> : activeServices.filter((s) => s.vehicleTypes.includes(ordering.type) && s.modes.includes(ordering.mode)).length === 0 ? <div className="sw-inline-empty">Chưa có dịch vụ phù hợp được cấu hình cho loại xe và hình thức rửa này.</div> : <div className="sw-service-list">{activeServices.filter((s) => s.vehicleTypes.includes(ordering.type) && s.modes.includes(ordering.mode)).map((service) => {
-        const price = service.pricingRules.find((rule) => rule.vehicleType === ordering.type && rule.mode === ordering.mode)?.price ?? service.price;
+      {servicesQuery.isLoading ? <SkeletonRows /> : activeServices.filter((s) => counterPrice(s, ordering, ordering.mode) !== null).length === 0 ? <div className="sw-inline-empty">Chưa có dịch vụ phù hợp được cấu hình cho loại xe và hình thức rửa này.</div> : <div className="sw-service-list">{activeServices.filter((s) => counterPrice(s, ordering, ordering.mode) !== null).map((service) => {
+        const price = counterPrice(service, ordering, ordering.mode) ?? 0;
         const checked = selectedServices.includes(service.code) || ordering.services.some((s) => s.name === service.name && selectedServices.includes(s.name));
         return <label className={`sw-service-choice ${checked ? "selected" : ""}`} key={service.id}><input type="checkbox" checked={checked} onChange={(e) => setSelectedServices(e.target.checked ? [...selectedServices.filter((s) => s !== service.name), service.code] : selectedServices.filter((s) => s !== service.code && s !== service.name))} /><span className="sw-service-check"><Check size={13} /></span><span className="sw-service-copy"><strong>{service.name}</strong><small>{service.description || service.code}</small></span><b>{money(price)}</b></label>;
       })}</div>}

@@ -22,6 +22,8 @@ export const devicesTable = pgTable("devices", {
   deviceModelCode: text("device_model_code").references(() => deviceModelsTable.code, { onDelete: "restrict" }),
   serialNumber: text("serial_number"),
   firmwareVersion: text("firmware_version").notNull().default(""),
+  /** Version of the kiosk or gateway program, as last reported by the device itself. */
+  softwareVersion: text("software_version").notNull().default(""),
   installedAt: timestamp("installed_at", { withTimezone: true }),
   configuration: jsonb("configuration").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),

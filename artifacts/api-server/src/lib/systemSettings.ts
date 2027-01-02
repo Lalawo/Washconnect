@@ -20,6 +20,11 @@ export const systemSettingDefinitions = {
     description: "Kiosk có ngưỡng riêng vẫn dùng ngưỡng của kiosk đó.",
     defaultValue: 90, minimum: 50, maximum: 100,
   },
+  "classification.confirm_below_percent": {
+    group: "Nhận diện loại xe", label: "Yêu cầu xác nhận loại xe khi độ tin cậy dưới", unit: "%",
+    description: "Kết quả thấp hơn ngưỡng này không được tự dùng. Khách chọn loại xe tại kiosk hoặc nhân viên xác nhận.",
+    defaultValue: 80, minimum: 50, maximum: 100,
+  },
 } as const;
 
 export type SystemSettingKey = keyof typeof systemSettingDefinitions;

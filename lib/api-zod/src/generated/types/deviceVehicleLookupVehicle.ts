@@ -13,4 +13,9 @@ export type DeviceVehicleLookupVehicle = {
   id: number;
   /** @nullable */
   vehicleType: string | null;
+  /**
+     * Exact type confirmed at the last wash here
+     * @nullable
+     */
+  vehicleTypeCode?: string | null;
 } | null;

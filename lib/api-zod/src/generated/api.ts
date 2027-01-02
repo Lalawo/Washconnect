@@ -3153,6 +3153,339 @@ export const RetirePricePolicyResponse = zod.object({
 
 
 /**
+ * @summary Kiosks of every station the user may see
+ */
+export const ListKiosksResponseItem = zod.object({
+  "deviceId": zod.number(),
+  "name": zod.string(),
+  "serialNumber": zod.string().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "locationName": zod.string(),
+  "partnerName": zod.string().nullable(),
+  "status": zod.string(),
+  "lastOnline": zod.coerce.date().nullable(),
+  "softwareVersion": zod.string(),
+  "mode": zod.enum(['single', 'shared']),
+  "bayName": zod.string().nullable(),
+  "laneCode": zod.string().nullable(),
+  "salesPaused": zod.boolean(),
+  "vehicleClasses": zod.array(zod.enum(['motorcycle', 'car', 'commercial']))
+})
+export const ListKiosksResponse = zod.array(ListKiosksResponseItem)
+
+
+/**
+ * @summary One kiosk with its station, services, payment, screen and recent activity
+ */
+export const GetKioskParams = zod.object({
+  "deviceId": zod.coerce.number()
+})
+
+export const getKioskResponseScreenWelcomeMax = 80;
+
+export const getKioskResponseScreenNoticeMax = 160;
+
+export const getKioskResponseScreenIdleSecondsMin = 30;
+export const getKioskResponseScreenIdleSecondsMax = 300;
+
+
+
+export const GetKioskResponse = zod.object({
+  "kiosk": zod.object({
+  "deviceId": zod.number(),
+  "name": zod.string(),
+  "serialNumber": zod.string().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "locationName": zod.string(),
+  "partnerName": zod.string().nullable(),
+  "status": zod.string(),
+  "lastOnline": zod.coerce.date().nullable(),
+  "softwareVersion": zod.string(),
+  "mode": zod.enum(['single', 'shared']),
+  "bayName": zod.string().nullable(),
+  "laneCode": zod.string().nullable(),
+  "salesPaused": zod.boolean(),
+  "vehicleClasses": zod.array(zod.enum(['motorcycle', 'car', 'commercial']))
+}),
+  "canEdit": zod.boolean(),
+  "saleEnabled": zod.boolean(),
+  "saleDisabledReason": zod.string().nullable(),
+  "washModel": zod.string(),
+  "services": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "vehicleClass": zod.enum(['motorcycle', 'car', 'commercial']),
+  "price": zod.number(),
+  "vehiclePrices": zod.array(zod.object({
+  "vehicleTypeCode": zod.string(),
+  "price": zod.number()
+}))
+})),
+  "vehicleTypes": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "vehicleClass": zod.enum(['motorcycle', 'car', 'commercial'])
+})),
+  "paymentMethods": zod.array(zod.object({
+  "method": zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay', 'cash']),
+  "ready": zod.boolean(),
+  "enabled": zod.boolean()
+})),
+  "screen": zod.object({
+  "welcome": zod.string().max(getKioskResponseScreenWelcomeMax),
+  "notice": zod.string().max(getKioskResponseScreenNoticeMax),
+  "idleSeconds": zod.number().min(getKioskResponseScreenIdleSecondsMin).max(getKioskResponseScreenIdleSecondsMax)
+}),
+  "recognition": zod.object({
+  "plateReads": zod.number(),
+  "plateUnsure": zod.number(),
+  "classifications": zod.number(),
+  "classificationsUnsure": zod.number(),
+  "lastReadAt": zod.coerce.date().nullable()
+}),
+  "activity": zod.array(zod.object({
+  "id": zod.number(),
+  "eventType": zod.string(),
+  "severity": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Change the screen and the payment methods of a kiosk
+ */
+export const UpdateKioskSettingsParams = zod.object({
+  "deviceId": zod.coerce.number()
+})
+
+export const updateKioskSettingsBodyScreenWelcomeMax = 80;
+
+export const updateKioskSettingsBodyScreenNoticeMax = 160;
+
+export const updateKioskSettingsBodyScreenIdleSecondsMin = 30;
+export const updateKioskSettingsBodyScreenIdleSecondsMax = 300;
+
+
+
+export const UpdateKioskSettingsBody = zod.object({
+  "screen": zod.object({
+  "welcome": zod.string().max(updateKioskSettingsBodyScreenWelcomeMax),
+  "notice": zod.string().max(updateKioskSettingsBodyScreenNoticeMax),
+  "idleSeconds": zod.number().min(updateKioskSettingsBodyScreenIdleSecondsMin).max(updateKioskSettingsBodyScreenIdleSecondsMax)
+}),
+  "disabledMethods": zod.array(zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay', 'cash']))
+})
+
+export const updateKioskSettingsResponseScreenWelcomeMax = 80;
+
+export const updateKioskSettingsResponseScreenNoticeMax = 160;
+
+export const updateKioskSettingsResponseScreenIdleSecondsMin = 30;
+export const updateKioskSettingsResponseScreenIdleSecondsMax = 300;
+
+
+
+export const UpdateKioskSettingsResponse = zod.object({
+  "kiosk": zod.object({
+  "deviceId": zod.number(),
+  "name": zod.string(),
+  "serialNumber": zod.string().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "locationName": zod.string(),
+  "partnerName": zod.string().nullable(),
+  "status": zod.string(),
+  "lastOnline": zod.coerce.date().nullable(),
+  "softwareVersion": zod.string(),
+  "mode": zod.enum(['single', 'shared']),
+  "bayName": zod.string().nullable(),
+  "laneCode": zod.string().nullable(),
+  "salesPaused": zod.boolean(),
+  "vehicleClasses": zod.array(zod.enum(['motorcycle', 'car', 'commercial']))
+}),
+  "canEdit": zod.boolean(),
+  "saleEnabled": zod.boolean(),
+  "saleDisabledReason": zod.string().nullable(),
+  "washModel": zod.string(),
+  "services": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "vehicleClass": zod.enum(['motorcycle', 'car', 'commercial']),
+  "price": zod.number(),
+  "vehiclePrices": zod.array(zod.object({
+  "vehicleTypeCode": zod.string(),
+  "price": zod.number()
+}))
+})),
+  "vehicleTypes": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "vehicleClass": zod.enum(['motorcycle', 'car', 'commercial'])
+})),
+  "paymentMethods": zod.array(zod.object({
+  "method": zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay', 'cash']),
+  "ready": zod.boolean(),
+  "enabled": zod.boolean()
+})),
+  "screen": zod.object({
+  "welcome": zod.string().max(updateKioskSettingsResponseScreenWelcomeMax),
+  "notice": zod.string().max(updateKioskSettingsResponseScreenNoticeMax),
+  "idleSeconds": zod.number().min(updateKioskSettingsResponseScreenIdleSecondsMin).max(updateKioskSettingsResponseScreenIdleSecondsMax)
+}),
+  "recognition": zod.object({
+  "plateReads": zod.number(),
+  "plateUnsure": zod.number(),
+  "classifications": zod.number(),
+  "classificationsUnsure": zod.number(),
+  "lastReadAt": zod.coerce.date().nullable()
+}),
+  "activity": zod.array(zod.object({
+  "id": zod.number(),
+  "eventType": zod.string(),
+  "severity": zod.string(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Latest results of the vehicle classification engine at a station
+ */
+export const ListVehicleReadsQueryParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const ListVehicleReadsResponse = zod.object({
+  "canConfirm": zod.boolean(),
+  "vehicleTypes": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "vehicleClass": zod.enum(['motorcycle', 'car', 'commercial'])
+})),
+  "reads": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "capturedAt": zod.coerce.date(),
+  "plate": zod.string().nullable(),
+  "place": zod.string(),
+  "engine": zod.string(),
+  "simulated": zod.boolean(),
+  "label": zod.string(),
+  "vehicleTypeCode": zod.string().nullable(),
+  "vehicleTypeName": zod.string().nullable(),
+  "confidence": zod.number(),
+  "status": zod.enum(['recognized', 'needs_confirmation', 'unmapped', 'confirmed']),
+  "confirmedTypeCode": zod.string().nullable(),
+  "confirmedTypeName": zod.string().nullable(),
+  "confirmedSource": zod.enum(['customer', 'staff']).nullable(),
+  "confirmedByName": zod.string().nullable(),
+  "note": zod.string(),
+  "hasImage": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Staff state the vehicle type the engine could not
+ */
+export const ConfirmVehicleReadParams = zod.object({
+  "readId": zod.coerce.string().uuid()
+})
+
+export const confirmVehicleReadBodyVehicleTypeCodeMax = 40;
+
+export const confirmVehicleReadBodyNoteMax = 300;
+
+
+
+export const ConfirmVehicleReadBody = zod.object({
+  "vehicleTypeCode": zod.string().min(1).max(confirmVehicleReadBodyVehicleTypeCodeMax),
+  "note": zod.string().max(confirmVehicleReadBodyNoteMax).optional()
+})
+
+export const ConfirmVehicleReadResponse = zod.object({
+  "id": zod.string().uuid(),
+  "capturedAt": zod.coerce.date(),
+  "plate": zod.string().nullable(),
+  "place": zod.string(),
+  "engine": zod.string(),
+  "simulated": zod.boolean(),
+  "label": zod.string(),
+  "vehicleTypeCode": zod.string().nullable(),
+  "vehicleTypeName": zod.string().nullable(),
+  "confidence": zod.number(),
+  "status": zod.enum(['recognized', 'needs_confirmation', 'unmapped', 'confirmed']),
+  "confirmedTypeCode": zod.string().nullable(),
+  "confirmedTypeName": zod.string().nullable(),
+  "confirmedSource": zod.enum(['customer', 'staff']).nullable(),
+  "confirmedByName": zod.string().nullable(),
+  "note": zod.string(),
+  "hasImage": zod.boolean()
+})
+
+
+/**
+ * @summary Result of the vehicle classification engine, independent of the plate reader
+ */
+export const postDeviceClassificationBodyExternalEventIdMax = 100;
+
+export const postDeviceClassificationBodyEngineCodeMax = 60;
+
+export const postDeviceClassificationBodyLabelMax = 60;
+
+export const postDeviceClassificationBodyConfidenceMin = 0;
+export const postDeviceClassificationBodyConfidenceMax = 100;
+
+export const postDeviceClassificationBodyLaneCodeMax = 40;
+
+export const postDeviceClassificationBodyBayCodeMax = 40;
+
+export const postDeviceClassificationBodyAnprExternalEventIdMax = 100;
+
+export const postDeviceClassificationBodyImagePathMax = 200;
+
+
+
+export const PostDeviceClassificationBody = zod.object({
+  "externalEventId": zod.string().min(1).max(postDeviceClassificationBodyExternalEventIdMax),
+  "engineCode": zod.string().min(1).max(postDeviceClassificationBodyEngineCodeMax),
+  "label": zod.string().min(1).max(postDeviceClassificationBodyLabelMax),
+  "confidence": zod.number().min(postDeviceClassificationBodyConfidenceMin).max(postDeviceClassificationBodyConfidenceMax),
+  "capturedAt": zod.coerce.date(),
+  "laneCode": zod.string().max(postDeviceClassificationBodyLaneCodeMax).optional(),
+  "bayCode": zod.string().max(postDeviceClassificationBodyBayCodeMax).optional(),
+  "anprExternalEventId": zod.string().max(postDeviceClassificationBodyAnprExternalEventIdMax).optional(),
+  "imagePath": zod.string().max(postDeviceClassificationBodyImagePathMax).optional(),
+  "simulated": zod.boolean().optional()
+})
+
+export const PostDeviceClassificationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "label": zod.string(),
+  "vehicleTypeCode": zod.string().nullable(),
+  "vehicleTypeName": zod.string().nullable(),
+  "vehicleClass": zod.enum(['motorcycle', 'car', 'commercial']).nullable(),
+  "confidence": zod.number(),
+  "status": zod.enum(['recognized', 'needs_confirmation', 'unmapped', 'confirmed']),
+  "needsConfirmation": zod.boolean()
+})
+
+
+/**
+ * @summary Private upload address for one camera image
+ */
+export const CreateDeviceRecognitionImageBody = zod.object({
+  "contentType": zod.enum(['image/jpeg', 'image/png'])
+})
+
+export const CreateDeviceRecognitionImageResponse = zod.object({
+  "uploadUrl": zod.string(),
+  "imagePath": zod.string()
+})
+
+
+/**
  * @summary List the services partners may offer
  */
 export const ListPartnerServiceAuthorizationsQueryParams = zod.object({
@@ -15749,7 +16082,8 @@ export const ListOperationServicesResponseItem = zod.object({
   "pricingRules": zod.array(zod.object({
   "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
   "mode": zod.enum(['manual', 'self', 'automatic']),
-  "price": zod.number().min(listOperationServicesResponsePricingRulesItemPriceMin)
+  "price": zod.number().min(listOperationServicesResponsePricingRulesItemPriceMin),
+  "vehicleTypeCode": zod.string().optional().describe('Exact vehicle type this price is for; empty when it covers the class')
 })),
   "isActive": zod.boolean(),
   "sortOrder": zod.number()
@@ -15862,7 +16196,8 @@ export const UpdateOperationServiceResponse = zod.object({
   "pricingRules": zod.array(zod.object({
   "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']),
   "mode": zod.enum(['manual', 'self', 'automatic']),
-  "price": zod.number().min(updateOperationServiceResponsePricingRulesItemPriceMin)
+  "price": zod.number().min(updateOperationServiceResponsePricingRulesItemPriceMin),
+  "vehicleTypeCode": zod.string().optional().describe('Exact vehicle type this price is for; empty when it covers the class')
 })),
   "isActive": zod.boolean(),
   "sortOrder": zod.number()
@@ -15929,7 +16264,12 @@ export const GetOperationLocationContextResponse = zod.object({
   "washModelName": zod.string().nullable(),
   "machineConfigured": zod.boolean(),
   "status": zod.string()
-}))
+})),
+  "vehicleTypes": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "vehicleClass": zod.enum(['motorcycle', 'car', 'commercial'])
+})).optional().describe('Exact vehicle types the station has prices for')
 })
 
 
@@ -16132,7 +16472,8 @@ export const ReviewAnprEventResponse = zod.object({
   "notes": zod.array(zod.string()),
   "totalAmount": zod.number(),
   "arrivedAt": zod.string(),
-  "exitedAt": zod.string().nullish()
+  "exitedAt": zod.string().nullish(),
+  "vehicleTypeCode": zod.string().nullish()
 }),zod.null()])
 })
 
@@ -16181,7 +16522,8 @@ export const ListOperationVisitsResponseItem = zod.object({
   "notes": zod.array(zod.string()),
   "totalAmount": zod.number(),
   "arrivedAt": zod.string(),
-  "exitedAt": zod.string().nullish()
+  "exitedAt": zod.string().nullish(),
+  "vehicleTypeCode": zod.string().nullish()
 })
 export const ListOperationVisitsResponse = zod.array(ListOperationVisitsResponseItem)
 
@@ -16201,6 +16543,8 @@ export const createOperationVisitBodyLaneMax = 50;
 export const createOperationVisitBodyCustomerMax = 160;
 
 
+export const createOperationVisitBodyVehicleTypeCodeMax = 40;
+
 
 
 export const CreateOperationVisitBody = zod.object({
@@ -16212,7 +16556,8 @@ export const CreateOperationVisitBody = zod.object({
   "customer": zod.string().min(1).max(createOperationVisitBodyCustomerMax),
   "customerKind": zod.enum(['customer', 'walkin']),
   "customerId": zod.number().min(1).optional(),
-  "mode": zod.enum(['manual', 'self', 'automatic'])
+  "mode": zod.enum(['manual', 'self', 'automatic']),
+  "vehicleTypeCode": zod.string().max(createOperationVisitBodyVehicleTypeCodeMax).optional()
 })
 
 
@@ -16284,7 +16629,8 @@ export const UpdateOperationVisitResponse = zod.object({
   "notes": zod.array(zod.string()),
   "totalAmount": zod.number(),
   "arrivedAt": zod.string(),
-  "exitedAt": zod.string().nullish()
+  "exitedAt": zod.string().nullish(),
+  "vehicleTypeCode": zod.string().nullish()
 })
 
 
@@ -16344,7 +16690,8 @@ export const ConfirmOperationOrderResponse = zod.object({
   "notes": zod.array(zod.string()),
   "totalAmount": zod.number(),
   "arrivedAt": zod.string(),
-  "exitedAt": zod.string().nullish()
+  "exitedAt": zod.string().nullish(),
+  "vehicleTypeCode": zod.string().nullish()
 })
 
 
@@ -16426,7 +16773,8 @@ export const ApplyOperationVisitActionResponse = zod.object({
   "notes": zod.array(zod.string()),
   "totalAmount": zod.number(),
   "arrivedAt": zod.string(),
-  "exitedAt": zod.string().nullish()
+  "exitedAt": zod.string().nullish(),
+  "vehicleTypeCode": zod.string().nullish()
 })
 
 
@@ -17583,6 +17931,13 @@ export const DeviceGetConfigHeader = zod.object({
 export const deviceGetConfigResponsePackagesItemOptionsItemBitMin = 0;
 export const deviceGetConfigResponsePackagesItemOptionsItemBitMax = 15;
 
+export const deviceGetConfigResponseScreenWelcomeMax = 80;
+
+export const deviceGetConfigResponseScreenNoticeMax = 160;
+
+export const deviceGetConfigResponseScreenIdleSecondsMin = 30;
+export const deviceGetConfigResponseScreenIdleSecondsMax = 300;
+
 
 
 export const DeviceGetConfigResponse = zod.object({
@@ -17661,8 +18016,16 @@ export const DeviceGetConfigResponse = zod.object({
   "code": zod.string(),
   "name": zod.string(),
   "price": zod.number(),
-  "bit": zod.number().min(deviceGetConfigResponsePackagesItemOptionsItemBitMin).max(deviceGetConfigResponsePackagesItemOptionsItemBitMax)
-}))
+  "bit": zod.number().min(deviceGetConfigResponsePackagesItemOptionsItemBitMin).max(deviceGetConfigResponsePackagesItemOptionsItemBitMax),
+  "vehiclePrices": zod.array(zod.object({
+  "vehicleTypeCode": zod.string(),
+  "price": zod.number()
+})).optional()
+})),
+  "vehiclePrices": zod.array(zod.object({
+  "vehicleTypeCode": zod.string(),
+  "price": zod.number()
+})).describe('Price per exact vehicle type of this class; empty when the package has one price')
 })),
   "payment": zod.object({
   "methods": zod.array(zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay', 'cash'])),
@@ -17678,7 +18041,17 @@ export const DeviceGetConfigResponse = zod.object({
   "accountNumber": zod.string(),
   "accountName": zod.string()
 }).nullable()
-})
+}),
+  "vehicleTypes": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "vehicleClass": zod.enum(['motorcycle', 'car', 'commercial'])
+})).optional().describe('Exact vehicle types sold here; ask the customer when a class has more than one'),
+  "screen": zod.object({
+  "welcome": zod.string().max(deviceGetConfigResponseScreenWelcomeMax),
+  "notice": zod.string().max(deviceGetConfigResponseScreenNoticeMax),
+  "idleSeconds": zod.number().min(deviceGetConfigResponseScreenIdleSecondsMin).max(deviceGetConfigResponseScreenIdleSecondsMax)
+}).optional()
 })
 
 
@@ -17736,6 +18109,8 @@ export const deviceAnprEventBodyBayCodeMax = 40;
 
 export const deviceAnprEventBodyVehicleCategoryMax = 40;
 
+export const deviceAnprEventBodyImagePathMax = 200;
+
 
 
 export const DeviceAnprEventBody = zod.object({
@@ -17746,7 +18121,8 @@ export const DeviceAnprEventBody = zod.object({
   "direction": zod.enum(['entry', 'exit']).default(deviceAnprEventBodyDirectionDefault),
   "laneCode": zod.string().max(deviceAnprEventBodyLaneCodeMax).optional(),
   "bayCode": zod.string().max(deviceAnprEventBodyBayCodeMax).optional().describe('Used when the sending device is not assigned to a bay'),
-  "vehicleCategory": zod.string().max(deviceAnprEventBodyVehicleCategoryMax).optional()
+  "vehicleCategory": zod.string().max(deviceAnprEventBodyVehicleCategoryMax).optional(),
+  "imagePath": zod.string().max(deviceAnprEventBodyImagePathMax).optional().describe('From POST \/device\/recognition-images')
 })
 
 
@@ -17775,7 +18151,8 @@ export const DeviceAnprLatestResponse = zod.object({
   "vehicleCategory": zod.string().nullish().describe('Vehicle category reported by the camera'),
   "vehicle": zod.object({
   "id": zod.number(),
-  "vehicleType": zod.string().nullable()
+  "vehicleType": zod.string().nullable(),
+  "vehicleTypeCode": zod.string().nullish().describe('Exact type confirmed at the last wash here')
 }).nullable(),
   "customer": zod.object({
   "id": zod.string(),
@@ -17787,7 +18164,17 @@ export const DeviceAnprLatestResponse = zod.object({
   "lastWash": zod.object({
   "packageId": zod.string(),
   "at": zod.coerce.date()
-}).nullish().describe('Last paid kiosk wash of this vehicle at this location')
+}).nullish().describe('Last paid kiosk wash of this vehicle at this location'),
+  "classification": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "label": zod.string(),
+  "vehicleTypeCode": zod.string().nullable(),
+  "vehicleTypeName": zod.string().nullable(),
+  "vehicleClass": zod.enum(['motorcycle', 'car', 'commercial']).nullable(),
+  "confidence": zod.number(),
+  "status": zod.enum(['recognized', 'needs_confirmation', 'unmapped', 'confirmed']),
+  "needsConfirmation": zod.boolean()
+}),zod.null()]).optional()
 }),zod.null()])
 })
 
@@ -17809,7 +18196,8 @@ export const DeviceVehicleLookupResponse = zod.object({
   "displayPlate": zod.string(),
   "vehicle": zod.object({
   "id": zod.number(),
-  "vehicleType": zod.string().nullable()
+  "vehicleType": zod.string().nullable(),
+  "vehicleTypeCode": zod.string().nullish().describe('Exact type confirmed at the last wash here')
 }).nullable(),
   "customer": zod.object({
   "id": zod.string(),
@@ -17898,6 +18286,8 @@ export const deviceCreateVisitBodyOptionCodesMax = 16;
 
 export const deviceCreateVisitBodyExpectedAmountMin = 0;
 
+export const deviceCreateVisitBodyVehicleTypeCodeMax = 40;
+
 export const deviceCreateVisitBodyPlateNumberMax = 20;
 
 export const deviceCreateVisitBodyCustomerPhoneMax = 20;
@@ -17919,6 +18309,7 @@ export const DeviceCreateVisitBody = zod.object({
   "optionCodes": zod.array(zod.string().max(deviceCreateVisitBodyOptionCodesItemMax)).max(deviceCreateVisitBodyOptionCodesMax).optional(),
   "expectedAmount": zod.number().min(deviceCreateVisitBodyExpectedAmountMin),
   "vehicleType": zod.enum(['motorcycle', 'car', 'commercial']).optional(),
+  "vehicleTypeCode": zod.string().max(deviceCreateVisitBodyVehicleTypeCodeMax).optional().describe('Exact vehicle type the customer confirmed; decides the price when the package has prices per type'),
   "plateNumber": zod.string().max(deviceCreateVisitBodyPlateNumberMax).nullish(),
   "customerPhone": zod.string().max(deviceCreateVisitBodyCustomerPhoneMax).nullish(),
   "configVersion": zod.string().max(deviceCreateVisitBodyConfigVersionMax).optional(),

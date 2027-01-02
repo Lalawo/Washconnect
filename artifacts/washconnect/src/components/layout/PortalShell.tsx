@@ -122,10 +122,12 @@ const adminNavigation: NavigationSection[] = [
   ] },
   { title: "Vận hành và tài chính", description: "Kiosk, đơn rửa, giao dịch, hoàn tiền và đối soát.", items: [
     menuItem("Kiosk W-station", "/operations/w-station", MonitorSmartphone),
+    menuItem("Danh sách kiosk", "/kiosks", MonitorSmartphone),
     menuItem("Hàng đợi tại quầy", "/operations", Activity),
     menuItem("Đơn rửa", "/wash-orders", ReceiptText),
     menuItem("Phiên rửa theo buồng", "/operations/sessions", History),
     menuItem("Biển số camera đọc", "/anpr/events", UserRoundSearch),
+    menuItem("Nhận diện loại xe", "/vehicle-reads", CarFront),
     menuItem("Biên nhận thanh toán", "/sales/receipts", CreditCard),
     menuItem("Hoàn tiền", "/sales/refunds", Banknote),
     menuItem("Giao dịch gói và ví", "/sales/ledger", Layers3),
@@ -149,6 +151,8 @@ const partnerNavigation: NavigationSection[] = [
   ] },
   { title: "Vận hành trạm", description: "Kiosk, hàng đợi, đơn rửa và sự cố.", items: [
     menuItem("Kiosk W-station", "/operations/w-station", MonitorSmartphone),
+    menuItem("Danh sách kiosk", "/kiosks", MonitorSmartphone),
+    menuItem("Nhận diện loại xe", "/vehicle-reads", CarFront),
     menuItem("Hàng đợi tại quầy", "/operations", Activity),
     menuItem("Đơn rửa", "/wash-orders", ReceiptText),
     menuItem("Thiết bị", "/devices", Cpu),

@@ -13,4 +13,6 @@ export interface OperationServicePricingRule {
   mode: OperationServicePricingRuleMode;
   /** @minimum 0 */
   price: number;
+  /** Exact vehicle type this price is for; empty when it covers the class */
+  vehicleTypeCode?: string;
 }

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { counterPrice } from "@workspace/station-ui";
 import { Link } from "wouter";
 import {
   getListOperationVisitsQueryKey,
@@ -60,7 +61,7 @@ type ServiceOption = {
   id: string;
   name: string;
   description: string;
-  price: (type: VehicleType, mode: WashMode) => number;
+  price: (type: VehicleType, mode: WashMode, vehicleTypeCode: string | null) => number | null;
   types: VehicleType[];
   modes: WashMode[];
 };
@@ -202,7 +203,7 @@ export default function Operations({
           name: service.name,
           description: service.description,
           // The amount charged comes from the price for this vehicle and wash type; the base price is only a fallback.
-          price: (type, mode) => Number(service.pricingRules.find((rule) => rule.vehicleType === type && rule.mode === mode)?.price ?? service.price),
+          price: (type, mode, vehicleTypeCode) => counterPrice(service, { type, vehicleTypeCode }, mode),
           types: service.vehicleTypes,
           modes: service.modes,
           branchId: service.branchId,
@@ -243,10 +244,14 @@ export default function Operations({
   const [toast, setToast] = useState("");
   const [draft, setDraft] = useState<VisitDraft>(emptyDraft);
   const [arrivalDraft, setArrivalDraft] = useState<VisitDraft>(emptyDraft);
+  const [arrivalCode, setArrivalCode] = useState("");
+  const arrivalTypes = (locationContextQuery.data?.vehicleTypes ?? []).filter((item) => item.vehicleClass === arrivalDraft.type);
   const [customerSearch, setCustomerSearch] = useState("");
   const [detailsSaved, setDetailsSaved] = useState(true);
 
   const selected = visits.find((visit) => visit.id === selectedId) ?? visits[0];
+  // Changing the vehicle class drops the exact type, as the server does when the change is saved.
+  const exactType = selected && selected.type === draft.type ? selected.vehicleTypeCode ?? null : null;
   const lookupDraft = arrivalOpen ? arrivalDraft : draft;
   const trimmedCustomerSearch = customerSearch.trim();
   const customerLookupQuery = useListBranchCustomers(
@@ -358,7 +363,7 @@ export default function Operations({
   );
   const selectedServices = selected?.services ?? [];
   const draftServices = serviceOptions.filter((service) => draft.services.includes(service.id));
-  const draftTotal = draftServices.reduce((sum, service) => sum + service.price(draft.type, draft.mode), 0);
+  const draftTotal = draftServices.reduce((sum, service) => sum + (service.price(draft.type, draft.mode, exactType) ?? 0), 0);
   const duplicate = selected
     ? visits.some(
         (visit) =>
@@ -424,6 +429,7 @@ export default function Operations({
       confidence: Math.max(0, Math.min(100, Number(arrivalDraft.confidence) || 0)),
       lane: arrivalDraft.lane,
       type: arrivalDraft.type,
+      ...(arrivalTypes.some((item) => item.code === arrivalCode) ? { vehicleTypeCode: arrivalCode } : {}),
       customer: arrivalDraft.customerKind === "walkin" ? "Khách vãng lai" : arrivalDraft.customer.trim(),
       customerKind: arrivalDraft.customerKind,
       ...(arrivalDraft.customerKind === "customer" && arrivalDraft.customerId
@@ -437,6 +443,7 @@ export default function Operations({
       setSelectedId(created.id);
       setArrivalOpen(false);
       setArrivalDraft(emptyDraft());
+      setArrivalCode("");
       setCustomerSearch("");
       setToast("Đã lưu lượt xe mới vào hệ thống.");
     } catch (error) {
@@ -473,7 +480,7 @@ export default function Operations({
       return;
     }
     const compatible = serviceOptions.filter(
-      (service) => service.types.includes(draft.type) && service.modes.includes(draft.mode),
+      (service) => service.price(draft.type, draft.mode, exactType) !== null,
     );
     if (!draft.services.length || draft.services.some((id) => !compatible.some((service) => service.id === id))) {
       setToast("Chọn ít nhất một dịch vụ phù hợp với loại xe và hình thức rửa.");
@@ -841,7 +848,7 @@ export default function Operations({
                   {serviceQuery.isError && <Notice tone="rose"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>Không tải được danh mục dịch vụ: {getErrorMessage(serviceQuery.error)}</span></Notice>}
                   {!serviceQuery.isLoading && !serviceOptions.length && <Notice tone="amber"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /><span>Chưa có dịch vụ đang hoạt động phù hợp. Hãy thêm dịch vụ trong mục Cài đặt → Cấu hình dịch vụ.</span></Notice>}
                   <div className="grid gap-2 sm:grid-cols-2">
-                    {serviceOptions.filter((service) => service.types.includes(draft.type) && service.modes.includes(draft.mode)).map((service) => {
+                    {serviceOptions.filter((service) => service.price(draft.type, draft.mode, exactType) !== null).map((service) => {
                       const chosen = selected.orderConfirmed
                         ? selectedServices.some((item) => item.id === service.id)
                         : draft.services.includes(service.id);
@@ -857,7 +864,7 @@ export default function Operations({
                             <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded border ${chosen ? "border-blue-600 bg-blue-600 text-white" : "border-slate-300"}`}>{chosen && <Check className="h-3 w-3" />}</span>
                             <span><span className="block text-xs font-semibold text-slate-800">{service.name}</span><span className="mt-0.5 block text-[10px] text-slate-500">{service.description}</span></span>
                           </span>
-                          <span className="shrink-0 text-xs font-semibold text-slate-700">{formatMoney(service.price(draft.type, draft.mode))}</span>
+                          <span className="shrink-0 text-xs font-semibold text-slate-700">{formatMoney(service.price(draft.type, draft.mode, exactType) ?? 0)}</span>
                         </button>
                       );
                     })}
@@ -995,6 +1002,7 @@ export default function Operations({
               
               <Field label="Làn vào"><select value={arrivalDraft.lane} onChange={(event) => setArrivalDraft((current) => ({ ...current, lane: event.target.value }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-lane">{laneOptions.map((lane) => <option key={lane} value={lane}>{lane}</option>)}{arrivalDraft.lane && !laneOptions.includes(arrivalDraft.lane) && <option value={arrivalDraft.lane}>{arrivalDraft.lane}</option>}</select></Field>
               <Field label="Loại xe"><select value={arrivalDraft.type} onChange={(event) => setArrivalDraft((current) => ({ ...current, type: event.target.value as VehicleType }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-type">{Object.entries(typeLabels).filter(([key]) => !siteVehicleTypes.length || siteVehicleTypes.includes(key as VehicleType)).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
+              {arrivalTypes.length > 1 && <Field label="Dòng xe"><select value={arrivalTypes.some((item) => item.code === arrivalCode) ? arrivalCode : ""} onChange={(event) => setArrivalCode(event.target.value)} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-exact-type"><option value="">Chưa xác định, dùng giá phổ biến</option>{arrivalTypes.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}</select></Field>}
               <Field label="Hình thức rửa"><select value={arrivalDraft.mode} onChange={(event) => setArrivalDraft((current) => ({ ...current, mode: event.target.value as WashMode }))} className="h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-sm" data-testid="select-arrival-mode">{Object.entries(modeLabels).filter(([key]) => !siteModes.length || siteModes.includes(key as WashMode)).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></Field>
               <Field label="Loại khách"><select value={arrivalDraft.customerKind} onChange={(event) => {
                 const customerKind = event.target.value as VisitDraft["customerKind"];

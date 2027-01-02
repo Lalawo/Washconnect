@@ -167,6 +167,10 @@ Hàng chờ chung: `pnpm --filter @workspace/api-server run test:station-queue`.
 - Giờ gửi lên muộn hơn giờ máy chủ được tính bằng giờ máy chủ.
 - Thiết bị từng kết nối mà im lặng quá 5 phút được coi là mất kết nối, và khoang của máy đó không được mời xe vào.
 
+## Nhận diện loại xe
+
+Máy phân loại xe gửi kết quả riêng qua `POST /api/device/classifications`. Chi tiết: [docs/specs/kiosk-recognition.md](specs/kiosk-recognition.md).
+
 ## Trang theo dõi của khách
 
 Lượt rửa trả về `trackId`. Kiosk đổi `trackId` thành mã QR mở trang `/washconnect/kiosk/theo-doi.html#<trackId>` để khách xem số thứ tự, khoang được mời, biên nhận và khoản tiền trạm đang giữ.

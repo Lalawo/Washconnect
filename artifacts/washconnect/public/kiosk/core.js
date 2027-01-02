@@ -596,7 +596,7 @@
       }
       k.idle += dt;
       if (k.step === 'pay' && o && this.current(o)) { if (k.idle > (k.payMs || PAY_MS)) { this.failPayment(o, 'Hết thời gian trả tiền'); this.cancel(k.code); } }
-      else if (k.idle > IDLE_MS) this.cancel(k.code);
+      else if (k.idle > (this.S.idleMs || IDLE_MS)) this.cancel(k.code);
     }
     /** Chạy tự động: bấm đúng các nút khách sẽ bấm, mỗi nút cách nhau gần 2 giây. */
     fly(k, dt) {

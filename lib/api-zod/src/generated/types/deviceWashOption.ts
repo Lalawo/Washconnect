@@ -5,6 +5,7 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { DeviceVehiclePrice } from './deviceVehiclePrice';
 
 export interface DeviceWashOption {
   code: string;
@@ -15,4 +16,5 @@ export interface DeviceWashOption {
      * @maximum 15
      */
   bit: number;
+  vehiclePrices?: DeviceVehiclePrice[];
 }

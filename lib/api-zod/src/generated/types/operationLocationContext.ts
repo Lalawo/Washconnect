@@ -5,6 +5,7 @@
  * SmartWash - Smart Car Wash System API
  * OpenAPI spec version: 0.1.0
  */
+import type { DeviceVehicleType } from './deviceVehicleType';
 import type { OperationStationBay } from './operationStationBay';
 import type { OperationStationHours } from './operationStationHours';
 import type { OperationStationLane } from './operationStationLane';
@@ -21,4 +22,6 @@ export interface OperationLocationContext {
   zones: OperationStationZone[];
   lanes: OperationStationLane[];
   bays: OperationStationBay[];
+  /** Exact vehicle types the station has prices for */
+  vehicleTypes?: DeviceVehicleType[];
 }

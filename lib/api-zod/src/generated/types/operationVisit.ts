@@ -52,4 +52,6 @@ export interface OperationVisit {
   arrivedAt: string;
   /** @nullable */
   exitedAt?: string | null;
+  /** @nullable */
+  vehicleTypeCode?: string | null;
 }

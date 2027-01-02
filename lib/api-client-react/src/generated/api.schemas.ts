@@ -216,6 +216,11 @@ export const DeviceWashPackageVehicleType = {
   commercial: 'commercial',
 } as const;
 
+export interface DeviceVehiclePrice {
+  vehicleTypeCode: string;
+  price: number;
+}
+
 export interface DeviceWashOption {
   code: string;
   name: string;
@@ -225,6 +230,7 @@ export interface DeviceWashOption {
      * @maximum 15
      */
   bit: number;
+  vehiclePrices?: DeviceVehiclePrice[];
 }
 
 export interface DeviceWashPackage {
@@ -246,6 +252,35 @@ export interface DeviceWashPackage {
   steps: string[];
   sortOrder: number;
   options: DeviceWashOption[];
+  /** Price per exact vehicle type of this class; empty when the package has one price */
+  vehiclePrices: DeviceVehiclePrice[];
+}
+
+export type DeviceVehicleTypeVehicleClass = typeof DeviceVehicleTypeVehicleClass[keyof typeof DeviceVehicleTypeVehicleClass];
+
+
+export const DeviceVehicleTypeVehicleClass = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export interface DeviceVehicleType {
+  code: string;
+  name: string;
+  vehicleClass: DeviceVehicleTypeVehicleClass;
+}
+
+export interface KioskScreen {
+  /** @maxLength 80 */
+  welcome: string;
+  /** @maxLength 160 */
+  notice: string;
+  /**
+     * @minimum 30
+     * @maximum 300
+     */
+  idleSeconds: number;
 }
 
 export interface DeviceKioskConfig {
@@ -272,6 +307,9 @@ export interface DeviceKioskConfig {
   location: DeviceKioskConfigLocation;
   packages: DeviceWashPackage[];
   payment: DeviceKioskConfigPayment;
+  /** Exact vehicle types sold here; ask the customer when a class has more than one */
+  vehicleTypes?: DeviceVehicleType[];
+  screen?: KioskScreen;
 }
 
 export type DeviceHeartbeatInputStatus = typeof DeviceHeartbeatInputStatus[keyof typeof DeviceHeartbeatInputStatus];
@@ -376,6 +414,11 @@ export interface DeviceCreateVisitInput {
   /** @minimum 0 */
   expectedAmount: number;
   vehicleType?: DeviceCreateVisitInputVehicleType;
+  /**
+     * Exact vehicle type the customer confirmed; decides the price when the package has prices per type
+     * @maxLength 40
+     */
+  vehicleTypeCode?: string;
   /**
      * @maxLength 20
      * @nullable
@@ -1693,6 +1736,11 @@ export interface DeviceAnprEventInput {
   bayCode?: string;
   /** @maxLength 40 */
   vehicleCategory?: string;
+  /**
+     * From POST /device/recognition-images
+     * @maxLength 200
+     */
+  imagePath?: string;
 }
 
 export type DeviceAnprDetectionDirection = typeof DeviceAnprDetectionDirection[keyof typeof DeviceAnprDetectionDirection];
@@ -1710,6 +1758,11 @@ export type DeviceAnprDetectionVehicle = {
   id: number;
   /** @nullable */
   vehicleType: string | null;
+  /**
+     * Exact type confirmed at the last wash here
+     * @nullable
+     */
+  vehicleTypeCode?: string | null;
 } | null;
 
 /**
@@ -1739,6 +1792,42 @@ export type DeviceLastWash = {
   at: string;
 } | null;
 
+/**
+ * @nullable
+ */
+export type DeviceClassificationVehicleClass = typeof DeviceClassificationVehicleClass[keyof typeof DeviceClassificationVehicleClass] | null;
+
+
+export const DeviceClassificationVehicleClass = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export type DeviceClassificationStatus = typeof DeviceClassificationStatus[keyof typeof DeviceClassificationStatus];
+
+
+export const DeviceClassificationStatus = {
+  recognized: 'recognized',
+  needs_confirmation: 'needs_confirmation',
+  unmapped: 'unmapped',
+  confirmed: 'confirmed',
+} as const;
+
+export interface DeviceClassification {
+  id: string;
+  label: string;
+  /** @nullable */
+  vehicleTypeCode: string | null;
+  /** @nullable */
+  vehicleTypeName: string | null;
+  /** @nullable */
+  vehicleClass: DeviceClassificationVehicleClass;
+  confidence: number;
+  status: DeviceClassificationStatus;
+  needsConfirmation: boolean;
+}
+
 export interface DeviceAnprDetection {
   eventId: string;
   /** Normalized plate (letters and digits only) */
@@ -1760,6 +1849,7 @@ export interface DeviceAnprDetection {
   /** @nullable */
   customer: DeviceAnprDetectionCustomer;
   lastWash?: DeviceLastWash | null;
+  classification?: DeviceClassification | null;
 }
 
 /**
@@ -1769,6 +1859,11 @@ export type DeviceVehicleLookupVehicle = {
   id: number;
   /** @nullable */
   vehicleType: string | null;
+  /**
+     * Exact type confirmed at the last wash here
+     * @nullable
+     */
+  vehicleTypeCode?: string | null;
 } | null;
 
 /**
@@ -3212,6 +3307,8 @@ export interface OperationServicePricingRule {
   mode: OperationServicePricingRuleMode;
   /** @minimum 0 */
   price: number;
+  /** Exact vehicle type this price is for; empty when it covers the class */
+  vehicleTypeCode?: string;
 }
 
 export interface OperationService {
@@ -3606,6 +3703,8 @@ export interface OperationVisit {
   arrivedAt: string;
   /** @nullable */
   exitedAt?: string | null;
+  /** @nullable */
+  vehicleTypeCode?: string | null;
 }
 
 export interface AnprReviewResult {
@@ -3759,6 +3858,8 @@ export interface OperationVisitInput {
   /** @minimum 1 */
   customerId?: number;
   mode: OperationVisitInputMode;
+  /** @maxLength 40 */
+  vehicleTypeCode?: string;
 }
 
 export type OperationVisitUpdateType = typeof OperationVisitUpdateType[keyof typeof OperationVisitUpdateType];
@@ -4941,6 +5042,242 @@ export interface PricePolicyRetireInput {
      * @maxLength 500
      */
   reason: string;
+}
+
+export type KioskSummaryMode = typeof KioskSummaryMode[keyof typeof KioskSummaryMode];
+
+
+export const KioskSummaryMode = {
+  single: 'single',
+  shared: 'shared',
+} as const;
+
+export type KioskSummaryVehicleClassesItem = typeof KioskSummaryVehicleClassesItem[keyof typeof KioskSummaryVehicleClassesItem];
+
+
+export const KioskSummaryVehicleClassesItem = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export interface KioskSummary {
+  deviceId: number;
+  name: string;
+  /** @nullable */
+  serialNumber: string | null;
+  /** @nullable */
+  locationId: string | null;
+  locationName: string;
+  /** @nullable */
+  partnerName: string | null;
+  status: string;
+  /** @nullable */
+  lastOnline: string | null;
+  softwareVersion: string;
+  mode: KioskSummaryMode;
+  /** @nullable */
+  bayName: string | null;
+  /** @nullable */
+  laneCode: string | null;
+  salesPaused: boolean;
+  vehicleClasses: KioskSummaryVehicleClassesItem[];
+}
+
+export type KioskServiceVehicleClass = typeof KioskServiceVehicleClass[keyof typeof KioskServiceVehicleClass];
+
+
+export const KioskServiceVehicleClass = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export interface KioskService {
+  code: string;
+  name: string;
+  vehicleClass: KioskServiceVehicleClass;
+  price: number;
+  vehiclePrices: DeviceVehiclePrice[];
+}
+
+export type KioskPaymentMethodMethod = typeof KioskPaymentMethodMethod[keyof typeof KioskPaymentMethodMethod];
+
+
+export const KioskPaymentMethodMethod = {
+  vietqr: 'vietqr',
+  momo: 'momo',
+  zalopay: 'zalopay',
+  vnpay: 'vnpay',
+  cash: 'cash',
+} as const;
+
+export interface KioskPaymentMethod {
+  method: KioskPaymentMethodMethod;
+  ready: boolean;
+  enabled: boolean;
+}
+
+export interface KioskActivity {
+  id: number;
+  eventType: string;
+  severity: string;
+  message: string;
+  createdAt: string;
+}
+
+export interface KioskRecognition {
+  plateReads: number;
+  plateUnsure: number;
+  classifications: number;
+  classificationsUnsure: number;
+  /** @nullable */
+  lastReadAt: string | null;
+}
+
+export interface KioskProfile {
+  kiosk: KioskSummary;
+  canEdit: boolean;
+  saleEnabled: boolean;
+  /** @nullable */
+  saleDisabledReason: string | null;
+  washModel: string;
+  services: KioskService[];
+  vehicleTypes: DeviceVehicleType[];
+  paymentMethods: KioskPaymentMethod[];
+  screen: KioskScreen;
+  recognition: KioskRecognition;
+  activity: KioskActivity[];
+}
+
+export type KioskSettingsInputDisabledMethodsItem = typeof KioskSettingsInputDisabledMethodsItem[keyof typeof KioskSettingsInputDisabledMethodsItem];
+
+
+export const KioskSettingsInputDisabledMethodsItem = {
+  vietqr: 'vietqr',
+  momo: 'momo',
+  zalopay: 'zalopay',
+  vnpay: 'vnpay',
+  cash: 'cash',
+} as const;
+
+export interface KioskSettingsInput {
+  screen: KioskScreen;
+  disabledMethods: KioskSettingsInputDisabledMethodsItem[];
+}
+
+export type VehicleReadStatus = typeof VehicleReadStatus[keyof typeof VehicleReadStatus];
+
+
+export const VehicleReadStatus = {
+  recognized: 'recognized',
+  needs_confirmation: 'needs_confirmation',
+  unmapped: 'unmapped',
+  confirmed: 'confirmed',
+} as const;
+
+/**
+ * @nullable
+ */
+export type VehicleReadConfirmedSource = typeof VehicleReadConfirmedSource[keyof typeof VehicleReadConfirmedSource] | null;
+
+
+export const VehicleReadConfirmedSource = {
+  customer: 'customer',
+  staff: 'staff',
+} as const;
+
+export interface VehicleRead {
+  id: string;
+  capturedAt: string;
+  /** @nullable */
+  plate: string | null;
+  place: string;
+  engine: string;
+  simulated: boolean;
+  label: string;
+  /** @nullable */
+  vehicleTypeCode: string | null;
+  /** @nullable */
+  vehicleTypeName: string | null;
+  confidence: number;
+  status: VehicleReadStatus;
+  /** @nullable */
+  confirmedTypeCode: string | null;
+  /** @nullable */
+  confirmedTypeName: string | null;
+  /** @nullable */
+  confirmedSource: VehicleReadConfirmedSource;
+  /** @nullable */
+  confirmedByName: string | null;
+  note: string;
+  hasImage: boolean;
+}
+
+export interface VehicleReadBoard {
+  canConfirm: boolean;
+  vehicleTypes: DeviceVehicleType[];
+  reads: VehicleRead[];
+}
+
+export interface VehicleReadConfirmInput {
+  /**
+     * @minLength 1
+     * @maxLength 40
+     */
+  vehicleTypeCode: string;
+  /** @maxLength 300 */
+  note?: string;
+}
+
+export interface DeviceClassificationInput {
+  /**
+     * @minLength 1
+     * @maxLength 100
+     */
+  externalEventId: string;
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  engineCode: string;
+  /**
+     * @minLength 1
+     * @maxLength 60
+     */
+  label: string;
+  /**
+     * @minimum 0
+     * @maximum 100
+     */
+  confidence: number;
+  capturedAt: string;
+  /** @maxLength 40 */
+  laneCode?: string;
+  /** @maxLength 40 */
+  bayCode?: string;
+  /** @maxLength 100 */
+  anprExternalEventId?: string;
+  /** @maxLength 200 */
+  imagePath?: string;
+  simulated?: boolean;
+}
+
+export type DeviceRecognitionImageInputContentType = typeof DeviceRecognitionImageInputContentType[keyof typeof DeviceRecognitionImageInputContentType];
+
+
+export const DeviceRecognitionImageInputContentType = {
+  'image/jpeg': 'image/jpeg',
+  'image/png': 'image/png',
+} as const;
+
+export interface DeviceRecognitionImageInput {
+  contentType: DeviceRecognitionImageInputContentType;
+}
+
+export interface DeviceRecognitionImage {
+  uploadUrl: string;
+  imagePath: string;
 }
 
 export type PartnerServiceAuthorizationStatus = typeof PartnerServiceAuthorizationStatus[keyof typeof PartnerServiceAuthorizationStatus];
@@ -13341,6 +13678,8 @@ export interface OperationLocationContext {
   zones: OperationStationZone[];
   lanes: OperationStationLane[];
   bays: OperationStationBay[];
+  /** Exact vehicle types the station has prices for */
+  vehicleTypes?: DeviceVehicleType[];
 }
 
 export interface CustomerBusinessUsageReport {
@@ -14095,6 +14434,10 @@ export const ListResourceChangeRequestsStatus = {
 
 export type GetStationSetupOptionsParams = {
 partnerId?: string;
+};
+
+export type ListVehicleReadsParams = {
+locationId: string;
 };
 
 export type ListPartnerServiceAuthorizationsParams = {

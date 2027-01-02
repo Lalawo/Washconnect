@@ -97,6 +97,8 @@ import type {
   DeviceAnprLatest,
   DeviceAnprLatestParams,
   DeviceCancelVisitInput,
+  DeviceClassification,
+  DeviceClassificationInput,
   DeviceCommandAckInput,
   DeviceCommandInput,
   DeviceCommandList,
@@ -119,6 +121,8 @@ import type {
   DevicePaymentQr,
   DevicePaymentStatus,
   DeviceQueue,
+  DeviceRecognitionImage,
+  DeviceRecognitionImageInput,
   DeviceStatusSimulationInput,
   DeviceUpdate,
   DeviceVehicleLookup,
@@ -190,6 +194,9 @@ import type {
   InstallationStation,
   IssueCustomerPackageInput,
   IssuedDeviceCredential,
+  KioskProfile,
+  KioskSettingsInput,
+  KioskSummary,
   ListAnprEventsParams,
   ListAuditLogsParams,
   ListBranchCustomersParams,
@@ -224,6 +231,7 @@ import type {
   ListSiteDevelopmentTasksParams,
   ListSiteDossierTargetsParams,
   ListTenancyStaffParams,
+  ListVehicleReadsParams,
   ListVehicleRecognitionEventsParams,
   ListVehiclesParams,
   ListWardsParams,
@@ -462,6 +470,9 @@ import type {
   VehicleImportInput,
   VehicleInput,
   VehicleListItem,
+  VehicleRead,
+  VehicleReadBoard,
+  VehicleReadConfirmInput,
   VehicleRecognitionEvent,
   VehicleRecognitionEventInput,
   VehicleRecognitionMetrics,
@@ -5781,6 +5792,530 @@ export const useRetirePricePolicy = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getRetirePricePolicyMutationOptions(options));
+    }
+
+export const getListKiosksUrl = () => {
+
+
+
+
+  return `/api/v1/kiosks`
+}
+
+/**
+ * @summary Kiosks of every station the user may see
+ */
+export const listKiosks = async ( options?: RequestInit): Promise<KioskSummary[]> => {
+
+  return customFetch<KioskSummary[]>(getListKiosksUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListKiosksQueryKey = () => {
+    return [
+    `/api/v1/kiosks`
+    ] as const;
+    }
+
+
+export const getListKiosksQueryOptions = <TData = Awaited<ReturnType<typeof listKiosks>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listKiosks>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListKiosksQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listKiosks>>> = ({ signal }) => listKiosks({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listKiosks>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListKiosksQueryResult = NonNullable<Awaited<ReturnType<typeof listKiosks>>>
+export type ListKiosksQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Kiosks of every station the user may see
+ */
+
+export function useListKiosks<TData = Awaited<ReturnType<typeof listKiosks>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listKiosks>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListKiosksQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetKioskUrl = (deviceId: number,) => {
+
+
+
+
+  return `/api/v1/kiosks/${deviceId}`
+}
+
+/**
+ * @summary One kiosk with its station, services, payment, screen and recent activity
+ */
+export const getKiosk = async (deviceId: number, options?: RequestInit): Promise<KioskProfile> => {
+
+  return customFetch<KioskProfile>(getGetKioskUrl(deviceId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetKioskQueryKey = (deviceId: number,) => {
+    return [
+    `/api/v1/kiosks/${deviceId}`
+    ] as const;
+    }
+
+
+export const getGetKioskQueryOptions = <TData = Awaited<ReturnType<typeof getKiosk>>, TError = ErrorType<void>>(deviceId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getKiosk>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetKioskQueryKey(deviceId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getKiosk>>> = ({ signal }) => getKiosk(deviceId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(deviceId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getKiosk>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetKioskQueryResult = NonNullable<Awaited<ReturnType<typeof getKiosk>>>
+export type GetKioskQueryError = ErrorType<void>
+
+
+/**
+ * @summary One kiosk with its station, services, payment, screen and recent activity
+ */
+
+export function useGetKiosk<TData = Awaited<ReturnType<typeof getKiosk>>, TError = ErrorType<void>>(
+ deviceId: number, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getKiosk>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetKioskQueryOptions(deviceId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateKioskSettingsUrl = (deviceId: number,) => {
+
+
+
+
+  return `/api/v1/kiosks/${deviceId}`
+}
+
+/**
+ * @summary Change the screen and the payment methods of a kiosk
+ */
+export const updateKioskSettings = async (deviceId: number,
+    kioskSettingsInput: KioskSettingsInput, options?: RequestInit): Promise<KioskProfile> => {
+
+  return customFetch<KioskProfile>(getUpdateKioskSettingsUrl(deviceId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      kioskSettingsInput,)
+  }
+);}
+
+
+
+
+export const getUpdateKioskSettingsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateKioskSettings>>, TError,{deviceId: number;data: BodyType<KioskSettingsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateKioskSettings>>, TError,{deviceId: number;data: BodyType<KioskSettingsInput>}, TContext> => {
+
+const mutationKey = ['updateKioskSettings'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateKioskSettings>>, {deviceId: number;data: BodyType<KioskSettingsInput>}> = (props) => {
+          const {deviceId,data} = props ?? {};
+
+          return  updateKioskSettings(deviceId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateKioskSettingsMutationResult = NonNullable<Awaited<ReturnType<typeof updateKioskSettings>>>
+    export type UpdateKioskSettingsMutationBody = BodyType<KioskSettingsInput>
+    export type UpdateKioskSettingsMutationError = ErrorType<void>
+
+    /**
+ * @summary Change the screen and the payment methods of a kiosk
+ */
+export const useUpdateKioskSettings = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateKioskSettings>>, TError,{deviceId: number;data: BodyType<KioskSettingsInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateKioskSettings>>,
+        TError,
+        {deviceId: number;data: BodyType<KioskSettingsInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateKioskSettingsMutationOptions(options));
+    }
+
+export const getListVehicleReadsUrl = (params: ListVehicleReadsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/operations/vehicle-reads?${stringifiedParams}` : `/api/v1/operations/vehicle-reads`
+}
+
+/**
+ * @summary Latest results of the vehicle classification engine at a station
+ */
+export const listVehicleReads = async (params: ListVehicleReadsParams, options?: RequestInit): Promise<VehicleReadBoard> => {
+
+  return customFetch<VehicleReadBoard>(getListVehicleReadsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListVehicleReadsQueryKey = (params?: ListVehicleReadsParams,) => {
+    return [
+    `/api/v1/operations/vehicle-reads`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListVehicleReadsQueryOptions = <TData = Awaited<ReturnType<typeof listVehicleReads>>, TError = ErrorType<void>>(params: ListVehicleReadsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listVehicleReads>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListVehicleReadsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listVehicleReads>>> = ({ signal }) => listVehicleReads(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listVehicleReads>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListVehicleReadsQueryResult = NonNullable<Awaited<ReturnType<typeof listVehicleReads>>>
+export type ListVehicleReadsQueryError = ErrorType<void>
+
+
+/**
+ * @summary Latest results of the vehicle classification engine at a station
+ */
+
+export function useListVehicleReads<TData = Awaited<ReturnType<typeof listVehicleReads>>, TError = ErrorType<void>>(
+ params: ListVehicleReadsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listVehicleReads>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListVehicleReadsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getConfirmVehicleReadUrl = (readId: string,) => {
+
+
+
+
+  return `/api/v1/operations/vehicle-reads/${readId}/confirm`
+}
+
+/**
+ * @summary Staff state the vehicle type the engine could not
+ */
+export const confirmVehicleRead = async (readId: string,
+    vehicleReadConfirmInput: VehicleReadConfirmInput, options?: RequestInit): Promise<VehicleRead> => {
+
+  return customFetch<VehicleRead>(getConfirmVehicleReadUrl(readId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      vehicleReadConfirmInput,)
+  }
+);}
+
+
+
+
+export const getConfirmVehicleReadMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmVehicleRead>>, TError,{readId: string;data: BodyType<VehicleReadConfirmInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof confirmVehicleRead>>, TError,{readId: string;data: BodyType<VehicleReadConfirmInput>}, TContext> => {
+
+const mutationKey = ['confirmVehicleRead'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof confirmVehicleRead>>, {readId: string;data: BodyType<VehicleReadConfirmInput>}> = (props) => {
+          const {readId,data} = props ?? {};
+
+          return  confirmVehicleRead(readId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ConfirmVehicleReadMutationResult = NonNullable<Awaited<ReturnType<typeof confirmVehicleRead>>>
+    export type ConfirmVehicleReadMutationBody = BodyType<VehicleReadConfirmInput>
+    export type ConfirmVehicleReadMutationError = ErrorType<void>
+
+    /**
+ * @summary Staff state the vehicle type the engine could not
+ */
+export const useConfirmVehicleRead = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof confirmVehicleRead>>, TError,{readId: string;data: BodyType<VehicleReadConfirmInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof confirmVehicleRead>>,
+        TError,
+        {readId: string;data: BodyType<VehicleReadConfirmInput>},
+        TContext
+      > => {
+      return useMutation(getConfirmVehicleReadMutationOptions(options));
+    }
+
+export const getPostDeviceClassificationUrl = () => {
+
+
+
+
+  return `/api/device/classifications`
+}
+
+/**
+ * @summary Result of the vehicle classification engine, independent of the plate reader
+ */
+export const postDeviceClassification = async (deviceClassificationInput: DeviceClassificationInput, options?: RequestInit): Promise<DeviceClassification> => {
+
+  return customFetch<DeviceClassification>(getPostDeviceClassificationUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deviceClassificationInput,)
+  }
+);}
+
+
+
+
+export const getPostDeviceClassificationMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postDeviceClassification>>, TError,{data: BodyType<DeviceClassificationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof postDeviceClassification>>, TError,{data: BodyType<DeviceClassificationInput>}, TContext> => {
+
+const mutationKey = ['postDeviceClassification'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof postDeviceClassification>>, {data: BodyType<DeviceClassificationInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  postDeviceClassification(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PostDeviceClassificationMutationResult = NonNullable<Awaited<ReturnType<typeof postDeviceClassification>>>
+    export type PostDeviceClassificationMutationBody = BodyType<DeviceClassificationInput>
+    export type PostDeviceClassificationMutationError = ErrorType<void>
+
+    /**
+ * @summary Result of the vehicle classification engine, independent of the plate reader
+ */
+export const usePostDeviceClassification = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof postDeviceClassification>>, TError,{data: BodyType<DeviceClassificationInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof postDeviceClassification>>,
+        TError,
+        {data: BodyType<DeviceClassificationInput>},
+        TContext
+      > => {
+      return useMutation(getPostDeviceClassificationMutationOptions(options));
+    }
+
+export const getCreateDeviceRecognitionImageUrl = () => {
+
+
+
+
+  return `/api/device/recognition-images`
+}
+
+/**
+ * @summary Private upload address for one camera image
+ */
+export const createDeviceRecognitionImage = async (deviceRecognitionImageInput: DeviceRecognitionImageInput, options?: RequestInit): Promise<DeviceRecognitionImage> => {
+
+  return customFetch<DeviceRecognitionImage>(getCreateDeviceRecognitionImageUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      deviceRecognitionImageInput,)
+  }
+);}
+
+
+
+
+export const getCreateDeviceRecognitionImageMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDeviceRecognitionImage>>, TError,{data: BodyType<DeviceRecognitionImageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createDeviceRecognitionImage>>, TError,{data: BodyType<DeviceRecognitionImageInput>}, TContext> => {
+
+const mutationKey = ['createDeviceRecognitionImage'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createDeviceRecognitionImage>>, {data: BodyType<DeviceRecognitionImageInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createDeviceRecognitionImage(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateDeviceRecognitionImageMutationResult = NonNullable<Awaited<ReturnType<typeof createDeviceRecognitionImage>>>
+    export type CreateDeviceRecognitionImageMutationBody = BodyType<DeviceRecognitionImageInput>
+    export type CreateDeviceRecognitionImageMutationError = ErrorType<void>
+
+    /**
+ * @summary Private upload address for one camera image
+ */
+export const useCreateDeviceRecognitionImage = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createDeviceRecognitionImage>>, TError,{data: BodyType<DeviceRecognitionImageInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createDeviceRecognitionImage>>,
+        TError,
+        {data: BodyType<DeviceRecognitionImageInput>},
+        TContext
+      > => {
+      return useMutation(getCreateDeviceRecognitionImageMutationOptions(options));
     }
 
 export const getListPartnerServiceAuthorizationsUrl = (params?: ListPartnerServiceAuthorizationsParams,) => {
