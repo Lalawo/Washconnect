@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { counterPrice } from "@workspace/station-ui";
+import { counterPrice, useCounterDiscount } from "@workspace/station-ui";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "wouter";
 import {
@@ -371,6 +371,7 @@ export function StaffWorkbench({ technician = false, view = "dashboard" }: Props
       onError: (e) => setError(errorText(e)),
     });
   };
+  const discount = useCounterDiscount(ordering?.id ?? null, selectedServices, Boolean(ordering) && paymentMethod !== "package");
   const saveOrder = () => {
     if (!ordering || !selectedServices.length) { setError("Vui lòng chọn ít nhất một dịch vụ."); return; }
     if (paymentMethod === "package" && (!ordering.customerId || !selectedCustomerPackageId)) {
@@ -385,6 +386,7 @@ export function StaffWorkbench({ technician = false, view = "dashboard" }: Props
     confirmOrder.mutate({ id: ordering.id, data: {
       services: selectedServices,
       paymentMethod,
+      ...discount.payload,
       customerPackageId: paymentMethod === "package" ? Number(selectedCustomerPackageId) : undefined,
     } }, {
       onSuccess: () => {
@@ -703,6 +705,7 @@ export function StaffWorkbench({ technician = false, view = "dashboard" }: Props
         return <label className={`sw-service-choice ${checked ? "selected" : ""}`} key={service.id}><input type="checkbox" checked={checked} onChange={(e) => setSelectedServices(e.target.checked ? [...selectedServices.filter((s) => s !== service.name), service.code] : selectedServices.filter((s) => s !== service.code && s !== service.name))} /><span className="sw-service-check"><Check size={13} /></span><span className="sw-service-copy"><strong>{service.name}</strong><small>{service.description || service.code}</small></span><b>{money(price)}</b></label>;
       })}</div>}
       <div className="sw-order-payment"><FormField label="Phương thức thanh toán"><select value={paymentMethod} onChange={(e) => { setPaymentMethod(e.target.value as typeof paymentMethod); setSelectedCustomerPackageId(""); }}>{Object.entries(paymentLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}</select></FormField><p>{paymentMethod === "wallet" ? "Ví sẽ bị trừ ngay khi chốt đơn; hệ thống kiểm tra số dư trước khi lưu." : paymentMethod === "package" ? "Gói chỉ giữ lượt khi chốt đơn và trừ lượt khi bắt đầu rửa." : paymentMethod === "corporate" ? "Khoản công nợ được ghi riêng, không tính là tiền đã thu." : "Nhân viên xác nhận đã thu trong ca đang mở; không có cổng thanh toán ngoài."}</p></div>
+      {discount.field}
       {paymentMethod === "package" && <div className="sw-customer-package">
         <FormField label="Gói khách hàng sử dụng">
           {!ordering.customerId || ordering.customerKind !== "customer"

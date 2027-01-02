@@ -201,7 +201,7 @@
     }
     typePlate(code) { const k = this.kiosk(code), s = this.session(k.sid); this.go(k, 'typePlate'); k.buf = s.plate; }
     key(code, ch) {
-      const k = this.kiosk(code), max = k.step === 'typePlate' ? 10 : ['verify', 'otp'].includes(k.step) ? 6 : 10;
+      const k = this.kiosk(code), max = k.step === 'typePlate' ? 10 : k.step === 'voucher' ? 20 : ['verify', 'otp'].includes(k.step) ? 6 : 10;
       k.idle = 0; k.err = '';
       if (['join', 'register'].includes(k.step)) {
         const f = this.form(k), v = f[f.at];
@@ -320,7 +320,7 @@
       if (k.step === 'join') return this.go(k, 'plate');
       if (k.step === 'otp') { k.buf = ''; return this.go(k, o ? 'register' : 'join'); }
       if (k.step === 'register') return this.go(k, 'follow', this.S.model === 2 ? 14000 : 0);
-      if (k.step === 'verify') { k.buf = ''; return this.go(k, 'order'); }
+      if (k.step === 'verify' || k.step === 'voucher') { k.buf = ''; return this.go(k, 'order'); }
       if (k.step === 'service') { this.go(k, 'plate'); return; }
       if (k.step === 'order') { this.dropOrder(k, 'Khách chọn lại gói'); this.go(k, 'service'); return; }
       if (k.step === 'pay' && o) { this.failPayment(o, 'Khách đổi ý'); k.method = null; this.go(k, 'pay'); }

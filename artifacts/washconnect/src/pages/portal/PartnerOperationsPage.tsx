@@ -1,5 +1,4 @@
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from "react";
-import { useLocation } from "wouter";
 import { useQueryClient } from "@tanstack/react-query";
 import { Activity, AlertCircle, ArrowRight, Banknote, Clock3, FileCheck2, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
 import {
@@ -28,7 +27,7 @@ import { PartnerCashSettingsPanel, PartnerRefundRequestsPanel } from "@/componen
 import OperationsWorkflow from "../operations-shared";
 
 type QueueFilter = "all" | "waiting" | "active" | "completed";
-type PartnerOperationsView = "operations" | "orders" | "finance";
+type PartnerOperationsView = "operations" | "finance";
 const stageNames: Record<string, string> = {
   waiting: "Đang chờ",
   assigned: "Đã phân công",
@@ -54,7 +53,6 @@ const mutationError = (error: unknown) => {
 };
 
 export function PartnerOperationsPage({ authContext, view = "operations" }: { authContext?: PortalAuthContext; view?: PartnerOperationsView }) {
-  const [, setLocation] = useLocation();
   const { auth, query: authQuery } = usePortalAuth(authContext);
   const admin = isSuperAdmin(auth);
   const partner = isPartner(auth);
@@ -191,26 +189,15 @@ export function PartnerOperationsPage({ authContext, view = "operations" }: { au
   };
 
   if (!admin && !partner) return <Module><PageHeading eyebrow="Vận hành tại cơ sở" title="Vận hành đối tác" description="Hàng đợi lượt xe trong phạm vi được cấp quyền." /><Panel className="p-8 text-center"><p className="text-sm font-semibold text-[#334b4d]">{authQuery.isLoading ? "Đang kiểm tra quyền truy cập…" : "Bạn không có quyền truy cập vận hành"}</p><p className="mt-1 text-xs text-[#7b8e8c]">Trang này yêu cầu vai trò Quản trị viên cấp cao hoặc Đối tác.</p></Panel></Module>;
-  if ((view === "orders" || workflowOpen) && !branchLoading && !branchError && branches.length) {
+  if (workflowOpen && !branchLoading && !branchError && branches.length) {
     return (
       <OperationsWorkflow
         branchOptions={branches}
         initialBranchId={branchId}
-        onBack={() => view === "orders" ? setLocation("/operations") : setWorkflowOpen(false)}
+        onBack={() => setWorkflowOpen(false)}
       />
     );
   }
-  if (view === "orders" && !branchLoading) {
-    return <Module>
-      <PageHeading eyebrow="Vận hành trạm" title="Đơn rửa" description="Tiếp nhận xe và theo dõi quy trình rửa tại địa điểm được phân công." />
-      <Panel className="p-6" data-testid="wash-orders-unavailable">
-        {branchError
-          ? <QueryState loading={false} error={partner ? locationsQuery.error : branchesQuery.error} onRetry={() => { void locationsQuery.refetch(); void branchesQuery.refetch(); }} />
-          : <><p className="text-sm font-semibold text-[#334b4d]">{partner ? "Chưa liên kết chi nhánh vận hành" : "Chưa có chi nhánh"}</p><p className="mt-1 text-xs leading-5 text-[#7b8e8c]">{partner ? "Các địa điểm được phân công chưa tham chiếu ID chi nhánh vận hành. Chưa thể mở luồng tiếp nhận an toàn." : "Dịch vụ chi nhánh chưa trả về bản ghi nào."}</p></>}
-      </Panel>
-    </Module>;
-  }
-
   return <Module>
     <PageHeading
       eyebrow={view === "finance" ? "Tài chính" : "Vận hành trạm"}

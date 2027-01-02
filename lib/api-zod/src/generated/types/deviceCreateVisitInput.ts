@@ -26,6 +26,18 @@ export interface DeviceCreateVisitInput {
      */
   vehicleTypeCode?: string;
   /**
+     * Promotion from POST /device/quotes that expectedAmount already includes
+     * @maxLength 30
+     * @nullable
+     */
+  promotionCode?: string | null;
+  /**
+     * Voucher typed by the customer; expectedAmount is the quoted total
+     * @maxLength 40
+     * @nullable
+     */
+  voucherCode?: string | null;
+  /**
      * @maxLength 20
      * @nullable
      */

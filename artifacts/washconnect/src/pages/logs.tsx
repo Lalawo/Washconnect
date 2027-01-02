@@ -79,6 +79,8 @@ const AUDIT_ENTITIES = [
   { value: "resource_profile", label: "Cấu hình tài nguyên" },
   { value: "station_resources", label: "Tài nguyên trạm" },
   { value: "station_resource_change", label: "Yêu cầu thay đổi tài nguyên" },
+  { value: "promotion", label: "Khuyến mãi" },
+  { value: "promotion_voucher", label: "Mã giảm giá" },
   { value: "station_device", label: "Thiết bị lắp tại trạm" },
   { value: "wash_machine", label: "Máy rửa" },
   { value: "station_service", label: "Dịch vụ tại trạm" },

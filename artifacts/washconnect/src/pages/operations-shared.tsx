@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { counterPrice } from "@workspace/station-ui";
+import { counterPrice, useCounterDiscount } from "@workspace/station-ui";
 import { Link } from "wouter";
 import {
   getListOperationVisitsQueryKey,
@@ -364,6 +364,7 @@ export default function Operations({
   const selectedServices = selected?.services ?? [];
   const draftServices = serviceOptions.filter((service) => draft.services.includes(service.id));
   const draftTotal = draftServices.reduce((sum, service) => sum + (service.price(draft.type, draft.mode, exactType) ?? 0), 0);
+  const discount = useCounterDiscount(selected && !selected.orderConfirmed && detailsSaved ? selected.id : null, draft.services, draft.paymentMethod !== "package");
   const duplicate = selected
     ? visits.some(
         (visit) =>
@@ -489,6 +490,7 @@ export default function Operations({
     const payload: OperationOrderInput = {
       services: draft.services,
       paymentMethod: draft.paymentMethod,
+      ...discount.payload,
       ...(draft.paymentMethod === "package" && draft.customerPackageId
         ? { customerPackageId: draft.customerPackageId }
         : {}),
@@ -881,8 +883,9 @@ export default function Operations({
                       {Object.entries(paymentLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
                     </select>
                   </Field>
-                  <div className="text-right"><p className="text-[10px] uppercase tracking-wide text-slate-500">Tổng đơn</p><p className="font-mono text-lg font-bold text-slate-900">{formatMoney(selected.orderConfirmed ? selected.totalAmount : draftTotal)}</p></div>
+                  <div className="text-right"><p className="text-[10px] uppercase tracking-wide text-slate-500">Tổng đơn</p><p className="font-mono text-lg font-bold text-slate-900">{formatMoney(selected.orderConfirmed ? selected.totalAmount : discount.total ?? draftTotal)}</p>{selected.orderConfirmed && (selected.discountAmount ?? 0) > 0 && <p className="text-[11px] text-emerald-700">Đã giảm {formatMoney(selected.discountAmount ?? 0)}</p>}</div>
                 </div>
+                {discount.field}
                 {!selected.orderConfirmed && draft.paymentMethod === "package" && (
                   <div className="mt-3">
                     <Field label="Gói dịch vụ đủ điều kiện tại trạm">

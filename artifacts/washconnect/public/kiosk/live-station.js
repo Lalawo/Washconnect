@@ -20,6 +20,8 @@
     OWNER_REQUIRED: 'Mời quý khách điền họ tên và số điện thoại trước khi thanh toán.', OWNER_INVALID: 'Họ tên hoặc số điện thoại chưa đúng. Mời quý khách xem lại.',
     METHOD_NOT_AVAILABLE: 'Cách trả tiền này đang tạm ngưng. Mời quý khách chọn cách khác.', PROVIDER_ERROR: 'Ví điện tử chưa phản hồi. Mời quý khách chọn cách khác.', CASH_IN_PROGRESS: 'Máy đã nhận một phần tiền mặt. Mời quý khách gọi nhân viên.',
   };
+  /** Lý do khuyến mãi hoặc mã giảm giá không dùng được nữa: báo giá lại rồi để khách quyết định. */
+  const DEAL_ERRORS = ['VOUCHER_NOT_FOUND', 'VOUCHER_EXPIRED', 'VOUCHER_USED_UP', 'PROMOTION_CLOSED', 'PROMOTION_USED_UP', 'VEHICLE_LIMIT', 'NOT_APPLICABLE', 'BELOW_MINIMUM'];
   const OFFLINE = 'Kiosk đang mất mạng. Mời quý khách thử lại sau giây lát hoặc gọi nhân viên.';
   const JOIN_MS = 240000, DONE_MS = 20000, READ_MS = 6000, TICKET_MS = 30000;
   const uuid = () => root.crypto && root.crypto.randomUUID ? root.crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-8xxx-xxxxxxxxxxxx'.replace(/x/g, () => (Math.random() * 16 | 0).toString(16));
@@ -198,7 +200,34 @@
       if (!this.methods(k).includes(method)) return this.fail(k, OFFLINE);
       return this.buy(k, this.session(k.sid), o, method);
     }
-    toPay() {}
+    /** Mã giảm giá trả hết tiền: Washconnect chốt đơn ngay, không có bước trả tiền. */
+    toPay(code) { const k = this.kiosk(code), o = this.orderOf(k.sid); if (k.busy || !o || o.total !== 0 || !o.deal || o.status !== 'DRAFT') return; return this.settle(k, this.session(k.sid), o); }
+    async settle(k, s, o) {
+      k.busy = true; this.save();
+      try {
+        await this.flushOut(); const v = await this.open(s, o); o.visit = v.id; o.code = v.code; o.track = v.trackId || '';
+        if (k.sid !== s.id || o.status === 'CANCELLED') return this.cancelVisit(o, 'customer_cancelled');
+        this.move(o, 'PENDING_PAYMENT'); k.busy = false; await this.watchPayment(true);
+      } catch (e) { if (k.sid === s.id) this.afterRefusal(k, o, e); } finally { if (k.sid === s.id || !k.sid) k.busy = false; this.save(); }
+    }
+
+    // ---------- Khuyến mãi và mã giảm giá: Washconnect tính, kiosk chỉ hiện ----------
+    toOrder(code) { super.toOrder(code); const k = this.kiosk(code), o = this.orderOf(k.sid); if (k.step === 'order' && o && o.status === 'DRAFT' && !o.quoted) return this.quote(k, o).catch(() => {}); }
+    async quote(k, o, voucherCode) {
+      const s = this.session(o.sid), r = await this.api('POST', '/quotes', { packageId: o.service.code, vehicleType: TYPE_OF[o.group], ...(s.type ? { vehicleTypeCode: s.type } : {}), plateNumber: s.plate || null, voucherCode: voucherCode || null });
+      if (o.status !== 'DRAFT' || o.visit) return; o.quoted = true; o.list = r.subtotal; o.price = o.total = r.total; o.deal = r.promotion; this.save();
+    }
+    askVoucher(code) { const k = this.kiosk(code), o = this.orderOf(k.sid); if (k.busy || !o || o.visit) return this.fail(k, 'Đơn đã chờ trả tiền. Mời quý khách bấm Chọn gói khác nếu muốn dùng mã.'); this.go(k, 'voucher'); k.buf = ''; }
+    async useVoucher(code) {
+      const k = this.kiosk(code), o = this.orderOf(k.sid), typed = k.buf; if (k.checking || typed.length < 4 || !o) return; k.checking = true;
+      try { await this.quote(k, o, typed); if (k.step === 'voucher') { k.buf = ''; this.go(k, 'order'); k.ok = 'Đã áp dụng mã giảm giá.'; } } catch (e) { if (k.step === 'voucher') this.fail(k, e.message); } finally { k.checking = false; }
+    }
+    async noVoucher(code) { const k = this.kiosk(code), o = this.orderOf(k.sid); if (k.busy || !o || o.visit) return; try { await this.quote(k, o); } catch (e) { this.fail(k, e.message); } }
+    /** Máy chủ không nhận đơn: đưa khách về đúng màn hình để sửa. */
+    afterRefusal(k, o, e) {
+      if (!DEAL_ERRORS.includes(e.code)) { this.back2(k, 'order', e.message); return; }
+      o.deal = null; o.price = o.total = o.list; o.status = 'DRAFT'; this.back2(k, 'order', e.message); return this.quote(k, o).catch(() => {});
+    }
     async buy(k, s, o, method) {
       const here = () => k.sid === s.id && o.status !== 'CANCELLED';
       k.busy = true; this.go(k, 'pay'); this.save();
@@ -217,14 +246,14 @@
         if (e.code === 'NOT_AWAITING_PAYMENT') { await this.watchPayment(true).catch(() => {}); if (o.status !== 'PAID' && k.step === 'pay' && !this.current(o)) this.back2(k, 'order', 'Lượt này đã hết hạn thanh toán. Mời quý khách bấm Chọn gói khác để làm lại.'); return; }
         if (['PRICE_MISMATCH', 'PACKAGE_UNAVAILABLE', 'SALES_DISABLED', 'VEHICLE_TYPE_INVALID'].includes(e.code)) { await this.loadConfig().catch(() => {}); if (!here()) return; this.dropOrder(k, 'Gói hoặc giá vừa đổi'); k.sel = null; return this.back2(k, 'service', e.message); }
         if (['OWNER_REQUIRED', 'OWNER_INVALID'].includes(e.code)) { this.dropOrder(k, 'Thiếu thông tin khách'); return this.back2(k, 'join', e.message); }
-        this.back2(k, 'order', e.message);
+        await this.afterRefusal(k, o, e);
       } finally { if (k.sid === s.id || !k.sid) k.busy = false; this.save(); }
     }
     back2(k, step, err) { this.go(k, step); k.err = err; }
     /** Tạo lượt rửa và đơn trên Washconnect. Cùng một mã gửi lại nhiều lần vẫn chỉ ra một đơn. */
     async open(s, o) {
       const body = () => ({
-        packageId: o.service.code, expectedAmount: o.total, vehicleType: TYPE_OF[o.group], ...(s.type ? { vehicleTypeCode: s.type } : {}), plateNumber: Core.plateText(s.plate).replace(/^(\d{2})-([A-Z]\d) /, '$1$2-'),
+        packageId: o.service.code, expectedAmount: o.total, ...(!o.deal ? {} : o.deal.voucherCode ? { voucherCode: o.deal.voucherCode } : { promotionCode: o.deal.code }), vehicleType: TYPE_OF[o.group], ...(s.type ? { vehicleTypeCode: s.type } : {}), plateNumber: Core.plateText(s.plate).replace(/^(\d{2})-([A-Z]\d) /, '$1$2-'),
         plateSource: !s.eventId ? 'manual' : s.plate === s.readPlate ? 'anpr' : 'anpr_corrected', localSessionId: o.id,
         ...(s.eventId ? { anprEventId: s.eventId } : {}), ...(s.owner ? { owner: s.owner } : {}),
       });
@@ -250,7 +279,7 @@
       const r = await this.api('GET', `/visits/${o.visit}/payment`);
       if (r.paymentStatus !== 'paid' || !['PENDING_PAYMENT', 'PAYMENT_FAILED'].includes(o.status)) return;
       if (o.status === 'PAYMENT_FAILED') this.move(o, 'PENDING_PAYMENT', 'Tiền đã về');
-      const p = this.current(o) || this.newPayment(o, METHOD_OF[r.paidMethod] || 'QR'); if (METHOD_OF[r.paidMethod]) p.method = METHOD_OF[r.paidMethod];
+      const p = this.current(o) || this.newPayment(o, r.confirmedBy === 'promotion' ? 'VOUCHER' : METHOD_OF[r.paidMethod] || 'QR'); if (METHOD_OF[r.paidMethod]) p.method = METHOD_OF[r.paidMethod];
       this.confirmPayment(p.id, 'Washconnect'); this.save(); if (this.shared) { o.ticket = ''; await this.watchQueue(true); }
     }
 
@@ -361,7 +390,7 @@
       k.err = '';
     }
   }
-  LiveStation.VERSION = 'kiosk-web 1.4.0';
+  LiveStation.VERSION = 'kiosk-web 1.5.0';
   LiveStation.blank = blank;
   if (typeof module !== 'undefined' && module.exports) module.exports = LiveStation; else root.LiveStation = LiveStation;
 })(typeof window !== 'undefined' ? window : globalThis);

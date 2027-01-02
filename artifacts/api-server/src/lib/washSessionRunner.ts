@@ -192,6 +192,8 @@ export type FinishInput = {
   errorCode?: string | null;
   message?: string | null;
   counters?: Record<string, unknown> | null;
+  /** Staff cancelled the order before the wash started: said so instead of "the customer did not come". */
+  cancelledBy?: { actorId: string; reason: string };
 };
 
 /** Close a session: completed (machine done / customer done), timed out, faulted or abandoned. */
@@ -238,17 +240,18 @@ export async function finishSession(
     plateNumber: visit.detectedPlate,
     note: outcome === "faulted"
       ? `Máy lỗi${input.errorCode ? ` (mã ${input.errorCode})` : ""}; hoàn lại cho khách.`
-      : "Khách đã trả tiền nhưng không vào vị trí rửa.",
+      : input.cancelledBy ? `Đơn đã thu tiền bị hủy: ${input.cancelledBy.reason}` : "Khách đã trả tiền nhưng không vào vị trí rửa.",
   });
   await moveVisit(
     tx,
     visit,
     "exited",
-    outcome === "faulted" ? "machine_faulted" : "customer_abandoned",
+    outcome === "faulted" ? "machine_faulted" : input.cancelledBy ? "order_cancelled" : "customer_abandoned",
     outcome === "faulted"
       ? `Máy lỗi${input.errorCode ? ` (mã ${input.errorCode})` : ""}; lượt kết thúc${creditId ? ", đã ghi credit cho khách" : ""}.`
-      : `Khách không vào vị trí; lượt kết thúc${creditId ? ", đã ghi credit cho khách" : ""}.`,
-    input.errorCode ?? "",
+      : `${input.cancelledBy ? `Nhân viên hủy đơn (${input.cancelledBy.reason})` : "Khách không vào vị trí"}; lượt kết thúc${creditId ? ", đã ghi credit cho khách" : ""}.`,
+    input.errorCode ?? input.cancelledBy?.reason ?? "",
+    input.cancelledBy?.actorId,
   );
   return creditId;
 }

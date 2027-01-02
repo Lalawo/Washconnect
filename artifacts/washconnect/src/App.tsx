@@ -35,6 +35,8 @@ import IncidentsPage from "@/pages/portal/IncidentsPage";
 import FranchiseApplicationsPage from "@/pages/portal/FranchiseApplicationsPage";
 import AnprEventsPage from "@/pages/portal/AnprEventsPage";
 import { KiosksPage } from "@/pages/portal/KiosksPage";
+import { OrdersPage } from "@/pages/portal/OrdersPage";
+import { PromotionsPage } from "@/pages/portal/PromotionsPage";
 import { VehicleReadsPage } from "@/pages/portal/VehicleReadsPage";
 import NotFound from "@/pages/not-found";
 import CustomersPage, { Customer360Page } from "@/pages/customers";
@@ -233,6 +235,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/locations"><PortalGate><LocationsPage /></PortalGate></Route>
             <Route path="/stations/new"><PortalGate adminOnly><StationWizardPage /></PortalGate></Route>
             <Route path="/station-services"><PortalGate><StationServicesPage /></PortalGate></Route>
+            <Route path="/promotions"><PortalGate><PromotionsPage /></PortalGate></Route>
             <Route path="/price-policies"><PortalGate><PricePoliciesPage /></PortalGate></Route>
             <Route path="/station-resources"><PortalGate><StationResourcesListPage /></PortalGate></Route>
             <Route path="/station-resources/:id"><PortalGate><StationResourcesPage /></PortalGate></Route>
@@ -252,7 +255,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/kiosks"><PortalGate><KiosksPage /></PortalGate></Route>
             <Route path="/vehicle-reads"><PortalGate><VehicleReadsPage /></PortalGate></Route>
             <Route path="/anpr/events"><PortalGate adminOnly><AnprEventsPage /></PortalGate></Route>
-            <Route path="/wash-orders"><PortalGate><PartnerOperationsPage view="orders" /></PortalGate></Route>
+            <Route path="/wash-orders"><PortalGate><OrdersPage /></PortalGate></Route>
             <Route path="/partner-finance"><PortalGate partnerOnly><PartnerOperationsPage view="finance" /></PortalGate></Route>
             <Route path="/services-pricing"><PortalGate partnerOnly><LocationSetupPage initialTab="services" /></PortalGate></Route>
             <Route path="/partner-modules/customer-vehicle"><PortalGate partnerOnly><PartnerCustomerVehiclePage /></PortalGate></Route>

@@ -272,7 +272,7 @@ async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typ
       if (transaction.transactionType === "payment" && amount > 0) totals.grossCollected += amount;
       else if (transaction.transactionType === "refund") totals.refunds += Math.abs(amount);
       else if (transaction.transactionType === "adjustment") totals.adjustments += amount;
-      else if (transaction.transactionType === "corporate_credit") totals.receivables += Math.abs(amount);
+      else if (transaction.transactionType === "corporate_credit") totals.receivables += amount;
       totals.netCollected = totals.grossCollected - totals.refunds + totals.adjustments;
     };
     apply(branchFinance);
