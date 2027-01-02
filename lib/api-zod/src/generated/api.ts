@@ -4125,6 +4125,583 @@ export const GetDeviceMonitorResponse = zod.object({
 
 
 /**
+ * @summary Operations of the network in a period
+ */
+export const GetNetworkReportQueryParams = zod.object({
+  "from": zod.date().optional(),
+  "to": zod.date().optional(),
+  "regionId": zod.coerce.string().uuid().optional(),
+  "partnerId": zod.coerce.string().uuid().optional(),
+  "branchId": zod.coerce.number().optional()
+})
+
+export const GetNetworkReportResponse = zod.object({
+  "from": zod.coerce.date(),
+  "to": zod.coerce.date(),
+  "overview": zod.object({
+  "partners": zod.number(),
+  "activePartners": zod.number(),
+  "stations": zod.object({
+  "total": zod.number(),
+  "operating": zod.number(),
+  "offline": zod.number(),
+  "inactive": zod.number()
+}),
+  "kiosks": zod.object({
+  "total": zod.number(),
+  "online": zod.number(),
+  "offline": zod.number()
+}),
+  "machines": zod.object({
+  "total": zod.number(),
+  "online": zod.number(),
+  "offline": zod.number()
+})
+}),
+  "total": zod.object({
+  "washes": zod.number(),
+  "value": zod.number(),
+  "discount": zod.number(),
+  "netCollected": zod.number(),
+  "refunds": zod.number(),
+  "waitSeconds": zod.number().nullable(),
+  "serviceSeconds": zod.number().nullable(),
+  "newCustomers": zod.number(),
+  "returningCustomers": zod.number(),
+  "utilizationPercent": zod.number().nullable(),
+  "downtimePercent": zod.number().nullable()
+}),
+  "vehicles": zod.array(zod.object({
+  "group": zod.enum(['two_wheel', 'four_wheel', 'other', 'unknown']),
+  "typeCode": zod.string().nullable(),
+  "typeName": zod.string().nullable(),
+  "washes": zod.number(),
+  "value": zod.number()
+})),
+  "services": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "washes": zod.number(),
+  "value": zod.number()
+})),
+  "payments": zod.array(zod.object({
+  "status": zod.enum(['pending', 'processing', 'paid', 'failed', 'refunded', 'partially_refunded']),
+  "orders": zod.number(),
+  "amount": zod.number()
+})),
+  "partners": zod.array(zod.object({
+  "partnerId": zod.string().uuid().nullable(),
+  "name": zod.string(),
+  "stations": zod.number(),
+  "operations": zod.object({
+  "washes": zod.number(),
+  "value": zod.number(),
+  "discount": zod.number(),
+  "netCollected": zod.number(),
+  "refunds": zod.number(),
+  "waitSeconds": zod.number().nullable(),
+  "serviceSeconds": zod.number().nullable(),
+  "newCustomers": zod.number(),
+  "returningCustomers": zod.number(),
+  "utilizationPercent": zod.number().nullable(),
+  "downtimePercent": zod.number().nullable()
+})
+})),
+  "stations": zod.array(zod.object({
+  "branchId": zod.number(),
+  "locationId": zod.string().uuid().nullable(),
+  "name": zod.string(),
+  "partnerId": zod.string().uuid().nullable(),
+  "partnerName": zod.string().nullable(),
+  "state": zod.enum(['operating', 'offline', 'inactive']),
+  "operations": zod.object({
+  "washes": zod.number(),
+  "value": zod.number(),
+  "discount": zod.number(),
+  "netCollected": zod.number(),
+  "refunds": zod.number(),
+  "waitSeconds": zod.number().nullable(),
+  "serviceSeconds": zod.number().nullable(),
+  "newCustomers": zod.number(),
+  "returningCustomers": zod.number(),
+  "utilizationPercent": zod.number().nullable(),
+  "downtimePercent": zod.number().nullable()
+})
+}))
+})
+
+
+/**
+ * @summary Kiosks and gateways that are offline or behind
+ */
+export const GetNetworkSyncResponse = zod.object({
+  "devices": zod.array(zod.object({
+  "deviceId": zod.number(),
+  "name": zod.string(),
+  "kind": zod.enum(['kiosk', 'gateway', 'machine', 'camera', 'other']),
+  "locationId": zod.string().uuid().nullable(),
+  "locationName": zod.string(),
+  "partnerName": zod.string().nullable(),
+  "status": zod.string(),
+  "lastSeenAt": zod.coerce.date().nullable(),
+  "outboxPending": zod.number().nullable(),
+  "sync": zod.enum(['synced', 'behind', 'unknown', 'offline']),
+  "behindSince": zod.coerce.date().nullable(),
+  "releaseVersion": zod.number().nullable(),
+  "releaseStatus": zod.union([zod.enum(['pending', 'sent', 'applied', 'failed', 'skipped', 'superseded', 'cancelled']),zod.null()]),
+  "releaseMessage": zod.string()
+})),
+  "stations": zod.number(),
+  "stationsBehind": zod.number(),
+  "stationsOffline": zod.number()
+})
+
+
+/**
+ * @summary Configuration releases
+ */
+export const listConfigReleasesResponseSettingsKioskWelcomeMax = 80;
+
+export const listConfigReleasesResponseSettingsKioskNoticeMax = 160;
+
+export const listConfigReleasesResponseSettingsKioskIdleSecondsMin = 30;
+export const listConfigReleasesResponseSettingsKioskIdleSecondsMax = 300;
+
+export const listConfigReleasesResponseSettingsKioskQrExpiresSecondsMin = 60;
+export const listConfigReleasesResponseSettingsKioskQrExpiresSecondsMax = 900;
+
+export const listConfigReleasesResponseSettingsGatewayStatusSecondsMin = 5;
+export const listConfigReleasesResponseSettingsGatewayStatusSecondsMax = 30;
+
+export const listConfigReleasesResponseSettingsGatewayCommandSecondsMax = 15;
+
+
+
+export const ListConfigReleasesResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "version": zod.number(),
+  "name": zod.string(),
+  "notes": zod.string(),
+  "settings": zod.object({
+  "kiosk": zod.object({
+  "welcome": zod.string().max(listConfigReleasesResponseSettingsKioskWelcomeMax).optional(),
+  "notice": zod.string().max(listConfigReleasesResponseSettingsKioskNoticeMax).optional(),
+  "idleSeconds": zod.number().min(listConfigReleasesResponseSettingsKioskIdleSecondsMin).max(listConfigReleasesResponseSettingsKioskIdleSecondsMax).optional(),
+  "qrExpiresSeconds": zod.number().min(listConfigReleasesResponseSettingsKioskQrExpiresSecondsMin).max(listConfigReleasesResponseSettingsKioskQrExpiresSecondsMax).optional(),
+  "disabledMethods": zod.array(zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay', 'cash'])).optional()
+}).optional(),
+  "gateway": zod.object({
+  "statusSeconds": zod.number().min(listConfigReleasesResponseSettingsGatewayStatusSecondsMin).max(listConfigReleasesResponseSettingsGatewayStatusSecondsMax).optional(),
+  "commandSeconds": zod.number().min(1).max(listConfigReleasesResponseSettingsGatewayCommandSecondsMax).optional()
+}).optional()
+}),
+  "target": zod.object({
+  "scope": zod.enum(['network', 'partners', 'stations']),
+  "partnerIds": zod.array(zod.string().uuid()),
+  "locationIds": zod.array(zod.string().uuid())
+}),
+  "status": zod.enum(['draft', 'published', 'cancelled']),
+  "createdAt": zod.coerce.date(),
+  "createdByName": zod.string().nullable(),
+  "publishedAt": zod.coerce.date().nullable(),
+  "publishedByName": zod.string().nullable(),
+  "counts": zod.object({
+  "total": zod.number(),
+  "applied": zod.number(),
+  "waiting": zod.number(),
+  "failed": zod.number(),
+  "skipped": zod.number()
+})
+})
+export const ListConfigReleasesResponse = zod.array(ListConfigReleasesResponseItem)
+
+
+/**
+ * @summary Create a draft release
+ */
+export const createConfigReleaseBodyNameMax = 120;
+
+export const createConfigReleaseBodyNotesMax = 1000;
+
+export const createConfigReleaseBodySettingsKioskWelcomeMax = 80;
+
+export const createConfigReleaseBodySettingsKioskNoticeMax = 160;
+
+export const createConfigReleaseBodySettingsKioskIdleSecondsMin = 30;
+export const createConfigReleaseBodySettingsKioskIdleSecondsMax = 300;
+
+export const createConfigReleaseBodySettingsKioskQrExpiresSecondsMin = 60;
+export const createConfigReleaseBodySettingsKioskQrExpiresSecondsMax = 900;
+
+export const createConfigReleaseBodySettingsGatewayStatusSecondsMin = 5;
+export const createConfigReleaseBodySettingsGatewayStatusSecondsMax = 30;
+
+export const createConfigReleaseBodySettingsGatewayCommandSecondsMax = 15;
+
+
+
+export const CreateConfigReleaseBody = zod.object({
+  "name": zod.string().min(1).max(createConfigReleaseBodyNameMax),
+  "notes": zod.string().max(createConfigReleaseBodyNotesMax),
+  "settings": zod.object({
+  "kiosk": zod.object({
+  "welcome": zod.string().max(createConfigReleaseBodySettingsKioskWelcomeMax).optional(),
+  "notice": zod.string().max(createConfigReleaseBodySettingsKioskNoticeMax).optional(),
+  "idleSeconds": zod.number().min(createConfigReleaseBodySettingsKioskIdleSecondsMin).max(createConfigReleaseBodySettingsKioskIdleSecondsMax).optional(),
+  "qrExpiresSeconds": zod.number().min(createConfigReleaseBodySettingsKioskQrExpiresSecondsMin).max(createConfigReleaseBodySettingsKioskQrExpiresSecondsMax).optional(),
+  "disabledMethods": zod.array(zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay', 'cash'])).optional()
+}).optional(),
+  "gateway": zod.object({
+  "statusSeconds": zod.number().min(createConfigReleaseBodySettingsGatewayStatusSecondsMin).max(createConfigReleaseBodySettingsGatewayStatusSecondsMax).optional(),
+  "commandSeconds": zod.number().min(1).max(createConfigReleaseBodySettingsGatewayCommandSecondsMax).optional()
+}).optional()
+}),
+  "target": zod.object({
+  "scope": zod.enum(['network', 'partners', 'stations']),
+  "partnerIds": zod.array(zod.string().uuid()),
+  "locationIds": zod.array(zod.string().uuid())
+})
+})
+
+
+/**
+ * @summary One release with its devices. A draft shows the compatibility check
+ */
+export const GetConfigReleaseParams = zod.object({
+  "releaseId": zod.coerce.string().uuid()
+})
+
+export const getConfigReleaseResponseReleaseSettingsKioskWelcomeMax = 80;
+
+export const getConfigReleaseResponseReleaseSettingsKioskNoticeMax = 160;
+
+export const getConfigReleaseResponseReleaseSettingsKioskIdleSecondsMin = 30;
+export const getConfigReleaseResponseReleaseSettingsKioskIdleSecondsMax = 300;
+
+export const getConfigReleaseResponseReleaseSettingsKioskQrExpiresSecondsMin = 60;
+export const getConfigReleaseResponseReleaseSettingsKioskQrExpiresSecondsMax = 900;
+
+export const getConfigReleaseResponseReleaseSettingsGatewayStatusSecondsMin = 5;
+export const getConfigReleaseResponseReleaseSettingsGatewayStatusSecondsMax = 30;
+
+export const getConfigReleaseResponseReleaseSettingsGatewayCommandSecondsMax = 15;
+
+
+
+export const GetConfigReleaseResponse = zod.object({
+  "release": zod.object({
+  "id": zod.string().uuid(),
+  "version": zod.number(),
+  "name": zod.string(),
+  "notes": zod.string(),
+  "settings": zod.object({
+  "kiosk": zod.object({
+  "welcome": zod.string().max(getConfigReleaseResponseReleaseSettingsKioskWelcomeMax).optional(),
+  "notice": zod.string().max(getConfigReleaseResponseReleaseSettingsKioskNoticeMax).optional(),
+  "idleSeconds": zod.number().min(getConfigReleaseResponseReleaseSettingsKioskIdleSecondsMin).max(getConfigReleaseResponseReleaseSettingsKioskIdleSecondsMax).optional(),
+  "qrExpiresSeconds": zod.number().min(getConfigReleaseResponseReleaseSettingsKioskQrExpiresSecondsMin).max(getConfigReleaseResponseReleaseSettingsKioskQrExpiresSecondsMax).optional(),
+  "disabledMethods": zod.array(zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay', 'cash'])).optional()
+}).optional(),
+  "gateway": zod.object({
+  "statusSeconds": zod.number().min(getConfigReleaseResponseReleaseSettingsGatewayStatusSecondsMin).max(getConfigReleaseResponseReleaseSettingsGatewayStatusSecondsMax).optional(),
+  "commandSeconds": zod.number().min(1).max(getConfigReleaseResponseReleaseSettingsGatewayCommandSecondsMax).optional()
+}).optional()
+}),
+  "target": zod.object({
+  "scope": zod.enum(['network', 'partners', 'stations']),
+  "partnerIds": zod.array(zod.string().uuid()),
+  "locationIds": zod.array(zod.string().uuid())
+}),
+  "status": zod.enum(['draft', 'published', 'cancelled']),
+  "createdAt": zod.coerce.date(),
+  "createdByName": zod.string().nullable(),
+  "publishedAt": zod.coerce.date().nullable(),
+  "publishedByName": zod.string().nullable(),
+  "counts": zod.object({
+  "total": zod.number(),
+  "applied": zod.number(),
+  "waiting": zod.number(),
+  "failed": zod.number(),
+  "skipped": zod.number()
+})
+}),
+  "devices": zod.array(zod.object({
+  "deviceId": zod.number(),
+  "name": zod.string(),
+  "kind": zod.enum(['kiosk', 'gateway']),
+  "locationName": zod.string(),
+  "partnerName": zod.string().nullable(),
+  "online": zod.boolean(),
+  "status": zod.union([zod.enum(['pending', 'sent', 'applied', 'failed', 'skipped', 'superseded', 'cancelled']),zod.null()]),
+  "compatible": zod.boolean(),
+  "message": zod.string(),
+  "sentAt": zod.coerce.date().nullable(),
+  "appliedAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
+ * @summary Change a draft
+ */
+export const UpdateConfigReleaseParams = zod.object({
+  "releaseId": zod.coerce.string().uuid()
+})
+
+export const updateConfigReleaseBodyNameMax = 120;
+
+export const updateConfigReleaseBodyNotesMax = 1000;
+
+export const updateConfigReleaseBodySettingsKioskWelcomeMax = 80;
+
+export const updateConfigReleaseBodySettingsKioskNoticeMax = 160;
+
+export const updateConfigReleaseBodySettingsKioskIdleSecondsMin = 30;
+export const updateConfigReleaseBodySettingsKioskIdleSecondsMax = 300;
+
+export const updateConfigReleaseBodySettingsKioskQrExpiresSecondsMin = 60;
+export const updateConfigReleaseBodySettingsKioskQrExpiresSecondsMax = 900;
+
+export const updateConfigReleaseBodySettingsGatewayStatusSecondsMin = 5;
+export const updateConfigReleaseBodySettingsGatewayStatusSecondsMax = 30;
+
+export const updateConfigReleaseBodySettingsGatewayCommandSecondsMax = 15;
+
+
+
+export const UpdateConfigReleaseBody = zod.object({
+  "name": zod.string().min(1).max(updateConfigReleaseBodyNameMax),
+  "notes": zod.string().max(updateConfigReleaseBodyNotesMax),
+  "settings": zod.object({
+  "kiosk": zod.object({
+  "welcome": zod.string().max(updateConfigReleaseBodySettingsKioskWelcomeMax).optional(),
+  "notice": zod.string().max(updateConfigReleaseBodySettingsKioskNoticeMax).optional(),
+  "idleSeconds": zod.number().min(updateConfigReleaseBodySettingsKioskIdleSecondsMin).max(updateConfigReleaseBodySettingsKioskIdleSecondsMax).optional(),
+  "qrExpiresSeconds": zod.number().min(updateConfigReleaseBodySettingsKioskQrExpiresSecondsMin).max(updateConfigReleaseBodySettingsKioskQrExpiresSecondsMax).optional(),
+  "disabledMethods": zod.array(zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay', 'cash'])).optional()
+}).optional(),
+  "gateway": zod.object({
+  "statusSeconds": zod.number().min(updateConfigReleaseBodySettingsGatewayStatusSecondsMin).max(updateConfigReleaseBodySettingsGatewayStatusSecondsMax).optional(),
+  "commandSeconds": zod.number().min(1).max(updateConfigReleaseBodySettingsGatewayCommandSecondsMax).optional()
+}).optional()
+}),
+  "target": zod.object({
+  "scope": zod.enum(['network', 'partners', 'stations']),
+  "partnerIds": zod.array(zod.string().uuid()),
+  "locationIds": zod.array(zod.string().uuid())
+})
+})
+
+export const updateConfigReleaseResponseSettingsKioskWelcomeMax = 80;
+
+export const updateConfigReleaseResponseSettingsKioskNoticeMax = 160;
+
+export const updateConfigReleaseResponseSettingsKioskIdleSecondsMin = 30;
+export const updateConfigReleaseResponseSettingsKioskIdleSecondsMax = 300;
+
+export const updateConfigReleaseResponseSettingsKioskQrExpiresSecondsMin = 60;
+export const updateConfigReleaseResponseSettingsKioskQrExpiresSecondsMax = 900;
+
+export const updateConfigReleaseResponseSettingsGatewayStatusSecondsMin = 5;
+export const updateConfigReleaseResponseSettingsGatewayStatusSecondsMax = 30;
+
+export const updateConfigReleaseResponseSettingsGatewayCommandSecondsMax = 15;
+
+
+
+export const UpdateConfigReleaseResponse = zod.object({
+  "id": zod.string().uuid(),
+  "version": zod.number(),
+  "name": zod.string(),
+  "notes": zod.string(),
+  "settings": zod.object({
+  "kiosk": zod.object({
+  "welcome": zod.string().max(updateConfigReleaseResponseSettingsKioskWelcomeMax).optional(),
+  "notice": zod.string().max(updateConfigReleaseResponseSettingsKioskNoticeMax).optional(),
+  "idleSeconds": zod.number().min(updateConfigReleaseResponseSettingsKioskIdleSecondsMin).max(updateConfigReleaseResponseSettingsKioskIdleSecondsMax).optional(),
+  "qrExpiresSeconds": zod.number().min(updateConfigReleaseResponseSettingsKioskQrExpiresSecondsMin).max(updateConfigReleaseResponseSettingsKioskQrExpiresSecondsMax).optional(),
+  "disabledMethods": zod.array(zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay', 'cash'])).optional()
+}).optional(),
+  "gateway": zod.object({
+  "statusSeconds": zod.number().min(updateConfigReleaseResponseSettingsGatewayStatusSecondsMin).max(updateConfigReleaseResponseSettingsGatewayStatusSecondsMax).optional(),
+  "commandSeconds": zod.number().min(1).max(updateConfigReleaseResponseSettingsGatewayCommandSecondsMax).optional()
+}).optional()
+}),
+  "target": zod.object({
+  "scope": zod.enum(['network', 'partners', 'stations']),
+  "partnerIds": zod.array(zod.string().uuid()),
+  "locationIds": zod.array(zod.string().uuid())
+}),
+  "status": zod.enum(['draft', 'published', 'cancelled']),
+  "createdAt": zod.coerce.date(),
+  "createdByName": zod.string().nullable(),
+  "publishedAt": zod.coerce.date().nullable(),
+  "publishedByName": zod.string().nullable(),
+  "counts": zod.object({
+  "total": zod.number(),
+  "applied": zod.number(),
+  "waiting": zod.number(),
+  "failed": zod.number(),
+  "skipped": zod.number()
+})
+})
+
+
+/**
+ * @summary Publish a draft to its devices
+ */
+export const PublishConfigReleaseParams = zod.object({
+  "releaseId": zod.coerce.string().uuid()
+})
+
+export const publishConfigReleaseResponseReleaseSettingsKioskWelcomeMax = 80;
+
+export const publishConfigReleaseResponseReleaseSettingsKioskNoticeMax = 160;
+
+export const publishConfigReleaseResponseReleaseSettingsKioskIdleSecondsMin = 30;
+export const publishConfigReleaseResponseReleaseSettingsKioskIdleSecondsMax = 300;
+
+export const publishConfigReleaseResponseReleaseSettingsKioskQrExpiresSecondsMin = 60;
+export const publishConfigReleaseResponseReleaseSettingsKioskQrExpiresSecondsMax = 900;
+
+export const publishConfigReleaseResponseReleaseSettingsGatewayStatusSecondsMin = 5;
+export const publishConfigReleaseResponseReleaseSettingsGatewayStatusSecondsMax = 30;
+
+export const publishConfigReleaseResponseReleaseSettingsGatewayCommandSecondsMax = 15;
+
+
+
+export const PublishConfigReleaseResponse = zod.object({
+  "release": zod.object({
+  "id": zod.string().uuid(),
+  "version": zod.number(),
+  "name": zod.string(),
+  "notes": zod.string(),
+  "settings": zod.object({
+  "kiosk": zod.object({
+  "welcome": zod.string().max(publishConfigReleaseResponseReleaseSettingsKioskWelcomeMax).optional(),
+  "notice": zod.string().max(publishConfigReleaseResponseReleaseSettingsKioskNoticeMax).optional(),
+  "idleSeconds": zod.number().min(publishConfigReleaseResponseReleaseSettingsKioskIdleSecondsMin).max(publishConfigReleaseResponseReleaseSettingsKioskIdleSecondsMax).optional(),
+  "qrExpiresSeconds": zod.number().min(publishConfigReleaseResponseReleaseSettingsKioskQrExpiresSecondsMin).max(publishConfigReleaseResponseReleaseSettingsKioskQrExpiresSecondsMax).optional(),
+  "disabledMethods": zod.array(zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay', 'cash'])).optional()
+}).optional(),
+  "gateway": zod.object({
+  "statusSeconds": zod.number().min(publishConfigReleaseResponseReleaseSettingsGatewayStatusSecondsMin).max(publishConfigReleaseResponseReleaseSettingsGatewayStatusSecondsMax).optional(),
+  "commandSeconds": zod.number().min(1).max(publishConfigReleaseResponseReleaseSettingsGatewayCommandSecondsMax).optional()
+}).optional()
+}),
+  "target": zod.object({
+  "scope": zod.enum(['network', 'partners', 'stations']),
+  "partnerIds": zod.array(zod.string().uuid()),
+  "locationIds": zod.array(zod.string().uuid())
+}),
+  "status": zod.enum(['draft', 'published', 'cancelled']),
+  "createdAt": zod.coerce.date(),
+  "createdByName": zod.string().nullable(),
+  "publishedAt": zod.coerce.date().nullable(),
+  "publishedByName": zod.string().nullable(),
+  "counts": zod.object({
+  "total": zod.number(),
+  "applied": zod.number(),
+  "waiting": zod.number(),
+  "failed": zod.number(),
+  "skipped": zod.number()
+})
+}),
+  "devices": zod.array(zod.object({
+  "deviceId": zod.number(),
+  "name": zod.string(),
+  "kind": zod.enum(['kiosk', 'gateway']),
+  "locationName": zod.string(),
+  "partnerName": zod.string().nullable(),
+  "online": zod.boolean(),
+  "status": zod.union([zod.enum(['pending', 'sent', 'applied', 'failed', 'skipped', 'superseded', 'cancelled']),zod.null()]),
+  "compatible": zod.boolean(),
+  "message": zod.string(),
+  "sentAt": zod.coerce.date().nullable(),
+  "appliedAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
+ * @summary Stop a release for the devices that have not received it
+ */
+export const CancelConfigReleaseParams = zod.object({
+  "releaseId": zod.coerce.string().uuid()
+})
+
+export const cancelConfigReleaseResponseReleaseSettingsKioskWelcomeMax = 80;
+
+export const cancelConfigReleaseResponseReleaseSettingsKioskNoticeMax = 160;
+
+export const cancelConfigReleaseResponseReleaseSettingsKioskIdleSecondsMin = 30;
+export const cancelConfigReleaseResponseReleaseSettingsKioskIdleSecondsMax = 300;
+
+export const cancelConfigReleaseResponseReleaseSettingsKioskQrExpiresSecondsMin = 60;
+export const cancelConfigReleaseResponseReleaseSettingsKioskQrExpiresSecondsMax = 900;
+
+export const cancelConfigReleaseResponseReleaseSettingsGatewayStatusSecondsMin = 5;
+export const cancelConfigReleaseResponseReleaseSettingsGatewayStatusSecondsMax = 30;
+
+export const cancelConfigReleaseResponseReleaseSettingsGatewayCommandSecondsMax = 15;
+
+
+
+export const CancelConfigReleaseResponse = zod.object({
+  "release": zod.object({
+  "id": zod.string().uuid(),
+  "version": zod.number(),
+  "name": zod.string(),
+  "notes": zod.string(),
+  "settings": zod.object({
+  "kiosk": zod.object({
+  "welcome": zod.string().max(cancelConfigReleaseResponseReleaseSettingsKioskWelcomeMax).optional(),
+  "notice": zod.string().max(cancelConfigReleaseResponseReleaseSettingsKioskNoticeMax).optional(),
+  "idleSeconds": zod.number().min(cancelConfigReleaseResponseReleaseSettingsKioskIdleSecondsMin).max(cancelConfigReleaseResponseReleaseSettingsKioskIdleSecondsMax).optional(),
+  "qrExpiresSeconds": zod.number().min(cancelConfigReleaseResponseReleaseSettingsKioskQrExpiresSecondsMin).max(cancelConfigReleaseResponseReleaseSettingsKioskQrExpiresSecondsMax).optional(),
+  "disabledMethods": zod.array(zod.enum(['vietqr', 'momo', 'zalopay', 'vnpay', 'cash'])).optional()
+}).optional(),
+  "gateway": zod.object({
+  "statusSeconds": zod.number().min(cancelConfigReleaseResponseReleaseSettingsGatewayStatusSecondsMin).max(cancelConfigReleaseResponseReleaseSettingsGatewayStatusSecondsMax).optional(),
+  "commandSeconds": zod.number().min(1).max(cancelConfigReleaseResponseReleaseSettingsGatewayCommandSecondsMax).optional()
+}).optional()
+}),
+  "target": zod.object({
+  "scope": zod.enum(['network', 'partners', 'stations']),
+  "partnerIds": zod.array(zod.string().uuid()),
+  "locationIds": zod.array(zod.string().uuid())
+}),
+  "status": zod.enum(['draft', 'published', 'cancelled']),
+  "createdAt": zod.coerce.date(),
+  "createdByName": zod.string().nullable(),
+  "publishedAt": zod.coerce.date().nullable(),
+  "publishedByName": zod.string().nullable(),
+  "counts": zod.object({
+  "total": zod.number(),
+  "applied": zod.number(),
+  "waiting": zod.number(),
+  "failed": zod.number(),
+  "skipped": zod.number()
+})
+}),
+  "devices": zod.array(zod.object({
+  "deviceId": zod.number(),
+  "name": zod.string(),
+  "kind": zod.enum(['kiosk', 'gateway']),
+  "locationName": zod.string(),
+  "partnerName": zod.string().nullable(),
+  "online": zod.boolean(),
+  "status": zod.union([zod.enum(['pending', 'sent', 'applied', 'failed', 'skipped', 'superseded', 'cancelled']),zod.null()]),
+  "compatible": zod.boolean(),
+  "message": zod.string(),
+  "sentAt": zod.coerce.date().nullable(),
+  "appliedAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
  * @summary List the services partners may offer
  */
 export const ListPartnerServiceAuthorizationsQueryParams = zod.object({
@@ -18716,6 +19293,10 @@ export const deviceHeartbeatBodyUptimeSecondsMin = 0;
 
 export const deviceHeartbeatBodyOutboxPendingMin = 0;
 
+export const deviceHeartbeatBodyAppliedConfigVersionMax = 64;
+
+export const deviceHeartbeatBodyConfigErrorMax = 300;
+
 
 
 export const DeviceHeartbeatBody = zod.object({
@@ -18726,6 +19307,8 @@ export const DeviceHeartbeatBody = zod.object({
   "firmwareVersion": zod.string().max(deviceHeartbeatBodyFirmwareVersionMax).optional(),
   "uptimeSeconds": zod.number().min(deviceHeartbeatBodyUptimeSecondsMin).optional(),
   "outboxPending": zod.number().min(deviceHeartbeatBodyOutboxPendingMin).optional(),
+  "appliedConfigVersion": zod.string().max(deviceHeartbeatBodyAppliedConfigVersionMax).optional().describe('Version of the configuration the device is running now'),
+  "configError": zod.string().max(deviceHeartbeatBodyConfigErrorMax).nullish().describe('Why the newest configuration could not be applied'),
   "metrics": zod.record(zod.string(), zod.unknown()).optional(),
   "sentAt": zod.coerce.date().optional()
 })

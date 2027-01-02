@@ -58,6 +58,7 @@ import { bankLabel, readBankQr, transferContentForVisit, vietQrImageUrl, vietQrP
 import { parseDeviceToken, secretMatches } from "../lib/deviceTokens";
 import { decryptDeviceSecret } from "../lib/deviceSecrets";
 import { applyStatusReports, gatewayDevices, simulatorEnabled, takeStationCommands } from "../lib/deviceGateway";
+import { deliverRelease, recordSync } from "../lib/configReleases";
 import { gatewayStation, recordConnectionTest, stationResources } from "../lib/stationResources";
 import { siteCanOperate } from "../lib/siteLaunchApproval";
 import { syncSiteOperationServices } from "../lib/siteOperationServices";
@@ -422,7 +423,9 @@ export async function loadDeviceContext(device: Device): Promise<DeviceContext> 
   else if (!await siteOperating(location.id)) reason = "SITE_NOT_OPERATING";
   const methods: PaymentMethodCode[] = [...(bank ? ["vietqr" as const] : []), ...walletMethods, ...(cashEnabled ? ["cash" as const] : [])];
   const versionSource = JSON.stringify({
-    packages, bank, methods, reason, qr: settings.qrExpiresSeconds, bay: bay?.id, cfg: device.updatedAt, washModel,
+    packages, bank, methods, reason, qr: settings.qrExpiresSeconds, bay: bay && [bay.id, bay.bayCode, bay.bayName, bay.status], washModel,
+    // Not updatedAt: every heartbeat changes that, and the kiosk would reload for nothing.
+    device: [device.manufacturer, device.model, device.configuration], site: location && [location.locationName, location.contactPhone],
     workflows: workflows.map((workflow) => [workflow.code, workflow.version, workflow.isDefault, workflow.stages.map((stage) => stage.targetSeconds)]),
     cash: settings.cash,
     ownerInfo: settings.ownerInfo,
@@ -810,13 +813,17 @@ deviceRouter.post("/heartbeat", async (req, res): Promise<void> => {
       source: "device",
     });
   }
+  // A release waits until the customer at this kiosk is done.
+  const busy = body.status === "busy" || body.currentVisitId != null;
+  const changed = await deliverRelease(device.id, busy);
   const cached = heartbeatCache.get(device.id);
-  let summary = cached && cached.expiresAt > Date.now() ? cached : null;
+  let summary = cached && !changed && cached.expiresAt > Date.now() && (body.appliedConfigVersion ?? cached.configVersion) === cached.configVersion ? cached : null;
   if (!summary) {
-    const context = await loadDeviceContext({ ...device, status: nextStatus });
+    const context = await loadDeviceContext({ ...(changed ?? device), status: nextStatus });
     summary = { configVersion: context.configVersion, saleEnabled: context.saleEnabled, expiresAt: Date.now() + 30_000 };
     heartbeatCache.set(device.id, summary);
   }
+  await recordSync(device, { expected: summary.configVersion, applied: body.appliedConfigVersion, error: changed ? null : body.configError, outboxPending: body.outboxPending ?? 0, busy });
   const [pending] = await db.select({ count: sql<number>`count(*)::int` }).from(machineCommandsTable).where(and(
     eq(machineCommandsTable.deviceId, device.id),
     eq(machineCommandsTable.status, "queued"),

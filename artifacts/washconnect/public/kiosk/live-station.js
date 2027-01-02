@@ -85,7 +85,14 @@
     alert() {}
 
     // ---------- Cấu hình ----------
-    async loadConfig() { const c = await this.api('GET', '/config'); this.applyConfig(c); if (this.shared) await this.watchBoard().catch(() => {}); return c; }
+    async loadConfig() {
+      const c = await this.api('GET', '/config'), old = this.cfgNow;
+      try { this.applyConfig(c); this.cfgError = ''; } catch (e) {                                      // Cấu hình mới không dùng được: quay lại bản cũ và báo về
+        this.cfgError = ('Kiosk không dùng được cấu hình mới: ' + (e && e.message || e)).slice(0, 300);
+        if (!old) throw e;
+        this.cfgNow = null; this.applyConfig(old); return old;
+      }
+      if (this.shared) await this.watchBoard().catch(() => {}); return c; }
     applyConfig(c) {
       const S = this.S, first = !this.cfgNow, changed = !first && this.cfgNow.configVersion !== c.configVersion; this.cfgNow = c;
       const shared = !!c.station && c.station.mode === 'shared'; S.model = shared ? 2 : 1;
@@ -368,9 +375,9 @@
     // ---------- Báo về Washconnect ----------
     async heartbeat() {
       const m = this.m, o = this.orderOf(this.k.sid), state = this.shared ? 'ready' : m.status === 'error' ? 'error' : m.status === 'washing' ? 'washing' : m.status === 'called' ? 'positioning' : 'ready';
-      const r = await this.api('POST', '/heartbeat', { status: state === 'error' ? 'error' : state === 'ready' ? 'online' : 'busy', machineState: state, currentVisitId: (o && o.visit) || null, softwareVersion: LiveStation.VERSION, outboxPending: this.S.outbox.length });
+      const r = await this.api('POST', '/heartbeat', { status: state === 'error' ? 'error' : state === 'ready' ? 'online' : 'busy', machineState: state, currentVisitId: (o && o.visit) || null, softwareVersion: LiveStation.VERSION, outboxPending: this.S.outbox.length, appliedConfigVersion: this.cfgNow ? this.cfgNow.configVersion : undefined, configError: this.cfgError || null });
       this.beatAt = this.S.clock; if (r.pendingCommands) await this.commands();
-      if (!this.cfgNow || r.configVersion !== this.cfgNow.configVersion) await this.loadConfig();
+      if (!this.cfgNow || (r.configVersion !== this.cfgNow.configVersion && this.k.step === 'welcome')) await this.loadConfig();   // Khách đang giao dịch hoặc xe đang rửa thì giữ cấu hình cũ tới khi xong
       return r;
     }
     async commands() {
@@ -390,7 +397,7 @@
       k.err = '';
     }
   }
-  LiveStation.VERSION = 'kiosk-web 1.5.0';
+  LiveStation.VERSION = 'kiosk-web 1.6.0';
   LiveStation.blank = blank;
   if (typeof module !== 'undefined' && module.exports) module.exports = LiveStation; else root.LiveStation = LiveStation;
 })(typeof window !== 'undefined' ? window : globalThis);

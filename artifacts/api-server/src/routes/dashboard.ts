@@ -68,7 +68,7 @@ const VIETNAM_OFFSET_MS = 7 * 60 * 60 * 1000;
 /** Calendar day in Viet Nam of a moment. */
 const vietnamDay = (value: Date) => dateString(new Date(value.getTime() + VIETNAM_OFFSET_MS));
 
-function toReportQuery(input: Record<string, unknown>) {
+export function toReportQuery(input: Record<string, unknown>) {
   const query = GetNationwideBiQueryParams.safeParse({
     ...input,
     from: input.from == null ? undefined : new Date(String(input.from)),
@@ -101,7 +101,7 @@ function toReportQuery(input: Record<string, unknown>) {
   } as const;
 }
 
-async function visibleBranches(context: AccessContext): Promise<BranchMetadata[]> {
+export async function visibleBranches(context: AccessContext): Promise<BranchMetadata[]> {
   const rows = await db.select({
     branchId: branchesTable.id,
     branchName: branchesTable.name,
@@ -119,7 +119,7 @@ async function visibleBranches(context: AccessContext): Promise<BranchMetadata[]
   return rows.filter((row) => hasBranchPermission(context, row.branchId, "reports.read"));
 }
 
-async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typeof toReportQuery>["value"]>) {
+export async function buildBi(context: AccessContext, range: NonNullable<ReturnType<typeof toReportQuery>["value"]>) {
   const allBranches = await visibleBranches(context);
   const branches = allBranches.filter((branch) =>
     (!range.regionId || branch.regionId === range.regionId) &&
@@ -531,6 +531,8 @@ async function stationAlerts(context: AccessContext) {
       const since = down.map((device) => device.lastOnline ?? device.updatedAt).reduce((latest, at) => (at > latest ? at : latest));
       add("error", `${names.join(", ")}${down.length > 3 ? ` và ${down.length - 3} thiết bị khác` : ""} ${words}`, since);
     }
+    const behind = devices.filter((item) => item.branchId === branch.branchId && item.status !== "offline" && item.syncState?.behindSince && Date.now() - new Date(item.syncState.behindSince).getTime() > 10 * 60_000);
+    if (behind.length) add("warning", `${behind.length} thiết bị chưa dùng cấu hình mới nhất`, behind[0]!.syncState!.behindSince!);
     for (const row of credits.filter((item) => item.branchId === branch.branchId)) {
       add("warning", `${row.count} khoản tiền của khách chờ trả lại hoặc rửa bù, tổng ${Math.round(Number(row.total)).toLocaleString("vi-VN")} đ`, row.at);
     }

@@ -45,6 +45,9 @@ import type {
   BusinessModel,
   BusinessModelUpdateInput,
   ChemicalLevel,
+  ConfigRelease,
+  ConfigReleaseDetail,
+  ConfigReleaseInput,
   Country,
   CountryCreateInput,
   CountryUpdateInput,
@@ -181,6 +184,7 @@ import type {
   GetDeviceMonitorParams,
   GetEffectiveWashWorkflowsParams,
   GetNationwideBiParams,
+  GetNetworkReportParams,
   GetOperationLocationContextParams,
   GetOperationShiftParams,
   GetStationParams,
@@ -277,6 +281,8 @@ import type {
   MembershipUpdate,
   ModeInput,
   NationwideBi,
+  NetworkReport,
+  NetworkSync,
   OperationAdjustmentInput,
   OperationLocationContext,
   OperationOrderInput,
@@ -7304,6 +7310,604 @@ export function useGetDeviceMonitor<TData = Awaited<ReturnType<typeof getDeviceM
 
 
 
+
+export const getGetNetworkReportUrl = (params?: GetNetworkReportParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/network-report?${stringifiedParams}` : `/api/v1/network-report`
+}
+
+/**
+ * @summary Operations of the network in a period
+ */
+export const getNetworkReport = async (params?: GetNetworkReportParams, options?: RequestInit): Promise<NetworkReport> => {
+
+  return customFetch<NetworkReport>(getGetNetworkReportUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNetworkReportQueryKey = (params?: GetNetworkReportParams,) => {
+    return [
+    `/api/v1/network-report`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetNetworkReportQueryOptions = <TData = Awaited<ReturnType<typeof getNetworkReport>>, TError = ErrorType<unknown>>(params?: GetNetworkReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNetworkReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNetworkReportQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNetworkReport>>> = ({ signal }) => getNetworkReport(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNetworkReport>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetNetworkReportQueryResult = NonNullable<Awaited<ReturnType<typeof getNetworkReport>>>
+export type GetNetworkReportQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Operations of the network in a period
+ */
+
+export function useGetNetworkReport<TData = Awaited<ReturnType<typeof getNetworkReport>>, TError = ErrorType<unknown>>(
+ params?: GetNetworkReportParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNetworkReport>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetNetworkReportQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGetNetworkSyncUrl = () => {
+
+
+
+
+  return `/api/v1/network-sync`
+}
+
+/**
+ * @summary Kiosks and gateways that are offline or behind
+ */
+export const getNetworkSync = async ( options?: RequestInit): Promise<NetworkSync> => {
+
+  return customFetch<NetworkSync>(getGetNetworkSyncUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetNetworkSyncQueryKey = () => {
+    return [
+    `/api/v1/network-sync`
+    ] as const;
+    }
+
+
+export const getGetNetworkSyncQueryOptions = <TData = Awaited<ReturnType<typeof getNetworkSync>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNetworkSync>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetNetworkSyncQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getNetworkSync>>> = ({ signal }) => getNetworkSync({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getNetworkSync>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetNetworkSyncQueryResult = NonNullable<Awaited<ReturnType<typeof getNetworkSync>>>
+export type GetNetworkSyncQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Kiosks and gateways that are offline or behind
+ */
+
+export function useGetNetworkSync<TData = Awaited<ReturnType<typeof getNetworkSync>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getNetworkSync>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetNetworkSyncQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListConfigReleasesUrl = () => {
+
+
+
+
+  return `/api/v1/config-releases`
+}
+
+/**
+ * @summary Configuration releases
+ */
+export const listConfigReleases = async ( options?: RequestInit): Promise<ConfigRelease[]> => {
+
+  return customFetch<ConfigRelease[]>(getListConfigReleasesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListConfigReleasesQueryKey = () => {
+    return [
+    `/api/v1/config-releases`
+    ] as const;
+    }
+
+
+export const getListConfigReleasesQueryOptions = <TData = Awaited<ReturnType<typeof listConfigReleases>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConfigReleases>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListConfigReleasesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listConfigReleases>>> = ({ signal }) => listConfigReleases({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listConfigReleases>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListConfigReleasesQueryResult = NonNullable<Awaited<ReturnType<typeof listConfigReleases>>>
+export type ListConfigReleasesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Configuration releases
+ */
+
+export function useListConfigReleases<TData = Awaited<ReturnType<typeof listConfigReleases>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listConfigReleases>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListConfigReleasesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateConfigReleaseUrl = () => {
+
+
+
+
+  return `/api/v1/config-releases`
+}
+
+/**
+ * @summary Create a draft release
+ */
+export const createConfigRelease = async (configReleaseInput: ConfigReleaseInput, options?: RequestInit): Promise<ConfigRelease> => {
+
+  return customFetch<ConfigRelease>(getCreateConfigReleaseUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      configReleaseInput,)
+  }
+);}
+
+
+
+
+export const getCreateConfigReleaseMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createConfigRelease>>, TError,{data: BodyType<ConfigReleaseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createConfigRelease>>, TError,{data: BodyType<ConfigReleaseInput>}, TContext> => {
+
+const mutationKey = ['createConfigRelease'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createConfigRelease>>, {data: BodyType<ConfigReleaseInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createConfigRelease(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateConfigReleaseMutationResult = NonNullable<Awaited<ReturnType<typeof createConfigRelease>>>
+    export type CreateConfigReleaseMutationBody = BodyType<ConfigReleaseInput>
+    export type CreateConfigReleaseMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Create a draft release
+ */
+export const useCreateConfigRelease = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createConfigRelease>>, TError,{data: BodyType<ConfigReleaseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createConfigRelease>>,
+        TError,
+        {data: BodyType<ConfigReleaseInput>},
+        TContext
+      > => {
+      return useMutation(getCreateConfigReleaseMutationOptions(options));
+    }
+
+export const getGetConfigReleaseUrl = (releaseId: string,) => {
+
+
+
+
+  return `/api/v1/config-releases/${releaseId}`
+}
+
+/**
+ * @summary One release with its devices. A draft shows the compatibility check
+ */
+export const getConfigRelease = async (releaseId: string, options?: RequestInit): Promise<ConfigReleaseDetail> => {
+
+  return customFetch<ConfigReleaseDetail>(getGetConfigReleaseUrl(releaseId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetConfigReleaseQueryKey = (releaseId: string,) => {
+    return [
+    `/api/v1/config-releases/${releaseId}`
+    ] as const;
+    }
+
+
+export const getGetConfigReleaseQueryOptions = <TData = Awaited<ReturnType<typeof getConfigRelease>>, TError = ErrorType<unknown>>(releaseId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getConfigRelease>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetConfigReleaseQueryKey(releaseId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getConfigRelease>>> = ({ signal }) => getConfigRelease(releaseId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(releaseId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getConfigRelease>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetConfigReleaseQueryResult = NonNullable<Awaited<ReturnType<typeof getConfigRelease>>>
+export type GetConfigReleaseQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary One release with its devices. A draft shows the compatibility check
+ */
+
+export function useGetConfigRelease<TData = Awaited<ReturnType<typeof getConfigRelease>>, TError = ErrorType<unknown>>(
+ releaseId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getConfigRelease>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetConfigReleaseQueryOptions(releaseId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateConfigReleaseUrl = (releaseId: string,) => {
+
+
+
+
+  return `/api/v1/config-releases/${releaseId}`
+}
+
+/**
+ * @summary Change a draft
+ */
+export const updateConfigRelease = async (releaseId: string,
+    configReleaseInput: ConfigReleaseInput, options?: RequestInit): Promise<ConfigRelease> => {
+
+  return customFetch<ConfigRelease>(getUpdateConfigReleaseUrl(releaseId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      configReleaseInput,)
+  }
+);}
+
+
+
+
+export const getUpdateConfigReleaseMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateConfigRelease>>, TError,{releaseId: string;data: BodyType<ConfigReleaseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateConfigRelease>>, TError,{releaseId: string;data: BodyType<ConfigReleaseInput>}, TContext> => {
+
+const mutationKey = ['updateConfigRelease'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateConfigRelease>>, {releaseId: string;data: BodyType<ConfigReleaseInput>}> = (props) => {
+          const {releaseId,data} = props ?? {};
+
+          return  updateConfigRelease(releaseId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateConfigReleaseMutationResult = NonNullable<Awaited<ReturnType<typeof updateConfigRelease>>>
+    export type UpdateConfigReleaseMutationBody = BodyType<ConfigReleaseInput>
+    export type UpdateConfigReleaseMutationError = ErrorType<void>
+
+    /**
+ * @summary Change a draft
+ */
+export const useUpdateConfigRelease = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateConfigRelease>>, TError,{releaseId: string;data: BodyType<ConfigReleaseInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateConfigRelease>>,
+        TError,
+        {releaseId: string;data: BodyType<ConfigReleaseInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateConfigReleaseMutationOptions(options));
+    }
+
+export const getPublishConfigReleaseUrl = (releaseId: string,) => {
+
+
+
+
+  return `/api/v1/config-releases/${releaseId}/publish`
+}
+
+/**
+ * @summary Publish a draft to its devices
+ */
+export const publishConfigRelease = async (releaseId: string, options?: RequestInit): Promise<ConfigReleaseDetail> => {
+
+  return customFetch<ConfigReleaseDetail>(getPublishConfigReleaseUrl(releaseId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getPublishConfigReleaseMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishConfigRelease>>, TError,{releaseId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof publishConfigRelease>>, TError,{releaseId: string}, TContext> => {
+
+const mutationKey = ['publishConfigRelease'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof publishConfigRelease>>, {releaseId: string}> = (props) => {
+          const {releaseId} = props ?? {};
+
+          return  publishConfigRelease(releaseId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PublishConfigReleaseMutationResult = NonNullable<Awaited<ReturnType<typeof publishConfigRelease>>>
+
+    export type PublishConfigReleaseMutationError = ErrorType<void>
+
+    /**
+ * @summary Publish a draft to its devices
+ */
+export const usePublishConfigRelease = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishConfigRelease>>, TError,{releaseId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof publishConfigRelease>>,
+        TError,
+        {releaseId: string},
+        TContext
+      > => {
+      return useMutation(getPublishConfigReleaseMutationOptions(options));
+    }
+
+export const getCancelConfigReleaseUrl = (releaseId: string,) => {
+
+
+
+
+  return `/api/v1/config-releases/${releaseId}/cancel`
+}
+
+/**
+ * @summary Stop a release for the devices that have not received it
+ */
+export const cancelConfigRelease = async (releaseId: string, options?: RequestInit): Promise<ConfigReleaseDetail> => {
+
+  return customFetch<ConfigReleaseDetail>(getCancelConfigReleaseUrl(releaseId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getCancelConfigReleaseMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelConfigRelease>>, TError,{releaseId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof cancelConfigRelease>>, TError,{releaseId: string}, TContext> => {
+
+const mutationKey = ['cancelConfigRelease'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof cancelConfigRelease>>, {releaseId: string}> = (props) => {
+          const {releaseId} = props ?? {};
+
+          return  cancelConfigRelease(releaseId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CancelConfigReleaseMutationResult = NonNullable<Awaited<ReturnType<typeof cancelConfigRelease>>>
+
+    export type CancelConfigReleaseMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Stop a release for the devices that have not received it
+ */
+export const useCancelConfigRelease = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof cancelConfigRelease>>, TError,{releaseId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof cancelConfigRelease>>,
+        TError,
+        {releaseId: string},
+        TContext
+      > => {
+      return useMutation(getCancelConfigReleaseMutationOptions(options));
+    }
 
 export const getListPartnerServiceAuthorizationsUrl = (params?: ListPartnerServiceAuthorizationsParams,) => {
   const normalizedParams = new URLSearchParams();
