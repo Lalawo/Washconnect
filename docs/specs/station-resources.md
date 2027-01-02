@@ -47,9 +47,11 @@ The gateway is a device with its own key (see `docs/kiosk-device-api.md`), paire
 - `GET /api/device/station/devices` returns the paired devices of its station with connection details. The password is only ever returned here.
 - `POST /api/device/station/connection-tests` with `{"results":[{"deviceId":12,"passed":true,"safetyOk":true,"latencyMs":8,"message":""}]}` records the results. Ids outside the station come back in `unknown`.
 
+The gateway program, the controller protocol, live state and commands are in `docs/specs/device-gateway.md`.
+
 ## Environment variables
 
 | Name | Meaning |
 | --- | --- |
 | `DEVICE_CREDENTIALS_KEY` | 32 random bytes in base64 (`openssl rand -base64 32`). Without it device passwords cannot be stored. Keep a copy: changing it makes stored passwords unreadable. |
-| `DEVICE_SIMULATOR` | `true` shows the simulated test outside development. Leave unset in production. |
+| `DEVICE_SIMULATOR` | `true` shows the simulated test and accepts data of simulated devices outside development. Leave unset in production. |

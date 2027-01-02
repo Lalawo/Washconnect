@@ -13,6 +13,7 @@ import {
   PreviewStationResourceChangeResponse, PreviewStationSetupBody, PreviewStationSetupResponse, RequestStationResourceChangeBody, TestStationDeviceBody,
   UnpairStationDeviceBody, UpdateStationMachineBody, ValidateStationResourcesResponse,
 } from "@workspace/api-zod";
+import { simulatorEnabled } from "../lib/deviceGateway";
 import { hasBranchPermission, requirePermission, type AccessContext } from "../lib/access-control";
 import { canStoreDeviceSecrets, encryptDeviceSecret } from "../lib/deviceSecrets";
 import { unauthorizedModels } from "../lib/partnerRights";
@@ -29,7 +30,6 @@ const readDevices = requirePermission("devices.read");
 const manageDevices = requirePermission("devices.manage");
 const contextOf = (res: Response) => res.locals.accessContext as AccessContext;
 /** Simulated answers exist for demonstrations and training only, never on a production server. */
-export const simulatorEnabled = () => process.env.NODE_ENV === "development" || process.env.DEVICE_SIMULATOR === "true";
 const notFound = () => new StationResourceError("Không tìm thấy trạm trong phạm vi được cấp.", "RESOURCE_NOT_FOUND", 404);
 const invalid = (message = "Dữ liệu gửi lên chưa hợp lệ.") => new StationResourceError(message, "INVALID_BODY", 400);
 

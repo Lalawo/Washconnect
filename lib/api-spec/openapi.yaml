@@ -1843,6 +1843,23 @@ paths:
         "409": { description: "Not selling" }
         "422": { description: "Package, vehicle type or voucher does not apply" }
 
+  /v1/device-monitor:
+    get:
+      operationId: getDeviceMonitor
+      tags: [devices]
+      summary: Live devices, gateway, events and commands of one station
+      parameters:
+        - { name: locationId, in: query, required: true, schema: { type: string, format: uuid } }
+        - { name: deviceId, in: query, required: false, schema: { type: integer } }
+        - { name: severity, in: query, required: false, schema: { type: string, enum: [info, warning, error, critical] } }
+      responses:
+        "200":
+          description: "Monitor"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeviceMonitor" }
+        "404": { description: "Not found" }
+
   /v1/tenancy/partner-service-authorizations:
     get:
       operationId: listPartnerServiceAuthorizations
@@ -10055,6 +10072,42 @@ paths:
               schema: { $ref: "#/components/schemas/GatewayTestResult" }
         "403": { description: "The device is not the gateway of a station" }
 
+  /device/station/status:
+    post:
+      operationId: deviceReportStationStatus
+      tags: [device]
+      summary: "For the station gateway: state of every device behind it, sent every 15 seconds"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GatewayStatusReport" }
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GatewayTestResult" }
+        "403": { description: "Not a gateway, or simulated devices are not allowed on this server" }
+
+  /device/station/commands:
+    post:
+      operationId: deviceTakeStationCommands
+      tags: [device]
+      summary: "For the station gateway: commands for the devices it is connected to right now"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GatewayCommandRequest" }
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeviceCommandList" }
+        "403": { description: "The device is not the gateway of a station" }
+
   /device/commands:
     get:
       operationId: deviceListCommands
@@ -11476,9 +11529,35 @@ components:
               status: { type: string, enum: [accepted, duplicate, rejected] }
               error: { type: ["string", "null"] }
 
+    GatewayStatusReport:
+      type: object
+      required: [devices]
+      properties:
+        devices:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [deviceId, connected]
+            properties:
+              deviceId: { type: integer }
+              connected: { type: boolean }
+              machineState: { type: ["string", "null"], maxLength: 40 }
+              safety: { anyOf: [{ $ref: "#/components/schemas/DeviceSafety" }, { type: "null" }] }
+              errorCode: { type: ["string", "null"], maxLength: 80 }
+              message: { type: string, maxLength: 300 }
+              firmwareVersion: { type: string, maxLength: 80 }
+              simulated: { type: boolean }
+
+    GatewayCommandRequest:
+      type: object
+      required: [connectedDeviceIds]
+      properties:
+        connectedDeviceIds: { type: array, maxItems: 200, items: { type: integer } }
+
     MachineCommandType:
       type: string
-      enum: [pause_sales, resume_sales, test_program, reset_error, restart_app, reload_config]
+      enum: [pause_sales, resume_sales, test_program, reset_error, restart_app, reload_config, request_status, stop_wash, authorize_wash, cancel_wash]
 
     MachineCommandInput:
       type: object
@@ -13847,6 +13926,60 @@ components:
         expiresAt: { type: ["string", "null"], format: date-time }
         status: { type: string, enum: [active, revoked] }
         createdAt: { type: string, format: date-time }
+
+    DeviceSafety:
+      type: object
+      required: [estop, interlockOk]
+      properties:
+        estop: { type: boolean }
+        interlockOk: { type: boolean }
+        vehicleInPosition: { type: boolean }
+
+    MonitoredDevice:
+      type: object
+      required: [id, name, deviceType, deviceTypeCode, resourceCode, place, role, status, lastSeenAt, firmwareVersion, softwareVersion, serialNumber, simulated, link, machineState, safety, message, blockedReason, commands]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        deviceType: { type: string }
+        deviceTypeCode: { type: ["string", "null"] }
+        resourceCode: { type: ["string", "null"] }
+        place: { type: ["string", "null"] }
+        role: { type: ["string", "null"] }
+        status: { type: string }
+        lastSeenAt: { type: ["string", "null"], format: date-time }
+        firmwareVersion: { type: string }
+        softwareVersion: { type: string }
+        serialNumber: { type: ["string", "null"] }
+        simulated: { type: boolean }
+        link: { type: string, enum: [direct, gateway, none] }
+        machineState: { type: ["string", "null"] }
+        safety: { anyOf: [{ $ref: "#/components/schemas/DeviceSafety" }, { type: "null" }] }
+        message: { type: string }
+        blockedReason: { type: ["string", "null"] }
+        commands: { type: array, items: { $ref: "#/components/schemas/MachineCommandType" } }
+
+    MonitoredEvent:
+      type: object
+      required: [id, deviceId, eventType, severity, message, simulated, createdAt]
+      properties:
+        id: { type: integer }
+        deviceId: { type: integer }
+        eventType: { type: string }
+        severity: { type: string }
+        message: { type: string }
+        simulated: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    DeviceMonitor:
+      type: object
+      required: [gateway, devices, events, commands, canManage]
+      properties:
+        gateway: { anyOf: [{ $ref: "#/components/schemas/MonitoredDevice" }, { type: "null" }] }
+        devices: { type: array, items: { $ref: "#/components/schemas/MonitoredDevice" } }
+        events: { type: array, items: { $ref: "#/components/schemas/MonitoredEvent" } }
+        commands: { type: array, items: { $ref: "#/components/schemas/MachineCommand" } }
+        canManage: { type: boolean }
 
     PartnerServiceAuthorization:
       type: object

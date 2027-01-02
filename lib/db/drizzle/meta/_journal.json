@@ -267,6 +267,13 @@
       "when": 1798888365525,
       "tag": "0037_orders_promotions",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798889782419,
+      "tag": "0038_device_gateway",
+      "breakpoints": true
     }
   ]
 }

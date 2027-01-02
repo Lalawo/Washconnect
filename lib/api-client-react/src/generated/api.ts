@@ -117,6 +117,7 @@ import type {
   DeviceMaintenance,
   DeviceMaintenanceInput,
   DeviceMaintenanceUpdate,
+  DeviceMonitor,
   DevicePaymentIntentInput,
   DevicePaymentQr,
   DevicePaymentStatus,
@@ -168,13 +169,16 @@ import type {
   FranchiseTerritoryConflictResult,
   FranchiseTerritorySaveInput,
   FranchiseTerritoryUpdate,
+  GatewayCommandRequest,
   GatewayDevice,
+  GatewayStatusReport,
   GatewayTestReport,
   GatewayTestResult,
   GetBranchCustomerDetailParams,
   GetBranchSettlementTermsParams,
   GetCustomerPortalBusinessUsageParams,
   GetDailyOperationSettlementParams,
+  GetDeviceMonitorParams,
   GetEffectiveWashWorkflowsParams,
   GetNationwideBiParams,
   GetOperationLocationContextParams,
@@ -7216,6 +7220,90 @@ export const useDeviceQuote = <TError = ErrorType<void>,
       > => {
       return useMutation(getDeviceQuoteMutationOptions(options));
     }
+
+export const getGetDeviceMonitorUrl = (params: GetDeviceMonitorParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/device-monitor?${stringifiedParams}` : `/api/v1/device-monitor`
+}
+
+/**
+ * @summary Live devices, gateway, events and commands of one station
+ */
+export const getDeviceMonitor = async (params: GetDeviceMonitorParams, options?: RequestInit): Promise<DeviceMonitor> => {
+
+  return customFetch<DeviceMonitor>(getGetDeviceMonitorUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetDeviceMonitorQueryKey = (params?: GetDeviceMonitorParams,) => {
+    return [
+    `/api/v1/device-monitor`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetDeviceMonitorQueryOptions = <TData = Awaited<ReturnType<typeof getDeviceMonitor>>, TError = ErrorType<void>>(params: GetDeviceMonitorParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDeviceMonitor>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetDeviceMonitorQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getDeviceMonitor>>> = ({ signal }) => getDeviceMonitor(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getDeviceMonitor>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetDeviceMonitorQueryResult = NonNullable<Awaited<ReturnType<typeof getDeviceMonitor>>>
+export type GetDeviceMonitorQueryError = ErrorType<void>
+
+
+/**
+ * @summary Live devices, gateway, events and commands of one station
+ */
+
+export function useGetDeviceMonitor<TData = Awaited<ReturnType<typeof getDeviceMonitor>>, TError = ErrorType<void>>(
+ params: GetDeviceMonitorParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getDeviceMonitor>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetDeviceMonitorQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getListPartnerServiceAuthorizationsUrl = (params?: ListPartnerServiceAuthorizationsParams,) => {
   const normalizedParams = new URLSearchParams();
@@ -32513,6 +32601,148 @@ export const useDeviceReportConnectionTests = <TError = ErrorType<void>,
         TContext
       > => {
       return useMutation(getDeviceReportConnectionTestsMutationOptions(options));
+    }
+
+export const getDeviceReportStationStatusUrl = () => {
+
+
+
+
+  return `/api/device/station/status`
+}
+
+/**
+ * @summary For the station gateway: state of every device behind it, sent every 15 seconds
+ */
+export const deviceReportStationStatus = async (gatewayStatusReport: GatewayStatusReport, options?: RequestInit): Promise<GatewayTestResult> => {
+
+  return customFetch<GatewayTestResult>(getDeviceReportStationStatusUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      gatewayStatusReport,)
+  }
+);}
+
+
+
+
+export const getDeviceReportStationStatusMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceReportStationStatus>>, TError,{data: BodyType<GatewayStatusReport>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deviceReportStationStatus>>, TError,{data: BodyType<GatewayStatusReport>}, TContext> => {
+
+const mutationKey = ['deviceReportStationStatus'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deviceReportStationStatus>>, {data: BodyType<GatewayStatusReport>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  deviceReportStationStatus(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeviceReportStationStatusMutationResult = NonNullable<Awaited<ReturnType<typeof deviceReportStationStatus>>>
+    export type DeviceReportStationStatusMutationBody = BodyType<GatewayStatusReport>
+    export type DeviceReportStationStatusMutationError = ErrorType<void>
+
+    /**
+ * @summary For the station gateway: state of every device behind it, sent every 15 seconds
+ */
+export const useDeviceReportStationStatus = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceReportStationStatus>>, TError,{data: BodyType<GatewayStatusReport>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deviceReportStationStatus>>,
+        TError,
+        {data: BodyType<GatewayStatusReport>},
+        TContext
+      > => {
+      return useMutation(getDeviceReportStationStatusMutationOptions(options));
+    }
+
+export const getDeviceTakeStationCommandsUrl = () => {
+
+
+
+
+  return `/api/device/station/commands`
+}
+
+/**
+ * @summary For the station gateway: commands for the devices it is connected to right now
+ */
+export const deviceTakeStationCommands = async (gatewayCommandRequest: GatewayCommandRequest, options?: RequestInit): Promise<DeviceCommandList> => {
+
+  return customFetch<DeviceCommandList>(getDeviceTakeStationCommandsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      gatewayCommandRequest,)
+  }
+);}
+
+
+
+
+export const getDeviceTakeStationCommandsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceTakeStationCommands>>, TError,{data: BodyType<GatewayCommandRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deviceTakeStationCommands>>, TError,{data: BodyType<GatewayCommandRequest>}, TContext> => {
+
+const mutationKey = ['deviceTakeStationCommands'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deviceTakeStationCommands>>, {data: BodyType<GatewayCommandRequest>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  deviceTakeStationCommands(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeviceTakeStationCommandsMutationResult = NonNullable<Awaited<ReturnType<typeof deviceTakeStationCommands>>>
+    export type DeviceTakeStationCommandsMutationBody = BodyType<GatewayCommandRequest>
+    export type DeviceTakeStationCommandsMutationError = ErrorType<void>
+
+    /**
+ * @summary For the station gateway: commands for the devices it is connected to right now
+ */
+export const useDeviceTakeStationCommands = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceTakeStationCommands>>, TError,{data: BodyType<GatewayCommandRequest>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deviceTakeStationCommands>>,
+        TError,
+        {data: BodyType<GatewayCommandRequest>},
+        TContext
+      > => {
+      return useMutation(getDeviceTakeStationCommandsMutationOptions(options));
     }
 
 export const getDeviceListCommandsUrl = () => {

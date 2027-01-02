@@ -4039,6 +4039,92 @@ export const DeviceQuoteResponse = zod.object({
 
 
 /**
+ * @summary Live devices, gateway, events and commands of one station
+ */
+export const GetDeviceMonitorQueryParams = zod.object({
+  "locationId": zod.coerce.string().uuid(),
+  "deviceId": zod.coerce.number().optional(),
+  "severity": zod.enum(['info', 'warning', 'error', 'critical']).optional()
+})
+
+export const GetDeviceMonitorResponse = zod.object({
+  "gateway": zod.union([zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "deviceType": zod.string(),
+  "deviceTypeCode": zod.string().nullable(),
+  "resourceCode": zod.string().nullable(),
+  "place": zod.string().nullable(),
+  "role": zod.string().nullable(),
+  "status": zod.string(),
+  "lastSeenAt": zod.coerce.date().nullable(),
+  "firmwareVersion": zod.string(),
+  "softwareVersion": zod.string(),
+  "serialNumber": zod.string().nullable(),
+  "simulated": zod.boolean(),
+  "link": zod.enum(['direct', 'gateway', 'none']),
+  "machineState": zod.string().nullable(),
+  "safety": zod.union([zod.object({
+  "estop": zod.boolean(),
+  "interlockOk": zod.boolean(),
+  "vehicleInPosition": zod.boolean().optional()
+}),zod.null()]),
+  "message": zod.string(),
+  "blockedReason": zod.string().nullable(),
+  "commands": zod.array(zod.enum(['pause_sales', 'resume_sales', 'test_program', 'reset_error', 'restart_app', 'reload_config', 'request_status', 'stop_wash', 'authorize_wash', 'cancel_wash']))
+}),zod.null()]),
+  "devices": zod.array(zod.object({
+  "id": zod.number(),
+  "name": zod.string(),
+  "deviceType": zod.string(),
+  "deviceTypeCode": zod.string().nullable(),
+  "resourceCode": zod.string().nullable(),
+  "place": zod.string().nullable(),
+  "role": zod.string().nullable(),
+  "status": zod.string(),
+  "lastSeenAt": zod.coerce.date().nullable(),
+  "firmwareVersion": zod.string(),
+  "softwareVersion": zod.string(),
+  "serialNumber": zod.string().nullable(),
+  "simulated": zod.boolean(),
+  "link": zod.enum(['direct', 'gateway', 'none']),
+  "machineState": zod.string().nullable(),
+  "safety": zod.union([zod.object({
+  "estop": zod.boolean(),
+  "interlockOk": zod.boolean(),
+  "vehicleInPosition": zod.boolean().optional()
+}),zod.null()]),
+  "message": zod.string(),
+  "blockedReason": zod.string().nullable(),
+  "commands": zod.array(zod.enum(['pause_sales', 'resume_sales', 'test_program', 'reset_error', 'restart_app', 'reload_config', 'request_status', 'stop_wash', 'authorize_wash', 'cancel_wash']))
+})),
+  "events": zod.array(zod.object({
+  "id": zod.number(),
+  "deviceId": zod.number(),
+  "eventType": zod.string(),
+  "severity": zod.string(),
+  "message": zod.string(),
+  "simulated": zod.boolean(),
+  "createdAt": zod.coerce.date()
+})),
+  "commands": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "deviceId": zod.number(),
+  "type": zod.enum(['pause_sales', 'resume_sales', 'test_program', 'reset_error', 'restart_app', 'reload_config', 'request_status', 'stop_wash', 'authorize_wash', 'cancel_wash']),
+  "payload": zod.record(zod.string(), zod.unknown()),
+  "status": zod.enum(['queued', 'sent', 'acknowledged', 'verified', 'failed', 'rejected', 'expired']),
+  "message": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date(),
+  "sentAt": zod.coerce.date().nullable(),
+  "acknowledgedAt": zod.coerce.date().nullable(),
+  "completedAt": zod.coerce.date().nullable()
+})),
+  "canManage": zod.boolean()
+})
+
+
+/**
  * @summary List the services partners may offer
  */
 export const ListPartnerServiceAuthorizationsQueryParams = zod.object({
@@ -19171,13 +19257,79 @@ export const DeviceReportConnectionTestsResponse = zod.object({
 
 
 /**
+ * @summary For the station gateway: state of every device behind it, sent every 15 seconds
+ */
+export const deviceReportStationStatusBodyDevicesItemMachineStateMax = 40;
+
+export const deviceReportStationStatusBodyDevicesItemErrorCodeMax = 80;
+
+export const deviceReportStationStatusBodyDevicesItemMessageMax = 300;
+
+export const deviceReportStationStatusBodyDevicesItemFirmwareVersionMax = 80;
+
+export const deviceReportStationStatusBodyDevicesMax = 200;
+
+
+
+export const DeviceReportStationStatusBody = zod.object({
+  "devices": zod.array(zod.object({
+  "deviceId": zod.number(),
+  "connected": zod.boolean(),
+  "machineState": zod.string().max(deviceReportStationStatusBodyDevicesItemMachineStateMax).nullish(),
+  "safety": zod.union([zod.object({
+  "estop": zod.boolean(),
+  "interlockOk": zod.boolean(),
+  "vehicleInPosition": zod.boolean().optional()
+}),zod.null()]).optional(),
+  "errorCode": zod.string().max(deviceReportStationStatusBodyDevicesItemErrorCodeMax).nullish(),
+  "message": zod.string().max(deviceReportStationStatusBodyDevicesItemMessageMax).optional(),
+  "firmwareVersion": zod.string().max(deviceReportStationStatusBodyDevicesItemFirmwareVersionMax).optional(),
+  "simulated": zod.boolean().optional()
+})).max(deviceReportStationStatusBodyDevicesMax)
+})
+
+export const DeviceReportStationStatusResponse = zod.object({
+  "accepted": zod.number(),
+  "unknown": zod.array(zod.number())
+})
+
+
+/**
+ * @summary For the station gateway: commands for the devices it is connected to right now
+ */
+export const deviceTakeStationCommandsBodyConnectedDeviceIdsMax = 200;
+
+
+
+export const DeviceTakeStationCommandsBody = zod.object({
+  "connectedDeviceIds": zod.array(zod.number()).max(deviceTakeStationCommandsBodyConnectedDeviceIdsMax)
+})
+
+export const DeviceTakeStationCommandsResponse = zod.object({
+  "commands": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "deviceId": zod.number(),
+  "type": zod.enum(['pause_sales', 'resume_sales', 'test_program', 'reset_error', 'restart_app', 'reload_config', 'request_status', 'stop_wash', 'authorize_wash', 'cancel_wash']),
+  "payload": zod.record(zod.string(), zod.unknown()),
+  "status": zod.enum(['queued', 'sent', 'acknowledged', 'verified', 'failed', 'rejected', 'expired']),
+  "message": zod.string().nullable(),
+  "createdAt": zod.coerce.date(),
+  "expiresAt": zod.coerce.date(),
+  "sentAt": zod.coerce.date().nullable(),
+  "acknowledgedAt": zod.coerce.date().nullable(),
+  "completedAt": zod.coerce.date().nullable()
+}))
+})
+
+
+/**
  * @summary Pending remote commands for this device; returned commands move queued -> sent.
  */
 export const DeviceListCommandsResponse = zod.object({
   "commands": zod.array(zod.object({
   "id": zod.string().uuid(),
   "deviceId": zod.number(),
-  "type": zod.enum(['pause_sales', 'resume_sales', 'test_program', 'reset_error', 'restart_app', 'reload_config']),
+  "type": zod.enum(['pause_sales', 'resume_sales', 'test_program', 'reset_error', 'restart_app', 'reload_config', 'request_status', 'stop_wash', 'authorize_wash', 'cancel_wash']),
   "payload": zod.record(zod.string(), zod.unknown()),
   "status": zod.enum(['queued', 'sent', 'acknowledged', 'verified', 'failed', 'rejected', 'expired']),
   "message": zod.string().nullable(),
@@ -19210,7 +19362,7 @@ export const DeviceAckCommandBody = zod.object({
 export const DeviceAckCommandResponse = zod.object({
   "id": zod.string().uuid(),
   "deviceId": zod.number(),
-  "type": zod.enum(['pause_sales', 'resume_sales', 'test_program', 'reset_error', 'restart_app', 'reload_config']),
+  "type": zod.enum(['pause_sales', 'resume_sales', 'test_program', 'reset_error', 'restart_app', 'reload_config', 'request_status', 'stop_wash', 'authorize_wash', 'cancel_wash']),
   "payload": zod.record(zod.string(), zod.unknown()),
   "status": zod.enum(['queued', 'sent', 'acknowledged', 'verified', 'failed', 'rejected', 'expired']),
   "message": zod.string().nullable(),
@@ -19276,7 +19428,7 @@ export const ListMachineCommandsParams = zod.object({
 export const ListMachineCommandsResponseItem = zod.object({
   "id": zod.string().uuid(),
   "deviceId": zod.number(),
-  "type": zod.enum(['pause_sales', 'resume_sales', 'test_program', 'reset_error', 'restart_app', 'reload_config']),
+  "type": zod.enum(['pause_sales', 'resume_sales', 'test_program', 'reset_error', 'restart_app', 'reload_config', 'request_status', 'stop_wash', 'authorize_wash', 'cancel_wash']),
   "payload": zod.record(zod.string(), zod.unknown()),
   "status": zod.enum(['queued', 'sent', 'acknowledged', 'verified', 'failed', 'rejected', 'expired']),
   "message": zod.string().nullable(),
@@ -19302,7 +19454,7 @@ export const createMachineCommandBodyTtlSecondsMax = 86400;
 
 
 export const CreateMachineCommandBody = zod.object({
-  "type": zod.enum(['pause_sales', 'resume_sales', 'test_program', 'reset_error', 'restart_app', 'reload_config']),
+  "type": zod.enum(['pause_sales', 'resume_sales', 'test_program', 'reset_error', 'restart_app', 'reload_config', 'request_status', 'stop_wash', 'authorize_wash', 'cancel_wash']),
   "payload": zod.record(zod.string(), zod.unknown()).optional(),
   "ttlSeconds": zod.number().min(createMachineCommandBodyTtlSecondsMin).max(createMachineCommandBodyTtlSecondsMax).optional()
 })

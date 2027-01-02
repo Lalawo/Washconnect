@@ -16,4 +16,8 @@ export const MachineCommandType = {
   reset_error: 'reset_error',
   restart_app: 'restart_app',
   reload_config: 'reload_config',
+  request_status: 'request_status',
+  stop_wash: 'stop_wash',
+  authorize_wash: 'authorize_wash',
+  cancel_wash: 'cancel_wash',
 } as const;

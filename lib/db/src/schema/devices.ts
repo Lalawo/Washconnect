@@ -1,8 +1,17 @@
-import { pgTable, text, serial, timestamp, integer, numeric, boolean, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, pgTable, text, serial, timestamp, integer, numeric, boolean, jsonb, index, uniqueIndex } from "drizzle-orm/pg-core";
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { deviceModelsTable, deviceTypesTable } from "./masterCatalog";
+
+/** What a controller says about itself. `safety` is missing for devices without safety inputs. */
+export type DeviceLiveState = {
+  connected: boolean;
+  machineState: string | null;
+  safety: { estop: boolean; interlockOk: boolean; vehicleInPosition?: boolean } | null;
+  message: string;
+  reportedAt: string;
+};
 
 export const devicesTable = pgTable("devices", {
   id: serial("id").primaryKey(),
@@ -25,10 +34,17 @@ export const devicesTable = pgTable("devices", {
   /** Version of the kiosk or gateway program, as last reported by the device itself. */
   softwareVersion: text("software_version").notNull().default(""),
   installedAt: timestamp("installed_at", { withTimezone: true }),
+  /** The station gateway that speaks for this device. Empty for a device that signs in by itself. */
+  gatewayDeviceId: integer("gateway_device_id").references((): AnyPgColumn => devicesTable.id, { onDelete: "restrict" }),
+  /** True while the device that reports is a simulator. */
+  simulated: boolean("simulated").notNull().default(false),
+  /** Last state from the gateway; the command gate reads it. */
+  liveState: jsonb("live_state").$type<DeviceLiveState>(),
   configuration: jsonb("configuration").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
 }, (table) => [
+  index("devices_gateway_idx").on(table.gatewayDeviceId),
   index("devices_branch_status_idx").on(table.branchId, table.status),
   uniqueIndex("devices_serial_number_unique")
     .on(table.serialNumber)

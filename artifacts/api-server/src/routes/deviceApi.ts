@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { Router, type IRouter, type NextFunction, type Request, type Response } from "express";
 import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lt, ne, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import {
   anprEventsTable,
   anprReviewDecisionsTable,
@@ -11,7 +12,9 @@ import {
   devicesTable,
   kioskCreditsTable,
   locationBaysTable,
+  deviceRequirementAssignmentsTable,
   locationLanesTable,
+  stationResourceItemsTable,
   locationsTable,
   machineCommandsTable,
   machineSessionsTable,
@@ -47,11 +50,14 @@ import {
   DeviceQuoteBody,
   DeviceHeartbeatBody,
   DevicePostEventsBody,
+  DeviceReportStationStatusBody,
+  DeviceTakeStationCommandsBody,
   DeviceReportConnectionTestsBody,
 } from "@workspace/api-zod";
 import { bankLabel, readBankQr, transferContentForVisit, vietQrImageUrl, vietQrPayload, type BankQrConfig } from "../lib/bankQr";
 import { parseDeviceToken, secretMatches } from "../lib/deviceTokens";
 import { decryptDeviceSecret } from "../lib/deviceSecrets";
+import { applyStatusReports, gatewayDevices, simulatorEnabled, takeStationCommands } from "../lib/deviceGateway";
 import { gatewayStation, recordConnectionTest, stationResources } from "../lib/stationResources";
 import { siteCanOperate } from "../lib/siteLaunchApproval";
 import { syncSiteOperationServices } from "../lib/siteOperationServices";
@@ -163,7 +169,22 @@ async function requireDevice(req: Request, res: Response, next: NextFunction): P
     await db.update(deviceCredentialsTable).set({ lastUsedAt: new Date(now) })
       .where(eq(deviceCredentialsTable.id, row.credential.id));
   }
-  res.locals.device = row.device;
+  res.locals.simulated = req.header("x-device-simulated") === "true";
+  if (res.locals.simulated && !simulatorEnabled()) {
+    fail(res, 403, "SIMULATOR_DISABLED", "Máy chủ này không nhận dữ liệu từ thiết bị mô phỏng.");
+    return;
+  }
+  // A station gateway may speak for a device that is paired in its station, for example a camera without its own key.
+  const behalf = Number(req.header("x-device-id"));
+  if (req.header("x-device-id") !== undefined && behalf !== row.device.id) {
+    const locationId = await gatewayStation(db, row.device.id);
+    const found = locationId ? (await gatewayDevices(db, locationId)).find((item) => item.device.id === behalf) : undefined;
+    if (!found) {
+      fail(res, 403, "NOT_A_GATEWAY", "Thiết bị này không được gửi thay cho thiết bị đó.");
+      return;
+    }
+    res.locals.device = found.device;
+  } else res.locals.device = row.device;
   next();
 }
 
@@ -1299,16 +1320,28 @@ async function resolveAnprBay(device: Device, bayCode: string | undefined) {
   return bay ?? null;
 }
 
+/** The generated lane a camera was paired to on the installation page. */
+async function pairedLane(deviceId: number) {
+  const lane = alias(stationResourceItemsTable, "lane_item");
+  const [row] = await db.select({ laneCode: locationLanesTable.laneCode, direction: locationLanesTable.direction }).from(deviceRequirementAssignmentsTable)
+    .innerJoin(stationResourceItemsTable, eq(stationResourceItemsTable.id, deviceRequirementAssignmentsTable.itemId))
+    .innerJoin(lane, eq(lane.id, stationResourceItemsTable.parentId))
+    .innerJoin(locationLanesTable, eq(locationLanesTable.id, lane.laneId))
+    .where(and(eq(deviceRequirementAssignmentsTable.deviceId, deviceId), eq(deviceRequirementAssignmentsTable.status, "active"))).limit(1);
+  return row ?? null;
+}
+
 /** Where a camera result belongs: the bay, else the entry lane of a shared queue. An exit camera belongs to the station. */
-async function readPlace(device: Device, body: { laneCode?: string; bayCode?: string }, exit: boolean) {
+async function readPlace(device: Device, body: { laneCode?: string; bayCode?: string; direction?: "entry" | "exit" }) {
   const anprLane = ((device.configuration ?? {}) as { anpr?: { laneCode?: unknown } }).anpr?.laneCode;
-  const kiosk = kioskSettings(device);
-  const laneCode = body.laneCode?.trim() || (typeof anprLane === "string" ? anprLane.trim() : "") || kiosk.laneCode || null;
+  const kiosk = kioskSettings(device), paired = await pairedLane(device.id);
+  const direction = body.direction ?? (paired?.direction === "exit" ? "exit" as const : "entry" as const);
+  const laneCode = body.laneCode?.trim() || (typeof anprLane === "string" ? anprLane.trim() : "") || kiosk.laneCode || paired?.laneCode || null;
   const bay = kiosk.shared ? null : await resolveAnprBay(device, body.bayCode);
-  const [site] = bay || !(kiosk.shared || laneCode || exit)
+  const [site] = bay || !(kiosk.shared || laneCode || direction === "exit")
     ? []
     : await db.select({ id: locationsTable.id }).from(locationsTable).where(eq(locationsTable.legacyBranchId, device.branchId)).limit(1);
-  return { bay, laneCode, locationId: bay?.locationId ?? site?.id ?? null };
+  return { bay, laneCode, direction, locationId: bay?.locationId ?? site?.id ?? null };
 }
 
 /** Camera reads a kiosk may use: those of its bay, or for a shared kiosk its own reads and those of its entry lane. */
@@ -1377,7 +1410,7 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
   // A camera clock running ahead would keep its old read the "latest" one for hours.
   const capturedAt = eventTime(body.capturedAt);
   const device = currentDevice(res);
-  const { bay, laneCode, locationId } = await readPlace(device, body, body.direction === "exit");
+  const { bay, laneCode, direction, locationId } = await readPlace(device, body);
   if (!locationId) {
     fail(res, 409, "NO_BAY", "Thiết bị chưa được gắn với khoang rửa nào.");
     return;
@@ -1400,7 +1433,6 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
     ? await db.select({ id: locationLanesTable.id }).from(locationLanesTable)
       .where(and(eq(locationLanesTable.locationId, locationId), eq(locationLanesTable.laneCode, laneCode))).limit(1)
     : [];
-  const direction = body.direction ?? "entry";
   // Only cars staff receive by hand need a person to check the plate; at a kiosk the customer does, and a leaving car is no arrival.
   const branchDevices = direction === "exit" ? [] : await db.select().from(devicesTable).where(eq(devicesTable.branchId, device.branchId));
   const needsStaff = direction === "entry" && !branchDevices.filter(isKiosk).some((item) => {
@@ -1424,7 +1456,7 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
         processingStatus: needsStaff ? "review_required" : "accepted",
         payload: {
           adapterLabel: `kiosk:${device.id}`,
-          demoOnly: false,
+          demoOnly: res.locals.simulated === true,
           input: { deviceId: device.id, bayId: bay?.id ?? null, laneCode, direction, vehicleCategory: body.vehicleCategory ?? null },
         },
       }).returning();
@@ -1437,7 +1469,7 @@ deviceRouter.post("/anpr/events", async (req, res): Promise<void> => {
         normalizedPlate: key,
         confidence: Math.round(body.confidence),
         candidateVehicleId: match?.vehicleId ?? null,
-        resultPayload: { demoOnly: false, confidence: body.confidence, direction, deviceId: device.id },
+        resultPayload: { demoOnly: res.locals.simulated === true, confidence: body.confidence, direction, deviceId: device.id },
       });
       if (direction === "entry" && body.vehicleCategory?.trim()) {
         // A camera that reads both still answers as two engines. It gives no separate confidence, so the plate's is not borrowed.
@@ -1473,7 +1505,7 @@ deviceRouter.post("/classifications", async (req, res): Promise<void> => {
     return;
   }
   const device = currentDevice(res), body = parsed.data;
-  const { bay, laneCode, locationId } = await readPlace(device, body, false);
+  const { bay, laneCode, locationId } = await readPlace(device, body);
   if (!locationId) {
     fail(res, 409, "NO_BAY", "Thiết bị chưa được gắn với khoang hoặc làn nào.");
     return;
@@ -2015,6 +2047,7 @@ deviceRouter.post("/events", async (req, res): Promise<void> => {
         message: (event.message?.trim() || EVENT_MESSAGES[event.type] || event.type).slice(0, 500),
         details: { ...(event.data ?? {}), visitId: event.visitId ?? null, errorCode: event.errorCode ?? null, occurredAt: event.occurredAt },
         source: "device",
+        simulated: res.locals.simulated === true,
         idempotencyKey: key,
       }).onConflictDoNothing().returning({ id: deviceEventsTable.id });
       let recordId = inserted?.id;
@@ -2160,6 +2193,24 @@ deviceRouter.post("/station/connection-tests", async (req, res): Promise<void> =
     }
   });
   res.json({ accepted: parsed.data.results.length - unknown.length, unknown });
+});
+
+deviceRouter.post("/station/status", async (req, res): Promise<void> => {
+  const parsed = DeviceReportStationStatusBody.safeParse(req.body);
+  if (!parsed.success) { fail(res, 400, "INVALID_BODY", parsed.error.message); return; }
+  const gateway = currentDevice(res), locationId = await gatewayStation(db, gateway.id);
+  if (!locationId) { fail(res, 403, "NOT_A_GATEWAY", "Thiết bị này không phải gateway của trạm."); return; }
+  if (!simulatorEnabled() && parsed.data.devices.some((item) => item.simulated)) { fail(res, 403, "SIMULATOR_DISABLED", "Máy chủ này không nhận dữ liệu từ thiết bị mô phỏng."); return; }
+  res.json(await applyStatusReports(gateway, locationId, parsed.data.devices));
+});
+
+deviceRouter.post("/station/commands", async (req, res): Promise<void> => {
+  const parsed = DeviceTakeStationCommandsBody.safeParse(req.body);
+  if (!parsed.success) { fail(res, 400, "INVALID_BODY", parsed.error.message); return; }
+  const locationId = await gatewayStation(db, currentDevice(res).id);
+  if (!locationId) { fail(res, 403, "NOT_A_GATEWAY", "Thiết bị này không phải gateway của trạm."); return; }
+  await moveQueue(locationId);
+  res.json({ commands: (await takeStationCommands(locationId, parsed.data.connectedDeviceIds)).map(commandView) });
 });
 
 const ACK_TRANSITIONS: Record<string, string[]> = {
