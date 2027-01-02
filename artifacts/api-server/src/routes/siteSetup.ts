@@ -54,11 +54,14 @@ import {
 } from "@workspace/db";
 import { requirePermission, type AccessContext } from "../lib/access-control";
 import { incompatibleMessage, incompatibleServices } from "../lib/serviceCompatibility";
+import { modelRightMessage, serviceRightMessage, unauthorizedModels, unauthorizedServices } from "../lib/partnerRights";
 import { siteLaunchState } from "../lib/siteLaunchApproval";
 import { canManageLocation, recordTenancyAudit } from "./tenancy";
 
 const router: IRouter = Router();
-class IncompatibleTemplateError extends Error {}
+class IncompatibleTemplateError extends Error {
+  constructor(message: string, readonly code = "SERVICE_INCOMPATIBLE") { super(message); }
+}
 type SiteScope = { id: string; partnerId: string | null; brandId: string | null };
 const locationStaffRoleCodes = ["location_manager", "receptionist", "cashier", "technician"] as const;
 function localDate() {
@@ -1235,6 +1238,12 @@ router.post(
           .map((item) => catalogByCode.get(item.catalogCode)!);
         const refused = (await incompatibleServices(tx, [{ locationId: site.id, serviceIds: services.map((item) => item.id) }])).get(site.id);
         if (refused) throw new IncompatibleTemplateError(incompatibleMessage(services.filter((item) => refused.includes(item.id)).map((item) => item.name)));
+        const serviceRights = await unauthorizedServices(tx, site, services.map((item) => item.id));
+        if (serviceRights.length) throw new IncompatibleTemplateError(serviceRightMessage(services.filter((item) => serviceRights.includes(item.id)).map((item) => item.name)), "PARTNER_SERVICE_NOT_AUTHORIZED");
+        const newModels = configuration.washModels.filter((model) => model.enabled && !existingModels.some((item) => item.modelCode === model.modelCode && item.assignment.enabled))
+          .flatMap((model) => modelIdsByCode.get(model.modelCode) ?? []);
+        const modelRights = await unauthorizedModels(tx, site, newModels);
+        if (modelRights.length) throw new IncompatibleTemplateError(modelRightMessage(modelRights.map((model) => model.name)), "PARTNER_MODEL_NOT_AUTHORIZED");
         await tx.insert(siteConfigurationTemplateApplicationsTable).values({
           templateId: template.id,
           locationId: site.id,
@@ -1266,7 +1275,7 @@ router.post(
       }));
     } catch (error) {
       if (error instanceof IncompatibleTemplateError) {
-        res.status(409).json({ error: error.message, code: "SERVICE_INCOMPATIBLE" });
+        res.status(409).json({ error: error.message, code: error.code });
         return;
       }
       if (error instanceof Error && (

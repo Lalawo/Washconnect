@@ -72,6 +72,8 @@ const adminNavigation: NavigationSection[] = [
     menuItem("Thêm đối tác", "/partners?create=1", FilePlus2),
     menuItem("Hồ sơ đối tác 360", "/partners?view=360", Building2),
     menuItem("Hợp đồng và hồ sơ", "/partners?view=agreements", FileCheck2),
+    menuItem("Mô hình kinh doanh", "/business-models", Layers3),
+    menuItem("Quyền dịch vụ", "/partner-rights", ShieldCheck),
     menuItem("Hiệu quả đối tác", "/reports?view=partners&focus=performance", FileChartColumn),
   ] },
   { title: "Phát triển trạm", description: "Đề xuất, tiến độ, phê duyệt và trạng thái địa điểm.", items: [

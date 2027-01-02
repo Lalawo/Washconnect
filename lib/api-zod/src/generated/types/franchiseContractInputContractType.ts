@@ -11,6 +11,7 @@ export type FranchiseContractInputContractType = typeof FranchiseContractInputCo
 
 export const FranchiseContractInputContractType = {
   franchise: 'franchise',
+  partnership: 'partnership',
   renewal: 'renewal',
   amendment: 'amendment',
 } as const;

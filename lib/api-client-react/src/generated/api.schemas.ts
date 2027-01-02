@@ -3918,12 +3918,157 @@ export interface PortalAuthContext {
   scopes: PortalScope[];
 }
 
+export type BusinessModelStatus = typeof BusinessModelStatus[keyof typeof BusinessModelStatus];
+
+
+export const BusinessModelStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface BusinessModel {
+  code: string;
+  name: string;
+  description: string;
+  partnerTypeCode: string;
+  requiresContract: boolean;
+  status: BusinessModelStatus;
+  sortOrder: number;
+}
+
+export type BusinessModelUpdateInputStatus = typeof BusinessModelUpdateInputStatus[keyof typeof BusinessModelUpdateInputStatus];
+
+
+export const BusinessModelUpdateInputStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export interface BusinessModelUpdateInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name?: string;
+  /** @maxLength 1000 */
+  description?: string;
+  requiresContract?: boolean;
+  status?: BusinessModelUpdateInputStatus;
+}
+
+export type PartnerServiceAuthorizationStatus = typeof PartnerServiceAuthorizationStatus[keyof typeof PartnerServiceAuthorizationStatus];
+
+
+export const PartnerServiceAuthorizationStatus = {
+  active: 'active',
+  revoked: 'revoked',
+} as const;
+
+export interface PartnerServiceAuthorization {
+  id: string;
+  partnerId: string;
+  catalogItemId: string;
+  serviceCode: string;
+  serviceName: string;
+  /** @nullable */
+  locationId: string | null;
+  /** @nullable */
+  locationName: string | null;
+  status: PartnerServiceAuthorizationStatus;
+  effectiveFrom: string;
+  /** @nullable */
+  effectiveTo: string | null;
+  note: string;
+  revokedReason: string;
+}
+
+export interface PartnerServiceGrantInput {
+  partnerId: string;
+  /**
+     * @minItems 1
+     * @maxItems 200
+     */
+  catalogItemIds: string[];
+  /** @nullable */
+  locationId?: string | null;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  effectiveFrom?: string;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo?: string | null;
+  /** @maxLength 500 */
+  note?: string;
+}
+
+export interface PartnerServiceGrantResult {
+  granted: number;
+  skipped: number;
+}
+
+export type PartnerServiceAuthorizationUpdateInputStatus = typeof PartnerServiceAuthorizationUpdateInputStatus[keyof typeof PartnerServiceAuthorizationUpdateInputStatus];
+
+
+export const PartnerServiceAuthorizationUpdateInputStatus = {
+  revoked: 'revoked',
+} as const;
+
+export interface PartnerServiceAuthorizationUpdateInput {
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  effectiveTo?: string | null;
+  status?: PartnerServiceAuthorizationUpdateInputStatus;
+  /** @maxLength 500 */
+  revokedReason?: string;
+}
+
+export type PartnerRightIssueKind = typeof PartnerRightIssueKind[keyof typeof PartnerRightIssueKind];
+
+
+export const PartnerRightIssueKind = {
+  service: 'service',
+  wash_model: 'wash_model',
+  contract: 'contract',
+} as const;
+
+export interface PartnerRightIssue {
+  kind: PartnerRightIssueKind;
+  partnerId: string;
+  partnerName: string;
+  /** @nullable */
+  locationId: string | null;
+  /** @nullable */
+  locationName: string | null;
+  code: string;
+  name: string;
+}
+
 export interface Organization {
   id: string;
   organizationCode: string;
   organizationName: string;
   /** @nullable */
   organizationTypeCode?: string | null;
+  /**
+     * @maxLength 10
+     * @nullable
+     */
+  businessModelCode?: string | null;
+  /** @nullable */
+  taxCode?: string | null;
+  /** @maxLength 200 */
+  legalRepresentative?: string;
+  /** @maxLength 200 */
+  contactName?: string;
+  /** @maxLength 50 */
+  contactPhone?: string;
+  /** @maxLength 200 */
+  contactEmail?: string;
+  /** @maxLength 500 */
+  address?: string;
   status: string;
   createdAt?: string;
   updatedAt?: string;
@@ -3945,6 +4090,26 @@ export interface OrganizationCreateInput {
      * @nullable
      */
   organizationTypeCode?: string | null;
+  /**
+     * @maxLength 10
+     * @nullable
+     */
+  businessModelCode?: string | null;
+  /**
+     * @nullable
+     * @pattern ^[0-9]{10}(-[0-9]{3})?$
+     */
+  taxCode?: string | null;
+  /** @maxLength 200 */
+  legalRepresentative?: string;
+  /** @maxLength 200 */
+  contactName?: string;
+  /** @maxLength 50 */
+  contactPhone?: string;
+  /** @maxLength 200 */
+  contactEmail?: string;
+  /** @maxLength 500 */
+  address?: string;
 }
 
 export type OrganizationUpdateInputStatus = typeof OrganizationUpdateInputStatus[keyof typeof OrganizationUpdateInputStatus];
@@ -3966,6 +4131,26 @@ export interface OrganizationUpdateInput {
      * @nullable
      */
   organizationTypeCode?: string | null;
+  /**
+     * @maxLength 10
+     * @nullable
+     */
+  businessModelCode?: string | null;
+  /**
+     * @nullable
+     * @pattern ^[0-9]{10}(-[0-9]{3})?$
+     */
+  taxCode?: string | null;
+  /** @maxLength 200 */
+  legalRepresentative?: string;
+  /** @maxLength 200 */
+  contactName?: string;
+  /** @maxLength 50 */
+  contactPhone?: string;
+  /** @maxLength 200 */
+  contactEmail?: string;
+  /** @maxLength 500 */
+  address?: string;
   status?: OrganizationUpdateInputStatus;
 }
 
@@ -4961,6 +5146,7 @@ export type FranchiseContractContractType = typeof FranchiseContractContractType
 
 export const FranchiseContractContractType = {
   franchise: 'franchise',
+  partnership: 'partnership',
   renewal: 'renewal',
   amendment: 'amendment',
 } as const;
@@ -5009,6 +5195,7 @@ export type FranchiseContractInputContractType = typeof FranchiseContractInputCo
 
 export const FranchiseContractInputContractType = {
   franchise: 'franchise',
+  partnership: 'partnership',
   renewal: 'renewal',
   amendment: 'amendment',
 } as const;
@@ -5065,6 +5252,7 @@ export type FranchiseContractUpdateContractType = typeof FranchiseContractUpdate
 
 export const FranchiseContractUpdateContractType = {
   franchise: 'franchise',
+  partnership: 'partnership',
   renewal: 'renewal',
   amendment: 'amendment',
 } as const;
@@ -13064,6 +13252,14 @@ export const ListPartnerServiceHistoryWashMode = {
   self: 'self',
   automatic: 'automatic',
 } as const;
+
+export type ListPartnerServiceAuthorizationsParams = {
+partnerId?: string;
+};
+
+export type ReviewPartnerRightsParams = {
+partnerId?: string;
+};
 
 export type ListDistrictsParams = {
 provinceId: string;

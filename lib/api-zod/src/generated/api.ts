@@ -391,11 +391,32 @@ export const BootstrapPlatformAdminResponse = zod.object({
 /**
  * @summary List organizations visible to the current user
  */
+export const listOrganizationsResponseBusinessModelCodeMax = 10;
+
+export const listOrganizationsResponseLegalRepresentativeMax = 200;
+
+export const listOrganizationsResponseContactNameMax = 200;
+
+export const listOrganizationsResponseContactPhoneMax = 50;
+
+export const listOrganizationsResponseContactEmailMax = 200;
+
+export const listOrganizationsResponseAddressMax = 500;
+
+
+
 export const ListOrganizationsResponseItem = zod.object({
   "id": zod.string().uuid(),
   "organizationCode": zod.string(),
   "organizationName": zod.string(),
   "organizationTypeCode": zod.string().nullish(),
+  "businessModelCode": zod.string().max(listOrganizationsResponseBusinessModelCodeMax).nullish(),
+  "taxCode": zod.string().nullish(),
+  "legalRepresentative": zod.string().max(listOrganizationsResponseLegalRepresentativeMax).optional(),
+  "contactName": zod.string().max(listOrganizationsResponseContactNameMax).optional(),
+  "contactPhone": zod.string().max(listOrganizationsResponseContactPhoneMax).optional(),
+  "contactEmail": zod.string().max(listOrganizationsResponseContactEmailMax).optional(),
+  "address": zod.string().max(listOrganizationsResponseAddressMax).optional(),
   "status": zod.string(),
   "createdAt": zod.coerce.date().optional(),
   "updatedAt": zod.coerce.date().optional()
@@ -414,12 +435,32 @@ export const createOrganizationBodyOrganizationNameMax = 200;
 
 export const createOrganizationBodyOrganizationTypeCodeMax = 50;
 
+export const createOrganizationBodyBusinessModelCodeMax = 10;
+
+export const createOrganizationBodyTaxCodeRegExp = new RegExp('^[0-9]{10}(-[0-9]{3})?$');
+export const createOrganizationBodyLegalRepresentativeMax = 200;
+
+export const createOrganizationBodyContactNameMax = 200;
+
+export const createOrganizationBodyContactPhoneMax = 50;
+
+export const createOrganizationBodyContactEmailMax = 200;
+
+export const createOrganizationBodyAddressMax = 500;
+
 
 
 export const CreateOrganizationBody = zod.object({
   "organizationCode": zod.string().min(createOrganizationBodyOrganizationCodeMin).max(createOrganizationBodyOrganizationCodeMax),
   "organizationName": zod.string().min(createOrganizationBodyOrganizationNameMin).max(createOrganizationBodyOrganizationNameMax),
-  "organizationTypeCode": zod.string().max(createOrganizationBodyOrganizationTypeCodeMax).nullish()
+  "organizationTypeCode": zod.string().max(createOrganizationBodyOrganizationTypeCodeMax).nullish(),
+  "businessModelCode": zod.string().max(createOrganizationBodyBusinessModelCodeMax).nullish(),
+  "taxCode": zod.string().regex(createOrganizationBodyTaxCodeRegExp).nullish(),
+  "legalRepresentative": zod.string().max(createOrganizationBodyLegalRepresentativeMax).optional(),
+  "contactName": zod.string().max(createOrganizationBodyContactNameMax).optional(),
+  "contactPhone": zod.string().max(createOrganizationBodyContactPhoneMax).optional(),
+  "contactEmail": zod.string().max(createOrganizationBodyContactEmailMax).optional(),
+  "address": zod.string().max(createOrganizationBodyAddressMax).optional()
 })
 
 
@@ -435,19 +476,60 @@ export const updateOrganizationBodyOrganizationNameMax = 200;
 
 export const updateOrganizationBodyOrganizationTypeCodeMax = 50;
 
+export const updateOrganizationBodyBusinessModelCodeMax = 10;
+
+export const updateOrganizationBodyTaxCodeRegExp = new RegExp('^[0-9]{10}(-[0-9]{3})?$');
+export const updateOrganizationBodyLegalRepresentativeMax = 200;
+
+export const updateOrganizationBodyContactNameMax = 200;
+
+export const updateOrganizationBodyContactPhoneMax = 50;
+
+export const updateOrganizationBodyContactEmailMax = 200;
+
+export const updateOrganizationBodyAddressMax = 500;
+
 
 
 export const UpdateOrganizationBody = zod.object({
   "organizationName": zod.string().min(updateOrganizationBodyOrganizationNameMin).max(updateOrganizationBodyOrganizationNameMax).optional(),
   "organizationTypeCode": zod.string().max(updateOrganizationBodyOrganizationTypeCodeMax).nullish(),
+  "businessModelCode": zod.string().max(updateOrganizationBodyBusinessModelCodeMax).nullish(),
+  "taxCode": zod.string().regex(updateOrganizationBodyTaxCodeRegExp).nullish(),
+  "legalRepresentative": zod.string().max(updateOrganizationBodyLegalRepresentativeMax).optional(),
+  "contactName": zod.string().max(updateOrganizationBodyContactNameMax).optional(),
+  "contactPhone": zod.string().max(updateOrganizationBodyContactPhoneMax).optional(),
+  "contactEmail": zod.string().max(updateOrganizationBodyContactEmailMax).optional(),
+  "address": zod.string().max(updateOrganizationBodyAddressMax).optional(),
   "status": zod.enum(['active', 'suspended']).optional()
 })
+
+export const updateOrganizationResponseBusinessModelCodeMax = 10;
+
+export const updateOrganizationResponseLegalRepresentativeMax = 200;
+
+export const updateOrganizationResponseContactNameMax = 200;
+
+export const updateOrganizationResponseContactPhoneMax = 50;
+
+export const updateOrganizationResponseContactEmailMax = 200;
+
+export const updateOrganizationResponseAddressMax = 500;
+
+
 
 export const UpdateOrganizationResponse = zod.object({
   "id": zod.string().uuid(),
   "organizationCode": zod.string(),
   "organizationName": zod.string(),
   "organizationTypeCode": zod.string().nullish(),
+  "businessModelCode": zod.string().max(updateOrganizationResponseBusinessModelCodeMax).nullish(),
+  "taxCode": zod.string().nullish(),
+  "legalRepresentative": zod.string().max(updateOrganizationResponseLegalRepresentativeMax).optional(),
+  "contactName": zod.string().max(updateOrganizationResponseContactNameMax).optional(),
+  "contactPhone": zod.string().max(updateOrganizationResponseContactPhoneMax).optional(),
+  "contactEmail": zod.string().max(updateOrganizationResponseContactEmailMax).optional(),
+  "address": zod.string().max(updateOrganizationResponseAddressMax).optional(),
   "status": zod.string(),
   "createdAt": zod.coerce.date().optional(),
   "updatedAt": zod.coerce.date().optional()
@@ -1426,6 +1508,151 @@ export const UpdateMasterCatalogItemResponse = zod.object({
   "attributes": zod.record(zod.string(), zod.unknown()),
   "usedBy": zod.number()
 })
+
+
+/**
+ * @summary List the business models of the network
+ */
+export const ListBusinessModelsResponseItem = zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "partnerTypeCode": zod.string(),
+  "requiresContract": zod.boolean(),
+  "status": zod.enum(['active', 'suspended']),
+  "sortOrder": zod.number()
+})
+export const ListBusinessModelsResponse = zod.array(ListBusinessModelsResponseItem)
+
+
+/**
+ * @summary Update a business model
+ */
+export const UpdateBusinessModelParams = zod.object({
+  "code": zod.coerce.string()
+})
+
+export const updateBusinessModelBodyNameMin = 2;
+export const updateBusinessModelBodyNameMax = 120;
+
+export const updateBusinessModelBodyDescriptionMax = 1000;
+
+
+
+export const UpdateBusinessModelBody = zod.object({
+  "name": zod.string().min(updateBusinessModelBodyNameMin).max(updateBusinessModelBodyNameMax).optional(),
+  "description": zod.string().max(updateBusinessModelBodyDescriptionMax).optional(),
+  "requiresContract": zod.boolean().optional(),
+  "status": zod.enum(['active', 'suspended']).optional()
+})
+
+export const UpdateBusinessModelResponse = zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "partnerTypeCode": zod.string(),
+  "requiresContract": zod.boolean(),
+  "status": zod.enum(['active', 'suspended']),
+  "sortOrder": zod.number()
+})
+
+
+/**
+ * @summary List the services partners may offer
+ */
+export const ListPartnerServiceAuthorizationsQueryParams = zod.object({
+  "partnerId": zod.coerce.string().uuid().optional()
+})
+
+export const ListPartnerServiceAuthorizationsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "catalogItemId": zod.string().uuid(),
+  "serviceCode": zod.string(),
+  "serviceName": zod.string(),
+  "locationId": zod.string().uuid().nullable(),
+  "locationName": zod.string().nullable(),
+  "status": zod.enum(['active', 'revoked']),
+  "effectiveFrom": zod.string(),
+  "effectiveTo": zod.string().nullable(),
+  "note": zod.string(),
+  "revokedReason": zod.string()
+})
+export const ListPartnerServiceAuthorizationsResponse = zod.array(ListPartnerServiceAuthorizationsResponseItem)
+
+
+/**
+ * @summary Let a partner offer services at every station or at one station
+ */
+export const grantPartnerServicesBodyCatalogItemIdsMax = 200;
+
+export const grantPartnerServicesBodyEffectiveFromRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const grantPartnerServicesBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const grantPartnerServicesBodyNoteMax = 500;
+
+
+
+export const GrantPartnerServicesBody = zod.object({
+  "partnerId": zod.string().uuid(),
+  "catalogItemIds": zod.array(zod.string().uuid()).min(1).max(grantPartnerServicesBodyCatalogItemIdsMax),
+  "locationId": zod.string().uuid().nullish(),
+  "effectiveFrom": zod.string().regex(grantPartnerServicesBodyEffectiveFromRegExp).optional(),
+  "effectiveTo": zod.string().regex(grantPartnerServicesBodyEffectiveToRegExp).nullish(),
+  "note": zod.string().max(grantPartnerServicesBodyNoteMax).optional()
+})
+
+
+/**
+ * @summary Change the end date of an authorization or revoke it
+ */
+export const UpdatePartnerServiceAuthorizationParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updatePartnerServiceAuthorizationBodyEffectiveToRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updatePartnerServiceAuthorizationBodyRevokedReasonMax = 500;
+
+
+
+export const UpdatePartnerServiceAuthorizationBody = zod.object({
+  "effectiveTo": zod.string().regex(updatePartnerServiceAuthorizationBodyEffectiveToRegExp).nullish(),
+  "status": zod.enum(['revoked']).optional(),
+  "revokedReason": zod.string().max(updatePartnerServiceAuthorizationBodyRevokedReasonMax).optional()
+})
+
+export const UpdatePartnerServiceAuthorizationResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "catalogItemId": zod.string().uuid(),
+  "serviceCode": zod.string(),
+  "serviceName": zod.string(),
+  "locationId": zod.string().uuid().nullable(),
+  "locationName": zod.string().nullable(),
+  "status": zod.enum(['active', 'revoked']),
+  "effectiveFrom": zod.string(),
+  "effectiveTo": zod.string().nullable(),
+  "note": zod.string(),
+  "revokedReason": zod.string()
+})
+
+
+/**
+ * @summary Services, wash models and contracts partners use without a current right
+ */
+export const ReviewPartnerRightsQueryParams = zod.object({
+  "partnerId": zod.coerce.string().uuid().optional()
+})
+
+export const ReviewPartnerRightsResponseItem = zod.object({
+  "kind": zod.enum(['service', 'wash_model', 'contract']),
+  "partnerId": zod.string().uuid(),
+  "partnerName": zod.string(),
+  "locationId": zod.string().uuid().nullable(),
+  "locationName": zod.string().nullable(),
+  "code": zod.string(),
+  "name": zod.string()
+})
+export const ReviewPartnerRightsResponse = zod.array(ReviewPartnerRightsResponseItem)
 
 
 /**
@@ -6689,7 +6916,7 @@ export const GetFranchisePartnerProfileResponse = zod.object({
   "partnerId": zod.string().uuid(),
   "applicationId": zod.string().uuid().nullish(),
   "contractNumber": zod.string(),
-  "contractType": zod.enum(['franchise', 'renewal', 'amendment']),
+  "contractType": zod.enum(['franchise', 'partnership', 'renewal', 'amendment']),
   "status": zod.enum(['draft', 'active', 'expired', 'terminated']),
   "effectiveFrom": zod.string().regex(getFranchisePartnerProfileResponseContractsItemEffectiveFromRegExp),
   "effectiveTo": zod.string().regex(getFranchisePartnerProfileResponseContractsItemEffectiveToRegExp).nullish(),
@@ -6762,7 +6989,7 @@ export const createFranchiseContractBodyDocumentReferenceMax = 1000;
 export const CreateFranchiseContractBody = zod.object({
   "applicationId": zod.string().uuid().nullish(),
   "contractNumber": zod.string().min(createFranchiseContractBodyContractNumberMin).max(createFranchiseContractBodyContractNumberMax),
-  "contractType": zod.enum(['franchise', 'renewal', 'amendment']),
+  "contractType": zod.enum(['franchise', 'partnership', 'renewal', 'amendment']),
   "status": zod.enum(['draft', 'active', 'expired', 'terminated']),
   "effectiveFrom": zod.string().regex(createFranchiseContractBodyEffectiveFromRegExp),
   "effectiveTo": zod.string().regex(createFranchiseContractBodyEffectiveToRegExp).nullish(),
@@ -6803,7 +7030,7 @@ export const updateFranchiseContractBodyDocumentReferenceMax = 1000;
 
 export const UpdateFranchiseContractBody = zod.object({
   "contractNumber": zod.string().min(updateFranchiseContractBodyContractNumberMin).max(updateFranchiseContractBodyContractNumberMax).optional(),
-  "contractType": zod.enum(['franchise', 'renewal', 'amendment']).optional(),
+  "contractType": zod.enum(['franchise', 'partnership', 'renewal', 'amendment']).optional(),
   "status": zod.enum(['draft', 'active', 'expired', 'terminated']).optional(),
   "effectiveFrom": zod.string().regex(updateFranchiseContractBodyEffectiveFromRegExp).optional(),
   "effectiveTo": zod.string().regex(updateFranchiseContractBodyEffectiveToRegExp).nullish(),
@@ -6825,7 +7052,7 @@ export const UpdateFranchiseContractResponse = zod.object({
   "partnerId": zod.string().uuid(),
   "applicationId": zod.string().uuid().nullish(),
   "contractNumber": zod.string(),
-  "contractType": zod.enum(['franchise', 'renewal', 'amendment']),
+  "contractType": zod.enum(['franchise', 'partnership', 'renewal', 'amendment']),
   "status": zod.enum(['draft', 'active', 'expired', 'terminated']),
   "effectiveFrom": zod.string().regex(updateFranchiseContractResponseEffectiveFromRegExp),
   "effectiveTo": zod.string().regex(updateFranchiseContractResponseEffectiveToRegExp).nullish(),

@@ -31,6 +31,7 @@ const today = new Date().toISOString().slice(0, 10);
 const shortDate = (value?: string | null) => value ? new Date(value).toLocaleDateString("vi-VN", { day: "2-digit", month: "short", year: "numeric" }) : "Không thời hạn";
 const pretty = (value: string) => ({
   franchise: "Nhượng quyền",
+  partnership: "Hợp tác",
   renewal: "Gia hạn",
   amendment: "Sửa đổi",
   draft: "Bản nháp",
@@ -60,7 +61,7 @@ const optionalDateSchema = z.union([z.literal(""), dateSchema]);
 const contractSchema = z.object({
   applicationId: z.string().max(100, "Mã hồ sơ không hợp lệ."),
   contractNumber: z.string().trim().min(2, "Nhập ít nhất 2 ký tự.").max(80, "Tối đa 80 ký tự."),
-  contractType: z.enum(["franchise", "renewal", "amendment"]),
+  contractType: z.enum(["franchise", "partnership", "renewal", "amendment"]),
   status: z.enum(["draft", "active", "expired", "terminated"]),
   effectiveFrom: dateSchema,
   effectiveTo: optionalDateSchema,
@@ -128,7 +129,7 @@ export function FranchisePartnerSection({ partnerId, admin = false }: { partnerI
   };
   const submitContract = (values: ContractForm) => {
     const input = { applicationId: values.applicationId || null, contractNumber: values.contractNumber, contractType: values.contractType, status: values.status, effectiveFrom: values.effectiveFrom, effectiveTo: values.effectiveTo || null, renewalAt: values.renewalAt || null, committedLocationCount: Number(values.committedLocationCount), developmentRights: values.developmentRights, termsSummary: values.termsSummary, documentLabel: values.documentLabel, documentReference: values.documentReference };
-    const opts = { onSuccess: () => { refresh(); setContractOpen(false); setNotice({ message: "Đã lưu hợp đồng nhượng quyền." }); }, onError: (e: unknown) => setNotice({ message: `Không thể lưu hợp đồng. ${errorText(e)}`, error: true }) };
+    const opts = { onSuccess: () => { refresh(); setContractOpen(false); setNotice({ message: "Đã lưu hợp đồng." }); }, onError: (e: unknown) => setNotice({ message: `Không thể lưu hợp đồng. ${errorText(e)}`, error: true }) };
     if (contractEditing) updateContract.mutate({ id: contractEditing.id, data: input }, opts);
     else createContract.mutate({ partnerId, data: input as FranchiseContractInput }, opts);
   };
@@ -182,11 +183,11 @@ export function FranchisePartnerSection({ partnerId, admin = false }: { partnerI
       <Panel className="overflow-hidden"><div className="wc-franchise-panel-head"><MapPinned size={15}/><h3>Quyền địa bàn</h3><span data-testid={`franchise-territory-count-${partnerId}`}>{data.territories.length}</span></div>{data.territories.length ? <div className="wc-franchise-record-list">{data.territories.map(t => <article key={t.id} data-testid={`franchise-territory-${t.id}`}><div><b>{[t.wardName, t.districtName, t.provinceName].filter(Boolean).join(" / ")}</b><span className={`wc-franchise-status ${t.status === "active" ? "green" : "neutral"}`}>{pretty(t.status)}</span></div><p>{pretty(t.scopeLevel)} · {pretty(t.territoryMode)} · {shortDate(t.effectiveFrom)} – {shortDate(t.effectiveTo)}</p>{admin && <button className="wc-franchise-text-button" onClick={() => openTerritory(t)} data-testid={`button-edit-territory-${t.id}`}>Chỉnh sửa quyền</button>}</article>)}</div> : <div className="wc-franchise-compact-empty" data-testid={`franchise-territory-empty-${partnerId}`}>Chưa có quyền địa bàn nào được cấp.</div>}</Panel>
     </div>
     <Panel className="mt-3 overflow-hidden"><div className="wc-franchise-panel-head"><History size={15}/><h3>Lịch sử kiểm toán</h3><span data-testid={`franchise-audit-count-${partnerId}`}>{data.history.length}</span></div>{data.history.length ? <div className="wc-franchise-audit-list" data-testid={`franchise-audit-history-${partnerId}`}>{data.history.slice(0, 12).map(event => <article key={event.id} data-testid={`franchise-audit-event-${event.id}`}><i/><div><b>{pretty(event.action)}</b><p>{event.entityType} · {event.actorName || "Hệ thống"} · {new Date(event.createdAt).toLocaleString("vi-VN")}</p>{(event.afterData || event.beforeData) && <small title={JSON.stringify(event.afterData ?? event.beforeData)}>{JSON.stringify(event.afterData ?? event.beforeData)}</small>}</div></article>)}</div> : <div className="wc-franchise-compact-empty">Chưa có sự kiện kiểm toán.</div>}</Panel>
-    {contractOpen && <Dialog title={contractEditing ? "Chỉnh sửa hợp đồng" : "Thêm hợp đồng nhượng quyền"} onClose={() => setContractOpen(false)}>
+    {contractOpen && <Dialog title={contractEditing ? "Chỉnh sửa hợp đồng" : "Thêm hợp đồng"} onClose={() => setContractOpen(false)}>
       <Form {...contractForm}><form onSubmit={contractForm.handleSubmit(submitContract)} className="space-y-3" data-testid="form-franchise-contract">
         <div className="grid gap-3 sm:grid-cols-2">
           <ShadFormField control={contractForm.control} name="contractNumber" render={({ field }) => <FormItem className="wc-form-field"><FormLabel>Số hợp đồng</FormLabel><FormControl><input {...field} className={textInputClass()} data-testid="input-contract-number"/></FormControl><FormMessage/></FormItem>}/>
-          <ShadFormField control={contractForm.control} name="contractType" render={({ field }) => <FormItem className="wc-form-field"><FormLabel>Loại hợp đồng</FormLabel><FormControl><select {...field} className={textInputClass()} data-testid="select-contract-type"><option value="franchise">Nhượng quyền</option><option value="renewal">Gia hạn</option><option value="amendment">Sửa đổi</option></select></FormControl><FormMessage/></FormItem>}/>
+          <ShadFormField control={contractForm.control} name="contractType" render={({ field }) => <FormItem className="wc-form-field"><FormLabel>Loại hợp đồng</FormLabel><FormControl><select {...field} className={textInputClass()} data-testid="select-contract-type"><option value="franchise">Nhượng quyền</option><option value="partnership">Hợp tác</option><option value="renewal">Gia hạn</option><option value="amendment">Sửa đổi</option></select></FormControl><FormMessage/></FormItem>}/>
           <ShadFormField control={contractForm.control} name="status" render={({ field }) => <FormItem className="wc-form-field"><FormLabel>Trạng thái</FormLabel><FormControl><select {...field} className={textInputClass()} data-testid="select-contract-status"><option value="draft">Bản nháp</option><option value="active">Đang hiệu lực</option><option value="expired">Hết hạn</option><option value="terminated">Chấm dứt</option></select></FormControl><FormMessage/></FormItem>}/>
           <ShadFormField control={contractForm.control} name="applicationId" render={({ field }) => <FormItem className="wc-form-field"><FormLabel>Hồ sơ ứng tuyển liên kết</FormLabel><FormControl><select {...field} className={textInputClass()} data-testid="select-contract-application"><option value="">Không liên kết</option>{data.applications.filter(a => a.status === "approved" && a.partnerId === partnerId).map(a => <option key={a.id} value={a.id}>{a.applicantName} · {a.id.slice(0, 8)}</option>)}</select></FormControl><FormMessage/></FormItem>}/>
           <ShadFormField control={contractForm.control} name="effectiveFrom" render={({ field }) => <FormItem className="wc-form-field"><FormLabel>Hiệu lực từ</FormLabel><FormControl><input {...field} type="date" className={textInputClass()} data-testid="input-contract-start"/></FormControl><FormMessage/></FormItem>}/>

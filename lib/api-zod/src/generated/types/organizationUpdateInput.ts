@@ -18,5 +18,25 @@ export interface OrganizationUpdateInput {
      * @nullable
      */
   organizationTypeCode?: string | null;
+  /**
+     * @maxLength 10
+     * @nullable
+     */
+  businessModelCode?: string | null;
+  /**
+     * @nullable
+     * @pattern ^[0-9]{10}(-[0-9]{3})?$
+     */
+  taxCode?: string | null;
+  /** @maxLength 200 */
+  legalRepresentative?: string;
+  /** @maxLength 200 */
+  contactName?: string;
+  /** @maxLength 50 */
+  contactPhone?: string;
+  /** @maxLength 200 */
+  contactEmail?: string;
+  /** @maxLength 500 */
+  address?: string;
   status?: OrganizationUpdateInputStatus;
 }

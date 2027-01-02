@@ -42,6 +42,8 @@ import type {
   Brand,
   BrandCreateInput,
   BrandUpdateInput,
+  BusinessModel,
+  BusinessModelUpdateInput,
   ChemicalLevel,
   Country,
   CountryCreateInput,
@@ -201,6 +203,7 @@ import type {
   ListOperationTransactionsParams,
   ListOperationVisitsParams,
   ListPackageExpiriesParams,
+  ListPartnerServiceAuthorizationsParams,
   ListPartnerServiceHistoryParams,
   ListPartnerWashModelPermissionsParams,
   ListPaymentLedgerParams,
@@ -291,6 +294,11 @@ import type {
   PartnerPackageAssignmentInput,
   PartnerPaymentConfiguration,
   PartnerPaymentMethodInput,
+  PartnerRightIssue,
+  PartnerServiceAuthorization,
+  PartnerServiceAuthorizationUpdateInput,
+  PartnerServiceGrantInput,
+  PartnerServiceGrantResult,
   PartnerServiceHistoryPage,
   PartnerUpdateInput,
   PartnerWashModelPermission,
@@ -337,6 +345,7 @@ import type {
   RegionCreateInput,
   RegionUpdateInput,
   RevenueEntry,
+  ReviewPartnerRightsParams,
   RoleAssignmentInput,
   RolePermissionMatrix,
   RolePermissionsInput,
@@ -3673,6 +3682,466 @@ export const useUpdateMasterCatalogItem = <TError = ErrorType<void>,
       > => {
       return useMutation(getUpdateMasterCatalogItemMutationOptions(options));
     }
+
+export const getListBusinessModelsUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/business-models`
+}
+
+/**
+ * @summary List the business models of the network
+ */
+export const listBusinessModels = async ( options?: RequestInit): Promise<BusinessModel[]> => {
+
+  return customFetch<BusinessModel[]>(getListBusinessModelsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListBusinessModelsQueryKey = () => {
+    return [
+    `/api/v1/tenancy/business-models`
+    ] as const;
+    }
+
+
+export const getListBusinessModelsQueryOptions = <TData = Awaited<ReturnType<typeof listBusinessModels>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBusinessModels>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListBusinessModelsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listBusinessModels>>> = ({ signal }) => listBusinessModels({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listBusinessModels>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListBusinessModelsQueryResult = NonNullable<Awaited<ReturnType<typeof listBusinessModels>>>
+export type ListBusinessModelsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List the business models of the network
+ */
+
+export function useListBusinessModels<TData = Awaited<ReturnType<typeof listBusinessModels>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listBusinessModels>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListBusinessModelsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getUpdateBusinessModelUrl = (code: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/business-models/${code}`
+}
+
+/**
+ * @summary Update a business model
+ */
+export const updateBusinessModel = async (code: string,
+    businessModelUpdateInput: BusinessModelUpdateInput, options?: RequestInit): Promise<BusinessModel> => {
+
+  return customFetch<BusinessModel>(getUpdateBusinessModelUrl(code),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      businessModelUpdateInput,)
+  }
+);}
+
+
+
+
+export const getUpdateBusinessModelMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBusinessModel>>, TError,{code: string;data: BodyType<BusinessModelUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateBusinessModel>>, TError,{code: string;data: BodyType<BusinessModelUpdateInput>}, TContext> => {
+
+const mutationKey = ['updateBusinessModel'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateBusinessModel>>, {code: string;data: BodyType<BusinessModelUpdateInput>}> = (props) => {
+          const {code,data} = props ?? {};
+
+          return  updateBusinessModel(code,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateBusinessModelMutationResult = NonNullable<Awaited<ReturnType<typeof updateBusinessModel>>>
+    export type UpdateBusinessModelMutationBody = BodyType<BusinessModelUpdateInput>
+    export type UpdateBusinessModelMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Update a business model
+ */
+export const useUpdateBusinessModel = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateBusinessModel>>, TError,{code: string;data: BodyType<BusinessModelUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateBusinessModel>>,
+        TError,
+        {code: string;data: BodyType<BusinessModelUpdateInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateBusinessModelMutationOptions(options));
+    }
+
+export const getListPartnerServiceAuthorizationsUrl = (params?: ListPartnerServiceAuthorizationsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/tenancy/partner-service-authorizations?${stringifiedParams}` : `/api/v1/tenancy/partner-service-authorizations`
+}
+
+/**
+ * @summary List the services partners may offer
+ */
+export const listPartnerServiceAuthorizations = async (params?: ListPartnerServiceAuthorizationsParams, options?: RequestInit): Promise<PartnerServiceAuthorization[]> => {
+
+  return customFetch<PartnerServiceAuthorization[]>(getListPartnerServiceAuthorizationsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListPartnerServiceAuthorizationsQueryKey = (params?: ListPartnerServiceAuthorizationsParams,) => {
+    return [
+    `/api/v1/tenancy/partner-service-authorizations`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListPartnerServiceAuthorizationsQueryOptions = <TData = Awaited<ReturnType<typeof listPartnerServiceAuthorizations>>, TError = ErrorType<unknown>>(params?: ListPartnerServiceAuthorizationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPartnerServiceAuthorizations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListPartnerServiceAuthorizationsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listPartnerServiceAuthorizations>>> = ({ signal }) => listPartnerServiceAuthorizations(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listPartnerServiceAuthorizations>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListPartnerServiceAuthorizationsQueryResult = NonNullable<Awaited<ReturnType<typeof listPartnerServiceAuthorizations>>>
+export type ListPartnerServiceAuthorizationsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List the services partners may offer
+ */
+
+export function useListPartnerServiceAuthorizations<TData = Awaited<ReturnType<typeof listPartnerServiceAuthorizations>>, TError = ErrorType<unknown>>(
+ params?: ListPartnerServiceAuthorizationsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listPartnerServiceAuthorizations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListPartnerServiceAuthorizationsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGrantPartnerServicesUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/partner-service-authorizations`
+}
+
+/**
+ * @summary Let a partner offer services at every station or at one station
+ */
+export const grantPartnerServices = async (partnerServiceGrantInput: PartnerServiceGrantInput, options?: RequestInit): Promise<PartnerServiceGrantResult> => {
+
+  return customFetch<PartnerServiceGrantResult>(getGrantPartnerServicesUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      partnerServiceGrantInput,)
+  }
+);}
+
+
+
+
+export const getGrantPartnerServicesMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantPartnerServices>>, TError,{data: BodyType<PartnerServiceGrantInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof grantPartnerServices>>, TError,{data: BodyType<PartnerServiceGrantInput>}, TContext> => {
+
+const mutationKey = ['grantPartnerServices'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof grantPartnerServices>>, {data: BodyType<PartnerServiceGrantInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  grantPartnerServices(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GrantPartnerServicesMutationResult = NonNullable<Awaited<ReturnType<typeof grantPartnerServices>>>
+    export type GrantPartnerServicesMutationBody = BodyType<PartnerServiceGrantInput>
+    export type GrantPartnerServicesMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Let a partner offer services at every station or at one station
+ */
+export const useGrantPartnerServices = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof grantPartnerServices>>, TError,{data: BodyType<PartnerServiceGrantInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof grantPartnerServices>>,
+        TError,
+        {data: BodyType<PartnerServiceGrantInput>},
+        TContext
+      > => {
+      return useMutation(getGrantPartnerServicesMutationOptions(options));
+    }
+
+export const getUpdatePartnerServiceAuthorizationUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/partner-service-authorizations/${id}`
+}
+
+/**
+ * @summary Change the end date of an authorization or revoke it
+ */
+export const updatePartnerServiceAuthorization = async (id: string,
+    partnerServiceAuthorizationUpdateInput: PartnerServiceAuthorizationUpdateInput, options?: RequestInit): Promise<PartnerServiceAuthorization> => {
+
+  return customFetch<PartnerServiceAuthorization>(getUpdatePartnerServiceAuthorizationUrl(id),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      partnerServiceAuthorizationUpdateInput,)
+  }
+);}
+
+
+
+
+export const getUpdatePartnerServiceAuthorizationMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePartnerServiceAuthorization>>, TError,{id: string;data: BodyType<PartnerServiceAuthorizationUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updatePartnerServiceAuthorization>>, TError,{id: string;data: BodyType<PartnerServiceAuthorizationUpdateInput>}, TContext> => {
+
+const mutationKey = ['updatePartnerServiceAuthorization'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updatePartnerServiceAuthorization>>, {id: string;data: BodyType<PartnerServiceAuthorizationUpdateInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updatePartnerServiceAuthorization(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdatePartnerServiceAuthorizationMutationResult = NonNullable<Awaited<ReturnType<typeof updatePartnerServiceAuthorization>>>
+    export type UpdatePartnerServiceAuthorizationMutationBody = BodyType<PartnerServiceAuthorizationUpdateInput>
+    export type UpdatePartnerServiceAuthorizationMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Change the end date of an authorization or revoke it
+ */
+export const useUpdatePartnerServiceAuthorization = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updatePartnerServiceAuthorization>>, TError,{id: string;data: BodyType<PartnerServiceAuthorizationUpdateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updatePartnerServiceAuthorization>>,
+        TError,
+        {id: string;data: BodyType<PartnerServiceAuthorizationUpdateInput>},
+        TContext
+      > => {
+      return useMutation(getUpdatePartnerServiceAuthorizationMutationOptions(options));
+    }
+
+export const getReviewPartnerRightsUrl = (params?: ReviewPartnerRightsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/tenancy/partner-rights-review?${stringifiedParams}` : `/api/v1/tenancy/partner-rights-review`
+}
+
+/**
+ * @summary Services, wash models and contracts partners use without a current right
+ */
+export const reviewPartnerRights = async (params?: ReviewPartnerRightsParams, options?: RequestInit): Promise<PartnerRightIssue[]> => {
+
+  return customFetch<PartnerRightIssue[]>(getReviewPartnerRightsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getReviewPartnerRightsQueryKey = (params?: ReviewPartnerRightsParams,) => {
+    return [
+    `/api/v1/tenancy/partner-rights-review`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getReviewPartnerRightsQueryOptions = <TData = Awaited<ReturnType<typeof reviewPartnerRights>>, TError = ErrorType<unknown>>(params?: ReviewPartnerRightsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof reviewPartnerRights>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getReviewPartnerRightsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof reviewPartnerRights>>> = ({ signal }) => reviewPartnerRights(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof reviewPartnerRights>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ReviewPartnerRightsQueryResult = NonNullable<Awaited<ReturnType<typeof reviewPartnerRights>>>
+export type ReviewPartnerRightsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Services, wash models and contracts partners use without a current right
+ */
+
+export function useReviewPartnerRights<TData = Awaited<ReturnType<typeof reviewPartnerRights>>, TError = ErrorType<unknown>>(
+ params?: ReviewPartnerRightsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof reviewPartnerRights>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getReviewPartnerRightsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getReviewServiceCompatibilityUrl = () => {
 

@@ -16,6 +16,7 @@ import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
 import { branchesTable } from "./branches";
+import { businessModelsTable } from "./businessModels";
 import { partnerTypesTable } from "./platformMasters";
 
 export const organizationTypesTable = pgTable(
@@ -43,6 +44,13 @@ export const organizationsTable = pgTable(
     organizationName: text("organization_name").notNull(),
     organizationTypeCode: text("organization_type_code")
       .references(() => organizationTypesTable.code, { onDelete: "restrict" }),
+    businessModelCode: text("business_model_code").references(() => businessModelsTable.code, { onDelete: "restrict" }),
+    taxCode: text("tax_code").unique(),
+    legalRepresentative: text("legal_representative").notNull().default(""),
+    contactName: text("contact_name").notNull().default(""),
+    contactPhone: text("contact_phone").notNull().default(""),
+    contactEmail: text("contact_email").notNull().default(""),
+    address: text("address").notNull().default(""),
     status: text("status").notNull().default("active"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),

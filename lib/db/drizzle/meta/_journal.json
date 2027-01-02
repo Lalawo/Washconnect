@@ -232,6 +232,13 @@
       "when": 1798882430796,
       "tag": "0032_master_catalogs",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1798883712378,
+      "tag": "0033_business_models_partner_rights",
+      "breakpoints": true
     }
   ]
 }

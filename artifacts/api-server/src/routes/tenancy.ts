@@ -46,6 +46,7 @@ import {
   appUsersTable,
   brandsTable,
   branchesTable,
+  businessModelsTable,
   countriesTable,
   districtsTable,
   db,
@@ -416,6 +417,43 @@ async function organizationTypeError(code: string | null | undefined) {
   return type ? null : "Loại tổ chức không tồn tại hoặc đã ngừng dùng.";
 }
 
+/** An organization has one business model, and its partners have the partner type of that model. */
+async function organizationModelError(code: string | null | undefined, organizationId?: string) {
+  if (!code) return null;
+  const [model] = await db.select().from(businessModelsTable)
+    .where(and(eq(businessModelsTable.code, code), eq(businessModelsTable.status, "active"))).limit(1);
+  if (!model) return "Mô hình kinh doanh không tồn tại hoặc đã ngừng dùng.";
+  if (!organizationId) return null;
+  const others = await db.select({ name: partnersTable.partnerName }).from(partnersTable).where(and(
+    eq(partnersTable.organizationId, organizationId), isNotNull(partnersTable.partnerTypeCode),
+    ne(partnersTable.partnerTypeCode, model.partnerTypeCode),
+  )).limit(3);
+  return others.length ? `Tổ chức đang có đối tác thuộc mô hình khác: ${others.map((row) => row.name).join(", ")}.` : null;
+}
+
+async function partnerModelError(organizationId: string, partnerTypeCode: string | null | undefined) {
+  if (!partnerTypeCode) return null;
+  const [model] = await db.select({ name: businessModelsTable.name, partnerTypeCode: businessModelsTable.partnerTypeCode })
+    .from(organizationsTable)
+    .innerJoin(businessModelsTable, eq(businessModelsTable.code, organizationsTable.businessModelCode))
+    .where(eq(organizationsTable.id, organizationId)).limit(1);
+  return model && model.partnerTypeCode !== partnerTypeCode
+    ? `Tổ chức đã chọn theo mô hình "${model.name}", đối tác cần cùng mô hình đó.` : null;
+}
+
+async function organizationTaxCodeTaken(taxCode: string | null | undefined, organizationId?: string) {
+  if (!taxCode) return false;
+  const [existing] = await db.select({ id: organizationsTable.id }).from(organizationsTable)
+    .where(eq(organizationsTable.taxCode, taxCode)).limit(1);
+  return Boolean(existing && existing.id !== organizationId);
+}
+
+const organizationAudit = (row: typeof organizationsTable.$inferSelect) => ({
+  organizationCode: row.organizationCode, organizationName: row.organizationName, organizationTypeCode: row.organizationTypeCode,
+  businessModelCode: row.businessModelCode, taxCode: row.taxCode, legalRepresentative: row.legalRepresentative,
+  contactName: row.contactName, contactPhone: row.contactPhone, contactEmail: row.contactEmail, address: row.address, status: row.status,
+});
+
 router.get(
   "/v1/audit-logs",
   requirePermission("audit.read"),
@@ -549,17 +587,22 @@ router.post(
         res.status(400).json({ error: typeError });
         return;
       }
+      const modelError = await organizationModelError(parsed.data.businessModelCode);
+      if (modelError) {
+        res.status(400).json({ error: modelError });
+        return;
+      }
+      if (await organizationTaxCodeTaken(parsed.data.taxCode)) {
+        res.status(409).json({ error: "Mã số thuế này đã thuộc tổ chức khác.", code: "DUPLICATE_TAX_CODE" });
+        return;
+      }
       const [organization] = await db.insert(organizationsTable).values(parsed.data).returning();
       await recordTenancyAudit(
         res.locals.accessContext as AccessContext,
         "create",
         "organization",
         organization.id,
-        {
-          organizationCode: organization.organizationCode,
-          organizationName: organization.organizationName,
-          organizationTypeCode: organization.organizationTypeCode,
-        },
+        organizationAudit(organization),
       );
       res.status(201).json(organization);
     } catch (error) {
@@ -592,6 +635,17 @@ router.patch(
         res.status(400).json({ error: typeError });
         return;
       }
+      if (parsed.data.businessModelCode !== before.businessModelCode) {
+        const modelError = await organizationModelError(parsed.data.businessModelCode, before.id);
+        if (modelError) {
+          res.status(409).json({ error: modelError, code: "BUSINESS_MODEL_CONFLICT" });
+          return;
+        }
+      }
+      if (await organizationTaxCodeTaken(parsed.data.taxCode, before.id)) {
+        res.status(409).json({ error: "Mã số thuế này đã thuộc tổ chức khác.", code: "DUPLICATE_TAX_CODE" });
+        return;
+      }
       const [organization] = await db.update(organizationsTable)
         .set({ ...parsed.data, updatedAt: new Date() })
         .where(eq(organizationsTable.id, params.data.id))
@@ -605,8 +659,8 @@ router.patch(
         "update",
         "organization",
         organization.id,
-        { organizationName: organization.organizationName, organizationTypeCode: organization.organizationTypeCode, status: organization.status },
-        { organizationName: before.organizationName, organizationTypeCode: before.organizationTypeCode, status: before.status },
+        organizationAudit(organization),
+        organizationAudit(before),
       );
       res.json(UpdateOrganizationResponse.parse(organization));
     } catch (error) {
@@ -670,6 +724,11 @@ router.post(
           res.status(400).json({ error: "Choose an active partner type." });
           return;
         }
+      }
+      const modelError = await partnerModelError(organization.id, parsed.data.partnerTypeCode);
+      if (modelError) {
+        res.status(409).json({ error: modelError, code: "BUSINESS_MODEL_CONFLICT" });
+        return;
       }
       const [partner] = await db.insert(partnersTable).values({
         ...parsed.data,
@@ -771,6 +830,16 @@ router.patch(
           .limit(1);
         if (!partnerType) {
           res.status(400).json({ error: "Choose an active partner type." });
+          return;
+        }
+      }
+
+      const nextOrganizationId = parsed.data.organizationId ?? before.organizationId;
+      const nextPartnerType = parsed.data.partnerTypeCode === undefined ? before.partnerTypeCode : parsed.data.partnerTypeCode;
+      if (nextOrganizationId !== before.organizationId || nextPartnerType !== before.partnerTypeCode) {
+        const modelError = await partnerModelError(nextOrganizationId, nextPartnerType);
+        if (modelError) {
+          res.status(409).json({ error: modelError, code: "BUSINESS_MODEL_CONFLICT" });
           return;
         }
       }

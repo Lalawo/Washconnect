@@ -81,7 +81,7 @@ export const franchiseContractsTable = pgTable(
   (table) => [
     index("franchise_contracts_partner_status_idx").on(table.partnerId, table.status),
     index("franchise_contracts_application_idx").on(table.applicationId),
-    check("franchise_contracts_type_check", sql`${table.contractType} in ('franchise', 'renewal', 'amendment')`),
+    check("franchise_contracts_type_check", sql`${table.contractType} in ('franchise', 'partnership', 'renewal', 'amendment')`),
     check("franchise_contracts_status_check", sql`${table.status} in ('draft', 'active', 'expired', 'terminated')`),
     check("franchise_contracts_committed_count_check", sql`${table.committedLocationCount} >= 0`),
     check(

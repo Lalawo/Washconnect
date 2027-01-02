@@ -34,6 +34,7 @@ import {
   washModelsTable,
 } from "@workspace/db";
 import { requirePermission, type AccessContext } from "../lib/access-control";
+import { modelRightMessage, serviceRightMessage, unauthorizedModels, unauthorizedServices } from "../lib/partnerRights";
 import { incompatibleMessage, incompatibleServices } from "../lib/serviceCompatibility";
 import { canManageLocation, recordTenancyAudit, visibleLocations } from "./tenancy";
 
@@ -407,6 +408,11 @@ router.put(
         res.status(409).json({ error: incompatibleMessage(refused.map((id) => catalogById.get(id)!.name)), code: "SERVICE_INCOMPATIBLE" });
         return;
       }
+      const withoutRight = await unauthorizedServices(db, location, switchedOn);
+      if (withoutRight.length) {
+        res.status(409).json({ error: serviceRightMessage(withoutRight.map((id) => catalogById.get(id)!.name)), code: "PARTNER_SERVICE_NOT_AUTHORIZED" });
+        return;
+      }
 
       await db.transaction(async (tx) => {
         const currentAssignments = await tx.select().from(locationServiceAssignmentsTable)
@@ -535,6 +541,18 @@ router.put(
       const enabledModelIds = new Set(input.washModels
         .filter((item) => item.enabled && item.status !== "suspended" && modelsById.get(item.washModelId)?.status === "active")
         .map((item) => item.washModelId));
+      // A model the station already runs stays; only a model being switched on needs the partner's permission.
+      const running = new Set((await db.select({ id: locationWashModelsTable.washModelId }).from(locationWashModelsTable)
+        .where(and(
+          eq(locationWashModelsTable.locationId, location.id),
+          eq(locationWashModelsTable.enabled, true),
+          eq(locationWashModelsTable.status, "active"),
+        ))).map((item) => item.id));
+      const withoutRight = await unauthorizedModels(db, location, [...enabledModelIds].filter((id) => !running.has(id)));
+      if (withoutRight.length) {
+        res.status(409).json({ error: modelRightMessage(withoutRight.map((model) => model.name)), code: "PARTNER_MODEL_NOT_AUTHORIZED" });
+        return;
+      }
       if (input.bays.some((item) => item.washModelId && !enabledModelIds.has(item.washModelId))) {
         res.status(400).json({ error: "A bay can only use a wash model enabled at this location." });
         return;

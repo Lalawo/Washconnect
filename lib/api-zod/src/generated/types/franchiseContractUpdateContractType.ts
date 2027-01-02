@@ -11,6 +11,7 @@ export type FranchiseContractUpdateContractType = typeof FranchiseContractUpdate
 
 export const FranchiseContractUpdateContractType = {
   franchise: 'franchise',
+  partnership: 'partnership',
   renewal: 'renewal',
   amendment: 'amendment',
 } as const;
