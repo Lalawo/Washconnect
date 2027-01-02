@@ -9,7 +9,9 @@ import { createHmac, timingSafeEqual } from "node:crypto";
  *   VNPAY_TMN_CODE, VNPAY_HASH_SECRET, [VNPAY_PAYMENT_URL]
  *
  * Endpoints default to each provider's sandbox; set them to the production
- * URLs from the merchant contract when going live.
+ * URLs from the merchant contract when going live. A hosted deployment does not
+ * offer a wallet that still points at the sandbox, because a test payment would
+ * mark a wash as paid; a staging server opts in with PAYMENT_SANDBOX=true.
  */
 export type WalletProvider = "momo" | "zalopay" | "vnpay";
 
@@ -87,9 +89,16 @@ export function walletConfig(source: NodeJS.ProcessEnv = process.env) {
   };
 }
 
+/** True when a wallet still points at the provider's test gateway: what customers pay there is not money. */
+export function isSandboxWallet(provider: WalletProvider, source: NodeJS.ProcessEnv = process.env) {
+  const config = walletConfig(source), endpoint = { momo: config.momo?.endpoint, zalopay: config.zalopay?.endpoint, vnpay: config.vnpay?.paymentUrl }[provider];
+  return endpoint === WALLET_DEFAULT_ENDPOINTS[provider];
+}
+
 export function enabledWalletMethods(source: NodeJS.ProcessEnv = process.env): WalletProvider[] {
   const config = walletConfig(source);
-  return (["momo", "zalopay", "vnpay"] as const).filter((provider) => config[provider] !== null);
+  const testAllowed = source.NODE_ENV !== "production" || source.PAYMENT_SANDBOX === "true";
+  return (["momo", "zalopay", "vnpay"] as const).filter((provider) => config[provider] !== null && (testAllowed || !isSandboxWallet(provider, source)));
 }
 
 const hmacHex = (algorithm: "sha256" | "sha512", key: string, data: string) =>

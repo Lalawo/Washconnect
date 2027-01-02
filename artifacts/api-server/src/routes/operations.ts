@@ -15,6 +15,9 @@ import {
   ListOperationVisitsQueryParams,
   ListOperationVisitsResponse,
   ListOperationVisitsResponseItem,
+  QuoteVisitDiscountBody,
+  QuoteVisitDiscountParams,
+  QuoteVisitDiscountResponse,
   UpdateOperationVisitBody,
   UpdateOperationVisitParams,
 } from "@workspace/api-zod";
@@ -61,7 +64,8 @@ import { and, asc, desc, eq, gte, inArray, isNull, lte, max, or, sql } from "dri
 import { membershipEligibilityError } from "../lib/membership-eligibility";
 import { findBranchCustomerAtBranch } from "../lib/branch-customers";
 import { consumeReservedPackageUse, releaseReservedPackageUse, reservePackageUse } from "../lib/customer-packages";
-import { hasBranchPermission, type AccessContext } from "../lib/access-control";
+import { hasBranchAccess, hasBranchPermission, requirePermission, type AccessContext } from "../lib/access-control";
+import { findDiscount, PROMOTION_ERRORS, recordRedemption, type PromotionError } from "../lib/promotions";
 import { expireStaleSessions } from "./deviceApi";
 
 import { activeVehicleType, pricingRuleFor, vehicleTypesByCode } from "../lib/vehicleRecognition";
@@ -205,6 +209,7 @@ export async function getOperationVisitView(id: number) {
         `${event.createdAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} · ${event.message}`,
     ),
     totalAmount: row.order ? Number(row.order.totalAmount) : 0,
+    discountAmount: row.order ? Number(row.order.discountAmount) : 0,
     arrivedAt: row.visit.arrivedAt.toISOString(),
     exitedAt: row.visit.exitedAt?.toISOString() ?? null,
   });
@@ -487,6 +492,7 @@ router.get("/operations/visits", async (req, res): Promise<void> => {
           `${event.createdAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })} · ${event.message}`,
       ),
       totalAmount: order ? Number(order.totalAmount) : 0,
+      discountAmount: order ? Number(order.discountAmount) : 0,
       arrivedAt: visit.arrivedAt.toISOString(),
       exitedAt: visit.exitedAt?.toISOString() ?? null,
     })),
@@ -785,6 +791,45 @@ router.patch("/operations/visits/:id", async (req, res): Promise<void> => {
   }
 });
 
+/** Listed prices of the chosen services for this vehicle, or null when one of them is not sold for it at the counter. */
+async function priceCounterServices(reader: Pick<typeof db, "select">, visit: typeof washVisitsTable.$inferSelect, codes: string[]): Promise<WashOrderServiceSnapshot[] | null> {
+  const configured = await reader.select().from(washServicesTable)
+    .where(or(isNull(washServicesTable.branchId), eq(washServicesTable.branchId, visit.branchId)))
+    .orderBy(asc(washServicesTable.sortOrder), asc(washServicesTable.code));
+  const byCode = new Map<string, (typeof configured)[number]>();
+  for (const service of configured) {
+    const existing = byCode.get(service.code);
+    if (!existing || (existing.branchId !== visit.branchId && service.branchId === visit.branchId)) byCode.set(service.code, service);
+  }
+  const snapshots: WashOrderServiceSnapshot[] = [];
+  for (const code of codes) {
+    const service = byCode.get(code);
+    const rule = service?.isActive && service.salesChannels.includes("counter") ? pricingRuleFor(servicePricingRules(service), visit, visit.washMode) : undefined;
+    if (!service || !rule) return null;
+    snapshots.push({ id: service.code, name: service.name, price: rule.price });
+  }
+  return snapshots;
+}
+
+const counterRequest = (visit: typeof washVisitsTable.$inferSelect, items: WashOrderServiceSnapshot[]) => ({
+  locationId: visit.locationId, channel: "counter" as const, vehicleTypeCode: visit.vehicleTypeCode, plate: visit.plateNumber, customerId: visit.customerId,
+  items: items.map((item) => ({ code: item.id, price: item.price })),
+});
+
+router.post("/v1/operations/visits/:visitId/discount-quote", requirePermission("operations.write"), async (req, res): Promise<void> => {
+  const params = QuoteVisitDiscountParams.safeParse(req.params), body = QuoteVisitDiscountBody.safeParse(req.body);
+  const context = res.locals.accessContext as AccessContext;
+  const [visit] = params.success ? await db.select().from(washVisitsTable).where(eq(washVisitsTable.id, params.data.visitId)).limit(1) : [];
+  if (!visit || !(context.isPlatformAdmin || (hasBranchAccess(context, visit.branchId) && hasBranchPermission(context, visit.branchId, "operations.write")))) { res.status(404).json({ error: "Không tìm thấy lượt xe." }); return; }
+  if (!body.success) { res.status(400).json({ error: "Chọn dịch vụ trước khi kiểm tra mã giảm giá." }); return; }
+  const items = await priceCounterServices(db, visit, [...new Set(body.data.services)]);
+  if (!items) { res.status(409).json({ error: "Một hoặc nhiều dịch vụ không phù hợp với loại xe hoặc hình thức rửa." }); return; }
+  const found = await findDiscount(db, counterRequest(visit, items), body.data);
+  if (found.error !== undefined) { res.status(422).json({ error: PROMOTION_ERRORS[found.error], code: found.error }); return; }
+  const subtotal = items.reduce((sum, item) => sum + item.price, 0), amount = found.discount?.amount ?? 0;
+  res.json(QuoteVisitDiscountResponse.parse({ subtotal, discount: amount, total: subtotal - amount, promotion: found.discount?.snapshot ?? null }));
+});
+
 router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<void> => {
   const params = ConfirmOperationOrderParams.safeParse(req.params);
   if (!params.success) {
@@ -816,7 +861,9 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
       | "customer_package_unavailable"
       | "wallet_customer_required"
       | "wallet_insufficient"
-      | "day_closed";
+      | "day_closed"
+      | "discount_with_package"
+      | PromotionError;
   const result: { id: number } | { error: ConfirmOrderError } = await db.transaction(async (tx) => {
     const [visit] = await tx
       .select()
@@ -837,36 +884,8 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
     if (new Set(parsed.data.services).size !== parsed.data.services.length) {
       return { error: "duplicate_services" as const };
     }
-
-    const configuredServices = await tx
-      .select()
-      .from(washServicesTable)
-      .where(
-        or(isNull(washServicesTable.branchId), eq(washServicesTable.branchId, visit.branchId)),
-      )
-      .orderBy(asc(washServicesTable.sortOrder), asc(washServicesTable.code));
-    const serviceByCode = new Map<string, (typeof configuredServices)[number]>();
-    for (const service of configuredServices) {
-      const existing = serviceByCode.get(service.code);
-      if (!existing || (existing.branchId !== visit.branchId && service.branchId === visit.branchId)) {
-        serviceByCode.set(service.code, service);
-      }
-    }
-    const selectedServices = parsed.data.services.map((code) => serviceByCode.get(code));
-    const selectedRules = selectedServices.map((service) =>
-      service
-        ? pricingRuleFor(servicePricingRules(service), visit, visit.washMode)
-        : undefined,
-    );
-    if (
-      selectedServices.some(
-        (service) =>
-          !service || !service.isActive || !service.salesChannels.includes("counter"),
-      ) ||
-      selectedRules.some((rule) => !rule)
-    ) {
-      return { error: "incompatible_service" as const };
-    }
+    const snapshots = await priceCounterServices(tx, visit, parsed.data.services);
+    if (!snapshots) return { error: "incompatible_service" as const };
 
     let membershipId: number | null = null;
     let customerPackageId: number | null = null;
@@ -923,13 +942,16 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
       }
     }
 
-    const snapshots: WashOrderServiceSnapshot[] = selectedServices.map((service, index) => ({
-      id: service!.code,
-      name: service!.name,
-      price: selectedRules[index]!.price,
-    }));
     const paymentMethod = parsed.data.paymentMethod as PaymentMethod;
-    const totalAmount = snapshots.reduce((sum, service) => sum + service.price, 0);
+    const discountRequested = Boolean(parsed.data.voucherCode?.trim() || parsed.data.promotionCode?.trim());
+    // A package already covers the wash: a discount on it would take money off nothing.
+    if (discountRequested && paymentMethod === "package") return { error: "discount_with_package" as const };
+    const priced = discountRequested
+      ? await findDiscount(tx, counterRequest(visit, snapshots), parsed.data, true)
+      : { discount: null };
+    if (priced.error !== undefined) return { error: priced.error };
+    const { discount } = priced;
+    const totalAmount = snapshots.reduce((sum, service) => sum + service.price, 0) - (discount?.amount ?? 0);
     let walletCustomer: typeof usersTable.$inferSelect | null = null;
     if (paymentMethod === "wallet" || paymentMethod === "corporate") {
       await tx.execute(sql`select pg_advisory_xact_lock(${visit.branchId}, 0)`);
@@ -956,6 +978,8 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
     const paymentStatus =
       paymentMethod === "package"
         ? "package_covered"
+        : discount && totalAmount === 0
+          ? "paid"
         : paymentMethod === "corporate"
           ? "corporate_credit"
           : paymentMethod === "wallet"
@@ -970,12 +994,15 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
         customerPackageId,
         services: snapshots,
         totalAmount: totalAmount.toString(),
+        discountAmount: (discount?.amount ?? 0).toFixed(2),
+        discount: discount?.snapshot ?? null,
         paymentMethod,
         paymentStatus,
         packageHeld: paymentMethod === "package",
       })
       .returning();
-    if (paymentMethod === "wallet" && walletCustomer) {
+    if (discount) await recordRedemption(tx, order.id, discount, { customerId: visit.customerId, plate: visit.plateNumber });
+    if (paymentMethod === "wallet" && walletCustomer && totalAmount > 0) {
       const balanceAfter = (Number(walletCustomer.walletBalance) - totalAmount).toFixed(2);
       await tx.update(usersTable).set({ walletBalance: balanceAfter }).where(eq(usersTable.id, walletCustomer.id));
       await tx.insert(transactionsTable).values({
@@ -1000,7 +1027,7 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
         idempotencyKey: `wash-order:${order.id}:payment`,
         actorId: currentActorId(res),
       });
-    } else if (paymentMethod === "corporate") {
+    } else if (paymentMethod === "corporate" && totalAmount > 0) {
       await tx.insert(branchTransactionsTable).values({
         publicId: `BT-${Date.now()}-${Math.random().toString(36).slice(2, 8).toUpperCase()}`,
         branchId: visit.branchId,
@@ -1035,7 +1062,7 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
       eventType: "order_confirmed",
       message: paymentMethod === "package"
         ? `Đơn ${order.publicId} được xác nhận; quyền gói đã giữ chỗ, chưa trừ lượt.`
-        : `Đơn ${order.publicId} được xác nhận.`,
+        : `Đơn ${order.publicId} được xác nhận${discount ? `, giảm ${discount.amount} theo ${discount.snapshot.voucherCode ? `mã ${discount.snapshot.voucherCode}` : `chương trình ${discount.snapshot.name}`}` : ""}.`,
       actorId: currentActorId(res),
     });
     return { id: visit.id };
@@ -1043,6 +1070,8 @@ router.post("/operations/visits/:id/confirm-order", async (req, res): Promise<vo
 
   if ("error" in result) {
     const messages: Record<ConfirmOrderError, string> = {
+      ...PROMOTION_ERRORS,
+      discount_with_package: "Đơn trả bằng gói không dùng thêm mã giảm giá.",
       not_found: "Không tìm thấy lượt xe.",
       launch_not_approved: "Trạm chưa có phê duyệt khai trương hợp lệ.",
       already_confirmed: "Lượt xe đã có đơn hoặc không còn ở trạng thái chờ tiếp nhận.",

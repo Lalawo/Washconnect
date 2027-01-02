@@ -260,6 +260,13 @@
       "when": 1798887325192,
       "tag": "0036_kiosk_recognition",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798888365525,
+      "tag": "0037_orders_promotions",
+      "breakpoints": true
     }
   ]
 }

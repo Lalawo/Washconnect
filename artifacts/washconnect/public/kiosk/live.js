@@ -102,7 +102,7 @@
   });
   document.addEventListener('keydown', (e) => {                                                     // Bàn phím hoặc máy quét cắm ngoài
     if (/INPUT/.test(e.target.tagName)) { if (e.key === 'Enter' && e.target.id === 'key') app.act.saveKey().then(() => { app.force = true; render(); }); return; }
-    const k = st.k, info = k.step === 'join', c = e.key.toUpperCase(); if (e.ctrlKey || e.metaKey || e.altKey || app.at !== 'kiosk' || !(info || k.step === 'typePlate')) return;
+    const k = st.k, info = k.step === 'join', c = e.key.toUpperCase(); if (e.ctrlKey || e.metaKey || e.altKey || app.at !== 'kiosk' || !(info || ['typePlate', 'voucher'].includes(k.step))) return;
     const name = info && st.form(k).at === 'name', ok = info ? name ? /^\p{L}$/u : /^\d$/ : /^[A-Z0-9]$/;
     if (c === 'BACKSPACE') st.key(k.code, 'DEL'); else if (name && c === ' ') st.key(k.code, 'SPACE'); else if (ok.test(c)) st.key(k.code, c); else return;
     e.preventDefault(); render();

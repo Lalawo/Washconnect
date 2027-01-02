@@ -49,3 +49,4 @@ export * from "./masterCatalog";
 export * from "./businessModels";
 export * from "./partnerRights";
 export * from "./stationResources";
+export * from "./promotions";

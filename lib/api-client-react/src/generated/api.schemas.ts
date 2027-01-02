@@ -420,6 +420,18 @@ export interface DeviceCreateVisitInput {
      */
   vehicleTypeCode?: string;
   /**
+     * Promotion from POST /device/quotes that expectedAmount already includes
+     * @maxLength 30
+     * @nullable
+     */
+  promotionCode?: string | null;
+  /**
+     * Voucher typed by the customer; expectedAmount is the quoted total
+     * @maxLength 40
+     * @nullable
+     */
+  voucherCode?: string | null;
+  /**
      * @maxLength 20
      * @nullable
      */
@@ -2119,6 +2131,7 @@ export const DevicePaymentStatusConfirmedBy = {
   zalopay: 'zalopay',
   vnpay: 'vnpay',
   cash_acceptor: 'cash_acceptor',
+  promotion: 'promotion',
 } as const;
 
 /**
@@ -3700,6 +3713,8 @@ export interface OperationVisit {
   reworkCount: number;
   notes: string[];
   totalAmount: number;
+  /** Taken off the listed prices by a promotion */
+  discountAmount?: number;
   arrivedAt: string;
   /** @nullable */
   exitedAt?: string | null;
@@ -3934,6 +3949,16 @@ export interface OperationOrderInput {
   /** @minItems 1 */
   services: string[];
   paymentMethod: OperationOrderInputPaymentMethod;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  promotionCode?: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  voucherCode?: string | null;
   /** @minimum 1 */
   membershipId?: number;
   /** @minimum 1 */
@@ -5278,6 +5303,385 @@ export interface DeviceRecognitionImageInput {
 export interface DeviceRecognitionImage {
   uploadUrl: string;
   imagePath: string;
+}
+
+export type WashOrderRowChannel = typeof WashOrderRowChannel[keyof typeof WashOrderRowChannel];
+
+
+export const WashOrderRowChannel = {
+  counter: 'counter',
+  kiosk: 'kiosk',
+} as const;
+
+export type WashOrderRowStatus = typeof WashOrderRowStatus[keyof typeof WashOrderRowStatus];
+
+
+export const WashOrderRowStatus = {
+  pending_payment: 'pending_payment',
+  confirmed: 'confirmed',
+  queued: 'queued',
+  in_service: 'in_service',
+  ready: 'ready',
+  completed: 'completed',
+  cancelled: 'cancelled',
+  failed: 'failed',
+} as const;
+
+export type WashOrderRowPaymentStatus = typeof WashOrderRowPaymentStatus[keyof typeof WashOrderRowPaymentStatus];
+
+
+export const WashOrderRowPaymentStatus = {
+  pending: 'pending',
+  processing: 'processing',
+  paid: 'paid',
+  failed: 'failed',
+  refunded: 'refunded',
+  partially_refunded: 'partially_refunded',
+} as const;
+
+export interface WashOrderRow {
+  id: number;
+  publicId: string;
+  visitId: number;
+  /** @nullable */
+  plate: string | null;
+  customerName: string;
+  /** @nullable */
+  locationId: string | null;
+  locationName: string;
+  channel: WashOrderRowChannel;
+  vehicleType: string;
+  /** @nullable */
+  vehicleTypeName: string | null;
+  items: OperationServiceSnapshot[];
+  subtotal: number;
+  discountAmount: number;
+  totalAmount: number;
+  paymentMethod: string;
+  status: WashOrderRowStatus;
+  paymentStatus: WashOrderRowPaymentStatus;
+  createdAt: string;
+  /** @nullable */
+  cancelledAt: string | null;
+}
+
+export interface WashOrderPage {
+  items: WashOrderRow[];
+  total: number;
+  page: number;
+  pageSize: number;
+  collected: number;
+  discounts: number;
+}
+
+export interface WashOrderPayment {
+  id: number;
+  publicId: string;
+  type: string;
+  method: string;
+  amount: number;
+  status: string;
+  /** @nullable */
+  reference: string | null;
+  /** @nullable */
+  reason: string | null;
+  createdAt: string;
+}
+
+export interface WashOrderEvent {
+  at: string;
+  type: string;
+  message: string;
+  /** @nullable */
+  actorName: string | null;
+}
+
+export interface WashOrderDiscount {
+  promotionId: string;
+  code: string;
+  name: string;
+  /** @nullable */
+  voucherCode: string | null;
+}
+
+export interface WashOrderWalletRequest {
+  provider: string;
+  status: string;
+  amount: number;
+  createdAt: string;
+  /** @nullable */
+  paidAt: string | null;
+}
+
+export interface WashOrderDetail {
+  order: WashOrderRow;
+  discount: WashOrderDiscount | null;
+  /** @nullable */
+  washModel: string | null;
+  /** @nullable */
+  bayName: string | null;
+  /** @nullable */
+  ticket: string | null;
+  /** @nullable */
+  queuedAt: string | null;
+  /** @nullable */
+  paidAt: string | null;
+  /** @nullable */
+  startedAt: string | null;
+  /** @nullable */
+  endedAt: string | null;
+  /** @nullable */
+  cancelReason: string | null;
+  /** @nullable */
+  cancelledByName: string | null;
+  payments: WashOrderPayment[];
+  walletRequests: WashOrderWalletRequest[];
+  owed: number;
+  events: WashOrderEvent[];
+  canCancel: boolean;
+}
+
+export interface WashOrderCancelInput {
+  /**
+     * @minLength 3
+     * @maxLength 300
+     */
+  reason: string;
+}
+
+export interface VisitDiscountQuoteInput {
+  /**
+     * @minItems 1
+     * @maxItems 20
+     */
+  services: string[];
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  voucherCode?: string | null;
+}
+
+export interface DiscountQuote {
+  subtotal: number;
+  discount: number;
+  total: number;
+  promotion: WashOrderDiscount | null;
+}
+
+export type DeviceQuoteInputVehicleType = typeof DeviceQuoteInputVehicleType[keyof typeof DeviceQuoteInputVehicleType];
+
+
+export const DeviceQuoteInputVehicleType = {
+  motorcycle: 'motorcycle',
+  car: 'car',
+  commercial: 'commercial',
+} as const;
+
+export interface DeviceQuoteInput {
+  /**
+     * @minLength 1
+     * @maxLength 80
+     */
+  packageId: string;
+  /** @maxItems 16 */
+  optionCodes?: string[];
+  vehicleType?: DeviceQuoteInputVehicleType;
+  /** @maxLength 40 */
+  vehicleTypeCode?: string;
+  /**
+     * @maxLength 20
+     * @nullable
+     */
+  plateNumber?: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  voucherCode?: string | null;
+}
+
+export type PromotionInputDiscountType = typeof PromotionInputDiscountType[keyof typeof PromotionInputDiscountType];
+
+
+export const PromotionInputDiscountType = {
+  percent: 'percent',
+  fixed: 'fixed',
+} as const;
+
+export type PromotionInputSalesChannelsItem = typeof PromotionInputSalesChannelsItem[keyof typeof PromotionInputSalesChannelsItem];
+
+
+export const PromotionInputSalesChannelsItem = {
+  counter: 'counter',
+  kiosk: 'kiosk',
+} as const;
+
+export interface PromotionInput {
+  /**
+     * @minLength 3
+     * @maxLength 30
+     */
+  code: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /** @maxLength 500 */
+  description: string;
+  /** @nullable */
+  partnerId: string | null;
+  discountType: PromotionInputDiscountType;
+  /**
+     * @maximum 100000000
+     * @exclusiveMinimum 0
+     */
+  discountValue: number;
+  /**
+     * @exclusiveMinimum 0
+     * @nullable
+     */
+  maxDiscount: number | null;
+  /** @minimum 0 */
+  minOrderAmount: number;
+  /** @maxItems 100 */
+  serviceCodes: string[];
+  /** @maxItems 50 */
+  vehicleTypeCodes: string[];
+  /** @maxItems 500 */
+  locationIds: string[];
+  /** @minItems 1 */
+  salesChannels: PromotionInputSalesChannelsItem[];
+  requiresVoucher: boolean;
+  startsAt: string;
+  /** @nullable */
+  endsAt: string | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  usageLimit: number | null;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  perVehicleLimit: number | null;
+}
+
+export type PromotionDiscountType = typeof PromotionDiscountType[keyof typeof PromotionDiscountType];
+
+
+export const PromotionDiscountType = {
+  percent: 'percent',
+  fixed: 'fixed',
+} as const;
+
+export type PromotionSalesChannelsItem = typeof PromotionSalesChannelsItem[keyof typeof PromotionSalesChannelsItem];
+
+
+export const PromotionSalesChannelsItem = {
+  counter: 'counter',
+  kiosk: 'kiosk',
+} as const;
+
+export type PromotionStatus = typeof PromotionStatus[keyof typeof PromotionStatus];
+
+
+export const PromotionStatus = {
+  draft: 'draft',
+  active: 'active',
+  paused: 'paused',
+  ended: 'ended',
+} as const;
+
+export interface Promotion {
+  id: string;
+  code: string;
+  name: string;
+  description: string;
+  /** @nullable */
+  partnerId: string | null;
+  /** @nullable */
+  partnerName: string | null;
+  discountType: PromotionDiscountType;
+  discountValue: number;
+  /** @nullable */
+  maxDiscount: number | null;
+  minOrderAmount: number;
+  serviceCodes: string[];
+  vehicleTypeCodes: string[];
+  locationIds: string[];
+  salesChannels: PromotionSalesChannelsItem[];
+  requiresVoucher: boolean;
+  startsAt: string;
+  /** @nullable */
+  endsAt: string | null;
+  /** @nullable */
+  usageLimit: number | null;
+  /** @nullable */
+  perVehicleLimit: number | null;
+  status: PromotionStatus;
+  uses: number;
+  discountGiven: number;
+  voucherCount: number;
+  canEdit: boolean;
+  canActivate: boolean;
+  createdAt: string;
+}
+
+export type PromotionStatusInputStatus = typeof PromotionStatusInputStatus[keyof typeof PromotionStatusInputStatus];
+
+
+export const PromotionStatusInputStatus = {
+  active: 'active',
+  paused: 'paused',
+  ended: 'ended',
+} as const;
+
+export interface PromotionStatusInput {
+  status: PromotionStatusInputStatus;
+}
+
+export interface PromotionVoucherInput {
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  code: string | null;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  count: number;
+  /**
+     * @minimum 1
+     * @nullable
+     */
+  maxRedemptions: number | null;
+  /** @nullable */
+  expiresAt: string | null;
+}
+
+export type PromotionVoucherStatus = typeof PromotionVoucherStatus[keyof typeof PromotionVoucherStatus];
+
+
+export const PromotionVoucherStatus = {
+  active: 'active',
+  revoked: 'revoked',
+} as const;
+
+export interface PromotionVoucher {
+  id: string;
+  promotionId: string;
+  code: string;
+  /** @nullable */
+  maxRedemptions: number | null;
+  uses: number;
+  /** @nullable */
+  expiresAt: string | null;
+  status: PromotionVoucherStatus;
+  createdAt: string;
 }
 
 export type PartnerServiceAuthorizationStatus = typeof PartnerServiceAuthorizationStatus[keyof typeof PartnerServiceAuthorizationStatus];
@@ -14439,6 +14843,57 @@ partnerId?: string;
 export type ListVehicleReadsParams = {
 locationId: string;
 };
+
+export type ListWashOrdersParams = {
+locationId?: string;
+status?: ListWashOrdersStatus;
+paymentStatus?: ListWashOrdersPaymentStatus;
+channel?: ListWashOrdersChannel;
+from?: string;
+to?: string;
+/**
+ * @maxLength 60
+ */
+search?: string;
+/**
+ * @minimum 1
+ */
+page?: number;
+};
+
+export type ListWashOrdersStatus = typeof ListWashOrdersStatus[keyof typeof ListWashOrdersStatus];
+
+
+export const ListWashOrdersStatus = {
+  pending_payment: 'pending_payment',
+  confirmed: 'confirmed',
+  queued: 'queued',
+  in_service: 'in_service',
+  ready: 'ready',
+  completed: 'completed',
+  cancelled: 'cancelled',
+  failed: 'failed',
+} as const;
+
+export type ListWashOrdersPaymentStatus = typeof ListWashOrdersPaymentStatus[keyof typeof ListWashOrdersPaymentStatus];
+
+
+export const ListWashOrdersPaymentStatus = {
+  pending: 'pending',
+  processing: 'processing',
+  paid: 'paid',
+  failed: 'failed',
+  refunded: 'refunded',
+  partially_refunded: 'partially_refunded',
+} as const;
+
+export type ListWashOrdersChannel = typeof ListWashOrdersChannel[keyof typeof ListWashOrdersChannel];
+
+
+export const ListWashOrdersChannel = {
+  counter: 'counter',
+  kiosk: 'kiosk',
+} as const;
 
 export type ListPartnerServiceAuthorizationsParams = {
 partnerId?: string;

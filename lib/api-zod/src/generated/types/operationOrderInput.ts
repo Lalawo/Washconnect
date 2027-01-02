@@ -11,6 +11,16 @@ export interface OperationOrderInput {
   /** @minItems 1 */
   services: string[];
   paymentMethod: OperationOrderInputPaymentMethod;
+  /**
+     * @maxLength 30
+     * @nullable
+     */
+  promotionCode?: string | null;
+  /**
+     * @maxLength 40
+     * @nullable
+     */
+  voucherCode?: string | null;
   /** @minimum 1 */
   membershipId?: number;
   /** @minimum 1 */

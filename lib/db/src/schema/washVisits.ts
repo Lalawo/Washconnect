@@ -83,6 +83,9 @@ export const washVisitsTable = pgTable(
   ],
 );
 
+/** The promotion as it was when the order was made. */
+export type OrderDiscountSnapshot = { promotionId: string; code: string; name: string; voucherCode: string | null };
+
 export const washOrdersTable = pgTable(
   "wash_orders",
   {
@@ -97,14 +100,24 @@ export const washOrdersTable = pgTable(
       .$type<WashOrderServiceSnapshot[]>()
       .notNull()
       .default(sql`'[]'::jsonb`),
+    /** What the customer pays. Listed prices stay in `services`; `discount` says what was taken off and why. */
     totalAmount: numeric("total_amount", { precision: 12, scale: 2 }).notNull().default("0"),
+    discountAmount: numeric("discount_amount", { precision: 12, scale: 2 }).notNull().default("0"),
+    discount: jsonb("discount").$type<OrderDiscountSnapshot>(),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledBy: text("cancelled_by"),
+    cancelReason: text("cancel_reason"),
     paymentMethod: text("payment_method").notNull(),
     paymentStatus: text("payment_status").notNull().default("unpaid"),
     packageHeld: boolean("package_held").notNull().default(false),
     confirmedAt: timestamp("confirmed_at", { withTimezone: true }).notNull().defaultNow(),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (table) => [uniqueIndex("wash_orders_visit_unique").on(table.visitId)],
+  (table) => [
+    uniqueIndex("wash_orders_visit_unique").on(table.visitId),
+    index("wash_orders_created_idx").on(table.createdAt),
+    check("wash_orders_discount_check", sql`${table.discountAmount} >= 0`),
+  ],
 );
 
 export const washVisitEventsTable = pgTable(

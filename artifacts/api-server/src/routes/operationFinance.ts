@@ -314,7 +314,7 @@ function calculateSettlement(
     if (row.transactionType === "payment" && amount > 0) grossCollected += amount;
     if (row.transactionType === "refund") refunds += Math.abs(amount);
     if (row.transactionType === "adjustment") adjustments += amount;
-    if (row.transactionType === "corporate_credit") receivables += Math.abs(amount);
+    if (row.transactionType === "corporate_credit") receivables += amount;
   }
   grossCollected = roundMoney(grossCollected);
   refunds = roundMoney(refunds);

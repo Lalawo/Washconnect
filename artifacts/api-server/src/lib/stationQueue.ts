@@ -11,6 +11,7 @@ import {
 } from "@workspace/db";
 import { silentDevices } from "./deviceConnection";
 import { closedServicesByBay } from "./stationServices";
+import { getSystemSetting } from "./systemSettings";
 import { bayWashModel, type WashModelCode } from "./washWorkflow";
 import { KIOSK_ACTOR, moveVisit } from "./washSessionRunner";
 
@@ -30,10 +31,14 @@ type Device = typeof devicesTable.$inferSelect;
 
 export const VEHICLE_TYPES = ["motorcycle", "car", "commercial"] as const;
 export type QueueVehicleType = (typeof VEHICLE_TYPES)[number];
-/** A called car has this long to enter before the next car may take its bay. */
-export const CALL_TIMEOUT_MS = 3 * 60 * 1000;
-/** After this many missed calls the car waits for staff instead of being called again. */
-export const MAX_MISSED_CALLS = 2;
+/**
+ * Rules of the queue, set on the system settings page: how long a called car has to enter before the next car may take
+ * its bay, and after how many missed calls it waits for staff instead of being called again.
+ */
+export async function queueRules(reader: Reader) {
+  const [seconds, maxMissedCalls] = await Promise.all([getSystemSetting(reader, "queue.call_timeout_seconds"), getSystemSetting(reader, "queue.max_missed_calls")]);
+  return { callTimeoutMs: seconds * 1000, maxMissedCalls };
+}
 const DEFAULT_WASH_SECONDS = 600;
 const OPEN = ["pending_payment", "paid", "queued", "washing"];
 
@@ -178,8 +183,9 @@ async function openSessions(reader: Reader, locationId: string) {
     .orderBy(asc(machineSessionsTable.queuedAt), asc(machineSessionsTable.createdAt));
 }
 
-/** Put a car that did not come behind the next car its bay can take; after two misses it waits for staff. */
+/** Put a car that did not come behind the next car its bay can take; after the last allowed miss it waits for staff. */
 async function missedCall(tx: Tx, session: MachineSession, queuedAt: Date, actorId?: string) {
+  const { maxMissedCalls } = await queueRules(tx);
   const missedCalls = session.missedCalls + 1;
   await tx.update(machineSessionsTable).set({
     status: "queued",
@@ -190,8 +196,8 @@ async function missedCall(tx: Tx, session: MachineSession, queuedAt: Date, actor
     queuedAt,
     updatedAt: new Date(),
   }).where(eq(machineSessionsTable.id, session.id));
-  await note(tx, session.visitId, "queue_missed", missedCalls >= MAX_MISSED_CALLS
-    ? "Đã mời hai lần mà xe chưa vào khoang; chờ nhân viên xếp lại."
+  await note(tx, session.visitId, "queue_missed", missedCalls >= maxMissedCalls
+    ? `Đã mời ${missedCalls} lần mà xe chưa vào khoang; chờ nhân viên xếp lại.`
     : "Xe chưa vào khoang sau khi được mời; nhường xe kế tiếp.", actorId);
 }
 
@@ -204,6 +210,7 @@ export async function dispatchStation(locationId: string) {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`station-queue:${locationId}`}))`);
     const candidates = await openSessions(tx, locationId);
     if (!candidates.length) return;
+    const rules = await queueRules(tx);
 
     for (const { session: { id, status, bayId }, visitStatus, paymentStatus } of candidates) {
       const unassigned = !bayId && (status === "paid" || (status === "pending_payment" && paymentStatus !== "unpaid"));
@@ -237,10 +244,10 @@ export async function dispatchStation(locationId: string) {
     }
     if (stepped) open = await openSessions(tx, locationId);
     stepped = false;
-    const canCall = (row: (typeof open)[number]) => row.session.status === "queued" && row.session.missedCalls < MAX_MISSED_CALLS;
+    const canCall = (row: (typeof open)[number]) => row.session.status === "queued" && row.session.missedCalls < rules.maxMissedCalls;
     for (const row of open) {
       const { session } = row;
-      if (session.status !== "paid" || !session.calledAt || Date.now() - session.calledAt.getTime() < CALL_TIMEOUT_MS) continue;
+      if (session.status !== "paid" || !session.calledAt || Date.now() - session.calledAt.getTime() < rules.callTimeoutMs) continue;
       const bay = bays.find((item) => item.id === session.bayId);
       const next = open.find((other) => canCall(other) && bay && bayTakes(bay, other.vehicleType, other.session.washModel, other.session.serviceCode));
       if (!next) continue; // Nobody else can use the bay: keep it for this car.
@@ -282,7 +289,7 @@ export type QueueEntry = {
   plateNumber: string | null;
   vehicleType: string;
   packageId: string;
-  /** held: called twice without coming, waits for staff. */
+  /** held: did not come when called, waits for staff. */
   state: "waiting" | "called" | "washing" | "held";
   position: number | null;
   etaMinutes: number | null;
@@ -297,13 +304,13 @@ export type QueueEntry = {
 
 /** The queue as kiosks, the calling board and staff see it. Call dispatchStation first. */
 export async function stationQueue(locationId: string) {
-  const [bays, open] = await Promise.all([sharedBays(db, locationId), openSessions(db, locationId)]);
+  const [bays, open, { maxMissedCalls }] = await Promise.all([sharedBays(db, locationId), openSessions(db, locationId), queueRules(db)]);
   const inQueue = open.filter((row) => row.session.ticketNo !== null && row.session.status !== "pending_payment");
-  const canCall = inQueue.filter((row) => row.session.status === "queued" && row.session.missedCalls < MAX_MISSED_CALLS);
+  const canCall = inQueue.filter((row) => row.session.status === "queued" && row.session.missedCalls < maxMissedCalls);
   const usable = (row: (typeof open)[number]) => bays.filter((bay) => running(bay) && bayTakes(bay, row.vehicleType, row.session.washModel, row.session.serviceCode));
   const entries = inQueue.map((row): QueueEntry => {
     const { session } = row;
-    const state = session.status === "washing" ? "washing" : session.status === "paid" ? "called" : session.missedCalls >= MAX_MISSED_CALLS ? "held" : "waiting";
+    const state = session.status === "washing" ? "washing" : session.status === "paid" ? "called" : session.missedCalls >= maxMissedCalls ? "held" : "waiting";
     let position: number | null = null;
     let etaMinutes: number | null = null;
     if (state === "waiting") {

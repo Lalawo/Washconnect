@@ -49,6 +49,8 @@ export interface OperationVisit {
   reworkCount: number;
   notes: string[];
   totalAmount: number;
+  /** Taken off the listed prices by a promotion */
+  discountAmount?: number;
   arrivedAt: string;
   /** @nullable */
   exitedAt?: string | null;

@@ -25,6 +25,16 @@ export const systemSettingDefinitions = {
     description: "Kết quả thấp hơn ngưỡng này không được tự dùng. Khách chọn loại xe tại kiosk hoặc nhân viên xác nhận.",
     defaultValue: 80, minimum: 50, maximum: 100,
   },
+  "queue.call_timeout_seconds": {
+    group: "Hàng chờ", label: "Thời gian chờ xe vào khoang sau khi mời", unit: "giây",
+    description: "Quá thời gian này mà xe chưa vào thì khoang được nhường cho xe kế tiếp.",
+    defaultValue: 180, minimum: 60, maximum: 900,
+  },
+  "queue.max_missed_calls": {
+    group: "Hàng chờ", label: "Số lần mời trước khi chờ nhân viên", unit: "lần",
+    description: "Xe không vào sau số lần mời này thì hệ thống ngừng mời, nhân viên xếp lại khi xe sẵn sàng.",
+    defaultValue: 2, minimum: 1, maximum: 5,
+  },
 } as const;
 
 export type SystemSettingKey = keyof typeof systemSettingDefinitions;

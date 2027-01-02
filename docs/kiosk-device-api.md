@@ -136,6 +136,14 @@ Hàng chờ chính là các lượt đang mở trong `machine_sessions`, không 
 - Camera ở làn vào gửi `laneCode` trùng với làn của kiosk.
 - Bảng gọi số: mở `/kiosk/bang-goi`, dán khóa thiết bị của màn hình đó.
 
+## Khuyến mãi và mã giảm giá
+
+- `POST /device/quotes` nhận `packageId`, `optionCodes`, `vehicleType`, `vehicleTypeCode`, `plateNumber`, `voucherCode` và trả `subtotal`, `discount`, `total`, `promotion`. Không gửi `voucherCode` thì máy chủ chọn chương trình tự giảm tốt nhất. Mã sai trả lỗi kèm câu để hiện cho khách.
+- Khi tạo đơn, gửi lại `voucherCode` khách nhập hoặc `promotionCode` của chương trình tự giảm vào `POST /device/visits`. Máy chủ tính lại; nếu chương trình vừa hết hạn hoặc hết lượt, đơn không được tạo và kiosk báo giá lại.
+- Kiosk không tự tính tiền giảm. Kiosk bản cũ không gửi hai trường này vẫn bán theo giá niêm yết.
+- Đơn được giảm hết tiền là đã thanh toán ngay, `confirmedBy` là `promotion`, không tạo mã QR.
+- Ví thử nghiệm chỉ hiện trên máy chủ thật khi đặt `PAYMENT_SANDBOX=true`, chỉ dùng cho staging.
+
 ## Màn hình khách
 
 Năm bước: Nhận diện, Dịch vụ, Thanh toán, Rửa xe, Xong. Hình khoang rửa vẽ trong `public/kiosk/canh.js`, lấy loại xe, biển số, tên khoang và bước rửa của đúng lượt đang phục vụ, không dùng tệp ảnh.

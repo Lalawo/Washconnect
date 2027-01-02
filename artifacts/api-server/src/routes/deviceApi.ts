@@ -44,6 +44,7 @@ import {
   DeviceCancelVisitBody,
   DeviceCreatePaymentIntentBody,
   DeviceCreateVisitBody,
+  DeviceQuoteBody,
   DeviceHeartbeatBody,
   DevicePostEventsBody,
   DeviceReportConnectionTestsBody,
@@ -80,12 +81,11 @@ import {
 import {
   bayQueueSettings,
   bayTakes,
-  CALL_TIMEOUT_MS,
   closeIfVisitEnded,
   dispatchStation,
   lockSessionById,
   lockSessionRows,
-  MAX_MISSED_CALLS,
+  queueRules,
   sharedBays,
   stationQueue,
   VEHICLE_TYPES,
@@ -93,6 +93,7 @@ import {
   isKiosk,
 } from "../lib/stationQueue";
 import { getSystemSetting } from "../lib/systemSettings";
+import { findDiscount, PROMOTION_ERRORS, recordRedemption, type Discount, type PromotionError } from "../lib/promotions";
 import { logger } from "../lib/logger";
 import {
   isBankProvider,
@@ -613,7 +614,7 @@ async function lockSession(tx: Tx, deviceId: number, visitId: number, sold = fal
   return lockSessionRows(tx, session);
 }
 
-async function cancelPendingSession(tx: Tx, session: MachineSession, visit: typeof washVisitsTable.$inferSelect, reason: string) {
+export async function cancelPendingSession(tx: Tx, session: MachineSession, visit: typeof washVisitsTable.$inferSelect, reason: string) {
   const now = new Date();
   await tx.update(machineSessionsTable).set({ status: "cancelled", endedAt: now, endReason: reason, updatedAt: now })
     .where(eq(machineSessionsTable.id, session.id));
@@ -624,6 +625,7 @@ async function cancelPendingSession(tx: Tx, session: MachineSession, visit: type
     customer_cancelled: "khách hủy",
     machine_unavailable: "máy không sẵn sàng",
     expired_by_server: "quá hạn thanh toán, hệ thống tự hủy",
+    staff_cancelled: "nhân viên hủy đơn",
   };
   const cashCredit = await creditUnusedCash(tx, session, visit);
   await moveVisit(
@@ -807,6 +809,56 @@ deviceRouter.post("/heartbeat", async (req, res): Promise<void> => {
   });
 });
 
+/** Package, options and listed prices for one vehicle at this kiosk. */
+async function priceSale(context: DeviceContext, body: { packageId: string; optionCodes?: string[]; vehicleType?: VehicleType; vehicleTypeCode?: string }) {
+  const exactType = body.vehicleTypeCode ? await activeVehicleType(db, body.vehicleTypeCode) : null;
+  if (body.vehicleTypeCode && (!exactType || (body.vehicleType && body.vehicleType !== exactType.vehicleClass))) {
+    return { error: { code: "VEHICLE_TYPE_INVALID", message: "Loại xe này không dùng được. Hãy tải lại cấu hình." } };
+  }
+  const vehicleType = (exactType?.vehicleClass ?? body.vehicleType ?? context.settings.vehicleTypes[0]) as VehicleType;
+  const pkg = context.packages.find((candidate) => candidate.id === body.packageId && candidate.vehicleType === vehicleType);
+  const optionCodes = [...new Set(body.optionCodes ?? [])];
+  const options = optionCodes.map((code) => pkg?.options.find((option) => option.code === code));
+  const prices = [pkg, ...options].map((item) => item ? priceOf(item, exactType?.code ?? null) : null);
+  if (!pkg || prices.some((price) => price === null)) {
+    return { error: { code: "PACKAGE_UNAVAILABLE", message: "Gói hoặc tùy chọn không còn bán tại máy này." } };
+  }
+  const items: WashOrderServiceSnapshot[] = [
+    { id: pkg.id, name: pkg.name, price: prices[0]! },
+    ...options.map((option, index) => ({ id: option!.code, name: option!.name, price: prices[index + 1]! })),
+  ];
+  return { error: undefined, exactType, vehicleType, pkg, optionCodes, options, items };
+}
+
+/** What the customer will pay, with the best open promotion or the voucher they typed. Nothing is stored. */
+deviceRouter.post("/quotes", async (req, res): Promise<void> => {
+  const body = DeviceQuoteBody.safeParse(req.body);
+  if (!body.success) {
+    fail(res, 400, "INVALID_BODY", "Yêu cầu báo giá không hợp lệ.");
+    return;
+  }
+  const context = await loadDeviceContext(currentDevice(res));
+  if (!context.saleEnabled || !context.location) {
+    fail(res, 409, "SALES_DISABLED", `Máy đang tạm ngưng bán (${context.saleDisabledReason}).`);
+    return;
+  }
+  const sale = await priceSale(context, body.data);
+  if (sale.error !== undefined) {
+    fail(res, 422, sale.error.code, sale.error.message);
+    return;
+  }
+  const found = await findDiscount(db, {
+    locationId: context.location.id, channel: "kiosk", vehicleTypeCode: sale.exactType?.code ?? null, plate: body.data.plateNumber ?? null, customerId: null,
+    items: sale.items.map((item) => ({ code: item.id, price: item.price })),
+  }, { voucherCode: body.data.voucherCode });
+  if (found.error !== undefined) {
+    fail(res, 422, found.error, PROMOTION_ERRORS[found.error]);
+    return;
+  }
+  const subtotal = sale.items.reduce((sum, item) => sum + item.price, 0), discount = found.discount?.amount ?? 0;
+  res.json({ subtotal, discount, total: subtotal - discount, promotion: found.discount?.snapshot ?? null });
+});
+
 deviceRouter.post("/visits", async (req, res): Promise<void> => {
   const idempotencyKey = req.header("idempotency-key")?.trim();
   if (!idempotencyKey || idempotencyKey.length < 8 || idempotencyKey.length > 100) {
@@ -843,20 +895,12 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
     return;
   }
   const body = parsed.data;
-  const exactType = body.vehicleTypeCode ? await activeVehicleType(db, body.vehicleTypeCode) : null;
-  if (body.vehicleTypeCode && (!exactType || (body.vehicleType && body.vehicleType !== exactType.vehicleClass))) {
-    fail(res, 422, "VEHICLE_TYPE_INVALID", "Loại xe này không dùng được. Hãy tải lại cấu hình.");
+  const sale = await priceSale(context, body);
+  if (sale.error !== undefined) {
+    fail(res, 422, sale.error.code, sale.error.message);
     return;
   }
-  const vehicleType = (exactType?.vehicleClass ?? body.vehicleType ?? context.settings.vehicleTypes[0]) as VehicleType;
-  const pkg = context.packages.find((candidate) => candidate.id === body.packageId && candidate.vehicleType === vehicleType);
-  const optionCodes = [...new Set(body.optionCodes ?? [])];
-  const options = optionCodes.map((code) => pkg?.options.find((option) => option.code === code));
-  const prices = [pkg, ...options].map((item) => item ? priceOf(item, exactType?.code ?? null) : null);
-  if (!pkg || prices.some((price) => price === null)) {
-    fail(res, 422, "PACKAGE_UNAVAILABLE", "Gói hoặc tùy chọn không còn bán tại máy này.");
-    return;
-  }
+  const { exactType, vehicleType, pkg, optionCodes, options, items } = sale;
   const workflowCode = body.workflowCode ?? pkg.workflowCode;
   const workflow = workflowCode
     ? context.workflows.find((candidate) => candidate.code === workflowCode)
@@ -866,7 +910,18 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
     return;
   }
   const frozen = workflow ? sessionSnapshot(workflow) : null;
-  const total = prices.reduce<number>((sum, price) => sum + price!, 0);
+  const typedPlate = body.plateNumber?.trim().toUpperCase().replace(/\s+/g, " ") || null;
+  // A kiosk that asks for no discount sells at the listed price, as kiosks without promotions always did.
+  const wantsDiscount = Boolean(body.voucherCode?.trim() || body.promotionCode?.trim());
+  const request = (plate: string | null, customerId: number | null) => ({
+    locationId: context.location!.id, channel: "kiosk" as const, vehicleTypeCode: exactType?.code ?? null, plate, customerId, items: items.map((item) => ({ code: item.id, price: item.price })),
+  });
+  const quoted = wantsDiscount ? await findDiscount(db, request(typedPlate, null), body) : { discount: null };
+  if (quoted.error !== undefined) {
+    fail(res, 422, quoted.error, PROMOTION_ERRORS[quoted.error]);
+    return;
+  }
+  const total = items.reduce((sum, item) => sum + item.price, 0) - (quoted.discount?.amount ?? 0);
   if (total !== body.expectedAmount) {
     fail(res, 422, "PRICE_MISMATCH", `Giá đã thay đổi: tổng mới là ${total}. Hãy tải lại cấu hình.`);
     return;
@@ -875,7 +930,6 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
   const anprEventId = body.anprEventId ?? null;
   let plateSource = body.plateSource ?? (anprEventId ? "anpr" : "manual");
   if (anprEventId && plateSource === "manual") plateSource = "anpr_corrected";
-  const typedPlate = body.plateNumber?.trim().toUpperCase().replace(/\s+/g, " ") || null;
   if (plateSource === "anpr_corrected" && !typedPlate) {
     fail(res, 422, "PLATE_REQUIRED", "Cần nhập biển số khi khách sửa biển đọc từ camera.");
     return;
@@ -886,10 +940,6 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
   const plannedSeconds = pkg.durationSeconds ?? workflow?.totalSeconds ?? null;
   // The previous car of a shared kiosk may be paid but not queued yet; it must not block the next customer.
   if (shared) await moveQueue(location.id);
-  const snapshots: WashOrderServiceSnapshot[] = [
-    { id: pkg.id, name: pkg.name, price: prices[0]! },
-    ...options.map((option, index) => ({ id: option!.code, name: option!.name, price: prices[index + 1]! })),
-  ];
 
   try {
     const visitId = await db.transaction(async (tx) => {
@@ -924,6 +974,14 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
         anpr = { event, resultId: result.id, confidence: result.confidence };
       }
       const plate = plateSource === "anpr" && anpr ? anpr.event.rawPlate : typedPlate;
+      let discount: Discount | null = null;
+      if (wantsDiscount) {
+        // Checked again with the promotion locked: two kiosks cannot both take its last use.
+        const found = await findDiscount(tx, request(plate, null), body, true);
+        if (found.error !== undefined) return { error: found.error };
+        if ((found.discount?.amount ?? 0) !== (quoted.discount?.amount ?? 0)) return { error: "NOT_APPLICABLE" as const };
+        discount = found.discount;
+      }
       let match: VehicleMatch | null = plate ? await matchVehicle(tx, plateKey(plate)) : null;
       const owner = context.settings.ownerInfo !== "off" && body.owner ? { ...body.owner, name: ownerName } : null;
       if (plate && !match && plateKey(plate).length >= 2) {
@@ -968,14 +1026,20 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
         }).onConflictDoNothing();
         await tx.update(anprEventsTable).set({ processingStatus: "accepted" }).where(eq(anprEventsTable.id, anpr.event.id));
       }
+      const now = new Date();
+      // A voucher can cover the whole price: there is nothing to pay, so the wash is settled at once.
+      const settled = discount !== null && total === 0;
       const [order] = await tx.insert(washOrdersTable).values({
         publicId: `WO-${Date.now()}-${Math.random().toString(36).slice(2, 7).toUpperCase()}`,
         visitId: visit!.id,
-        services: snapshots,
+        services: items,
         totalAmount: total.toFixed(2),
+        discountAmount: (discount?.amount ?? 0).toFixed(2),
+        discount: discount?.snapshot ?? null,
         paymentMethod: "qr",
-        paymentStatus: "unpaid",
+        paymentStatus: settled ? "paid" : "unpaid",
       }).returning();
+      if (discount) await recordRedemption(tx, order!.id, discount, { customerId: match?.customerId ?? null, plate });
       await tx.insert(washVisitStatusHistoriesTable).values({
         visitId: visit!.id,
         locationId: location.id,
@@ -988,7 +1052,7 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
       await tx.insert(washVisitEventsTable).values({
         visitId: visit!.id,
         eventType: "arrival",
-        message: `Khách chọn gói ${pkg.name} tại kiosk ${bay?.bayName ?? (context.settings.laneCode || device.id)}; chờ thanh toán ${total}.`,
+        message: `Khách chọn gói ${pkg.name} tại kiosk ${bay?.bayName ?? (context.settings.laneCode || device.id)}; ${discount ? `giảm ${discount.amount} theo ${discount.snapshot.name}; ` : ""}${settled ? "không phải trả thêm" : `chờ thanh toán ${total}`}.`,
         actorId: SYSTEM_ACTOR,
       });
       const [session] = await tx.insert(machineSessionsTable).values({
@@ -1000,7 +1064,8 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
         plannedSeconds,
         visitId: visit!.id,
         orderId: order!.id,
-        status: "pending_payment",
+        status: settled ? "paid" : "pending_payment",
+        ...(settled ? { paidAt: now, paidAmount: "0", confirmedBy: "promotion" } : {}),
         serviceCode: pkg.id,
         optionCodes,
         programId: pkg.programId,
@@ -1021,6 +1086,7 @@ deviceRouter.post("/visits", async (req, res): Promise<void> => {
     if ("error" in visitId) {
       if (visitId.error === "ANPR_NOT_FOUND") fail(res, 422, "ANPR_NOT_FOUND", "Không tìm thấy lần đọc biển số này tại khoang.");
       else if (visitId.error === "ANPR_ALREADY_USED") fail(res, 409, "ANPR_ALREADY_USED", "Lần đọc biển số này đã gắn với lượt rửa khác.");
+      else if (visitId.error && visitId.error in PROMOTION_ERRORS) fail(res, 422, visitId.error, PROMOTION_ERRORS[visitId.error as PromotionError]);
       else if (visitId.error === "OWNER_REQUIRED") fail(res, 422, "OWNER_REQUIRED", "Biển số chưa đăng ký: cần nhập tên và số điện thoại chủ xe.");
       else fail(res, 409, "BAY_BUSY", "Máy đang có lượt chưa kết thúc.");
       return;
@@ -2174,8 +2240,9 @@ router.get("/public/washes/:trackId", async (req, res): Promise<void> => {
     return;
   }
   const { session, visit, order, location } = row;
-  const [queue, steps, credits] = await Promise.all([
+  const [queue, rules, steps, credits] = await Promise.all([
     queueView(session),
+    queueRules(db),
     loadSteps(db, session.id),
     db.select({ amount: kioskCreditsTable.amount, reason: kioskCreditsTable.reason, status: kioskCreditsTable.status })
       .from(kioskCreditsTable).where(and(eq(kioskCreditsTable.visitId, visit.id), ne(kioskCreditsTable.status, "void"))).orderBy(asc(kioskCreditsTable.createdAt)),
@@ -2199,8 +2266,8 @@ router.get("/public/washes/:trackId", async (req, res): Promise<void> => {
     etaMinutes: phase === "waiting" ? queue?.etaMinutes ?? null : null,
     bayName: ["called", "washing", "done", "problem"].includes(phase) ? row.bayName : null,
     /** Only a car called from the shared queue can lose its turn. */
-    callEndsAt: phase === "called" && session.kioskDeviceId && session.calledAt ? new Date(session.calledAt.getTime() + CALL_TIMEOUT_MS).toISOString() : null,
-    lastCall: phase === "called" && session.missedCalls >= MAX_MISSED_CALLS - 1,
+    callEndsAt: phase === "called" && session.kioskDeviceId && session.calledAt ? new Date(session.calledAt.getTime() + rules.callTimeoutMs).toISOString() : null,
+    lastCall: phase === "called" && session.missedCalls >= rules.maxMissedCalls - 1,
     startedAt: session.startedAt?.toISOString() ?? null,
     plannedSeconds: session.plannedSeconds,
     endedAt: session.endedAt?.toISOString() ?? null,

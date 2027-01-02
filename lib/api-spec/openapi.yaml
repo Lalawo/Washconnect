@@ -1618,6 +1618,231 @@ paths:
               schema: { $ref: "#/components/schemas/DeviceRecognitionImage" }
         "503": { description: "Image storage is not available" }
 
+  /v1/orders:
+    get:
+      operationId: listWashOrders
+      tags: [operations]
+      summary: List wash orders with order and payment status
+      parameters:
+        - { name: locationId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [pending_payment, confirmed, queued, in_service, ready, completed, cancelled, failed] } }
+        - { name: paymentStatus, in: query, required: false, schema: { type: string, enum: [pending, processing, paid, failed, refunded, partially_refunded] } }
+        - { name: channel, in: query, required: false, schema: { type: string, enum: [counter, kiosk] } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: search, in: query, required: false, schema: { type: string, maxLength: 60 } }
+        - { name: page, in: query, required: false, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200":
+          description: "Orders"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WashOrderPage" }
+        "400": { description: "Invalid filter" }
+
+  /v1/orders/{orderId}:
+    get:
+      operationId: getWashOrder
+      tags: [operations]
+      summary: One order with items, discount, payments and history
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: integer } }
+      responses:
+        "200":
+          description: "Order"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WashOrderDetail" }
+        "404": { description: "Not found" }
+
+  /v1/orders/{orderId}/cancel:
+    post:
+      operationId: cancelWashOrder
+      tags: [operations]
+      summary: Cancel an order whose wash has not started
+      parameters:
+        - { name: orderId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WashOrderCancelInput" }
+      responses:
+        "200":
+          description: "Order"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/WashOrderDetail" }
+        "400": { description: "A reason is required" }
+        "403": { description: "No permission" }
+        "404": { description: "Not found" }
+        "409": { description: "The wash has started or is over" }
+
+  /v1/operations/visits/{visitId}/discount-quote:
+    post:
+      operationId: quoteVisitDiscount
+      tags: [operations]
+      summary: Discount an order at the counter would get
+      parameters:
+        - { name: visitId, in: path, required: true, schema: { type: integer } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VisitDiscountQuoteInput" }
+      responses:
+        "200":
+          description: "Quote"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscountQuote" }
+        "404": { description: "Not found" }
+        "409": { description: "Service not sold for this vehicle" }
+        "422": { description: "The code does not apply" }
+
+  /v1/promotions:
+    get:
+      operationId: listPromotions
+      tags: [tenancy]
+      summary: Promotions the signed-in person may see
+      responses:
+        "200":
+          description: "Promotions"
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/Promotion" } }
+    post:
+      operationId: createPromotion
+      tags: [tenancy]
+      summary: Create a promotion as a draft
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PromotionInput" }
+      responses:
+        "201":
+          description: "Created"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Promotion" }
+        "400": { description: "Invalid" }
+        "403": { description: "Outside scope" }
+        "409": { description: "Code exists" }
+
+  /v1/promotions/{promotionId}:
+    put:
+      operationId: updatePromotion
+      tags: [tenancy]
+      summary: Change a promotion
+      parameters:
+        - { name: promotionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PromotionInput" }
+      responses:
+        "200":
+          description: "Promotion"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Promotion" }
+        "400": { description: "Invalid" }
+        "404": { description: "Not found" }
+        "409": { description: "Not editable" }
+
+  /v1/promotions/{promotionId}/status:
+    post:
+      operationId: setPromotionStatus
+      tags: [tenancy]
+      summary: Switch a promotion on, pause it or end it
+      parameters:
+        - { name: promotionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PromotionStatusInput" }
+      responses:
+        "200":
+          description: "Promotion"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Promotion" }
+        "403": { description: "Only the platform switches a promotion on" }
+        "404": { description: "Not found" }
+        "409": { description: "Not allowed" }
+
+  /v1/promotions/{promotionId}/vouchers:
+    get:
+      operationId: listPromotionVouchers
+      tags: [tenancy]
+      summary: Voucher codes of a promotion
+      parameters:
+        - { name: promotionId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: "Vouchers"
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PromotionVoucher" } }
+        "404": { description: "Not found" }
+    post:
+      operationId: createPromotionVouchers
+      tags: [tenancy]
+      summary: Create one named code or a batch of random codes
+      parameters:
+        - { name: promotionId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PromotionVoucherInput" }
+      responses:
+        "201":
+          description: "Created"
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/PromotionVoucher" } }
+        "400": { description: "Invalid" }
+        "404": { description: "Not found" }
+        "409": { description: "Code exists" }
+
+  /v1/promotion-vouchers/{voucherId}/revoke:
+    post:
+      operationId: revokePromotionVoucher
+      tags: [tenancy]
+      summary: Stop a voucher code
+      parameters:
+        - { name: voucherId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: "Voucher"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PromotionVoucher" }
+        "404": { description: "Not found" }
+
+  /device/quotes:
+    post:
+      operationId: deviceQuote
+      tags: [device]
+      summary: Price of a package with the best promotion or a voucher
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/DeviceQuoteInput" }
+      responses:
+        "200":
+          description: "Quote"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DiscountQuote" }
+        "409": { description: "Not selling" }
+        "422": { description: "Package, vehicle type or voucher does not apply" }
+
   /v1/tenancy/partner-service-authorizations:
     get:
       operationId: listPartnerServiceAuthorizations
@@ -10279,6 +10504,8 @@ components:
         expectedAmount: { type: integer, minimum: 0 }
         vehicleType: { type: string, enum: [motorcycle, car, commercial] }
         vehicleTypeCode: { type: string, maxLength: 40, description: Exact vehicle type the customer confirmed; decides the price when the package has prices per type }
+        promotionCode: { type: ["string", "null"], maxLength: 30, description: Promotion from POST /device/quotes that expectedAmount already includes }
+        voucherCode: { type: ["string", "null"], maxLength: 40, description: Voucher typed by the customer; expectedAmount is the quoted total }
         plateNumber: { type: ["string", "null"], maxLength: 20 }
         customerPhone: { type: ["string", "null"], maxLength: 20 }
         configVersion: { type: string, maxLength: 80 }
@@ -11178,7 +11405,7 @@ components:
         paymentStatus: { type: string, enum: [unpaid, paid, refunded, credited] }
         paidAmount: { type: integer }
         paidAt: { type: ["string", "null"], format: date-time }
-        confirmedBy: { type: ["string", "null"], enum: [webhook, staff, wallet, momo, zalopay, vnpay, cash_acceptor, null] }
+        confirmedBy: { type: ["string", "null"], enum: [webhook, staff, wallet, momo, zalopay, vnpay, cash_acceptor, promotion, null] }
         paidMethod: { type: ["string", "null"], enum: [vietqr, momo, zalopay, vnpay, cash, null] }
         expiresAt: { type: string, format: date-time }
         cashReceived: { type: integer, description: Total reported by the bill acceptor so far }
@@ -12447,6 +12674,9 @@ components:
             type: string
         totalAmount:
           type: number
+        discountAmount:
+          type: number
+          description: Taken off the listed prices by a promotion
         arrivedAt:
           type: string
         exitedAt:
@@ -12535,6 +12765,8 @@ components:
         paymentMethod:
           type: string
           enum: [cash, qr, wallet, package, corporate]
+        promotionCode: { type: ["string", "null"], maxLength: 30 }
+        voucherCode: { type: ["string", "null"], maxLength: 40 }
         membershipId:
           type: integer
           minimum: 1
@@ -13403,6 +13635,218 @@ components:
       properties:
         uploadUrl: { type: string }
         imagePath: { type: string }
+
+    WashOrderRow:
+      type: object
+      required: [id, publicId, visitId, plate, customerName, locationId, locationName, channel, vehicleType, vehicleTypeName, items, subtotal, discountAmount, totalAmount, paymentMethod, status, paymentStatus, createdAt, cancelledAt]
+      properties:
+        id: { type: integer }
+        publicId: { type: string }
+        visitId: { type: integer }
+        plate: { type: ["string", "null"] }
+        customerName: { type: string }
+        locationId: { type: ["string", "null"], format: uuid }
+        locationName: { type: string }
+        channel: { type: string, enum: [counter, kiosk] }
+        vehicleType: { type: string }
+        vehicleTypeName: { type: ["string", "null"] }
+        items: { type: array, items: { $ref: "#/components/schemas/OperationServiceSnapshot" } }
+        subtotal: { type: number }
+        discountAmount: { type: number }
+        totalAmount: { type: number }
+        paymentMethod: { type: string }
+        status: { type: string, enum: [pending_payment, confirmed, queued, in_service, ready, completed, cancelled, failed] }
+        paymentStatus: { type: string, enum: [pending, processing, paid, failed, refunded, partially_refunded] }
+        createdAt: { type: string, format: date-time }
+        cancelledAt: { type: ["string", "null"], format: date-time }
+
+    WashOrderPage:
+      type: object
+      required: [items, total, page, pageSize, collected, discounts]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/WashOrderRow" } }
+        total: { type: integer }
+        page: { type: integer }
+        pageSize: { type: integer }
+        collected: { type: number }
+        discounts: { type: number }
+
+    WashOrderPayment:
+      type: object
+      required: [id, publicId, type, method, amount, status, reference, reason, createdAt]
+      properties:
+        id: { type: integer }
+        publicId: { type: string }
+        type: { type: string }
+        method: { type: string }
+        amount: { type: number }
+        status: { type: string }
+        reference: { type: ["string", "null"] }
+        reason: { type: ["string", "null"] }
+        createdAt: { type: string, format: date-time }
+
+    WashOrderEvent:
+      type: object
+      required: [at, type, message, actorName]
+      properties:
+        at: { type: string, format: date-time }
+        type: { type: string }
+        message: { type: string }
+        actorName: { type: ["string", "null"] }
+
+    WashOrderDetail:
+      type: object
+      required: [order, discount, washModel, bayName, ticket, queuedAt, paidAt, startedAt, endedAt, cancelReason, cancelledByName, payments, walletRequests, owed, events, canCancel]
+      properties:
+        order: { $ref: "#/components/schemas/WashOrderRow" }
+        discount: { anyOf: [{ $ref: "#/components/schemas/WashOrderDiscount" }, { type: "null" }] }
+        washModel: { type: ["string", "null"] }
+        bayName: { type: ["string", "null"] }
+        ticket: { type: ["string", "null"] }
+        queuedAt: { type: ["string", "null"], format: date-time }
+        paidAt: { type: ["string", "null"], format: date-time }
+        startedAt: { type: ["string", "null"], format: date-time }
+        endedAt: { type: ["string", "null"], format: date-time }
+        cancelReason: { type: ["string", "null"] }
+        cancelledByName: { type: ["string", "null"] }
+        payments: { type: array, items: { $ref: "#/components/schemas/WashOrderPayment" } }
+        walletRequests: { type: array, items: { $ref: "#/components/schemas/WashOrderWalletRequest" } }
+        owed: { type: number }
+        events: { type: array, items: { $ref: "#/components/schemas/WashOrderEvent" } }
+        canCancel: { type: boolean }
+
+    WashOrderDiscount:
+      type: object
+      required: [promotionId, code, name, voucherCode]
+      properties:
+        promotionId: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        voucherCode: { type: ["string", "null"] }
+
+    WashOrderWalletRequest:
+      type: object
+      required: [provider, status, amount, createdAt, paidAt]
+      properties:
+        provider: { type: string }
+        status: { type: string }
+        amount: { type: number }
+        createdAt: { type: string, format: date-time }
+        paidAt: { type: ["string", "null"], format: date-time }
+
+    WashOrderCancelInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 300 }
+
+    VisitDiscountQuoteInput:
+      type: object
+      required: [services]
+      properties:
+        services: { type: array, items: { type: string }, minItems: 1, maxItems: 20 }
+        voucherCode: { type: ["string", "null"], maxLength: 40 }
+
+    DiscountQuote:
+      type: object
+      required: [subtotal, discount, total, promotion]
+      properties:
+        subtotal: { type: integer }
+        discount: { type: integer }
+        total: { type: integer }
+        promotion: { anyOf: [{ $ref: "#/components/schemas/WashOrderDiscount" }, { type: "null" }] }
+
+    DeviceQuoteInput:
+      type: object
+      required: [packageId]
+      properties:
+        packageId: { type: string, minLength: 1, maxLength: 80 }
+        optionCodes: { type: array, items: { type: string }, maxItems: 16 }
+        vehicleType: { type: string, enum: [motorcycle, car, commercial] }
+        vehicleTypeCode: { type: string, maxLength: 40 }
+        plateNumber: { type: ["string", "null"], maxLength: 20 }
+        voucherCode: { type: ["string", "null"], maxLength: 40 }
+
+    PromotionInput:
+      type: object
+      required: [code, name, description, partnerId, discountType, discountValue, maxDiscount, minOrderAmount, serviceCodes, vehicleTypeCodes, locationIds, salesChannels, requiresVoucher, startsAt, endsAt, usageLimit, perVehicleLimit]
+      properties:
+        code: { type: string, minLength: 3, maxLength: 30 }
+        name: { type: string, minLength: 2, maxLength: 120 }
+        description: { type: string, maxLength: 500 }
+        partnerId: { type: ["string", "null"], format: uuid }
+        discountType: { type: string, enum: [percent, fixed] }
+        discountValue: { type: number, exclusiveMinimum: 0, maximum: 100000000 }
+        maxDiscount: { type: ["number", "null"], exclusiveMinimum: 0 }
+        minOrderAmount: { type: number, minimum: 0 }
+        serviceCodes: { type: array, items: { type: string }, maxItems: 100 }
+        vehicleTypeCodes: { type: array, items: { type: string }, maxItems: 50 }
+        locationIds: { type: array, items: { type: string, format: uuid }, maxItems: 500 }
+        salesChannels: { type: array, items: { type: string, enum: [counter, kiosk] }, minItems: 1 }
+        requiresVoucher: { type: boolean }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: ["string", "null"], format: date-time }
+        usageLimit: { type: ["integer", "null"], minimum: 1 }
+        perVehicleLimit: { type: ["integer", "null"], minimum: 1 }
+
+    Promotion:
+      type: object
+      required: [id, code, name, description, partnerId, partnerName, discountType, discountValue, maxDiscount, minOrderAmount, serviceCodes, vehicleTypeCodes, locationIds, salesChannels, requiresVoucher, startsAt, endsAt, usageLimit, perVehicleLimit, status, uses, discountGiven, voucherCount, canEdit, canActivate, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        name: { type: string }
+        description: { type: string }
+        partnerId: { type: ["string", "null"], format: uuid }
+        partnerName: { type: ["string", "null"] }
+        discountType: { type: string, enum: [percent, fixed] }
+        discountValue: { type: number }
+        maxDiscount: { type: ["number", "null"] }
+        minOrderAmount: { type: number }
+        serviceCodes: { type: array, items: { type: string } }
+        vehicleTypeCodes: { type: array, items: { type: string } }
+        locationIds: { type: array, items: { type: string, format: uuid } }
+        salesChannels: { type: array, items: { type: string, enum: [counter, kiosk] } }
+        requiresVoucher: { type: boolean }
+        startsAt: { type: string, format: date-time }
+        endsAt: { type: ["string", "null"], format: date-time }
+        usageLimit: { type: ["integer", "null"] }
+        perVehicleLimit: { type: ["integer", "null"] }
+        status: { type: string, enum: [draft, active, paused, ended] }
+        uses: { type: integer }
+        discountGiven: { type: number }
+        voucherCount: { type: integer }
+        canEdit: { type: boolean }
+        canActivate: { type: boolean }
+        createdAt: { type: string, format: date-time }
+
+    PromotionStatusInput:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [active, paused, ended] }
+
+    PromotionVoucherInput:
+      type: object
+      required: [code, count, maxRedemptions, expiresAt]
+      properties:
+        code: { type: ["string", "null"], maxLength: 30 }
+        count: { type: integer, minimum: 1, maximum: 500 }
+        maxRedemptions: { type: ["integer", "null"], minimum: 1 }
+        expiresAt: { type: ["string", "null"], format: date-time }
+
+    PromotionVoucher:
+      type: object
+      required: [id, promotionId, code, maxRedemptions, uses, expiresAt, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        promotionId: { type: string, format: uuid }
+        code: { type: string }
+        maxRedemptions: { type: ["integer", "null"] }
+        uses: { type: integer }
+        expiresAt: { type: ["string", "null"], format: date-time }
+        status: { type: string, enum: [active, revoked] }
+        createdAt: { type: string, format: date-time }
 
     PartnerServiceAuthorization:
       type: object

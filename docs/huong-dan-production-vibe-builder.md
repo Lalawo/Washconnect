@@ -54,6 +54,7 @@ Bật **sao lưu tự động** cho database nếu Vibe có tuỳ chọn này.
 | `CLERK_PROXY_URL` | `https://<tên-miền>/api/__clerk` (chỉ khi bật proxy ở Clerk) | không |
 | `SEPAY_WEBHOOK_API_KEY` / `CASSO_WEBHOOK_SECRET` | khi dùng tự xác nhận chuyển khoản | không |
 | `MOMO_*`, `ZALOPAY_*`, `VNPAY_*` | khi có hợp đồng ví; **phải** đặt cả URL production (`MOMO_ENDPOINT`, `ZALOPAY_ENDPOINT`, `VNPAY_PAYMENT_URL`), nếu không tiền đi vào môi trường sandbox | không |
+| `PAYMENT_SANDBOX` | `true` để hiện ví thử nghiệm trên máy chủ **thử nghiệm**; production không đặt | không |
 | `GCS_SERVICE_ACCOUNT_JSON`, `PRIVATE_OBJECT_DIR` | khi dùng tải tài liệu hồ sơ trạm (Google Cloud Storage) | không |
 
 7. Bấm **Deploy**.

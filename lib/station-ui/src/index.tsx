@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   getGetStationQueryKey,
+  quoteVisitDiscount,
   serverMessage,
   useActOnStationSession,
   useApplyOperationVisitAction,
@@ -50,6 +51,33 @@ const BUTTON = {
   secondary: "border border-[#cfddda] bg-white text-[#34504f] hover:bg-[#f3f8f6]",
   confirm: "bg-[#a34a35] text-white hover:bg-[#8b3d2b]",
 };
+
+/**
+ * Discount of an order being made at the counter: the best open promotion by itself, or the code the customer brings.
+ * `payload` goes into the order, so the server takes off exactly what was shown or refuses.
+ */
+export function useCounterDiscount(visitId: number | null, services: string[], enabled: boolean) {
+  const [typed, setTyped] = useState("");
+  const [code, setCode] = useState<{ visitId: number | null; value: string }>({ visitId: null, value: "" });
+  const voucherCode = code.visitId === visitId ? code.value : "";
+  const on = enabled && visitId !== null && services.length > 0;
+  const quote = useQuery({
+    queryKey: ["visit-discount", visitId, [...services].sort(), voucherCode], enabled: on, retry: false, staleTime: 15_000,
+    queryFn: () => quoteVisitDiscount(visitId!, { services, voucherCode: voucherCode || null }),
+  });
+  const offer = on && !quote.isError ? quote.data ?? null : null;
+  const payload = voucherCode && on ? { voucherCode } : offer?.promotion ? { promotionCode: offer.promotion.code } : {};
+  const field = on ? <div className="mt-3 rounded-lg border border-[#dce7e3] bg-white p-3 text-sm text-[#385052]" data-testid="counter-discount">
+    <div className="flex flex-wrap items-center gap-2">
+      <input aria-label="Mã giảm giá" placeholder="Mã giảm giá của khách" maxLength={40} className={INPUT} value={typed} onChange={(event) => setTyped(event.target.value.toUpperCase())} data-testid="counter-voucher" />
+      <button type="button" disabled={typed.trim().length < 4 || quote.isFetching} onClick={() => setCode({ visitId, value: typed.trim() })} className={`min-h-10 rounded-lg px-3.5 text-sm font-semibold disabled:opacity-50 ${BUTTON.secondary}`} data-testid="counter-voucher-apply">Dùng mã</button>
+      {voucherCode && <button type="button" onClick={() => { setCode({ visitId, value: "" }); setTyped(""); }} className={`min-h-10 rounded-lg px-3.5 text-sm font-semibold ${BUTTON.secondary}`}>Bỏ mã</button>}
+    </div>
+    {quote.isError && <p role="alert" className="mt-2 text-sm text-[#934d40]">{serverMessage(quote.error) ?? "Chưa kiểm tra được khuyến mãi. Kiểm tra kết nối rồi thử lại."}</p>}
+    {offer?.promotion && <p role="status" className="mt-2">{offer.promotion.name}: giảm {money(offer.discount)}, khách trả <b>{money(offer.total)}</b>.</p>}
+  </div> : null;
+  return { field, payload, total: offer?.promotion ? offer.total : null };
+}
 
 /** `ask` turns the first press into a question, for steps that cannot be taken back. */
 function Button({ children, onPress, busy, kind = "secondary", ask }: { children: ReactNode; onPress: () => void; busy: boolean; kind?: "primary" | "secondary"; ask?: boolean }) {
