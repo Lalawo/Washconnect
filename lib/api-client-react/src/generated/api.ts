@@ -239,6 +239,10 @@ import type {
   LoyaltyProgramInput,
   MachineCommand,
   MachineCommandInput,
+  MasterCatalogItem,
+  MasterCatalogItemInput,
+  MasterCatalogItemUpdate,
+  MasterCatalogKey,
   MasterDataImportResult,
   Membership,
   MembershipBenefit,
@@ -349,6 +353,7 @@ import type {
   ServiceCategory,
   ServiceCategoryInput,
   ServiceCategoryUpdate,
+  ServiceCompatibilityConflict,
   ServiceMaster,
   ServiceMasterInput,
   ServicePackage,
@@ -3445,6 +3450,306 @@ export const useUpdateBrand = <TError = ErrorType<void>,
       > => {
       return useMutation(getUpdateBrandMutationOptions(options));
     }
+
+export const getListMasterCatalogItemsUrl = (catalog: MasterCatalogKey,) => {
+
+
+
+
+  return `/api/v1/tenancy/master-catalogs/${catalog}`
+}
+
+/**
+ * @summary List the entries of a standard catalog
+ */
+export const listMasterCatalogItems = async (catalog: MasterCatalogKey, options?: RequestInit): Promise<MasterCatalogItem[]> => {
+
+  return customFetch<MasterCatalogItem[]>(getListMasterCatalogItemsUrl(catalog),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListMasterCatalogItemsQueryKey = (catalog: MasterCatalogKey,) => {
+    return [
+    `/api/v1/tenancy/master-catalogs/${catalog}`
+    ] as const;
+    }
+
+
+export const getListMasterCatalogItemsQueryOptions = <TData = Awaited<ReturnType<typeof listMasterCatalogItems>>, TError = ErrorType<unknown>>(catalog: MasterCatalogKey, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMasterCatalogItems>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListMasterCatalogItemsQueryKey(catalog);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listMasterCatalogItems>>> = ({ signal }) => listMasterCatalogItems(catalog, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(catalog), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listMasterCatalogItems>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListMasterCatalogItemsQueryResult = NonNullable<Awaited<ReturnType<typeof listMasterCatalogItems>>>
+export type ListMasterCatalogItemsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List the entries of a standard catalog
+ */
+
+export function useListMasterCatalogItems<TData = Awaited<ReturnType<typeof listMasterCatalogItems>>, TError = ErrorType<unknown>>(
+ catalog: MasterCatalogKey, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listMasterCatalogItems>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListMasterCatalogItemsQueryOptions(catalog,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateMasterCatalogItemUrl = (catalog: MasterCatalogKey,) => {
+
+
+
+
+  return `/api/v1/tenancy/master-catalogs/${catalog}`
+}
+
+/**
+ * @summary Add an entry to a standard catalog
+ */
+export const createMasterCatalogItem = async (catalog: MasterCatalogKey,
+    masterCatalogItemInput: MasterCatalogItemInput, options?: RequestInit): Promise<MasterCatalogItem> => {
+
+  return customFetch<MasterCatalogItem>(getCreateMasterCatalogItemUrl(catalog),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      masterCatalogItemInput,)
+  }
+);}
+
+
+
+
+export const getCreateMasterCatalogItemMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMasterCatalogItem>>, TError,{catalog: MasterCatalogKey;data: BodyType<MasterCatalogItemInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createMasterCatalogItem>>, TError,{catalog: MasterCatalogKey;data: BodyType<MasterCatalogItemInput>}, TContext> => {
+
+const mutationKey = ['createMasterCatalogItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createMasterCatalogItem>>, {catalog: MasterCatalogKey;data: BodyType<MasterCatalogItemInput>}> = (props) => {
+          const {catalog,data} = props ?? {};
+
+          return  createMasterCatalogItem(catalog,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateMasterCatalogItemMutationResult = NonNullable<Awaited<ReturnType<typeof createMasterCatalogItem>>>
+    export type CreateMasterCatalogItemMutationBody = BodyType<MasterCatalogItemInput>
+    export type CreateMasterCatalogItemMutationError = ErrorType<void>
+
+    /**
+ * @summary Add an entry to a standard catalog
+ */
+export const useCreateMasterCatalogItem = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createMasterCatalogItem>>, TError,{catalog: MasterCatalogKey;data: BodyType<MasterCatalogItemInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createMasterCatalogItem>>,
+        TError,
+        {catalog: MasterCatalogKey;data: BodyType<MasterCatalogItemInput>},
+        TContext
+      > => {
+      return useMutation(getCreateMasterCatalogItemMutationOptions(options));
+    }
+
+export const getUpdateMasterCatalogItemUrl = (catalog: MasterCatalogKey,
+    code: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/master-catalogs/${catalog}/${code}`
+}
+
+/**
+ * @summary Edit, suspend or reactivate a catalog entry
+ */
+export const updateMasterCatalogItem = async (catalog: MasterCatalogKey,
+    code: string,
+    masterCatalogItemUpdate: MasterCatalogItemUpdate, options?: RequestInit): Promise<MasterCatalogItem> => {
+
+  return customFetch<MasterCatalogItem>(getUpdateMasterCatalogItemUrl(catalog,code),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      masterCatalogItemUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateMasterCatalogItemMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMasterCatalogItem>>, TError,{catalog: MasterCatalogKey;code: string;data: BodyType<MasterCatalogItemUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateMasterCatalogItem>>, TError,{catalog: MasterCatalogKey;code: string;data: BodyType<MasterCatalogItemUpdate>}, TContext> => {
+
+const mutationKey = ['updateMasterCatalogItem'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateMasterCatalogItem>>, {catalog: MasterCatalogKey;code: string;data: BodyType<MasterCatalogItemUpdate>}> = (props) => {
+          const {catalog,code,data} = props ?? {};
+
+          return  updateMasterCatalogItem(catalog,code,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateMasterCatalogItemMutationResult = NonNullable<Awaited<ReturnType<typeof updateMasterCatalogItem>>>
+    export type UpdateMasterCatalogItemMutationBody = BodyType<MasterCatalogItemUpdate>
+    export type UpdateMasterCatalogItemMutationError = ErrorType<void>
+
+    /**
+ * @summary Edit, suspend or reactivate a catalog entry
+ */
+export const useUpdateMasterCatalogItem = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateMasterCatalogItem>>, TError,{catalog: MasterCatalogKey;code: string;data: BodyType<MasterCatalogItemUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateMasterCatalogItem>>,
+        TError,
+        {catalog: MasterCatalogKey;code: string;data: BodyType<MasterCatalogItemUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateMasterCatalogItemMutationOptions(options));
+    }
+
+export const getReviewServiceCompatibilityUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/service-compatibility-review`
+}
+
+/**
+ * @summary Services that stations offer although none of their wash models supports them
+ */
+export const reviewServiceCompatibility = async ( options?: RequestInit): Promise<ServiceCompatibilityConflict[]> => {
+
+  return customFetch<ServiceCompatibilityConflict[]>(getReviewServiceCompatibilityUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getReviewServiceCompatibilityQueryKey = () => {
+    return [
+    `/api/v1/tenancy/service-compatibility-review`
+    ] as const;
+    }
+
+
+export const getReviewServiceCompatibilityQueryOptions = <TData = Awaited<ReturnType<typeof reviewServiceCompatibility>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof reviewServiceCompatibility>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getReviewServiceCompatibilityQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof reviewServiceCompatibility>>> = ({ signal }) => reviewServiceCompatibility({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof reviewServiceCompatibility>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ReviewServiceCompatibilityQueryResult = NonNullable<Awaited<ReturnType<typeof reviewServiceCompatibility>>>
+export type ReviewServiceCompatibilityQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Services that stations offer although none of their wash models supports them
+ */
+
+export function useReviewServiceCompatibility<TData = Awaited<ReturnType<typeof reviewServiceCompatibility>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof reviewServiceCompatibility>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getReviewServiceCompatibilityQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getListVehicleTypeProfilesUrl = () => {
 

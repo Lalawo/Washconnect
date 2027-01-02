@@ -7,7 +7,7 @@ import {
   getListStandardServiceCatalogItemsQueryKey,
   getListPartnerWashModelPermissionsQueryKey,
   getListPartnersQueryKey,
-  getListVehicleTypeProfilesQueryKey,
+  getListMasterCatalogItemsQueryKey,
   useApprovePlatformWashModel,
   useCreatePlatformWashModel,
   useCreatePartnerWashModelPermission,
@@ -16,7 +16,7 @@ import {
   useListPartnerWashModelPermissions,
   useListPartners,
   useListStandardServiceCatalogItems,
-  useListVehicleTypeProfiles,
+  useListMasterCatalogItems,
   useUpdatePlatformWashModel,
   useUpdatePlatformWashModelConfiguration,
   useUpdatePartnerWashModelPermission,
@@ -64,7 +64,9 @@ type ConfigurationKey =
   | "qcTemplates";
 type SectionKey = "profile" | ConfigurationKey;
 type ModelStatus = "active" | "suspended";
-type VehicleCode = "MOTORCYCLE" | "CAR";
+type VehicleCode = string;
+type OperationMode = PlatformWashModelConfiguration["operationMode"];
+const operationModeNames: Record<OperationMode, string> = { staffed: "Nhân viên rửa", self_service: "Khách tự rửa", automatic: "Máy tự động" };
 type BayType = string;
 type CalculationMethod = "per_wash" | "per_minute" | "per_program" | "per_vehicle";
 type RequirementEntry = { key: string; value: string };
@@ -274,6 +276,8 @@ export function WashModelListPage() {
     category: "Rửa xe",
     description: "",
     operatingMethod: "",
+    operationMode: "staffed" as OperationMode,
+    parentModelCode: "",
     estimatedDurationMinutes: "",
     pricingMethod: "",
     cloneFromModelCode: "",
@@ -303,6 +307,8 @@ export function WashModelListPage() {
         category: newModel.category.trim(),
         description: newModel.description.trim(),
         operatingMethod: newModel.operatingMethod.trim() || undefined,
+        operationMode: newModel.operationMode,
+        parentModelCode: newModel.parentModelCode || null,
         estimatedDurationMinutes: newModel.estimatedDurationMinutes ? Number(newModel.estimatedDurationMinutes) : null,
         pricingMethod: newModel.pricingMethod.trim() || undefined,
         cloneFromModelCode: newModel.cloneFromModelCode || undefined,
@@ -320,7 +326,7 @@ export function WashModelListPage() {
         setShowCreateForm(false);
         setCreateStep("templates");
         setSelectedTemplateId("");
-        setNewModel({ modelCode: "", modelName: "", category: "Rửa xe", description: "", operatingMethod: "", estimatedDurationMinutes: "", pricingMethod: "", cloneFromModelCode: "" });
+        setNewModel({ modelCode: "", modelName: "", category: "Rửa xe", description: "", operatingMethod: "", operationMode: "staffed", parentModelCode: "", estimatedDurationMinutes: "", pricingMethod: "", cloneFromModelCode: "" });
       },
       onError: (error) => {
         setCreateFeedback(`Không thể tạo mô hình. ${errorText(error)}`);
@@ -332,7 +338,7 @@ export function WashModelListPage() {
     setShowCreateForm(true);
     setCreateStep("templates");
     setSelectedTemplateId("");
-    setNewModel({ modelCode: "", modelName: "", category: "Rửa xe", description: "", operatingMethod: "", estimatedDurationMinutes: "", pricingMethod: "", cloneFromModelCode: "" });
+    setNewModel({ modelCode: "", modelName: "", category: "Rửa xe", description: "", operatingMethod: "", operationMode: "staffed", parentModelCode: "", estimatedDurationMinutes: "", pricingMethod: "", cloneFromModelCode: "" });
     setCreateFeedback("");
     setCreateError(false);
     setCreatedModelCode("");
@@ -346,6 +352,8 @@ export function WashModelListPage() {
       category: template.tag,
       description: template.description,
       operatingMethod: template.lanes,
+      operationMode: template.id === "self-service" ? "self_service" : template.id === "automatic" ? "automatic" : "staffed",
+      parentModelCode: "",
       estimatedDurationMinutes: String(template.duration),
       pricingMethod: template.pricing,
       cloneFromModelCode: "",
@@ -354,7 +362,7 @@ export function WashModelListPage() {
   };
   const chooseBlankModel = () => {
     setSelectedTemplateId("");
-    setNewModel({ modelCode: "", modelName: "", category: "Rửa xe", description: "", operatingMethod: "", estimatedDurationMinutes: "", pricingMethod: "", cloneFromModelCode: "" });
+    setNewModel({ modelCode: "", modelName: "", category: "Rửa xe", description: "", operatingMethod: "", operationMode: "staffed", parentModelCode: "", estimatedDurationMinutes: "", pricingMethod: "", cloneFromModelCode: "" });
     setCreateStep("details");
   };
 
@@ -450,6 +458,8 @@ export function WashModelListPage() {
           <Field label="Mã model"><input required minLength={2} pattern="[A-Za-z0-9][A-Za-z0-9_-]*" maxLength={50} className="model-data-input font-mono uppercase" value={newModel.modelCode} onChange={(event) => setNewModel({ ...newModel, modelCode: event.target.value.toUpperCase() })} placeholder="DETAILING_01" data-testid="input-new-model-code" /></Field>
           <Field label="Tên model"><input required minLength={2} maxLength={200} className="model-data-input" value={newModel.modelName} onChange={(event) => setNewModel({ ...newModel, modelName: event.target.value })} placeholder="Chăm sóc xe chuyên sâu" data-testid="input-new-model-name" /></Field>
           <Field label="Nhóm model"><input required minLength={2} maxLength={80} className="model-data-input" value={newModel.category} onChange={(event) => setNewModel({ ...newModel, category: event.target.value })} placeholder="Rửa xe, detailing…" data-testid="input-new-model-category" /></Field>
+          <Field label="Cách vận hành"><select className="model-data-input" value={newModel.operationMode} onChange={(event) => setNewModel({ ...newModel, operationMode: event.target.value as OperationMode })} data-testid="select-new-model-mode"><option value="staffed">Nhân viên rửa</option><option value="self_service">Khách tự rửa</option><option value="automatic">Máy tự động</option></select></Field>
+          <Field label="Thuộc nhóm"><select className="model-data-input" value={newModel.parentModelCode} onChange={(event) => setNewModel({ ...newModel, parentModelCode: event.target.value })} data-testid="select-new-model-parent"><option value="">Không thuộc nhóm</option>{models.filter((model) => !model.isSelectable && model.status !== "retired").map((model) => <option key={model.modelCode} value={model.modelCode}>{model.modelName} · {model.modelCode}</option>)}</select></Field>
           <Field label="Sao chép cấu hình từ model"><select className="model-data-input" value={newModel.cloneFromModelCode} onChange={(event) => setNewModel({ ...newModel, cloneFromModelCode: event.target.value })} data-testid="select-clone-model"><option value="">Không sao chép model khác</option>{models.filter((model) => model.status !== "retired").map((model) => <option key={model.modelCode} value={model.modelCode}>{model.modelName} · {model.modelCode}</option>)}</select></Field>
           <Field label="Mô tả" className="sm:col-span-2"><textarea rows={2} maxLength={2000} className="model-data-input" value={newModel.description} onChange={(event) => setNewModel({ ...newModel, description: event.target.value })} placeholder="Mục tiêu vận hành và phạm vi áp dụng" data-testid="input-new-model-description" /></Field>
           <Field label="Phương pháp vận hành" className="sm:col-span-2"><textarea rows={3} maxLength={2000} className="model-data-input" value={newModel.operatingMethod} onChange={(event) => setNewModel({ ...newModel, operatingMethod: event.target.value })} placeholder="Các đặc điểm vận hành chính; có thể hoàn thiện trong hồ sơ model" data-testid="input-new-model-operation" /></Field>
@@ -495,7 +505,7 @@ function ModelCard({ model, index }: { model: PlatformWashModelConfiguration; in
       <span className={`inline-flex shrink-0 rounded-full border px-2.5 py-1 text-[8px] font-bold ${statusClass(model.status)}`}>{statusName(model.status)}</span>
     </div>
     <div className="mt-2 flex items-start justify-between gap-3">
-      <div><h3 className="text-sm font-bold text-[#294744]">{model.modelName || model.modelCode}</h3><p className="mt-1 text-[9px] font-medium text-[#71877c]">{model.category} · v{model.currentVersion}</p></div>
+      <div><h3 className="text-sm font-bold text-[#294744]">{model.modelName || model.modelCode}</h3><p className="mt-1 text-[9px] font-medium text-[#71877c]">{model.category} · {operationModeNames[model.operationMode]}{model.isSelectable ? "" : " · nhóm, trạm không chọn trực tiếp"}{model.parentModelCode ? ` · thuộc ${model.parentModelCode}` : ""} · v{model.currentVersion}</p></div>
       <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#eaf3ea] text-[#438674]"><Droplets className="h-4 w-4" /></span>
     </div>
     <p className="mt-2 min-h-9 text-[10px] leading-4 text-[#78877f]">{model.description || "Chưa có mô tả cho mô hình này."}</p>
@@ -521,7 +531,7 @@ function ModelCard({ model, index }: { model: PlatformWashModelConfiguration; in
 
     <div className="mt-auto pt-4">
       <div className="mb-2 flex items-center justify-between gap-3 rounded-lg bg-[#f8f6ea] px-2.5 py-2 text-[8px] leading-4 text-[#806f48]">
-        <span>{model.approvalStatus === "approved" ? "Đã phê duyệt · có thể cấp quyền" : model.approvalStatus === "returned" ? "Cần cập nhật trước khi gửi duyệt" : "Cần hoàn thiện và phê duyệt"}</span>
+        <span>{model.approvalStatus === "approved" ? model.isSelectable ? "Đã phê duyệt · có thể cấp quyền" : "Đã phê duyệt · trạm chọn mô hình con" : model.approvalStatus === "returned" ? "Cần cập nhật trước khi gửi duyệt" : "Cần hoàn thiện và phê duyệt"}</span>
         <span className="shrink-0 font-bold">{configuredCount}/{model.configurationSections.length} · {progress}%</span>
       </div>
       <div className="mb-2 h-1.5 overflow-hidden rounded-full bg-[#e8eee7]"><div className="h-full rounded-full bg-[#4c9481] transition-all" style={{ width: `${progress}%` }} /></div>
@@ -750,8 +760,8 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
   const servicesQuery = useListStandardServiceCatalogItems({
     query: { queryKey: getListStandardServiceCatalogItemsQueryKey(), ...washModelQueryOptions },
   });
-  const vehicleTypesQuery = useListVehicleTypeProfiles({
-    query: { queryKey: getListVehicleTypeProfilesQueryKey(), ...washModelQueryOptions },
+  const vehicleTypesQuery = useListMasterCatalogItems("vehicle-types", {
+    query: { queryKey: getListMasterCatalogItemsQueryKey("vehicle-types"), ...washModelQueryOptions },
   });
   const schemaRetry = useSchemaReadinessRefresh([
     { error: query.error, isFetching: query.isFetching, retry: async () => { await query.refetch(); } },
@@ -761,7 +771,7 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
     void Promise.all([
       client.invalidateQueries({ queryKey: getGetPlatformWashModelsQueryKey() }),
       client.invalidateQueries({ queryKey: getListStandardServiceCatalogItemsQueryKey() }),
-      client.invalidateQueries({ queryKey: getListVehicleTypeProfilesQueryKey() }),
+      client.invalidateQueries({ queryKey: getListMasterCatalogItemsQueryKey("vehicle-types") }),
     ]);
   });
   const profileUpdate = useUpdatePlatformWashModel();
@@ -785,6 +795,9 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
       modelName: model.modelName,
       description: model.description,
       operatingMethod: model.operatingMethod,
+      operationMode: model.operationMode,
+      parentModelCode: model.parentModelCode,
+      isSelectable: model.isSelectable,
       pricingMethod: model.pricingMethod,
       category: model.category,
       icon: model.icon,
@@ -813,12 +826,9 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
   const visibleSections = ARRAY_SECTIONS.filter((item) => enabledSections.includes(item.id));
   const activeSection = visibleSections.find((item) => item.id === section);
   const activeServices = (servicesQuery.data ?? []).filter((item) => item.itemType === "service" && item.status === "active");
-  const activeVehicleTypes = [...new Map((vehicleTypesQuery.data ?? [])
-    .filter((item) => item.status === "active")
-    .map((item) => [item.washTypeCode, {
-      typeCode: item.washTypeCode,
-      typeName: item.washTypeCode === "CAR" ? "Ô tô" : "Xe máy",
-    }])).values()];
+  const activeVehicleTypes = (vehicleTypesQuery.data ?? [])
+    .filter((item) => item.status === "active" || model.vehicleTypes.some((row) => row.vehicleTypeCode === item.code))
+    .map((item) => ({ typeCode: item.code, typeName: item.name }));
   const vehicleName = (code: string) => activeVehicleTypes.find((item) => item.typeCode === code)?.typeName ?? code;
   const sectionReadiness = visibleSections.map((item) => {
     const populated = item.id === "vehicleTypes"
@@ -989,6 +999,9 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
           </select></Field>
           <Field label="Tên mô hình"><input required maxLength={200} className="model-data-input" value={profile.modelName ?? ""} onChange={(event) => setProfile({ ...profile, modelName: event.target.value })} data-testid="input-platform-model-name" /></Field>
           <Field label="Nhóm mô hình"><input required maxLength={80} className="model-data-input" value={profile.category ?? ""} onChange={(event) => setProfile({ ...profile, category: event.target.value })} data-testid="input-platform-model-category" /></Field>
+          <Field label="Cách vận hành"><select className="model-data-input" value={profile.operationMode ?? model.operationMode} onChange={(event) => setProfile({ ...profile, operationMode: event.target.value as OperationMode })} data-testid="select-platform-model-mode"><option value="staffed">Nhân viên rửa</option><option value="self_service">Khách tự rửa</option><option value="automatic">Máy tự động</option></select></Field>
+          <Field label="Vai trò trong danh mục"><select className="model-data-input" value={(profile.isSelectable ?? model.isSelectable) ? "model" : "group"} onChange={(event) => setProfile({ ...profile, isSelectable: event.target.value === "model", ...(event.target.value === "group" ? { parentModelCode: null } : {}) })} data-testid="select-platform-model-role"><option value="model">Mô hình, trạm chọn được</option><option value="group">Nhóm, chỉ để gom các mô hình</option></select></Field>
+          {(profile.isSelectable ?? model.isSelectable) && <Field label="Thuộc nhóm"><select className="model-data-input" value={profile.parentModelCode ?? ""} onChange={(event) => setProfile({ ...profile, parentModelCode: event.target.value || null })} data-testid="select-platform-model-parent"><option value="">Không thuộc nhóm</option>{(query.data ?? []).filter((item) => !item.isSelectable && item.status !== "retired" && item.modelCode !== model.modelCode).map((item) => <option key={item.modelCode} value={item.modelCode}>{item.modelName} · {item.modelCode}</option>)}</select></Field>}
           <Field label="Biểu tượng"><input maxLength={80} className="model-data-input" value={profile.icon ?? ""} onChange={(event) => setProfile({ ...profile, icon: event.target.value })} placeholder="Droplets, CarFront…" data-testid="input-platform-model-icon" /></Field>
           <Field label="Thời lượng dự kiến (phút)"><input type="number" min={1} max={1440} className="model-data-input" value={profile.estimatedDurationMinutes ?? ""} onChange={(event) => setProfile({ ...profile, estimatedDurationMinutes: event.target.value === "" ? null : Number(event.target.value) })} data-testid="input-platform-model-duration" /></Field>
           <Field label="Phương pháp định giá"><input maxLength={500} className="model-data-input" value={profile.pricingMethod ?? ""} onChange={(event) => setProfile({ ...profile, pricingMethod: event.target.value })} data-testid="input-platform-model-pricing-method" /></Field>
@@ -1020,7 +1033,7 @@ function WashModelProfilePage({ modelCode }: { modelCode: string }) {
         {(activeSection.id === "serviceCompatibilities" || activeSection.id === "pricingRules") && servicesQuery.isLoading && <div className="mb-3 h-12 animate-pulse rounded-lg bg-[#edf3ee]" aria-label="Đang tải danh mục dịch vụ" />}
         {(activeSection.id === "serviceCompatibilities" || activeSection.id === "pricingRules") && servicesQuery.isError && <div className="mb-3"><QueryState loading={false} error={servicesQuery.error} schemaRetry={schemaRetry} onRetry={() => void servicesQuery.refetch()} /></div>}
         {activeSection.id === "vehicleTypes" && vehicleTypesQuery.isError && <div className="mb-3"><QueryState loading={false} error={vehicleTypesQuery.error} schemaRetry={schemaRetry} onRetry={() => void vehicleTypesQuery.refetch()} /></div>}
-        {activeSection.id === "vehicleTypes" && vehicleTypesQuery.isSuccess && activeVehicleTypes.length === 0 && <Feedback message="Chưa có loại phương tiện đang hoạt động. Hãy tạo loại xe trong Vehicle Types trước khi cấu hình mô hình." error />}
+        {activeSection.id === "vehicleTypes" && vehicleTypesQuery.isSuccess && activeVehicleTypes.length === 0 && <Feedback message="Chưa có loại phương tiện đang hoạt động. Hãy thêm loại xe chuẩn tại trang Nhóm xe và nhận diện trước khi cấu hình mô hình." error />}
         {activeSection.id === "vehicleTypes" && <div className="space-y-3">
           {drafts.vehicleTypes.map((row, index) => <article key={`vehicle-${index}`} className="rounded-xl border border-[#e1e9e2] bg-[#fffefa] p-3.5" data-testid={`editor-row-vehicle-${index}`}>
             <div className="mb-3 flex items-center justify-between"><b className="text-[10px] font-bold text-[#4c685d]">Phương tiện {index + 1}</b><RemoveRowButton onClick={() => removeRow("vehicleTypes", index)} label="Xóa phương tiện" testId={`button-remove-vehicle-${index}`} /></div>
@@ -1201,7 +1214,7 @@ export function PartnerModelPermissionsPage() {
   const [isError, setIsError] = useState(false);
   const permissions = permissionsQuery.data?.permissions ?? [];
   const partners = partnersQuery.data ?? [];
-  const availableModels = (modelsQuery.data ?? []).filter((model) => model.status === "active" && model.approvalStatus === "approved");
+  const availableModels = (modelsQuery.data ?? []).filter((model) => model.status === "active" && model.approvalStatus === "approved" && model.isSelectable);
   const selectedPermissions = useMemo(() => permissions
     .filter((permission) => !partnerId || permission.partnerId === partnerId)
     .filter((permission) => `${permission.partnerName} ${permission.modelName} ${permission.platformModelCode} ${permission.permissionStatus}`.toLowerCase().includes(search.trim().toLowerCase()))

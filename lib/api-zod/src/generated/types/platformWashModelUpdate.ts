@@ -7,6 +7,7 @@
  */
 import type { PlatformWashModelUpdateFacilityRequirements } from './platformWashModelUpdateFacilityRequirements';
 import type { PlatformWashModelUpdateIntegrationConfiguration } from './platformWashModelUpdateIntegrationConfiguration';
+import type { PlatformWashModelUpdateOperationMode } from './platformWashModelUpdateOperationMode';
 import type { PlatformWashModelUpdateStatus } from './platformWashModelUpdateStatus';
 
 export interface PlatformWashModelUpdate {
@@ -26,6 +27,13 @@ export interface PlatformWashModelUpdate {
   icon?: string;
   /** @maxLength 2000 */
   operatingMethod?: string;
+  operationMode?: PlatformWashModelUpdateOperationMode;
+  /**
+     * @maxLength 50
+     * @nullable
+     */
+  parentModelCode?: string | null;
+  isSelectable?: boolean;
   /**
      * @minimum 1
      * @maximum 1440

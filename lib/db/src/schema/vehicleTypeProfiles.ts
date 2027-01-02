@@ -50,10 +50,6 @@ export const vehicleTypeProfilesTable = pgTable(
       'standard_motorcycle', 'scooter', 'sport_motorcycle', 'sedan', 'hatchback', 'coupe',
       'suv', 'mpv', 'pickup', 'van', 'light_truck', 'heavy_truck', 'bus', 'other'
     )`),
-    check("vehicle_type_profiles_class_mapping_check", sql`
-      (${table.vehicleClass} = 'motorcycle' and ${table.washTypeCode} = 'MOTORCYCLE') or
-      (${table.vehicleClass} in ('car', 'commercial') and ${table.washTypeCode} = 'CAR')
-    `),
     check("vehicle_type_profiles_seat_check", sql`
       (${table.seatCountMin} is null or ${table.seatCountMin} >= 1) and
       (${table.seatCountMax} is null or ${table.seatCountMax} >= 1) and

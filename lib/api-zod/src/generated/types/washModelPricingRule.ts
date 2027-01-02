@@ -7,14 +7,17 @@
  */
 import type { WashModelPricingRuleCalculationMethod } from './washModelPricingRuleCalculationMethod';
 import type { WashModelPricingRuleStatus } from './washModelPricingRuleStatus';
-import type { WashModelPricingRuleVehicleTypeCode } from './washModelPricingRuleVehicleTypeCode';
 
 export interface WashModelPricingRule {
   ruleCode: string;
   ruleName: string;
   calculationMethod: WashModelPricingRuleCalculationMethod;
-  /** @nullable */
-  vehicleTypeCode: WashModelPricingRuleVehicleTypeCode;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     * @nullable
+     */
+  vehicleTypeCode: string | null;
   /** @nullable */
   serviceId: string | null;
   /**

@@ -12,6 +12,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { PortalShell } from "@/components/layout/PortalShell";
 import { HeaderProvider } from "@/contexts/HeaderContext";
+import { MasterCatalogPage } from "@/pages/portal/MasterCatalogPage";
 import { PortalDashboard, OrganizationsPage, PartnersPage, Partner360Page, PartnerProfilePage, BrandsPage, LocationsPage, PartnerSite360Page, RegionsPage, GeographyMasterPage, NetworkTerritoryPage, LocationSetupPage, StationPage, AccessUsersPage, PartnerOperationsPage, FranchiseLocationProposalsPage } from "@/pages/portal";
 import { clerkAppearance, clerkProxyUrl, clerkPubKey, basePath, stripBase } from "@/auth/clerk";
 import { getGetMeQueryKey, useBootstrapPlatformAdmin, useGetMe } from "@workspace/api-client-react";
@@ -252,6 +253,8 @@ function ClerkProviderWithRoutes() {
             <Route path="/packages"><PortalGate adminOnly><PackagesPage /></PortalGate></Route>
             <Route path="/configuration/bay-types"><PortalGate adminOnly><BayTypeMasterPage /></PortalGate></Route>
             <Route path="/configuration/equipment"><PortalGate adminOnly><EquipmentMasterPage /></PortalGate></Route>
+            <Route path="/configuration/device-catalog"><PortalGate adminOnly><MasterCatalogPage key="devices" page="devices" /></PortalGate></Route>
+            <Route path="/configuration/machine-catalog"><PortalGate adminOnly><MasterCatalogPage key="machines" page="machines" /></PortalGate></Route>
             <Route path="/configuration/workflow-qc"><PortalGate adminOnly><WorkflowQcPage /></PortalGate></Route>
             <Route path="/configuration/wash-models"><PortalGate adminOnly><WashModelListPage /></PortalGate></Route>
             <Route path="/configuration/wash-models/:view"><PortalGate adminOnly><WashModelsRoute /></PortalGate></Route>

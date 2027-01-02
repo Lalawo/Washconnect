@@ -14,11 +14,14 @@ import {
 } from "lucide-react";
 import {
   getGetPlatformWashModelsQueryKey,
+  getListMasterCatalogItemsQueryKey,
   getListVehicleTypeProfilesQueryKey,
   useCreateVehicleTypeProfile,
   useGetPlatformWashModels,
+  useListMasterCatalogItems,
   useListVehicleTypeProfiles,
   useUpdateVehicleTypeProfile,
+  type MasterCatalogItem,
   type VehicleTypeProfile,
   type VehicleTypeProfileInput,
   type VehicleTypeProfileUpdate,
@@ -46,33 +49,13 @@ import {
 type VehicleClass = VehicleTypeProfileInput["vehicleClass"];
 type BodyStyle = VehicleTypeProfileInput["bodyStyle"];
 type WashModel = VehicleTypeProfileInput["supportedWashModels"][number];
-type VehicleCategory = "2W" | "4W";
-
 const classLabels: Record<VehicleClass, string> = {
-  motorcycle: "2W · Hai bánh",
-  car: "4W · Ô tô",
-  commercial: "4W · Thương mại",
+  motorcycle: "Giá xe máy",
+  car: "Giá ô tô",
+  commercial: "Giá xe thương mại",
 };
 
-const bodyStylesByCategory: Record<VehicleCategory, { value: BodyStyle; label: string }[]> = {
-  "2W": [
-    { value: "standard_motorcycle", label: "Xe số / xe côn" },
-    { value: "scooter", label: "Xe tay ga" },
-    { value: "sport_motorcycle", label: "Mô tô phân khối lớn" },
-  ],
-  "4W": [
-    { value: "sedan", label: "Sedan" },
-    { value: "hatchback", label: "Hatchback" },
-    { value: "coupe", label: "Coupe" },
-    { value: "suv", label: "SUV / Crossover" },
-    { value: "mpv", label: "MPV" },
-    { value: "pickup", label: "Bán tải" },
-    { value: "van", label: "Van / Minibus 4 bánh" },
-    { value: "light_truck", label: "Xe tải nhẹ 4 bánh" },
-    { value: "other", label: "Khác" },
-  ],
-};
-
+/** Body styles offered for a standard vehicle type, by its price group. */
 const bodyStylesByClass: Record<VehicleClass, { value: BodyStyle; label: string }[]> = {
   motorcycle: [
     { value: "standard_motorcycle", label: "Xe số / xe côn" },
@@ -85,11 +68,11 @@ const bodyStylesByClass: Record<VehicleClass, { value: BodyStyle; label: string 
     { value: "coupe", label: "Coupe" },
     { value: "suv", label: "SUV / Crossover" },
     { value: "mpv", label: "MPV" },
+    { value: "pickup", label: "Bán tải" },
+    { value: "van", label: "Van / minibus" },
     { value: "other", label: "Khác" },
   ],
   commercial: [
-    { value: "pickup", label: "Bán tải" },
-    { value: "van", label: "Van / minibus" },
     { value: "light_truck", label: "Xe tải nhẹ" },
     { value: "heavy_truck", label: "Xe tải nặng" },
     { value: "bus", label: "Xe khách / xe buýt" },
@@ -101,14 +84,11 @@ const bodyStyleLabels = new Map(
   Object.values(bodyStylesByClass).flat().map(({ value, label }) => [value, label]),
 );
 
-function categoryForClass(vehicleClass: VehicleClass): VehicleCategory {
-  return vehicleClass === "motorcycle" ? "2W" : "4W";
-}
-
-function classForBodyStyle(category: VehicleCategory, style: BodyStyle): VehicleClass {
-  if (category === "2W") return "motorcycle";
-  return ["pickup", "van", "light_truck", "heavy_truck", "bus"].includes(style) ? "commercial" : "car";
-}
+type VehicleType = { code: string; name: string; standardCode: string; vehicleClass: VehicleClass; active: boolean };
+const toVehicleType = (item: MasterCatalogItem): VehicleType => ({
+  code: item.code, name: item.name, standardCode: String(item.attributes.standardCode ?? item.code),
+  vehicleClass: item.attributes.operationalClass as VehicleClass, active: item.status === "active",
+});
 
 function bodyStyleLabel(style: BodyStyle) {
   return bodyStyleLabels.get(style) ?? "Khác";
@@ -231,6 +211,7 @@ function VehicleTypeForm({
   message,
   error,
   washModels,
+  vehicleTypes,
 }: {
   editing: boolean;
   value: VehicleTypeProfileInput;
@@ -241,15 +222,16 @@ function VehicleTypeForm({
   message: string;
   error: boolean;
   washModels: PlatformWashModelConfiguration[];
+  vehicleTypes: VehicleType[];
 }) {
   const set = <K extends keyof VehicleTypeProfileInput>(key: K, next: VehicleTypeProfileInput[K]) =>
     onChange({ ...value, [key]: next });
 
-  const changeCategory = (category: VehicleCategory) => {
-    const vehicleClass: VehicleClass = category === "2W" ? "motorcycle" : "car";
-    const washTypeCode = vehicleClass === "motorcycle" ? "MOTORCYCLE" : "CAR";
-    const bodyStyle = bodyStylesByCategory[category][0]!.value;
-    onChange({ ...value, vehicleClass, washTypeCode, bodyStyle });
+  const type = vehicleTypes.find((item) => item.code === value.washTypeCode);
+  const styles = bodyStylesByClass[type?.vehicleClass ?? value.vehicleClass];
+  const changeType = (code: string) => {
+    const next = vehicleTypes.find((item) => item.code === code);
+    if (next) onChange({ ...value, washTypeCode: code, vehicleClass: next.vehicleClass, bodyStyle: bodyStylesByClass[next.vehicleClass][0]!.value });
   };
 
   const toggleWashModel = (model: WashModel, checked: boolean) => {
@@ -261,7 +243,7 @@ function VehicleTypeForm({
   return (
     <form onSubmit={onSubmit} className="space-y-5">
       <p className="text-xs leading-5 text-[#718481]">
-        Danh mục cấp 1 chỉ gồm 2W và 4W; cấp 2 là kiểu xe cụ thể. Category không quyết định xe dùng tự rửa hay tự động — trạm phải có mô hình, khoang và thiết bị tương thích.
+        Chọn loại xe chuẩn rồi chọn kiểu dáng. Loại xe không quyết định tự rửa hay tự động: trạm phải có mô hình, khoang và thiết bị tương thích.
       </p>
 
       <section className="space-y-3">
@@ -291,41 +273,21 @@ function VehicleTypeForm({
               data-testid="input-vehicle-type-name"
             />
           </FormField>
-          <FormField label="Vehicle Category · Cấp 1" hint="Chỉ có hai nhóm danh mục: 2W và 4W.">
-            <select
-              value={categoryForClass(value.vehicleClass)}
-              onChange={(event) => changeCategory(event.target.value as VehicleCategory)}
-              className={textInputClass()}
-              data-testid="select-vehicle-class"
-            >
-              <option value="2W">TWO_WHEELS · 2W · Phương tiện hai bánh</option>
-              <option value="4W">FOUR_WHEELS · 4W · Phương tiện bốn bánh</option>
+          <FormField label="Loại xe chuẩn" hint="Thêm hoặc sửa tại trang Nhóm xe và nhận diện.">
+            <select value={value.washTypeCode} onChange={(event) => changeType(event.target.value)} className={textInputClass()} data-testid="select-vehicle-class">
+              {vehicleTypes.filter((item) => item.active || item.code === value.washTypeCode).map((item) => <option key={item.code} value={item.code}>{item.name} · {item.standardCode}</option>)}
             </select>
           </FormField>
-          <FormField label="Vehicle Type · Cấp 2" hint="Ví dụ: xe tay ga, Sedan, SUV, bán tải.">
+          <FormField label="Kiểu dáng" hint="Ví dụ: xe tay ga, Sedan, SUV, bán tải.">
             <select
               value={value.bodyStyle}
-              onChange={(event) => {
-                const bodyStyle = event.target.value as BodyStyle;
-                const vehicleClass = classForBodyStyle(categoryForClass(value.vehicleClass), bodyStyle);
-                onChange({ ...value, bodyStyle, vehicleClass, washTypeCode: vehicleClass === "motorcycle" ? "MOTORCYCLE" : "CAR" });
-              }}
+              onChange={(event) => onChange({ ...value, bodyStyle: event.target.value as BodyStyle, vehicleClass: type?.vehicleClass ?? value.vehicleClass })}
               className={textInputClass()}
               data-testid="select-vehicle-body-style"
             >
-              {!bodyStylesByCategory[categoryForClass(value.vehicleClass)].some((item) => item.value === value.bodyStyle) && (
-                <option value={value.bodyStyle}>{bodyStyleLabel(value.bodyStyle)} · dữ liệu cũ, cần xác minh số bánh</option>
-              )}
-              {bodyStylesByCategory[categoryForClass(value.vehicleClass)].map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+              {!styles.some((item) => item.value === value.bodyStyle) && <option value={value.bodyStyle}>{bodyStyleLabel(value.bodyStyle)}</option>}
+              {styles.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
             </select>
-          </FormField>
-          <FormField label="Mã phân loại vận hành hiện có" hint="Ánh xạ tương thích dữ liệu cũ; không phải Wash Model.">
-            <input
-              readOnly
-              value={value.washTypeCode === "MOTORCYCLE" ? "MOTORCYCLE · Xe máy" : "CAR · Ô tô / xe thương mại"}
-              className={`${textInputClass()} bg-[#f3f7f5] text-[#5f7773]`}
-              data-testid="input-wash-type-code"
-            />
           </FormField>
           <FormField label="Thứ tự hiển thị">
             <input
@@ -388,7 +350,7 @@ function VehicleTypeForm({
           <p className="text-[10px] font-semibold text-[#385052]">Mô hình có thể hỗ trợ</p>
           <p className="mt-1 text-[10px] leading-4 text-[#82918d]">Đây là khả năng ở cấp danh mục. Site chỉ nhận xe khi cấu hình Wash Model, bay và thiết bị thực tế tương thích.</p>
           <div className="mt-2 flex flex-wrap gap-2">
-            {washModels.filter((model) => model.status === "active" && model.approvalStatus === "approved").map((washModel) => {
+            {washModels.filter((model) => model.status === "active" && model.approvalStatus === "approved" && model.isSelectable).map((washModel) => {
               const model = washModel.modelCode as WashModel;
               return (
               <label key={model} className={`inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium transition ${value.supportedWashModels.includes(model) ? "border-[#9bc8b9] bg-[#edf7f2] text-[#326c5a]" : "border-[#dfe8e4] bg-white text-[#788985]"}`}>
@@ -485,10 +447,13 @@ export default function VehicleTypesPage() {
   const washModelsQuery = useGetPlatformWashModels({
     query: { queryKey: getGetPlatformWashModelsQueryKey(), enabled: admin },
   });
+  const typesQuery = useListMasterCatalogItems("vehicle-types", {
+    query: { queryKey: getListMasterCatalogItemsQueryKey("vehicle-types"), enabled: admin },
+  });
   const create = useCreateVehicleTypeProfile();
   const update = useUpdateVehicleTypeProfile();
   const [search, setSearch] = useState("");
-  const [categoryFilter, setCategoryFilter] = useState<"all" | VehicleCategory>("all");
+  const [categoryFilter, setCategoryFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState<"all" | "active" | "suspended">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<VehicleTypeProfile | null>(null);
@@ -501,16 +466,14 @@ export default function VehicleTypesPage() {
   const filtered = useMemo(() => profiles.filter((profile) => {
     const text = `${profile.typeCode} ${profile.typeName} ${profile.description} ${profile.bodyStyle}`.toLowerCase();
     return text.includes(search.trim().toLowerCase()) &&
-      (categoryFilter === "all" || categoryForClass(profile.vehicleClass) === categoryFilter) &&
+      (categoryFilter === "all" || profile.washTypeCode === categoryFilter) &&
       (statusFilter === "all" || profile.status === statusFilter);
   }), [profiles, search, categoryFilter, statusFilter]);
   const selected = filtered.find((profile) => profile.id === selectedId) ?? filtered[0] ?? null;
   const activeCount = profiles.filter((profile) => profile.status === "active").length;
   const oversizedCount = profiles.filter((profile) => profile.oversized).length;
-  const categoryCounts = {
-    "2W": profiles.filter((profile) => categoryForClass(profile.vehicleClass) === "2W").length,
-    "4W": profiles.filter((profile) => categoryForClass(profile.vehicleClass) === "4W").length,
-  };
+  const vehicleTypes = (typesQuery.data ?? []).map(toVehicleType);
+  const typeName = (code: string) => vehicleTypes.find((item) => item.code === code)?.name ?? code;
 
   const startCreate = () => {
     setNotice({ message: "" });
@@ -575,13 +538,13 @@ export default function VehicleTypesPage() {
       <PageHeading
         eyebrow="Cấu hình rửa xe"
         title="Loại xe"
-        description="Danh mục phân cấp: 2W / 4W → loại xe cụ thể. Khả năng rửa thực tế được quyết định tại từng Site theo Wash Model, bay và thiết bị."
+        description="Các dòng xe cụ thể thuộc từng loại xe chuẩn. Trạm chỉ nhận xe khi có mô hình rửa, khoang và thiết bị phù hợp."
         action={admin ? <ActionButton onClick={startCreate} testId="button-create-vehicle-type"><Plus className="h-4 w-4" />Thêm loại xe</ActionButton> : undefined}
       />
       {notice.message && <div className="mb-4"><Feedback message={notice.message} error={notice.error} /></div>}
       <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-[#eadfbd] bg-[#fffaf0] px-3.5 py-3 text-[11px] leading-5 text-[#79683d]">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-        <p><b>Quy tắc phân loại:</b> 2W và 4W là Vehicle Category, không phải Wash Model. Xe tải nặng hoặc xe khách nhiều hơn 4 bánh cần xác minh và mở rộng danh mục riêng; không được mặc định xem là 4W.</p>
+        <p><b>Quy tắc phân loại:</b> xe tải và xe buýt thuộc loại Khác, không xếp chung với ô tô. Trạm chỉ nhận nhóm này khi mô hình rửa của trạm có hỗ trợ.</p>
       </div>
       {!admin ? (
         <Panel className="p-8 text-center">
@@ -593,7 +556,7 @@ export default function VehicleTypesPage() {
           <section className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Tổng quan loại xe">
             <StatCard label="Tổng loại xe" value={profiles.length} caption="Hồ sơ master đã khai báo" icon={<CarFront className="h-4 w-4" />} />
             <StatCard label="Đang hoạt động" value={activeCount} caption="Được phép chọn trong cấu hình" icon={<Check className="h-4 w-4" />} />
-            <StatCard label="Nhóm xe" value={2} caption="2W · phương tiện hai bánh / 4W · phương tiện bốn bánh" icon={<Truck className="h-4 w-4" />} />
+            <StatCard label="Nhóm xe" value={vehicleTypes.filter((item) => item.active).length} caption="Loại xe chuẩn đang dùng" icon={<Truck className="h-4 w-4" />} />
             <StatCard label="Cần kiểm tra kích thước" value={oversizedCount} caption="Xe vượt chuẩn hoặc cần xác nhận" icon={<Ruler className="h-4 w-4" />} />
           </section>
 
@@ -612,11 +575,10 @@ export default function VehicleTypesPage() {
                 </div>
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                   <div className="inline-flex rounded-lg border border-[#e3ebe7] bg-[#f7faf8] p-1" role="tablist" aria-label="Nhóm xe">
-                    {([
+                    {[
                       { value: "all", label: "Tất cả", count: profiles.length },
-                      { value: "2W", label: "2W · Hai bánh", count: categoryCounts["2W"] },
-                      { value: "4W", label: "4W · Bốn bánh", count: categoryCounts["4W"] },
-                    ] as const).map((tab) => (
+                      ...vehicleTypes.map((item) => ({ value: item.code, label: item.name, count: profiles.filter((profile) => profile.washTypeCode === item.code).length })),
+                    ].map((tab) => (
                       <button
                         key={tab.value}
                         type="button"
@@ -658,7 +620,7 @@ export default function VehicleTypesPage() {
                               <span className="truncate text-xs font-semibold text-[#30494a]">{profile.typeName}</span>
                               <StatusTag value={profile.status} />
                             </span>
-                            <span className="mt-1 block font-mono text-[10px] text-[#8a9995]">{profile.typeCode} · {categoryForClass(profile.vehicleClass)} · {classLabels[profile.vehicleClass]} · {bodyStyleLabel(profile.bodyStyle)}</span>
+                            <span className="mt-1 block font-mono text-[10px] text-[#8a9995]">{profile.typeCode} · {typeName(profile.washTypeCode)} · {classLabels[profile.vehicleClass]} · {bodyStyleLabel(profile.bodyStyle)}</span>
                             <span className="mt-1.5 flex flex-wrap gap-1">
                               {profile.supportedWashModels.map((model) => <span key={model} className="rounded-full bg-[#eef5f2] px-2 py-0.5 text-[9px] font-medium text-[#5e7772]">{washModelName(washModelsQuery.data ?? [], model)}</span>)}
                               {profile.oversized && <span className="rounded-full bg-[#fff6e7] px-2 py-0.5 text-[9px] font-medium text-[#8a6b29]">Kiểm tra kích thước</span>}
@@ -691,18 +653,17 @@ export default function VehicleTypesPage() {
                     </div>
                     <div className="mt-3 flex flex-wrap items-center gap-2">
                       <StatusTag value={selected.status} />
-                      <span className="rounded-full border border-[#d8e5df] bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-[#59736e]">{categoryForClass(selected.vehicleClass)} · {classLabels[selected.vehicleClass]}</span>
+                      <span className="rounded-full border border-[#d8e5df] bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-[#59736e]">{typeName(selected.washTypeCode)} · {classLabels[selected.vehicleClass]}</span>
                       <span className="rounded-full border border-[#d8e5df] bg-white/80 px-2.5 py-1 text-[10px] font-semibold text-[#59736e]">{bodyStyleLabel(selected.bodyStyle)}</span>
                     </div>
                     {selected.description && <p className="mt-3 text-xs leading-5 text-[#718481]">{selected.description}</p>}
-                    {["heavy_truck", "bus"].includes(selected.bodyStyle) && <p className="mt-3 rounded-lg border border-[#eadfbd] bg-[#fffaf0] px-3 py-2 text-[10px] leading-4 text-[#79683d]">Loại xe dữ liệu cũ này có thể có hơn 4 bánh. Xác minh cấu hình bánh trước khi dùng trong phân nhóm 4W.</p>}
                   </div>
                   <div className="space-y-4 p-4 sm:p-5">
                     <section>
                       <SectionTitle title="Thông số phương tiện" step="01" />
                       <div className="mt-2 grid grid-cols-2 gap-2">
-                        <Metric label="Nhóm xe" value={categoryForClass(selected.vehicleClass) === "2W" ? "TWO_WHEELS · 2W" : "FOUR_WHEELS · 4W"} />
-                        <Metric label="Mã tương thích dữ liệu cũ" value={selected.washTypeCode} />
+                        <Metric label="Loại xe chuẩn" value={typeName(selected.washTypeCode)} />
+                        <Metric label="Mã loại xe chuẩn" value={selected.washTypeCode} />
                         <Metric label="Số chỗ" value={selected.seatCountMin || selected.seatCountMax ? `${selected.seatCountMin ?? "—"}–${selected.seatCountMax ?? "—"}` : "Chưa khai báo"} />
                         <Metric label="D × R × C" value={selected.lengthMm ? `${selected.lengthMm.toLocaleString("vi-VN")} × ${selected.widthMm?.toLocaleString("vi-VN") ?? "—"} × ${selected.heightMm?.toLocaleString("vi-VN") ?? "—"} mm` : "Chưa khai báo"} />
                         <Metric label="Tải trọng hàng" value={selected.maxPayloadKg ? `${selected.maxPayloadKg.toLocaleString("vi-VN")} kg` : "Không áp dụng"} />
@@ -759,6 +720,7 @@ export default function VehicleTypesPage() {
             message={formMessage}
             error={formError}
             washModels={washModelsQuery.data ?? []}
+            vehicleTypes={vehicleTypes}
           />
         </Dialog>
       )}

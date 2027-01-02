@@ -2,6 +2,7 @@ import { pgTable, text, serial, timestamp, integer, numeric, boolean, jsonb, ind
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
+import { deviceModelsTable } from "./masterCatalog";
 
 export const devicesTable = pgTable("devices", {
   id: serial("id").primaryKey(),
@@ -16,6 +17,7 @@ export const devicesTable = pgTable("devices", {
   flowRate: numeric("flow_rate", { precision: 6, scale: 2 }),
   manufacturer: text("manufacturer").notNull().default(""),
   model: text("model").notNull().default(""),
+  deviceModelCode: text("device_model_code").references(() => deviceModelsTable.code, { onDelete: "restrict" }),
   serialNumber: text("serial_number"),
   firmwareVersion: text("firmware_version").notNull().default(""),
   installedAt: timestamp("installed_at", { withTimezone: true }),

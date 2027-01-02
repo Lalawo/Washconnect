@@ -60,6 +60,9 @@ const AUDIT_ENTITIES = [
   { value: "location", label: "Trạm" },
   { value: "site_address", label: "Địa chỉ trạm" },
   { value: "device", label: "Thiết bị" },
+  { value: "master_catalog", label: "Danh mục chuẩn" },
+  { value: "vehicle_type_profile", label: "Loại xe" },
+  { value: "platform_wash_model", label: "Mô hình rửa" },
   { value: "system_setting", label: "Cấu hình hệ thống" },
 ];
 

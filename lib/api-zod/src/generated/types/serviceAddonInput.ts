@@ -8,7 +8,6 @@
 import type { ServiceAddonInputPricingMethod } from './serviceAddonInputPricingMethod';
 import type { ServiceAddonInputSelectionStage } from './serviceAddonInputSelectionStage';
 import type { ServiceAddonInputStatus } from './serviceAddonInputStatus';
-import type { ServiceAddonInputVehicleTypeCodesItem } from './serviceAddonInputVehicleTypeCodesItem';
 
 export interface ServiceAddonInput {
   /**
@@ -51,5 +50,5 @@ export interface ServiceAddonInput {
   selectionStage: ServiceAddonInputSelectionStage;
   compatibleServiceIds: string[];
   washModelCodes: string[];
-  vehicleTypeCodes: ServiceAddonInputVehicleTypeCodesItem[];
+  vehicleTypeCodes: string[];
 }

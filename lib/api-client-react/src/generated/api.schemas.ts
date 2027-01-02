@@ -6084,6 +6084,101 @@ export interface BrandUpdateInput {
   status?: BrandUpdateInputStatus;
 }
 
+export type MasterCatalogKey = typeof MasterCatalogKey[keyof typeof MasterCatalogKey];
+
+
+export const MasterCatalogKey = {
+  'vehicle-types': 'vehicle-types',
+  'vehicle-brands': 'vehicle-brands',
+  'vehicle-models': 'vehicle-models',
+  'vehicle-classifications': 'vehicle-classifications',
+  'equipment-categories': 'equipment-categories',
+  manufacturers: 'manufacturers',
+  protocols: 'protocols',
+  'device-types': 'device-types',
+  'device-models': 'device-models',
+  'machine-types': 'machine-types',
+  'machine-models': 'machine-models',
+} as const;
+
+export type MasterCatalogItemStatus = typeof MasterCatalogItemStatus[keyof typeof MasterCatalogItemStatus];
+
+
+export const MasterCatalogItemStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export type MasterCatalogItemAttributes = { [key: string]: unknown };
+
+export interface MasterCatalogItem {
+  code: string;
+  name: string;
+  description: string;
+  status: MasterCatalogItemStatus;
+  sortOrder: number;
+  attributes: MasterCatalogItemAttributes;
+  usedBy: number;
+}
+
+export type MasterCatalogItemInputAttributes = { [key: string]: unknown };
+
+export interface MasterCatalogItemInput {
+  /** @pattern ^[A-Z0-9][A-Z0-9_-]{0,49}$ */
+  code: string;
+  /**
+     * @minLength 1
+     * @maxLength 120
+     * @pattern \S
+     */
+  name: string;
+  /** @maxLength 1000 */
+  description?: string;
+  /**
+     * @minimum 0
+     * @maximum 100000
+     */
+  sortOrder?: number;
+  attributes?: MasterCatalogItemInputAttributes;
+}
+
+export type MasterCatalogItemUpdateStatus = typeof MasterCatalogItemUpdateStatus[keyof typeof MasterCatalogItemUpdateStatus];
+
+
+export const MasterCatalogItemUpdateStatus = {
+  active: 'active',
+  suspended: 'suspended',
+} as const;
+
+export type MasterCatalogItemUpdateAttributes = { [key: string]: unknown };
+
+export interface MasterCatalogItemUpdate {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     * @pattern \S
+     */
+  name?: string;
+  /** @maxLength 1000 */
+  description?: string;
+  /**
+     * @minimum 0
+     * @maximum 100000
+     */
+  sortOrder?: number;
+  status?: MasterCatalogItemUpdateStatus;
+  attributes?: MasterCatalogItemUpdateAttributes;
+}
+
+export interface ServiceCompatibilityConflict {
+  locationId: string;
+  locationName: string;
+  locationCode: string;
+  serviceId: string;
+  serviceCode: string;
+  serviceName: string;
+}
+
 export type VehicleTypeProfileVehicleClass = typeof VehicleTypeProfileVehicleClass[keyof typeof VehicleTypeProfileVehicleClass];
 
 
@@ -6091,14 +6186,6 @@ export const VehicleTypeProfileVehicleClass = {
   motorcycle: 'motorcycle',
   car: 'car',
   commercial: 'commercial',
-} as const;
-
-export type VehicleTypeProfileWashTypeCode = typeof VehicleTypeProfileWashTypeCode[keyof typeof VehicleTypeProfileWashTypeCode];
-
-
-export const VehicleTypeProfileWashTypeCode = {
-  MOTORCYCLE: 'MOTORCYCLE',
-  CAR: 'CAR',
 } as const;
 
 export type VehicleTypeProfileBodyStyle = typeof VehicleTypeProfileBodyStyle[keyof typeof VehicleTypeProfileBodyStyle];
@@ -6134,7 +6221,11 @@ export interface VehicleTypeProfile {
   typeCode: string;
   typeName: string;
   vehicleClass: VehicleTypeProfileVehicleClass;
-  washTypeCode: VehicleTypeProfileWashTypeCode;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  washTypeCode: string;
   bodyStyle: VehicleTypeProfileBodyStyle;
   description: string;
   /** @nullable */
@@ -6180,14 +6271,6 @@ export const VehicleTypeProfileInputVehicleClass = {
   commercial: 'commercial',
 } as const;
 
-export type VehicleTypeProfileInputWashTypeCode = typeof VehicleTypeProfileInputWashTypeCode[keyof typeof VehicleTypeProfileInputWashTypeCode];
-
-
-export const VehicleTypeProfileInputWashTypeCode = {
-  MOTORCYCLE: 'MOTORCYCLE',
-  CAR: 'CAR',
-} as const;
-
 export type VehicleTypeProfileInputBodyStyle = typeof VehicleTypeProfileInputBodyStyle[keyof typeof VehicleTypeProfileInputBodyStyle];
 
 
@@ -6228,7 +6311,11 @@ export interface VehicleTypeProfileInput {
      */
   typeName: string;
   vehicleClass: VehicleTypeProfileInputVehicleClass;
-  washTypeCode: VehicleTypeProfileInputWashTypeCode;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  washTypeCode: string;
   bodyStyle: VehicleTypeProfileInputBodyStyle;
   /** @maxLength 1000 */
   description: string;
@@ -6304,14 +6391,6 @@ export const VehicleTypeProfileUpdateVehicleClass = {
   commercial: 'commercial',
 } as const;
 
-export type VehicleTypeProfileUpdateWashTypeCode = typeof VehicleTypeProfileUpdateWashTypeCode[keyof typeof VehicleTypeProfileUpdateWashTypeCode];
-
-
-export const VehicleTypeProfileUpdateWashTypeCode = {
-  MOTORCYCLE: 'MOTORCYCLE',
-  CAR: 'CAR',
-} as const;
-
 export type VehicleTypeProfileUpdateBodyStyle = typeof VehicleTypeProfileUpdateBodyStyle[keyof typeof VehicleTypeProfileUpdateBodyStyle];
 
 
@@ -6347,7 +6426,11 @@ export interface VehicleTypeProfileUpdate {
      */
   typeName?: string;
   vehicleClass?: VehicleTypeProfileUpdateVehicleClass;
-  washTypeCode?: VehicleTypeProfileUpdateWashTypeCode;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  washTypeCode?: string;
   bodyStyle?: VehicleTypeProfileUpdateBodyStyle;
   /** @maxLength 1000 */
   description?: string;
@@ -6617,6 +6700,15 @@ export interface WashModelUpdateInput {
   status?: WashModelUpdateInputStatus;
 }
 
+export type PlatformWashModelConfigurationOperationMode = typeof PlatformWashModelConfigurationOperationMode[keyof typeof PlatformWashModelConfigurationOperationMode];
+
+
+export const PlatformWashModelConfigurationOperationMode = {
+  self_service: 'self_service',
+  automatic: 'automatic',
+  staffed: 'staffed',
+} as const;
+
 export type PlatformWashModelConfigurationFacilityRequirements = { [key: string]: unknown };
 
 export type PlatformWashModelConfigurationIntegrationConfiguration = { [key: string]: unknown };
@@ -6642,14 +6734,6 @@ export const PlatformWashModelConfigurationApprovalStatus = {
   returned: 'returned',
 } as const;
 
-export type WashModelVehicleTypeCapabilityVehicleTypeCode = typeof WashModelVehicleTypeCapabilityVehicleTypeCode[keyof typeof WashModelVehicleTypeCapabilityVehicleTypeCode];
-
-
-export const WashModelVehicleTypeCapabilityVehicleTypeCode = {
-  MOTORCYCLE: 'MOTORCYCLE',
-  CAR: 'CAR',
-} as const;
-
 export type WashModelVehicleTypeCapabilityStatus = typeof WashModelVehicleTypeCapabilityStatus[keyof typeof WashModelVehicleTypeCapabilityStatus];
 
 
@@ -6661,7 +6745,11 @@ export const WashModelVehicleTypeCapabilityStatus = {
 export type WashModelVehicleTypeCapabilityRequirements = { [key: string]: unknown };
 
 export interface WashModelVehicleTypeCapability {
-  vehicleTypeCode: WashModelVehicleTypeCapabilityVehicleTypeCode;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  vehicleTypeCode: string;
   vehicleTypeName: string;
   isSupported: boolean;
   requirements: WashModelVehicleTypeCapabilityRequirements;
@@ -6707,14 +6795,6 @@ export interface WashModelBayRequirement {
   status: WashModelBayRequirementStatus;
 }
 
-export type WashModelServiceCompatibilityVehicleTypeCode = typeof WashModelServiceCompatibilityVehicleTypeCode[keyof typeof WashModelServiceCompatibilityVehicleTypeCode];
-
-
-export const WashModelServiceCompatibilityVehicleTypeCode = {
-  MOTORCYCLE: 'MOTORCYCLE',
-  CAR: 'CAR',
-} as const;
-
 export type WashModelServiceCompatibilityStatus = typeof WashModelServiceCompatibilityStatus[keyof typeof WashModelServiceCompatibilityStatus];
 
 
@@ -6727,7 +6807,11 @@ export interface WashModelServiceCompatibility {
   serviceId: string;
   serviceCode: string;
   serviceName: string;
-  vehicleTypeCode: WashModelServiceCompatibilityVehicleTypeCode;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  vehicleTypeCode: string;
   status: WashModelServiceCompatibilityStatus;
   notes: string;
 }
@@ -6742,17 +6826,6 @@ export const WashModelPricingRuleCalculationMethod = {
   per_vehicle: 'per_vehicle',
 } as const;
 
-/**
- * @nullable
- */
-export type WashModelPricingRuleVehicleTypeCode = typeof WashModelPricingRuleVehicleTypeCode[keyof typeof WashModelPricingRuleVehicleTypeCode] | null;
-
-
-export const WashModelPricingRuleVehicleTypeCode = {
-  MOTORCYCLE: 'MOTORCYCLE',
-  CAR: 'CAR',
-} as const;
-
 export type WashModelPricingRuleStatus = typeof WashModelPricingRuleStatus[keyof typeof WashModelPricingRuleStatus];
 
 
@@ -6765,8 +6838,12 @@ export interface WashModelPricingRule {
   ruleCode: string;
   ruleName: string;
   calculationMethod: WashModelPricingRuleCalculationMethod;
-  /** @nullable */
-  vehicleTypeCode: WashModelPricingRuleVehicleTypeCode;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     * @nullable
+     */
+  vehicleTypeCode: string | null;
   /** @nullable */
   serviceId: string | null;
   /**
@@ -6855,6 +6932,10 @@ export interface PlatformWashModelConfiguration {
   category: string;
   icon: string;
   operatingMethod: string;
+  operationMode: PlatformWashModelConfigurationOperationMode;
+  /** @nullable */
+  parentModelCode: string | null;
+  isSelectable: boolean;
   /**
      * @minimum 1
      * @nullable
@@ -6888,6 +6969,15 @@ export interface PlatformWashModelConfiguration {
   versions: PlatformWashModelVersion[];
 }
 
+export type PlatformWashModelCreateOperationMode = typeof PlatformWashModelCreateOperationMode[keyof typeof PlatformWashModelCreateOperationMode];
+
+
+export const PlatformWashModelCreateOperationMode = {
+  self_service: 'self_service',
+  automatic: 'automatic',
+  staffed: 'staffed',
+} as const;
+
 export type PlatformWashModelCreateFacilityRequirements = { [key: string]: unknown };
 
 export type PlatformWashModelCreateIntegrationConfiguration = { [key: string]: unknown };
@@ -6915,6 +7005,13 @@ export interface PlatformWashModelCreate {
   icon?: string;
   /** @maxLength 2000 */
   operatingMethod?: string;
+  operationMode?: PlatformWashModelCreateOperationMode;
+  /**
+     * @maxLength 50
+     * @nullable
+     */
+  parentModelCode?: string | null;
+  isSelectable?: boolean;
   /**
      * @minimum 1
      * @maximum 1440
@@ -6948,6 +7045,15 @@ export interface PlatformWashModelDuplicate {
   effectiveFrom?: string;
 }
 
+export type PlatformWashModelUpdateOperationMode = typeof PlatformWashModelUpdateOperationMode[keyof typeof PlatformWashModelUpdateOperationMode];
+
+
+export const PlatformWashModelUpdateOperationMode = {
+  self_service: 'self_service',
+  automatic: 'automatic',
+  staffed: 'staffed',
+} as const;
+
 export type PlatformWashModelUpdateFacilityRequirements = { [key: string]: unknown };
 
 export type PlatformWashModelUpdateIntegrationConfiguration = { [key: string]: unknown };
@@ -6980,6 +7086,13 @@ export interface PlatformWashModelUpdate {
   icon?: string;
   /** @maxLength 2000 */
   operatingMethod?: string;
+  operationMode?: PlatformWashModelUpdateOperationMode;
+  /**
+     * @maxLength 50
+     * @nullable
+     */
+  parentModelCode?: string | null;
+  isSelectable?: boolean;
   /**
      * @minimum 1
      * @maximum 1440
@@ -7004,14 +7117,6 @@ export interface PlatformWashModelUpdate {
   changeNote?: string;
 }
 
-export type WashModelVehicleTypeCapabilityInputVehicleTypeCode = typeof WashModelVehicleTypeCapabilityInputVehicleTypeCode[keyof typeof WashModelVehicleTypeCapabilityInputVehicleTypeCode];
-
-
-export const WashModelVehicleTypeCapabilityInputVehicleTypeCode = {
-  MOTORCYCLE: 'MOTORCYCLE',
-  CAR: 'CAR',
-} as const;
-
 export type WashModelVehicleTypeCapabilityInputStatus = typeof WashModelVehicleTypeCapabilityInputStatus[keyof typeof WashModelVehicleTypeCapabilityInputStatus];
 
 
@@ -7023,7 +7128,11 @@ export const WashModelVehicleTypeCapabilityInputStatus = {
 export type WashModelVehicleTypeCapabilityInputRequirements = { [key: string]: unknown };
 
 export interface WashModelVehicleTypeCapabilityInput {
-  vehicleTypeCode: WashModelVehicleTypeCapabilityInputVehicleTypeCode;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  vehicleTypeCode: string;
   isSupported: boolean;
   requirements?: WashModelVehicleTypeCapabilityInputRequirements;
   status?: WashModelVehicleTypeCapabilityInputStatus;
@@ -7032,14 +7141,6 @@ export interface WashModelVehicleTypeCapabilityInput {
 export type WashModelEquipmentRequirementInput = WashModelEquipmentRequirement;
 
 export type WashModelBayRequirementInput = WashModelBayRequirement;
-
-export type WashModelServiceCompatibilityInputVehicleTypeCode = typeof WashModelServiceCompatibilityInputVehicleTypeCode[keyof typeof WashModelServiceCompatibilityInputVehicleTypeCode];
-
-
-export const WashModelServiceCompatibilityInputVehicleTypeCode = {
-  MOTORCYCLE: 'MOTORCYCLE',
-  CAR: 'CAR',
-} as const;
 
 export type WashModelServiceCompatibilityInputStatus = typeof WashModelServiceCompatibilityInputStatus[keyof typeof WashModelServiceCompatibilityInputStatus];
 
@@ -7051,7 +7152,11 @@ export const WashModelServiceCompatibilityInputStatus = {
 
 export interface WashModelServiceCompatibilityInput {
   serviceId: string;
-  vehicleTypeCode: WashModelServiceCompatibilityInputVehicleTypeCode;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  vehicleTypeCode: string;
   status?: WashModelServiceCompatibilityInputStatus;
   /** @maxLength 1000 */
   notes?: string;
@@ -7264,14 +7369,6 @@ export interface ServiceCategoryUpdate {
   status?: ServiceCategoryUpdateStatus;
 }
 
-export type ServiceCompatibilityInputVehicleTypeCode = typeof ServiceCompatibilityInputVehicleTypeCode[keyof typeof ServiceCompatibilityInputVehicleTypeCode];
-
-
-export const ServiceCompatibilityInputVehicleTypeCode = {
-  MOTORCYCLE: 'MOTORCYCLE',
-  CAR: 'CAR',
-} as const;
-
 export type ServiceCompatibilityInputStatus = typeof ServiceCompatibilityInputStatus[keyof typeof ServiceCompatibilityInputStatus];
 
 
@@ -7282,7 +7379,11 @@ export const ServiceCompatibilityInputStatus = {
 
 export interface ServiceCompatibilityInput {
   platformModelCode: string;
-  vehicleTypeCode: ServiceCompatibilityInputVehicleTypeCode;
+  /**
+     * @minLength 1
+     * @maxLength 50
+     */
+  vehicleTypeCode: string;
   status: ServiceCompatibilityInputStatus;
   /** @maxLength 500 */
   notes: string;
@@ -7455,14 +7556,6 @@ export const ServiceAddonInputSelectionStage = {
   operation: 'operation',
 } as const;
 
-export type ServiceAddonInputVehicleTypeCodesItem = typeof ServiceAddonInputVehicleTypeCodesItem[keyof typeof ServiceAddonInputVehicleTypeCodesItem];
-
-
-export const ServiceAddonInputVehicleTypeCodesItem = {
-  MOTORCYCLE: 'MOTORCYCLE',
-  CAR: 'CAR',
-} as const;
-
 export interface ServiceAddonInput {
   /**
      * @minLength 2
@@ -7504,7 +7597,7 @@ export interface ServiceAddonInput {
   selectionStage: ServiceAddonInputSelectionStage;
   compatibleServiceIds: string[];
   washModelCodes: string[];
-  vehicleTypeCodes: ServiceAddonInputVehicleTypeCodesItem[];
+  vehicleTypeCodes: string[];
 }
 
 export type ServiceAddon = ServiceAddonInput & {
@@ -9006,6 +9099,8 @@ export interface Device {
   temperature?: number | null;
   /** @nullable */
   flowRate?: number | null;
+  /** @nullable */
+  deviceModelCode?: string | null;
   manufacturer?: string;
   model?: string;
   /** @nullable */
@@ -9035,6 +9130,11 @@ export interface DeviceInput {
      * @maxLength 200
      */
   iotTopic: string;
+  /**
+     * @maxLength 50
+     * @nullable
+     */
+  deviceModelCode?: string | null;
   /** @maxLength 100 */
   manufacturer?: string;
   /** @maxLength 100 */
@@ -9066,6 +9166,11 @@ export interface DeviceUpdate {
      * @maxLength 200
      */
   iotTopic?: string;
+  /**
+     * @maxLength 50
+     * @nullable
+     */
+  deviceModelCode?: string | null;
   /** @maxLength 100 */
   manufacturer?: string;
   /** @maxLength 100 */

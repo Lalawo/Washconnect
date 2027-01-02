@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, inArray, isNull, lte, or } from "drizzle-orm";
 import {
   db,
+  platformWashModelsTable,
   washModelsTable,
   washStageDurationOverridesTable,
   washWorkflowAssignmentsTable,
@@ -65,9 +66,11 @@ export async function bayWashModel(
   configured?: unknown,
 ): Promise<WashModelCode> {
   if (bay?.washModelId) {
-    const [model] = await executor.select({ code: washModelsTable.platformModelCode }).from(washModelsTable)
+    const [model] = await executor.select({ mode: platformWashModelsTable.operationMode }).from(washModelsTable)
+      .innerJoin(platformWashModelsTable, eq(platformWashModelsTable.modelCode, washModelsTable.platformModelCode))
       .where(eq(washModelsTable.id, bay.washModelId)).limit(1);
-    if (model?.code === "SELF_WASH" || model?.code === "AUTOMATIC_WASH") return model.code;
+    if (model?.mode === "self_service") return "SELF_WASH";
+    if (model?.mode === "automatic") return "AUTOMATIC_WASH";
   }
   if (bay?.bayType === "SELF_SERVICE_BAY") return "SELF_WASH";
   if (bay?.bayType === "AUTOMATIC_BAY") return "AUTOMATIC_WASH";

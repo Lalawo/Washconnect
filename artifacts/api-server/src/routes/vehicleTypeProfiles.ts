@@ -11,6 +11,7 @@ import {
   db,
   platformWashModelsTable,
   vehicleTypeProfilesTable,
+  vehicleTypesTable,
 } from "@workspace/db";
 import { requirePermission, type AccessContext } from "../lib/access-control";
 import { recordTenancyAudit } from "./tenancy";
@@ -25,13 +26,16 @@ function isUniqueViolation(error: unknown, depth = 0): boolean {
   return candidate.code === "23505" || isUniqueViolation(candidate.cause, depth + 1);
 }
 
-function validateTypeMapping(input: {
+/** The vehicle type must exist, be in use (or already held) and belong to the same price group. */
+async function validateTypeMapping(input: {
   vehicleClass: string;
   washTypeCode: string;
   supportedWashModels: string[];
-}) {
-  const expectedWashType = input.vehicleClass === "motorcycle" ? "MOTORCYCLE" : "CAR";
-  if (input.washTypeCode !== expectedWashType) {
+}, heldTypeCode: string | null = null) {
+  const [type] = await db.select().from(vehicleTypesTable).where(eq(vehicleTypesTable.typeCode, input.washTypeCode)).limit(1);
+  if (!type || (type.status !== "active" && type.typeCode !== heldTypeCode)) return "Loại xe chuẩn không tồn tại hoặc đã ngừng dùng.";
+  // Pickups and vans may be priced as commercial vehicles while using the car lines.
+  if (type.operationalClass !== input.vehicleClass && !(input.vehicleClass === "commercial" && type.operationalClass === "car")) {
     return "Nhóm xe không khớp với loại xe dùng cho tương thích mô hình rửa.";
   }
   if (new Set(input.supportedWashModels).size !== input.supportedWashModels.length) {
@@ -70,7 +74,7 @@ router.post("/v1/tenancy/vehicle-types", writeVehicleTypes, async (req, res): Pr
     typeName: parsed.data.typeName.trim(),
     supportedWashModels: [...new Set(parsed.data.supportedWashModels)],
   };
-  const mappingError = validateTypeMapping(input);
+  const mappingError = await validateTypeMapping(input);
   if (mappingError) {
     res.status(400).json({ error: mappingError });
     return;
@@ -126,7 +130,7 @@ router.patch("/v1/tenancy/vehicle-types/:id", writeVehicleTypes, async (req, res
     updatedAt: new Date(),
   };
   const next = { ...before, ...update };
-  const mappingError = validateTypeMapping(next);
+  const mappingError = await validateTypeMapping(next, before.washTypeCode);
   if (mappingError) {
     res.status(400).json({ error: mappingError });
     return;

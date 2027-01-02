@@ -53,10 +53,12 @@ import {
   type SiteConfigurationTemplateSnapshot,
 } from "@workspace/db";
 import { requirePermission, type AccessContext } from "../lib/access-control";
+import { incompatibleMessage, incompatibleServices } from "../lib/serviceCompatibility";
 import { siteLaunchState } from "../lib/siteLaunchApproval";
 import { canManageLocation, recordTenancyAudit } from "./tenancy";
 
 const router: IRouter = Router();
+class IncompatibleTemplateError extends Error {}
 type SiteScope = { id: string; partnerId: string | null; brandId: string | null };
 const locationStaffRoleCodes = ["location_manager", "receptionist", "cashier", "technician"] as const;
 function localDate() {
@@ -1229,6 +1231,10 @@ router.post(
             status: service.status,
           });
         }
+        const services = configuration.serviceAssignments.filter((item) => item.enabled && catalogByCode.get(item.catalogCode)?.itemType === "service")
+          .map((item) => catalogByCode.get(item.catalogCode)!);
+        const refused = (await incompatibleServices(tx, [{ locationId: site.id, serviceIds: services.map((item) => item.id) }])).get(site.id);
+        if (refused) throw new IncompatibleTemplateError(incompatibleMessage(services.filter((item) => refused.includes(item.id)).map((item) => item.name)));
         await tx.insert(siteConfigurationTemplateApplicationsTable).values({
           templateId: template.id,
           locationId: site.id,
@@ -1259,6 +1265,10 @@ router.post(
         appliedAt,
       }));
     } catch (error) {
+      if (error instanceof IncompatibleTemplateError) {
+        res.status(409).json({ error: error.message, code: "SERVICE_INCOMPATIBLE" });
+        return;
+      }
       if (error instanceof Error && (
         error.message.includes("cannot be copied") ||
         error.message.includes("is unavailable") ||

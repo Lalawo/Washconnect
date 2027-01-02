@@ -4,6 +4,10 @@ import {
   getListServiceAddonsQueryKey,
   getListServiceCategoriesQueryKey,
   getListServiceMasterQueryKey,
+  getListMasterCatalogItemsQueryKey,
+  getReviewServiceCompatibilityQueryKey,
+  useListMasterCatalogItems,
+  useReviewServiceCompatibility,
   getListAvailableWashModelsQueryKey,
   useListAvailableWashModels,
   useCreateServiceAddon,
@@ -45,10 +49,6 @@ const tabs: Array<{ id: Tab; label: string; helper: string }> = [
   { id: "addons", label: "Add-on", helper: "Dịch vụ bổ sung, giá mặc định và quy tắc ghép hợp lệ." },
 ];
 
-const vehicleChoices = [
-  { code: "MOTORCYCLE" as const, label: "Xe máy" },
-  { code: "CAR" as const, label: "Ô tô" },
-];
 const serviceTypes = [
   ["primary", "Dịch vụ chính"],
   ["add_on", "Dịch vụ bổ sung"],
@@ -186,6 +186,10 @@ export default function ServiceConfigurationPage({ initialTab = "services" }: { 
   const categories = categoriesQuery.data ?? [];
   const services = servicesQuery.data ?? [];
   const addons = addonsQuery.data ?? [];
+  const vehicleTypesQuery = useListMasterCatalogItems("vehicle-types", { query: { queryKey: getListMasterCatalogItemsQueryKey("vehicle-types") } });
+  const vehicleChoices = (vehicleTypesQuery.data ?? []).filter((item) => item.status === "active").map((item) => ({ code: item.code, label: item.name }));
+  const conflictsQuery = useReviewServiceCompatibility({ query: { queryKey: getReviewServiceCompatibilityQueryKey() } });
+  const conflicts = conflictsQuery.data ?? [];
   const modelChoices = (modelsQuery.data ?? []).map((model) => ({
     code: model.platformModelCode,
     label: `${model.modelName} · ${model.platformModelCode}`,
@@ -358,7 +362,7 @@ export default function ServiceConfigurationPage({ initialTab = "services" }: { 
     clearFeedback();
   };
 
-  const toggleCompatibility = (modelCode: string, vehicleTypeCode: "MOTORCYCLE" | "CAR") => {
+  const toggleCompatibility = (modelCode: string, vehicleTypeCode: string) => {
     setServiceDraft((current) => {
       const existing = current.compatibilities.find((item) => item.platformModelCode === modelCode && item.vehicleTypeCode === vehicleTypeCode);
       return {
@@ -392,6 +396,11 @@ export default function ServiceConfigurationPage({ initialTab = "services" }: { 
         ))}
       </div>
       <p className="mb-4 text-xs text-[#718481]">{tabs.find((item) => item.id === tab)?.helper}</p>
+      {conflicts.length > 0 && <Panel className="mb-4 border-[#eadfbd] bg-[#fffaf0] p-4">
+        <h2 className="text-sm font-semibold text-[#6b5a2b]">{conflicts.length} dịch vụ đang bật tại trạm chưa khớp mô hình rửa hoặc loại xe</h2>
+        <p className="mt-1 text-xs leading-5 text-[#79683d]">Trạm vẫn hoạt động như cũ, hệ thống không tự tắt dịch vụ nào. Hãy bổ sung tương thích cho dịch vụ hoặc bỏ dịch vụ khỏi trạm.</p>
+        <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto text-xs text-[#5f5330]" data-testid="list-compatibility-conflicts">{conflicts.map((item) => <li key={`${item.locationId}-${item.serviceId}`}><b>{item.locationName}</b> ({item.locationCode}): {item.serviceName}</li>)}</ul>
+      </Panel>}
       <div className="mb-4 space-y-2"><Feedback message={notice} /><Feedback message={error} error /></div>
       {modelsQuery.isError && <div className="mb-4"><QueryState loading={false} error={modelsQuery.error} schemaRetry={schemaRetry} onRetry={() => void modelsQuery.refetch()} /></div>}
       <div className="mb-4 relative">

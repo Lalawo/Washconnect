@@ -8,6 +8,7 @@
 import type { PlatformWashModelConfigurationApprovalStatus } from './platformWashModelConfigurationApprovalStatus';
 import type { PlatformWashModelConfigurationFacilityRequirements } from './platformWashModelConfigurationFacilityRequirements';
 import type { PlatformWashModelConfigurationIntegrationConfiguration } from './platformWashModelConfigurationIntegrationConfiguration';
+import type { PlatformWashModelConfigurationOperationMode } from './platformWashModelConfigurationOperationMode';
 import type { PlatformWashModelConfigurationStatus } from './platformWashModelConfigurationStatus';
 import type { PlatformWashModelVersion } from './platformWashModelVersion';
 import type { WashModelBayRequirement } from './washModelBayRequirement';
@@ -25,6 +26,10 @@ export interface PlatformWashModelConfiguration {
   category: string;
   icon: string;
   operatingMethod: string;
+  operationMode: PlatformWashModelConfigurationOperationMode;
+  /** @nullable */
+  parentModelCode: string | null;
+  isSelectable: boolean;
   /**
      * @minimum 1
      * @nullable
