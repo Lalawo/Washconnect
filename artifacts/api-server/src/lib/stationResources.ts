@@ -521,12 +521,12 @@ export async function stationChecks(reader: Reader, locationId: string): Promise
     generationId: view.generation.id,
     checks: [
       check("bays", "Khoang và làn", active.some((row) => row.item.kind === "bay") ? [] : active.slice(0, 1), "Có đủ khoang rửa theo cấu hình.", () => "Trạm chưa có khoang rửa."),
-      check("machines", "Máy rửa", active.filter((row) => row.item.kind === "machine" && !row.machine?.serialNumber), "Mọi máy rửa đã có số serial.", (list) => `Chưa ghi số serial: ${list}.`),
+      check("machines", "Máy rửa", active.filter((row) => row.item.kind === "machine" && !row.machine?.serialNumber), active.some((row) => row.item.kind === "machine") ? "Mọi máy rửa đã có số serial." : "Trạm không có máy rửa cần ghi serial.", (list) => `Chưa ghi số serial: ${list}.`),
       check("pairing", "Lắp đủ thiết bị", required.filter((row) => !row.paired), "Mọi vị trí bắt buộc đã có thiết bị.", (list) => `Chưa có thiết bị: ${list}.`),
       check("compatibility", "Đúng loại thiết bị", incompatible, "Loại, mẫu, giao thức và chức năng đều phù hợp.", (list) => `Thiết bị không phù hợp: ${list}.`),
       check("connection", "Kết nối thật", untested, "Mọi thiết bị bắt buộc đã trả lời kiểm tra.", (list) =>
         `Chưa có kết quả kiểm tra thật: ${list}.${onlySimulated.length ? ` ${onlySimulated.length} vị trí mới chỉ có kết quả mô phỏng, không được tính.` : ""}`),
-      check("safety", "An toàn", devices.filter((row) => row.item.safetyCritical && !(connected(row) && row.realTest?.safetyOk === true)), "Thiết bị an toàn đã báo trạng thái an toàn.", (list) => `Chưa xác nhận an toàn: ${list}.`),
+      check("safety", "An toàn", devices.filter((row) => row.item.safetyCritical && !(connected(row) && row.realTest?.safetyOk === true)), devices.some((row) => row.item.safetyCritical) ? "Thiết bị an toàn đã báo trạng thái an toàn." : "Cấu hình không yêu cầu thiết bị an toàn.", (list) => `Chưa xác nhận an toàn: ${list}.`),
       check("optional", "Thiết bị tùy chọn", devices.filter((row) => !row.item.required && !connected(row)), "Thiết bị tùy chọn đã kết nối.", (list) => `Chưa kết nối, không chặn nghiệm thu: ${list}.`, false),
     ],
   };

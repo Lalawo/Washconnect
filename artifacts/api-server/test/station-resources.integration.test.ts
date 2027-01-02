@@ -199,6 +199,19 @@ test("a plan that breaks a rule is refused with the reason and creates nothing",
   assert.equal((await db.select().from(locationsTable).where(eq(locationsTable.locationCode, `NO${run}`))).length, 0);
 });
 
+test("the wizard only offers models the partner may use", async () => {
+  const options = await call(`/v1/tenancy/station-setup/options?partnerId=${partners.own}`);
+  assert.equal(options.status, 200);
+  const reason = (view: Json, code: string) => view.models.find((row: Json) => row.code === code)?.unavailableReason;
+  assert.equal(reason(options.body, "2W-SW"), null);
+  assert.ok(reason(options.body, "4W-DW"));
+  const other = await call(`/v1/tenancy/station-setup/options?partnerId=${partners.other}`);
+  assert.equal(reason(other.body, "2W-SW"), "Đối tác chưa được cấp quyền");
+  assert.equal((await call(`/v1/tenancy/station-setup/options?partnerId=${partners.other}`, "GET", undefined, "partner")).status, 404);
+  const catalog = await call("/v1/installation/catalog", "GET", undefined, "partner");
+  assert.ok(catalog.body.deviceModels.some((row: Json) => row.code === modelOf("KIOSK")));
+});
+
 test("partners and technicians only reach their own stations", async () => {
   const input = setup("self_service", ["CAR"], { "4W-SW": 1 });
   assert.equal((await call("/v1/tenancy/station-setup", "POST", { requestKey: crypto.randomUUID(), location: profile("XX"), setup: input }, "partner")).status, 403);
