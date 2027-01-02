@@ -46,3 +46,5 @@ export * from "./siteConfigurationTemplates";
 export * from "./deviceAutomation";
 export * from "./washWorkflow";
 export * from "./masterCatalog";
+export * from "./businessModels";
+export * from "./partnerRights";

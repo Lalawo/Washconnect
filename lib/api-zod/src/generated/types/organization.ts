@@ -12,6 +12,23 @@ export interface Organization {
   organizationName: string;
   /** @nullable */
   organizationTypeCode?: string | null;
+  /**
+     * @maxLength 10
+     * @nullable
+     */
+  businessModelCode?: string | null;
+  /** @nullable */
+  taxCode?: string | null;
+  /** @maxLength 200 */
+  legalRepresentative?: string;
+  /** @maxLength 200 */
+  contactName?: string;
+  /** @maxLength 50 */
+  contactPhone?: string;
+  /** @maxLength 200 */
+  contactEmail?: string;
+  /** @maxLength 500 */
+  address?: string;
   status: string;
   createdAt?: Date;
   updatedAt?: Date;

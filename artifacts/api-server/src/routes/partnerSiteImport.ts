@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { Router, type IRouter, type Response } from "express";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
   auditLogsTable,
   countriesTable,
@@ -13,6 +13,7 @@ import {
   locationZonesTable,
   organizationsTable,
   partnersTable,
+  partnerWashModelPermissionsTable,
   platformWashModelsTable,
   provincesTable,
   regionsTable,
@@ -314,6 +315,15 @@ async function insertSite(tx: Tx, data: SiteData, provinceId: string, modelIds: 
   if (data.models.length) {
     await tx.insert(locationWashModelsTable).values(data.models.map((model) => ({
       locationId, washModelId: modelIds.get(model)!, enabled: true, effectiveFrom: today, createdBy: actorId,
+    })));
+  }
+  // The platform administrator who imports the list approves the models in it for this partner.
+  const permitted = new Set((await tx.select({ code: partnerWashModelPermissionsTable.platformModelCode }).from(partnerWashModelPermissionsTable)
+    .where(and(eq(partnerWashModelPermissionsTable.partnerId, data.partnerId), eq(partnerWashModelPermissionsTable.permissionStatus, "active")))).map((row) => row.code));
+  const missing = data.models.filter((model) => !permitted.has(model));
+  if (missing.length) {
+    await tx.insert(partnerWashModelPermissionsTable).values(missing.map((platformModelCode) => ({
+      partnerId: data.partnerId, platformModelCode, approvedBy: actorId, approvedAt: new Date(), createdBy: actorId,
     })));
   }
   if (data.opensAt) {

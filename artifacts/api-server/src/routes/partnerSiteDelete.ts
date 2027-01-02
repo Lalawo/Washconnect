@@ -15,6 +15,8 @@ import {
   organizationsTable,
   partnerBrandsTable,
   partnersTable,
+  partnerServiceAuthorizationsTable,
+  partnerWashModelPermissionsTable,
   siteAddressesTable,
   siteBayWashModelsTable,
   siteConfigurationTemplateApplicationsTable,
@@ -90,6 +92,7 @@ async function deleteSite(tx: Tx, id: string): Promise<Deleted> {
     locationBaysTable, locationZonesTable, locationLanesTable, locationWashModelsTable, locationOperatingHoursTable,
     locationServiceAssignmentsTable, locationStatusHistoriesTable, siteSetupProgressTable, siteConfigurationTemplateApplicationsTable,
   ]) await tx.delete(table).where(eq(table.locationId, id));
+  await tx.delete(partnerServiceAuthorizationsTable).where(eq(partnerServiceAuthorizationsTable.locationId, id));
   await tx.delete(siteAddressesTable).where(eq(siteAddressesTable.siteId, id));
   await tx.delete(locationsTable).where(eq(locationsTable.id, id));
   if (branchId !== null) await tx.delete(branchesTable).where(eq(branchesTable.id, branchId));
@@ -106,6 +109,9 @@ async function deletePartner(tx: Tx, id: string): Promise<Deleted> {
   if (sites!.total) throw new Blocked(`Đối tác còn ${sites!.total} trạm; hãy xoá các trạm trước.`);
   await refuseIfAccountsLinked(tx, "PARTNER", id);
   await tx.delete(partnerBrandsTable).where(eq(partnerBrandsTable.partnerId, id));
+  // Rights of a partner that never had a station are settings, not history.
+  await tx.delete(partnerServiceAuthorizationsTable).where(eq(partnerServiceAuthorizationsTable.partnerId, id));
+  await tx.delete(partnerWashModelPermissionsTable).where(eq(partnerWashModelPermissionsTable.partnerId, id));
   await tx.delete(partnersTable).where(eq(partnersTable.id, id));
 
   // The import gives each partner its own organization under the same code.

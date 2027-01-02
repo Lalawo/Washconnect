@@ -22,6 +22,8 @@ import {
   locationsTable,
   organizationsTable,
   partnersTable,
+  partnerServiceAuthorizationsTable,
+  partnerWashModelPermissionsTable,
   platformWashModelsTable,
   siteConfigurationTemplateApplicationsTable,
   siteConfigurationTemplatesTable,
@@ -62,6 +64,7 @@ let testDistrictIds: string[] = [];
 let testWardIds: string[] = [];
 let testLocationIds: string[] = [];
 let testWashModelIds: string[] = [];
+const testPermissionIds: string[] = [];
 let testServiceCatalogItemIds: string[] = [];
 let testBrandIds: string[] = [];
 let testVehicleTypeProfileIds: string[] = [];
@@ -275,10 +278,12 @@ after(async () => {
   if (testBranchId !== undefined) {
     await db.delete(branchesTable).where(eq(branchesTable.id, testBranchId));
   }
+  if (testPermissionIds.length) await db.delete(partnerWashModelPermissionsTable).where(inArray(partnerWashModelPermissionsTable.id, testPermissionIds));
   if (testWashModelIds.length) {
     await db.delete(washModelsTable).where(inArray(washModelsTable.id, testWashModelIds));
   }
   if (testServiceCatalogItemIds.length) {
+    await db.delete(partnerServiceAuthorizationsTable).where(inArray(partnerServiceAuthorizationsTable.catalogItemId, testServiceCatalogItemIds));
     await db.delete(serviceCatalogItemsTable).where(inArray(serviceCatalogItemsTable.id, testServiceCatalogItemIds));
   }
   if (testWardIds.length) {
@@ -414,6 +419,9 @@ test("shared service catalog is admin-owned and location assignments persist wit
     effectiveTo: null,
     status: "active",
   }));
+  // The partner's own right is tested in partner-rights; here the service is simply authorized.
+  const [scopedSite] = await db.select({ partnerId: locationsTable.partnerId }).from(locationsTable).where(eq(locationsTable.id, scopedLocationId));
+  await db.insert(partnerServiceAuthorizationsTable).values({ partnerId: scopedSite!.partnerId!, catalogItemId: createdItems[0]!.id });
   const savedAssignments = await request(
     "partner",
     `/v1/tenancy/locations/${scopedLocationId}/service-assignments`,
@@ -935,6 +943,9 @@ test("Partner onboarding and site setup remain scoped and template-safe", async 
       status: "active",
     }],
   };
+  const sites = await db.select({ partnerId: locationsTable.partnerId }).from(locationsTable).where(inArray(locationsTable.id, [location.id, outsideLocationId]));
+  testPermissionIds.push(...(await db.insert(partnerWashModelPermissionsTable).values([...new Set(sites.flatMap((site) => site.partnerId ?? []))].map((partnerId) => ({ partnerId, platformModelCode: "SELF_WASH" })))
+    .returning({ id: partnerWashModelPermissionsTable.id })).map(({ id }) => id));
   const scopedConfigSave = await request(
     "partner",
     `/v1/tenancy/locations/${location.id}/configuration`,

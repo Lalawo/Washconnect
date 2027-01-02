@@ -18,6 +18,7 @@ import {
   locationWashModelsTable,
   organizationsTable,
   partnersTable,
+  partnerServiceAuthorizationsTable,
   partnerWashModelPermissionsTable,
   platformWashModelsTable,
   platformWashModelVersionsTable,
@@ -114,6 +115,7 @@ after(async () => {
   await db.delete(platformWashModelsTable).where(eq(platformWashModelsTable.modelCode, groupCode));
   await db.delete(vehicleTypeProfilesTable).where(eq(vehicleTypeProfilesTable.washTypeCode, typeCode));
   await db.delete(vehicleTypesTable).where(eq(vehicleTypesTable.typeCode, typeCode));
+  await db.delete(partnerServiceAuthorizationsTable).where(eq(partnerServiceAuthorizationsTable.partnerId, partnerId));
   await db.delete(serviceCatalogItemsTable).where(inArray(serviceCatalogItemsTable.id, Object.values(services)));
   await db.delete(partnerWashModelPermissionsTable).where(eq(partnerWashModelPermissionsTable.partnerId, partnerId));
   await db.delete(appUsersTable).where(inArray(appUsersTable.id, Object.values(users)));
@@ -197,6 +199,7 @@ test("one wash model serves many services and a station only switches on what it
   await db.insert(locationServiceAssignmentsTable).values({ locationId, catalogItemId: services.old!, enabled: true, effectiveFrom: "2026-01-01", status: "active" });
 
   const path = `/v1/tenancy/locations/${locationId}/service-assignments`;
+  await db.insert(partnerServiceAuthorizationsTable).values(Object.values(services).map((catalogItemId) => ({ partnerId, catalogItemId })));
   const item = (key: string) => ({ catalogItemId: services[key], enabled: true, effectiveFrom: "2026-01-01", effectiveTo: null, status: "active" });
   const refused = await call(path, "PUT", { assignments: [item("old"), item("fits"), item("other")] });
   assert.deepEqual([refused.status, refused.body.code], [409, "SERVICE_INCOMPATIBLE"]);
