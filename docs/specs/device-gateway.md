@@ -28,7 +28,7 @@ The emergency stop must be wired in hardware. Nothing here replaces it, and it c
 | --- | --- |
 | Controller to gateway | After 15 seconds of silence: logged, shown as offline, moving commands dropped. A running wash goes on, the controller owns it. The gateway dials again after 1, 2, 4 ... 30 seconds. |
 | Gateway to server | Events, plate reads and answers wait in `outbox.ndjson`, in order, also across a restart. No new car gets permission. |
-| Gateway stops | After 90 seconds without a signal the server logs `connection.lost` once for each device. |
+| Gateway stops | After the minutes set in the system settings without a signal the server logs `connection.lost` once for each device. |
 
 ## WC-MCU/1
 
