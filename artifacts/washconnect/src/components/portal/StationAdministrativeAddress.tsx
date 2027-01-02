@@ -53,6 +53,7 @@ export function StationAdministrativeAddress({ siteId, addressLine }: { siteId: 
         <FormField label="Số nhà, đường"><input value={line} onChange={(event) => setLine(event.target.value)} maxLength={500} className={textInputClass()} data-testid="input-administrative-line" /></FormField>
         <FormField label="Có hiệu lực từ"><input type="date" value={effectiveFrom} onChange={(event) => setEffectiveFrom(event.target.value)} className={textInputClass()} /></FormField>
       </div>
+      <p className="text-[11px] leading-5 text-[#788987]">Trạm đã có đối tác chỉ lưu được khi đối tác có độ phủ phát triển đã duyệt tại tỉnh này, xem mục Độ phủ đối tác và trạm.</p>
       <div className="flex justify-end gap-2"><ActionButton kind="secondary" onClick={() => setOpen(false)}>Hủy</ActionButton><ActionButton onClick={() => void save()} disabled={saving} testId="button-save-administrative-address"><SubmitLabel pending={saving}>Lưu địa chỉ 2 cấp</SubmitLabel></ActionButton></div>
     </>}
     {notice.message && <Feedback message={notice.message} error={notice.error} />}
