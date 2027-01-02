@@ -1,4 +1,5 @@
 import { siteLaunchState } from "../lib/siteLaunchApproval";
+import { currentGeneration, StationResourceError } from "../lib/stationResources";
 import { Router, type IRouter, type RequestHandler } from "express";
 import { and, asc, count, desc, eq, gte, ilike, inArray, isNotNull, isNull, lt, ne, lte, or, sql, type SQL } from "drizzle-orm";
 import {
@@ -1584,6 +1585,147 @@ router.get(
   },
 );
 
+type NewLocation = (typeof CreateLocationBody)["_output"];
+
+/** Why this station cannot be created, or null. */
+export async function newLocationProblem(context: AccessContext, data: NewLocation): Promise<{ status: number; body: { error: string; code?: string } } | null> {
+  if (!isGoogleMapsUrl(data.googleMapsUrl)) {
+    return { status: 400, body: { error: "Nhập liên kết Google Maps HTTPS hợp lệ." } };
+  }
+  if (!isCoordinatePairComplete(data.latitude, data.longitude)) {
+    return { status: 400, body: { error: "Cần nhập cả vĩ độ và kinh độ để định vị chính xác." } };
+  }
+  if (!isValidContactEmail(data.contactEmail ?? "")) {
+    return { status: 400, body: { error: "Email liên hệ không hợp lệ." } };
+  }
+  const profileError = validateLocationDevelopmentProfile(data.developmentProfile);
+  if (profileError) {
+    return { status: 400, body: { error: profileError } };
+  }
+  if (data.washModelId) {
+    const [selectedWashModel] = await db.select({ id: washModelsTable.id })
+      .from(washModelsTable)
+      .innerJoin(platformWashModelsTable, eq(washModelsTable.platformModelCode, platformWashModelsTable.modelCode))
+      .where(and(
+        eq(washModelsTable.id, data.washModelId),
+        eq(washModelsTable.status, "active"),
+        eq(platformWashModelsTable.status, "active"),
+        eq(platformWashModelsTable.approvalStatus, "approved"),
+      ))
+      .limit(1);
+    if (!selectedWashModel) {
+      return { status: 400, body: { error: "Wash Model được chọn không còn hoạt động." } };
+    }
+  }
+  if (data.partnerId) {
+    const [partner] = await db.select({
+      id: partnersTable.id,
+      status: partnersTable.status,
+      onboardingStatus: partnersTable.onboardingStatus,
+    }).from(partnersTable)
+      .where(eq(partnersTable.id, data.partnerId)).limit(1);
+    if (!partner) {
+      return { status: 404, body: { error: "Partner not found." } };
+    }
+    if (partner.status !== "active" || partner.onboardingStatus !== "approved") {
+      return { status: 400, body: { error: "Site can only be created for an active, approved partner." } };
+    }
+    if (!await canManagePartnerProfile(context, partner.id)) {
+      return { status: 404, body: { error: "Partner not found in the current scope.", code: "RESOURCE_NOT_FOUND" } };
+    }
+  } else if (!context.isPlatformAdmin) {
+    return { status: 400, body: { error: "Select the partner that will own this new site." } };
+  }
+  if (data.brandId) {
+    const [brand] = await db.select({ id: brandsTable.id })
+      .from(brandsTable)
+      .leftJoin(
+        partnerBrandsTable,
+        and(
+          eq(partnerBrandsTable.brandId, brandsTable.id),
+          data.partnerId ? eq(partnerBrandsTable.partnerId, data.partnerId) : sql`true`,
+          eq(partnerBrandsTable.status, "active"),
+        ),
+      )
+      .where(and(
+        eq(brandsTable.id, data.brandId),
+        eq(brandsTable.status, "active"),
+        data.partnerId ? isNotNull(partnerBrandsTable.id) : sql`true`,
+      ))
+      .limit(1);
+    if (!brand) {
+      return { status: 400, body: { error: "Thương hiệu chưa được kích hoạt cho đối tác đã chọn." } };
+    }
+  }
+  const geographyError = await validateLocationGeography(
+    data.provinceId,
+    data.districtId,
+    data.wardId,
+  );
+  if (geographyError) {
+    return { status: 400, body: { error: geographyError } };
+  }
+  return null;
+}
+
+/** The station, its operational branch, its setup checklist and the first line of its status history. */
+export async function insertLocation(tx: TenancyTx, context: AccessContext, data: NewLocation) {
+  const { washModelId, ...locationData } = data;
+  const [created] = await tx.insert(locationsTable).values({
+    ...locationData,
+    developmentProfile: data.developmentProfile ?? defaultLocationDevelopmentProfile,
+    partnerId: data.partnerId ?? null,
+    brandId: data.brandId ?? null,
+    provinceId: data.provinceId ?? null,
+    districtId: data.districtId ?? null,
+    wardId: data.wardId ?? null,
+    address: data.address ?? "",
+    status: "unassigned",
+  }).returning();
+  if (washModelId) {
+    await tx.insert(locationWashModelsTable).values({
+      locationId: created.id,
+      washModelId,
+      enabled: false,
+      effectiveFrom: new Date().toISOString().slice(0, 10),
+      status: "suspended",
+      assignmentStatus: "draft",
+    });
+  }
+  const legacyBranchId = await provisionOperationalBranch(tx, created);
+  await tx.insert(siteSetupProgressTable).values({
+    locationId: created.id,
+    currentStep: 1,
+    updatedBy: context.user.id,
+  });
+  await tx.insert(locationStatusHistoriesTable).values({
+    locationId: created.id,
+    previousStatus: null,
+    nextStatus: created.status,
+    reason: "Location created",
+    changedBy: context.user.id,
+  });
+  return { ...created, legacyBranchId };
+}
+
+export const auditNewLocation = (context: AccessContext, location: typeof locationsTable.$inferSelect) =>
+  recordTenancyAudit(
+    context,
+    "create",
+    "location",
+    location.id,
+    {
+      partnerId: location.partnerId,
+      brandId: location.brandId,
+      locationCode: location.locationCode,
+      locationName: location.locationName,
+      developmentType: location.developmentType,
+      propertyOwnership: location.propertyOwnership,
+      plannedBayCount: location.plannedBayCount,
+      expectedDailyCapacity: location.expectedDailyCapacity,
+    },
+  );
+
 router.post(
   "/v1/tenancy/locations",
   requirePermission("tenancy.write", { platformOnly: true }),
@@ -1596,147 +1738,10 @@ router.post(
         return;
       }
       const context = res.locals.accessContext as AccessContext;
-      if (!isGoogleMapsUrl(parsed.data.googleMapsUrl)) {
-        res.status(400).json({ error: "Nhập liên kết Google Maps HTTPS hợp lệ." });
-        return;
-      }
-      if (!isCoordinatePairComplete(parsed.data.latitude, parsed.data.longitude)) {
-        res.status(400).json({ error: "Cần nhập cả vĩ độ và kinh độ để định vị chính xác." });
-        return;
-      }
-      if (!isValidContactEmail(parsed.data.contactEmail ?? "")) {
-        res.status(400).json({ error: "Email liên hệ không hợp lệ." });
-        return;
-      }
-      const profileError = validateLocationDevelopmentProfile(parsed.data.developmentProfile);
-      if (profileError) {
-        res.status(400).json({ error: profileError });
-        return;
-      }
-      if (parsed.data.washModelId) {
-        const [selectedWashModel] = await db.select({ id: washModelsTable.id })
-          .from(washModelsTable)
-          .innerJoin(platformWashModelsTable, eq(washModelsTable.platformModelCode, platformWashModelsTable.modelCode))
-          .where(and(
-            eq(washModelsTable.id, parsed.data.washModelId),
-            eq(washModelsTable.status, "active"),
-            eq(platformWashModelsTable.status, "active"),
-            eq(platformWashModelsTable.approvalStatus, "approved"),
-          ))
-          .limit(1);
-        if (!selectedWashModel) {
-          res.status(400).json({ error: "Wash Model được chọn không còn hoạt động." });
-          return;
-        }
-      }
-      if (parsed.data.partnerId) {
-        const [partner] = await db.select({
-          id: partnersTable.id,
-          status: partnersTable.status,
-          onboardingStatus: partnersTable.onboardingStatus,
-        }).from(partnersTable)
-          .where(eq(partnersTable.id, parsed.data.partnerId)).limit(1);
-        if (!partner) {
-          res.status(404).json({ error: "Partner not found." });
-          return;
-        }
-        if (partner.status !== "active" || partner.onboardingStatus !== "approved") {
-          res.status(400).json({ error: "Site can only be created for an active, approved partner." });
-          return;
-        }
-        if (!await canManagePartnerProfile(context, partner.id)) {
-          res.status(404).json({ error: "Partner not found in the current scope.", code: "RESOURCE_NOT_FOUND" });
-          return;
-        }
-      } else if (!context.isPlatformAdmin) {
-        res.status(400).json({ error: "Select the partner that will own this new site." });
-        return;
-      }
-      if (parsed.data.brandId) {
-        const [brand] = await db.select({ id: brandsTable.id })
-          .from(brandsTable)
-          .leftJoin(
-            partnerBrandsTable,
-            and(
-              eq(partnerBrandsTable.brandId, brandsTable.id),
-              parsed.data.partnerId ? eq(partnerBrandsTable.partnerId, parsed.data.partnerId) : sql`true`,
-              eq(partnerBrandsTable.status, "active"),
-            ),
-          )
-          .where(and(
-            eq(brandsTable.id, parsed.data.brandId),
-            eq(brandsTable.status, "active"),
-            parsed.data.partnerId ? isNotNull(partnerBrandsTable.id) : sql`true`,
-          ))
-          .limit(1);
-        if (!brand) {
-          res.status(400).json({ error: "Thương hiệu chưa được kích hoạt cho đối tác đã chọn." });
-          return;
-        }
-      }
-      const geographyError = await validateLocationGeography(
-        parsed.data.provinceId,
-        parsed.data.districtId,
-        parsed.data.wardId,
-      );
-      if (geographyError) {
-        res.status(400).json({ error: geographyError });
-        return;
-      }
-      const { washModelId, ...locationData } = parsed.data;
-      const [location] = await db.transaction(async (tx) => {
-        const [created] = await tx.insert(locationsTable).values({
-          ...locationData,
-          developmentProfile: parsed.data.developmentProfile ?? defaultLocationDevelopmentProfile,
-          partnerId: parsed.data.partnerId ?? null,
-          brandId: parsed.data.brandId ?? null,
-          provinceId: parsed.data.provinceId ?? null,
-          districtId: parsed.data.districtId ?? null,
-          wardId: parsed.data.wardId ?? null,
-          address: parsed.data.address ?? "",
-          status: "unassigned",
-        }).returning();
-        if (washModelId) {
-          await tx.insert(locationWashModelsTable).values({
-            locationId: created.id,
-            washModelId,
-            enabled: false,
-            effectiveFrom: new Date().toISOString().slice(0, 10),
-            status: "suspended",
-            assignmentStatus: "draft",
-          });
-        }
-        const legacyBranchId = await provisionOperationalBranch(tx, created);
-        await tx.insert(siteSetupProgressTable).values({
-          locationId: created.id,
-          currentStep: 1,
-          updatedBy: context.user.id,
-        });
-        await tx.insert(locationStatusHistoriesTable).values({
-          locationId: created.id,
-          previousStatus: null,
-          nextStatus: created.status,
-          reason: "Location created",
-          changedBy: context.user.id,
-        });
-        return [{ ...created, legacyBranchId }];
-      });
-      await recordTenancyAudit(
-        context,
-        "create",
-        "location",
-        location.id,
-        {
-          partnerId: location.partnerId,
-          brandId: location.brandId,
-          locationCode: location.locationCode,
-          locationName: location.locationName,
-          developmentType: location.developmentType,
-          propertyOwnership: location.propertyOwnership,
-          plannedBayCount: location.plannedBayCount,
-          expectedDailyCapacity: location.expectedDailyCapacity,
-        },
-      );
+      const problem = await newLocationProblem(context, parsed.data);
+      if (problem) { res.status(problem.status).json(problem.body); return; }
+      const location = await db.transaction((tx) => insertLocation(tx, context, parsed.data));
+      await auditNewLocation(context, location);
       res.status(201).json(location);
     } catch (error) {
       next(error);
@@ -1937,6 +1942,15 @@ router.patch(
           .for("update")
           .limit(1);
         if (!current) return [];
+        if (locationUpdate.status && locationUpdate.status !== current.status && ["setup", "unassigned"].includes(locationUpdate.status)) {
+          const generated = await currentGeneration(tx, current.id);
+          // Installation starts with generated resources, and a generated station can only go back to installation.
+          if (locationUpdate.status === "setup" ? !generated || !["suspended", "maintenance", "closed"].includes(current.status) : Boolean(generated)) {
+            throw new StationResourceError(locationUpdate.status === "setup"
+              ? "Chỉ trạm đã có tài nguyên và đang tạm ngưng, bảo trì hoặc đóng mới quay lại lắp đặt được."
+              : "Trạm đã có tài nguyên nên không quay lại Nháp được.", "INVALID_STATUS");
+          }
+        }
         if (locationUpdate.status === "active") {
           const launch = await siteLaunchState(current.id, tx);
           // Do not allow a profile/ownership change to piggyback on activation.
@@ -1998,6 +2012,7 @@ router.patch(
       );
       res.json(UpdateLocationResponse.parse(location));
     } catch (error) {
+      if (error instanceof StationResourceError) { res.status(error.status).json({ error: error.message, code: error.code }); return; }
       next(error);
     }
   },

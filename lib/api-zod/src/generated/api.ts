@@ -1558,6 +1558,1409 @@ export const UpdateBusinessModelResponse = zod.object({
 
 
 /**
+ * @summary List the resource profiles of stations and wash models
+ */
+export const listResourceProfilesResponseItemsItemItemKeyRegExp = new RegExp('^[A-Z0-9][A-Z0-9_-]{0,39}$');
+export const listResourceProfilesResponseItemsItemNameMin = 2;
+export const listResourceProfilesResponseItemsItemNameMax = 120;
+
+export const listResourceProfilesResponseItemsItemQuantityMax = 20;
+
+export const listResourceProfilesResponseItemsItemCapacityMax = 50;
+
+export const listResourceProfilesResponseItemsItemRequirementsItemRequirementKeyRegExp = new RegExp('^[A-Z0-9][A-Z0-9_-]{0,39}$');
+export const listResourceProfilesResponseItemsItemRequirementsItemNameMin = 2;
+export const listResourceProfilesResponseItemsItemRequirementsItemNameMax = 120;
+
+export const listResourceProfilesResponseItemsItemRequirementsItemQuantityMin = 0;
+export const listResourceProfilesResponseItemsItemRequirementsItemQuantityMax = 50;
+
+export const listResourceProfilesResponseItemsItemRequirementsItemNotesMax = 500;
+
+
+
+export const ListResourceProfilesResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "code": zod.string(),
+  "version": zod.number(),
+  "name": zod.string(),
+  "scope": zod.string(),
+  "platformModelCode": zod.string().nullable(),
+  "description": zod.string(),
+  "status": zod.enum(['draft', 'approved', 'retired']),
+  "approvedAt": zod.coerce.date().nullable(),
+  "items": zod.array(zod.object({
+  "itemKey": zod.string().regex(listResourceProfilesResponseItemsItemItemKeyRegExp),
+  "kind": zod.enum(['station', 'lane', 'bay', 'machine']),
+  "name": zod.string().min(listResourceProfilesResponseItemsItemNameMin).max(listResourceProfilesResponseItemsItemNameMax),
+  "parentKey": zod.string().nullable(),
+  "vehicleTypeCode": zod.string().nullable(),
+  "bayType": zod.string().nullable(),
+  "laneDirection": zod.union([zod.literal('entry'),zod.literal('exit'),zod.literal('both'),zod.literal(null)]).nullable(),
+  "machineTypeCode": zod.string().nullable(),
+  "quantity": zod.number().min(1).max(listResourceProfilesResponseItemsItemQuantityMax),
+  "capacity": zod.number().min(1).max(listResourceProfilesResponseItemsItemCapacityMax),
+  "requirements": zod.array(zod.object({
+  "requirementKey": zod.string().regex(listResourceProfilesResponseItemsItemRequirementsItemRequirementKeyRegExp),
+  "name": zod.string().min(listResourceProfilesResponseItemsItemRequirementsItemNameMin).max(listResourceProfilesResponseItemsItemRequirementsItemNameMax),
+  "deviceTypeCode": zod.string(),
+  "role": zod.enum(['general', 'gateway', 'anpr', 'overview', 'controller', 'safety', 'kiosk', 'payment', 'display']),
+  "quantity": zod.number().min(listResourceProfilesResponseItemsItemRequirementsItemQuantityMin).max(listResourceProfilesResponseItemsItemRequirementsItemQuantityMax),
+  "adjustable": zod.boolean(),
+  "required": zod.boolean(),
+  "safetyCritical": zod.boolean(),
+  "protocolCodes": zod.array(zod.string()),
+  "deviceModelCodes": zod.array(zod.string()),
+  "capabilities": zod.array(zod.string()),
+  "notes": zod.string().max(listResourceProfilesResponseItemsItemRequirementsItemNotesMax)
+}))
+}))
+})
+export const ListResourceProfilesResponse = zod.array(ListResourceProfilesResponseItem)
+
+
+/**
+ * @summary Create a draft version of a resource profile
+ */
+export const createResourceProfileBodyCodeRegExp = new RegExp('^[A-Z0-9][A-Z0-9_-]{1,49}$');
+export const createResourceProfileBodyNameMin = 2;
+export const createResourceProfileBodyNameMax = 160;
+
+export const createResourceProfileBodyDescriptionMax = 1000;
+
+export const createResourceProfileBodyItemsItemItemKeyRegExp = new RegExp('^[A-Z0-9][A-Z0-9_-]{0,39}$');
+export const createResourceProfileBodyItemsItemNameMin = 2;
+export const createResourceProfileBodyItemsItemNameMax = 120;
+
+export const createResourceProfileBodyItemsItemQuantityMax = 20;
+
+export const createResourceProfileBodyItemsItemCapacityMax = 50;
+
+export const createResourceProfileBodyItemsItemRequirementsItemRequirementKeyRegExp = new RegExp('^[A-Z0-9][A-Z0-9_-]{0,39}$');
+export const createResourceProfileBodyItemsItemRequirementsItemNameMin = 2;
+export const createResourceProfileBodyItemsItemRequirementsItemNameMax = 120;
+
+export const createResourceProfileBodyItemsItemRequirementsItemQuantityMin = 0;
+export const createResourceProfileBodyItemsItemRequirementsItemQuantityMax = 50;
+
+export const createResourceProfileBodyItemsItemRequirementsItemNotesMax = 500;
+
+export const createResourceProfileBodyItemsMax = 40;
+
+
+
+export const CreateResourceProfileBody = zod.object({
+  "code": zod.string().regex(createResourceProfileBodyCodeRegExp),
+  "name": zod.string().min(createResourceProfileBodyNameMin).max(createResourceProfileBodyNameMax),
+  "scope": zod.enum(['station', 'wash_model']),
+  "platformModelCode": zod.string().nullable(),
+  "description": zod.string().max(createResourceProfileBodyDescriptionMax),
+  "items": zod.array(zod.object({
+  "itemKey": zod.string().regex(createResourceProfileBodyItemsItemItemKeyRegExp),
+  "kind": zod.enum(['station', 'lane', 'bay', 'machine']),
+  "name": zod.string().min(createResourceProfileBodyItemsItemNameMin).max(createResourceProfileBodyItemsItemNameMax),
+  "parentKey": zod.string().nullable(),
+  "vehicleTypeCode": zod.string().nullable(),
+  "bayType": zod.string().nullable(),
+  "laneDirection": zod.union([zod.literal('entry'),zod.literal('exit'),zod.literal('both'),zod.literal(null)]).nullable(),
+  "machineTypeCode": zod.string().nullable(),
+  "quantity": zod.number().min(1).max(createResourceProfileBodyItemsItemQuantityMax),
+  "capacity": zod.number().min(1).max(createResourceProfileBodyItemsItemCapacityMax),
+  "requirements": zod.array(zod.object({
+  "requirementKey": zod.string().regex(createResourceProfileBodyItemsItemRequirementsItemRequirementKeyRegExp),
+  "name": zod.string().min(createResourceProfileBodyItemsItemRequirementsItemNameMin).max(createResourceProfileBodyItemsItemRequirementsItemNameMax),
+  "deviceTypeCode": zod.string(),
+  "role": zod.enum(['general', 'gateway', 'anpr', 'overview', 'controller', 'safety', 'kiosk', 'payment', 'display']),
+  "quantity": zod.number().min(createResourceProfileBodyItemsItemRequirementsItemQuantityMin).max(createResourceProfileBodyItemsItemRequirementsItemQuantityMax),
+  "adjustable": zod.boolean(),
+  "required": zod.boolean(),
+  "safetyCritical": zod.boolean(),
+  "protocolCodes": zod.array(zod.string()),
+  "deviceModelCodes": zod.array(zod.string()),
+  "capabilities": zod.array(zod.string()),
+  "notes": zod.string().max(createResourceProfileBodyItemsItemRequirementsItemNotesMax)
+}))
+})).min(1).max(createResourceProfileBodyItemsMax)
+})
+
+
+/**
+ * @summary Replace the contents of a draft
+ */
+export const UpdateResourceProfileParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const updateResourceProfileBodyCodeRegExp = new RegExp('^[A-Z0-9][A-Z0-9_-]{1,49}$');
+export const updateResourceProfileBodyNameMin = 2;
+export const updateResourceProfileBodyNameMax = 160;
+
+export const updateResourceProfileBodyDescriptionMax = 1000;
+
+export const updateResourceProfileBodyItemsItemItemKeyRegExp = new RegExp('^[A-Z0-9][A-Z0-9_-]{0,39}$');
+export const updateResourceProfileBodyItemsItemNameMin = 2;
+export const updateResourceProfileBodyItemsItemNameMax = 120;
+
+export const updateResourceProfileBodyItemsItemQuantityMax = 20;
+
+export const updateResourceProfileBodyItemsItemCapacityMax = 50;
+
+export const updateResourceProfileBodyItemsItemRequirementsItemRequirementKeyRegExp = new RegExp('^[A-Z0-9][A-Z0-9_-]{0,39}$');
+export const updateResourceProfileBodyItemsItemRequirementsItemNameMin = 2;
+export const updateResourceProfileBodyItemsItemRequirementsItemNameMax = 120;
+
+export const updateResourceProfileBodyItemsItemRequirementsItemQuantityMin = 0;
+export const updateResourceProfileBodyItemsItemRequirementsItemQuantityMax = 50;
+
+export const updateResourceProfileBodyItemsItemRequirementsItemNotesMax = 500;
+
+export const updateResourceProfileBodyItemsMax = 40;
+
+
+
+export const UpdateResourceProfileBody = zod.object({
+  "code": zod.string().regex(updateResourceProfileBodyCodeRegExp),
+  "name": zod.string().min(updateResourceProfileBodyNameMin).max(updateResourceProfileBodyNameMax),
+  "scope": zod.enum(['station', 'wash_model']),
+  "platformModelCode": zod.string().nullable(),
+  "description": zod.string().max(updateResourceProfileBodyDescriptionMax),
+  "items": zod.array(zod.object({
+  "itemKey": zod.string().regex(updateResourceProfileBodyItemsItemItemKeyRegExp),
+  "kind": zod.enum(['station', 'lane', 'bay', 'machine']),
+  "name": zod.string().min(updateResourceProfileBodyItemsItemNameMin).max(updateResourceProfileBodyItemsItemNameMax),
+  "parentKey": zod.string().nullable(),
+  "vehicleTypeCode": zod.string().nullable(),
+  "bayType": zod.string().nullable(),
+  "laneDirection": zod.union([zod.literal('entry'),zod.literal('exit'),zod.literal('both'),zod.literal(null)]).nullable(),
+  "machineTypeCode": zod.string().nullable(),
+  "quantity": zod.number().min(1).max(updateResourceProfileBodyItemsItemQuantityMax),
+  "capacity": zod.number().min(1).max(updateResourceProfileBodyItemsItemCapacityMax),
+  "requirements": zod.array(zod.object({
+  "requirementKey": zod.string().regex(updateResourceProfileBodyItemsItemRequirementsItemRequirementKeyRegExp),
+  "name": zod.string().min(updateResourceProfileBodyItemsItemRequirementsItemNameMin).max(updateResourceProfileBodyItemsItemRequirementsItemNameMax),
+  "deviceTypeCode": zod.string(),
+  "role": zod.enum(['general', 'gateway', 'anpr', 'overview', 'controller', 'safety', 'kiosk', 'payment', 'display']),
+  "quantity": zod.number().min(updateResourceProfileBodyItemsItemRequirementsItemQuantityMin).max(updateResourceProfileBodyItemsItemRequirementsItemQuantityMax),
+  "adjustable": zod.boolean(),
+  "required": zod.boolean(),
+  "safetyCritical": zod.boolean(),
+  "protocolCodes": zod.array(zod.string()),
+  "deviceModelCodes": zod.array(zod.string()),
+  "capabilities": zod.array(zod.string()),
+  "notes": zod.string().max(updateResourceProfileBodyItemsItemRequirementsItemNotesMax)
+}))
+})).min(1).max(updateResourceProfileBodyItemsMax)
+})
+
+export const updateResourceProfileResponseItemsItemItemKeyRegExp = new RegExp('^[A-Z0-9][A-Z0-9_-]{0,39}$');
+export const updateResourceProfileResponseItemsItemNameMin = 2;
+export const updateResourceProfileResponseItemsItemNameMax = 120;
+
+export const updateResourceProfileResponseItemsItemQuantityMax = 20;
+
+export const updateResourceProfileResponseItemsItemCapacityMax = 50;
+
+export const updateResourceProfileResponseItemsItemRequirementsItemRequirementKeyRegExp = new RegExp('^[A-Z0-9][A-Z0-9_-]{0,39}$');
+export const updateResourceProfileResponseItemsItemRequirementsItemNameMin = 2;
+export const updateResourceProfileResponseItemsItemRequirementsItemNameMax = 120;
+
+export const updateResourceProfileResponseItemsItemRequirementsItemQuantityMin = 0;
+export const updateResourceProfileResponseItemsItemRequirementsItemQuantityMax = 50;
+
+export const updateResourceProfileResponseItemsItemRequirementsItemNotesMax = 500;
+
+
+
+export const UpdateResourceProfileResponse = zod.object({
+  "id": zod.string().uuid(),
+  "code": zod.string(),
+  "version": zod.number(),
+  "name": zod.string(),
+  "scope": zod.string(),
+  "platformModelCode": zod.string().nullable(),
+  "description": zod.string(),
+  "status": zod.enum(['draft', 'approved', 'retired']),
+  "approvedAt": zod.coerce.date().nullable(),
+  "items": zod.array(zod.object({
+  "itemKey": zod.string().regex(updateResourceProfileResponseItemsItemItemKeyRegExp),
+  "kind": zod.enum(['station', 'lane', 'bay', 'machine']),
+  "name": zod.string().min(updateResourceProfileResponseItemsItemNameMin).max(updateResourceProfileResponseItemsItemNameMax),
+  "parentKey": zod.string().nullable(),
+  "vehicleTypeCode": zod.string().nullable(),
+  "bayType": zod.string().nullable(),
+  "laneDirection": zod.union([zod.literal('entry'),zod.literal('exit'),zod.literal('both'),zod.literal(null)]).nullable(),
+  "machineTypeCode": zod.string().nullable(),
+  "quantity": zod.number().min(1).max(updateResourceProfileResponseItemsItemQuantityMax),
+  "capacity": zod.number().min(1).max(updateResourceProfileResponseItemsItemCapacityMax),
+  "requirements": zod.array(zod.object({
+  "requirementKey": zod.string().regex(updateResourceProfileResponseItemsItemRequirementsItemRequirementKeyRegExp),
+  "name": zod.string().min(updateResourceProfileResponseItemsItemRequirementsItemNameMin).max(updateResourceProfileResponseItemsItemRequirementsItemNameMax),
+  "deviceTypeCode": zod.string(),
+  "role": zod.enum(['general', 'gateway', 'anpr', 'overview', 'controller', 'safety', 'kiosk', 'payment', 'display']),
+  "quantity": zod.number().min(updateResourceProfileResponseItemsItemRequirementsItemQuantityMin).max(updateResourceProfileResponseItemsItemRequirementsItemQuantityMax),
+  "adjustable": zod.boolean(),
+  "required": zod.boolean(),
+  "safetyCritical": zod.boolean(),
+  "protocolCodes": zod.array(zod.string()),
+  "deviceModelCodes": zod.array(zod.string()),
+  "capabilities": zod.array(zod.string()),
+  "notes": zod.string().max(updateResourceProfileResponseItemsItemRequirementsItemNotesMax)
+}))
+}))
+})
+
+
+/**
+ * @summary Delete a draft that was never approved
+ */
+export const DeleteResourceProfileParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+
+/**
+ * @summary Approve a draft or retire an approved profile
+ */
+export const DecideResourceProfileParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const DecideResourceProfileBody = zod.object({
+  "action": zod.enum(['approve', 'retire'])
+})
+
+export const decideResourceProfileResponseItemsItemItemKeyRegExp = new RegExp('^[A-Z0-9][A-Z0-9_-]{0,39}$');
+export const decideResourceProfileResponseItemsItemNameMin = 2;
+export const decideResourceProfileResponseItemsItemNameMax = 120;
+
+export const decideResourceProfileResponseItemsItemQuantityMax = 20;
+
+export const decideResourceProfileResponseItemsItemCapacityMax = 50;
+
+export const decideResourceProfileResponseItemsItemRequirementsItemRequirementKeyRegExp = new RegExp('^[A-Z0-9][A-Z0-9_-]{0,39}$');
+export const decideResourceProfileResponseItemsItemRequirementsItemNameMin = 2;
+export const decideResourceProfileResponseItemsItemRequirementsItemNameMax = 120;
+
+export const decideResourceProfileResponseItemsItemRequirementsItemQuantityMin = 0;
+export const decideResourceProfileResponseItemsItemRequirementsItemQuantityMax = 50;
+
+export const decideResourceProfileResponseItemsItemRequirementsItemNotesMax = 500;
+
+
+
+export const DecideResourceProfileResponse = zod.object({
+  "id": zod.string().uuid(),
+  "code": zod.string(),
+  "version": zod.number(),
+  "name": zod.string(),
+  "scope": zod.string(),
+  "platformModelCode": zod.string().nullable(),
+  "description": zod.string(),
+  "status": zod.enum(['draft', 'approved', 'retired']),
+  "approvedAt": zod.coerce.date().nullable(),
+  "items": zod.array(zod.object({
+  "itemKey": zod.string().regex(decideResourceProfileResponseItemsItemItemKeyRegExp),
+  "kind": zod.enum(['station', 'lane', 'bay', 'machine']),
+  "name": zod.string().min(decideResourceProfileResponseItemsItemNameMin).max(decideResourceProfileResponseItemsItemNameMax),
+  "parentKey": zod.string().nullable(),
+  "vehicleTypeCode": zod.string().nullable(),
+  "bayType": zod.string().nullable(),
+  "laneDirection": zod.union([zod.literal('entry'),zod.literal('exit'),zod.literal('both'),zod.literal(null)]).nullable(),
+  "machineTypeCode": zod.string().nullable(),
+  "quantity": zod.number().min(1).max(decideResourceProfileResponseItemsItemQuantityMax),
+  "capacity": zod.number().min(1).max(decideResourceProfileResponseItemsItemCapacityMax),
+  "requirements": zod.array(zod.object({
+  "requirementKey": zod.string().regex(decideResourceProfileResponseItemsItemRequirementsItemRequirementKeyRegExp),
+  "name": zod.string().min(decideResourceProfileResponseItemsItemRequirementsItemNameMin).max(decideResourceProfileResponseItemsItemRequirementsItemNameMax),
+  "deviceTypeCode": zod.string(),
+  "role": zod.enum(['general', 'gateway', 'anpr', 'overview', 'controller', 'safety', 'kiosk', 'payment', 'display']),
+  "quantity": zod.number().min(decideResourceProfileResponseItemsItemRequirementsItemQuantityMin).max(decideResourceProfileResponseItemsItemRequirementsItemQuantityMax),
+  "adjustable": zod.boolean(),
+  "required": zod.boolean(),
+  "safetyCritical": zod.boolean(),
+  "protocolCodes": zod.array(zod.string()),
+  "deviceModelCodes": zod.array(zod.string()),
+  "capabilities": zod.array(zod.string()),
+  "notes": zod.string().max(decideResourceProfileResponseItemsItemRequirementsItemNotesMax)
+}))
+}))
+})
+
+
+/**
+ * @summary Show the resources a station would get, without saving anything
+ */
+export const previewStationSetupBodyLocationCodeMax = 50;
+
+export const previewStationSetupBodySetupVehicleTypeCodesMax = 20;
+
+export const previewStationSetupBodySetupUnitsItemQuantityMax = 50;
+
+export const previewStationSetupBodySetupUnitsMax = 20;
+
+export const previewStationSetupBodySetupDeviceQuantitiesItemQuantityMin = 0;
+export const previewStationSetupBodySetupDeviceQuantitiesItemQuantityMax = 50;
+
+export const previewStationSetupBodySetupDeviceQuantitiesMax = 100;
+
+
+
+export const PreviewStationSetupBody = zod.object({
+  "locationId": zod.string().uuid().nullish(),
+  "partnerId": zod.string().uuid().nullish(),
+  "locationCode": zod.string().max(previewStationSetupBodyLocationCodeMax).optional(),
+  "setup": zod.object({
+  "operatingModel": zod.enum(['self_service', 'automatic', 'hybrid', 'staffed']),
+  "vehicleTypeCodes": zod.array(zod.string()).max(previewStationSetupBodySetupVehicleTypeCodesMax),
+  "units": zod.array(zod.object({
+  "modelCode": zod.string(),
+  "quantity": zod.number().min(1).max(previewStationSetupBodySetupUnitsItemQuantityMax)
+})).max(previewStationSetupBodySetupUnitsMax),
+  "deviceQuantities": zod.array(zod.object({
+  "requirementKey": zod.string(),
+  "quantity": zod.number().min(previewStationSetupBodySetupDeviceQuantitiesItemQuantityMin).max(previewStationSetupBodySetupDeviceQuantitiesItemQuantityMax)
+})).max(previewStationSetupBodySetupDeviceQuantitiesMax)
+})
+})
+
+export const PreviewStationSetupResponse = zod.object({
+  "problems": zod.array(zod.string()),
+  "items": zod.array(zod.object({
+  "itemKey": zod.string(),
+  "parentKey": zod.string().nullable(),
+  "kind": zod.enum(['lane', 'bay', 'machine', 'device']),
+  "name": zod.string(),
+  "resourceCode": zod.string(),
+  "platformModelCode": zod.string().nullable(),
+  "vehicleTypeCodes": zod.array(zod.string()),
+  "bayType": zod.string().nullable(),
+  "deviceTypeCode": zod.string().nullable(),
+  "machineTypeCode": zod.string().nullable(),
+  "required": zod.boolean(),
+  "safetyCritical": zod.boolean()
+})),
+  "adjustable": zod.array(zod.object({
+  "requirementKey": zod.string(),
+  "name": zod.string(),
+  "deviceTypeCode": zod.string(),
+  "quantity": zod.number(),
+  "required": zod.boolean(),
+  "perUnit": zod.boolean()
+})),
+  "profiles": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "code": zod.string(),
+  "version": zod.number()
+}))
+})
+
+
+/**
+ * @summary Create a station with its resources. Repeating a request key returns the same station.
+ */
+export const createStationSetupBodyLocationDevelopmentProfileEnglishNameMax = 200;
+
+export const createStationSetupBodyLocationDevelopmentProfileSiteTypeMax = 80;
+
+export const createStationSetupBodyLocationDevelopmentProfileSiteCategoryMax = 80;
+
+export const createStationSetupBodyLocationDevelopmentProfileTimezoneMax = 64;
+
+export const createStationSetupBodyLocationDevelopmentProfileExpectedStaffCountMin = 0;
+export const createStationSetupBodyLocationDevelopmentProfileExpectedStaffCountMax = 1000;
+
+export const createStationSetupBodyLocationDevelopmentProfileContactsItemRoleMin = 2;
+export const createStationSetupBodyLocationDevelopmentProfileContactsItemRoleMax = 80;
+
+export const createStationSetupBodyLocationDevelopmentProfileContactsItemNameMin = 2;
+export const createStationSetupBodyLocationDevelopmentProfileContactsItemNameMax = 200;
+
+export const createStationSetupBodyLocationDevelopmentProfileContactsItemPhoneMin = 8;
+export const createStationSetupBodyLocationDevelopmentProfileContactsItemPhoneMax = 40;
+
+export const createStationSetupBodyLocationDevelopmentProfileContactsItemEmailMax = 320;
+
+export const createStationSetupBodyLocationDevelopmentProfileContactsMax = 10;
+
+export const createStationSetupBodyLocationDevelopmentProfileHolidayScheduleItemDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createStationSetupBodyLocationDevelopmentProfileHolidayScheduleItemNameMin = 2;
+export const createStationSetupBodyLocationDevelopmentProfileHolidayScheduleItemNameMax = 120;
+
+export const createStationSetupBodyLocationDevelopmentProfileHolidayScheduleItemOpensAtRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const createStationSetupBodyLocationDevelopmentProfileHolidayScheduleItemClosesAtRegExp = new RegExp('^([01]\\d|2[0-3]):[0-5]\\d$');
+export const createStationSetupBodyLocationDevelopmentProfileHolidayScheduleMax = 100;
+
+export const createStationSetupBodyLocationDevelopmentProfileManagementNotesMax = 1000;
+
+export const createStationSetupBodyLocationLocationCodeMin = 2;
+export const createStationSetupBodyLocationLocationCodeMax = 50;
+
+export const createStationSetupBodyLocationLocationNameMin = 2;
+export const createStationSetupBodyLocationLocationNameMax = 200;
+
+export const createStationSetupBodyLocationAddressMin = 3;
+export const createStationSetupBodyLocationAddressMax = 500;
+
+export const createStationSetupBodyLocationGoogleMapsUrlMax = 2000;
+
+export const createStationSetupBodyLocationContactNameMin = 2;
+export const createStationSetupBodyLocationContactNameMax = 200;
+
+export const createStationSetupBodyLocationContactPhoneMin = 8;
+export const createStationSetupBodyLocationContactPhoneMax = 40;
+
+export const createStationSetupBodyLocationContactEmailMax = 320;
+
+export const createStationSetupBodyLocationLegalEntityNameMax = 200;
+
+export const createStationSetupBodyLocationTaxCodeMax = 40;
+
+export const createStationSetupBodyLocationBusinessRegistrationNumberMax = 80;
+
+export const createStationSetupBodyLocationLeaseExpiryDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createStationSetupBodyLocationLandAreaSqmMin = 0;
+
+export const createStationSetupBodyLocationBuiltUpAreaSqmMin = 0;
+
+export const createStationSetupBodyLocationPlannedBayCountMax = 500;
+
+export const createStationSetupBodyLocationExpectedDailyCapacityMax = 100000;
+
+export const createStationSetupBodyLocationLatitudeMin = -90;
+export const createStationSetupBodyLocationLatitudeMax = 90;
+
+export const createStationSetupBodyLocationLongitudeMin = -180;
+export const createStationSetupBodyLocationLongitudeMax = 180;
+
+export const createStationSetupBodyLocationPlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const createStationSetupBodySetupVehicleTypeCodesMax = 20;
+
+export const createStationSetupBodySetupUnitsItemQuantityMax = 50;
+
+export const createStationSetupBodySetupUnitsMax = 20;
+
+export const createStationSetupBodySetupDeviceQuantitiesItemQuantityMin = 0;
+export const createStationSetupBodySetupDeviceQuantitiesItemQuantityMax = 50;
+
+export const createStationSetupBodySetupDeviceQuantitiesMax = 100;
+
+
+
+export const CreateStationSetupBody = zod.object({
+  "requestKey": zod.string().uuid(),
+  "location": zod.object({
+  "partnerId": zod.string().uuid().nullish(),
+  "brandId": zod.string().uuid().nullish(),
+  "provinceId": zod.string().uuid(),
+  "districtId": zod.string().uuid().nullish(),
+  "wardId": zod.string().uuid().nullish(),
+  "washModelId": zod.string().uuid().optional(),
+  "developmentProfile": zod.object({
+  "englishName": zod.string().max(createStationSetupBodyLocationDevelopmentProfileEnglishNameMax),
+  "siteType": zod.string().max(createStationSetupBodyLocationDevelopmentProfileSiteTypeMax),
+  "siteCategory": zod.string().max(createStationSetupBodyLocationDevelopmentProfileSiteCategoryMax),
+  "timezone": zod.string().min(1).max(createStationSetupBodyLocationDevelopmentProfileTimezoneMax),
+  "expectedStaffCount": zod.number().min(createStationSetupBodyLocationDevelopmentProfileExpectedStaffCountMin).max(createStationSetupBodyLocationDevelopmentProfileExpectedStaffCountMax).nullable(),
+  "contacts": zod.array(zod.object({
+  "role": zod.string().min(createStationSetupBodyLocationDevelopmentProfileContactsItemRoleMin).max(createStationSetupBodyLocationDevelopmentProfileContactsItemRoleMax),
+  "name": zod.string().min(createStationSetupBodyLocationDevelopmentProfileContactsItemNameMin).max(createStationSetupBodyLocationDevelopmentProfileContactsItemNameMax),
+  "phone": zod.string().min(createStationSetupBodyLocationDevelopmentProfileContactsItemPhoneMin).max(createStationSetupBodyLocationDevelopmentProfileContactsItemPhoneMax),
+  "email": zod.string().max(createStationSetupBodyLocationDevelopmentProfileContactsItemEmailMax)
+})).max(createStationSetupBodyLocationDevelopmentProfileContactsMax),
+  "holidaySchedule": zod.array(zod.object({
+  "date": zod.string().regex(createStationSetupBodyLocationDevelopmentProfileHolidayScheduleItemDateRegExp),
+  "name": zod.string().min(createStationSetupBodyLocationDevelopmentProfileHolidayScheduleItemNameMin).max(createStationSetupBodyLocationDevelopmentProfileHolidayScheduleItemNameMax),
+  "isClosed": zod.boolean(),
+  "opensAt": zod.string().regex(createStationSetupBodyLocationDevelopmentProfileHolidayScheduleItemOpensAtRegExp).nullable(),
+  "closesAt": zod.string().regex(createStationSetupBodyLocationDevelopmentProfileHolidayScheduleItemClosesAtRegExp).nullable()
+})).max(createStationSetupBodyLocationDevelopmentProfileHolidayScheduleMax),
+  "managementNotes": zod.string().max(createStationSetupBodyLocationDevelopmentProfileManagementNotesMax)
+}).optional(),
+  "locationCode": zod.string().min(createStationSetupBodyLocationLocationCodeMin).max(createStationSetupBodyLocationLocationCodeMax),
+  "locationName": zod.string().min(createStationSetupBodyLocationLocationNameMin).max(createStationSetupBodyLocationLocationNameMax),
+  "address": zod.string().min(createStationSetupBodyLocationAddressMin).max(createStationSetupBodyLocationAddressMax),
+  "googleMapsUrl": zod.string().max(createStationSetupBodyLocationGoogleMapsUrlMax),
+  "contactName": zod.string().min(createStationSetupBodyLocationContactNameMin).max(createStationSetupBodyLocationContactNameMax),
+  "contactPhone": zod.string().min(createStationSetupBodyLocationContactPhoneMin).max(createStationSetupBodyLocationContactPhoneMax),
+  "contactEmail": zod.string().max(createStationSetupBodyLocationContactEmailMax).optional(),
+  "developmentType": zod.enum(['company_owned', 'franchise', 'licensed', 'joint_venture']),
+  "legalEntityName": zod.string().max(createStationSetupBodyLocationLegalEntityNameMax).optional(),
+  "taxCode": zod.string().max(createStationSetupBodyLocationTaxCodeMax).optional(),
+  "businessRegistrationNumber": zod.string().max(createStationSetupBodyLocationBusinessRegistrationNumberMax).optional(),
+  "propertyOwnership": zod.enum(['owned', 'leased', 'subleased', 'other']),
+  "leaseExpiryDate": zod.string().regex(createStationSetupBodyLocationLeaseExpiryDateRegExp).nullish(),
+  "landAreaSqm": zod.number().min(createStationSetupBodyLocationLandAreaSqmMin).nullish(),
+  "builtUpAreaSqm": zod.number().min(createStationSetupBodyLocationBuiltUpAreaSqmMin).nullish(),
+  "plannedBayCount": zod.number().min(1).max(createStationSetupBodyLocationPlannedBayCountMax),
+  "expectedDailyCapacity": zod.number().min(1).max(createStationSetupBodyLocationExpectedDailyCapacityMax),
+  "latitude": zod.number().min(createStationSetupBodyLocationLatitudeMin).max(createStationSetupBodyLocationLatitudeMax).nullish(),
+  "longitude": zod.number().min(createStationSetupBodyLocationLongitudeMin).max(createStationSetupBodyLocationLongitudeMax).nullish(),
+  "plannedOpeningDate": zod.string().regex(createStationSetupBodyLocationPlannedOpeningDateRegExp).nullish()
+}),
+  "setup": zod.object({
+  "operatingModel": zod.enum(['self_service', 'automatic', 'hybrid', 'staffed']),
+  "vehicleTypeCodes": zod.array(zod.string()).max(createStationSetupBodySetupVehicleTypeCodesMax),
+  "units": zod.array(zod.object({
+  "modelCode": zod.string(),
+  "quantity": zod.number().min(1).max(createStationSetupBodySetupUnitsItemQuantityMax)
+})).max(createStationSetupBodySetupUnitsMax),
+  "deviceQuantities": zod.array(zod.object({
+  "requirementKey": zod.string(),
+  "quantity": zod.number().min(createStationSetupBodySetupDeviceQuantitiesItemQuantityMin).max(createStationSetupBodySetupDeviceQuantitiesItemQuantityMax)
+})).max(createStationSetupBodySetupDeviceQuantitiesMax)
+})
+})
+
+
+/**
+ * @summary Resources, devices and validation of a station
+ */
+export const GetStationResourcesParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const getStationResourcesResponseSetupOneVehicleTypeCodesMax = 20;
+
+export const getStationResourcesResponseSetupOneUnitsItemQuantityMax = 50;
+
+export const getStationResourcesResponseSetupOneUnitsMax = 20;
+
+export const getStationResourcesResponseSetupOneDeviceQuantitiesItemQuantityMin = 0;
+export const getStationResourcesResponseSetupOneDeviceQuantitiesItemQuantityMax = 50;
+
+export const getStationResourcesResponseSetupOneDeviceQuantitiesMax = 100;
+
+export const getStationResourcesResponseOpenChangeOneSetupVehicleTypeCodesMax = 20;
+
+export const getStationResourcesResponseOpenChangeOneSetupUnitsItemQuantityMax = 50;
+
+export const getStationResourcesResponseOpenChangeOneSetupUnitsMax = 20;
+
+export const getStationResourcesResponseOpenChangeOneSetupDeviceQuantitiesItemQuantityMin = 0;
+export const getStationResourcesResponseOpenChangeOneSetupDeviceQuantitiesItemQuantityMax = 50;
+
+export const getStationResourcesResponseOpenChangeOneSetupDeviceQuantitiesMax = 100;
+
+
+
+export const GetStationResourcesResponse = zod.object({
+  "locationId": zod.string().uuid(),
+  "locationCode": zod.string(),
+  "locationName": zod.string(),
+  "status": zod.string(),
+  "version": zod.number().nullable(),
+  "setup": zod.union([zod.object({
+  "operatingModel": zod.enum(['self_service', 'automatic', 'hybrid', 'staffed']),
+  "vehicleTypeCodes": zod.array(zod.string()).max(getStationResourcesResponseSetupOneVehicleTypeCodesMax),
+  "units": zod.array(zod.object({
+  "modelCode": zod.string(),
+  "quantity": zod.number().min(1).max(getStationResourcesResponseSetupOneUnitsItemQuantityMax)
+})).max(getStationResourcesResponseSetupOneUnitsMax),
+  "deviceQuantities": zod.array(zod.object({
+  "requirementKey": zod.string(),
+  "quantity": zod.number().min(getStationResourcesResponseSetupOneDeviceQuantitiesItemQuantityMin).max(getStationResourcesResponseSetupOneDeviceQuantitiesItemQuantityMax)
+})).max(getStationResourcesResponseSetupOneDeviceQuantitiesMax)
+}),zod.null()]),
+  "profiles": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "code": zod.string(),
+  "version": zod.number()
+})),
+  "items": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "itemKey": zod.string(),
+  "parentId": zod.string().uuid().nullable(),
+  "kind": zod.enum(['lane', 'bay', 'machine', 'device']),
+  "resourceCode": zod.string(),
+  "name": zod.string(),
+  "platformModelCode": zod.string().nullable(),
+  "vehicleTypeCodes": zod.array(zod.string()),
+  "bayType": zod.string().nullable(),
+  "machineTypeCode": zod.string().nullable(),
+  "deviceTypeCode": zod.string().nullable(),
+  "role": zod.string().nullable(),
+  "required": zod.boolean(),
+  "safetyCritical": zod.boolean(),
+  "protocolCodes": zod.array(zod.string()),
+  "deviceModelCodes": zod.array(zod.string()),
+  "capabilities": zod.array(zod.string()),
+  "status": zod.enum(['active', 'removed']),
+  "device": zod.union([zod.object({
+  "id": zod.number(),
+  "serialNumber": zod.string().nullable(),
+  "deviceModelCode": zod.string().nullable(),
+  "manufacturer": zod.string(),
+  "model": zod.string(),
+  "status": zod.string(),
+  "lastOnline": zod.coerce.date().nullable(),
+  "pairedAt": zod.coerce.date(),
+  "protocolCode": zod.string().nullable(),
+  "host": zod.string(),
+  "port": zod.number().nullable(),
+  "path": zod.string(),
+  "username": zod.string(),
+  "hasSecret": zod.boolean(),
+  "capabilities": zod.array(zod.string())
+}),zod.null()]),
+  "machine": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "serialNumber": zod.string().nullable(),
+  "machineModelCode": zod.string().nullable(),
+  "status": zod.string()
+}),zod.null()]),
+  "realTest": zod.union([zod.object({
+  "passed": zod.boolean(),
+  "simulated": zod.boolean(),
+  "safetyOk": zod.boolean().nullable(),
+  "source": zod.string(),
+  "latencyMs": zod.number().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "simulatedTest": zod.union([zod.object({
+  "passed": zod.boolean(),
+  "simulated": zod.boolean(),
+  "safetyOk": zod.boolean().nullable(),
+  "source": zod.string(),
+  "latencyMs": zod.number().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()])
+})),
+  "validation": zod.union([zod.object({
+  "passed": zod.boolean(),
+  "status": zod.string(),
+  "checks": zod.array(zod.object({
+  "code": zod.string(),
+  "title": zod.string(),
+  "passed": zod.boolean(),
+  "mandatory": zod.boolean(),
+  "detail": zod.string()
+})),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "openChange": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "locationId": zod.string().uuid(),
+  "locationName": zod.string(),
+  "baseVersion": zod.number(),
+  "setup": zod.object({
+  "operatingModel": zod.enum(['self_service', 'automatic', 'hybrid', 'staffed']),
+  "vehicleTypeCodes": zod.array(zod.string()).max(getStationResourcesResponseOpenChangeOneSetupVehicleTypeCodesMax),
+  "units": zod.array(zod.object({
+  "modelCode": zod.string(),
+  "quantity": zod.number().min(1).max(getStationResourcesResponseOpenChangeOneSetupUnitsItemQuantityMax)
+})).max(getStationResourcesResponseOpenChangeOneSetupUnitsMax),
+  "deviceQuantities": zod.array(zod.object({
+  "requirementKey": zod.string(),
+  "quantity": zod.number().min(getStationResourcesResponseOpenChangeOneSetupDeviceQuantitiesItemQuantityMin).max(getStationResourcesResponseOpenChangeOneSetupDeviceQuantitiesItemQuantityMax)
+})).max(getStationResourcesResponseOpenChangeOneSetupDeviceQuantitiesMax)
+}),
+  "diff": zod.array(zod.object({
+  "change": zod.enum(['added', 'removed', 'modified']),
+  "itemKey": zod.string(),
+  "kind": zod.string(),
+  "name": zod.string(),
+  "resourceCode": zod.string().nullable(),
+  "fields": zod.array(zod.string()),
+  "inUse": zod.string().nullable()
+})),
+  "reason": zod.string(),
+  "status": zod.enum(['submitted', 'applied', 'rejected', 'cancelled']),
+  "requestedByName": zod.string().nullable(),
+  "reviewedByName": zod.string().nullable(),
+  "reviewNote": zod.string(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "canInstall": zod.boolean(),
+  "canRequestChange": zod.boolean(),
+  "secretsEnabled": zod.boolean(),
+  "simulatorEnabled": zod.boolean()
+})
+
+
+/**
+ * @summary Generate the resources of a draft station
+ */
+export const GenerateStationResourcesParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const generateStationResourcesBodySetupVehicleTypeCodesMax = 20;
+
+export const generateStationResourcesBodySetupUnitsItemQuantityMax = 50;
+
+export const generateStationResourcesBodySetupUnitsMax = 20;
+
+export const generateStationResourcesBodySetupDeviceQuantitiesItemQuantityMin = 0;
+export const generateStationResourcesBodySetupDeviceQuantitiesItemQuantityMax = 50;
+
+export const generateStationResourcesBodySetupDeviceQuantitiesMax = 100;
+
+
+
+export const GenerateStationResourcesBody = zod.object({
+  "requestKey": zod.string().uuid(),
+  "setup": zod.object({
+  "operatingModel": zod.enum(['self_service', 'automatic', 'hybrid', 'staffed']),
+  "vehicleTypeCodes": zod.array(zod.string()).max(generateStationResourcesBodySetupVehicleTypeCodesMax),
+  "units": zod.array(zod.object({
+  "modelCode": zod.string(),
+  "quantity": zod.number().min(1).max(generateStationResourcesBodySetupUnitsItemQuantityMax)
+})).max(generateStationResourcesBodySetupUnitsMax),
+  "deviceQuantities": zod.array(zod.object({
+  "requirementKey": zod.string(),
+  "quantity": zod.number().min(generateStationResourcesBodySetupDeviceQuantitiesItemQuantityMin).max(generateStationResourcesBodySetupDeviceQuantitiesItemQuantityMax)
+})).max(generateStationResourcesBodySetupDeviceQuantitiesMax)
+})
+})
+
+
+/**
+ * @summary Run the installation checks. The station is ready only when every mandatory check passes.
+ */
+export const ValidateStationResourcesParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const ValidateStationResourcesResponse = zod.object({
+  "passed": zod.boolean(),
+  "status": zod.string(),
+  "checks": zod.array(zod.object({
+  "code": zod.string(),
+  "title": zod.string(),
+  "passed": zod.boolean(),
+  "mandatory": zod.boolean(),
+  "detail": zod.string()
+})),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Compare the station with new numbers
+ */
+export const PreviewStationResourceChangeParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const previewStationResourceChangeBodyVehicleTypeCodesMax = 20;
+
+export const previewStationResourceChangeBodyUnitsItemQuantityMax = 50;
+
+export const previewStationResourceChangeBodyUnitsMax = 20;
+
+export const previewStationResourceChangeBodyDeviceQuantitiesItemQuantityMin = 0;
+export const previewStationResourceChangeBodyDeviceQuantitiesItemQuantityMax = 50;
+
+export const previewStationResourceChangeBodyDeviceQuantitiesMax = 100;
+
+
+
+export const PreviewStationResourceChangeBody = zod.object({
+  "operatingModel": zod.enum(['self_service', 'automatic', 'hybrid', 'staffed']),
+  "vehicleTypeCodes": zod.array(zod.string()).max(previewStationResourceChangeBodyVehicleTypeCodesMax),
+  "units": zod.array(zod.object({
+  "modelCode": zod.string(),
+  "quantity": zod.number().min(1).max(previewStationResourceChangeBodyUnitsItemQuantityMax)
+})).max(previewStationResourceChangeBodyUnitsMax),
+  "deviceQuantities": zod.array(zod.object({
+  "requirementKey": zod.string(),
+  "quantity": zod.number().min(previewStationResourceChangeBodyDeviceQuantitiesItemQuantityMin).max(previewStationResourceChangeBodyDeviceQuantitiesItemQuantityMax)
+})).max(previewStationResourceChangeBodyDeviceQuantitiesMax)
+})
+
+export const PreviewStationResourceChangeResponse = zod.object({
+  "problems": zod.array(zod.string()),
+  "diff": zod.array(zod.object({
+  "change": zod.enum(['added', 'removed', 'modified']),
+  "itemKey": zod.string(),
+  "kind": zod.string(),
+  "name": zod.string(),
+  "resourceCode": zod.string().nullable(),
+  "fields": zod.array(zod.string()),
+  "inUse": zod.string().nullable()
+})),
+  "adjustable": zod.array(zod.object({
+  "requirementKey": zod.string(),
+  "name": zod.string(),
+  "deviceTypeCode": zod.string(),
+  "quantity": zod.number(),
+  "required": zod.boolean(),
+  "perUnit": zod.boolean()
+}))
+})
+
+
+/**
+ * @summary Ask the platform to change the resources of a station
+ */
+export const RequestStationResourceChangeParams = zod.object({
+  "locationId": zod.coerce.string().uuid()
+})
+
+export const requestStationResourceChangeBodySetupVehicleTypeCodesMax = 20;
+
+export const requestStationResourceChangeBodySetupUnitsItemQuantityMax = 50;
+
+export const requestStationResourceChangeBodySetupUnitsMax = 20;
+
+export const requestStationResourceChangeBodySetupDeviceQuantitiesItemQuantityMin = 0;
+export const requestStationResourceChangeBodySetupDeviceQuantitiesItemQuantityMax = 50;
+
+export const requestStationResourceChangeBodySetupDeviceQuantitiesMax = 100;
+
+export const requestStationResourceChangeBodyReasonMin = 3;
+export const requestStationResourceChangeBodyReasonMax = 1000;
+
+
+
+export const RequestStationResourceChangeBody = zod.object({
+  "setup": zod.object({
+  "operatingModel": zod.enum(['self_service', 'automatic', 'hybrid', 'staffed']),
+  "vehicleTypeCodes": zod.array(zod.string()).max(requestStationResourceChangeBodySetupVehicleTypeCodesMax),
+  "units": zod.array(zod.object({
+  "modelCode": zod.string(),
+  "quantity": zod.number().min(1).max(requestStationResourceChangeBodySetupUnitsItemQuantityMax)
+})).max(requestStationResourceChangeBodySetupUnitsMax),
+  "deviceQuantities": zod.array(zod.object({
+  "requirementKey": zod.string(),
+  "quantity": zod.number().min(requestStationResourceChangeBodySetupDeviceQuantitiesItemQuantityMin).max(requestStationResourceChangeBodySetupDeviceQuantitiesItemQuantityMax)
+})).max(requestStationResourceChangeBodySetupDeviceQuantitiesMax)
+}),
+  "reason": zod.string().min(requestStationResourceChangeBodyReasonMin).max(requestStationResourceChangeBodyReasonMax)
+})
+
+
+/**
+ * @summary Resource changes in the caller scope
+ */
+export const ListResourceChangeRequestsQueryParams = zod.object({
+  "locationId": zod.coerce.string().uuid().optional(),
+  "status": zod.enum(['submitted', 'applied', 'rejected', 'cancelled']).optional()
+})
+
+export const listResourceChangeRequestsResponseSetupVehicleTypeCodesMax = 20;
+
+export const listResourceChangeRequestsResponseSetupUnitsItemQuantityMax = 50;
+
+export const listResourceChangeRequestsResponseSetupUnitsMax = 20;
+
+export const listResourceChangeRequestsResponseSetupDeviceQuantitiesItemQuantityMin = 0;
+export const listResourceChangeRequestsResponseSetupDeviceQuantitiesItemQuantityMax = 50;
+
+export const listResourceChangeRequestsResponseSetupDeviceQuantitiesMax = 100;
+
+
+
+export const ListResourceChangeRequestsResponseItem = zod.object({
+  "id": zod.string().uuid(),
+  "locationId": zod.string().uuid(),
+  "locationName": zod.string(),
+  "baseVersion": zod.number(),
+  "setup": zod.object({
+  "operatingModel": zod.enum(['self_service', 'automatic', 'hybrid', 'staffed']),
+  "vehicleTypeCodes": zod.array(zod.string()).max(listResourceChangeRequestsResponseSetupVehicleTypeCodesMax),
+  "units": zod.array(zod.object({
+  "modelCode": zod.string(),
+  "quantity": zod.number().min(1).max(listResourceChangeRequestsResponseSetupUnitsItemQuantityMax)
+})).max(listResourceChangeRequestsResponseSetupUnitsMax),
+  "deviceQuantities": zod.array(zod.object({
+  "requirementKey": zod.string(),
+  "quantity": zod.number().min(listResourceChangeRequestsResponseSetupDeviceQuantitiesItemQuantityMin).max(listResourceChangeRequestsResponseSetupDeviceQuantitiesItemQuantityMax)
+})).max(listResourceChangeRequestsResponseSetupDeviceQuantitiesMax)
+}),
+  "diff": zod.array(zod.object({
+  "change": zod.enum(['added', 'removed', 'modified']),
+  "itemKey": zod.string(),
+  "kind": zod.string(),
+  "name": zod.string(),
+  "resourceCode": zod.string().nullable(),
+  "fields": zod.array(zod.string()),
+  "inUse": zod.string().nullable()
+})),
+  "reason": zod.string(),
+  "status": zod.enum(['submitted', 'applied', 'rejected', 'cancelled']),
+  "requestedByName": zod.string().nullable(),
+  "reviewedByName": zod.string().nullable(),
+  "reviewNote": zod.string(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+})
+export const ListResourceChangeRequestsResponse = zod.array(ListResourceChangeRequestsResponseItem)
+
+
+/**
+ * @summary Apply, reject or withdraw a resource change
+ */
+export const DecideResourceChangeParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const decideResourceChangeBodyNoteMax = 1000;
+
+
+
+export const DecideResourceChangeBody = zod.object({
+  "action": zod.enum(['apply', 'reject', 'cancel']),
+  "note": zod.string().max(decideResourceChangeBodyNoteMax).optional()
+})
+
+export const decideResourceChangeResponseSetupVehicleTypeCodesMax = 20;
+
+export const decideResourceChangeResponseSetupUnitsItemQuantityMax = 50;
+
+export const decideResourceChangeResponseSetupUnitsMax = 20;
+
+export const decideResourceChangeResponseSetupDeviceQuantitiesItemQuantityMin = 0;
+export const decideResourceChangeResponseSetupDeviceQuantitiesItemQuantityMax = 50;
+
+export const decideResourceChangeResponseSetupDeviceQuantitiesMax = 100;
+
+
+
+export const DecideResourceChangeResponse = zod.object({
+  "id": zod.string().uuid(),
+  "locationId": zod.string().uuid(),
+  "locationName": zod.string(),
+  "baseVersion": zod.number(),
+  "setup": zod.object({
+  "operatingModel": zod.enum(['self_service', 'automatic', 'hybrid', 'staffed']),
+  "vehicleTypeCodes": zod.array(zod.string()).max(decideResourceChangeResponseSetupVehicleTypeCodesMax),
+  "units": zod.array(zod.object({
+  "modelCode": zod.string(),
+  "quantity": zod.number().min(1).max(decideResourceChangeResponseSetupUnitsItemQuantityMax)
+})).max(decideResourceChangeResponseSetupUnitsMax),
+  "deviceQuantities": zod.array(zod.object({
+  "requirementKey": zod.string(),
+  "quantity": zod.number().min(decideResourceChangeResponseSetupDeviceQuantitiesItemQuantityMin).max(decideResourceChangeResponseSetupDeviceQuantitiesItemQuantityMax)
+})).max(decideResourceChangeResponseSetupDeviceQuantitiesMax)
+}),
+  "diff": zod.array(zod.object({
+  "change": zod.enum(['added', 'removed', 'modified']),
+  "itemKey": zod.string(),
+  "kind": zod.string(),
+  "name": zod.string(),
+  "resourceCode": zod.string().nullable(),
+  "fields": zod.array(zod.string()),
+  "inUse": zod.string().nullable()
+})),
+  "reason": zod.string(),
+  "status": zod.enum(['submitted', 'applied', 'rejected', 'cancelled']),
+  "requestedByName": zod.string().nullable(),
+  "reviewedByName": zod.string().nullable(),
+  "reviewNote": zod.string(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+})
+
+
+/**
+ * @summary Stations whose devices the caller may install
+ */
+export const ListInstallationStationsResponseItem = zod.object({
+  "locationId": zod.string().uuid(),
+  "locationCode": zod.string(),
+  "locationName": zod.string(),
+  "status": zod.string(),
+  "required": zod.number(),
+  "paired": zod.number(),
+  "connected": zod.number()
+})
+export const ListInstallationStationsResponse = zod.array(ListInstallationStationsResponseItem)
+
+
+/**
+ * @summary Register a device or choose one of the station, check that it fits and pair it with this place
+ */
+export const PairStationDeviceParams = zod.object({
+  "itemId": zod.coerce.string().uuid()
+})
+
+export const pairStationDeviceBodySerialNumberMin = 2;
+export const pairStationDeviceBodySerialNumberMax = 120;
+
+export const pairStationDeviceBodyConnectionHostMax = 200;
+
+export const pairStationDeviceBodyConnectionPortMax = 65535;
+
+export const pairStationDeviceBodyConnectionPathMax = 300;
+
+export const pairStationDeviceBodyConnectionUsernameMax = 120;
+
+export const pairStationDeviceBodyConnectionPasswordMax = 200;
+
+export const pairStationDeviceBodyConnectionCapabilitiesItemMax = 60;
+
+export const pairStationDeviceBodyConnectionCapabilitiesMax = 30;
+
+
+
+export const PairStationDeviceBody = zod.object({
+  "deviceId": zod.number().nullish(),
+  "serialNumber": zod.string().min(pairStationDeviceBodySerialNumberMin).max(pairStationDeviceBodySerialNumberMax).optional(),
+  "deviceModelCode": zod.string().optional(),
+  "connection": zod.object({
+  "protocolCode": zod.string(),
+  "host": zod.string().max(pairStationDeviceBodyConnectionHostMax).optional(),
+  "port": zod.number().min(1).max(pairStationDeviceBodyConnectionPortMax).nullish(),
+  "path": zod.string().max(pairStationDeviceBodyConnectionPathMax).optional(),
+  "username": zod.string().max(pairStationDeviceBodyConnectionUsernameMax).optional(),
+  "password": zod.string().max(pairStationDeviceBodyConnectionPasswordMax).optional().describe('Leave out to keep the stored password; send an empty text to remove it. Never returned.'),
+  "capabilities": zod.array(zod.string().max(pairStationDeviceBodyConnectionCapabilitiesItemMax)).max(pairStationDeviceBodyConnectionCapabilitiesMax).optional()
+})
+})
+
+export const PairStationDeviceResponse = zod.object({
+  "id": zod.string().uuid(),
+  "itemKey": zod.string(),
+  "parentId": zod.string().uuid().nullable(),
+  "kind": zod.enum(['lane', 'bay', 'machine', 'device']),
+  "resourceCode": zod.string(),
+  "name": zod.string(),
+  "platformModelCode": zod.string().nullable(),
+  "vehicleTypeCodes": zod.array(zod.string()),
+  "bayType": zod.string().nullable(),
+  "machineTypeCode": zod.string().nullable(),
+  "deviceTypeCode": zod.string().nullable(),
+  "role": zod.string().nullable(),
+  "required": zod.boolean(),
+  "safetyCritical": zod.boolean(),
+  "protocolCodes": zod.array(zod.string()),
+  "deviceModelCodes": zod.array(zod.string()),
+  "capabilities": zod.array(zod.string()),
+  "status": zod.enum(['active', 'removed']),
+  "device": zod.union([zod.object({
+  "id": zod.number(),
+  "serialNumber": zod.string().nullable(),
+  "deviceModelCode": zod.string().nullable(),
+  "manufacturer": zod.string(),
+  "model": zod.string(),
+  "status": zod.string(),
+  "lastOnline": zod.coerce.date().nullable(),
+  "pairedAt": zod.coerce.date(),
+  "protocolCode": zod.string().nullable(),
+  "host": zod.string(),
+  "port": zod.number().nullable(),
+  "path": zod.string(),
+  "username": zod.string(),
+  "hasSecret": zod.boolean(),
+  "capabilities": zod.array(zod.string())
+}),zod.null()]),
+  "machine": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "serialNumber": zod.string().nullable(),
+  "machineModelCode": zod.string().nullable(),
+  "status": zod.string()
+}),zod.null()]),
+  "realTest": zod.union([zod.object({
+  "passed": zod.boolean(),
+  "simulated": zod.boolean(),
+  "safetyOk": zod.boolean().nullable(),
+  "source": zod.string(),
+  "latencyMs": zod.number().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "simulatedTest": zod.union([zod.object({
+  "passed": zod.boolean(),
+  "simulated": zod.boolean(),
+  "safetyOk": zod.boolean().nullable(),
+  "source": zod.string(),
+  "latencyMs": zod.number().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()])
+})
+
+
+/**
+ * @summary Take the device off this place. Its history stays.
+ */
+export const UnpairStationDeviceParams = zod.object({
+  "itemId": zod.coerce.string().uuid()
+})
+
+export const unpairStationDeviceBodyReasonMin = 3;
+export const unpairStationDeviceBodyReasonMax = 500;
+
+
+
+export const UnpairStationDeviceBody = zod.object({
+  "reason": zod.string().min(unpairStationDeviceBodyReasonMin).max(unpairStationDeviceBodyReasonMax)
+})
+
+export const UnpairStationDeviceResponse = zod.object({
+  "id": zod.string().uuid(),
+  "itemKey": zod.string(),
+  "parentId": zod.string().uuid().nullable(),
+  "kind": zod.enum(['lane', 'bay', 'machine', 'device']),
+  "resourceCode": zod.string(),
+  "name": zod.string(),
+  "platformModelCode": zod.string().nullable(),
+  "vehicleTypeCodes": zod.array(zod.string()),
+  "bayType": zod.string().nullable(),
+  "machineTypeCode": zod.string().nullable(),
+  "deviceTypeCode": zod.string().nullable(),
+  "role": zod.string().nullable(),
+  "required": zod.boolean(),
+  "safetyCritical": zod.boolean(),
+  "protocolCodes": zod.array(zod.string()),
+  "deviceModelCodes": zod.array(zod.string()),
+  "capabilities": zod.array(zod.string()),
+  "status": zod.enum(['active', 'removed']),
+  "device": zod.union([zod.object({
+  "id": zod.number(),
+  "serialNumber": zod.string().nullable(),
+  "deviceModelCode": zod.string().nullable(),
+  "manufacturer": zod.string(),
+  "model": zod.string(),
+  "status": zod.string(),
+  "lastOnline": zod.coerce.date().nullable(),
+  "pairedAt": zod.coerce.date(),
+  "protocolCode": zod.string().nullable(),
+  "host": zod.string(),
+  "port": zod.number().nullable(),
+  "path": zod.string(),
+  "username": zod.string(),
+  "hasSecret": zod.boolean(),
+  "capabilities": zod.array(zod.string())
+}),zod.null()]),
+  "machine": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "serialNumber": zod.string().nullable(),
+  "machineModelCode": zod.string().nullable(),
+  "status": zod.string()
+}),zod.null()]),
+  "realTest": zod.union([zod.object({
+  "passed": zod.boolean(),
+  "simulated": zod.boolean(),
+  "safetyOk": zod.boolean().nullable(),
+  "source": zod.string(),
+  "latencyMs": zod.number().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "simulatedTest": zod.union([zod.object({
+  "passed": zod.boolean(),
+  "simulated": zod.boolean(),
+  "safetyOk": zod.boolean().nullable(),
+  "source": zod.string(),
+  "latencyMs": zod.number().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()])
+})
+
+
+/**
+ * @summary Check the connection of the paired device. A simulated result is labelled and never counts.
+ */
+export const TestStationDeviceParams = zod.object({
+  "itemId": zod.coerce.string().uuid()
+})
+
+export const TestStationDeviceBody = zod.object({
+  "simulate": zod.boolean().optional()
+})
+
+export const TestStationDeviceResponse = zod.object({
+  "id": zod.string().uuid(),
+  "itemKey": zod.string(),
+  "parentId": zod.string().uuid().nullable(),
+  "kind": zod.enum(['lane', 'bay', 'machine', 'device']),
+  "resourceCode": zod.string(),
+  "name": zod.string(),
+  "platformModelCode": zod.string().nullable(),
+  "vehicleTypeCodes": zod.array(zod.string()),
+  "bayType": zod.string().nullable(),
+  "machineTypeCode": zod.string().nullable(),
+  "deviceTypeCode": zod.string().nullable(),
+  "role": zod.string().nullable(),
+  "required": zod.boolean(),
+  "safetyCritical": zod.boolean(),
+  "protocolCodes": zod.array(zod.string()),
+  "deviceModelCodes": zod.array(zod.string()),
+  "capabilities": zod.array(zod.string()),
+  "status": zod.enum(['active', 'removed']),
+  "device": zod.union([zod.object({
+  "id": zod.number(),
+  "serialNumber": zod.string().nullable(),
+  "deviceModelCode": zod.string().nullable(),
+  "manufacturer": zod.string(),
+  "model": zod.string(),
+  "status": zod.string(),
+  "lastOnline": zod.coerce.date().nullable(),
+  "pairedAt": zod.coerce.date(),
+  "protocolCode": zod.string().nullable(),
+  "host": zod.string(),
+  "port": zod.number().nullable(),
+  "path": zod.string(),
+  "username": zod.string(),
+  "hasSecret": zod.boolean(),
+  "capabilities": zod.array(zod.string())
+}),zod.null()]),
+  "machine": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "serialNumber": zod.string().nullable(),
+  "machineModelCode": zod.string().nullable(),
+  "status": zod.string()
+}),zod.null()]),
+  "realTest": zod.union([zod.object({
+  "passed": zod.boolean(),
+  "simulated": zod.boolean(),
+  "safetyOk": zod.boolean().nullable(),
+  "source": zod.string(),
+  "latencyMs": zod.number().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "simulatedTest": zod.union([zod.object({
+  "passed": zod.boolean(),
+  "simulated": zod.boolean(),
+  "safetyOk": zod.boolean().nullable(),
+  "source": zod.string(),
+  "latencyMs": zod.number().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()])
+})
+
+
+/**
+ * @summary Record the model and serial number of a wash machine
+ */
+export const UpdateStationMachineParams = zod.object({
+  "itemId": zod.coerce.string().uuid()
+})
+
+export const updateStationMachineBodySerialNumberMin = 2;
+export const updateStationMachineBodySerialNumberMax = 120;
+
+
+
+export const UpdateStationMachineBody = zod.object({
+  "serialNumber": zod.string().min(updateStationMachineBodySerialNumberMin).max(updateStationMachineBodySerialNumberMax),
+  "machineModelCode": zod.string().nullable()
+})
+
+export const UpdateStationMachineResponse = zod.object({
+  "id": zod.string().uuid(),
+  "itemKey": zod.string(),
+  "parentId": zod.string().uuid().nullable(),
+  "kind": zod.enum(['lane', 'bay', 'machine', 'device']),
+  "resourceCode": zod.string(),
+  "name": zod.string(),
+  "platformModelCode": zod.string().nullable(),
+  "vehicleTypeCodes": zod.array(zod.string()),
+  "bayType": zod.string().nullable(),
+  "machineTypeCode": zod.string().nullable(),
+  "deviceTypeCode": zod.string().nullable(),
+  "role": zod.string().nullable(),
+  "required": zod.boolean(),
+  "safetyCritical": zod.boolean(),
+  "protocolCodes": zod.array(zod.string()),
+  "deviceModelCodes": zod.array(zod.string()),
+  "capabilities": zod.array(zod.string()),
+  "status": zod.enum(['active', 'removed']),
+  "device": zod.union([zod.object({
+  "id": zod.number(),
+  "serialNumber": zod.string().nullable(),
+  "deviceModelCode": zod.string().nullable(),
+  "manufacturer": zod.string(),
+  "model": zod.string(),
+  "status": zod.string(),
+  "lastOnline": zod.coerce.date().nullable(),
+  "pairedAt": zod.coerce.date(),
+  "protocolCode": zod.string().nullable(),
+  "host": zod.string(),
+  "port": zod.number().nullable(),
+  "path": zod.string(),
+  "username": zod.string(),
+  "hasSecret": zod.boolean(),
+  "capabilities": zod.array(zod.string())
+}),zod.null()]),
+  "machine": zod.union([zod.object({
+  "id": zod.string().uuid(),
+  "serialNumber": zod.string().nullable(),
+  "machineModelCode": zod.string().nullable(),
+  "status": zod.string()
+}),zod.null()]),
+  "realTest": zod.union([zod.object({
+  "passed": zod.boolean(),
+  "simulated": zod.boolean(),
+  "safetyOk": zod.boolean().nullable(),
+  "source": zod.string(),
+  "latencyMs": zod.number().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()]),
+  "simulatedTest": zod.union([zod.object({
+  "passed": zod.boolean(),
+  "simulated": zod.boolean(),
+  "safetyOk": zod.boolean().nullable(),
+  "source": zod.string(),
+  "latencyMs": zod.number().nullable(),
+  "message": zod.string(),
+  "createdAt": zod.coerce.date()
+}),zod.null()])
+})
+
+
+/**
+ * @summary Vehicle types and wash models a station of this partner can use
+ */
+export const GetStationSetupOptionsQueryParams = zod.object({
+  "partnerId": zod.coerce.string().uuid().optional()
+})
+
+export const GetStationSetupOptionsResponse = zod.object({
+  "vehicleTypes": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string()
+})),
+  "models": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "operationMode": zod.enum(['self_service', 'automatic', 'staffed']),
+  "vehicleTypeCodes": zod.array(zod.string()),
+  "unavailableReason": zod.string().nullable()
+}))
+})
+
+
+/**
+ * @summary Device and machine models a technician can choose from
+ */
+export const GetInstallationCatalogResponse = zod.object({
+  "deviceTypes": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string()
+})),
+  "deviceModels": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "typeCode": zod.string(),
+  "manufacturer": zod.string(),
+  "protocolCodes": zod.array(zod.string())
+})),
+  "machineModels": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string(),
+  "typeCode": zod.string(),
+  "manufacturer": zod.string(),
+  "protocolCodes": zod.array(zod.string())
+})),
+  "protocols": zod.array(zod.object({
+  "code": zod.string(),
+  "name": zod.string()
+}))
+})
+
+
+/**
  * @summary List the services partners may offer
  */
 export const ListPartnerServiceAuthorizationsQueryParams = zod.object({
@@ -5267,7 +6670,7 @@ export const GetLocationConfigurationResponse = zod.object({
   "statusHistory": zod.array(zod.object({
   "id": zod.string().uuid(),
   "previousStatus": zod.string().nullable(),
-  "nextStatus": zod.enum(['unassigned', 'active', 'suspended', 'maintenance']),
+  "nextStatus": zod.enum(['unassigned', 'setup', 'ready', 'active', 'suspended', 'maintenance', 'closed']),
   "reason": zod.string(),
   "changedBy": zod.string().uuid().nullable(),
   "changedByName": zod.string().nullable(),
@@ -5421,7 +6824,7 @@ export const UpdateLocationConfigurationResponse = zod.object({
   "statusHistory": zod.array(zod.object({
   "id": zod.string().uuid(),
   "previousStatus": zod.string().nullable(),
-  "nextStatus": zod.enum(['unassigned', 'active', 'suspended', 'maintenance']),
+  "nextStatus": zod.enum(['unassigned', 'setup', 'ready', 'active', 'suspended', 'maintenance', 'closed']),
   "reason": zod.string(),
   "changedBy": zod.string().uuid().nullable(),
   "changedByName": zod.string().nullable(),
@@ -5897,7 +7300,7 @@ export const ListFranchiseLocationProposalsResponse = zod.object({
   "submittedAt": zod.coerce.date(),
   "reviewedAt": zod.coerce.date().nullable(),
   "reviewerName": zod.string().nullable(),
-  "locationStatus": zod.union([zod.literal('unassigned'),zod.literal('active'),zod.literal('suspended'),zod.literal('maintenance'),zod.literal(null)]).nullable(),
+  "locationStatus": zod.union([zod.literal('unassigned'),zod.literal('setup'),zod.literal('ready'),zod.literal('active'),zod.literal('suspended'),zod.literal('maintenance'),zod.literal('closed'),zod.literal(null)]).nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
   "milestones": zod.array(zod.object({
@@ -6180,7 +7583,7 @@ export const UpdateFranchiseLocationProposalResponse = zod.object({
   "submittedAt": zod.coerce.date(),
   "reviewedAt": zod.coerce.date().nullable(),
   "reviewerName": zod.string().nullable(),
-  "locationStatus": zod.union([zod.literal('unassigned'),zod.literal('active'),zod.literal('suspended'),zod.literal('maintenance'),zod.literal(null)]).nullable(),
+  "locationStatus": zod.union([zod.literal('unassigned'),zod.literal('setup'),zod.literal('ready'),zod.literal('active'),zod.literal('suspended'),zod.literal('maintenance'),zod.literal('closed'),zod.literal(null)]).nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
   "milestones": zod.array(zod.object({
@@ -6291,7 +7694,7 @@ export const TransitionFranchiseLocationProposalResponse = zod.object({
   "submittedAt": zod.coerce.date(),
   "reviewedAt": zod.coerce.date().nullable(),
   "reviewerName": zod.string().nullable(),
-  "locationStatus": zod.union([zod.literal('unassigned'),zod.literal('active'),zod.literal('suspended'),zod.literal('maintenance'),zod.literal(null)]).nullable(),
+  "locationStatus": zod.union([zod.literal('unassigned'),zod.literal('setup'),zod.literal('ready'),zod.literal('active'),zod.literal('suspended'),zod.literal('maintenance'),zod.literal('closed'),zod.literal(null)]).nullable(),
   "createdAt": zod.coerce.date(),
   "updatedAt": zod.coerce.date(),
   "milestones": zod.array(zod.object({
@@ -6375,7 +7778,7 @@ export const GetSiteDevelopmentOverviewResponse = zod.object({
   "locationId": zod.string().uuid().nullable(),
   "proposalLocationName": zod.string().nullable(),
   "locationName": zod.string().nullable(),
-  "taskType": zod.enum(['development', 'launch_checklist']),
+  "taskType": zod.enum(['development', 'launch_checklist', 'installation']),
   "code": zod.string(),
   "title": zod.string(),
   "description": zod.string(),
@@ -6431,7 +7834,7 @@ export const ListSiteDevelopmentTasksQueryParams = zod.object({
   "partnerId": zod.coerce.string().uuid().optional(),
   "proposalId": zod.coerce.string().uuid().optional(),
   "locationId": zod.coerce.string().uuid().optional(),
-  "taskType": zod.enum(['development', 'launch_checklist']).optional(),
+  "taskType": zod.enum(['development', 'launch_checklist', 'installation']).optional(),
   "status": zod.enum(['not_started', 'in_progress', 'blocked', 'completed', 'cancelled']).optional(),
   "q": zod.coerce.string().max(listSiteDevelopmentTasksQueryQMax).optional(),
   "limit": zod.coerce.number().min(1).max(listSiteDevelopmentTasksQueryLimitMax).default(listSiteDevelopmentTasksQueryLimitDefault),
@@ -6450,7 +7853,7 @@ export const ListSiteDevelopmentTasksResponse = zod.object({
   "locationId": zod.string().uuid().nullable(),
   "proposalLocationName": zod.string().nullable(),
   "locationName": zod.string().nullable(),
-  "taskType": zod.enum(['development', 'launch_checklist']),
+  "taskType": zod.enum(['development', 'launch_checklist', 'installation']),
   "code": zod.string(),
   "title": zod.string(),
   "description": zod.string(),
@@ -6491,7 +7894,7 @@ export const createSiteDevelopmentTaskBodySortOrderMin = 0;
 export const CreateSiteDevelopmentTaskBody = zod.object({
   "proposalId": zod.string().uuid().nullish(),
   "locationId": zod.string().uuid().nullish(),
-  "taskType": zod.enum(['development', 'launch_checklist']),
+  "taskType": zod.enum(['development', 'launch_checklist', 'installation']),
   "title": zod.string().min(createSiteDevelopmentTaskBodyTitleMin).max(createSiteDevelopmentTaskBodyTitleMax),
   "description": zod.string().max(createSiteDevelopmentTaskBodyDescriptionMax).optional(),
   "status": zod.enum(['not_started', 'in_progress', 'blocked', 'completed', 'cancelled']).optional(),
@@ -6522,7 +7925,7 @@ export const GetSiteDevelopmentTaskResponse = zod.object({
   "locationId": zod.string().uuid().nullable(),
   "proposalLocationName": zod.string().nullable(),
   "locationName": zod.string().nullable(),
-  "taskType": zod.enum(['development', 'launch_checklist']),
+  "taskType": zod.enum(['development', 'launch_checklist', 'installation']),
   "code": zod.string(),
   "title": zod.string(),
   "description": zod.string(),
@@ -6592,7 +7995,7 @@ export const UpdateSiteDevelopmentTaskResponse = zod.object({
   "locationId": zod.string().uuid().nullable(),
   "proposalLocationName": zod.string().nullable(),
   "locationName": zod.string().nullable(),
-  "taskType": zod.enum(['development', 'launch_checklist']),
+  "taskType": zod.enum(['development', 'launch_checklist', 'installation']),
   "code": zod.string(),
   "title": zod.string(),
   "description": zod.string(),
@@ -6636,7 +8039,7 @@ export const InitializeSiteLaunchChecklistResponseItem = zod.object({
   "locationId": zod.string().uuid().nullable(),
   "proposalLocationName": zod.string().nullable(),
   "locationName": zod.string().nullable(),
-  "taskType": zod.enum(['development', 'launch_checklist']),
+  "taskType": zod.enum(['development', 'launch_checklist', 'installation']),
   "code": zod.string(),
   "title": zod.string(),
   "description": zod.string(),
@@ -7663,6 +9066,7 @@ export const listLocationsResponsePlannedOpeningDateRegExp = new RegExp('^\\d{4}
 export const ListLocationsResponseItem = zod.object({
   "id": zod.string().uuid(),
   "partnerId": zod.string().uuid().nullish(),
+  "operatingModel": zod.string().nullish(),
   "brandId": zod.string().uuid().nullish(),
   "provinceId": zod.string().uuid().nullish(),
   "districtId": zod.string().uuid().nullish(),
@@ -7980,7 +9384,7 @@ export const UpdateLocationBody = zod.object({
   "latitude": zod.number().min(updateLocationBodyLatitudeMin).max(updateLocationBodyLatitudeMax).nullish(),
   "longitude": zod.number().min(updateLocationBodyLongitudeMin).max(updateLocationBodyLongitudeMax).nullish(),
   "plannedOpeningDate": zod.string().regex(updateLocationBodyPlannedOpeningDateRegExp).nullish(),
-  "status": zod.enum(['unassigned', 'active', 'suspended', 'maintenance']).optional(),
+  "status": zod.enum(['unassigned', 'setup', 'active', 'suspended', 'maintenance', 'closed']).optional(),
   "statusReason": zod.string().max(updateLocationBodyStatusReasonMax).optional()
 })
 
@@ -8039,6 +9443,7 @@ export const updateLocationResponsePlannedOpeningDateRegExp = new RegExp('^\\d{4
 export const UpdateLocationResponse = zod.object({
   "id": zod.string().uuid(),
   "partnerId": zod.string().uuid().nullish(),
+  "operatingModel": zod.string().nullish(),
   "brandId": zod.string().uuid().nullish(),
   "provinceId": zod.string().uuid().nullish(),
   "districtId": zod.string().uuid().nullish(),
@@ -16546,6 +17951,55 @@ export const DevicePostEventsResponse = zod.object({
   "status": zod.enum(['accepted', 'duplicate', 'rejected']),
   "error": zod.string().nullable()
 }))
+})
+
+
+/**
+ * @summary For the station gateway: devices to reach, with their stored credentials
+ */
+export const DeviceListStationDevicesResponseItem = zod.object({
+  "deviceId": zod.number(),
+  "resourceCode": zod.string(),
+  "deviceTypeCode": zod.string().nullable(),
+  "role": zod.string().nullable(),
+  "safetyCritical": zod.boolean(),
+  "serialNumber": zod.string().nullable(),
+  "protocolCode": zod.string().nullable(),
+  "host": zod.string(),
+  "port": zod.number().nullable(),
+  "path": zod.string(),
+  "username": zod.string(),
+  "password": zod.string().nullable()
+})
+export const DeviceListStationDevicesResponse = zod.array(DeviceListStationDevicesResponseItem)
+
+
+/**
+ * @summary For the station gateway: results of its connection tests
+ */
+export const deviceReportConnectionTestsBodyResultsItemLatencyMsMin = 0;
+export const deviceReportConnectionTestsBodyResultsItemLatencyMsMax = 600000;
+
+export const deviceReportConnectionTestsBodyResultsItemMessageMax = 500;
+
+export const deviceReportConnectionTestsBodyResultsMax = 100;
+
+
+
+export const DeviceReportConnectionTestsBody = zod.object({
+  "results": zod.array(zod.object({
+  "deviceId": zod.number(),
+  "passed": zod.boolean(),
+  "simulated": zod.boolean().optional(),
+  "safetyOk": zod.boolean().nullish(),
+  "latencyMs": zod.number().min(deviceReportConnectionTestsBodyResultsItemLatencyMsMin).max(deviceReportConnectionTestsBodyResultsItemLatencyMsMax).nullish(),
+  "message": zod.string().max(deviceReportConnectionTestsBodyResultsItemMessageMax).optional()
+})).min(1).max(deviceReportConnectionTestsBodyResultsMax)
+})
+
+export const DeviceReportConnectionTestsResponse = zod.object({
+  "accepted": zod.number(),
+  "unknown": zod.array(zod.number())
 })
 
 

@@ -234,6 +234,8 @@ export const locationsTable = pgTable(
     latitude: doublePrecision("latitude"),
     longitude: doublePrecision("longitude"),
     plannedOpeningDate: date("planned_opening_date", { mode: "string" }),
+    /** How the whole station runs. Null for stations opened before this field existed. */
+    operatingModel: text("operating_model"),
     status: text("status").notNull().default("unassigned"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),
@@ -245,7 +247,11 @@ export const locationsTable = pgTable(
     index("locations_province_idx").on(table.provinceId),
     check(
       "locations_status_check",
-      sql`${table.status} in ('unassigned', 'active', 'suspended', 'maintenance')`,
+      sql`${table.status} in ('unassigned', 'setup', 'ready', 'active', 'suspended', 'maintenance', 'closed')`,
+    ),
+    check(
+      "locations_operating_model_check",
+      sql`${table.operatingModel} is null or ${table.operatingModel} in ('self_service', 'automatic', 'hybrid', 'staffed')`,
     ),
     check(
       "locations_development_type_check",

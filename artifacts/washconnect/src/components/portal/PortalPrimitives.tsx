@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertCircle, CheckCircle2, LoaderCircle, X } from "lucide-react";
 import { serverMessage, useGetMe, getGetMeQueryKey, type PortalAuthContext } from "@workspace/api-client-react";
@@ -155,8 +156,8 @@ export function Module({ children }: { children: ReactNode }) {
   return <div className="wc-module mx-auto w-full max-w-[1480px] pb-8">{children}</div>;
 }
 
-export function Panel({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <section className={`rounded-xl border border-[#dce7e5] bg-white shadow-[0_2px_8px_rgba(23,54,57,.035)] ${className}`}>{children}</section>;
+export function Panel({ children, className = "", "data-testid": testId }: { children: ReactNode; className?: string; "data-testid"?: string }) {
+  return <section data-testid={testId} className={`rounded-xl border border-[#dce7e5] bg-white shadow-[0_2px_8px_rgba(23,54,57,.035)] ${className}`}>{children}</section>;
 }
 
 export function StatusTag({ value }: { value: string }) {
@@ -171,7 +172,9 @@ export function StatusTag({ value }: { value: string }) {
     maintenance: "Bảo trì",
     critical: "Nghiêm trọng",
     error: "Lỗi",
-    unassigned: "Chưa phân công",
+    unassigned: "Nháp",
+    setup: "Đang lắp đặt",
+    ready: "Sẵn sàng kích hoạt",
     pending: "Đang chờ",
     warning: "Cảnh báo",
     info: "Thông tin",
@@ -201,7 +204,7 @@ export function StatusTag({ value }: { value: string }) {
     ? "border-[#c3e5d8] bg-[#eef8f2] text-[#237152] before:bg-[#3c9a70]"
     : ["suspended", "maintenance", "critical", "error", "refunded", "rejected"].includes(normalized)
       ? "border-[#efd5cf] bg-[#fff3ef] text-[#a44e3d] before:bg-[#c96b58]"
-      : ["unassigned", "pending", "warning", "terms_missing", "receivable", "partially_refunded", "requested", "approved"].includes(normalized)
+      : ["unassigned", "setup", "ready", "pending", "warning", "terms_missing", "receivable", "partially_refunded", "requested", "approved"].includes(normalized)
         ? "border-[#eadcb4] bg-[#fff9e9] text-[#876a1f] before:bg-[#c39b3c]"
         : "border-[#dce4e2] bg-[#f2f6f4] text-[#627572] before:bg-[#829590]";
   return <span className={`inline-flex items-center gap-1.5 rounded-full border px-2 py-1 text-[10px] font-semibold tracking-[.01em] before:h-1.5 before:w-1.5 before:shrink-0 before:rounded-full ${tone}`}>{labels[normalized] ?? (value || "Không xác định")}</span>;
@@ -290,7 +293,8 @@ export function Dialog({
   onClose: () => void;
   size?: "default" | "wide";
 }) {
-  return (
+  // Rendered on the body, so the page's own stacking order cannot put the sidebar over it.
+  return createPortal(
     <div className="fixed inset-0 z-[100] flex items-end justify-center bg-[#17383a]/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-5" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section className={`max-h-[92dvh] w-full overflow-y-auto rounded-t-2xl border border-[#d6e3e0] bg-white shadow-[0_24px_90px_rgba(13,46,48,.22)] sm:rounded-2xl ${size === "wide" ? "sm:max-w-5xl" : "sm:max-w-xl"}`} role="dialog" aria-modal="true" aria-labelledby="wc-dialog-title">
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-[#e4ece9] bg-white/95 px-4 py-3 backdrop-blur sm:px-5">
@@ -299,7 +303,8 @@ export function Dialog({
         </header>
         <div className="p-4 sm:p-5">{children}</div>
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

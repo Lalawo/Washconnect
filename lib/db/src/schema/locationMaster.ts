@@ -205,7 +205,7 @@ export const locationStatusHistoriesTable = pgTable(
     index("location_status_histories_location_created_idx").on(table.locationId, table.createdAt),
     check(
       "location_status_histories_status_check",
-      sql`${table.nextStatus} in ('unassigned', 'active', 'suspended', 'maintenance')`,
+      sql`${table.nextStatus} in ('unassigned', 'setup', 'ready', 'active', 'suspended', 'maintenance', 'closed')`,
     ),
   ],
 );

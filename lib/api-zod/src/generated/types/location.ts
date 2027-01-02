@@ -14,6 +14,8 @@ export interface Location {
   /** @nullable */
   partnerId?: string | null;
   /** @nullable */
+  operatingModel?: string | null;
+  /** @nullable */
   brandId?: string | null;
   /** @nullable */
   provinceId?: string | null;

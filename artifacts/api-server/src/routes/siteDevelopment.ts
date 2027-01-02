@@ -417,7 +417,7 @@ router.get(
         ));
       const locationConditions = [
         or(
-          eq(locationsTable.status, "unassigned"),
+          inArray(locationsTable.status, ["unassigned", "setup", "ready"]),
           isNotNull(locationsTable.plannedOpeningDate),
           inArray(locationsTable.id, checklistLocationIds),
         )!,
@@ -567,6 +567,10 @@ router.post(
         return;
       }
       const data = parsed.data;
+      if (data.taskType === "installation") {
+        res.status(400).json({ error: "Đầu việc lắp đặt được tạo cùng tài nguyên của trạm." });
+        return;
+      }
       if (!data.proposalId && !data.locationId) {
         res.status(400).json({ error: "Chọn một đề xuất hoặc địa điểm để gắn đầu việc." });
         return;
@@ -737,6 +741,11 @@ router.patch(
         return;
       }
       const data = parsed.data;
+      // Pairing and a real test result move these tasks. Nobody marks an installation as done by hand.
+      if (before.taskType === "installation" && data.status && data.status !== before.status && data.status !== "blocked") {
+        res.status(409).json({ error: "Đầu việc lắp đặt tự hoàn thành khi thiết bị qua kiểm tra. Hãy làm tại mục Lắp đặt thiết bị.", code: "INSTALLATION_TASK_AUTOMATIC" });
+        return;
+      }
       if (data.dueDate && !isValidCalendarDate(data.dueDate)) {
         res.status(400).json({ error: "Ngày hạn hoàn thành không hợp lệ." });
         return;

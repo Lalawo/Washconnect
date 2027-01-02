@@ -14,7 +14,10 @@ export type FranchiseLocationProposalLocationStatus = typeof FranchiseLocationPr
 
 export const FranchiseLocationProposalLocationStatus = {
   unassigned: 'unassigned',
+  setup: 'setup',
+  ready: 'ready',
   active: 'active',
   suspended: 'suspended',
   maintenance: 'maintenance',
+  closed: 'closed',
 } as const;

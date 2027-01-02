@@ -12,4 +12,5 @@ export type SiteDevelopmentTaskTaskType = typeof SiteDevelopmentTaskTaskType[key
 export const SiteDevelopmentTaskTaskType = {
   development: 'development',
   launch_checklist: 'launch_checklist',
+  installation: 'installation',
 } as const;

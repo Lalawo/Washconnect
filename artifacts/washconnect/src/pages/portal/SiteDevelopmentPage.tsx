@@ -74,7 +74,7 @@ function TaskModal({ task, proposals, locations, pending, onClose, onCreate, onU
   locations: Array<{ id: string; locationName: string; partnerName?: string | null }>;
   pending: boolean; onClose: () => void; onCreate: (data: SiteDevelopmentTaskInput) => void; onUpdate: (data: SiteDevelopmentTaskUpdate) => void;
 }) {
-  const [type, setType] = useState<"development" | "launch_checklist">(task?.taskType ?? "development");
+  const [type, setType] = useState<"development" | "launch_checklist" | "installation">(task?.taskType ?? "development");
   const [proposalId, setProposalId] = useState(task?.proposalId ?? "");
   const [locationId, setLocationId] = useState(task?.locationId ?? "");
   const [title, setTitle] = useState(task?.title ?? "");
@@ -144,7 +144,7 @@ export default function SiteDevelopmentPage() {
   const locationsQuery = useListLocations({ query: { queryKey: getListLocationsQueryKey(), enabled: canManage } });
   const taskParams = useMemo(() => ({
     ...(q.trim() ? { q: q.trim() } : {}), ...(status ? { status: status as "not_started" | "in_progress" | "blocked" | "completed" | "cancelled" } : {}),
-    ...(taskType ? { taskType: taskType as "development" | "launch_checklist" } : {}),
+    ...(taskType ? { taskType: taskType as "development" | "launch_checklist" | "installation" } : {}),
     ...(view === "tasks" && taskLocationId ? { locationId: taskLocationId } : {}),
     ...(view === "launch" ? { taskType: "launch_checklist" as const, ...(launchLocationId ? { locationId: launchLocationId } : {}) } : {}),
     limit: 50, offset,
@@ -260,7 +260,7 @@ export default function SiteDevelopmentPage() {
             <div className="flex flex-col gap-2 border-b border-[#e7eeea] bg-[#fafcf9] p-3 sm:flex-row sm:items-center">
               <label className="relative flex min-w-0 flex-1 items-center"><Search size={14} className="absolute left-3 text-[#82958d]" /><input value={q} onChange={e => { setQ(e.target.value); setOffset(0); }} className={`${textInputClass()} pl-9`} placeholder="Tìm tên, mô tả hoặc mã công việc" aria-label="Tìm công việc" data-testid="input-search-development-task" /></label>
               <label className="flex items-center gap-1.5 text-[#81928a]"><SlidersHorizontal size={13} /><select value={status} onChange={e => { setStatus(e.target.value); setOffset(0); }} className={`${textInputClass()} sm:w-40`} aria-label="Lọc trạng thái công việc" data-testid="select-development-task-status"><option value="">Mọi trạng thái</option>{taskStatuses.map(value => <option key={value} value={value}>{statusLabels[value]}</option>)}</select></label>
-              <select value={taskType} onChange={e => { setTaskType(e.target.value); setOffset(0); }} className={`${textInputClass()} sm:w-44`} aria-label="Lọc loại công việc" data-testid="select-development-task-type"><option value="">Mọi loại</option><option value="development">Phát triển</option><option value="launch_checklist">Checklist khai trương</option></select>
+              <select value={taskType} onChange={e => { setTaskType(e.target.value); setOffset(0); }} className={`${textInputClass()} sm:w-44`} aria-label="Lọc loại công việc" data-testid="select-development-task-type"><option value="">Mọi loại</option><option value="development">Phát triển</option><option value="installation">Lắp đặt</option><option value="launch_checklist">Checklist khai trương</option></select>
             </div>
             {tasks.isLoading ? <Skeleton /> : tasks.isError ? <QueryState loading={false} error={tasks.error} schemaRetry={schemaRetry} onRetry={() => void tasks.refetch()} /> : listTasks.length ? <div className="grid lg:grid-cols-[minmax(0,1.08fr)_minmax(300px,.92fr)]">
               <div className="divide-y divide-[#edf2ee]" data-testid="development-task-list">{listTasks.map(task => <button key={task.id} type="button" onClick={() => setSelectedTask(task)} className={`w-full px-4 py-3 text-left transition hover:bg-[#f7faf7] ${selectedTask?.id === task.id ? "bg-[#f1f8f3] shadow-[inset_3px_0_#4b9b80]" : ""}`} data-testid={`button-select-development-task-${task.id}`}><div className="flex items-start gap-3"><span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#edf5f0] text-[#548675]"><ClipboardCheck size={14} /></span><span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><b className="truncate text-[11px] font-semibold text-[#3c5753]">{task.title}</b><Badge value={task.status} /></span><small className="mt-1 block truncate text-[9px] text-[#82928b]">{task.code} · {task.proposalLocationName || task.locationName || "Chưa gắn địa điểm"}</small><small className="mt-1 block text-[9px] text-[#96a29b]">{task.assignedToName || "Chưa phân công"} · hạn {formatDate(task.dueDate)}</small></span><span className={`mt-1 h-2 w-2 shrink-0 rounded-full ${task.priority === "urgent" || task.priority === "high" ? "bg-[#c47b58]" : task.priority === "normal" ? "bg-[#88a991]" : "bg-[#b7c4bd]"}`} title={`Ưu tiên ${priorityLabels[task.priority]}`} /></div></button>)}

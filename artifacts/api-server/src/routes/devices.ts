@@ -135,13 +135,13 @@ async function recordDeviceAudit(
 async function catalogModel(code: string | null | undefined, held: string | null = null) {
   if (!code) return { values: {} };
   const [found] = await db.select({
-    model: deviceModelsTable.name, status: deviceModelsTable.status, deviceType: deviceTypesTable.name, manufacturer: equipmentManufacturersTable.name,
+    model: deviceModelsTable.name, status: deviceModelsTable.status, deviceType: deviceTypesTable.name, deviceTypeCode: deviceTypesTable.code, manufacturer: equipmentManufacturersTable.name,
   }).from(deviceModelsTable)
     .innerJoin(deviceTypesTable, eq(deviceTypesTable.code, deviceModelsTable.deviceTypeCode))
     .innerJoin(equipmentManufacturersTable, eq(equipmentManufacturersTable.code, deviceModelsTable.manufacturerCode))
     .where(eq(deviceModelsTable.code, code)).limit(1);
   if (!found || (found.status !== "active" && code !== held)) return { error: "Mẫu thiết bị không tồn tại hoặc đã ngừng dùng." };
-  return { values: { deviceType: found.deviceType, manufacturer: found.manufacturer, model: found.model } };
+  return { values: { deviceType: found.deviceType, deviceTypeCode: found.deviceTypeCode, manufacturer: found.manufacturer, model: found.model } };
 }
 
 const auditedDeviceFields = ["boxId", "deviceModelCode", "deviceType", "iotTopic", "status", "manufacturer", "model", "serialNumber", "firmwareVersion", "installedAt"] as const;

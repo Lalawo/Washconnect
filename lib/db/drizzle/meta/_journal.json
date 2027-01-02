@@ -239,6 +239,13 @@
       "when": 1798883712378,
       "tag": "0033_business_models_partner_rights",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798884654554,
+      "tag": "0034_station_resources",
+      "breakpoints": true
     }
   ]
 }

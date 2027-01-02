@@ -19,6 +19,8 @@ import {
   partnerWashModelPermissionsTable,
   siteAddressesTable,
   siteBayWashModelsTable,
+  deviceRequirementAssignmentsTable, resourceValidationRecordsTable, siteDevelopmentTaskEventsTable, siteDevelopmentTasksTable, stationResourceChangeRequestsTable,
+  stationResourceGenerationsTable, stationResourceItemsTable, washMachinesTable,
   siteConfigurationTemplateApplicationsTable,
   siteSetupProgressTable,
   siteWashModelVehicleTypesTable,
@@ -58,7 +60,7 @@ async function deleteSite(tx: Tx, id: string): Promise<Deleted> {
   if (!site) throw new Blocked("Không tìm thấy trạm.");
   const [opened] = await tx.select({ total: count() }).from(locationStatusHistoriesTable)
     .where(and(eq(locationStatusHistoriesTable.locationId, id), eq(locationStatusHistoriesTable.nextStatus, "active")));
-  if (site.status !== "unassigned" || opened!.total) {
+  if (!["unassigned", "setup", "ready"].includes(site.status) || opened!.total) {
     throw new Blocked("Trạm đã hoặc đang hoạt động; chỉ xoá được trạm chưa khai trương.");
   }
   await refuseIfAccountsLinked(tx, "LOCATION", id);
@@ -83,6 +85,19 @@ async function deleteSite(tx: Tx, id: string): Promise<Deleted> {
     exists (select 1 from anpr_review_decisions where location_id = ${id})
     or exists (select 1 from vehicle_recognition_results where location_id = ${id}) as used`);
   if ((recognition.rows[0] as { used: boolean }).used) throw new Blocked(IN_USE);
+
+  // Generated resources go with a station that never opened. A station with paired devices was refused above.
+  const items = tx.select({ id: stationResourceItemsTable.id }).from(stationResourceItemsTable).where(eq(stationResourceItemsTable.locationId, id));
+  await tx.delete(deviceRequirementAssignmentsTable).where(inArray(deviceRequirementAssignmentsTable.itemId, items));
+  await tx.delete(resourceValidationRecordsTable).where(eq(resourceValidationRecordsTable.locationId, id));
+  await tx.delete(stationResourceItemsTable).where(eq(stationResourceItemsTable.locationId, id));
+  await tx.delete(stationResourceGenerationsTable).where(eq(stationResourceGenerationsTable.locationId, id));
+  await tx.delete(stationResourceChangeRequestsTable).where(eq(stationResourceChangeRequestsTable.locationId, id));
+  await tx.delete(washMachinesTable).where(eq(washMachinesTable.locationId, id));
+  const tasks = tx.select({ id: siteDevelopmentTasksTable.id }).from(siteDevelopmentTasksTable)
+    .where(and(eq(siteDevelopmentTasksTable.locationId, id), eq(siteDevelopmentTasksTable.taskType, "installation")));
+  await tx.delete(siteDevelopmentTaskEventsTable).where(inArray(siteDevelopmentTaskEventsTable.taskId, tasks));
+  await tx.delete(siteDevelopmentTasksTable).where(inArray(siteDevelopmentTasksTable.id, tasks));
 
   const bays = tx.select({ id: locationBaysTable.id }).from(locationBaysTable).where(eq(locationBaysTable.locationId, id));
   const models = tx.select({ id: locationWashModelsTable.id }).from(locationWashModelsTable).where(eq(locationWashModelsTable.locationId, id));

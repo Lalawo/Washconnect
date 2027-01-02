@@ -5,7 +5,7 @@ import { Link, Redirect, Route, Router as WouterRouter, Switch, useLocation } fr
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import StaffShell from "@/components/layout/StaffShell";
-import { StaffDevicesPage, StaffIncidentsPage, StaffKioskPage, StaffOperationsPage, StaffSupportPage, StaffTechnicianPage } from "@/pages/staff-portal";
+import { StaffDevicesPage, StaffIncidentsPage, StaffInstallationPage, StaffKioskPage, StaffOperationsPage, StaffSupportPage, StaffTechnicianPage } from "@/pages/staff-portal";
 import { StaffCashPage, StaffCustomersPage, StaffModuleStatusPage } from "@/pages/staff-portal/StaffModulePages";
 import CustomerPortal from "@/pages/customer-portal";
 import BusinessPortal from "@/pages/business-portal";
@@ -155,6 +155,7 @@ function ClerkProviderWithRoutes() {
           <Route path="/staff/operations"><StaffGate permission="operations.read"><StaffTechnicianPage view="operations" /></StaffGate></Route>
           <Route path="/staff/technician"><StaffGate permission="operations.read"><StaffTechnicianPage view="operations" /></StaffGate></Route>
           <Route path="/staff/devices"><StaffGate permission="devices.read"><StaffDevicesPage /></StaffGate></Route>
+          <Route path="/staff/installation"><StaffGate permission="devices.read"><StaffInstallationPage /></StaffGate></Route>
           <Route path="/staff/quality-control"><StaffGate permission="operations.read"><StaffOperationsPage view="quality" /></StaffGate></Route>
           <Route path="/staff/handover"><StaffGate permission="operations.read"><StaffOperationsPage view="handover" /></StaffGate></Route>
           <Route path="/staff/customers"><StaffGate permission="customers.read"><StaffCustomersPage /></StaffGate></Route>

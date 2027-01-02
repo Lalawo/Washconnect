@@ -79,7 +79,8 @@ const adminNavigation: NavigationSection[] = [
   { title: "Phát triển trạm", description: "Đề xuất, tiến độ, phê duyệt và trạng thái địa điểm.", items: [
     menuItem("Tổng quan phát triển", "/site-development?view=overview", LayoutDashboard),
     menuItem("Danh sách trạm", "/locations", MapPinned),
-    menuItem("Thêm trạm", "/locations?create=1", FilePlus2),
+    menuItem("Thêm trạm", "/stations/new", FilePlus2),
+    menuItem("Tài nguyên và lắp đặt", "/station-resources", Cpu),
     menuItem("Hồ sơ trạm 360", "/site-360", Building2),
     menuItem("Duyệt địa điểm", "/franchise/location-proposals", ShieldCheck),
     menuItem("Trạng thái và lịch sử", "/locations?view=status", History),
@@ -92,6 +93,7 @@ const adminNavigation: NavigationSection[] = [
     menuItem("Loại khoang", "/configuration/bay-types", Building2),
     menuItem("Danh mục thiết bị", "/configuration/device-catalog", Cpu),
     menuItem("Danh mục máy rửa", "/configuration/machine-catalog", Cpu),
+    menuItem("Cấu hình tài nguyên", "/configuration/resource-profiles", Layers3),
     menuItem("Thiết bị theo mô hình", "/configuration/equipment", Cpu),
     menuItem("Dịch vụ", "/configuration/services/details", Tags),
     menuItem("Chương trình", "/configuration/programs-packages/programs", Tags),
@@ -150,6 +152,7 @@ const partnerNavigation: NavigationSection[] = [
   { title: "Trạm của tôi", description: "Thông tin, dịch vụ, giá và nhân sự của từng trạm.", items: [
     menuItem("Danh sách trạm", "/locations", MapPinned),
     menuItem("Hồ sơ trạm 360", "/site-360", Building2),
+    menuItem("Tài nguyên và lắp đặt", "/station-resources", Cpu),
     menuItem("Cài đặt trạm", "/location-setup", Settings2),
     menuItem("Dịch vụ", "/services-pricing", Tags),
     menuItem("Giá dịch vụ", "/location-setup?tab=pricing", Banknote),

@@ -44,9 +44,12 @@ import {
   DeviceCreateVisitBody,
   DeviceHeartbeatBody,
   DevicePostEventsBody,
+  DeviceReportConnectionTestsBody,
 } from "@workspace/api-zod";
 import { bankLabel, readBankQr, transferContentForVisit, vietQrImageUrl, vietQrPayload, type BankQrConfig } from "../lib/bankQr";
 import { parseDeviceToken, secretMatches } from "../lib/deviceTokens";
+import { decryptDeviceSecret } from "../lib/deviceSecrets";
+import { gatewayStation, recordConnectionTest, stationResources } from "../lib/stationResources";
 import { siteCanOperate } from "../lib/siteLaunchApproval";
 import { syncSiteOperationServices } from "../lib/siteOperationServices";
 import { applyCashInserted, applyIncomingPayment, creditUnusedCash } from "../lib/kioskPayments";
@@ -1951,6 +1954,40 @@ deviceRouter.get("/commands", async (_req, res): Promise<void> => {
     return rows.map((row) => row.status === "queued" ? { ...row, status: "sent", sentAt: now } : row);
   });
   res.json({ commands: commands.map(commandView) });
+});
+
+// The gateway is the only device that reaches the other devices of its station, so it gets their addresses and passwords.
+deviceRouter.get("/station/devices", async (_req, res): Promise<void> => {
+  const locationId = await gatewayStation(db, currentDevice(res).id);
+  if (!locationId) { fail(res, 403, "NOT_A_GATEWAY", "Thiết bị này không phải gateway của trạm."); return; }
+  const { items } = await stationResources(db, locationId);
+  res.setHeader("Cache-Control", "no-store");
+  res.json(items.flatMap(({ item, paired }) => item.status === "active" && paired && paired.device.id !== currentDevice(res).id ? [{
+    deviceId: paired.device.id, resourceCode: item.resourceCode, deviceTypeCode: item.deviceTypeCode, role: item.role, safetyCritical: item.safetyCritical, serialNumber: paired.device.serialNumber,
+    protocolCode: paired.connection?.protocolCode ?? null, host: paired.connection?.host ?? "", port: paired.connection?.port ?? null, path: paired.connection?.path ?? "", username: paired.connection?.username ?? "",
+    password: paired.connection?.secretCiphertext ? decryptDeviceSecret(paired.device.id, paired.connection.secretCiphertext) : null,
+  }] : []));
+});
+
+deviceRouter.post("/station/connection-tests", async (req, res): Promise<void> => {
+  const parsed = DeviceReportConnectionTestsBody.safeParse(req.body);
+  if (!parsed.success) { fail(res, 400, "INVALID_BODY", parsed.error.message); return; }
+  const gateway = currentDevice(res), locationId = await gatewayStation(db, gateway.id);
+  if (!locationId) { fail(res, 403, "NOT_A_GATEWAY", "Thiết bị này không phải gateway của trạm."); return; }
+  const { items } = await stationResources(db, locationId);
+  const unknown: number[] = [];
+  await db.transaction(async (tx) => {
+    for (const result of parsed.data.results) {
+      const found = items.find(({ item, paired }) => item.status === "active" && paired?.device.id === result.deviceId);
+      if (!found) { unknown.push(result.deviceId); continue; }
+      await recordConnectionTest(tx, found.item, {
+        deviceId: result.deviceId, source: result.simulated ? "simulator" : "gateway", passed: result.passed, safetyOk: result.safetyOk ?? null, latencyMs: result.latencyMs ?? null,
+        message: result.message ?? "", reportedByDeviceId: gateway.id,
+      });
+      if (!result.simulated) await tx.update(devicesTable).set(result.passed ? { status: "online", lastOnline: new Date() } : { status: "offline" }).where(eq(devicesTable.id, result.deviceId));
+    }
+  });
+  res.json({ accepted: parsed.data.results.length - unknown.length, unknown });
 });
 
 const ACK_TRANSITIONS: Record<string, string[]> = {

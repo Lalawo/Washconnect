@@ -32,6 +32,16 @@ const AUDIT_ACTIONS = [
   { value: "create", label: "Tạo mới" },
   { value: "update", label: "Cập nhật" },
   { value: "delete", label: "Xóa" },
+  { value: "approve", label: "Duyệt" },
+  { value: "retire", label: "Ngừng dùng" },
+  { value: "generate", label: "Sinh tài nguyên" },
+  { value: "validate", label: "Nghiệm thu lắp đặt" },
+  { value: "pair", label: "Ghép thiết bị" },
+  { value: "unpair", label: "Gỡ thiết bị" },
+  { value: "submit", label: "Gửi yêu cầu" },
+  { value: "apply", label: "Áp dụng thay đổi" },
+  { value: "reject", label: "Từ chối" },
+  { value: "cancel", label: "Rút yêu cầu" },
   { value: "role_assigned", label: "Gán vai trò" },
   { value: "role_revoked", label: "Thu hồi vai trò" },
   { value: "scope_revoked", label: "Thu hồi phạm vi" },
@@ -66,6 +76,11 @@ const AUDIT_ENTITIES = [
   { value: "vehicle_type_profile", label: "Loại xe" },
   { value: "platform_wash_model", label: "Mô hình rửa" },
   { value: "system_setting", label: "Cấu hình hệ thống" },
+  { value: "resource_profile", label: "Cấu hình tài nguyên" },
+  { value: "station_resources", label: "Tài nguyên trạm" },
+  { value: "station_resource_change", label: "Yêu cầu thay đổi tài nguyên" },
+  { value: "station_device", label: "Thiết bị lắp tại trạm" },
+  { value: "wash_machine", label: "Máy rửa" },
 ];
 
 const DUPLICATE_AUDIT_LABELS: Record<string, string> = {
