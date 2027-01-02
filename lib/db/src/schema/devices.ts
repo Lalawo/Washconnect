@@ -2,7 +2,7 @@ import { pgTable, text, serial, timestamp, integer, numeric, boolean, jsonb, ind
 import { sql } from "drizzle-orm";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod/v4";
-import { deviceModelsTable } from "./masterCatalog";
+import { deviceModelsTable, deviceTypesTable } from "./masterCatalog";
 
 export const devicesTable = pgTable("devices", {
   id: serial("id").primaryKey(),
@@ -17,6 +17,8 @@ export const devicesTable = pgTable("devices", {
   flowRate: numeric("flow_rate", { precision: 6, scale: 2 }),
   manufacturer: text("manufacturer").notNull().default(""),
   model: text("model").notNull().default(""),
+  /** Catalog type of the device. Empty for devices registered with free text before the catalog existed. */
+  deviceTypeCode: text("device_type_code").references(() => deviceTypesTable.code, { onDelete: "restrict" }),
   deviceModelCode: text("device_model_code").references(() => deviceModelsTable.code, { onDelete: "restrict" }),
   serialNumber: text("serial_number"),
   firmwareVersion: text("firmware_version").notNull().default(""),

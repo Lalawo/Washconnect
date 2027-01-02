@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { and, asc, desc, eq, inArray, isNull, lte, gte, or } from "drizzle-orm";
 import {
@@ -11,6 +10,7 @@ import {
   userRoleAssignmentsTable, rolesTable, platformWashModelsTable,
   washModelBayRequirementsTable,
 } from "@workspace/db";
+import { launchFingerprint } from "./launchFingerprint";
 import { standardLaunchChecklist } from "./siteDevelopmentPolicy";
 
 type Reader = Pick<typeof db, "select">;
@@ -182,17 +182,15 @@ export async function siteLaunchState(locationId: string, reader: Reader = db) {
     { code: "safety", title: "An toàn thiết bị", passed: bays.length > 0 && complete("bays_equipment"),
       detail: "Xác nhận an toàn khoang, thiết bị và mặt bằng trong checklist nghiệm thu." },
   ];
-  // Review the complete master profile, including legal/premises and coordinates.
   // Activation itself and bookkeeping timestamps must not invalidate the signature.
-  const { status: _status, createdAt: _createdAt, updatedAt: _updatedAt, ...reviewedProfile } = location;
   const fingerprintInput = {
-    profile: reviewedProfile,
+    profile: location,
     tasks, models, services, prices: appliedPrices, hours, bays, methods, staff, workflows, qcTemplates,
   };
   const latest = history[0]?.event;
   const action = latest?.action;
   const status = action === "approved" ? "approved" : action === "submitted" ? "submitted" : action === "returned" ? "returned" : "not_submitted";
-  const legacyFingerprint = createHash("sha256").update(JSON.stringify(fingerprintInput)).digest("hex");
+  const legacyFingerprint = launchFingerprint(fingerprintInput);
   const legacyApproval = location.status === "active" &&
     status === "approved" &&
     latest?.afterData?.fingerprint === legacyFingerprint;
@@ -200,10 +198,10 @@ export async function siteLaunchState(locationId: string, reader: Reader = db) {
     assignmentId: item.assignmentId,
     vehicleTypeCode: item.vehicleTypeCode,
   }));
-  const fingerprint = createHash("sha256").update(JSON.stringify({
-    ...fingerprintInput,
+  const fingerprint = launchFingerprint(fingerprintInput, {
     ...(vehicleTypesForFingerprint.length ? { vehicleTypes: vehicleTypesForFingerprint } : {}),
-  })).digest("hex");
+    ...(location.operatingModel ? { operatingModel: location.operatingModel } : {}),
+  });
   if (!vehicleTypesForFingerprint.length && legacyApproval) {
     checks.find((check) => check.code === "vehicle_types")!.passed = true;
     checks.find((check) => check.code === "vehicle_types")!.detail =

@@ -56,7 +56,7 @@ export const siteDevelopmentTasksTable = pgTable(
     ),
     check(
       "site_development_tasks_type_check",
-      sql`${table.taskType} in ('development', 'launch_checklist')`,
+      sql`${table.taskType} in ('development', 'launch_checklist', 'installation')`,
     ),
     check(
       "site_development_tasks_status_check",

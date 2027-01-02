@@ -48,3 +48,4 @@ export * from "./washWorkflow";
 export * from "./masterCatalog";
 export * from "./businessModels";
 export * from "./partnerRights";
+export * from "./stationResources";
