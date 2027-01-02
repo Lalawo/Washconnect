@@ -5,7 +5,8 @@ import { Module, PageHeading, Panel } from "@/components/portal/PortalPrimitives
 import { ProcessStepsMasterPage } from "./ProcessStepsMasterPage";
 import PaymentConfigurationPage from "./PaymentConfigurationPage";
 import PackagesPage from "./PackagesPage";
-import { BrandsPage } from "./BrandsPage";
+import { MasterCatalogPage } from "./MasterCatalogPage";
+import { WorkflowQcPage } from "./WashCatalogPages";
 import { PartnerModelPermissionsPage, WashModelListPage, WashModelsRoute } from "./WashModelMaster";
 import ServiceConfigurationPage from "./ServiceConfigurationPage";
 import PackageItemsPage from "./PackageItemsPage";
@@ -18,10 +19,6 @@ export { PartnerModelPermissionsPage, WashModelListPage, WashModelsRoute };
 
 /** Roadmap phase of each page that has no data yet; a page missing here is not planned in the roadmap. */
 const plannedPhase: Record<string, string> = {
-  categories: "Phase 02 (danh mục chuẩn)",
-  models: "Phase 02 (danh mục chuẩn)",
-  "workflow-templates": "Phase 02 (danh mục chuẩn)",
-  "checklist-templates": "Phase 02 (danh mục chuẩn)",
   "bay-configuration": "Phase 05 (tài nguyên trạm)",
   "queue-rules": "Phase 08 (đơn hàng và vận hành)",
   "booking-types": "Phase 08 (đơn hàng và vận hành)",
@@ -48,14 +45,15 @@ export function ConfigurationModulePage({ category, slug }: { category: string; 
   if (category === "programs-packages" && slug === "assignments") return <PackageAssignmentsPage />;
   if (category === "programs-packages" && slug === "expiry") return <PackageExpiryPage />;
   if (category === "programs-packages" && slug === "redemption-rules") return <PackagesPage initialTab="vouchers" />;
-  if (category === "vehicle-configuration" && slug === "brands") return <BrandsPage />;
+  if (category === "vehicle-configuration" && slug === "categories") return <MasterCatalogPage page="vehicles" />;
+  if (category === "vehicle-configuration" && ["brands", "models"].includes(slug)) return <MasterCatalogPage key={slug} page="brands" initial={slug === "models" ? 1 : 0} />;
+  if (category === "operations-configuration" && ["workflow-templates", "checklist-templates"].includes(slug)) return <WorkflowQcPage />;
   if (category === "vehicle-configuration" && slug === "types") return <VehicleTypesPage />;
   if (category === "system-configuration" && slug === "payment-methods") return <PaymentConfigurationPage />;
 
   const categoryLabel = configurationMenuGroups.find((group) => group.id === category)?.label ?? category;
   const phase = plannedPhase[slug];
   const relatedHref = slug === "bay-configuration" ? "/configuration/bay-types"
-    : ["workflow-templates", "checklist-templates"].includes(slug) ? "/configuration/workflow-qc"
     : category === "service-pricing" ? "/service-catalog"
     : category === "programs-packages" ? "/configuration/programs-packages/packages"
       : category === "vehicle-configuration" ? "/vehicles"

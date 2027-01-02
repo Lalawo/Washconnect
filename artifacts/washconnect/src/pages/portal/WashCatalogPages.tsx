@@ -77,7 +77,7 @@ export function EquipmentMasterPage() {
       .sort((a, b) => a.name.localeCompare(b.name, "vi"));
   }, [models, search]);
   return <Module>
-    <PageHeading eyebrow="Cấu hình rửa xe" title="Danh mục thiết bị" description="Thiết bị chuẩn mà từng Wash Model yêu cầu. Máy thực tế lắp tại trạm được quản lý ở mục Thiết bị."
+    <PageHeading eyebrow="Cấu hình rửa xe" title="Thiết bị theo mô hình" description="Thiết bị mà từng Wash Model yêu cầu. Máy thực tế lắp tại trạm được quản lý ở mục Thiết bị."
       action={<Link href="/devices" className="inline-flex min-h-10 items-center gap-2 rounded-lg border border-[#cbded2] bg-white px-3 text-xs font-semibold text-[#3b7166] hover:bg-[#f1f8f4]"><Cpu size={15} />Thiết bị lắp tại trạm</Link>} />
     <Panel className="overflow-hidden">
       <div className="flex items-center justify-between gap-3 border-b border-[#e4ece9] px-4 py-3"><p className="text-xs text-[#6f8580]">{rows.length} loại thiết bị</p><label className="relative w-full max-w-xs"><Search className="absolute left-3 top-2.5 h-4 w-4 text-[#8ba09d]" /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Tìm mã hoặc tên thiết bị" className="min-h-9 w-full rounded-lg border border-[#d5e2da] pl-9 pr-3 text-xs" /></label></div>

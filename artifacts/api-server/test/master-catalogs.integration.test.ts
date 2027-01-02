@@ -173,6 +173,7 @@ test("a group of wash models is approved but no station or partner can take it",
   assert.equal((await call(`${models}/${groupCode}/approve`, "POST")).status, 200);
   const [variant] = await db.select().from(washModelsTable).where(eq(washModelsTable.platformModelCode, groupCode));
   assert.equal(variant!.status, "suspended", "station pickers only offer active variants");
+  assert.ok(!((await call("/v1/franchise/available-wash-models")).body as unknown as Json[]).some((item) => item.platformModelCode === groupCode));
   assert.notEqual((await call(`/v1/tenancy/partners/${partnerId}/wash-model-permissions`, "POST", { platformModelCode: groupCode, validFrom: "2026-01-01" })).status, 201);
 });
 

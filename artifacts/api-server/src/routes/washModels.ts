@@ -1201,6 +1201,7 @@ router.get(
         .where(and(
           eq(platformWashModelsTable.status, "active"),
           eq(platformWashModelsTable.approvalStatus, "approved"),
+          eq(platformWashModelsTable.isSelectable, true),
         ))
         .orderBy(asc(platformWashModelsTable.modelCode));
       if (context.isPlatformAdmin) {

@@ -85,8 +85,12 @@ const adminNavigation: NavigationSection[] = [
   { title: "Cấu hình rửa xe", description: "Mô hình, loại xe, thiết bị, dịch vụ, giá và quy trình rửa.", items: [
     menuItem("Mô hình rửa", "/configuration/wash-models", Droplets),
     menuItem("Loại xe", "/configuration/vehicle-configuration/types", CarFront),
+    menuItem("Nhóm xe và nhận diện", "/configuration/vehicle-configuration/categories", CarFront),
+    menuItem("Hãng và mẫu xe", "/configuration/vehicle-configuration/brands", CarFront),
     menuItem("Loại khoang", "/configuration/bay-types", Building2),
-    menuItem("Danh mục thiết bị", "/configuration/equipment", Cpu),
+    menuItem("Danh mục thiết bị", "/configuration/device-catalog", Cpu),
+    menuItem("Danh mục máy rửa", "/configuration/machine-catalog", Cpu),
+    menuItem("Thiết bị theo mô hình", "/configuration/equipment", Cpu),
     menuItem("Dịch vụ", "/configuration/services/details", Tags),
     menuItem("Chương trình", "/configuration/programs-packages/programs", Tags),
     menuItem("Gói dịch vụ", "/configuration/programs-packages/packages", Layers3),

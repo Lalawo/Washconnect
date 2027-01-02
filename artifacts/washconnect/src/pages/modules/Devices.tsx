@@ -6,7 +6,9 @@ import {
   getListDeviceEventsQueryKey,
   getListDeviceMaintenanceQueryKey,
   getListDevicesQueryKey,
+  getListMasterCatalogItemsQueryKey,
   useCreateDevice,
+  useListMasterCatalogItems,
   useCreateDeviceMaintenance,
   useGetDeviceTelemetry,
   useGetMe,
@@ -39,6 +41,7 @@ import { Activity, CalendarClock, Cpu, Search, Settings2, Wrench } from "lucide-
 
 type DeviceScope = "all" | "self_service" | "automatic";
 type DeviceDraft = {
+  deviceModelCode: string;
   branchId: string;
   boxId: string;
   deviceType: string;
@@ -63,6 +66,7 @@ const scopeLabel: Record<DeviceScope, string> = {
 };
 
 const emptyDeviceDraft: DeviceDraft = {
+  deviceModelCode: "",
   branchId: "",
   boxId: "",
   deviceType: "",
@@ -115,6 +119,23 @@ export default function DeviceInventory({ scope = "all" }: { scope?: DeviceScope
   const maintenanceQuery = useListDeviceMaintenance(maintenanceParams, {
     query: { queryKey: getListDeviceMaintenanceQueryKey(maintenanceParams), refetchInterval: 60000 },
   });
+  const catalog = (key: "device-models" | "device-types" | "manufacturers") => ({ query: { queryKey: getListMasterCatalogItemsQueryKey(key), enabled: showDeviceForm, retry: false } });
+  const modelsQuery = useListMasterCatalogItems("device-models", catalog("device-models"));
+  const typesQuery = useListMasterCatalogItems("device-types", catalog("device-types"));
+  const makersQuery = useListMasterCatalogItems("manufacturers", catalog("manufacturers"));
+  const deviceModels = (modelsQuery.data ?? []).filter((item) => item.status === "active" || item.code === deviceDraft.deviceModelCode);
+  const chooseDeviceModel = (code: string) => {
+    const model = deviceModels.find((item) => item.code === code);
+    setDeviceDraft({
+      ...deviceDraft,
+      deviceModelCode: code,
+      ...(model ? {
+        model: model.name,
+        deviceType: typesQuery.data?.find((item) => item.code === model.attributes.deviceTypeCode)?.name ?? deviceDraft.deviceType,
+        manufacturer: makersQuery.data?.find((item) => item.code === model.attributes.manufacturerCode)?.name ?? deviceDraft.manufacturer,
+      } : {}),
+    });
+  };
   const createDevice = useCreateDevice();
   const updateDevice = useUpdateDevice();
   const restartMutation = useRestartDevice();
@@ -171,6 +192,7 @@ export default function DeviceInventory({ scope = "all" }: { scope?: DeviceScope
     setDeviceDraft({
       branchId: String(device.branchId ?? ""),
       boxId: device.boxId == null ? "" : String(device.boxId),
+      deviceModelCode: device.deviceModelCode ?? "",
       deviceType: device.deviceType,
       iotTopic: device.iotTopic,
       manufacturer: device.manufacturer ?? "",
@@ -189,6 +211,7 @@ export default function DeviceInventory({ scope = "all" }: { scope?: DeviceScope
     const installedAt = deviceDraft.installedAt ? new Date(deviceDraft.installedAt).toISOString() : null;
     const base = {
       boxId: deviceDraft.boxId ? Number(deviceDraft.boxId) : null,
+      deviceModelCode: deviceDraft.deviceModelCode || null,
       deviceType: deviceDraft.deviceType.trim(),
       iotTopic: deviceDraft.iotTopic.trim(),
       manufacturer: deviceDraft.manufacturer.trim(),
@@ -339,11 +362,16 @@ export default function DeviceInventory({ scope = "all" }: { scope?: DeviceScope
                   <option value="">Chọn địa điểm</option>{branches.map((branch) => <option key={branch.id} value={branch.id}>{branch.name}</option>)}
                 </select>
               </label>}
-              <label className="space-y-1 text-xs font-medium text-slate-600">Loại thiết bị<Input required maxLength={100} value={deviceDraft.deviceType} onChange={(event) => setDeviceDraft({ ...deviceDraft, deviceType: event.target.value })} placeholder="Bộ điều khiển áp lực" /></label>
+              {deviceModels.length > 0 && <label className="space-y-1 text-xs font-medium text-slate-600">Mẫu trong danh mục
+                <select value={deviceDraft.deviceModelCode} onChange={(event) => chooseDeviceModel(event.target.value)} className="h-9 w-full rounded-md border border-slate-200 bg-white px-2.5 text-sm" data-testid="select-device-model">
+                  <option value="">Tự nhập thông tin</option>{deviceModels.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
+                </select>
+              </label>}
+              <label className="space-y-1 text-xs font-medium text-slate-600">Loại thiết bị<Input required maxLength={100} disabled={Boolean(deviceDraft.deviceModelCode)} value={deviceDraft.deviceType} onChange={(event) => setDeviceDraft({ ...deviceDraft, deviceType: event.target.value })} placeholder="Bộ điều khiển áp lực" /></label>
               <label className="space-y-1 text-xs font-medium text-slate-600">MQTT topic<Input required maxLength={200} value={deviceDraft.iotTopic} onChange={(event) => setDeviceDraft({ ...deviceDraft, iotTopic: event.target.value })} placeholder="wash/branch/device" /></label>
               <label className="space-y-1 text-xs font-medium text-slate-600">Mã buồng rửa<Input type="number" min="1" value={deviceDraft.boxId} onChange={(event) => setDeviceDraft({ ...deviceDraft, boxId: event.target.value })} placeholder="Không bắt buộc" /></label>
-              <label className="space-y-1 text-xs font-medium text-slate-600">Nhà sản xuất<Input maxLength={100} value={deviceDraft.manufacturer} onChange={(event) => setDeviceDraft({ ...deviceDraft, manufacturer: event.target.value })} /></label>
-              <label className="space-y-1 text-xs font-medium text-slate-600">Model<Input maxLength={100} value={deviceDraft.model} onChange={(event) => setDeviceDraft({ ...deviceDraft, model: event.target.value })} /></label>
+              <label className="space-y-1 text-xs font-medium text-slate-600">Nhà sản xuất<Input maxLength={100} disabled={Boolean(deviceDraft.deviceModelCode)} value={deviceDraft.manufacturer} onChange={(event) => setDeviceDraft({ ...deviceDraft, manufacturer: event.target.value })} /></label>
+              <label className="space-y-1 text-xs font-medium text-slate-600">Model<Input maxLength={100} disabled={Boolean(deviceDraft.deviceModelCode)} value={deviceDraft.model} onChange={(event) => setDeviceDraft({ ...deviceDraft, model: event.target.value })} /></label>
               <label className="space-y-1 text-xs font-medium text-slate-600">Serial number<Input maxLength={100} value={deviceDraft.serialNumber} onChange={(event) => setDeviceDraft({ ...deviceDraft, serialNumber: event.target.value })} /></label>
               <label className="space-y-1 text-xs font-medium text-slate-600">Firmware<Input maxLength={100} value={deviceDraft.firmwareVersion} onChange={(event) => setDeviceDraft({ ...deviceDraft, firmwareVersion: event.target.value })} /></label>
               <label className="space-y-1 text-xs font-medium text-slate-600">Ngày lắp đặt<Input type="datetime-local" value={deviceDraft.installedAt} onChange={(event) => setDeviceDraft({ ...deviceDraft, installedAt: event.target.value })} /></label>
