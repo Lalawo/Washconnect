@@ -4020,6 +4020,7 @@ paths:
       tags: [franchise]
       summary: List proposed franchise locations in the user's permitted partner scope
       parameters:
+        - { name: id, in: query, schema: { type: string, format: uuid }, description: Only this proposal }
         - name: status
           in: query
           schema:
@@ -4177,6 +4178,77 @@ paths:
                 $ref: "#/components/schemas/FranchiseLocationProposalWashModel"
         "404":
           description: Proposal or model not found
+  /v1/franchise/location-proposals/{id}/milestones:
+    post:
+      operationId: addFranchiseLocationMilestone
+      tags: [franchise]
+      summary: Add a development milestone to a proposal that was not rejected, also after approval
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FranchiseLocationMilestoneCreate" }
+      responses:
+        "201":
+          description: Milestone added
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FranchiseLocationProposal" }
+        "400": { description: Invalid name or date }
+        "404": { description: Proposal not found in the user's scope }
+        "409": { description: The proposal was rejected or already has 20 milestones }
+  /v1/franchise/location-proposals/{id}/milestones/{milestoneId}:
+    patch:
+      operationId: updateFranchiseLocationMilestone
+      tags: [franchise]
+      summary: Record the progress of one milestone without reopening the proposal review
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: milestoneId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FranchiseLocationMilestoneUpdate" }
+      responses:
+        "200":
+          description: Milestone updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FranchiseLocationProposal" }
+        "400": { description: Invalid update }
+        "404": { description: Milestone not found in the user's scope }
+        "409": { description: The proposal was rejected }
+  /v1/franchise/site-development/pipeline:
+    get:
+      operationId: getSiteDevelopmentPipeline
+      tags: [franchise]
+      summary: Every site that is being developed with its current stage, and the requests waiting for a decision
+      responses:
+        "200":
+          description: Development pipeline in the user's scope
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SiteDevelopmentPipeline" }
+        "403": { description: Franchise read permission is required }
+  /v1/tenancy/location-status-history:
+    get:
+      operationId: listLocationStatusHistory
+      tags: [tenancy]
+      summary: Status changes of the stations in the user's scope, newest first
+      parameters:
+        - { name: locationId, in: query, schema: { type: string, format: uuid } }
+        - { name: status, in: query, schema: { type: string, enum: [unassigned, setup, ready, active, suspended, maintenance, closed] } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+      responses:
+        "200":
+          description: Status history
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LocationStatusHistoryPage" }
   /v1/franchise/site-development/overview:
     get:
       operationId: getSiteDevelopmentOverview
@@ -4222,6 +4294,12 @@ paths:
           schema:
             type: string
             enum: [not_started, in_progress, blocked, completed, cancelled]
+        - name: overdue
+          in: query
+          description: true lists only open tasks whose due date has passed
+          schema:
+            type: string
+            enum: ["true"]
         - name: q
           in: query
           schema:
@@ -14740,6 +14818,91 @@ components:
         completedRequired: { type: integer }
         blockedRequired: { type: integer }
         completionPercent: { type: integer, minimum: 0, maximum: 100 }
+
+    FranchiseLocationMilestoneCreate:
+      type: object
+      required: [name, plannedDate]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 160 }
+        plannedDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        notes: { type: string, maxLength: 1000 }
+
+    FranchiseLocationMilestoneUpdate:
+      type: object
+      properties:
+        plannedDate: { type: string, pattern: "^\\d{4}-\\d{2}-\\d{2}$" }
+        status: { type: string, enum: [planned, in_progress, completed] }
+        notes: { type: string, maxLength: 1000 }
+
+    SiteDevelopmentProject:
+      type: object
+      required: [proposalId, locationId, name, code, partnerId, partnerName, plannedOpeningDate, stage, milestonesCompleted, milestonesTotal, tasksOpen, tasksOverdue, tasksBlocked, checklistCompleted, checklistTotal, devicesRequired, devicesPaired]
+      properties:
+        proposalId: { type: ["string", "null"], format: uuid }
+        locationId: { type: ["string", "null"], format: uuid }
+        name: { type: string }
+        code: { type: ["string", "null"] }
+        partnerId: { type: ["string", "null"], format: uuid }
+        partnerName: { type: ["string", "null"] }
+        plannedOpeningDate: { type: ["string", "null"] }
+        stage:
+          type: string
+          description: proposal_review and proposal_revision come before approval. The others describe a station that is not running yet.
+          enum: [proposal_revision, proposal_review, assign_partner, resources, installation, preparation, launch_returned, launch_review]
+        milestonesCompleted: { type: integer }
+        milestonesTotal: { type: integer }
+        tasksOpen: { type: integer }
+        tasksOverdue: { type: integer }
+        tasksBlocked: { type: integer }
+        checklistCompleted: { type: integer }
+        checklistTotal: { type: integer }
+        devicesRequired: { type: integer }
+        devicesPaired: { type: integer }
+
+    SiteDevelopmentApproval:
+      type: object
+      required: [kind, targetId, name, partnerName, count, requestedAt]
+      properties:
+        kind: { type: string, enum: [proposal, resource_change, launch, dossier] }
+        targetId: { type: string, format: uuid, description: The proposal, station or dossier to open }
+        name: { type: string }
+        partnerName: { type: ["string", "null"] }
+        count: { type: integer, description: Number of records waiting, above 1 only for a dossier }
+        requestedAt: { type: string, format: date-time }
+
+    SiteDevelopmentPipeline:
+      type: object
+      required: [projects, approvals]
+      properties:
+        projects:
+          type: array
+          items: { $ref: "#/components/schemas/SiteDevelopmentProject" }
+        approvals:
+          type: array
+          items: { $ref: "#/components/schemas/SiteDevelopmentApproval" }
+
+    LocationStatusHistoryPage:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, locationId, locationName, locationCode, previousStatus, nextStatus, reason, changedByName, createdAt]
+            properties:
+              id: { type: string, format: uuid }
+              locationId: { type: string, format: uuid }
+              locationName: { type: string }
+              locationCode: { type: string }
+              previousStatus: { type: ["string", "null"] }
+              nextStatus: { type: string }
+              reason: { type: string }
+              changedByName: { type: ["string", "null"] }
+              createdAt: { type: string, format: date-time }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
 
     SiteDevelopmentOverview:
       type: object

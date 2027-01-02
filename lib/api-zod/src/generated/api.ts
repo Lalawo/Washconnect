@@ -8973,6 +8973,7 @@ export const listFranchiseLocationProposalsQueryOffsetMin = 0;
 
 
 export const ListFranchiseLocationProposalsQueryParams = zod.object({
+  "id": zod.coerce.string().uuid().optional().describe('Only this proposal'),
   "status": zod.enum(['submitted', 'needs_information', 'approved', 'rejected']).optional(),
   "partnerId": zod.coerce.string().uuid().optional(),
   "q": zod.coerce.string().max(listFranchiseLocationProposalsQueryQMax).optional(),
@@ -9502,6 +9503,212 @@ export const ReviewFranchiseLocationProposalWashModelResponse = zod.object({
 
 
 /**
+ * @summary Add a development milestone to a proposal that was not rejected, also after approval
+ */
+export const AddFranchiseLocationMilestoneParams = zod.object({
+  "id": zod.coerce.string().uuid()
+})
+
+export const addFranchiseLocationMilestoneBodyNameMin = 2;
+export const addFranchiseLocationMilestoneBodyNameMax = 160;
+
+export const addFranchiseLocationMilestoneBodyPlannedDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const addFranchiseLocationMilestoneBodyNotesMax = 1000;
+
+
+
+export const AddFranchiseLocationMilestoneBody = zod.object({
+  "name": zod.string().min(addFranchiseLocationMilestoneBodyNameMin).max(addFranchiseLocationMilestoneBodyNameMax),
+  "plannedDate": zod.string().regex(addFranchiseLocationMilestoneBodyPlannedDateRegExp),
+  "notes": zod.string().max(addFranchiseLocationMilestoneBodyNotesMax).optional()
+})
+
+
+/**
+ * @summary Record the progress of one milestone without reopening the proposal review
+ */
+export const UpdateFranchiseLocationMilestoneParams = zod.object({
+  "id": zod.coerce.string().uuid(),
+  "milestoneId": zod.coerce.string().uuid()
+})
+
+export const updateFranchiseLocationMilestoneBodyPlannedDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateFranchiseLocationMilestoneBodyNotesMax = 1000;
+
+
+
+export const UpdateFranchiseLocationMilestoneBody = zod.object({
+  "plannedDate": zod.string().regex(updateFranchiseLocationMilestoneBodyPlannedDateRegExp).optional(),
+  "status": zod.enum(['planned', 'in_progress', 'completed']).optional(),
+  "notes": zod.string().max(updateFranchiseLocationMilestoneBodyNotesMax).optional()
+})
+
+export const updateFranchiseLocationMilestoneResponseLeaseExpiryDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateFranchiseLocationMilestoneResponseLandAreaSqmMin = 0;
+
+export const updateFranchiseLocationMilestoneResponseBuiltUpAreaSqmMin = 0;
+
+export const updateFranchiseLocationMilestoneResponsePlannedBayCountMin = 0;
+
+export const updateFranchiseLocationMilestoneResponseExpectedDailyCapacityMin = 0;
+
+export const updateFranchiseLocationMilestoneResponseLatitudeMin = -90;
+export const updateFranchiseLocationMilestoneResponseLatitudeMax = 90;
+
+export const updateFranchiseLocationMilestoneResponseLongitudeMin = -180;
+export const updateFranchiseLocationMilestoneResponseLongitudeMax = 180;
+
+
+export const updateFranchiseLocationMilestoneResponsePlannedOpeningDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+export const updateFranchiseLocationMilestoneResponseMilestonesItemPlannedDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
+
+
+export const UpdateFranchiseLocationMilestoneResponse = zod.object({
+  "id": zod.string().uuid(),
+  "partnerId": zod.string().uuid(),
+  "partnerName": zod.string(),
+  "brandId": zod.string().uuid().nullable(),
+  "brandName": zod.string().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "locationCode": zod.string().nullable(),
+  "locationName": zod.string(),
+  "address": zod.string(),
+  "googleMapsUrl": zod.string(),
+  "contactName": zod.string(),
+  "contactPhone": zod.string(),
+  "contactEmail": zod.string(),
+  "developmentType": zod.enum(['company_owned', 'franchise', 'licensed', 'joint_venture']),
+  "legalEntityName": zod.string(),
+  "taxCode": zod.string(),
+  "businessRegistrationNumber": zod.string(),
+  "propertyOwnership": zod.enum(['owned', 'leased', 'subleased', 'other']),
+  "leaseExpiryDate": zod.string().regex(updateFranchiseLocationMilestoneResponseLeaseExpiryDateRegExp).nullable(),
+  "landAreaSqm": zod.number().min(updateFranchiseLocationMilestoneResponseLandAreaSqmMin).nullable(),
+  "builtUpAreaSqm": zod.number().min(updateFranchiseLocationMilestoneResponseBuiltUpAreaSqmMin).nullable(),
+  "plannedBayCount": zod.number().min(updateFranchiseLocationMilestoneResponsePlannedBayCountMin).nullable(),
+  "expectedDailyCapacity": zod.number().min(updateFranchiseLocationMilestoneResponseExpectedDailyCapacityMin).nullable(),
+  "latitude": zod.number().min(updateFranchiseLocationMilestoneResponseLatitudeMin).max(updateFranchiseLocationMilestoneResponseLatitudeMax).nullable(),
+  "longitude": zod.number().min(updateFranchiseLocationMilestoneResponseLongitudeMin).max(updateFranchiseLocationMilestoneResponseLongitudeMax).nullable(),
+  "washModelId": zod.string().uuid().nullable(),
+  "washModelCode": zod.string().nullable(),
+  "washModelName": zod.string().nullable(),
+  "platformModelCode": zod.string().nullable(),
+  "platformModelCodes": zod.array(zod.string()),
+  "washModels": zod.array(zod.object({
+  "platformModelCode": zod.string(),
+  "modelName": zod.string(),
+  "approvalStatus": zod.enum(['submitted', 'under_review', 'needs_revision', 'approved', 'rejected']),
+  "reviewNotes": zod.string(),
+  "approvedAt": zod.coerce.date().nullable(),
+  "revisionNumber": zod.number().min(1)
+})),
+  "provinceId": zod.string().uuid(),
+  "provinceName": zod.string(),
+  "districtId": zod.string().uuid().nullable(),
+  "districtName": zod.string().nullable(),
+  "wardId": zod.string().uuid().nullable(),
+  "wardName": zod.string().nullable(),
+  "plannedOpeningDate": zod.string().regex(updateFranchiseLocationMilestoneResponsePlannedOpeningDateRegExp),
+  "status": zod.enum(['submitted', 'needs_information', 'approved', 'rejected']),
+  "proposalNotes": zod.string(),
+  "reviewNotes": zod.string(),
+  "submittedAt": zod.coerce.date(),
+  "reviewedAt": zod.coerce.date().nullable(),
+  "reviewerName": zod.string().nullable(),
+  "locationStatus": zod.union([zod.literal('unassigned'),zod.literal('setup'),zod.literal('ready'),zod.literal('active'),zod.literal('suspended'),zod.literal('maintenance'),zod.literal('closed'),zod.literal(null)]).nullable(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date(),
+  "milestones": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "name": zod.string(),
+  "plannedDate": zod.string().regex(updateFranchiseLocationMilestoneResponseMilestonesItemPlannedDateRegExp),
+  "status": zod.enum(['planned', 'in_progress', 'completed']),
+  "notes": zod.string(),
+  "updatedAt": zod.coerce.date(),
+  "actorName": zod.string().nullable()
+})),
+  "history": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "action": zod.string(),
+  "actorName": zod.string().nullable(),
+  "beforeData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "afterData": zod.record(zod.string(), zod.unknown()).nullable(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Every site that is being developed with its current stage, and the requests waiting for a decision
+ */
+export const GetSiteDevelopmentPipelineResponse = zod.object({
+  "projects": zod.array(zod.object({
+  "proposalId": zod.string().uuid().nullable(),
+  "locationId": zod.string().uuid().nullable(),
+  "name": zod.string(),
+  "code": zod.string().nullable(),
+  "partnerId": zod.string().uuid().nullable(),
+  "partnerName": zod.string().nullable(),
+  "plannedOpeningDate": zod.string().nullable(),
+  "stage": zod.enum(['proposal_revision', 'proposal_review', 'assign_partner', 'resources', 'installation', 'preparation', 'launch_returned', 'launch_review']).describe('proposal_review and proposal_revision come before approval. The others describe a station that is not running yet.'),
+  "milestonesCompleted": zod.number(),
+  "milestonesTotal": zod.number(),
+  "tasksOpen": zod.number(),
+  "tasksOverdue": zod.number(),
+  "tasksBlocked": zod.number(),
+  "checklistCompleted": zod.number(),
+  "checklistTotal": zod.number(),
+  "devicesRequired": zod.number(),
+  "devicesPaired": zod.number()
+})),
+  "approvals": zod.array(zod.object({
+  "kind": zod.enum(['proposal', 'resource_change', 'launch', 'dossier']),
+  "targetId": zod.string().uuid().describe('The proposal'),
+  "name": zod.string(),
+  "partnerName": zod.string().nullable(),
+  "count": zod.number().describe('Number of records waiting'),
+  "requestedAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Status changes of the stations in the user's scope, newest first
+ */
+export const listLocationStatusHistoryQueryLimitDefault = 20;
+export const listLocationStatusHistoryQueryLimitMax = 100;
+
+export const listLocationStatusHistoryQueryOffsetDefault = 0;
+export const listLocationStatusHistoryQueryOffsetMin = 0;
+
+
+
+export const ListLocationStatusHistoryQueryParams = zod.object({
+  "locationId": zod.coerce.string().uuid().optional(),
+  "status": zod.enum(['unassigned', 'setup', 'ready', 'active', 'suspended', 'maintenance', 'closed']).optional(),
+  "limit": zod.coerce.number().min(1).max(listLocationStatusHistoryQueryLimitMax).default(listLocationStatusHistoryQueryLimitDefault),
+  "offset": zod.coerce.number().min(listLocationStatusHistoryQueryOffsetMin).default(listLocationStatusHistoryQueryOffsetDefault)
+})
+
+export const ListLocationStatusHistoryResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.string().uuid(),
+  "locationId": zod.string().uuid(),
+  "locationName": zod.string(),
+  "locationCode": zod.string(),
+  "previousStatus": zod.string().nullable(),
+  "nextStatus": zod.string(),
+  "reason": zod.string(),
+  "changedByName": zod.string().nullable(),
+  "createdAt": zod.coerce.date()
+})),
+  "total": zod.number(),
+  "limit": zod.number(),
+  "offset": zod.number()
+})
+
+
+/**
  * @summary Summarize proposal, project task, milestone, and launch readiness data in the user's scope
  */
 export const getSiteDevelopmentOverviewResponseUpcomingTasksItemDueDateRegExp = new RegExp('^\\d{4}-\\d{2}-\\d{2}$');
@@ -9589,6 +9796,7 @@ export const ListSiteDevelopmentTasksQueryParams = zod.object({
   "locationId": zod.coerce.string().uuid().optional(),
   "taskType": zod.enum(['development', 'launch_checklist', 'installation']).optional(),
   "status": zod.enum(['not_started', 'in_progress', 'blocked', 'completed', 'cancelled']).optional(),
+  "overdue": zod.enum(['true']).optional().describe('true lists only open tasks whose due date has passed'),
   "q": zod.coerce.string().max(listSiteDevelopmentTasksQueryQMax).optional(),
   "limit": zod.coerce.number().min(1).max(listSiteDevelopmentTasksQueryLimitMax).default(listSiteDevelopmentTasksQueryLimitDefault),
   "offset": zod.coerce.number().min(listSiteDevelopmentTasksQueryOffsetMin).default(listSiteDevelopmentTasksQueryOffsetDefault)

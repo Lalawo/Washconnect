@@ -35,3 +35,15 @@ export function siteDevelopmentTaskEventSnapshot(
     required: task.required,
   };
 }
+
+/** Due dates are calendar days in Vietnam, so a task is not overdue seven hours late or early. */
+export const vietnamToday = () => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+
+/** The step that holds up the opening of a station that is not running yet. */
+export function developmentStage(site: { hasPartner: boolean; hasResources: boolean; status: string; launchAction?: string }) {
+  if (!site.hasPartner) return "assign_partner";
+  if (site.launchAction === "submitted") return "launch_review";
+  if (!site.hasResources) return "resources";
+  if (site.status !== "ready") return "installation";
+  return site.launchAction === "returned" ? "launch_returned" : "preparation";
+}

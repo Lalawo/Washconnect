@@ -6678,6 +6678,127 @@ export interface SiteDevelopmentLaunchReadiness {
   completionPercent: number;
 }
 
+export interface FranchiseLocationMilestoneCreate {
+  /**
+     * @minLength 2
+     * @maxLength 160
+     */
+  name: string;
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  plannedDate: string;
+  /** @maxLength 1000 */
+  notes?: string;
+}
+
+export type FranchiseLocationMilestoneUpdateStatus = typeof FranchiseLocationMilestoneUpdateStatus[keyof typeof FranchiseLocationMilestoneUpdateStatus];
+
+
+export const FranchiseLocationMilestoneUpdateStatus = {
+  planned: 'planned',
+  in_progress: 'in_progress',
+  completed: 'completed',
+} as const;
+
+export interface FranchiseLocationMilestoneUpdate {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  plannedDate?: string;
+  status?: FranchiseLocationMilestoneUpdateStatus;
+  /** @maxLength 1000 */
+  notes?: string;
+}
+
+/**
+ * proposal_review and proposal_revision come before approval. The others describe a station that is not running yet.
+ */
+export type SiteDevelopmentProjectStage = typeof SiteDevelopmentProjectStage[keyof typeof SiteDevelopmentProjectStage];
+
+
+export const SiteDevelopmentProjectStage = {
+  proposal_revision: 'proposal_revision',
+  proposal_review: 'proposal_review',
+  assign_partner: 'assign_partner',
+  resources: 'resources',
+  installation: 'installation',
+  preparation: 'preparation',
+  launch_returned: 'launch_returned',
+  launch_review: 'launch_review',
+} as const;
+
+export interface SiteDevelopmentProject {
+  /** @nullable */
+  proposalId: string | null;
+  /** @nullable */
+  locationId: string | null;
+  name: string;
+  /** @nullable */
+  code: string | null;
+  /** @nullable */
+  partnerId: string | null;
+  /** @nullable */
+  partnerName: string | null;
+  /** @nullable */
+  plannedOpeningDate: string | null;
+  /** proposal_review and proposal_revision come before approval. The others describe a station that is not running yet. */
+  stage: SiteDevelopmentProjectStage;
+  milestonesCompleted: number;
+  milestonesTotal: number;
+  tasksOpen: number;
+  tasksOverdue: number;
+  tasksBlocked: number;
+  checklistCompleted: number;
+  checklistTotal: number;
+  devicesRequired: number;
+  devicesPaired: number;
+}
+
+export type SiteDevelopmentApprovalKind = typeof SiteDevelopmentApprovalKind[keyof typeof SiteDevelopmentApprovalKind];
+
+
+export const SiteDevelopmentApprovalKind = {
+  proposal: 'proposal',
+  resource_change: 'resource_change',
+  launch: 'launch',
+  dossier: 'dossier',
+} as const;
+
+export interface SiteDevelopmentApproval {
+  kind: SiteDevelopmentApprovalKind;
+  /** The proposal */
+  targetId: string;
+  name: string;
+  /** @nullable */
+  partnerName: string | null;
+  /** Number of records waiting */
+  count: number;
+  requestedAt: string;
+}
+
+export interface SiteDevelopmentPipeline {
+  projects: SiteDevelopmentProject[];
+  approvals: SiteDevelopmentApproval[];
+}
+
+export type LocationStatusHistoryPageItemsItem = {
+  id: string;
+  locationId: string;
+  locationName: string;
+  locationCode: string;
+  /** @nullable */
+  previousStatus: string | null;
+  nextStatus: string;
+  reason: string;
+  /** @nullable */
+  changedByName: string | null;
+  createdAt: string;
+};
+
+export interface LocationStatusHistoryPage {
+  items: LocationStatusHistoryPageItemsItem[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export type SiteDevelopmentOverviewProposalCountsItemStatus = typeof SiteDevelopmentOverviewProposalCountsItemStatus[keyof typeof SiteDevelopmentOverviewProposalCountsItemStatus];
 
 
@@ -15428,6 +15549,10 @@ locationId?: string;
 };
 
 export type ListFranchiseLocationProposalsParams = {
+/**
+ * Only this proposal
+ */
+id?: string;
 status?: ListFranchiseLocationProposalsStatus;
 partnerId?: string;
 /**
@@ -15455,12 +15580,43 @@ export const ListFranchiseLocationProposalsStatus = {
   rejected: 'rejected',
 } as const;
 
+export type ListLocationStatusHistoryParams = {
+locationId?: string;
+status?: ListLocationStatusHistoryStatus;
+/**
+ * @minimum 1
+ * @maximum 100
+ */
+limit?: number;
+/**
+ * @minimum 0
+ */
+offset?: number;
+};
+
+export type ListLocationStatusHistoryStatus = typeof ListLocationStatusHistoryStatus[keyof typeof ListLocationStatusHistoryStatus];
+
+
+export const ListLocationStatusHistoryStatus = {
+  unassigned: 'unassigned',
+  setup: 'setup',
+  ready: 'ready',
+  active: 'active',
+  suspended: 'suspended',
+  maintenance: 'maintenance',
+  closed: 'closed',
+} as const;
+
 export type ListSiteDevelopmentTasksParams = {
 partnerId?: string;
 proposalId?: string;
 locationId?: string;
 taskType?: ListSiteDevelopmentTasksTaskType;
 status?: ListSiteDevelopmentTasksStatus;
+/**
+ * true lists only open tasks whose due date has passed
+ */
+overdue?: ListSiteDevelopmentTasksOverdue;
 /**
  * @maxLength 120
  */
@@ -15494,6 +15650,13 @@ export const ListSiteDevelopmentTasksStatus = {
   blocked: 'blocked',
   completed: 'completed',
   cancelled: 'cancelled',
+} as const;
+
+export type ListSiteDevelopmentTasksOverdue = typeof ListSiteDevelopmentTasksOverdue[keyof typeof ListSiteDevelopmentTasksOverdue];
+
+
+export const ListSiteDevelopmentTasksOverdue = {
+  true: 'true',
 } as const;
 
 export type ListFranchiseApplicationsParams = {

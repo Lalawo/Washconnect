@@ -575,10 +575,10 @@ export function LocationSetupPage({ authContext, initialTab = "site" }: { authCo
                            </section>}
                            {tab === "launch" && <section data-testid="setup-group-launch-checklist">
                               <SiteLaunchApprovalPanel key={locationId} locationId={locationId} admin={admin} />
-                              <SectionIntro title="Checklist khai trương" description="Checklist từng mục, người phụ trách, hạn và lịch sử được lưu trong Site Development." />
+                              <SectionIntro title="Checklist khai trương" description="Checklist từng mục, người phụ trách, hạn và lịch sử được lưu ở mục Khai trương." />
                               <div className="mt-4 rounded-xl border border-[#cfe1dc] bg-[#f4faf7] p-4">
                                 <p className="text-xs leading-5 text-[#617773]">Mở checklist vận hành để xem điều kiện mô hình rửa, thiết bị, dịch vụ, giá, thanh toán, giờ hoạt động, nhân sự, quy trình QC và kết nối nền tảng.</p>
-                                <Link href="/site-development?view=launch" className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#176c70] px-3.5 text-xs font-semibold text-white hover:bg-[#125e61]" data-testid="link-open-site-development-checklist">Mở checklist Site Development</Link>
+                                <Link href={`/site-development?view=launch&locationId=${locationId}`} className="mt-3 inline-flex min-h-9 items-center gap-2 rounded-lg bg-[#176c70] px-3.5 text-xs font-semibold text-white hover:bg-[#125e61]" data-testid="link-open-site-development-checklist">Mở checklist khai trương</Link>
                               </div>
                            </section>}
                            {(tab === "models" || tab === "hours") && <section>

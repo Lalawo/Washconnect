@@ -31,6 +31,8 @@ import {
   Wrench,
   Settings2,
   Search,
+  ClipboardCheck,
+  Flag,
 } from "lucide-react";
 import {
   getGetDashboardAlertsQueryKey,
@@ -79,11 +81,16 @@ const adminNavigation: NavigationSection[] = [
   ] },
   { title: "Phát triển trạm", description: "Đề xuất, tiến độ, phê duyệt và trạng thái địa điểm.", items: [
     menuItem("Tổng quan phát triển", "/site-development?view=overview", LayoutDashboard),
-    menuItem("Danh sách trạm", "/locations", MapPinned),
+    menuItem("Tiến độ từng trạm", "/site-development?view=projects", Layers3),
+    menuItem("Yêu cầu chờ duyệt", "/site-development?view=approvals", FileCheck2),
+    menuItem("Duyệt địa điểm", "/franchise/location-proposals", ShieldCheck),
     menuItem("Thêm trạm", "/stations/new", FilePlus2),
     menuItem("Tài nguyên và lắp đặt", "/station-resources", Cpu),
+    menuItem("Công việc phát triển", "/site-development?view=tasks", ClipboardCheck),
+    menuItem("Ngân sách và hồ sơ", "/site-development/dossier", FileText),
+    menuItem("Duyệt khai trương", "/site-development?view=launch", Flag),
+    menuItem("Danh sách trạm", "/locations", MapPinned),
     menuItem("Hồ sơ trạm 360", "/site-360", Building2),
-    menuItem("Duyệt địa điểm", "/franchise/location-proposals", ShieldCheck),
     menuItem("Trạng thái và lịch sử", "/locations?view=status", History),
   ] },
   { title: "Cấu hình rửa xe", description: "Mô hình, loại xe, thiết bị và quy trình rửa.", items: [
@@ -186,10 +193,15 @@ const partnerNavigation: NavigationSection[] = [
     menuItem("Khách hàng và xe", "/partner-modules/customer-vehicle", UserRoundSearch),
   ] },
   { title: "Mở trạm mới", description: "Đề xuất địa điểm, tiến độ và hồ sơ khai trương.", items: [
-    menuItem("Tiến độ phát triển", "/site-development", LayoutDashboard),
+    menuItem("Tổng quan phát triển", "/site-development?view=overview", LayoutDashboard),
+    menuItem("Tiến độ từng trạm", "/site-development?view=projects", Layers3),
     menuItem("Đề xuất địa điểm mới", "/franchise/location-proposals?create=1", FilePlus2),
     menuItem("Đề xuất đã gửi", "/franchise/location-proposals", Activity),
-    menuItem("Hồ sơ trạm", "/site-development/dossier", FileText),
+    menuItem("Công việc phát triển", "/site-development?view=tasks", ClipboardCheck),
+    menuItem("Ngân sách và hồ sơ", "/site-development/dossier", FileText),
+    menuItem("Yêu cầu chờ duyệt", "/site-development?view=approvals", FileCheck2),
+    menuItem("Khai trương", "/site-development?view=launch", Flag),
+    menuItem("Trạng thái và lịch sử", "/locations?view=status", History),
   ] },
   { title: "Hồ sơ đối tác", description: "Thông tin doanh nghiệp và lịch sử thay đổi.", items: [
     menuItem("Hồ sơ đối tác", "/partner-profile", Building2),
@@ -447,9 +459,11 @@ function isNavigationItemActive(href: string | undefined, location: string) {
     const currentQuery = new URLSearchParams(currentQueryString);
     const expectedQuery = new URLSearchParams(hrefQuery);
     for (const [key, value] of expectedQuery) {
-      if (currentQuery.get(key) !== value) return false;
+      if ((currentQuery.get(key) ?? (hrefPath === "/site-development" ? "overview" : null)) !== value) return false;
     }
   }
+  // Opened without a view, the page shows its overview.
+  if (hrefPath === "/site-development" && currentPath === hrefPath) return true;
   if (currentPath === hrefPath) {
     if (hrefQuery) return true;
     return !(hrefPath === "/location-setup" && new URLSearchParams(currentQueryString).has("tab"));
@@ -461,6 +475,7 @@ function isNavigationItemActive(href: string | undefined, location: string) {
     return currentPath.startsWith("/configuration/wash-models/") &&
       ["WM", "MW", "AW", "SSW", "MBW", "DW", "PW", "MCW", "HW"].includes(modelCode ?? "");
   }
+  if (hrefPath === "/site-development" && currentPath === "/site-development/dossier") return false;
   return hrefPath !== "/dashboard" && currentPath.startsWith(`${hrefPath}/`);
 }
 

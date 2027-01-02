@@ -159,6 +159,8 @@ import type {
   FranchiseFeePartner,
   FranchiseFeeSchedule,
   FranchiseFeeScheduleInput,
+  FranchiseLocationMilestoneCreate,
+  FranchiseLocationMilestoneUpdate,
   FranchiseLocationProposal,
   FranchiseLocationProposalInput,
   FranchiseLocationProposalPage,
@@ -220,6 +222,7 @@ import type {
   ListFranchiseLocationProposalsParams,
   ListIncidentAssigneesParams,
   ListIncidentsParams,
+  ListLocationStatusHistoryParams,
   ListMasterDataDuplicatesParams,
   ListOperationRefundRequestsParams,
   ListOperationServicesParams,
@@ -260,6 +263,7 @@ import type {
   LocationServiceAssignmentsInput,
   LocationStaff,
   LocationStaffAssignmentInput,
+  LocationStatusHistoryPage,
   LocationUpdateInput,
   LocationWashModelVehicleTypes,
   LocationWashModelVehicleTypesInput,
@@ -432,6 +436,7 @@ import type {
   SiteCostInput,
   SiteCostUpdate,
   SiteDevelopmentOverview,
+  SiteDevelopmentPipeline,
   SiteDevelopmentTask,
   SiteDevelopmentTaskDetail,
   SiteDevelopmentTaskInput,
@@ -14471,6 +14476,313 @@ export const useReviewFranchiseLocationProposalWashModel = <TError = ErrorType<v
       > => {
       return useMutation(getReviewFranchiseLocationProposalWashModelMutationOptions(options));
     }
+
+export const getAddFranchiseLocationMilestoneUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/franchise/location-proposals/${id}/milestones`
+}
+
+/**
+ * @summary Add a development milestone to a proposal that was not rejected, also after approval
+ */
+export const addFranchiseLocationMilestone = async (id: string,
+    franchiseLocationMilestoneCreate: FranchiseLocationMilestoneCreate, options?: RequestInit): Promise<FranchiseLocationProposal> => {
+
+  return customFetch<FranchiseLocationProposal>(getAddFranchiseLocationMilestoneUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      franchiseLocationMilestoneCreate,)
+  }
+);}
+
+
+
+
+export const getAddFranchiseLocationMilestoneMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addFranchiseLocationMilestone>>, TError,{id: string;data: BodyType<FranchiseLocationMilestoneCreate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof addFranchiseLocationMilestone>>, TError,{id: string;data: BodyType<FranchiseLocationMilestoneCreate>}, TContext> => {
+
+const mutationKey = ['addFranchiseLocationMilestone'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof addFranchiseLocationMilestone>>, {id: string;data: BodyType<FranchiseLocationMilestoneCreate>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  addFranchiseLocationMilestone(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type AddFranchiseLocationMilestoneMutationResult = NonNullable<Awaited<ReturnType<typeof addFranchiseLocationMilestone>>>
+    export type AddFranchiseLocationMilestoneMutationBody = BodyType<FranchiseLocationMilestoneCreate>
+    export type AddFranchiseLocationMilestoneMutationError = ErrorType<void>
+
+    /**
+ * @summary Add a development milestone to a proposal that was not rejected, also after approval
+ */
+export const useAddFranchiseLocationMilestone = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof addFranchiseLocationMilestone>>, TError,{id: string;data: BodyType<FranchiseLocationMilestoneCreate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof addFranchiseLocationMilestone>>,
+        TError,
+        {id: string;data: BodyType<FranchiseLocationMilestoneCreate>},
+        TContext
+      > => {
+      return useMutation(getAddFranchiseLocationMilestoneMutationOptions(options));
+    }
+
+export const getUpdateFranchiseLocationMilestoneUrl = (id: string,
+    milestoneId: string,) => {
+
+
+
+
+  return `/api/v1/franchise/location-proposals/${id}/milestones/${milestoneId}`
+}
+
+/**
+ * @summary Record the progress of one milestone without reopening the proposal review
+ */
+export const updateFranchiseLocationMilestone = async (id: string,
+    milestoneId: string,
+    franchiseLocationMilestoneUpdate: FranchiseLocationMilestoneUpdate, options?: RequestInit): Promise<FranchiseLocationProposal> => {
+
+  return customFetch<FranchiseLocationProposal>(getUpdateFranchiseLocationMilestoneUrl(id,milestoneId),
+  {
+    ...options,
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      franchiseLocationMilestoneUpdate,)
+  }
+);}
+
+
+
+
+export const getUpdateFranchiseLocationMilestoneMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFranchiseLocationMilestone>>, TError,{id: string;milestoneId: string;data: BodyType<FranchiseLocationMilestoneUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateFranchiseLocationMilestone>>, TError,{id: string;milestoneId: string;data: BodyType<FranchiseLocationMilestoneUpdate>}, TContext> => {
+
+const mutationKey = ['updateFranchiseLocationMilestone'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateFranchiseLocationMilestone>>, {id: string;milestoneId: string;data: BodyType<FranchiseLocationMilestoneUpdate>}> = (props) => {
+          const {id,milestoneId,data} = props ?? {};
+
+          return  updateFranchiseLocationMilestone(id,milestoneId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateFranchiseLocationMilestoneMutationResult = NonNullable<Awaited<ReturnType<typeof updateFranchiseLocationMilestone>>>
+    export type UpdateFranchiseLocationMilestoneMutationBody = BodyType<FranchiseLocationMilestoneUpdate>
+    export type UpdateFranchiseLocationMilestoneMutationError = ErrorType<void>
+
+    /**
+ * @summary Record the progress of one milestone without reopening the proposal review
+ */
+export const useUpdateFranchiseLocationMilestone = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateFranchiseLocationMilestone>>, TError,{id: string;milestoneId: string;data: BodyType<FranchiseLocationMilestoneUpdate>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateFranchiseLocationMilestone>>,
+        TError,
+        {id: string;milestoneId: string;data: BodyType<FranchiseLocationMilestoneUpdate>},
+        TContext
+      > => {
+      return useMutation(getUpdateFranchiseLocationMilestoneMutationOptions(options));
+    }
+
+export const getGetSiteDevelopmentPipelineUrl = () => {
+
+
+
+
+  return `/api/v1/franchise/site-development/pipeline`
+}
+
+/**
+ * @summary Every site that is being developed with its current stage, and the requests waiting for a decision
+ */
+export const getSiteDevelopmentPipeline = async ( options?: RequestInit): Promise<SiteDevelopmentPipeline> => {
+
+  return customFetch<SiteDevelopmentPipeline>(getGetSiteDevelopmentPipelineUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetSiteDevelopmentPipelineQueryKey = () => {
+    return [
+    `/api/v1/franchise/site-development/pipeline`
+    ] as const;
+    }
+
+
+export const getGetSiteDevelopmentPipelineQueryOptions = <TData = Awaited<ReturnType<typeof getSiteDevelopmentPipeline>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSiteDevelopmentPipeline>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetSiteDevelopmentPipelineQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getSiteDevelopmentPipeline>>> = ({ signal }) => getSiteDevelopmentPipeline({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getSiteDevelopmentPipeline>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetSiteDevelopmentPipelineQueryResult = NonNullable<Awaited<ReturnType<typeof getSiteDevelopmentPipeline>>>
+export type GetSiteDevelopmentPipelineQueryError = ErrorType<void>
+
+
+/**
+ * @summary Every site that is being developed with its current stage, and the requests waiting for a decision
+ */
+
+export function useGetSiteDevelopmentPipeline<TData = Awaited<ReturnType<typeof getSiteDevelopmentPipeline>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getSiteDevelopmentPipeline>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetSiteDevelopmentPipelineQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getListLocationStatusHistoryUrl = (params?: ListLocationStatusHistoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/tenancy/location-status-history?${stringifiedParams}` : `/api/v1/tenancy/location-status-history`
+}
+
+/**
+ * @summary Status changes of the stations in the user's scope, newest first
+ */
+export const listLocationStatusHistory = async (params?: ListLocationStatusHistoryParams, options?: RequestInit): Promise<LocationStatusHistoryPage> => {
+
+  return customFetch<LocationStatusHistoryPage>(getListLocationStatusHistoryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListLocationStatusHistoryQueryKey = (params?: ListLocationStatusHistoryParams,) => {
+    return [
+    `/api/v1/tenancy/location-status-history`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListLocationStatusHistoryQueryOptions = <TData = Awaited<ReturnType<typeof listLocationStatusHistory>>, TError = ErrorType<unknown>>(params?: ListLocationStatusHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLocationStatusHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListLocationStatusHistoryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listLocationStatusHistory>>> = ({ signal }) => listLocationStatusHistory(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listLocationStatusHistory>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListLocationStatusHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof listLocationStatusHistory>>>
+export type ListLocationStatusHistoryQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Status changes of the stations in the user's scope, newest first
+ */
+
+export function useListLocationStatusHistory<TData = Awaited<ReturnType<typeof listLocationStatusHistory>>, TError = ErrorType<unknown>>(
+ params?: ListLocationStatusHistoryParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listLocationStatusHistory>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListLocationStatusHistoryQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
 
 export const getGetSiteDevelopmentOverviewUrl = () => {
 

@@ -3,12 +3,13 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Link, useParams } from "wouter";
 import { AlertTriangle, CheckCircle2, CircleDashed, FlaskConical, Plug, RefreshCw } from "lucide-react";
 import {
-  getGetInstallationCatalogQueryKey, getGetStationResourcesQueryKey, getListInstallationStationsQueryKey, getListLocationsQueryKey, getListResourceChangeRequestsQueryKey,
+  getGetSiteDevelopmentPipelineQueryKey, getGetInstallationCatalogQueryKey, getGetStationResourcesQueryKey, getListInstallationStationsQueryKey, getListLocationsQueryKey, getListResourceChangeRequestsQueryKey,
   useDecideResourceChange, useGenerateStationResources, useGetInstallationCatalog, useGetStationResources, useListInstallationStations, useListLocations, useListResourceChangeRequests,
   usePairStationDevice, usePreviewStationResourceChange, useRequestStationResourceChange, useTestStationDevice, useUnpairStationDevice, useUpdateStationMachine, useValidateStationResources,
   type ResourceChangeRequest, type ResourceDiffItem, type StationResourceItem, type StationResources, type StationSetupInput, type StationValidation,
 } from "@workspace/api-client-react";
 import { ActionButton, Dialog, errorText, Feedback, FormField, isSuperAdmin, Module, PageHeading, Panel, QueryState, StatusTag, SubmitLabel, textInputClass, useNotice, usePortalAuth } from "@/components/portal/PortalPrimitives";
+import { usePipeline } from "./SiteDevelopmentPipeline";
 import { emptySetup, kindNames, ModelStep, OperatingModelStep, operatingModelName, PlanPreview, PlanProblems, QuantityStep, useSetupOptions, useStationPlan, VehicleStep } from "./stations/setup";
 
 const time = (value?: string | null) => value ? new Date(value).toLocaleString("vi-VN", { dateStyle: "short", timeStyle: "short" }) : "chưa có";
@@ -20,7 +21,7 @@ function useRefresh(locationId?: string) {
   const client = useQueryClient();
   return () => {
     if (locationId) void client.invalidateQueries({ queryKey: getGetStationResourcesQueryKey(locationId) });
-    for (const queryKey of [getListInstallationStationsQueryKey(), getListResourceChangeRequestsQueryKey(), getListLocationsQueryKey()]) void client.invalidateQueries({ queryKey });
+    for (const queryKey of [getListInstallationStationsQueryKey(), getListResourceChangeRequestsQueryKey(), getListLocationsQueryKey(), getGetSiteDevelopmentPipelineQueryKey()]) void client.invalidateQueries({ queryKey });
   };
 }
 
@@ -260,9 +261,13 @@ export function StationResourcesPage() {
 export function StationResourcesListPage() {
   const { auth } = usePortalAuth();
   const list = useListInstallationStations({ query: { queryKey: getListInstallationStationsQueryKey() } });
+  const admin = isSuperAdmin(auth);
+  const waiting = (usePipeline().data?.projects ?? []).filter((row) => row.stage === "resources");
   return <Module>
-    <PageHeading eyebrow="Phát triển trạm" title="Tài nguyên và lắp đặt" description="Các trạm có tài nguyên sinh tự động và tiến độ lắp thiết bị." />
+    <PageHeading eyebrow="Phát triển trạm" title="Tài nguyên và lắp đặt" description="Các trạm có tài nguyên sinh tự động và tiến độ lắp thiết bị." action={admin ? <Link href="/stations/new" className="inline-flex min-h-9 items-center rounded-lg bg-[#176c70] px-3.5 text-xs font-semibold text-white hover:bg-[#105b60]">Thêm trạm</Link> : undefined} />
     <ChangeRequests admin={isSuperAdmin(auth)} canWithdraw={false} />
+    {waiting.length > 0 && <Panel className="mb-4 overflow-hidden" data-testid="stations-without-resources"><h2 className="border-b border-[#e4ece9] px-4 py-3 text-sm font-semibold text-[#2c4547] sm:px-5">Chưa sinh tài nguyên</h2>
+      <ul className="divide-y divide-[#edf1ef]">{waiting.map((row) => <li key={row.locationId} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"><span><b className="text-sm text-[#2e4648]">{row.name}</b><span className="ml-2 text-xs text-[#71827f]">{row.partnerName}</span></span>{admin ? <Link href={`/station-resources/${row.locationId}`} className="text-xs font-semibold text-[#176c70] hover:underline">Sinh tài nguyên</Link> : <span className="text-xs text-[#71827f]">Chờ nền tảng sinh tài nguyên</span>}</li>)}</ul></Panel>}
     <Panel className="overflow-hidden">{list.isLoading || list.isError || !list.data?.length ? <QueryState loading={list.isLoading} error={list.error} onRetry={() => void list.refetch()} empty emptyTitle="Chưa có trạm nào được sinh tài nguyên" />
       : <ul className="divide-y divide-[#edf1ef]">{list.data.map((row) => <li key={row.locationId}><Link href={`/station-resources/${row.locationId}`} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 hover:bg-[#f7fbf8] sm:px-5" data-testid={`installation-station-${row.locationCode}`}>
         <span><b className="text-sm text-[#2e4648]">{row.locationName}</b><span className="ml-2 font-mono text-[10px] text-[#82918f]">{row.locationCode}</span></span>

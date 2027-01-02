@@ -145,10 +145,10 @@ export async function siteLaunchState(locationId: string, reader: Reader = db) {
       && location.contactName.trim() && location.contactPhone.trim() && location.legacyBranchId), detail: "Đối tác, địa chỉ, Google Maps, liên hệ và chi nhánh vận hành." },
     { code: "checklist", title: "Checklist bắt buộc", passed: standardLaunchChecklist.every(item => complete(item.code))
       && tasks.filter(task => task.required).every(task => task.status === "completed"), detail: "Hoàn tất tất cả mục chuẩn và các mục bổ sung bắt buộc; hủy mục không được tính là hoàn tất." },
-    { code: "models", title: "Wash Models", passed: models.length > 0, detail: `${models.length} mô hình đã được duyệt và còn hiệu lực.` },
+    { code: "models", title: "Mô hình rửa", passed: models.length > 0, detail: `${models.length} mô hình đã được duyệt và còn hiệu lực.` },
     { code: "vehicle_types", title: "Loại xe", passed: vehicleTypesReady, detail: vehicleTypesReady
-      ? "Mỗi Wash Model đang hoạt động có ít nhất một loại xe được hỗ trợ."
-      : "Gán ít nhất một loại xe tương thích cho từng Wash Model đang hoạt động." },
+      ? "Mỗi mô hình rửa đang hoạt động có ít nhất một loại xe được hỗ trợ."
+      : "Gán ít nhất một loại xe tương thích cho từng mô hình rửa đang hoạt động." },
     { code: "services", title: "Dịch vụ", passed: serviceItems.length > 0, detail: `${serviceItems.length} dịch vụ đang được gán, còn hiệu lực.` },
     { code: "pricing", title: "Giá đã duyệt", passed: serviceItems.length > 0 && serviceItems.every(service =>
       appliedPrices.some(price => price.catalogItemId === service.catalog.id)), detail: "Mỗi dịch vụ có giá đã duyệt ở cấp trạm, đối tác hoặc nền tảng." },

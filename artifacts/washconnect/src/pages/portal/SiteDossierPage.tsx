@@ -287,7 +287,7 @@ function DossierWorkspace({ detail, onRefresh, notify }: { detail: SiteDossierDe
     {/* ledger header */}
     <section className="dev-surface overflow-hidden">
       <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#e7eeea] bg-[linear-gradient(110deg,#eef6f1_0%,#fbfdfb_70%)] px-4 py-4">
-        <div className="min-w-0"><Kicker>Dossier / {dossier.id.slice(0, 8).toUpperCase()}</Kicker><h2 className="mt-1 truncate text-lg font-semibold tracking-[-.035em] text-[#294849]" data-testid="text-dossier-name">{dossier.name}</h2><p className="mt-1 text-[10px] text-[#7d8f88]">{dossier.proposalId ? "Gắn với đề xuất địa điểm" : "Gắn với trạm"} · mở {formatDate(dossier.createdAt)}</p></div>
+        <div className="min-w-0"><Kicker>Hồ sơ</Kicker><h2 className="mt-1 truncate text-lg font-semibold tracking-[-.035em] text-[#294849]" data-testid="text-dossier-name">{dossier.name}</h2><p className="mt-1 text-[10px] text-[#7d8f88]">{dossier.proposalId ? "Gắn với đề xuất địa điểm" : "Gắn với trạm"} · mở {formatDate(dossier.createdAt)}</p></div>
         <div className="flex flex-wrap gap-1.5">
           <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-1 text-[9px] font-semibold ${dossier.canWrite ? "border-[#c9e4d5] bg-white text-[#347456]" : "border-[#e2e5e2] bg-[#f6f7f6] text-[#7b8985]"}`} data-testid="badge-can-write">{dossier.canWrite ? <Pencil size={10} /> : <Lock size={10} />}{dossier.canWrite ? "Được lập & gửi" : "Chỉ xem"}</span>
           {dossier.canReview && <span className="inline-flex items-center gap-1 rounded-full border border-[#c8dce6] bg-white px-2 py-1 text-[9px] font-semibold text-[#426e80]" data-testid="badge-can-review"><CheckCircle2 size={10} />Quyền phê duyệt</span>}
@@ -428,7 +428,7 @@ export default function SiteDossierPage() {
 
   return <Module>
     <div className="wc-development">
-      <PageHeading eyebrow="Phát triển trạm / hồ sơ" title="Ngân sách & hồ sơ" description="Một sổ ghi chung cho dự toán, chi phí thực tế và tài liệu riêng tư của từng địa điểm, mỗi thay đổi đều có người chịu trách nhiệm." action={<Link href="/site-development" className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#cfddd6] bg-white px-3.5 text-xs font-semibold text-[#476860] hover:bg-[#f2f7f3]" data-testid="link-dossier-site-development"><ArrowLeft size={14} />Site Development</Link>} />
+      <PageHeading eyebrow="Phát triển trạm / hồ sơ" title="Ngân sách & hồ sơ" description="Một sổ ghi chung cho dự toán, chi phí thực tế và tài liệu riêng tư của từng địa điểm, mỗi thay đổi đều có người chịu trách nhiệm." action={<Link href="/site-development" className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-[#cfddd6] bg-white px-3.5 text-xs font-semibold text-[#476860] hover:bg-[#f2f7f3]" data-testid="link-dossier-site-development"><ArrowLeft size={14} />Tổng quan phát triển</Link>} />
       <div className="mb-3 space-y-2" aria-live="polite">
         {notice.message && <div className="relative"><Feedback message={notice.message} error={notice.error} /><button type="button" onClick={() => setNotice({ message: "" })} aria-label="Đóng thông báo" className="absolute right-2 top-2 rounded p-1 text-current opacity-60 hover:opacity-100" data-testid="button-dismiss-notice"><X size={13} /></button></div>}
       </div>
