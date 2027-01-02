@@ -47,7 +47,7 @@ before(async () => {
   const [branch] = await db.insert(branchesTable).values({ name: `Kiosk ${run}`, address: "1 Đường Thử", district: "", city: "", phone: "", openTime: "00:00", closeTime: "23:59" }).returning();
   branchId = branch!.id;
   const [location] = await db.insert(locationsTable).values({ partnerId: partners.own!, locationCode: `KR${run}`, locationName: "Trạm kiosk", address: "1 Đường Thử", status: "active", legacyBranchId: branchId,
-    developmentProfile: { bankQr: { bankBin: "970436", accountNumber: "0011001234567", accountName: "TRAM THU" } } as never }).returning();
+    developmentProfile: { englishName: "", siteType: "", siteCategory: "", timezone: "Asia/Ho_Chi_Minh", expectedStaffCount: null, contacts: [], holidaySchedule: [], managementNotes: "", bankQr: { bankBin: "970436", accountNumber: "0011001234567", accountName: "TRAM THU" } } as never }).returning();
   locationId = location!.id;
   for (const [name, roleCode, scopeType, scopeId] of [["root", "platform_super_admin", "PLATFORM", null], ["partner", "partner_admin", "PARTNER", partners.own!], ["other", "partner_admin", "PARTNER", partners.other!]] as const) {
     const [user] = await db.insert(appUsersTable).values({ clerkUserId: `kr-${name}-${run}`, email: `kr-${name}-${run}@station.test`.toLowerCase(), displayName: name, status: "active" }).returning();
