@@ -13,6 +13,17 @@ export type DeviceLiveState = {
   reportedAt: string;
 };
 
+/** What a kiosk or gateway last said about its copy of the configuration and the messages it still has to send. */
+export type DeviceSyncState = {
+  expectedVersion: string;
+  /** Null for a program that does not report it yet. */
+  appliedVersion: string | null;
+  /** Since when the two differ, or null while they are equal. */
+  behindSince: string | null;
+  outboxPending: number;
+  reportedAt: string;
+};
+
 export const devicesTable = pgTable("devices", {
   id: serial("id").primaryKey(),
   branchId: integer("branch_id").notNull(),
@@ -40,6 +51,7 @@ export const devicesTable = pgTable("devices", {
   simulated: boolean("simulated").notNull().default(false),
   /** Last state from the gateway; the command gate reads it. */
   liveState: jsonb("live_state").$type<DeviceLiveState>(),
+  syncState: jsonb("sync_state").$type<DeviceSyncState>(),
   configuration: jsonb("configuration").$type<Record<string, unknown>>().notNull().default(sql`'{}'::jsonb`),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow().$onUpdate(() => new Date()),

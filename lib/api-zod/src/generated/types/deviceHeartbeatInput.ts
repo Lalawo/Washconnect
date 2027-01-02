@@ -22,6 +22,17 @@ export interface DeviceHeartbeatInput {
   uptimeSeconds?: number;
   /** @minimum 0 */
   outboxPending?: number;
+  /**
+     * Version of the configuration the device is running now
+     * @maxLength 64
+     */
+  appliedConfigVersion?: string;
+  /**
+     * Why the newest configuration could not be applied
+     * @maxLength 300
+     * @nullable
+     */
+  configError?: string | null;
   metrics?: DeviceHeartbeatInputMetrics;
   sentAt?: Date;
 }

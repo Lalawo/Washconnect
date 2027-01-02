@@ -351,6 +351,17 @@ export interface DeviceHeartbeatInput {
   uptimeSeconds?: number;
   /** @minimum 0 */
   outboxPending?: number;
+  /**
+     * Version of the configuration the device is running now
+     * @maxLength 64
+     */
+  appliedConfigVersion?: string;
+  /**
+     * Why the newest configuration could not be applied
+     * @maxLength 300
+     * @nullable
+     */
+  configError?: string | null;
   metrics?: DeviceHeartbeatInputMetrics;
   sentAt?: string;
 }
@@ -5780,6 +5791,322 @@ export interface DeviceMonitor {
   events: MonitoredEvent[];
   commands: MachineCommand[];
   canManage: boolean;
+}
+
+export interface NetworkCount {
+  total: number;
+  online: number;
+  offline: number;
+}
+
+export interface NetworkStationCount {
+  total: number;
+  operating: number;
+  offline: number;
+  inactive: number;
+}
+
+export interface NetworkOverview {
+  partners: number;
+  activePartners: number;
+  stations: NetworkStationCount;
+  kiosks: NetworkCount;
+  machines: NetworkCount;
+}
+
+export type NetworkVehicleRowGroup = typeof NetworkVehicleRowGroup[keyof typeof NetworkVehicleRowGroup];
+
+
+export const NetworkVehicleRowGroup = {
+  two_wheel: 'two_wheel',
+  four_wheel: 'four_wheel',
+  other: 'other',
+  unknown: 'unknown',
+} as const;
+
+export interface NetworkVehicleRow {
+  group: NetworkVehicleRowGroup;
+  /** @nullable */
+  typeCode: string | null;
+  /** @nullable */
+  typeName: string | null;
+  washes: number;
+  value: number;
+}
+
+export interface NetworkServiceRow {
+  code: string;
+  name: string;
+  washes: number;
+  value: number;
+}
+
+export type NetworkPaymentRowStatus = typeof NetworkPaymentRowStatus[keyof typeof NetworkPaymentRowStatus];
+
+
+export const NetworkPaymentRowStatus = {
+  pending: 'pending',
+  processing: 'processing',
+  paid: 'paid',
+  failed: 'failed',
+  refunded: 'refunded',
+  partially_refunded: 'partially_refunded',
+} as const;
+
+export interface NetworkPaymentRow {
+  status: NetworkPaymentRowStatus;
+  orders: number;
+  amount: number;
+}
+
+export interface NetworkOperations {
+  washes: number;
+  value: number;
+  discount: number;
+  netCollected: number;
+  refunds: number;
+  /** @nullable */
+  waitSeconds: number | null;
+  /** @nullable */
+  serviceSeconds: number | null;
+  newCustomers: number;
+  returningCustomers: number;
+  /** @nullable */
+  utilizationPercent: number | null;
+  /** @nullable */
+  downtimePercent: number | null;
+}
+
+export type NetworkStationRowState = typeof NetworkStationRowState[keyof typeof NetworkStationRowState];
+
+
+export const NetworkStationRowState = {
+  operating: 'operating',
+  offline: 'offline',
+  inactive: 'inactive',
+} as const;
+
+export interface NetworkStationRow {
+  branchId: number;
+  /** @nullable */
+  locationId: string | null;
+  name: string;
+  /** @nullable */
+  partnerId: string | null;
+  /** @nullable */
+  partnerName: string | null;
+  state: NetworkStationRowState;
+  operations: NetworkOperations;
+}
+
+export interface NetworkPartnerRow {
+  /** @nullable */
+  partnerId: string | null;
+  name: string;
+  stations: number;
+  operations: NetworkOperations;
+}
+
+export interface NetworkReport {
+  from: string;
+  to: string;
+  overview: NetworkOverview;
+  total: NetworkOperations;
+  vehicles: NetworkVehicleRow[];
+  services: NetworkServiceRow[];
+  payments: NetworkPaymentRow[];
+  partners: NetworkPartnerRow[];
+  stations: NetworkStationRow[];
+}
+
+export type NetworkSyncDeviceKind = typeof NetworkSyncDeviceKind[keyof typeof NetworkSyncDeviceKind];
+
+
+export const NetworkSyncDeviceKind = {
+  kiosk: 'kiosk',
+  gateway: 'gateway',
+  machine: 'machine',
+  camera: 'camera',
+  other: 'other',
+} as const;
+
+export type NetworkSyncDeviceSync = typeof NetworkSyncDeviceSync[keyof typeof NetworkSyncDeviceSync];
+
+
+export const NetworkSyncDeviceSync = {
+  synced: 'synced',
+  behind: 'behind',
+  unknown: 'unknown',
+  offline: 'offline',
+} as const;
+
+export interface NetworkSyncDevice {
+  deviceId: number;
+  name: string;
+  kind: NetworkSyncDeviceKind;
+  /** @nullable */
+  locationId: string | null;
+  locationName: string;
+  /** @nullable */
+  partnerName: string | null;
+  status: string;
+  /** @nullable */
+  lastSeenAt: string | null;
+  /** @nullable */
+  outboxPending: number | null;
+  sync: NetworkSyncDeviceSync;
+  /** @nullable */
+  behindSince: string | null;
+  /** @nullable */
+  releaseVersion: number | null;
+  releaseStatus: 'pending' | 'sent' | 'applied' | 'failed' | 'skipped' | 'superseded' | 'cancelled' | null;
+  releaseMessage: string;
+}
+
+export interface NetworkSync {
+  devices: NetworkSyncDevice[];
+  stations: number;
+  stationsBehind: number;
+  stationsOffline: number;
+}
+
+export type ConfigReleaseKioskDisabledMethodsItem = typeof ConfigReleaseKioskDisabledMethodsItem[keyof typeof ConfigReleaseKioskDisabledMethodsItem];
+
+
+export const ConfigReleaseKioskDisabledMethodsItem = {
+  vietqr: 'vietqr',
+  momo: 'momo',
+  zalopay: 'zalopay',
+  vnpay: 'vnpay',
+  cash: 'cash',
+} as const;
+
+export interface ConfigReleaseKiosk {
+  /** @maxLength 80 */
+  welcome?: string;
+  /** @maxLength 160 */
+  notice?: string;
+  /**
+     * @minimum 30
+     * @maximum 300
+     */
+  idleSeconds?: number;
+  /**
+     * @minimum 60
+     * @maximum 900
+     */
+  qrExpiresSeconds?: number;
+  disabledMethods?: ConfigReleaseKioskDisabledMethodsItem[];
+}
+
+export interface ConfigReleaseGateway {
+  /**
+     * @minimum 5
+     * @maximum 30
+     */
+  statusSeconds?: number;
+  /**
+     * @minimum 1
+     * @maximum 15
+     */
+  commandSeconds?: number;
+}
+
+export interface ConfigReleaseSettings {
+  kiosk?: ConfigReleaseKiosk;
+  gateway?: ConfigReleaseGateway;
+}
+
+export type ConfigReleaseTargetScope = typeof ConfigReleaseTargetScope[keyof typeof ConfigReleaseTargetScope];
+
+
+export const ConfigReleaseTargetScope = {
+  network: 'network',
+  partners: 'partners',
+  stations: 'stations',
+} as const;
+
+export interface ConfigReleaseTarget {
+  scope: ConfigReleaseTargetScope;
+  partnerIds: string[];
+  locationIds: string[];
+}
+
+export interface ConfigReleaseInput {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  name: string;
+  /** @maxLength 1000 */
+  notes: string;
+  settings: ConfigReleaseSettings;
+  target: ConfigReleaseTarget;
+}
+
+export type ConfigReleaseStatus = typeof ConfigReleaseStatus[keyof typeof ConfigReleaseStatus];
+
+
+export const ConfigReleaseStatus = {
+  draft: 'draft',
+  published: 'published',
+  cancelled: 'cancelled',
+} as const;
+
+export interface ConfigReleaseCounts {
+  total: number;
+  applied: number;
+  waiting: number;
+  failed: number;
+  skipped: number;
+}
+
+export interface ConfigRelease {
+  id: string;
+  version: number;
+  name: string;
+  notes: string;
+  settings: ConfigReleaseSettings;
+  target: ConfigReleaseTarget;
+  status: ConfigReleaseStatus;
+  createdAt: string;
+  /** @nullable */
+  createdByName: string | null;
+  /** @nullable */
+  publishedAt: string | null;
+  /** @nullable */
+  publishedByName: string | null;
+  counts: ConfigReleaseCounts;
+}
+
+export type ConfigReleaseDeviceKind = typeof ConfigReleaseDeviceKind[keyof typeof ConfigReleaseDeviceKind];
+
+
+export const ConfigReleaseDeviceKind = {
+  kiosk: 'kiosk',
+  gateway: 'gateway',
+} as const;
+
+export interface ConfigReleaseDevice {
+  deviceId: number;
+  name: string;
+  kind: ConfigReleaseDeviceKind;
+  locationName: string;
+  /** @nullable */
+  partnerName: string | null;
+  online: boolean;
+  status: 'pending' | 'sent' | 'applied' | 'failed' | 'skipped' | 'superseded' | 'cancelled' | null;
+  compatible: boolean;
+  message: string;
+  /** @nullable */
+  sentAt: string | null;
+  /** @nullable */
+  appliedAt: string | null;
+}
+
+export interface ConfigReleaseDetail {
+  release: ConfigRelease;
+  devices: ConfigReleaseDevice[];
 }
 
 export type PartnerServiceAuthorizationStatus = typeof PartnerServiceAuthorizationStatus[keyof typeof PartnerServiceAuthorizationStatus];
@@ -15008,6 +15335,14 @@ export const GetDeviceMonitorSeverity = {
   error: 'error',
   critical: 'critical',
 } as const;
+
+export type GetNetworkReportParams = {
+from?: string;
+to?: string;
+regionId?: string;
+partnerId?: string;
+branchId?: number;
+};
 
 export type ListPartnerServiceAuthorizationsParams = {
 partnerId?: string;

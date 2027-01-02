@@ -41,7 +41,8 @@ const AUDIT_ACTIONS = [
   { value: "submit", label: "Gửi yêu cầu" },
   { value: "apply", label: "Áp dụng thay đổi" },
   { value: "reject", label: "Từ chối" },
-  { value: "cancel", label: "Rút yêu cầu" },
+  { value: "cancel", label: "Hủy hoặc rút lại" },
+  { value: "publish", label: "Phát hành" },
   { value: "role_assigned", label: "Gán vai trò" },
   { value: "role_revoked", label: "Thu hồi vai trò" },
   { value: "scope_revoked", label: "Thu hồi phạm vi" },
@@ -62,6 +63,7 @@ const AUDIT_ACTIONS = [
 const AUDIT_ENTITIES = [
   { value: "app_user", label: "Người dùng" },
   { value: "role", label: "Vai trò" },
+  { value: "config_release", label: "Phiên bản cấu hình" },
   { value: "user_invitation", label: "Lời mời" },
   { value: "organization", label: "Tổ chức" },
   { value: "organization_type", label: "Loại tổ chức" },

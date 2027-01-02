@@ -1860,6 +1860,124 @@ paths:
               schema: { $ref: "#/components/schemas/DeviceMonitor" }
         "404": { description: "Not found" }
 
+  /v1/network-report:
+    get:
+      operationId: getNetworkReport
+      tags: [dashboard]
+      summary: Operations of the network in a period
+      parameters:
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+        - { name: regionId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: partnerId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: branchId, in: query, required: false, schema: { type: integer } }
+      responses:
+        "200":
+          description: "Report"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NetworkReport" }
+
+  /v1/network-sync:
+    get:
+      operationId: getNetworkSync
+      tags: [devices]
+      summary: Kiosks and gateways that are offline or behind
+      responses:
+        "200":
+          description: "Devices"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NetworkSync" }
+
+  /v1/config-releases:
+    get:
+      operationId: listConfigReleases
+      tags: [devices]
+      summary: Configuration releases
+      responses:
+        "200":
+          description: "Releases"
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ConfigRelease" } }
+    post:
+      operationId: createConfigRelease
+      tags: [devices]
+      summary: Create a draft release
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfigReleaseInput" }
+      responses:
+        "201":
+          description: "Created"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigRelease" }
+
+  /v1/config-releases/{releaseId}:
+    get:
+      operationId: getConfigRelease
+      tags: [devices]
+      summary: One release with its devices. A draft shows the compatibility check
+      parameters:
+        - { name: releaseId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: "Release"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigReleaseDetail" }
+    put:
+      operationId: updateConfigRelease
+      tags: [devices]
+      summary: Change a draft
+      parameters:
+        - { name: releaseId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ConfigReleaseInput" }
+      responses:
+        "200":
+          description: "Saved"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigRelease" }
+        "409": { description: "Not a draft" }
+
+  /v1/config-releases/{releaseId}/publish:
+    post:
+      operationId: publishConfigRelease
+      tags: [devices]
+      summary: Publish a draft to its devices
+      parameters:
+        - { name: releaseId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: "Published"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigReleaseDetail" }
+        "409": { description: "Not a draft or no device can take it" }
+
+  /v1/config-releases/{releaseId}/cancel:
+    post:
+      operationId: cancelConfigRelease
+      tags: [devices]
+      summary: Stop a release for the devices that have not received it
+      parameters:
+        - { name: releaseId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: "Cancelled"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ConfigReleaseDetail" }
+
   /v1/tenancy/partner-service-authorizations:
     get:
       operationId: listPartnerServiceAuthorizations
@@ -10533,6 +10651,8 @@ components:
         firmwareVersion: { type: string, maxLength: 80 }
         uptimeSeconds: { type: integer, minimum: 0 }
         outboxPending: { type: integer, minimum: 0 }
+        appliedConfigVersion: { type: string, maxLength: 64, description: Version of the configuration the device is running now }
+        configError: { type: ["string", "null"], maxLength: 300, description: Why the newest configuration could not be applied }
         metrics: { type: object, additionalProperties: true }
         sentAt: { type: string, format: date-time }
 
@@ -13980,6 +14100,227 @@ components:
         events: { type: array, items: { $ref: "#/components/schemas/MonitoredEvent" } }
         commands: { type: array, items: { $ref: "#/components/schemas/MachineCommand" } }
         canManage: { type: boolean }
+
+    NetworkCount:
+      type: object
+      required: [total, online, offline]
+      properties:
+        total: { type: integer }
+        online: { type: integer }
+        offline: { type: integer }
+
+    NetworkStationCount:
+      type: object
+      required: [total, operating, offline, inactive]
+      properties:
+        total: { type: integer }
+        operating: { type: integer }
+        offline: { type: integer }
+        inactive: { type: integer }
+
+    NetworkOverview:
+      type: object
+      required: [partners, activePartners, stations, kiosks, machines]
+      properties:
+        partners: { type: integer }
+        activePartners: { type: integer }
+        stations: { $ref: "#/components/schemas/NetworkStationCount" }
+        kiosks: { $ref: "#/components/schemas/NetworkCount" }
+        machines: { $ref: "#/components/schemas/NetworkCount" }
+
+    NetworkVehicleRow:
+      type: object
+      required: [group, typeCode, typeName, washes, value]
+      properties:
+        group: { type: string, enum: [two_wheel, four_wheel, other, unknown] }
+        typeCode: { type: ["string", "null"] }
+        typeName: { type: ["string", "null"] }
+        washes: { type: integer }
+        value: { type: number }
+
+    NetworkServiceRow:
+      type: object
+      required: [code, name, washes, value]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        washes: { type: integer }
+        value: { type: number }
+
+    NetworkPaymentRow:
+      type: object
+      required: [status, orders, amount]
+      properties:
+        status: { type: string, enum: [pending, processing, paid, failed, refunded, partially_refunded] }
+        orders: { type: integer }
+        amount: { type: number }
+
+    NetworkOperations:
+      type: object
+      required: [washes, value, discount, netCollected, refunds, waitSeconds, serviceSeconds, newCustomers, returningCustomers, utilizationPercent, downtimePercent]
+      properties:
+        washes: { type: integer }
+        value: { type: number }
+        discount: { type: number }
+        netCollected: { type: number }
+        refunds: { type: number }
+        waitSeconds: { type: ["integer", "null"] }
+        serviceSeconds: { type: ["integer", "null"] }
+        newCustomers: { type: integer }
+        returningCustomers: { type: integer }
+        utilizationPercent: { type: ["number", "null"] }
+        downtimePercent: { type: ["number", "null"] }
+
+    NetworkStationRow:
+      type: object
+      required: [branchId, locationId, name, partnerId, partnerName, state, operations]
+      properties:
+        branchId: { type: integer }
+        locationId: { type: ["string", "null"], format: uuid }
+        name: { type: string }
+        partnerId: { type: ["string", "null"], format: uuid }
+        partnerName: { type: ["string", "null"] }
+        state: { type: string, enum: [operating, offline, inactive] }
+        operations: { $ref: "#/components/schemas/NetworkOperations" }
+
+    NetworkPartnerRow:
+      type: object
+      required: [partnerId, name, stations, operations]
+      properties:
+        partnerId: { type: ["string", "null"], format: uuid }
+        name: { type: string }
+        stations: { type: integer }
+        operations: { $ref: "#/components/schemas/NetworkOperations" }
+
+    NetworkReport:
+      type: object
+      required: [from, to, overview, total, vehicles, services, payments, partners, stations]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        overview: { $ref: "#/components/schemas/NetworkOverview" }
+        total: { $ref: "#/components/schemas/NetworkOperations" }
+        vehicles: { type: array, items: { $ref: "#/components/schemas/NetworkVehicleRow" } }
+        services: { type: array, items: { $ref: "#/components/schemas/NetworkServiceRow" } }
+        payments: { type: array, items: { $ref: "#/components/schemas/NetworkPaymentRow" } }
+        partners: { type: array, items: { $ref: "#/components/schemas/NetworkPartnerRow" } }
+        stations: { type: array, items: { $ref: "#/components/schemas/NetworkStationRow" } }
+
+    NetworkSyncDevice:
+      type: object
+      required: [deviceId, name, kind, locationId, locationName, partnerName, status, lastSeenAt, outboxPending, sync, behindSince, releaseVersion, releaseStatus, releaseMessage]
+      properties:
+        deviceId: { type: integer }
+        name: { type: string }
+        kind: { type: string, enum: [kiosk, gateway, machine, camera, other] }
+        locationId: { type: ["string", "null"], format: uuid }
+        locationName: { type: string }
+        partnerName: { type: ["string", "null"] }
+        status: { type: string }
+        lastSeenAt: { type: ["string", "null"], format: date-time }
+        outboxPending: { type: ["integer", "null"] }
+        sync: { type: string, enum: [synced, behind, unknown, offline] }
+        behindSince: { type: ["string", "null"], format: date-time }
+        releaseVersion: { type: ["integer", "null"] }
+        releaseStatus: { anyOf: [{ type: string, enum: [pending, sent, applied, failed, skipped, superseded, cancelled] }, { type: "null" }] }
+        releaseMessage: { type: string }
+
+    NetworkSync:
+      type: object
+      required: [devices, stations, stationsBehind, stationsOffline]
+      properties:
+        devices: { type: array, items: { $ref: "#/components/schemas/NetworkSyncDevice" } }
+        stations: { type: integer }
+        stationsBehind: { type: integer }
+        stationsOffline: { type: integer }
+
+    ConfigReleaseKiosk:
+      type: object
+      properties:
+        welcome: { type: string, maxLength: 80 }
+        notice: { type: string, maxLength: 160 }
+        idleSeconds: { type: integer, minimum: 30, maximum: 300 }
+        qrExpiresSeconds: { type: integer, minimum: 60, maximum: 900 }
+        disabledMethods: { type: array, uniqueItems: true, items: { type: string, enum: [vietqr, momo, zalopay, vnpay, cash] } }
+
+    ConfigReleaseGateway:
+      type: object
+      properties:
+        statusSeconds: { type: integer, minimum: 5, maximum: 30 }
+        commandSeconds: { type: integer, minimum: 1, maximum: 15 }
+
+    ConfigReleaseSettings:
+      type: object
+      properties:
+        kiosk: { $ref: "#/components/schemas/ConfigReleaseKiosk" }
+        gateway: { $ref: "#/components/schemas/ConfigReleaseGateway" }
+
+    ConfigReleaseTarget:
+      type: object
+      required: [scope, partnerIds, locationIds]
+      properties:
+        scope: { type: string, enum: [network, partners, stations] }
+        partnerIds: { type: array, items: { type: string, format: uuid } }
+        locationIds: { type: array, items: { type: string, format: uuid } }
+
+    ConfigReleaseInput:
+      type: object
+      required: [name, notes, settings, target]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        notes: { type: string, maxLength: 1000 }
+        settings: { $ref: "#/components/schemas/ConfigReleaseSettings" }
+        target: { $ref: "#/components/schemas/ConfigReleaseTarget" }
+
+    ConfigRelease:
+      type: object
+      required: [id, version, name, notes, settings, target, status, createdAt, createdByName, publishedAt, publishedByName, counts]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+        name: { type: string }
+        notes: { type: string }
+        settings: { $ref: "#/components/schemas/ConfigReleaseSettings" }
+        target: { $ref: "#/components/schemas/ConfigReleaseTarget" }
+        status: { type: string, enum: [draft, published, cancelled] }
+        createdAt: { type: string, format: date-time }
+        createdByName: { type: ["string", "null"] }
+        publishedAt: { type: ["string", "null"], format: date-time }
+        publishedByName: { type: ["string", "null"] }
+        counts: { $ref: "#/components/schemas/ConfigReleaseCounts" }
+
+    ConfigReleaseCounts:
+      type: object
+      required: [total, applied, waiting, failed, skipped]
+      properties:
+        total: { type: integer }
+        applied: { type: integer }
+        waiting: { type: integer }
+        failed: { type: integer }
+        skipped: { type: integer }
+
+    ConfigReleaseDevice:
+      type: object
+      required: [deviceId, name, kind, locationName, partnerName, online, status, compatible, message, sentAt, appliedAt]
+      properties:
+        deviceId: { type: integer }
+        name: { type: string }
+        kind: { type: string, enum: [kiosk, gateway] }
+        locationName: { type: string }
+        partnerName: { type: ["string", "null"] }
+        online: { type: boolean }
+        status: { anyOf: [{ type: string, enum: [pending, sent, applied, failed, skipped, superseded, cancelled] }, { type: "null" }] }
+        compatible: { type: boolean }
+        message: { type: string }
+        sentAt: { type: ["string", "null"], format: date-time }
+        appliedAt: { type: ["string", "null"], format: date-time }
+
+    ConfigReleaseDetail:
+      type: object
+      required: [release, devices]
+      properties:
+        release: { $ref: "#/components/schemas/ConfigRelease" }
+        devices: { type: array, items: { $ref: "#/components/schemas/ConfigReleaseDevice" } }
 
     PartnerServiceAuthorization:
       type: object

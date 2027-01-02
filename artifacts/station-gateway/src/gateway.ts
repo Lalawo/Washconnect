@@ -28,7 +28,9 @@ export class StationGateway {
   private readonly cloud: Cloud;
   private readonly outbox: Outbox;
   private readonly adapters = new Map<number, { device: StationDevice; adapter: DeviceAdapter; tested: string }>();
-  private readonly timers: NodeJS.Timeout[] = [];
+  private readonly timers = new Map<string, NodeJS.Timeout>();
+  /** Version of the settings in use, told to the server with every heartbeat. */
+  private configVersion: string | undefined;
   private receiver: Server | null = null;
   private reporting: Promise<void> | null = null;
   private reportAgain = false;
@@ -46,16 +48,14 @@ export class StationGateway {
   async start() {
     this.receiver = cameraReceiver((id) => { const found = this.adapters.get(id)?.adapter; return found instanceof AnprCameraAdapter ? found : null; });
     await new Promise<void>((resolve, reject) => this.receiver!.once("error", reject).listen(this.options.listenPort, resolve));
-    const every = (ms: number, work: () => Promise<unknown>) => this.timers.push(setInterval(() => void work(), ms));
     await this.refreshDevices();
+    this.every("devices", this.options.devicesEveryMs ?? 60_000, () => this.refreshDevices());
+    this.schedule({});
     await this.heartbeat();
-    every(this.options.devicesEveryMs ?? 60_000, () => this.refreshDevices());
-    every(this.options.statusEveryMs ?? 15_000, async () => { await this.heartbeat(); await this.report(); await this.outbox.flush(); });
-    every(this.options.commandEveryMs ?? 3000, () => this.takeCommands());
     this.log("Gateway started", { version: GATEWAY_VERSION, devices: this.adapters.size, cameraPort: this.cameraPort });
   }
   async stop() {
-    this.timers.forEach(clearInterval);
+    for (const timer of this.timers.values()) clearInterval(timer);
     for (const { adapter } of this.adapters.values()) adapter.stop();
     await new Promise<void>((resolve) => this.receiver ? this.receiver.close(() => resolve()) : resolve());
   }
@@ -73,7 +73,24 @@ export class StationGateway {
     return null;
   }
 
-  private heartbeat() { return this.ask("POST", "/heartbeat", { status: "online", softwareVersion: GATEWAY_VERSION }); }
+  private every(name: string, ms: number, work: () => Promise<unknown>) { clearInterval(this.timers.get(name)); this.timers.set(name, setInterval(() => void work(), ms)); }
+  private schedule(settings: { statusSeconds?: unknown; commandSeconds?: unknown }) {
+    const ms = (value: unknown, minimum: number, maximum: number, standard: number) => typeof value === "number" && value >= minimum && value <= maximum ? value * 1000 : standard;
+    this.every("status", ms(settings.statusSeconds, 5, 30, this.options.statusEveryMs ?? 15_000), async () => { await this.heartbeat(); await this.report(); await this.outbox.flush(); });
+    this.every("commands", ms(settings.commandSeconds, 1, 15, this.options.commandEveryMs ?? 3000), () => this.takeCommands());
+  }
+
+  /** Says which settings are in use and takes new ones. They only change how often the gateway talks, so a running wash never notices. */
+  private async heartbeat() {
+    const beat = () => this.ask("POST", "/heartbeat", { status: "online", softwareVersion: GATEWAY_VERSION, outboxPending: this.outbox.size, ...(this.configVersion ? { appliedConfigVersion: this.configVersion } : {}) }) as Promise<{ configVersion?: string } | null>;
+    const answer = await beat();
+    if (!answer?.configVersion || answer.configVersion === this.configVersion) return;
+    const config = await this.ask("GET", "/config") as { configVersion?: string; device?: { configuration?: { gateway?: Record<string, unknown> } } } | null;
+    if (!config?.configVersion) return;
+    if (this.receiver?.listening) this.schedule(config.device?.configuration?.gateway ?? {});
+    this.configVersion = config.configVersion;
+    await beat();
+  }
 
   /** Devices that were paired, changed or taken off in WashConnect. While offline the known ones stay. */
   async refreshDevices() {

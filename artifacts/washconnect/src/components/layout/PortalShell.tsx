@@ -51,6 +51,7 @@ const menuItem = (label: string, href: string, icon: typeof LayoutDashboard): Na
 const adminNavigation: NavigationSection[] = [
   { title: "Tổng quan", description: "Toàn cảnh nền tảng, hiệu quả kinh doanh và doanh thu.", items: [
     menuItem("Tổng quan mạng lưới", "/dashboard", LayoutDashboard),
+    menuItem("Vận hành toàn mạng lưới", "/network-report", Activity),
     menuItem("Hiệu quả kinh doanh", "/reports?view=sites", FileChartColumn),
     menuItem("Doanh thu", "/reports?view=revenue", Banknote),
   ] },
@@ -138,9 +139,11 @@ const adminNavigation: NavigationSection[] = [
   { title: "Báo cáo và hệ thống", description: "Báo cáo, thiết bị, cấu hình chung và nhật ký.", items: [
     menuItem("Báo cáo toàn mạng lưới", "/reports?view=platform", FileChartColumn),
     menuItem("Báo cáo đối tác", "/reports?view=partners", UsersRound),
+    menuItem("Kết nối và đồng bộ trạm", "/network-sync", Wrench),
     menuItem("Giám sát thiết bị", "/device-monitor", Activity),
     menuItem("Thiết bị và kết nối", "/devices", Wrench),
     menuItem("Sự cố", "/incidents", TriangleAlert),
+    menuItem("Phát hành cấu hình", "/config-releases", Settings2),
     menuItem("Cấu hình hệ thống", "/system-settings", Settings2),
     menuItem("Nhật ký hệ thống", "/logs", History),
   ] },
@@ -149,6 +152,7 @@ const adminNavigation: NavigationSection[] = [
 const partnerNavigation: NavigationSection[] = [
   { title: "Tổng quan", description: "Hiệu quả và vận hành các trạm của bạn.", items: [
     menuItem("Tổng quan", "/dashboard", LayoutDashboard),
+    menuItem("Vận hành các trạm", "/network-report", Activity),
     menuItem("Báo cáo", "/reports", FileChartColumn),
   ] },
   { title: "Vận hành trạm", description: "Kiosk, hàng đợi, đơn rửa và sự cố.", items: [
@@ -157,6 +161,7 @@ const partnerNavigation: NavigationSection[] = [
     menuItem("Nhận diện loại xe", "/vehicle-reads", CarFront),
     menuItem("Hàng đợi tại quầy", "/operations", Activity),
     menuItem("Đơn rửa", "/wash-orders", ReceiptText),
+    menuItem("Kết nối và đồng bộ trạm", "/network-sync", Wrench),
     menuItem("Giám sát thiết bị", "/device-monitor", Activity),
     menuItem("Thiết bị", "/devices", Cpu),
     menuItem("Sự cố", "/incidents", TriangleAlert),
