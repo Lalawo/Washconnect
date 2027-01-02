@@ -7,7 +7,7 @@ import { resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { createContext, runInContext } from "node:vm";
 import express from "express";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import {
   branchTransactionsTable,
   branchesTable,
@@ -905,6 +905,31 @@ test("kiosk web: cancel, late money, lost network and staff closing the visit", 
   await kiosk.heartbeat();
   const [handled] = await db.select().from(machineCommandsTable).where(eq(machineCommandsTable.id, command!.id));
   assert.equal(handled!.status, "rejected");
+});
+
+test("kiosk web: a new configuration waits until the customer is done, and a broken one is given back", async () => {
+  const { kiosk } = await webKiosk(), k = kiosk.k, first = kiosk.cfgNow!.configVersion;
+  const screen = (welcome: string) => db.update(devicesTable).set({ configuration: sql`jsonb_set(${devicesTable.configuration}, '{kiosk,screen}', ${JSON.stringify({ welcome })}::jsonb)` }).where(eq(devicesTable.id, deviceId));
+  const beat = () => kiosk.heartbeat() as Promise<{ configVersion: string }>;
+  await screen(`Mới ${runId}`);
+  k.step = "pay";
+  for (let attempt = 0; attempt < 2; attempt += 1) await call("/api/device/heartbeat", { method: "POST", body: { status: "online", appliedConfigVersion: "other" } });
+  assert.notEqual((await beat()).configVersion, first, "the server has a newer one");
+  assert.equal(kiosk.cfgNow!.configVersion, first, "nothing changes under a paying customer");
+  k.step = "welcome";
+  await beat();
+  const second = kiosk.cfgNow!.configVersion;
+  assert.notEqual(second, first);
+  const station = kiosk as unknown as { applyConfig(config: unknown): void; cfgError: string }, apply = station.applyConfig.bind(kiosk);
+  await screen(`Hỏng ${runId}`);
+  await call("/api/device/heartbeat", { method: "POST", body: { status: "online", appliedConfigVersion: "other" } });
+  let broken = true;
+  station.applyConfig = (config) => { if (broken) { broken = false; throw new Error("bad"); } apply(config); };
+  await beat();
+  assert.equal(kiosk.cfgNow!.configVersion, second, "back to the one that worked");
+  assert.match(station.cfgError, /bad/);
+  await beat();
+  assert.equal(station.cfgError, "");
 });
 
 test("revoked credential is refused (runs last)", async () => {
