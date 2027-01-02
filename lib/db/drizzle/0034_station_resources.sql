@@ -194,6 +194,7 @@ CREATE TABLE "wash_machines" (
 );
 --> statement-breakpoint
 ALTER TABLE "locations" DROP CONSTRAINT "locations_status_check";--> statement-breakpoint
+ALTER TABLE "location_status_histories" DROP CONSTRAINT "location_status_histories_status_check";--> statement-breakpoint
 ALTER TABLE "site_development_tasks" DROP CONSTRAINT "site_development_tasks_type_check";--> statement-breakpoint
 ALTER TABLE "devices" ADD COLUMN "device_type_code" text;--> statement-breakpoint
 ALTER TABLE "locations" ADD COLUMN "operating_model" text;--> statement-breakpoint
@@ -260,6 +261,7 @@ CREATE INDEX "wash_machines_bay_idx" ON "wash_machines" USING btree ("bay_id");-
 ALTER TABLE "devices" ADD CONSTRAINT "devices_device_type_code_device_types_code_fk" FOREIGN KEY ("device_type_code") REFERENCES "public"."device_types"("code") ON DELETE restrict ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "locations" ADD CONSTRAINT "locations_operating_model_check" CHECK ("locations"."operating_model" is null or "locations"."operating_model" in ('self_service', 'automatic', 'hybrid', 'staffed'));--> statement-breakpoint
 ALTER TABLE "locations" ADD CONSTRAINT "locations_status_check" CHECK ("locations"."status" in ('unassigned', 'setup', 'ready', 'active', 'suspended', 'maintenance', 'closed'));--> statement-breakpoint
+ALTER TABLE "location_status_histories" ADD CONSTRAINT "location_status_histories_status_check" CHECK ("location_status_histories"."next_status" in ('unassigned', 'setup', 'ready', 'active', 'suspended', 'maintenance', 'closed'));--> statement-breakpoint
 ALTER TABLE "site_development_tasks" ADD CONSTRAINT "site_development_tasks_type_check" CHECK ("site_development_tasks"."task_type" in ('development', 'launch_checklist', 'installation'));--> statement-breakpoint
 INSERT INTO "resource_profiles" ("code","name","scope","platform_model_code","description","status","approved_at") VALUES
 	('STATION-STD', 'Hạ tầng trạm tiêu chuẩn', 'station', NULL, 'Làn vào, làn ra, camera, gateway và kiosk dùng chung cho cả trạm.', 'approved', now()),

@@ -1060,6 +1060,335 @@ paths:
             application/json:
               schema: { $ref: "#/components/schemas/BusinessModel" }
 
+  /v1/tenancy/resource-profiles:
+    get:
+      operationId: listResourceProfiles
+      tags: [tenancy]
+      summary: List the resource profiles of stations and wash models
+      responses:
+        "200":
+          description: "Profiles"
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ResourceProfile" } }
+    post:
+      operationId: createResourceProfile
+      tags: [tenancy]
+      summary: Create a draft version of a resource profile
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResourceProfileInput" }
+      responses:
+        "201":
+          description: "Draft created"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResourceProfile" }
+        "409": { description: "A rule of the station was broken" }
+
+  /v1/tenancy/resource-profiles/{id}:
+    put:
+      operationId: updateResourceProfile
+      tags: [tenancy]
+      summary: Replace the contents of a draft
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResourceProfileInput" }
+      responses:
+        "200":
+          description: "Draft saved"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResourceProfile" }
+        "409": { description: "A rule of the station was broken" }
+    delete:
+      operationId: deleteResourceProfile
+      tags: [tenancy]
+      summary: Delete a draft that was never approved
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "204":
+          description: "Deleted"
+        "409": { description: "A rule of the station was broken" }
+
+  /v1/tenancy/resource-profiles/{id}/decision:
+    post:
+      operationId: decideResourceProfile
+      tags: [tenancy]
+      summary: Approve a draft or retire an approved profile
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResourceProfileDecisionInput" }
+      responses:
+        "200":
+          description: "Status changed"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResourceProfile" }
+        "409": { description: "A rule of the station was broken" }
+
+  /v1/tenancy/station-setup/preview:
+    post:
+      operationId: previewStationSetup
+      tags: [tenancy]
+      summary: Show the resources a station would get, without saving anything
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StationSetupPreviewInput" }
+      responses:
+        "200":
+          description: "Plan"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResourcePlan" }
+
+  /v1/tenancy/station-setup:
+    post:
+      operationId: createStationSetup
+      tags: [tenancy]
+      summary: Create a station with its resources. Repeating a request key returns the same station.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StationCreateInput" }
+      responses:
+        "201":
+          description: "Station created"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StationSetupResult" }
+        "409": { description: "A rule of the station was broken" }
+
+  /v1/tenancy/locations/{locationId}/resources:
+    get:
+      operationId: getStationResources
+      tags: [tenancy]
+      summary: Resources, devices and validation of a station
+      parameters:
+        - { name: locationId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: "Station resources"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StationResources" }
+
+  /v1/tenancy/locations/{locationId}/resources/generate:
+    post:
+      operationId: generateStationResources
+      tags: [tenancy]
+      summary: Generate the resources of a draft station
+      parameters:
+        - { name: locationId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StationGenerateInput" }
+      responses:
+        "201":
+          description: "Resources generated"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StationSetupResult" }
+        "409": { description: "A rule of the station was broken" }
+
+  /v1/tenancy/locations/{locationId}/resources/validate:
+    post:
+      operationId: validateStationResources
+      tags: [tenancy]
+      summary: Run the installation checks. The station is ready only when every mandatory check passes.
+      parameters:
+        - { name: locationId, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        "200":
+          description: "Result"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StationValidation" }
+        "409": { description: "A rule of the station was broken" }
+
+  /v1/tenancy/locations/{locationId}/resource-changes/preview:
+    post:
+      operationId: previewStationResourceChange
+      tags: [tenancy]
+      summary: Compare the station with new numbers
+      parameters:
+        - { name: locationId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/StationSetupInput" }
+      responses:
+        "200":
+          description: "Difference"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResourceChangePreview" }
+        "409": { description: "A rule of the station was broken" }
+
+  /v1/tenancy/locations/{locationId}/resource-changes:
+    post:
+      operationId: requestStationResourceChange
+      tags: [tenancy]
+      summary: Ask the platform to change the resources of a station
+      parameters:
+        - { name: locationId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResourceChangeInput" }
+      responses:
+        "201":
+          description: "Request sent"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResourceChangeRequest" }
+        "409": { description: "A rule of the station was broken" }
+
+  /v1/tenancy/resource-changes:
+    get:
+      operationId: listResourceChangeRequests
+      tags: [tenancy]
+      summary: Resource changes in the caller scope
+      parameters:
+        - { name: locationId, in: query, required: false, schema: { type: string, format: uuid } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [submitted, applied, rejected, cancelled] } }
+      responses:
+        "200":
+          description: "Requests"
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/ResourceChangeRequest" } }
+
+  /v1/tenancy/resource-changes/{id}/decision:
+    post:
+      operationId: decideResourceChange
+      tags: [tenancy]
+      summary: Apply, reject or withdraw a resource change
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResourceChangeDecisionInput" }
+      responses:
+        "200":
+          description: "Decided"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResourceChangeRequest" }
+        "409": { description: "A rule of the station was broken" }
+
+  /v1/installation/stations:
+    get:
+      operationId: listInstallationStations
+      tags: [tenancy]
+      summary: Stations whose devices the caller may install
+      responses:
+        "200":
+          description: "Stations"
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/InstallationStation" } }
+
+  /v1/installation/items/{itemId}/device:
+    put:
+      operationId: pairStationDevice
+      tags: [tenancy]
+      summary: Register a device or choose one of the station, check that it fits and pair it with this place
+      parameters:
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PairDeviceInput" }
+      responses:
+        "200":
+          description: "Paired"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StationResourceItem" }
+        "409": { description: "Serial taken, device in use or incompatible" }
+
+  /v1/installation/items/{itemId}/unpair:
+    post:
+      operationId: unpairStationDevice
+      tags: [tenancy]
+      summary: Take the device off this place. Its history stays.
+      parameters:
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UnpairDeviceInput" }
+      responses:
+        "200":
+          description: "Unpaired"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StationResourceItem" }
+        "409": { description: "A rule of the station was broken" }
+
+  /v1/installation/items/{itemId}/test:
+    post:
+      operationId: testStationDevice
+      tags: [tenancy]
+      summary: Check the connection of the paired device. A simulated result is labelled and never counts.
+      parameters:
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TestDeviceInput" }
+      responses:
+        "200":
+          description: "Result"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StationResourceItem" }
+        "409": { description: "A rule of the station was broken" }
+
+  /v1/installation/items/{itemId}/machine:
+    put:
+      operationId: updateStationMachine
+      tags: [tenancy]
+      summary: Record the model and serial number of a wash machine
+      parameters:
+        - { name: itemId, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/WashMachineInput" }
+      responses:
+        "200":
+          description: "Saved"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/StationResourceItem" }
+        "409": { description: "A rule of the station was broken" }
+
   /v1/tenancy/partner-service-authorizations:
     get:
       operationId: listPartnerServiceAuthorizations
@@ -3298,7 +3627,7 @@ paths:
           in: query
           schema:
             type: string
-            enum: [development, launch_checklist]
+            enum: [development, launch_checklist, installation]
         - name: status
           in: query
           schema:
@@ -9241,6 +9570,37 @@ paths:
               schema:
                 $ref: "#/components/schemas/DeviceEventBatchResult"
 
+  /device/station/devices:
+    get:
+      operationId: deviceListStationDevices
+      tags: [device]
+      summary: "For the station gateway: devices to reach, with their stored credentials"
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: "#/components/schemas/GatewayDevice" } }
+        "403": { description: "The device is not the gateway of a station" }
+
+  /device/station/connection-tests:
+    post:
+      operationId: deviceReportConnectionTests
+      tags: [device]
+      summary: "For the station gateway: results of its connection tests"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GatewayTestReport" }
+      responses:
+        "200":
+          description: "OK"
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/GatewayTestResult" }
+        "403": { description: "The device is not the gateway of a station" }
+
   /device/commands:
     get:
       operationId: deviceListCommands
@@ -12048,6 +12408,421 @@ components:
         requiresContract: { type: boolean }
         status: { type: string, enum: [active, suspended] }
 
+    ResourceDeviceRequirement:
+      type: object
+      required: [requirementKey, name, deviceTypeCode, role, quantity, adjustable, required, safetyCritical, protocolCodes, deviceModelCodes, capabilities, notes]
+      properties:
+        requirementKey: { type: string, pattern: "^[A-Z0-9][A-Z0-9_-]{0,39}$" }
+        name: { type: string, minLength: 2, maxLength: 120 }
+        deviceTypeCode: { type: string }
+        role: { type: string, enum: [general, gateway, anpr, overview, controller, safety, kiosk, payment, display] }
+        quantity: { type: integer, minimum: 0, maximum: 50 }
+        adjustable: { type: boolean }
+        required: { type: boolean }
+        safetyCritical: { type: boolean }
+        protocolCodes: { type: array, items: { type: string } }
+        deviceModelCodes: { type: array, items: { type: string } }
+        capabilities: { type: array, items: { type: string } }
+        notes: { type: string, maxLength: 500 }
+
+    ResourceProfileItem:
+      type: object
+      required: [itemKey, kind, name, parentKey, vehicleTypeCode, bayType, laneDirection, machineTypeCode, quantity, capacity, requirements]
+      properties:
+        itemKey: { type: string, pattern: "^[A-Z0-9][A-Z0-9_-]{0,39}$" }
+        kind: { type: string, enum: [station, lane, bay, machine] }
+        name: { type: string, minLength: 2, maxLength: 120 }
+        parentKey: { type: ["string", "null"] }
+        vehicleTypeCode: { type: ["string", "null"] }
+        bayType: { type: ["string", "null"] }
+        laneDirection: { type: ["string", "null"], enum: [entry, exit, both, null] }
+        machineTypeCode: { type: ["string", "null"] }
+        quantity: { type: integer, minimum: 1, maximum: 20 }
+        capacity: { type: integer, minimum: 1, maximum: 50 }
+        requirements: { type: array, items: { $ref: "#/components/schemas/ResourceDeviceRequirement" } }
+
+    ResourceProfileInput:
+      type: object
+      required: [code, name, scope, platformModelCode, description, items]
+      properties:
+        code: { type: string, pattern: "^[A-Z0-9][A-Z0-9_-]{1,49}$" }
+        name: { type: string, minLength: 2, maxLength: 160 }
+        scope: { type: string, enum: [station, wash_model] }
+        platformModelCode: { type: ["string", "null"] }
+        description: { type: string, maxLength: 1000 }
+        items: { type: array, minItems: 1, maxItems: 40, items: { $ref: "#/components/schemas/ResourceProfileItem" } }
+
+    ResourceProfile:
+      type: object
+      required: [id, code, version, name, scope, platformModelCode, description, status, approvedAt, items]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        version: { type: integer }
+        name: { type: string }
+        scope: { type: string }
+        platformModelCode: { type: ["string", "null"] }
+        description: { type: string }
+        status: { type: string, enum: [draft, approved, retired] }
+        approvedAt: { type: ["string", "null"], format: date-time }
+        items: { type: array, items: { $ref: "#/components/schemas/ResourceProfileItem" } }
+
+    ResourceProfileDecisionInput:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [approve, retire] }
+
+    StationUnit:
+      type: object
+      required: [modelCode, quantity]
+      properties:
+        modelCode: { type: string }
+        quantity: { type: integer, minimum: 1, maximum: 50 }
+
+    StationDeviceQuantity:
+      type: object
+      required: [requirementKey, quantity]
+      properties:
+        requirementKey: { type: string }
+        quantity: { type: integer, minimum: 0, maximum: 50 }
+
+    StationSetupInput:
+      type: object
+      required: [operatingModel, vehicleTypeCodes, units, deviceQuantities]
+      properties:
+        operatingModel: { type: string, enum: [self_service, automatic, hybrid, staffed] }
+        vehicleTypeCodes: { type: array, maxItems: 20, uniqueItems: true, items: { type: string } }
+        units: { type: array, maxItems: 20, items: { $ref: "#/components/schemas/StationUnit" } }
+        deviceQuantities: { type: array, maxItems: 100, items: { $ref: "#/components/schemas/StationDeviceQuantity" } }
+
+    StationSetupPreviewInput:
+      type: object
+      required: [setup]
+      properties:
+        locationId: { type: ["string", "null"], format: uuid }
+        partnerId: { type: ["string", "null"], format: uuid }
+        locationCode: { type: string, maxLength: 50 }
+        setup: { $ref: "#/components/schemas/StationSetupInput" }
+
+    StationCreateInput:
+      type: object
+      required: [requestKey, location, setup]
+      properties:
+        requestKey: { type: string, format: uuid }
+        location: { $ref: "#/components/schemas/LocationCreateInput" }
+        setup: { $ref: "#/components/schemas/StationSetupInput" }
+
+    StationGenerateInput:
+      type: object
+      required: [requestKey, setup]
+      properties:
+        requestKey: { type: string, format: uuid }
+        setup: { $ref: "#/components/schemas/StationSetupInput" }
+
+    StationSetupResult:
+      type: object
+      required: [locationId, version, created]
+      properties:
+        locationId: { type: string, format: uuid }
+        version: { type: integer }
+        created: { type: boolean }
+
+    ResourcePlanItem:
+      type: object
+      required: [itemKey, parentKey, kind, name, resourceCode, platformModelCode, vehicleTypeCodes, bayType, deviceTypeCode, machineTypeCode, required, safetyCritical]
+      properties:
+        itemKey: { type: string }
+        parentKey: { type: ["string", "null"] }
+        kind: { type: string, enum: [lane, bay, machine, device] }
+        name: { type: string }
+        resourceCode: { type: string }
+        platformModelCode: { type: ["string", "null"] }
+        vehicleTypeCodes: { type: array, items: { type: string } }
+        bayType: { type: ["string", "null"] }
+        deviceTypeCode: { type: ["string", "null"] }
+        machineTypeCode: { type: ["string", "null"] }
+        required: { type: boolean }
+        safetyCritical: { type: boolean }
+
+    ResourcePlanQuantity:
+      type: object
+      required: [requirementKey, name, deviceTypeCode, quantity, required, perUnit]
+      properties:
+        requirementKey: { type: string }
+        name: { type: string }
+        deviceTypeCode: { type: string }
+        quantity: { type: integer }
+        required: { type: boolean }
+        perUnit: { type: boolean }
+
+    ResourceProfileVersion:
+      type: object
+      required: [id, code, version]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        version: { type: integer }
+
+    ResourcePlan:
+      type: object
+      required: [problems, items, adjustable, profiles]
+      properties:
+        problems: { type: array, items: { type: string } }
+        items: { type: array, items: { $ref: "#/components/schemas/ResourcePlanItem" } }
+        adjustable: { type: array, items: { $ref: "#/components/schemas/ResourcePlanQuantity" } }
+        profiles: { type: array, items: { $ref: "#/components/schemas/ResourceProfileVersion" } }
+
+    DeviceConnectionInput:
+      type: object
+      required: [protocolCode]
+      properties:
+        protocolCode: { type: string }
+        host: { type: string, maxLength: 200 }
+        port: { type: ["integer", "null"], minimum: 1, maximum: 65535 }
+        path: { type: string, maxLength: 300 }
+        username: { type: string, maxLength: 120 }
+        password: { type: string, maxLength: 200, description: "Leave out to keep the stored password; send an empty text to remove it. Never returned." }
+        capabilities: { type: array, maxItems: 30, items: { type: string, maxLength: 60 } }
+
+    PairDeviceInput:
+      type: object
+      required: [connection]
+      properties:
+        deviceId: { type: ["integer", "null"] }
+        serialNumber: { type: string, minLength: 2, maxLength: 120 }
+        deviceModelCode: { type: string }
+        connection: { $ref: "#/components/schemas/DeviceConnectionInput" }
+
+    UnpairDeviceInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 500 }
+
+    TestDeviceInput:
+      type: object
+      properties:
+        simulate: { type: boolean }
+
+    WashMachineInput:
+      type: object
+      required: [serialNumber, machineModelCode]
+      properties:
+        serialNumber: { type: string, minLength: 2, maxLength: 120 }
+        machineModelCode: { type: ["string", "null"] }
+
+    StationConnectionTest:
+      type: object
+      required: [passed, simulated, safetyOk, source, latencyMs, message, createdAt]
+      properties:
+        passed: { type: boolean }
+        simulated: { type: boolean }
+        safetyOk: { type: ["boolean", "null"] }
+        source: { type: string }
+        latencyMs: { type: ["integer", "null"] }
+        message: { type: string }
+        createdAt: { type: string, format: date-time }
+
+    StationPairedDevice:
+      type: object
+      required: [id, serialNumber, deviceModelCode, manufacturer, model, status, lastOnline, pairedAt, protocolCode, host, port, path, username, hasSecret, capabilities]
+      properties:
+        id: { type: integer }
+        serialNumber: { type: ["string", "null"] }
+        deviceModelCode: { type: ["string", "null"] }
+        manufacturer: { type: string }
+        model: { type: string }
+        status: { type: string }
+        lastOnline: { type: ["string", "null"], format: date-time }
+        pairedAt: { type: string, format: date-time }
+        protocolCode: { type: ["string", "null"] }
+        host: { type: string }
+        port: { type: ["integer", "null"] }
+        path: { type: string }
+        username: { type: string }
+        hasSecret: { type: boolean }
+        capabilities: { type: array, items: { type: string } }
+
+    StationMachineView:
+      type: object
+      required: [id, serialNumber, machineModelCode, status]
+      properties:
+        id: { type: string, format: uuid }
+        serialNumber: { type: ["string", "null"] }
+        machineModelCode: { type: ["string", "null"] }
+        status: { type: string }
+
+    StationResourceItem:
+      type: object
+      required: [id, itemKey, parentId, kind, resourceCode, name, platformModelCode, vehicleTypeCodes, bayType, machineTypeCode, deviceTypeCode, role, required, safetyCritical, protocolCodes, deviceModelCodes, capabilities, status, device, machine, realTest, simulatedTest]
+      properties:
+        id: { type: string, format: uuid }
+        itemKey: { type: string }
+        parentId: { type: ["string", "null"], format: uuid }
+        kind: { type: string, enum: [lane, bay, machine, device] }
+        resourceCode: { type: string }
+        name: { type: string }
+        platformModelCode: { type: ["string", "null"] }
+        vehicleTypeCodes: { type: array, items: { type: string } }
+        bayType: { type: ["string", "null"] }
+        machineTypeCode: { type: ["string", "null"] }
+        deviceTypeCode: { type: ["string", "null"] }
+        role: { type: ["string", "null"] }
+        required: { type: boolean }
+        safetyCritical: { type: boolean }
+        protocolCodes: { type: array, items: { type: string } }
+        deviceModelCodes: { type: array, items: { type: string } }
+        capabilities: { type: array, items: { type: string } }
+        status: { type: string, enum: [active, removed] }
+        device: { anyOf: [{ $ref: "#/components/schemas/StationPairedDevice" }, { type: "null" }] }
+        machine: { anyOf: [{ $ref: "#/components/schemas/StationMachineView" }, { type: "null" }] }
+        realTest: { anyOf: [{ $ref: "#/components/schemas/StationConnectionTest" }, { type: "null" }] }
+        simulatedTest: { anyOf: [{ $ref: "#/components/schemas/StationConnectionTest" }, { type: "null" }] }
+
+    ResourceCheck:
+      type: object
+      required: [code, title, passed, mandatory, detail]
+      properties:
+        code: { type: string }
+        title: { type: string }
+        passed: { type: boolean }
+        mandatory: { type: boolean }
+        detail: { type: string }
+
+    StationValidation:
+      type: object
+      required: [passed, status, checks, createdAt]
+      properties:
+        passed: { type: boolean }
+        status: { type: string }
+        checks: { type: array, items: { $ref: "#/components/schemas/ResourceCheck" } }
+        createdAt: { type: string, format: date-time }
+
+    StationResources:
+      type: object
+      required: [locationId, locationCode, locationName, status, version, setup, profiles, items, validation, openChange, canInstall, canRequestChange, secretsEnabled, simulatorEnabled]
+      properties:
+        locationId: { type: string, format: uuid }
+        locationCode: { type: string }
+        locationName: { type: string }
+        status: { type: string }
+        version: { type: ["integer", "null"] }
+        setup: { anyOf: [{ $ref: "#/components/schemas/StationSetupInput" }, { type: "null" }] }
+        profiles: { type: array, items: { $ref: "#/components/schemas/ResourceProfileVersion" } }
+        items: { type: array, items: { $ref: "#/components/schemas/StationResourceItem" } }
+        validation: { anyOf: [{ $ref: "#/components/schemas/StationValidation" }, { type: "null" }] }
+        openChange: { anyOf: [{ $ref: "#/components/schemas/ResourceChangeRequest" }, { type: "null" }] }
+        canInstall: { type: boolean }
+        canRequestChange: { type: boolean }
+        secretsEnabled: { type: boolean }
+        simulatorEnabled: { type: boolean }
+
+    ResourceDiffItem:
+      type: object
+      required: [change, itemKey, kind, name, resourceCode, fields, inUse]
+      properties:
+        change: { type: string, enum: [added, removed, modified] }
+        itemKey: { type: string }
+        kind: { type: string }
+        name: { type: string }
+        resourceCode: { type: ["string", "null"] }
+        fields: { type: array, items: { type: string } }
+        inUse: { type: ["string", "null"] }
+
+    ResourceChangePreview:
+      type: object
+      required: [problems, diff, adjustable]
+      properties:
+        problems: { type: array, items: { type: string } }
+        diff: { type: array, items: { $ref: "#/components/schemas/ResourceDiffItem" } }
+        adjustable: { type: array, items: { $ref: "#/components/schemas/ResourcePlanQuantity" } }
+
+    ResourceChangeInput:
+      type: object
+      required: [setup, reason]
+      properties:
+        setup: { $ref: "#/components/schemas/StationSetupInput" }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+
+    ResourceChangeDecisionInput:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [apply, reject, cancel] }
+        note: { type: string, maxLength: 1000 }
+
+    ResourceChangeRequest:
+      type: object
+      required: [id, locationId, locationName, baseVersion, setup, diff, reason, status, requestedByName, reviewedByName, reviewNote, reviewedAt, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        locationId: { type: string, format: uuid }
+        locationName: { type: string }
+        baseVersion: { type: integer }
+        setup: { $ref: "#/components/schemas/StationSetupInput" }
+        diff: { type: array, items: { $ref: "#/components/schemas/ResourceDiffItem" } }
+        reason: { type: string }
+        status: { type: string, enum: [submitted, applied, rejected, cancelled] }
+        requestedByName: { type: ["string", "null"] }
+        reviewedByName: { type: ["string", "null"] }
+        reviewNote: { type: string }
+        reviewedAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+
+    InstallationStation:
+      type: object
+      required: [locationId, locationCode, locationName, status, required, paired, connected]
+      properties:
+        locationId: { type: string, format: uuid }
+        locationCode: { type: string }
+        locationName: { type: string }
+        status: { type: string }
+        required: { type: integer }
+        paired: { type: integer }
+        connected: { type: integer }
+
+    GatewayDevice:
+      type: object
+      required: [deviceId, resourceCode, deviceTypeCode, role, safetyCritical, serialNumber, protocolCode, host, port, path, username, password]
+      properties:
+        deviceId: { type: integer }
+        resourceCode: { type: string }
+        deviceTypeCode: { type: ["string", "null"] }
+        role: { type: ["string", "null"] }
+        safetyCritical: { type: boolean }
+        serialNumber: { type: ["string", "null"] }
+        protocolCode: { type: ["string", "null"] }
+        host: { type: string }
+        port: { type: ["integer", "null"] }
+        path: { type: string }
+        username: { type: string }
+        password: { type: ["string", "null"] }
+
+    GatewayTest:
+      type: object
+      required: [deviceId, passed]
+      properties:
+        deviceId: { type: integer }
+        passed: { type: boolean }
+        simulated: { type: boolean }
+        safetyOk: { type: ["boolean", "null"] }
+        latencyMs: { type: ["integer", "null"], minimum: 0, maximum: 600000 }
+        message: { type: string, maxLength: 500 }
+
+    GatewayTestReport:
+      type: object
+      required: [results]
+      properties:
+        results: { type: array, minItems: 1, maxItems: 100, items: { $ref: "#/components/schemas/GatewayTest" } }
+
+    GatewayTestResult:
+      type: object
+      required: [accepted, unknown]
+      properties:
+        accepted: { type: integer }
+        unknown: { type: array, items: { type: integer } }
+
     PartnerServiceAuthorization:
       type: object
       required: [id, partnerId, catalogItemId, serviceCode, serviceName, locationId, locationName, status, effectiveFrom, effectiveTo, note, revokedReason]
@@ -12337,7 +13112,7 @@ components:
         locationName: { type: ["string", "null"] }
         taskType:
           type: string
-          enum: [development, launch_checklist]
+          enum: [development, launch_checklist, installation]
         code: { type: string }
         title: { type: string }
         description: { type: string }
@@ -12402,7 +13177,7 @@ components:
         locationId: { type: ["string", "null"], format: uuid }
         taskType:
           type: string
-          enum: [development, launch_checklist]
+          enum: [development, launch_checklist, installation]
         title: { type: string, minLength: 2, maxLength: 200 }
         description: { type: string, maxLength: 2000 }
         status:
@@ -12561,7 +13336,7 @@ components:
         reviewerName: { type: ["string", "null"] }
         locationStatus:
           type: ["string", "null"]
-          enum: [unassigned, active, suspended, maintenance, null]
+          enum: [unassigned, setup, ready, active, suspended, maintenance, closed, null]
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
         milestones:
@@ -14511,7 +15286,7 @@ components:
       properties:
         id: { type: string, format: uuid }
         previousStatus: { type: ["string", "null"] }
-        nextStatus: { type: string, enum: [unassigned, active, suspended, maintenance] }
+        nextStatus: { type: string, enum: [unassigned, setup, ready, active, suspended, maintenance, closed] }
         reason: { type: string }
         changedBy: { type: ["string", "null"], format: uuid }
         changedByName: { type: ["string", "null"] }
@@ -14693,6 +15468,7 @@ components:
         partnerId:
           type: ["string", "null"]
           format: uuid
+        operatingModel: { type: ["string", "null"] }
         brandId:
           type: ["string", "null"]
           format: uuid
@@ -14946,7 +15722,7 @@ components:
           pattern: "^\\d{4}-\\d{2}-\\d{2}$"
         status:
           type: string
-          enum: [unassigned, active, suspended, maintenance]
+          enum: [unassigned, setup, active, suspended, maintenance, closed]
         statusReason:
           type: string
           maxLength: 500

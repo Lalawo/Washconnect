@@ -162,6 +162,9 @@ import type {
   FranchiseTerritoryConflictResult,
   FranchiseTerritorySaveInput,
   FranchiseTerritoryUpdate,
+  GatewayDevice,
+  GatewayTestReport,
+  GatewayTestResult,
   GetBranchCustomerDetailParams,
   GetBranchSettlementTermsParams,
   GetCustomerPortalBusinessUsageParams,
@@ -182,6 +185,7 @@ import type {
   IncidentCommentInput,
   IncidentCreateInput,
   IncidentUpdateInput,
+  InstallationStation,
   IssueCustomerPackageInput,
   IssuedDeviceCredential,
   ListAnprEventsParams,
@@ -209,6 +213,7 @@ import type {
   ListPaymentLedgerParams,
   ListProvincesParams,
   ListRecognitionCompatibleServicesParams,
+  ListResourceChangeRequestsParams,
   ListSalesOrdersParams,
   ListSalesReceiptsParams,
   ListSalesRefundsParams,
@@ -288,6 +293,7 @@ import type {
   PackageLedgerEntry,
   PackageVoucher,
   PackageVoucherInput,
+  PairDeviceInput,
   Partner,
   Partner360,
   PartnerCreateInput,
@@ -344,6 +350,14 @@ import type {
   Region,
   RegionCreateInput,
   RegionUpdateInput,
+  ResourceChangeDecisionInput,
+  ResourceChangeInput,
+  ResourceChangePreview,
+  ResourceChangeRequest,
+  ResourcePlan,
+  ResourceProfile,
+  ResourceProfileDecisionInput,
+  ResourceProfileInput,
   RevenueEntry,
   ReviewPartnerRightsParams,
   RoleAssignmentInput,
@@ -409,11 +423,19 @@ import type {
   StaffListItem,
   StaffUpdate,
   Station,
+  StationCreateInput,
   StationCreditAction,
+  StationGenerateInput,
   StationInput,
   StationQueue,
+  StationResourceItem,
+  StationResources,
   StationSessionAction,
+  StationSetupInput,
+  StationSetupPreviewInput,
+  StationSetupResult,
   StationTransferAction,
+  StationValidation,
   SyncBranchesResult,
   SystemSetting,
   SystemSettingInput,
@@ -422,8 +444,10 @@ import type {
   TenancyDeleteResult,
   TenancyImportInput,
   TenancyStaffMember,
+  TestDeviceInput,
   TopupInput,
   Transaction,
+  UnpairDeviceInput,
   UpdateStationParams,
   UpdateVehicleRecognitionSettingsParams,
   VehicleDetail,
@@ -446,6 +470,7 @@ import type {
   WardCreateInput,
   WardUpdateInput,
   WashBox,
+  WashMachineInput,
   WashModel,
   WashModelCreateInput,
   WashModelUpdateInput,
@@ -3830,6 +3855,1394 @@ export const useUpdateBusinessModel = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getUpdateBusinessModelMutationOptions(options));
+    }
+
+export const getListResourceProfilesUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/resource-profiles`
+}
+
+/**
+ * @summary List the resource profiles of stations and wash models
+ */
+export const listResourceProfiles = async ( options?: RequestInit): Promise<ResourceProfile[]> => {
+
+  return customFetch<ResourceProfile[]>(getListResourceProfilesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListResourceProfilesQueryKey = () => {
+    return [
+    `/api/v1/tenancy/resource-profiles`
+    ] as const;
+    }
+
+
+export const getListResourceProfilesQueryOptions = <TData = Awaited<ReturnType<typeof listResourceProfiles>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listResourceProfiles>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListResourceProfilesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listResourceProfiles>>> = ({ signal }) => listResourceProfiles({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listResourceProfiles>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListResourceProfilesQueryResult = NonNullable<Awaited<ReturnType<typeof listResourceProfiles>>>
+export type ListResourceProfilesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary List the resource profiles of stations and wash models
+ */
+
+export function useListResourceProfiles<TData = Awaited<ReturnType<typeof listResourceProfiles>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listResourceProfiles>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListResourceProfilesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getCreateResourceProfileUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/resource-profiles`
+}
+
+/**
+ * @summary Create a draft version of a resource profile
+ */
+export const createResourceProfile = async (resourceProfileInput: ResourceProfileInput, options?: RequestInit): Promise<ResourceProfile> => {
+
+  return customFetch<ResourceProfile>(getCreateResourceProfileUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      resourceProfileInput,)
+  }
+);}
+
+
+
+
+export const getCreateResourceProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createResourceProfile>>, TError,{data: BodyType<ResourceProfileInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createResourceProfile>>, TError,{data: BodyType<ResourceProfileInput>}, TContext> => {
+
+const mutationKey = ['createResourceProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createResourceProfile>>, {data: BodyType<ResourceProfileInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createResourceProfile(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateResourceProfileMutationResult = NonNullable<Awaited<ReturnType<typeof createResourceProfile>>>
+    export type CreateResourceProfileMutationBody = BodyType<ResourceProfileInput>
+    export type CreateResourceProfileMutationError = ErrorType<void>
+
+    /**
+ * @summary Create a draft version of a resource profile
+ */
+export const useCreateResourceProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createResourceProfile>>, TError,{data: BodyType<ResourceProfileInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createResourceProfile>>,
+        TError,
+        {data: BodyType<ResourceProfileInput>},
+        TContext
+      > => {
+      return useMutation(getCreateResourceProfileMutationOptions(options));
+    }
+
+export const getUpdateResourceProfileUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/resource-profiles/${id}`
+}
+
+/**
+ * @summary Replace the contents of a draft
+ */
+export const updateResourceProfile = async (id: string,
+    resourceProfileInput: ResourceProfileInput, options?: RequestInit): Promise<ResourceProfile> => {
+
+  return customFetch<ResourceProfile>(getUpdateResourceProfileUrl(id),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      resourceProfileInput,)
+  }
+);}
+
+
+
+
+export const getUpdateResourceProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateResourceProfile>>, TError,{id: string;data: BodyType<ResourceProfileInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateResourceProfile>>, TError,{id: string;data: BodyType<ResourceProfileInput>}, TContext> => {
+
+const mutationKey = ['updateResourceProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateResourceProfile>>, {id: string;data: BodyType<ResourceProfileInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  updateResourceProfile(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateResourceProfileMutationResult = NonNullable<Awaited<ReturnType<typeof updateResourceProfile>>>
+    export type UpdateResourceProfileMutationBody = BodyType<ResourceProfileInput>
+    export type UpdateResourceProfileMutationError = ErrorType<void>
+
+    /**
+ * @summary Replace the contents of a draft
+ */
+export const useUpdateResourceProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateResourceProfile>>, TError,{id: string;data: BodyType<ResourceProfileInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateResourceProfile>>,
+        TError,
+        {id: string;data: BodyType<ResourceProfileInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateResourceProfileMutationOptions(options));
+    }
+
+export const getDeleteResourceProfileUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/resource-profiles/${id}`
+}
+
+/**
+ * @summary Delete a draft that was never approved
+ */
+export const deleteResourceProfile = async (id: string, options?: RequestInit): Promise<void> => {
+
+  return customFetch<void>(getDeleteResourceProfileUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+
+export const getDeleteResourceProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteResourceProfile>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deleteResourceProfile>>, TError,{id: string}, TContext> => {
+
+const mutationKey = ['deleteResourceProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deleteResourceProfile>>, {id: string}> = (props) => {
+          const {id} = props ?? {};
+
+          return  deleteResourceProfile(id,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeleteResourceProfileMutationResult = NonNullable<Awaited<ReturnType<typeof deleteResourceProfile>>>
+
+    export type DeleteResourceProfileMutationError = ErrorType<void>
+
+    /**
+ * @summary Delete a draft that was never approved
+ */
+export const useDeleteResourceProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deleteResourceProfile>>, TError,{id: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deleteResourceProfile>>,
+        TError,
+        {id: string},
+        TContext
+      > => {
+      return useMutation(getDeleteResourceProfileMutationOptions(options));
+    }
+
+export const getDecideResourceProfileUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/resource-profiles/${id}/decision`
+}
+
+/**
+ * @summary Approve a draft or retire an approved profile
+ */
+export const decideResourceProfile = async (id: string,
+    resourceProfileDecisionInput: ResourceProfileDecisionInput, options?: RequestInit): Promise<ResourceProfile> => {
+
+  return customFetch<ResourceProfile>(getDecideResourceProfileUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      resourceProfileDecisionInput,)
+  }
+);}
+
+
+
+
+export const getDecideResourceProfileMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideResourceProfile>>, TError,{id: string;data: BodyType<ResourceProfileDecisionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideResourceProfile>>, TError,{id: string;data: BodyType<ResourceProfileDecisionInput>}, TContext> => {
+
+const mutationKey = ['decideResourceProfile'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideResourceProfile>>, {id: string;data: BodyType<ResourceProfileDecisionInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  decideResourceProfile(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideResourceProfileMutationResult = NonNullable<Awaited<ReturnType<typeof decideResourceProfile>>>
+    export type DecideResourceProfileMutationBody = BodyType<ResourceProfileDecisionInput>
+    export type DecideResourceProfileMutationError = ErrorType<void>
+
+    /**
+ * @summary Approve a draft or retire an approved profile
+ */
+export const useDecideResourceProfile = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideResourceProfile>>, TError,{id: string;data: BodyType<ResourceProfileDecisionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof decideResourceProfile>>,
+        TError,
+        {id: string;data: BodyType<ResourceProfileDecisionInput>},
+        TContext
+      > => {
+      return useMutation(getDecideResourceProfileMutationOptions(options));
+    }
+
+export const getPreviewStationSetupUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/station-setup/preview`
+}
+
+/**
+ * @summary Show the resources a station would get, without saving anything
+ */
+export const previewStationSetup = async (stationSetupPreviewInput: StationSetupPreviewInput, options?: RequestInit): Promise<ResourcePlan> => {
+
+  return customFetch<ResourcePlan>(getPreviewStationSetupUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      stationSetupPreviewInput,)
+  }
+);}
+
+
+
+
+export const getPreviewStationSetupMutationOptions = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewStationSetup>>, TError,{data: BodyType<StationSetupPreviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewStationSetup>>, TError,{data: BodyType<StationSetupPreviewInput>}, TContext> => {
+
+const mutationKey = ['previewStationSetup'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewStationSetup>>, {data: BodyType<StationSetupPreviewInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  previewStationSetup(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewStationSetupMutationResult = NonNullable<Awaited<ReturnType<typeof previewStationSetup>>>
+    export type PreviewStationSetupMutationBody = BodyType<StationSetupPreviewInput>
+    export type PreviewStationSetupMutationError = ErrorType<unknown>
+
+    /**
+ * @summary Show the resources a station would get, without saving anything
+ */
+export const usePreviewStationSetup = <TError = ErrorType<unknown>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewStationSetup>>, TError,{data: BodyType<StationSetupPreviewInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewStationSetup>>,
+        TError,
+        {data: BodyType<StationSetupPreviewInput>},
+        TContext
+      > => {
+      return useMutation(getPreviewStationSetupMutationOptions(options));
+    }
+
+export const getCreateStationSetupUrl = () => {
+
+
+
+
+  return `/api/v1/tenancy/station-setup`
+}
+
+/**
+ * @summary Create a station with its resources. Repeating a request key returns the same station.
+ */
+export const createStationSetup = async (stationCreateInput: StationCreateInput, options?: RequestInit): Promise<StationSetupResult> => {
+
+  return customFetch<StationSetupResult>(getCreateStationSetupUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      stationCreateInput,)
+  }
+);}
+
+
+
+
+export const getCreateStationSetupMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStationSetup>>, TError,{data: BodyType<StationCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createStationSetup>>, TError,{data: BodyType<StationCreateInput>}, TContext> => {
+
+const mutationKey = ['createStationSetup'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createStationSetup>>, {data: BodyType<StationCreateInput>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  createStationSetup(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateStationSetupMutationResult = NonNullable<Awaited<ReturnType<typeof createStationSetup>>>
+    export type CreateStationSetupMutationBody = BodyType<StationCreateInput>
+    export type CreateStationSetupMutationError = ErrorType<void>
+
+    /**
+ * @summary Create a station with its resources. Repeating a request key returns the same station.
+ */
+export const useCreateStationSetup = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createStationSetup>>, TError,{data: BodyType<StationCreateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof createStationSetup>>,
+        TError,
+        {data: BodyType<StationCreateInput>},
+        TContext
+      > => {
+      return useMutation(getCreateStationSetupMutationOptions(options));
+    }
+
+export const getGetStationResourcesUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/locations/${locationId}/resources`
+}
+
+/**
+ * @summary Resources, devices and validation of a station
+ */
+export const getStationResources = async (locationId: string, options?: RequestInit): Promise<StationResources> => {
+
+  return customFetch<StationResources>(getGetStationResourcesUrl(locationId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetStationResourcesQueryKey = (locationId: string,) => {
+    return [
+    `/api/v1/tenancy/locations/${locationId}/resources`
+    ] as const;
+    }
+
+
+export const getGetStationResourcesQueryOptions = <TData = Awaited<ReturnType<typeof getStationResources>>, TError = ErrorType<unknown>>(locationId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStationResources>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetStationResourcesQueryKey(locationId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getStationResources>>> = ({ signal }) => getStationResources(locationId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: !!(locationId), ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getStationResources>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type GetStationResourcesQueryResult = NonNullable<Awaited<ReturnType<typeof getStationResources>>>
+export type GetStationResourcesQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Resources, devices and validation of a station
+ */
+
+export function useGetStationResources<TData = Awaited<ReturnType<typeof getStationResources>>, TError = ErrorType<unknown>>(
+ locationId: string, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof getStationResources>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getGetStationResourcesQueryOptions(locationId,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getGenerateStationResourcesUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/locations/${locationId}/resources/generate`
+}
+
+/**
+ * @summary Generate the resources of a draft station
+ */
+export const generateStationResources = async (locationId: string,
+    stationGenerateInput: StationGenerateInput, options?: RequestInit): Promise<StationSetupResult> => {
+
+  return customFetch<StationSetupResult>(getGenerateStationResourcesUrl(locationId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      stationGenerateInput,)
+  }
+);}
+
+
+
+
+export const getGenerateStationResourcesMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateStationResources>>, TError,{locationId: string;data: BodyType<StationGenerateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof generateStationResources>>, TError,{locationId: string;data: BodyType<StationGenerateInput>}, TContext> => {
+
+const mutationKey = ['generateStationResources'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof generateStationResources>>, {locationId: string;data: BodyType<StationGenerateInput>}> = (props) => {
+          const {locationId,data} = props ?? {};
+
+          return  generateStationResources(locationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type GenerateStationResourcesMutationResult = NonNullable<Awaited<ReturnType<typeof generateStationResources>>>
+    export type GenerateStationResourcesMutationBody = BodyType<StationGenerateInput>
+    export type GenerateStationResourcesMutationError = ErrorType<void>
+
+    /**
+ * @summary Generate the resources of a draft station
+ */
+export const useGenerateStationResources = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof generateStationResources>>, TError,{locationId: string;data: BodyType<StationGenerateInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof generateStationResources>>,
+        TError,
+        {locationId: string;data: BodyType<StationGenerateInput>},
+        TContext
+      > => {
+      return useMutation(getGenerateStationResourcesMutationOptions(options));
+    }
+
+export const getValidateStationResourcesUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/locations/${locationId}/resources/validate`
+}
+
+/**
+ * @summary Run the installation checks. The station is ready only when every mandatory check passes.
+ */
+export const validateStationResources = async (locationId: string, options?: RequestInit): Promise<StationValidation> => {
+
+  return customFetch<StationValidation>(getValidateStationResourcesUrl(locationId),
+  {
+    ...options,
+    method: 'POST'
+
+
+  }
+);}
+
+
+
+
+export const getValidateStationResourcesMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateStationResources>>, TError,{locationId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof validateStationResources>>, TError,{locationId: string}, TContext> => {
+
+const mutationKey = ['validateStationResources'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof validateStationResources>>, {locationId: string}> = (props) => {
+          const {locationId} = props ?? {};
+
+          return  validateStationResources(locationId,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type ValidateStationResourcesMutationResult = NonNullable<Awaited<ReturnType<typeof validateStationResources>>>
+
+    export type ValidateStationResourcesMutationError = ErrorType<void>
+
+    /**
+ * @summary Run the installation checks. The station is ready only when every mandatory check passes.
+ */
+export const useValidateStationResources = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof validateStationResources>>, TError,{locationId: string}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof validateStationResources>>,
+        TError,
+        {locationId: string},
+        TContext
+      > => {
+      return useMutation(getValidateStationResourcesMutationOptions(options));
+    }
+
+export const getPreviewStationResourceChangeUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/locations/${locationId}/resource-changes/preview`
+}
+
+/**
+ * @summary Compare the station with new numbers
+ */
+export const previewStationResourceChange = async (locationId: string,
+    stationSetupInput: StationSetupInput, options?: RequestInit): Promise<ResourceChangePreview> => {
+
+  return customFetch<ResourceChangePreview>(getPreviewStationResourceChangeUrl(locationId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      stationSetupInput,)
+  }
+);}
+
+
+
+
+export const getPreviewStationResourceChangeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewStationResourceChange>>, TError,{locationId: string;data: BodyType<StationSetupInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof previewStationResourceChange>>, TError,{locationId: string;data: BodyType<StationSetupInput>}, TContext> => {
+
+const mutationKey = ['previewStationResourceChange'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof previewStationResourceChange>>, {locationId: string;data: BodyType<StationSetupInput>}> = (props) => {
+          const {locationId,data} = props ?? {};
+
+          return  previewStationResourceChange(locationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PreviewStationResourceChangeMutationResult = NonNullable<Awaited<ReturnType<typeof previewStationResourceChange>>>
+    export type PreviewStationResourceChangeMutationBody = BodyType<StationSetupInput>
+    export type PreviewStationResourceChangeMutationError = ErrorType<void>
+
+    /**
+ * @summary Compare the station with new numbers
+ */
+export const usePreviewStationResourceChange = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof previewStationResourceChange>>, TError,{locationId: string;data: BodyType<StationSetupInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof previewStationResourceChange>>,
+        TError,
+        {locationId: string;data: BodyType<StationSetupInput>},
+        TContext
+      > => {
+      return useMutation(getPreviewStationResourceChangeMutationOptions(options));
+    }
+
+export const getRequestStationResourceChangeUrl = (locationId: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/locations/${locationId}/resource-changes`
+}
+
+/**
+ * @summary Ask the platform to change the resources of a station
+ */
+export const requestStationResourceChange = async (locationId: string,
+    resourceChangeInput: ResourceChangeInput, options?: RequestInit): Promise<ResourceChangeRequest> => {
+
+  return customFetch<ResourceChangeRequest>(getRequestStationResourceChangeUrl(locationId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      resourceChangeInput,)
+  }
+);}
+
+
+
+
+export const getRequestStationResourceChangeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestStationResourceChange>>, TError,{locationId: string;data: BodyType<ResourceChangeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof requestStationResourceChange>>, TError,{locationId: string;data: BodyType<ResourceChangeInput>}, TContext> => {
+
+const mutationKey = ['requestStationResourceChange'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof requestStationResourceChange>>, {locationId: string;data: BodyType<ResourceChangeInput>}> = (props) => {
+          const {locationId,data} = props ?? {};
+
+          return  requestStationResourceChange(locationId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type RequestStationResourceChangeMutationResult = NonNullable<Awaited<ReturnType<typeof requestStationResourceChange>>>
+    export type RequestStationResourceChangeMutationBody = BodyType<ResourceChangeInput>
+    export type RequestStationResourceChangeMutationError = ErrorType<void>
+
+    /**
+ * @summary Ask the platform to change the resources of a station
+ */
+export const useRequestStationResourceChange = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof requestStationResourceChange>>, TError,{locationId: string;data: BodyType<ResourceChangeInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof requestStationResourceChange>>,
+        TError,
+        {locationId: string;data: BodyType<ResourceChangeInput>},
+        TContext
+      > => {
+      return useMutation(getRequestStationResourceChangeMutationOptions(options));
+    }
+
+export const getListResourceChangeRequestsUrl = (params?: ListResourceChangeRequestsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : value.toString())
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/v1/tenancy/resource-changes?${stringifiedParams}` : `/api/v1/tenancy/resource-changes`
+}
+
+/**
+ * @summary Resource changes in the caller scope
+ */
+export const listResourceChangeRequests = async (params?: ListResourceChangeRequestsParams, options?: RequestInit): Promise<ResourceChangeRequest[]> => {
+
+  return customFetch<ResourceChangeRequest[]>(getListResourceChangeRequestsUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListResourceChangeRequestsQueryKey = (params?: ListResourceChangeRequestsParams,) => {
+    return [
+    `/api/v1/tenancy/resource-changes`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getListResourceChangeRequestsQueryOptions = <TData = Awaited<ReturnType<typeof listResourceChangeRequests>>, TError = ErrorType<unknown>>(params?: ListResourceChangeRequestsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listResourceChangeRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListResourceChangeRequestsQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listResourceChangeRequests>>> = ({ signal }) => listResourceChangeRequests(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listResourceChangeRequests>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListResourceChangeRequestsQueryResult = NonNullable<Awaited<ReturnType<typeof listResourceChangeRequests>>>
+export type ListResourceChangeRequestsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Resource changes in the caller scope
+ */
+
+export function useListResourceChangeRequests<TData = Awaited<ReturnType<typeof listResourceChangeRequests>>, TError = ErrorType<unknown>>(
+ params?: ListResourceChangeRequestsParams, options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listResourceChangeRequests>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListResourceChangeRequestsQueryOptions(params,options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getDecideResourceChangeUrl = (id: string,) => {
+
+
+
+
+  return `/api/v1/tenancy/resource-changes/${id}/decision`
+}
+
+/**
+ * @summary Apply, reject or withdraw a resource change
+ */
+export const decideResourceChange = async (id: string,
+    resourceChangeDecisionInput: ResourceChangeDecisionInput, options?: RequestInit): Promise<ResourceChangeRequest> => {
+
+  return customFetch<ResourceChangeRequest>(getDecideResourceChangeUrl(id),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      resourceChangeDecisionInput,)
+  }
+);}
+
+
+
+
+export const getDecideResourceChangeMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideResourceChange>>, TError,{id: string;data: BodyType<ResourceChangeDecisionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof decideResourceChange>>, TError,{id: string;data: BodyType<ResourceChangeDecisionInput>}, TContext> => {
+
+const mutationKey = ['decideResourceChange'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof decideResourceChange>>, {id: string;data: BodyType<ResourceChangeDecisionInput>}> = (props) => {
+          const {id,data} = props ?? {};
+
+          return  decideResourceChange(id,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DecideResourceChangeMutationResult = NonNullable<Awaited<ReturnType<typeof decideResourceChange>>>
+    export type DecideResourceChangeMutationBody = BodyType<ResourceChangeDecisionInput>
+    export type DecideResourceChangeMutationError = ErrorType<void>
+
+    /**
+ * @summary Apply, reject or withdraw a resource change
+ */
+export const useDecideResourceChange = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof decideResourceChange>>, TError,{id: string;data: BodyType<ResourceChangeDecisionInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof decideResourceChange>>,
+        TError,
+        {id: string;data: BodyType<ResourceChangeDecisionInput>},
+        TContext
+      > => {
+      return useMutation(getDecideResourceChangeMutationOptions(options));
+    }
+
+export const getListInstallationStationsUrl = () => {
+
+
+
+
+  return `/api/v1/installation/stations`
+}
+
+/**
+ * @summary Stations whose devices the caller may install
+ */
+export const listInstallationStations = async ( options?: RequestInit): Promise<InstallationStation[]> => {
+
+  return customFetch<InstallationStation[]>(getListInstallationStationsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getListInstallationStationsQueryKey = () => {
+    return [
+    `/api/v1/installation/stations`
+    ] as const;
+    }
+
+
+export const getListInstallationStationsQueryOptions = <TData = Awaited<ReturnType<typeof listInstallationStations>>, TError = ErrorType<unknown>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listInstallationStations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getListInstallationStationsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof listInstallationStations>>> = ({ signal }) => listInstallationStations({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof listInstallationStations>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type ListInstallationStationsQueryResult = NonNullable<Awaited<ReturnType<typeof listInstallationStations>>>
+export type ListInstallationStationsQueryError = ErrorType<unknown>
+
+
+/**
+ * @summary Stations whose devices the caller may install
+ */
+
+export function useListInstallationStations<TData = Awaited<ReturnType<typeof listInstallationStations>>, TError = ErrorType<unknown>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof listInstallationStations>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getListInstallationStationsQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getPairStationDeviceUrl = (itemId: string,) => {
+
+
+
+
+  return `/api/v1/installation/items/${itemId}/device`
+}
+
+/**
+ * @summary Register a device or choose one of the station, check that it fits and pair it with this place
+ */
+export const pairStationDevice = async (itemId: string,
+    pairDeviceInput: PairDeviceInput, options?: RequestInit): Promise<StationResourceItem> => {
+
+  return customFetch<StationResourceItem>(getPairStationDeviceUrl(itemId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      pairDeviceInput,)
+  }
+);}
+
+
+
+
+export const getPairStationDeviceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pairStationDevice>>, TError,{itemId: string;data: BodyType<PairDeviceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof pairStationDevice>>, TError,{itemId: string;data: BodyType<PairDeviceInput>}, TContext> => {
+
+const mutationKey = ['pairStationDevice'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof pairStationDevice>>, {itemId: string;data: BodyType<PairDeviceInput>}> = (props) => {
+          const {itemId,data} = props ?? {};
+
+          return  pairStationDevice(itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PairStationDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof pairStationDevice>>>
+    export type PairStationDeviceMutationBody = BodyType<PairDeviceInput>
+    export type PairStationDeviceMutationError = ErrorType<void>
+
+    /**
+ * @summary Register a device or choose one of the station, check that it fits and pair it with this place
+ */
+export const usePairStationDevice = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof pairStationDevice>>, TError,{itemId: string;data: BodyType<PairDeviceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof pairStationDevice>>,
+        TError,
+        {itemId: string;data: BodyType<PairDeviceInput>},
+        TContext
+      > => {
+      return useMutation(getPairStationDeviceMutationOptions(options));
+    }
+
+export const getUnpairStationDeviceUrl = (itemId: string,) => {
+
+
+
+
+  return `/api/v1/installation/items/${itemId}/unpair`
+}
+
+/**
+ * @summary Take the device off this place. Its history stays.
+ */
+export const unpairStationDevice = async (itemId: string,
+    unpairDeviceInput: UnpairDeviceInput, options?: RequestInit): Promise<StationResourceItem> => {
+
+  return customFetch<StationResourceItem>(getUnpairStationDeviceUrl(itemId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      unpairDeviceInput,)
+  }
+);}
+
+
+
+
+export const getUnpairStationDeviceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unpairStationDevice>>, TError,{itemId: string;data: BodyType<UnpairDeviceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof unpairStationDevice>>, TError,{itemId: string;data: BodyType<UnpairDeviceInput>}, TContext> => {
+
+const mutationKey = ['unpairStationDevice'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof unpairStationDevice>>, {itemId: string;data: BodyType<UnpairDeviceInput>}> = (props) => {
+          const {itemId,data} = props ?? {};
+
+          return  unpairStationDevice(itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UnpairStationDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof unpairStationDevice>>>
+    export type UnpairStationDeviceMutationBody = BodyType<UnpairDeviceInput>
+    export type UnpairStationDeviceMutationError = ErrorType<void>
+
+    /**
+ * @summary Take the device off this place. Its history stays.
+ */
+export const useUnpairStationDevice = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof unpairStationDevice>>, TError,{itemId: string;data: BodyType<UnpairDeviceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof unpairStationDevice>>,
+        TError,
+        {itemId: string;data: BodyType<UnpairDeviceInput>},
+        TContext
+      > => {
+      return useMutation(getUnpairStationDeviceMutationOptions(options));
+    }
+
+export const getTestStationDeviceUrl = (itemId: string,) => {
+
+
+
+
+  return `/api/v1/installation/items/${itemId}/test`
+}
+
+/**
+ * @summary Check the connection of the paired device. A simulated result is labelled and never counts.
+ */
+export const testStationDevice = async (itemId: string,
+    testDeviceInput: TestDeviceInput, options?: RequestInit): Promise<StationResourceItem> => {
+
+  return customFetch<StationResourceItem>(getTestStationDeviceUrl(itemId),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      testDeviceInput,)
+  }
+);}
+
+
+
+
+export const getTestStationDeviceMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testStationDevice>>, TError,{itemId: string;data: BodyType<TestDeviceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof testStationDevice>>, TError,{itemId: string;data: BodyType<TestDeviceInput>}, TContext> => {
+
+const mutationKey = ['testStationDevice'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof testStationDevice>>, {itemId: string;data: BodyType<TestDeviceInput>}> = (props) => {
+          const {itemId,data} = props ?? {};
+
+          return  testStationDevice(itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type TestStationDeviceMutationResult = NonNullable<Awaited<ReturnType<typeof testStationDevice>>>
+    export type TestStationDeviceMutationBody = BodyType<TestDeviceInput>
+    export type TestStationDeviceMutationError = ErrorType<void>
+
+    /**
+ * @summary Check the connection of the paired device. A simulated result is labelled and never counts.
+ */
+export const useTestStationDevice = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof testStationDevice>>, TError,{itemId: string;data: BodyType<TestDeviceInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof testStationDevice>>,
+        TError,
+        {itemId: string;data: BodyType<TestDeviceInput>},
+        TContext
+      > => {
+      return useMutation(getTestStationDeviceMutationOptions(options));
+    }
+
+export const getUpdateStationMachineUrl = (itemId: string,) => {
+
+
+
+
+  return `/api/v1/installation/items/${itemId}/machine`
+}
+
+/**
+ * @summary Record the model and serial number of a wash machine
+ */
+export const updateStationMachine = async (itemId: string,
+    washMachineInput: WashMachineInput, options?: RequestInit): Promise<StationResourceItem> => {
+
+  return customFetch<StationResourceItem>(getUpdateStationMachineUrl(itemId),
+  {
+    ...options,
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      washMachineInput,)
+  }
+);}
+
+
+
+
+export const getUpdateStationMachineMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStationMachine>>, TError,{itemId: string;data: BodyType<WashMachineInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof updateStationMachine>>, TError,{itemId: string;data: BodyType<WashMachineInput>}, TContext> => {
+
+const mutationKey = ['updateStationMachine'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof updateStationMachine>>, {itemId: string;data: BodyType<WashMachineInput>}> = (props) => {
+          const {itemId,data} = props ?? {};
+
+          return  updateStationMachine(itemId,data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type UpdateStationMachineMutationResult = NonNullable<Awaited<ReturnType<typeof updateStationMachine>>>
+    export type UpdateStationMachineMutationBody = BodyType<WashMachineInput>
+    export type UpdateStationMachineMutationError = ErrorType<void>
+
+    /**
+ * @summary Record the model and serial number of a wash machine
+ */
+export const useUpdateStationMachine = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof updateStationMachine>>, TError,{itemId: string;data: BodyType<WashMachineInput>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof updateStationMachine>>,
+        TError,
+        {itemId: string;data: BodyType<WashMachineInput>},
+        TContext
+      > => {
+      return useMutation(getUpdateStationMachineMutationOptions(options));
     }
 
 export const getListPartnerServiceAuthorizationsUrl = (params?: ListPartnerServiceAuthorizationsParams,) => {
@@ -28980,6 +30393,154 @@ export const useDevicePostEvents = <TError = ErrorType<unknown>,
         TContext
       > => {
       return useMutation(getDevicePostEventsMutationOptions(options));
+    }
+
+export const getDeviceListStationDevicesUrl = () => {
+
+
+
+
+  return `/api/device/station/devices`
+}
+
+/**
+ * @summary For the station gateway: devices to reach, with their stored credentials
+ */
+export const deviceListStationDevices = async ( options?: RequestInit): Promise<GatewayDevice[]> => {
+
+  return customFetch<GatewayDevice[]>(getDeviceListStationDevicesUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getDeviceListStationDevicesQueryKey = () => {
+    return [
+    `/api/device/station/devices`
+    ] as const;
+    }
+
+
+export const getDeviceListStationDevicesQueryOptions = <TData = Awaited<ReturnType<typeof deviceListStationDevices>>, TError = ErrorType<void>>( options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceListStationDevices>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getDeviceListStationDevicesQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof deviceListStationDevices>>> = ({ signal }) => deviceListStationDevices({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof deviceListStationDevices>>, TError, TData> & { queryKey: QueryKey }
+}
+
+export type DeviceListStationDevicesQueryResult = NonNullable<Awaited<ReturnType<typeof deviceListStationDevices>>>
+export type DeviceListStationDevicesQueryError = ErrorType<void>
+
+
+/**
+ * @summary For the station gateway: devices to reach, with their stored credentials
+ */
+
+export function useDeviceListStationDevices<TData = Awaited<ReturnType<typeof deviceListStationDevices>>, TError = ErrorType<void>>(
+  options?: { query?:UseQueryOptions<Awaited<ReturnType<typeof deviceListStationDevices>>, TError, TData>, request?: SecondParameter<typeof customFetch>}
+
+ ):  UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+
+  const queryOptions = getDeviceListStationDevicesQueryOptions(options)
+
+  const query = useQuery(queryOptions) as  UseQueryResult<TData, TError> & { queryKey: QueryKey };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+
+
+
+
+
+
+export const getDeviceReportConnectionTestsUrl = () => {
+
+
+
+
+  return `/api/device/station/connection-tests`
+}
+
+/**
+ * @summary For the station gateway: results of its connection tests
+ */
+export const deviceReportConnectionTests = async (gatewayTestReport: GatewayTestReport, options?: RequestInit): Promise<GatewayTestResult> => {
+
+  return customFetch<GatewayTestResult>(getDeviceReportConnectionTestsUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...options?.headers },
+    body: JSON.stringify(
+      gatewayTestReport,)
+  }
+);}
+
+
+
+
+export const getDeviceReportConnectionTestsMutationOptions = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceReportConnectionTests>>, TError,{data: BodyType<GatewayTestReport>}, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof deviceReportConnectionTests>>, TError,{data: BodyType<GatewayTestReport>}, TContext> => {
+
+const mutationKey = ['deviceReportConnectionTests'];
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof deviceReportConnectionTests>>, {data: BodyType<GatewayTestReport>}> = (props) => {
+          const {data} = props ?? {};
+
+          return  deviceReportConnectionTests(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type DeviceReportConnectionTestsMutationResult = NonNullable<Awaited<ReturnType<typeof deviceReportConnectionTests>>>
+    export type DeviceReportConnectionTestsMutationBody = BodyType<GatewayTestReport>
+    export type DeviceReportConnectionTestsMutationError = ErrorType<void>
+
+    /**
+ * @summary For the station gateway: results of its connection tests
+ */
+export const useDeviceReportConnectionTests = <TError = ErrorType<void>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof deviceReportConnectionTests>>, TError,{data: BodyType<GatewayTestReport>}, TContext>, request?: SecondParameter<typeof customFetch>}
+ ): UseMutationResult<
+        Awaited<ReturnType<typeof deviceReportConnectionTests>>,
+        TError,
+        {data: BodyType<GatewayTestReport>},
+        TContext
+      > => {
+      return useMutation(getDeviceReportConnectionTestsMutationOptions(options));
     }
 
 export const getDeviceListCommandsUrl = () => {

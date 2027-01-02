@@ -3956,6 +3956,784 @@ export interface BusinessModelUpdateInput {
   status?: BusinessModelUpdateInputStatus;
 }
 
+export type ResourceDeviceRequirementRole = typeof ResourceDeviceRequirementRole[keyof typeof ResourceDeviceRequirementRole];
+
+
+export const ResourceDeviceRequirementRole = {
+  general: 'general',
+  gateway: 'gateway',
+  anpr: 'anpr',
+  overview: 'overview',
+  controller: 'controller',
+  safety: 'safety',
+  kiosk: 'kiosk',
+  payment: 'payment',
+  display: 'display',
+} as const;
+
+export interface ResourceDeviceRequirement {
+  /** @pattern ^[A-Z0-9][A-Z0-9_-]{0,39}$ */
+  requirementKey: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  deviceTypeCode: string;
+  role: ResourceDeviceRequirementRole;
+  /**
+     * @minimum 0
+     * @maximum 50
+     */
+  quantity: number;
+  adjustable: boolean;
+  required: boolean;
+  safetyCritical: boolean;
+  protocolCodes: string[];
+  deviceModelCodes: string[];
+  capabilities: string[];
+  /** @maxLength 500 */
+  notes: string;
+}
+
+export type ResourceProfileItemKind = typeof ResourceProfileItemKind[keyof typeof ResourceProfileItemKind];
+
+
+export const ResourceProfileItemKind = {
+  station: 'station',
+  lane: 'lane',
+  bay: 'bay',
+  machine: 'machine',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ResourceProfileItemLaneDirection = typeof ResourceProfileItemLaneDirection[keyof typeof ResourceProfileItemLaneDirection] | null;
+
+
+export const ResourceProfileItemLaneDirection = {
+  entry: 'entry',
+  exit: 'exit',
+  both: 'both',
+} as const;
+
+export interface ResourceProfileItem {
+  /** @pattern ^[A-Z0-9][A-Z0-9_-]{0,39}$ */
+  itemKey: string;
+  kind: ResourceProfileItemKind;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  /** @nullable */
+  parentKey: string | null;
+  /** @nullable */
+  vehicleTypeCode: string | null;
+  /** @nullable */
+  bayType: string | null;
+  /** @nullable */
+  laneDirection: ResourceProfileItemLaneDirection;
+  /** @nullable */
+  machineTypeCode: string | null;
+  /**
+     * @minimum 1
+     * @maximum 20
+     */
+  quantity: number;
+  /**
+     * @minimum 1
+     * @maximum 50
+     */
+  capacity: number;
+  requirements: ResourceDeviceRequirement[];
+}
+
+export type ResourceProfileInputScope = typeof ResourceProfileInputScope[keyof typeof ResourceProfileInputScope];
+
+
+export const ResourceProfileInputScope = {
+  station: 'station',
+  wash_model: 'wash_model',
+} as const;
+
+export interface ResourceProfileInput {
+  /** @pattern ^[A-Z0-9][A-Z0-9_-]{1,49}$ */
+  code: string;
+  /**
+     * @minLength 2
+     * @maxLength 160
+     */
+  name: string;
+  scope: ResourceProfileInputScope;
+  /** @nullable */
+  platformModelCode: string | null;
+  /** @maxLength 1000 */
+  description: string;
+  /**
+     * @minItems 1
+     * @maxItems 40
+     */
+  items: ResourceProfileItem[];
+}
+
+export type ResourceProfileStatus = typeof ResourceProfileStatus[keyof typeof ResourceProfileStatus];
+
+
+export const ResourceProfileStatus = {
+  draft: 'draft',
+  approved: 'approved',
+  retired: 'retired',
+} as const;
+
+export interface ResourceProfile {
+  id: string;
+  code: string;
+  version: number;
+  name: string;
+  scope: string;
+  /** @nullable */
+  platformModelCode: string | null;
+  description: string;
+  status: ResourceProfileStatus;
+  /** @nullable */
+  approvedAt: string | null;
+  items: ResourceProfileItem[];
+}
+
+export type ResourceProfileDecisionInputAction = typeof ResourceProfileDecisionInputAction[keyof typeof ResourceProfileDecisionInputAction];
+
+
+export const ResourceProfileDecisionInputAction = {
+  approve: 'approve',
+  retire: 'retire',
+} as const;
+
+export interface ResourceProfileDecisionInput {
+  action: ResourceProfileDecisionInputAction;
+}
+
+export interface StationUnit {
+  modelCode: string;
+  /**
+     * @minimum 1
+     * @maximum 50
+     */
+  quantity: number;
+}
+
+export interface StationDeviceQuantity {
+  requirementKey: string;
+  /**
+     * @minimum 0
+     * @maximum 50
+     */
+  quantity: number;
+}
+
+export type StationSetupInputOperatingModel = typeof StationSetupInputOperatingModel[keyof typeof StationSetupInputOperatingModel];
+
+
+export const StationSetupInputOperatingModel = {
+  self_service: 'self_service',
+  automatic: 'automatic',
+  hybrid: 'hybrid',
+  staffed: 'staffed',
+} as const;
+
+export interface StationSetupInput {
+  operatingModel: StationSetupInputOperatingModel;
+  /** @maxItems 20 */
+  vehicleTypeCodes: string[];
+  /** @maxItems 20 */
+  units: StationUnit[];
+  /** @maxItems 100 */
+  deviceQuantities: StationDeviceQuantity[];
+}
+
+export interface StationSetupPreviewInput {
+  /** @nullable */
+  locationId?: string | null;
+  /** @nullable */
+  partnerId?: string | null;
+  /** @maxLength 50 */
+  locationCode?: string;
+  setup: StationSetupInput;
+}
+
+export interface LocationDevelopmentContact {
+  /**
+     * @minLength 2
+     * @maxLength 80
+     */
+  role: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  name: string;
+  /**
+     * @minLength 8
+     * @maxLength 40
+     */
+  phone: string;
+  /** @maxLength 320 */
+  email: string;
+}
+
+export interface LocationHolidayScheduleEntry {
+  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
+  date: string;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  name: string;
+  isClosed: boolean;
+  /**
+     * @nullable
+     * @pattern ^([01]\d|2[0-3]):[0-5]\d$
+     */
+  opensAt: string | null;
+  /**
+     * @nullable
+     * @pattern ^([01]\d|2[0-3]):[0-5]\d$
+     */
+  closesAt: string | null;
+}
+
+export interface LocationDevelopmentProfile {
+  /** @maxLength 200 */
+  englishName: string;
+  /** @maxLength 80 */
+  siteType: string;
+  /** @maxLength 80 */
+  siteCategory: string;
+  /**
+     * @minLength 1
+     * @maxLength 64
+     */
+  timezone: string;
+  /**
+     * @minimum 0
+     * @maximum 1000
+     * @nullable
+     */
+  expectedStaffCount: number | null;
+  /** @maxItems 10 */
+  contacts: LocationDevelopmentContact[];
+  /** @maxItems 100 */
+  holidaySchedule: LocationHolidayScheduleEntry[];
+  /** @maxLength 1000 */
+  managementNotes: string;
+}
+
+export type LocationCreateInputDevelopmentType = typeof LocationCreateInputDevelopmentType[keyof typeof LocationCreateInputDevelopmentType];
+
+
+export const LocationCreateInputDevelopmentType = {
+  company_owned: 'company_owned',
+  franchise: 'franchise',
+  licensed: 'licensed',
+  joint_venture: 'joint_venture',
+} as const;
+
+export type LocationCreateInputPropertyOwnership = typeof LocationCreateInputPropertyOwnership[keyof typeof LocationCreateInputPropertyOwnership];
+
+
+export const LocationCreateInputPropertyOwnership = {
+  owned: 'owned',
+  leased: 'leased',
+  subleased: 'subleased',
+  other: 'other',
+} as const;
+
+export interface LocationCreateInput {
+  /** @nullable */
+  partnerId?: string | null;
+  /** @nullable */
+  brandId?: string | null;
+  provinceId: string;
+  /** @nullable */
+  districtId?: string | null;
+  /** @nullable */
+  wardId?: string | null;
+  washModelId?: string;
+  developmentProfile?: LocationDevelopmentProfile;
+  /**
+     * @minLength 2
+     * @maxLength 50
+     */
+  locationCode: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  locationName: string;
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  address: string;
+  /** @maxLength 2000 */
+  googleMapsUrl: string;
+  /**
+     * @minLength 2
+     * @maxLength 200
+     */
+  contactName: string;
+  /**
+     * @minLength 8
+     * @maxLength 40
+     */
+  contactPhone: string;
+  /** @maxLength 320 */
+  contactEmail?: string;
+  developmentType: LocationCreateInputDevelopmentType;
+  /** @maxLength 200 */
+  legalEntityName?: string;
+  /** @maxLength 40 */
+  taxCode?: string;
+  /** @maxLength 80 */
+  businessRegistrationNumber?: string;
+  propertyOwnership: LocationCreateInputPropertyOwnership;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  leaseExpiryDate?: string | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  landAreaSqm?: number | null;
+  /**
+     * @minimum 0
+     * @nullable
+     */
+  builtUpAreaSqm?: number | null;
+  /**
+     * @minimum 1
+     * @maximum 500
+     */
+  plannedBayCount: number;
+  /**
+     * @minimum 1
+     * @maximum 100000
+     */
+  expectedDailyCapacity: number;
+  /**
+     * @minimum -90
+     * @maximum 90
+     * @nullable
+     */
+  latitude?: number | null;
+  /**
+     * @minimum -180
+     * @maximum 180
+     * @nullable
+     */
+  longitude?: number | null;
+  /**
+     * @nullable
+     * @pattern ^\d{4}-\d{2}-\d{2}$
+     */
+  plannedOpeningDate?: string | null;
+}
+
+export interface StationCreateInput {
+  requestKey: string;
+  location: LocationCreateInput;
+  setup: StationSetupInput;
+}
+
+export interface StationGenerateInput {
+  requestKey: string;
+  setup: StationSetupInput;
+}
+
+export interface StationSetupResult {
+  locationId: string;
+  version: number;
+  created: boolean;
+}
+
+export type ResourcePlanItemKind = typeof ResourcePlanItemKind[keyof typeof ResourcePlanItemKind];
+
+
+export const ResourcePlanItemKind = {
+  lane: 'lane',
+  bay: 'bay',
+  machine: 'machine',
+  device: 'device',
+} as const;
+
+export interface ResourcePlanItem {
+  itemKey: string;
+  /** @nullable */
+  parentKey: string | null;
+  kind: ResourcePlanItemKind;
+  name: string;
+  resourceCode: string;
+  /** @nullable */
+  platformModelCode: string | null;
+  vehicleTypeCodes: string[];
+  /** @nullable */
+  bayType: string | null;
+  /** @nullable */
+  deviceTypeCode: string | null;
+  /** @nullable */
+  machineTypeCode: string | null;
+  required: boolean;
+  safetyCritical: boolean;
+}
+
+export interface ResourcePlanQuantity {
+  requirementKey: string;
+  name: string;
+  deviceTypeCode: string;
+  quantity: number;
+  required: boolean;
+  perUnit: boolean;
+}
+
+export interface ResourceProfileVersion {
+  id: string;
+  code: string;
+  version: number;
+}
+
+export interface ResourcePlan {
+  problems: string[];
+  items: ResourcePlanItem[];
+  adjustable: ResourcePlanQuantity[];
+  profiles: ResourceProfileVersion[];
+}
+
+export interface DeviceConnectionInput {
+  protocolCode: string;
+  /** @maxLength 200 */
+  host?: string;
+  /**
+     * @minimum 1
+     * @maximum 65535
+     * @nullable
+     */
+  port?: number | null;
+  /** @maxLength 300 */
+  path?: string;
+  /** @maxLength 120 */
+  username?: string;
+  /**
+     * Leave out to keep the stored password; send an empty text to remove it. Never returned.
+     * @maxLength 200
+     */
+  password?: string;
+  /** @maxItems 30 */
+  capabilities?: string[];
+}
+
+export interface PairDeviceInput {
+  /** @nullable */
+  deviceId?: number | null;
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  serialNumber?: string;
+  deviceModelCode?: string;
+  connection: DeviceConnectionInput;
+}
+
+export interface UnpairDeviceInput {
+  /**
+     * @minLength 3
+     * @maxLength 500
+     */
+  reason: string;
+}
+
+export interface TestDeviceInput {
+  simulate?: boolean;
+}
+
+export interface WashMachineInput {
+  /**
+     * @minLength 2
+     * @maxLength 120
+     */
+  serialNumber: string;
+  /** @nullable */
+  machineModelCode: string | null;
+}
+
+export interface StationConnectionTest {
+  passed: boolean;
+  simulated: boolean;
+  /** @nullable */
+  safetyOk: boolean | null;
+  source: string;
+  /** @nullable */
+  latencyMs: number | null;
+  message: string;
+  createdAt: string;
+}
+
+export interface StationPairedDevice {
+  id: number;
+  /** @nullable */
+  serialNumber: string | null;
+  /** @nullable */
+  deviceModelCode: string | null;
+  manufacturer: string;
+  model: string;
+  status: string;
+  /** @nullable */
+  lastOnline: string | null;
+  pairedAt: string;
+  /** @nullable */
+  protocolCode: string | null;
+  host: string;
+  /** @nullable */
+  port: number | null;
+  path: string;
+  username: string;
+  hasSecret: boolean;
+  capabilities: string[];
+}
+
+export interface StationMachineView {
+  id: string;
+  /** @nullable */
+  serialNumber: string | null;
+  /** @nullable */
+  machineModelCode: string | null;
+  status: string;
+}
+
+export type StationResourceItemKind = typeof StationResourceItemKind[keyof typeof StationResourceItemKind];
+
+
+export const StationResourceItemKind = {
+  lane: 'lane',
+  bay: 'bay',
+  machine: 'machine',
+  device: 'device',
+} as const;
+
+export type StationResourceItemStatus = typeof StationResourceItemStatus[keyof typeof StationResourceItemStatus];
+
+
+export const StationResourceItemStatus = {
+  active: 'active',
+  removed: 'removed',
+} as const;
+
+export interface StationResourceItem {
+  id: string;
+  itemKey: string;
+  /** @nullable */
+  parentId: string | null;
+  kind: StationResourceItemKind;
+  resourceCode: string;
+  name: string;
+  /** @nullable */
+  platformModelCode: string | null;
+  vehicleTypeCodes: string[];
+  /** @nullable */
+  bayType: string | null;
+  /** @nullable */
+  machineTypeCode: string | null;
+  /** @nullable */
+  deviceTypeCode: string | null;
+  /** @nullable */
+  role: string | null;
+  required: boolean;
+  safetyCritical: boolean;
+  protocolCodes: string[];
+  deviceModelCodes: string[];
+  capabilities: string[];
+  status: StationResourceItemStatus;
+  device: StationPairedDevice | null;
+  machine: StationMachineView | null;
+  realTest: StationConnectionTest | null;
+  simulatedTest: StationConnectionTest | null;
+}
+
+export interface ResourceCheck {
+  code: string;
+  title: string;
+  passed: boolean;
+  mandatory: boolean;
+  detail: string;
+}
+
+export interface StationValidation {
+  passed: boolean;
+  status: string;
+  checks: ResourceCheck[];
+  createdAt: string;
+}
+
+export type ResourceDiffItemChange = typeof ResourceDiffItemChange[keyof typeof ResourceDiffItemChange];
+
+
+export const ResourceDiffItemChange = {
+  added: 'added',
+  removed: 'removed',
+  modified: 'modified',
+} as const;
+
+export interface ResourceDiffItem {
+  change: ResourceDiffItemChange;
+  itemKey: string;
+  kind: string;
+  name: string;
+  /** @nullable */
+  resourceCode: string | null;
+  fields: string[];
+  /** @nullable */
+  inUse: string | null;
+}
+
+export type ResourceChangeRequestStatus = typeof ResourceChangeRequestStatus[keyof typeof ResourceChangeRequestStatus];
+
+
+export const ResourceChangeRequestStatus = {
+  submitted: 'submitted',
+  applied: 'applied',
+  rejected: 'rejected',
+  cancelled: 'cancelled',
+} as const;
+
+export interface ResourceChangeRequest {
+  id: string;
+  locationId: string;
+  locationName: string;
+  baseVersion: number;
+  setup: StationSetupInput;
+  diff: ResourceDiffItem[];
+  reason: string;
+  status: ResourceChangeRequestStatus;
+  /** @nullable */
+  requestedByName: string | null;
+  /** @nullable */
+  reviewedByName: string | null;
+  reviewNote: string;
+  /** @nullable */
+  reviewedAt: string | null;
+  createdAt: string;
+}
+
+export interface StationResources {
+  locationId: string;
+  locationCode: string;
+  locationName: string;
+  status: string;
+  /** @nullable */
+  version: number | null;
+  setup: StationSetupInput | null;
+  profiles: ResourceProfileVersion[];
+  items: StationResourceItem[];
+  validation: StationValidation | null;
+  openChange: ResourceChangeRequest | null;
+  canInstall: boolean;
+  canRequestChange: boolean;
+  secretsEnabled: boolean;
+  simulatorEnabled: boolean;
+}
+
+export interface ResourceChangePreview {
+  problems: string[];
+  diff: ResourceDiffItem[];
+  adjustable: ResourcePlanQuantity[];
+}
+
+export interface ResourceChangeInput {
+  setup: StationSetupInput;
+  /**
+     * @minLength 3
+     * @maxLength 1000
+     */
+  reason: string;
+}
+
+export type ResourceChangeDecisionInputAction = typeof ResourceChangeDecisionInputAction[keyof typeof ResourceChangeDecisionInputAction];
+
+
+export const ResourceChangeDecisionInputAction = {
+  apply: 'apply',
+  reject: 'reject',
+  cancel: 'cancel',
+} as const;
+
+export interface ResourceChangeDecisionInput {
+  action: ResourceChangeDecisionInputAction;
+  /** @maxLength 1000 */
+  note?: string;
+}
+
+export interface InstallationStation {
+  locationId: string;
+  locationCode: string;
+  locationName: string;
+  status: string;
+  required: number;
+  paired: number;
+  connected: number;
+}
+
+export interface GatewayDevice {
+  deviceId: number;
+  resourceCode: string;
+  /** @nullable */
+  deviceTypeCode: string | null;
+  /** @nullable */
+  role: string | null;
+  safetyCritical: boolean;
+  /** @nullable */
+  serialNumber: string | null;
+  /** @nullable */
+  protocolCode: string | null;
+  host: string;
+  /** @nullable */
+  port: number | null;
+  path: string;
+  username: string;
+  /** @nullable */
+  password: string | null;
+}
+
+export interface GatewayTest {
+  deviceId: number;
+  passed: boolean;
+  simulated?: boolean;
+  /** @nullable */
+  safetyOk?: boolean | null;
+  /**
+     * @minimum 0
+     * @maximum 600000
+     * @nullable
+     */
+  latencyMs?: number | null;
+  /** @maxLength 500 */
+  message?: string;
+}
+
+export interface GatewayTestReport {
+  /**
+     * @minItems 1
+     * @maxItems 100
+     */
+  results: GatewayTest[];
+}
+
+export interface GatewayTestResult {
+  accepted: number;
+  unknown: number[];
+}
+
 export type PartnerServiceAuthorizationStatus = typeof PartnerServiceAuthorizationStatus[keyof typeof PartnerServiceAuthorizationStatus];
 
 
@@ -4288,6 +5066,7 @@ export type SiteDevelopmentTaskTaskType = typeof SiteDevelopmentTaskTaskType[key
 export const SiteDevelopmentTaskTaskType = {
   development: 'development',
   launch_checklist: 'launch_checklist',
+  installation: 'installation',
 } as const;
 
 export type SiteDevelopmentTaskStatus = typeof SiteDevelopmentTaskStatus[keyof typeof SiteDevelopmentTaskStatus];
@@ -4383,6 +5162,7 @@ export type SiteDevelopmentTaskInputTaskType = typeof SiteDevelopmentTaskInputTa
 export const SiteDevelopmentTaskInputTaskType = {
   development: 'development',
   launch_checklist: 'launch_checklist',
+  installation: 'installation',
 } as const;
 
 export type SiteDevelopmentTaskInputStatus = typeof SiteDevelopmentTaskInputStatus[keyof typeof SiteDevelopmentTaskInputStatus];
@@ -4589,9 +5369,12 @@ export type FranchiseLocationProposalLocationStatus = typeof FranchiseLocationPr
 
 export const FranchiseLocationProposalLocationStatus = {
   unassigned: 'unassigned',
+  setup: 'setup',
+  ready: 'ready',
   active: 'active',
   suspended: 'suspended',
   maintenance: 'maintenance',
+  closed: 'closed',
 } as const;
 
 export type FranchiseLocationProposalWashModelApprovalStatus = typeof FranchiseLocationProposalWashModelApprovalStatus[keyof typeof FranchiseLocationProposalWashModelApprovalStatus];
@@ -8251,9 +9034,12 @@ export type LocationStatusHistoryNextStatus = typeof LocationStatusHistoryNextSt
 
 export const LocationStatusHistoryNextStatus = {
   unassigned: 'unassigned',
+  setup: 'setup',
+  ready: 'ready',
   active: 'active',
   suspended: 'suspended',
   maintenance: 'maintenance',
+  closed: 'closed',
 } as const;
 
 export interface LocationStatusHistory {
@@ -8375,73 +9161,6 @@ export interface ProvinceUpdateInput {
   status?: ProvinceUpdateInputStatus;
 }
 
-export interface LocationDevelopmentContact {
-  /**
-     * @minLength 2
-     * @maxLength 80
-     */
-  role: string;
-  /**
-     * @minLength 2
-     * @maxLength 200
-     */
-  name: string;
-  /**
-     * @minLength 8
-     * @maxLength 40
-     */
-  phone: string;
-  /** @maxLength 320 */
-  email: string;
-}
-
-export interface LocationHolidayScheduleEntry {
-  /** @pattern ^\d{4}-\d{2}-\d{2}$ */
-  date: string;
-  /**
-     * @minLength 2
-     * @maxLength 120
-     */
-  name: string;
-  isClosed: boolean;
-  /**
-     * @nullable
-     * @pattern ^([01]\d|2[0-3]):[0-5]\d$
-     */
-  opensAt: string | null;
-  /**
-     * @nullable
-     * @pattern ^([01]\d|2[0-3]):[0-5]\d$
-     */
-  closesAt: string | null;
-}
-
-export interface LocationDevelopmentProfile {
-  /** @maxLength 200 */
-  englishName: string;
-  /** @maxLength 80 */
-  siteType: string;
-  /** @maxLength 80 */
-  siteCategory: string;
-  /**
-     * @minLength 1
-     * @maxLength 64
-     */
-  timezone: string;
-  /**
-     * @minimum 0
-     * @maximum 1000
-     * @nullable
-     */
-  expectedStaffCount: number | null;
-  /** @maxItems 10 */
-  contacts: LocationDevelopmentContact[];
-  /** @maxItems 100 */
-  holidaySchedule: LocationHolidayScheduleEntry[];
-  /** @maxLength 1000 */
-  managementNotes: string;
-}
-
 export type LocationDevelopmentType = typeof LocationDevelopmentType[keyof typeof LocationDevelopmentType];
 
 
@@ -8466,6 +9185,8 @@ export interface Location {
   id: string;
   /** @nullable */
   partnerId?: string | null;
+  /** @nullable */
+  operatingModel?: string | null;
   /** @nullable */
   brandId?: string | null;
   /** @nullable */
@@ -8535,119 +9256,6 @@ export interface Location {
   createdAt: string;
 }
 
-export type LocationCreateInputDevelopmentType = typeof LocationCreateInputDevelopmentType[keyof typeof LocationCreateInputDevelopmentType];
-
-
-export const LocationCreateInputDevelopmentType = {
-  company_owned: 'company_owned',
-  franchise: 'franchise',
-  licensed: 'licensed',
-  joint_venture: 'joint_venture',
-} as const;
-
-export type LocationCreateInputPropertyOwnership = typeof LocationCreateInputPropertyOwnership[keyof typeof LocationCreateInputPropertyOwnership];
-
-
-export const LocationCreateInputPropertyOwnership = {
-  owned: 'owned',
-  leased: 'leased',
-  subleased: 'subleased',
-  other: 'other',
-} as const;
-
-export interface LocationCreateInput {
-  /** @nullable */
-  partnerId?: string | null;
-  /** @nullable */
-  brandId?: string | null;
-  provinceId: string;
-  /** @nullable */
-  districtId?: string | null;
-  /** @nullable */
-  wardId?: string | null;
-  washModelId?: string;
-  developmentProfile?: LocationDevelopmentProfile;
-  /**
-     * @minLength 2
-     * @maxLength 50
-     */
-  locationCode: string;
-  /**
-     * @minLength 2
-     * @maxLength 200
-     */
-  locationName: string;
-  /**
-     * @minLength 3
-     * @maxLength 500
-     */
-  address: string;
-  /** @maxLength 2000 */
-  googleMapsUrl: string;
-  /**
-     * @minLength 2
-     * @maxLength 200
-     */
-  contactName: string;
-  /**
-     * @minLength 8
-     * @maxLength 40
-     */
-  contactPhone: string;
-  /** @maxLength 320 */
-  contactEmail?: string;
-  developmentType: LocationCreateInputDevelopmentType;
-  /** @maxLength 200 */
-  legalEntityName?: string;
-  /** @maxLength 40 */
-  taxCode?: string;
-  /** @maxLength 80 */
-  businessRegistrationNumber?: string;
-  propertyOwnership: LocationCreateInputPropertyOwnership;
-  /**
-     * @nullable
-     * @pattern ^\d{4}-\d{2}-\d{2}$
-     */
-  leaseExpiryDate?: string | null;
-  /**
-     * @minimum 0
-     * @nullable
-     */
-  landAreaSqm?: number | null;
-  /**
-     * @minimum 0
-     * @nullable
-     */
-  builtUpAreaSqm?: number | null;
-  /**
-     * @minimum 1
-     * @maximum 500
-     */
-  plannedBayCount: number;
-  /**
-     * @minimum 1
-     * @maximum 100000
-     */
-  expectedDailyCapacity: number;
-  /**
-     * @minimum -90
-     * @maximum 90
-     * @nullable
-     */
-  latitude?: number | null;
-  /**
-     * @minimum -180
-     * @maximum 180
-     * @nullable
-     */
-  longitude?: number | null;
-  /**
-     * @nullable
-     * @pattern ^\d{4}-\d{2}-\d{2}$
-     */
-  plannedOpeningDate?: string | null;
-}
-
 export type LocationUpdateInputDevelopmentType = typeof LocationUpdateInputDevelopmentType[keyof typeof LocationUpdateInputDevelopmentType];
 
 
@@ -8673,9 +9281,11 @@ export type LocationUpdateInputStatus = typeof LocationUpdateInputStatus[keyof t
 
 export const LocationUpdateInputStatus = {
   unassigned: 'unassigned',
+  setup: 'setup',
   active: 'active',
   suspended: 'suspended',
   maintenance: 'maintenance',
+  closed: 'closed',
 } as const;
 
 export interface LocationUpdateInput {
@@ -13253,6 +13863,21 @@ export const ListPartnerServiceHistoryWashMode = {
   automatic: 'automatic',
 } as const;
 
+export type ListResourceChangeRequestsParams = {
+locationId?: string;
+status?: ListResourceChangeRequestsStatus;
+};
+
+export type ListResourceChangeRequestsStatus = typeof ListResourceChangeRequestsStatus[keyof typeof ListResourceChangeRequestsStatus];
+
+
+export const ListResourceChangeRequestsStatus = {
+  submitted: 'submitted',
+  applied: 'applied',
+  rejected: 'rejected',
+  cancelled: 'cancelled',
+} as const;
+
 export type ListPartnerServiceAuthorizationsParams = {
 partnerId?: string;
 };
@@ -13391,6 +14016,7 @@ export type ListSiteDevelopmentTasksTaskType = typeof ListSiteDevelopmentTasksTa
 export const ListSiteDevelopmentTasksTaskType = {
   development: 'development',
   launch_checklist: 'launch_checklist',
+  installation: 'installation',
 } as const;
 
 export type ListSiteDevelopmentTasksStatus = typeof ListSiteDevelopmentTasksStatus[keyof typeof ListSiteDevelopmentTasksStatus];

@@ -14,11 +14,12 @@
 ## Dropped constraints
 
 - `locations_status_check` is replaced in the same transaction by a check with the same name and three more values.
+- `location_status_histories_status_check` is replaced in the same transaction by a check with the same name and the same three more values.
 - `site_development_tasks_type_check` is replaced in the same transaction by a check with the same name that also accepts `installation`.
 
 ## Lock and timeout expectations
 
-- `ALTER TABLE` on `locations`, `devices` and `site_development_tasks` takes a short ACCESS EXCLUSIVE lock and scans both small tables for the new checks. Expected under one second; a 5 second lock timeout is ample.
+- `ALTER TABLE` on `locations`, `location_status_histories`, `devices` and `site_development_tasks` takes a short ACCESS EXCLUSIVE lock and scans these small tables for the new checks. Expected under one second; a 5 second lock timeout is ample.
 
 ## Estimated rows
 

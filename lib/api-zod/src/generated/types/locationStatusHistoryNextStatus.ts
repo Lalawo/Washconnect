@@ -11,7 +11,10 @@ export type LocationStatusHistoryNextStatus = typeof LocationStatusHistoryNextSt
 
 export const LocationStatusHistoryNextStatus = {
   unassigned: 'unassigned',
+  setup: 'setup',
+  ready: 'ready',
   active: 'active',
   suspended: 'suspended',
   maintenance: 'maintenance',
+  closed: 'closed',
 } as const;

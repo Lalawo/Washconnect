@@ -1,5 +1,5 @@
 {
-  "id": "16703144-a18e-44ca-adb8-5d741c8d3bfa",
+  "id": "f0e5317c-0ce4-4ec8-aa5c-aeac93ed86be",
   "prevId": "69b0aae0-4405-40d2-b1b7-1bd2711b981b",
   "version": "7",
   "dialect": "postgresql",
@@ -8240,7 +8240,7 @@
       "checkConstraints": {
         "location_status_histories_status_check": {
           "name": "location_status_histories_status_check",
-          "value": "\"location_status_histories\".\"next_status\" in ('unassigned', 'active', 'suspended', 'maintenance')"
+          "value": "\"location_status_histories\".\"next_status\" in ('unassigned', 'setup', 'ready', 'active', 'suspended', 'maintenance', 'closed')"
         }
       },
       "isRLSEnabled": false

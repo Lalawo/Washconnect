@@ -11,6 +11,7 @@ import {
   washModelBayRequirementsTable,
 } from "@workspace/db";
 import { launchFingerprint } from "./launchFingerprint";
+import { resourceReadiness } from "./stationResources";
 import { standardLaunchChecklist } from "./siteDevelopmentPolicy";
 
 type Reader = Pick<typeof db, "select">;
@@ -182,6 +183,11 @@ export async function siteLaunchState(locationId: string, reader: Reader = db) {
     { code: "safety", title: "An toàn thiết bị", passed: bays.length > 0 && complete("bays_equipment"),
       detail: "Xác nhận an toàn khoang, thiết bị và mặt bằng trong checklist nghiệm thu." },
   ];
+  const resourcesReady = await resourceReadiness(reader as typeof db, location);
+  if (resourcesReady !== null) {
+    checks.push({ code: "resources", title: "Nghiệm thu lắp đặt", passed: resourcesReady,
+      detail: resourcesReady ? "Tài nguyên đã sinh và thiết bị đã qua nghiệm thu." : "Lắp đặt thiết bị và chạy nghiệm thu tại mục Tài nguyên trạm." });
+  }
   // Activation itself and bookkeeping timestamps must not invalidate the signature.
   const fingerprintInput = {
     profile: location,

@@ -11,7 +11,9 @@ export type LocationUpdateInputStatus = typeof LocationUpdateInputStatus[keyof t
 
 export const LocationUpdateInputStatus = {
   unassigned: 'unassigned',
+  setup: 'setup',
   active: 'active',
   suspended: 'suspended',
   maintenance: 'maintenance',
+  closed: 'closed',
 } as const;
